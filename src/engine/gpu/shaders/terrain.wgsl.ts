@@ -1,5 +1,5 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
-import { FOOTPRINT, PLANET } from '../../world/terrain-params.ts';
+import { FOOTPRINT, PLANET, TERRAIN } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
@@ -15,6 +15,13 @@ const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
+const MEADOW = vec3f(0.25, 0.42, 0.12);
+const MEADOW_SUN = vec3f(0.52, 0.56, 0.2);
+const SNOW = vec3f(0.9, 0.93, 1.0);
+const WET_SAND = vec3f(0.55, 0.43, 0.32);
+const SNOW_LATITUDE = ${TERRAIN.snowLatitude};
+const SNOW_LAPSE = ${TERRAIN.snowLapse};
+const SEA_LEVEL = ${TERRAIN.seaLevel};
 const GRAIN_SCALE = 90.0;
 const QUAD_WIDTH = ${meanQuadWidth().toFixed(4)};
 const SKIRT_DEPTH = ${PLANET.skirtDepth.toFixed(2)};
@@ -107,7 +114,14 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let tf = tangentFrame(up);
   let steepness = 1.0 - dot(geometric, up);
   let rock = smoothstep(0.16, 0.34, steepness + 0.12 * gradientNoise3(p * 0.2, SEED + 12u));
-  let sand = 1.0 - rock;
+  let height = length(p) - PLANET_RADIUS;
+  let surfacePoint = up * PLANET_RADIUS;
+  let shore = 1.0 - smoothstep(SEA_LEVEL + 0.15, SEA_LEVEL + 0.9, height);
+  let dry = max(dryness(surfacePoint, SEED), shore);
+  let snowLine = abs(up.y) + SNOW_LAPSE * (height - 8.0) + 0.04 * gradientNoise3(p * 0.15, SEED + 14u);
+  let snow = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + 0.06, snowLine) * (1.0 - smoothstep(0.3, 0.5, steepness));
+  let meadow = (1.0 - rock) * (1.0 - smoothstep(0.35, 0.65, dry)) * (1.0 - snow);
+  let sand = (1.0 - rock) * (1.0 - meadow) * (1.0 - snow);
 
   let filterFade = (1.0 - smoothstep(4.0, 70.0, viewDistance)) * (1.0 - farField);
   var downhill = tf.wind;
@@ -140,11 +154,15 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   }
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = n - up * dot(n, up) * 0.4 * sand;
-  let contrast = clamp(mix(mix(4.0, 1.6, farField), 1.3, rock) * dot(flattened, sun), 0.0, 1.0) * shadow;
+  let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6 + snow * 0.4);
+  let contrast = clamp(sharpness * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
   let tone = 0.5 + 0.5 * gradientNoise3(p * 0.07, SEED + 13u);
   let rockColor = mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0));
-  let albedo = mix(SAND * (0.92 + 0.16 * tone), rockColor, rock);
-  let ambient = mix(SAND_SHADOW, rockColor * 0.7, rock) * skyAmbient(n, sun) * hollow;
+  let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
+  let grassColor = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, dry));
+  let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
+  let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + SNOW * snow;
+  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW * 0.75 * snow) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 

@@ -164,6 +164,34 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
 }
 
+const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
+const WATER_DEEP = vec3f(0.015, 0.09, 0.12);
+
+fn waveNormal(p: vec3f, up: vec3f, seconds: f32) -> vec3f {
+  let t = seconds * 0.35;
+  let a = vec3f(gradientNoise3(p * 0.9 + vec3f(t, 0.0, t * 0.6), 81u), gradientNoise3(p * 0.9 + vec3f(0.0, t, -t), 82u), gradientNoise3(p * 0.9 + vec3f(-t, t * 0.4, 0.0), 83u));
+  let b = vec3f(gradientNoise3(p * 3.1 - vec3f(t * 2.0), 84u), gradientNoise3(p * 3.1 + vec3f(t * 1.7), 85u), gradientNoise3(p * 3.1 + vec3f(0.0, t * 2.2, 0.0), 86u));
+  let ripple = a * 0.07 + b * 0.025;
+  return normalize(up + ripple - up * dot(ripple, up));
+}
+
+fn shadeWater(p: vec3f, direction: vec3f, seabed: vec3f, column: f32, sun: vec3f) -> vec3f {
+  let up = normalize(p);
+  let n = waveNormal(p, up, frame.camera.w);
+  let facing = max(dot(-direction, n), 0.0);
+  let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+  let sunLight = sunLightAt(p, sun, frame.sun.w);
+  let mirrored = reflect(direction, n);
+  let reflection = skyAmbient(mirrored, sun) * 2.2 + pow(max(dot(mirrored, sun), 0.0), 350.0) * sunLight * 18.0;
+  let absorbed = exp(-column * WATER_ABSORPTION);
+  let scattered = WATER_DEEP * (sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun));
+  let body = seabed * absorbed + scattered * (1.0 - absorbed);
+  let shallowness = column * max(abs(dot(direction, up)), 0.15);
+  let foamNoise = gradientNoise3(p * 2.4 + vec3f(frame.camera.w * 0.2), 87u) * 0.5 + 0.5;
+  let foam = smoothstep(0.22, 0.0, shallowness) * smoothstep(0.35, 0.75, foamNoise + 0.3 * sin(frame.camera.w * 1.3 - shallowness * 30.0));
+  return mix(body, reflection, fresnel) + foam * (sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun)) * 0.55;
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(clip.xy);
@@ -189,6 +217,11 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     if (moon.w > 0.0 && !blocked) {
       color = moon.rgb;
     }
+  }
+  let sea = raySphere(origin, direction, SEA_RADIUS);
+  if (length(origin) > SEA_RADIUS && sea.x > 0.0 && sea.x < min(limit, 1e8)) {
+    color = shadeWater(origin + direction * sea.x, direction, color, limit - sea.x, sun);
+    limit = sea.x;
   }
   let jitter = f32(hash3(vec3i(pixel, 0), 7u) & 0xffffu) / 65535.0;
   let air = marchAtmosphere(origin, direction, limit, sun, jitter);

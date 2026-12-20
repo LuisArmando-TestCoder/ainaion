@@ -9,6 +9,7 @@ const T = TERRAIN;
 export const WORLD_WGSL = `
 const PLANET_RADIUS = ${f32(PLANET.radius)};
 const ATMOSPHERE_RADIUS = ${f32(PLANET.radius + PLANET.atmosphereHeight)};
+const SEA_RADIUS = ${f32(PLANET.radius + T.seaLevel)};
 const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
 
 fn hash3(c: vec3i, seed: u32) -> u32 {
@@ -186,13 +187,28 @@ fn dunes(p: vec3f, seed: u32) -> f32 {
   return ${f32(T.duneAmplitude)} * crests + ${f32(T.swellAmplitude)} * swells;
 }
 
+fn moisture(p: vec3f, seed: u32) -> f32 {
+  let latitude = abs(p.y) / length(p);
+  let desertBelt = 1.0 - smoothstep(${f32(T.desertBeltInner)}, ${f32(T.desertBeltOuter)}, latitude);
+  return 0.5 + ${f32(T.moistureNoise)} * fbm3(p * ${f32(T.moistureFrequency)}, seed + 60u, ${T.moistureOctaves}u) - ${f32(T.desertBeltDryness)} * desertBelt + 0.25 * (1.0 - desertBelt);
+}
+
+fn dryness(p: vec3f, seed: u32) -> f32 {
+  return 1.0 - smoothstep(${f32(T.wetEdge)}, ${f32(T.dryEdge)}, moisture(p, seed));
+}
+
+fn hills(p: vec3f, seed: u32) -> f32 {
+  return ${f32(T.hillAmplitude)} * (fbm3(p * ${f32(T.hillFrequency)}, seed + 70u, ${T.hillOctaves}u) * 0.5 + 0.5);
+}
+
 fn surfaceHeight(p: vec3f, seed: u32) -> f32 {
   let mask = mountainMask(p, seed);
+  let dry = dryness(p, seed);
   return ${f32(T.baseHeight)}
     + ${f32(T.continentAmplitude)} * continentShape(p, seed)
     + ${f32(T.mountainAmplitude)} * mask * mountains(p, seed)
     + craters(p, seed)
-    + (1.0 - mask) * dunes(p, seed);
+    + (1.0 - mask) * (dry * dunes(p, seed) + (1.0 - dry) * hills(p, seed));
 }
 
 struct Deformation {

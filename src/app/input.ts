@@ -1,3 +1,4 @@
+import { PLANET } from '../engine/world/terrain-params.ts';
 import { dot, normalize, rotateAround, tangentPart, type Vec3 } from '../engine/math/vec3.ts';
 import type { WalkerIntent, WalkerState } from '../engine/physics/walker.ts';
 import { upOf, rightOf } from '../engine/physics/walker.ts';
@@ -22,7 +23,7 @@ const BACK_KEYS = new Set(['KeyS', 'ArrowDown']);
 const LEFT_KEYS = new Set(['KeyA', 'ArrowLeft']);
 const RIGHT_KEYS = new Set(['KeyD', 'ArrowRight']);
 const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 80;
+const MAX_ZOOM = PLANET.radius * 0.6;
 const GOLDEN_ELEVATION = 0.2;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const PITCH_INPUT_LIMIT = 1.4;

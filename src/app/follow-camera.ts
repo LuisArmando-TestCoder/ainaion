@@ -1,3 +1,4 @@
+import { PLANET } from '../engine/world/terrain-params.ts';
 import { CAMERA_PROFILES } from '../engine/camera/profiles.ts';
 import { createCameraRig, type CameraPose } from '../engine/camera/rig.ts';
 import { createCameraStack } from '../engine/camera/state-stack.ts';
@@ -20,7 +21,7 @@ export interface FollowCamera {
   readonly states: () => readonly string[];
 }
 
-export const SPACE_ZOOM = 70;
+export const SPACE_ZOOM = PLANET.radius / 2;
 const SPACE_ENTER_ZOOM = 12;
 const AIRBORNE_SECONDS = 0.25;
 const LANDING_SECONDS = 0.7;

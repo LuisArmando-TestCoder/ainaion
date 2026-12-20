@@ -70,14 +70,31 @@ function dunes(x: number, y: number, z: number, seed: number): number {
   return T.duneAmplitude * crests + T.swellAmplitude * swells;
 }
 
+export function moisture(x: number, y: number, z: number, seed: number): number {
+  const f = T.moistureFrequency;
+  const latitude = Math.abs(y) / Math.hypot(x, y, z);
+  const desertBelt = 1 - smoothstep(T.desertBeltInner, T.desertBeltOuter, latitude);
+  return 0.5 + T.moistureNoise * fbm3(x * f, y * f, z * f, seed + 60, T.moistureOctaves) - T.desertBeltDryness * desertBelt + 0.25 * (1 - desertBelt);
+}
+
+export function dryness(x: number, y: number, z: number, seed: number): number {
+  return 1 - smoothstep(T.wetEdge, T.dryEdge, moisture(x, y, z, seed));
+}
+
+function hills(x: number, y: number, z: number, seed: number): number {
+  const f = T.hillFrequency;
+  return T.hillAmplitude * (fbm3(x * f, y * f, z * f, seed + 70, T.hillOctaves) * 0.5 + 0.5);
+}
+
 export function surfaceHeight(x: number, y: number, z: number, seed: number): number {
   const mask = mountainMask(x, y, z, seed);
-  const sand = 1 - mask;
+  const lowland = 1 - mask;
+  const dry = dryness(x, y, z, seed);
   return (
     T.baseHeight +
     T.continentAmplitude * continentShape(x, y, z, seed) +
     T.mountainAmplitude * mask * mountains(x, y, z, seed) +
     craters(x, y, z, seed) +
-    sand * dunes(x, y, z, seed)
+    lowland * (dry * dunes(x, y, z, seed) + (1 - dry) * hills(x, y, z, seed))
   );
 }
