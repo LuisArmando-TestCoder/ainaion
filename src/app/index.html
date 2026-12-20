@@ -13,6 +13,7 @@
   .veil h1 { margin: 0; font-weight: 400; font-size: clamp(28px, 4vw, 46px); letter-spacing: 0.5em; padding-left: 0.5em; }
   .veil p { margin: 14px 0 0; font-style: italic; font-size: 15px; opacity: 0.8; }
   .hint { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 12px; letter-spacing: 0.12em; opacity: 0.45; pointer-events: none; animation: fade 22s ease-in forwards; }
+  #stats { position: fixed; left: 10px; top: 10px; font: 12px ui-monospace, Menlo, monospace; padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none; }
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
   body[data-state="failed"] .veil, body[data-state="failed"] .hint { display: none; }
@@ -25,7 +26,8 @@
 <canvas id="world"></canvas>
 <div id="loading">Gathering the dunes</div>
 <div class="veil"><h1>AINAION</h1><p>Vrikshavalliyam ha, soya re vanachare</p></div>
-<div class="hint">W A S D to walk &middot; drag to look &middot; scroll to rise into space or come back down &middot; space to rest or journey on</div>
+<div class="hint">W A S D to walk &middot; drag to look &middot; scroll to rise into space or come back down &middot; space to rest or journey on &middot; P for frame stats</div>
+<div id="stats" hidden></div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

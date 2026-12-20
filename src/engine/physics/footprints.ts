@@ -1,5 +1,5 @@
 import { CONTACT_RADIUS, sideSign, SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
-import { length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
 import type { Ground } from './walker.ts';
 
@@ -82,7 +82,19 @@ export function createFootprintField(): FootprintField {
     pack: (seconds, target) => {
       const prints = at(seconds);
       prints.forEach((print, index) => target.set([...print.position, print.strength, ...print.forward, 0], index * 8));
+      groupBounds(prints.map((print) => print.position)).forEach((bound, group) => target.set(bound, FOOTPRINT.capacity * 8 + group * 4));
       return prints.length;
     },
   };
+}
+
+export const FOOTPRINT_FLOATS = FOOTPRINT.capacity * 8 + (FOOTPRINT.capacity / FOOTPRINT.groupSize) * 4;
+
+export function groupBounds(positions: readonly Vec3[]): number[][] {
+  const groups = Math.ceil(positions.length / FOOTPRINT.groupSize);
+  return Array.from({ length: groups }, (_, group) => {
+    const members = positions.slice(group * FOOTPRINT.groupSize, (group + 1) * FOOTPRINT.groupSize);
+    const centre = scale(members.reduce((sum, position) => add(sum, position), [0, 0, 0] as Vec3), 1 / members.length);
+    return [...centre, Math.max(...members.map((position) => length(sub(position, centre)))) + FOOTPRINT.reach];
+  });
 }

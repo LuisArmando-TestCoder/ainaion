@@ -36,8 +36,11 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
+export const PASSES = ['grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'composite'] as const;
+export type PassName = (typeof PASSES)[number];
+
 export interface Renderer {
-  readonly render: (view: FrameView, output: GPUTexture) => RenderStats;
+  readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
 }
 
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number): Renderer {
@@ -57,7 +60,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   };
 
   return {
-    render: (view, output) => {
+    render: (view, output, skipped = new Set()) => {
+      const runs = (name: PassName): boolean => !skipped.has(name);
       put('viewProjection', view.viewProjection);
       put('inverseViewProjection', view.inverseViewProjection);
       put('camera', [...view.camera, view.seconds]);
@@ -73,17 +77,18 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();
-      grass.scatter(encoder, view.walker, view.seconds);
+      if (runs('grass scatter')) grass.scatter(encoder, view.walker, view.seconds);
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
         depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
-      const drawn = terrain.draw(pass, view.camera);
-      figure.draw(pass);
-      creatures.draw(pass);
-      grass.draw(pass, view.camera, view.walker);
+      const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
+      if (runs('figure')) figure.draw(pass);
+      if (runs('creatures')) creatures.draw(pass);
+      if (runs('grass blades')) grass.draw(pass, view.camera, view.walker);
       pass.end();
-      composite.draw(encoder, scene, output);
+      if (runs('sky')) composite.drawSky(encoder, scene);
+      if (runs('composite')) composite.draw(encoder, scene, output);
       device.queue.submit([encoder.finish()]);
       return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
     },

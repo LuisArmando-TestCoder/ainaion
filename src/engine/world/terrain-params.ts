@@ -67,6 +67,8 @@ export const FOOTPRINT = {
   width: 0.065,
   depth: 0.05,
   capacity: 128,
+  groupSize: 16,
+  reach: 0.6,
   fillSeconds: 120,
 } as const;
 

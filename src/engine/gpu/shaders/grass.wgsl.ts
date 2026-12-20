@@ -89,7 +89,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   var shadow = 0.0;
   if (dot(ground, frame.sun.xyz) > -0.1) {
-    shadow = terrainShadow(root + direction * 0.3, frame.sun.xyz);
+    shadow = terrainShadow(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= MAX_BLADES) {

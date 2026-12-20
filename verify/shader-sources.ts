@@ -1,8 +1,9 @@
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
+import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
-import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
@@ -15,9 +16,11 @@ export const SHADERS: Readonly<Record<string, string>> = {
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   composite: compositeWgsl(SEED),
+  sky: skyWgsl(SEED),
   'grass scatter': grassScatterWgsl(SEED),
   'grass blades': grassDrawWgsl(SEED),
   'height bake': bakeWgsl(SEED),
+  'surface bake': surfaceBakeWgsl(SEED),
   transmittance: transmittanceBakeWgsl(),
   'multiple scattering': multiScatteringBakeWgsl(),
   worley: worleyWgsl([4, 8, 16, 32], SEED),

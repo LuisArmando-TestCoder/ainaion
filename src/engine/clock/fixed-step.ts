@@ -1,9 +1,9 @@
 export const STEP_SECONDS = 1 / 60;
-const MAX_STEPS_PER_FRAME = 15;
+export const MAX_STEPS_PER_FRAME = 4;
 
 export interface LoopHandlers {
   readonly step: (seconds: number) => void;
-  readonly draw: (blend: number) => void;
+  readonly draw: (blend: number, frameSeconds: number) => void;
   readonly timeScale?: () => number;
 }
 
@@ -24,11 +24,12 @@ export function startFixedStepLoop(handlers: LoopHandlers): void {
   let previous = performance.now();
   let pending = 0;
   const frame = (now: number): void => {
-    const advance = advanceClock(pending, (now - previous) / 1000, handlers.timeScale?.() ?? 1);
+    const frameSeconds = (now - previous) / 1000;
+    const advance = advanceClock(pending, frameSeconds, handlers.timeScale?.() ?? 1);
     previous = now;
     pending = advance.pending;
     for (let i = 0; i < advance.steps; i++) handlers.step(STEP_SECONDS);
-    handlers.draw(advance.blend);
+    handlers.draw(advance.blend, frameSeconds);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

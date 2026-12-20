@@ -1,4 +1,5 @@
 import { createCaptureTexture, readTexture, type Capture } from '../engine/gpu/capture.ts';
+import type { FrameProfile } from './profiler.ts';
 
 export interface DebugState {
   readonly position: readonly number[];
@@ -17,6 +18,7 @@ export interface DebugHandle {
   readonly watchCreature: (index: number | null) => void;
   readonly state: () => DebugState;
   readonly capture: (width: number, height: number) => Promise<string>;
+  readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
 }
 
 declare global {
@@ -41,6 +43,7 @@ export interface DebugHooks {
   readonly setView: (zoom: number, orbit: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
+  readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
 }
 
@@ -58,6 +61,12 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       const png = toPng(await readTexture(hooks.device, texture));
       texture.destroy();
       return png;
+    },
+    profile: async (width, height, frames) => {
+      const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
+      const result = await hooks.profile(texture, frames);
+      texture.destroy();
+      return result;
     },
   };
 }

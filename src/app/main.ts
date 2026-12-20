@@ -4,14 +4,18 @@ import { FIGURE_BONES } from '../engine/body/figure-rig.ts';
 import { STEP_SECONDS, startFixedStepLoop } from '../engine/clock/fixed-step.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { createGpuContext } from '../engine/gpu/context.ts';
-import { createRenderer, type RenderStats } from '../engine/gpu/renderer.ts';
+import { createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/renderer.ts';
+import { profileFrames } from './profiler.ts';
 import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
 import { sunDirection } from '../engine/world/sky.ts';
 import { distanceBetween, normalize, type Vec3 } from '../engine/math/vec3.ts';
 import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
-import { FOOTPRINT, WORLD_SEED } from '../engine/world/terrain-params.ts';
-import { measure } from '../engine/clock/stopwatch.ts';
+import { WORLD_SEED } from '../engine/world/terrain-params.ts';
+import { FOOTPRINT_FLOATS } from '../engine/physics/footprints.ts';
+import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
+import { highestLevel, nextScale, pixelRatioOf, startingScale } from './render-scale.ts';
+import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
@@ -19,7 +23,6 @@ import { buildFrameView } from './frame-view.ts';
 import { createInput, journeyIntent } from './input.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
-const MAX_PIXEL_RATIO = 2;
 
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -50,7 +53,7 @@ async function start(): Promise<void> {
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1);
   const camera = createFollowCamera(planet, startZoom);
-  const footprints = new Float32Array(FOOTPRINT.capacity * 8);
+  const footprints = new Float32Array(FOOTPRINT_FLOATS);
   let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
   gpu.device.lost.then((info) => showFailure(`The GPU device was lost: ${info.message}`));
@@ -65,7 +68,11 @@ async function start(): Promise<void> {
   let previous = snapshot();
   let blend = 1;
 
+  let stepMilliseconds = 0;
   const step = (seconds: number): void => {
+    stepMilliseconds = elapsedMilliseconds(() => advance(seconds));
+  };
+  const advance = (seconds: number): void => {
     previous = snapshot();
     const controls = input.read();
     simulation.step(journeyIntent(controls, simulation.walker(), simulation.sun()), seconds);
@@ -73,15 +80,24 @@ async function start(): Promise<void> {
     camera.update(walker, { yaw: CAMERA_SIDE_ANGLE + controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: !controls.journeying && !controls.steering }, seconds);
   };
 
-  const drawInto = (output: GPUTexture): void => {
+  const viewFor = (output: GPUTexture): FrameView => {
     const shown = between(previous, snapshot(), blend);
-    stats = renderer.render(buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, footprints), output);
+    return buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, footprints);
+  };
+  const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set()): void => {
+    stats = renderer.render(viewFor(output), output, skipped);
   };
 
-  const draw = (stepBlend: number): void => {
+  const statsElement = document.getElementById('stats');
+  const overlay = statsElement ? createStatsOverlay(statsElement, params.has('stats')) : undefined;
+  let scale = startingScale();
+  const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = stepBlend;
-    const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
-    drawInto(gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio))));
+    scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
+    const ratio = pixelRatioOf(scale);
+    const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
+    drawInto(output);
+    overlay?.record({ frameSeconds, width: output.width, height: output.height, pixelRatio: ratio, chunks: stats.chunksDrawn, triangles: stats.triangles, stepMilliseconds });
   };
 
   exposeDebugHandle({
@@ -99,6 +115,12 @@ async function start(): Promise<void> {
       previous = snapshot();
     },
     drawInto,
+    profile: (output, frames) =>
+      profileFrames(
+        { device: gpu.device, step: () => step(STEP_SECONDS), buildView: () => viewFor(output), render: (target, skipped) => drawInto(target, skipped) },
+        output,
+        frames,
+      ),
     state: () => {
       const walker = simulation.walker();
       return {

@@ -1,10 +1,11 @@
-import { surfaceHeight } from './terrain.ts';
+import { createHeightGrid, type HeightGrid } from './height-grid.ts';
 import { PLANET } from './terrain-params.ts';
 
 export type Point = readonly [number, number, number];
 
 export interface Planet {
   readonly seed: number;
+  readonly heights: HeightGrid;
 }
 
 export interface GroundHit {
@@ -12,12 +13,11 @@ export interface GroundHit {
 }
 
 export function buildPlanet(seed: number): Planet {
-  return { seed };
+  return { seed, heights: createHeightGrid(seed) };
 }
 
 export function surfaceRadius(planet: Planet, direction: Point): number {
-  const r = PLANET.radius;
-  return r + surfaceHeight(direction[0] * r, direction[1] * r, direction[2] * r, planet.seed);
+  return PLANET.radius + planet.heights.heightAt(direction);
 }
 
 export function groundUnder(planet: Planet, direction: Point): GroundHit {

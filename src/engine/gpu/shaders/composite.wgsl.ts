@@ -1,28 +1,10 @@
 import { commonWgsl } from './common.wgsl.ts';
 
 export const CLOUD_LAYER = { bottom: 40, top: 58 } as const;
+export const SKY_DOWNSCALE = 2;
+export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
 
-export function compositeWgsl(seed: number): string {
-  return `
-${commonWgsl(seed, 1)}
-const CLOUD_BOTTOM = PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0;
-const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
-const EXPOSURE = 0.42;
-const CLOUD_DENSITY = 1.1;
-const SKY_GAIN = 3.2;
-const ATMOSPHERE_STEPS = 16;
-const STAR_GAIN = 1.0;
-
-@group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var sceneColor: texture_2d<f32>;
-@group(0) @binding(2) var sceneDepth: texture_depth_2d;
-@group(0) @binding(3) var cloudShape: texture_3d<f32>;
-@group(0) @binding(4) var cloudDetail: texture_3d<f32>;
-@group(0) @binding(5) var cloudSampler: sampler;
-@group(0) @binding(6) var transmittanceLut: texture_2d<f32>;
-@group(0) @binding(7) var multiScatteringLut: texture_2d<f32>;
-@group(0) @binding(8) var lutSampler: sampler;
-
+const SCREEN_WGSL = `
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
   let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
@@ -34,6 +16,38 @@ fn unproject(ndc: vec2f, depth: f32) -> vec3f {
   return p.xyz / p.w;
 }
 
+`;
+
+const LUT_BINDINGS_WGSL = `
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var sceneDepth: texture_depth_2d;
+@group(0) @binding(2) var transmittanceLut: texture_2d<f32>;
+@group(0) @binding(3) var multiScatteringLut: texture_2d<f32>;
+@group(0) @binding(4) var lutSampler: sampler;
+`;
+
+const SEA_WGSL = `
+fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
+  let sea = raySphere(origin, direction, SEA_RADIUS);
+  return select(limit, sea.x, length(origin) > SEA_RADIUS && sea.x > 0.0 && sea.x < min(limit, 1e8));
+}
+`;
+
+export function skyWgsl(seed: number): string {
+  return `
+${commonWgsl(seed, 1)}
+const CLOUD_BOTTOM = PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0;
+const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
+const CLOUD_DENSITY = 1.1;
+const SKY_GAIN = 3.2;
+const STAR_GAIN = 1.0;
+
+${LUT_BINDINGS_WGSL}
+@group(0) @binding(5) var cloudShape: texture_3d<f32>;
+@group(0) @binding(6) var cloudDetail: texture_3d<f32>;
+@group(0) @binding(7) var cloudSampler: sampler;
+${SCREEN_WGSL}
+${SEA_WGSL}
 fn cloudDensity(p: vec3f) -> f32 {
   let h = (length(p) - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM);
   if (h <= 0.0 || h >= 1.0) {
@@ -53,9 +67,9 @@ fn cloudDensity(p: vec3f) -> f32 {
 
 fn cloudLightMarch(p: vec3f, sun: vec3f) -> f32 {
   let exit = raySphere(p, sun, CLOUD_TOP).y;
-  let stepLength = max(exit, 0.0) / 5.0;
+  let stepLength = max(exit, 0.0) / ${SKY.cloudLightSteps.toFixed(1)};
   var depth = 0.0;
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < ${SKY.cloudLightSteps}; i++) {
     depth += cloudDensity(p + sun * (f32(i) + 0.5) * stepLength) * stepLength;
   }
   return exp(-depth * 1.2);
@@ -81,7 +95,7 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
   if (end <= start) {
     return layer;
   }
-  let steps = 24;
+  let steps = ${SKY.cloudSteps};
   let stepLength = (end - start) / f32(steps);
   let cosine = dot(direction, sun);
   let phase = mix(henyeyGreenstein(cosine, 0.7), henyeyGreenstein(cosine, -0.2), 0.35);
@@ -126,7 +140,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   let sunLight = SUN_COLOR * frame.sun.w;
   let moon = normalize(frame.moon.xyz);
   let moonLight = sunLight * moonIllumination(sun);
-  let steps = ATMOSPHERE_STEPS;
+  let steps = select(${SKY.atmosphereSteps}, ${SKY.nearAtmosphereSteps}, end - start < ${SKY.nearAtmosphereReach.toFixed(1)});
   let stepLength = (end - start) / f32(steps);
   var light = vec3f(0.0);
   for (var i = 0; i < steps; i++) {
@@ -141,6 +155,46 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   return air;
 }
 
+struct SkyOut {
+  @location(0) light: vec4f,
+  @location(1) transmittance: vec4f,
+}
+
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
+  let full = vec2i(clip.xy) * ${SKY_DOWNSCALE};
+  let size = frame.screen.xy;
+  let centre = vec2f(full) + vec2f(0.5);
+  let ndc = vec2f(centre.x / size.x * 2.0 - 1.0, 1.0 - centre.y / size.y * 2.0);
+  let origin = frame.camera.xyz;
+  let direction = normalize(unproject(ndc, 0.0001) - origin);
+  let depth = textureLoad(sceneDepth, min(full, vec2i(size) - vec2i(1)), 0);
+  var limit = ${SKY.farthest.toFixed(1)};
+  if (depth > 0.0) {
+    limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
+  }
+  limit = seaLimit(origin, direction, limit);
+  let sun = frame.sun.xyz;
+  let cell = vec2i(clip.xy) & vec2i(1);
+  let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
+  let air = marchAtmosphere(origin, direction, limit, sun, 0.5);
+  let clouds = marchClouds(origin, direction, limit, sun, jitter);
+  return SkyOut(vec4f(air.light * clouds.transmittance + clouds.light, limit), vec4f(air.transmittance * clouds.transmittance, 1.0));
+}
+`;
+}
+
+export function compositeWgsl(seed: number): string {
+  return `
+${commonWgsl(seed, 1)}
+const EXPOSURE = 0.42;
+const STAR_GAIN = 1.0;
+${LUT_BINDINGS_WGSL}
+@group(0) @binding(5) var sceneColor: texture_2d<f32>;
+@group(0) @binding(6) var skyLight: texture_2d<f32>;
+@group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
+${SCREEN_WGSL}
+${SEA_WGSL}
 fn stars(direction: vec3f) -> vec3f {
   let cell = vec3i(floor(direction * 260.0));
   let h = hash3(cell, 99u);
@@ -192,6 +246,32 @@ fn shadeWater(p: vec3f, direction: vec3f, seabed: vec3f, column: f32, sun: vec3f
   return mix(body, reflection, fresnel) + foam * (sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun)) * 0.55;
 }
 
+struct Sky {
+  light: vec3f,
+  transmittance: vec3f,
+}
+
+fn skyAt(pixel: vec2i, limit: f32) -> Sky {
+  let extent = vec2i(textureDimensions(skyLight)) - vec2i(1);
+  let position = (vec2f(pixel) + vec2f(0.5)) / ${SKY_DOWNSCALE}.0 - vec2f(0.5);
+  let base = vec2i(floor(position));
+  let blend = position - floor(position);
+  var sky = Sky(vec3f(0.0), vec3f(0.0));
+  var total = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let corner = vec2i(k & 1, k >> 1);
+    let texel = clamp(base + corner, vec2i(0), extent);
+    let light = textureLoad(skyLight, texel, 0);
+    let across = mix(1.0 - blend.x, blend.x, f32(corner.x));
+    let down = mix(1.0 - blend.y, blend.y, f32(corner.y));
+    let weight = (across * down + 1e-3) / (0.02 + abs(light.a - limit) / max(limit, 1e-3));
+    sky.light += light.rgb * weight;
+    sky.transmittance += textureLoad(skyTransmittance, texel, 0).rgb * weight;
+    total += weight;
+  }
+  return Sky(sky.light / total, sky.transmittance / total);
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(clip.xy);
@@ -203,10 +283,10 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let sun = frame.sun.xyz;
 
   var color: vec3f;
-  var limit = 1e9;
+  var limit = ${SKY.farthest.toFixed(1)};
   if (depth > 0.0) {
     color = textureLoad(sceneColor, pixel, 0).rgb;
-    limit = length(unproject(ndc, depth) - origin);
+    limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
   } else {
     let toSun = dot(direction, sun);
     let planetHit = raySphere(origin, direction, PLANET_RADIUS);
@@ -218,20 +298,16 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       color = moon.rgb;
     }
   }
-  let sea = raySphere(origin, direction, SEA_RADIUS);
-  if (length(origin) > SEA_RADIUS && sea.x > 0.0 && sea.x < min(limit, 1e8)) {
-    color = shadeWater(origin + direction * sea.x, direction, color, limit - sea.x, sun);
-    limit = sea.x;
+  let surface = seaLimit(origin, direction, limit);
+  if (surface < limit) {
+    color = shadeWater(origin + direction * surface, direction, color, limit - surface, sun);
+    limit = surface;
   }
-  let jitter = f32(hash3(vec3i(pixel, 0), 7u) & 0xffffu) / 65535.0;
-  let air = marchAtmosphere(origin, direction, limit, sun, jitter);
+  let sky = skyAt(pixel, limit);
   if (depth <= 0.0) {
-    let skyLuminance = dot(air.light, vec3f(0.2126, 0.7152, 0.0722));
-    color = mix(color, color * (1.0 - smoothstep(0.01, 0.12, skyLuminance)), 1.0);
+    color *= 1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722)));
   }
-  color = color * air.transmittance + air.light;
-  let clouds = marchClouds(origin, direction, limit, sun, jitter);
-  color = color * clouds.transmittance + clouds.light;
+  color = color * sky.transmittance + sky.light;
   return vec4f(tonemap(color * EXPOSURE) + grain(clip.xy, frame.screen.z), 1.0);
 }
 `;

@@ -4,7 +4,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
-export const FOOTPRINT_SLOTS = FOOTPRINT.capacity * 2;
+export const FOOTPRINT_SLOTS = FOOTPRINT.capacity * 2 + FOOTPRINT.capacity / FOOTPRINT.groupSize;
 
 export function terrainWgsl(seed: number): string {
   return `
@@ -29,7 +29,15 @@ struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
+  @location(2) weights: vec4f,
+  @location(3) climate: vec4f,
 }
+
+const FOOTPRINT_CAPACITY: u32 = ${FOOTPRINT.capacity}u;
+const FOOTPRINT_GROUP: u32 = ${FOOTPRINT.groupSize}u;
+const FOOTPRINT_REACH_SQUARED = ${(FOOTPRINT.reach ** 2).toFixed(4)};
+const DETAIL_REACH = 70.0;
+const SHADOW_REACH = 500.0;
 
 fn gridPoint(chunk: u32, i: i32, j: i32) -> vec3f {
   return gridDirection(chunk, f32(i), f32(j)) * (PLANET_RADIUS + storedHeight(chunk, i, j));
@@ -48,7 +56,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let direction = gridDirection(chunk, f32(i), f32(j));
   let radius = PLANET_RADIUS + storedHeight(chunk, i, j) - select(0.0, SKIRT_DEPTH, skirt);
   let world = direction * radius;
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal);
+  let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, unpack4x8unorm(surface[slot]), unpack4x8unorm(surface[slot + 1u]));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -85,16 +94,23 @@ struct PrintField {
 
 fn footprintField(p: vec3f, up: vec3f) -> PrintField {
   var total = PrintField(0.0, vec3f(0.0));
-  let count = min(u32(frame.walker.w), FOOTPRINT_SLOTS / 2u);
-  for (var i = 0u; i < count; i++) {
-    let print = footprints[i * 2u];
-    let d = p - print.xyz;
-    if (dot(d, d) < 0.36 && print.w > 0.01) {
-      let forward = footprints[i * 2u + 1u].xyz;
-      let right = normalize(cross(forward, up));
-      let one = footprintDeformation(dot(d, forward), dot(d, right), print.w);
-      total.depth += one.offset;
-      total.slope += forward * one.slope.x + right * one.slope.y;
+  let count = min(u32(frame.walker.w), FOOTPRINT_CAPACITY);
+  for (var first = 0u; first < count; first += FOOTPRINT_GROUP) {
+    let bound = footprints[FOOTPRINT_CAPACITY * 2u + first / FOOTPRINT_GROUP];
+    let away = p - bound.xyz;
+    if (dot(away, away) > bound.w * bound.w) {
+      continue;
+    }
+    for (var i = first; i < min(first + FOOTPRINT_GROUP, count); i++) {
+      let print = footprints[i * 2u];
+      let d = p - print.xyz;
+      if (dot(d, d) < FOOTPRINT_REACH_SQUARED && print.w > 0.01) {
+        let forward = footprints[i * 2u + 1u].xyz;
+        let right = normalize(cross(forward, up));
+        let one = footprintDeformation(dot(d, forward), dot(d, right), print.w);
+        total.depth += one.offset;
+        total.slope += forward * one.slope.x + right * one.slope.y;
+      }
     }
   }
   return total;
@@ -113,11 +129,12 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let tf = tangentFrame(up);
   let steepness = 1.0 - dot(geometric, up);
   let height = length(p) - PLANET_RADIUS;
-  let biome = biomeAt(p, broadNormal(p));
+  let biome = Biome(in.weights.x, in.weights.y, in.weights.z, in.weights.w, in.climate.x, in.climate.y, in.climate.z);
   let rock = biome.rock;
   let snow = biome.snow;
   let meadow = biome.meadow;
   let sand = biome.sand;
+  let detailed = viewDistance < DETAIL_REACH;
 
   let filterFade = (1.0 - smoothstep(4.0, 70.0, viewDistance)) * (1.0 - farField);
   var downhill = tf.wind;
@@ -127,11 +144,17 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   }
   let steep = smoothstep(0.05, 0.2, steepness);
   let steepDir = normalize(mix(tf.side, downhill, 0.35));
-  let bend = 3.5 * gradientNoise3(p * 0.12, SEED + 9u) + 1.2 * gradientNoise3(p * 0.45, SEED + 10u);
-  let shallow = ripple(dot(p, tf.wind) * 26.0 + bend) * tf.wind;
-  let steepRipple = ripple(dot(p, steepDir) * 18.0 + bend * 0.6) * steepDir;
-  let rippleSlope = mix(shallow, steepRipple, steep) * 0.07 * filterFade * sand;
-  let strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+  var rippleSlope = vec3f(0.0);
+  if (detailed && sand > 0.01) {
+    let bend = 3.5 * gradientNoise3(p * 0.12, SEED + 9u) + 1.2 * gradientNoise3(p * 0.45, SEED + 10u);
+    let shallow = ripple(dot(p, tf.wind) * 26.0 + bend) * tf.wind;
+    let steepRipple = ripple(dot(p, steepDir) * 18.0 + bend * 0.6) * steepDir;
+    rippleSlope = mix(shallow, steepRipple, steep) * 0.07 * filterFade * sand;
+  }
+  var strata = 0.0;
+  if (rock > 0.01) {
+    strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+  }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   let prints = footprintField(p, up);
   n = normalize(n - prints.slope * sand);
@@ -143,19 +166,25 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   n = normalize(n + (grainNormal - n * dot(grainNormal, n)) * grainStrength);
 
   var shadow = 1.0;
-  if (dot(geometric, sun) > -0.1) {
-    shadow = terrainShadow(p + geometric * 0.05, sun);
-  } else {
+  let facing = smoothstep(-0.15, 0.25, dot(geometric, sun));
+  if (dot(geometric, sun) <= -0.1) {
     shadow = 0.0;
+  } else if (viewDistance < SHADOW_REACH) {
+    shadow = terrainShadow(p + geometric * 0.05, sun, shadowSteps(viewDistance));
+  } else {
+    shadow = facing;
   }
-  shadow = mix(shadow, smoothstep(-0.15, 0.25, dot(geometric, sun)), smoothstep(80.0, 500.0, viewDistance) * 0.8);
+  shadow = mix(shadow, facing, smoothstep(80.0, SHADOW_REACH, viewDistance));
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = n - up * dot(n, up) * 0.4 * sand;
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6 + snow * 0.4);
   let contrast = clamp(sharpness * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
-  let tone = 0.5 + 0.5 * gradientNoise3(p * 0.07, SEED + 13u);
+  let tone = in.climate.w;
   let rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
-  let grassColor = meadowColor(p, biome);
+  var grassColor = MEADOW;
+  if (meadow > 0.01) {
+    grassColor = meadowColor(p, biome);
+  }
   let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + SNOW * snow;
   let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW * 0.75 * snow) * skyAmbient(n, sun) * hollow;

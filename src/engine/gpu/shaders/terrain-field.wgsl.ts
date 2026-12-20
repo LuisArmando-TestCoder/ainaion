@@ -67,10 +67,18 @@ fn terrainHeight(direction: vec3f) -> f32 {
   return mix(top, bottom, fj);
 }
 
-fn terrainShadow(origin: vec3f, sun: vec3f) -> f32 {
+const SHADOW_STEPS_NEAR = 32;
+const SHADOW_STEPS_FAR = 8;
+
+fn shadowSteps(viewDistance: f32) -> i32 {
+  return i32(mix(f32(SHADOW_STEPS_NEAR), f32(SHADOW_STEPS_FAR), smoothstep(20.0, 250.0, viewDistance)));
+}
+
+fn terrainShadow(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   var visibility = 1.0;
   var t = 0.08;
-  for (var step = 0; step < 48; step++) {
+  let stride = 48.0 / f32(steps);
+  for (var step = 0; step < steps; step++) {
     let p = origin + sun * t;
     let r = length(p);
     if (r >= TERRAIN_TOP) {
@@ -81,7 +89,7 @@ fn terrainShadow(origin: vec3f, sun: vec3f) -> f32 {
       return 0.0;
     }
     visibility = min(visibility, 6.0 * clearance / t);
-    t += max(0.12, clearance * 0.6);
+    t += max(0.12, clearance * 0.6) * stride;
   }
   return smoothstep(0.0, 1.0, visibility);
 }

@@ -1,4 +1,5 @@
 import { buildLodIndices, LOD_STRIDES } from '../mesh/chunk-indices.ts';
+import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { type Vec3 } from '../math/vec3.ts';
 import { CHUNK_COUNT, chunkAngularRadius, chunkCenter, meanQuadWidth } from '../world/cube-sphere.ts';
 import type { Planet } from '../world/planet.ts';
@@ -9,7 +10,7 @@ import type { WorldResources } from './world-resources.ts';
 
 const MAX_QUAD_ANGLE = 0.05;
 
-interface ChunkBounds {
+export interface ChunkBounds {
   readonly center: Vec3;
   readonly angularRadius: number;
 }
@@ -25,7 +26,7 @@ export interface TerrainDraw {
 }
 
 export interface TerrainPass {
-  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3) => TerrainDraw;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>) => TerrainDraw;
 }
 
 function visible(chunk: ChunkBounds, camera: Vec3, distance: number): boolean {
@@ -33,6 +34,12 @@ function visible(chunk: ChunkBounds, camera: Vec3, distance: number): boolean {
   const top = PLANET.radius + PLANET.terrainCeiling;
   const horizon = Math.acos(Math.min(PLANET.radius / Math.max(distance, PLANET.radius), 1)) + Math.acos(PLANET.radius / top);
   return Math.acos(Math.max(-1, Math.min(1, cosine))) < horizon + chunk.angularRadius;
+}
+
+export function inView(chunk: ChunkBounds, planes: readonly Plane[]): boolean {
+  const middle = PLANET.radius + PLANET.terrainCeiling / 2;
+  const center: Vec3 = [chunk.center[0] * middle, chunk.center[1] * middle, chunk.center[2] * middle];
+  return sphereTouches(planes, center, chunk.angularRadius * (PLANET.radius + PLANET.terrainCeiling) + PLANET.terrainCeiling / 2);
 }
 
 export function lodLevel(distanceToChunk: number): number {
@@ -72,20 +79,24 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   });
 
   return {
-    draw: (pass, camera) => {
+    draw: (pass, camera, viewProjection) => {
+      const planes = sidePlanes(viewProjection);
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
       pass.setIndexBuffer(indices, 'uint32');
       const distance = Math.hypot(...camera);
-      let drawn = 0;
+      const nearestFirst = chunks
+        .map((chunk, index) => ({ index, chunk }))
+        .filter(({ chunk }) => visible(chunk, camera, distance) && inView(chunk, planes))
+        .map(({ index, chunk }) => ({ index, gap: distanceToChunk(chunk, camera) }))
+        .sort((a, b) => a.gap - b.gap);
       let triangles = 0;
-      chunks.forEach((chunk, index) => {
-        if (!visible(chunk, camera, distance)) return;
-        const range = ranges[lodLevel(distanceToChunk(chunk, camera))]!;
+      nearestFirst.forEach(({ index, gap }) => {
+        const range = ranges[lodLevel(gap)]!;
         pass.drawIndexed(range.indexCount, 1, range.firstIndex, 0, index);
-        drawn++;
         triangles += range.indexCount / 3;
       });
+      const drawn = nearestFirst.length;
       return { chunks: drawn, triangles };
     },
   };
