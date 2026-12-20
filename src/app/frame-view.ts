@@ -3,7 +3,7 @@ import type { FrameView } from '../engine/gpu/renderer.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
 import { add, normalize, scale } from '../engine/math/vec3.ts';
 import type { Simulation } from '../engine/physics/simulation.ts';
-import { rightOf, STEP_UP, upOf } from '../engine/physics/walker.ts';
+import { rightOf, upOf } from '../engine/physics/walker.ts';
 import { groundUnder } from '../engine/world/planet.ts';
 import { MOON, moonPosition } from '../engine/world/sky.ts';
 import { TERRAIN } from '../engine/world/terrain-params.ts';
@@ -22,7 +22,7 @@ function figureSegments(simulation: Simulation): Segment[] {
   const radius = Math.hypot(...walker.position);
   const ground: FootGround = (side, forward) => {
     const foot = toWorld([side * HIP_HALF_WIDTH, 0.03, forward]);
-    return groundUnder(simulation.planet, normalize(foot), radius, STEP_UP, walker.cell).radius - radius;
+    return groundUnder(simulation.planet, normalize(foot)).radius - radius;
   };
   return pose(walker.phase, walker.speed, ground).map((segment) => ({ from: toWorld(segment.from), to: toWorld(segment.to), radius: segment.radius }));
 }

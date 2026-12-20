@@ -8,9 +8,6 @@ const T = TERRAIN;
 
 export const WORLD_WGSL = `
 const PLANET_RADIUS = ${f32(PLANET.radius)};
-const LAYER_HEIGHT = ${f32(PLANET.layerHeight)};
-const LAYERS: u32 = ${PLANET.layers}u;
-const TERRAIN_TOP = ${f32(PLANET.radius + PLANET.layers * PLANET.layerHeight)};
 const ATMOSPHERE_RADIUS = ${f32(PLANET.radius + PLANET.atmosphereHeight)};
 const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
 

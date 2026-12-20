@@ -2,7 +2,7 @@ import { footOffset, HIP_HALF_WIDTH, phaseRate, strideLength } from '../anim/gai
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
-  readonly under: (direction: Vec3, radius: number, stepUp: number, hint: number) => { readonly cell: number; readonly radius: number };
+  readonly under: (direction: Vec3) => { readonly radius: number };
 }
 
 export interface WalkerState {
@@ -11,7 +11,6 @@ export interface WalkerState {
   readonly speed: number;
   readonly fallSpeed: number;
   readonly phase: number;
-  readonly cell: number;
   readonly blocked: boolean;
   readonly grounded: boolean;
 }
@@ -49,14 +48,13 @@ export function rightOf(state: WalkerState): Vec3 {
 
 export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): WalkerState {
   const up = normalize(direction);
-  const hit = ground.under(up, 1e9, 0, 0);
+  const hit = ground.under(up);
   return {
     position: scale(up, hit.radius),
     forward: normalize(tangentPart(heading, up)),
     speed: 0,
     fallSpeed: 0,
     phase: 0,
-    cell: hit.cell,
     blocked: false,
     grounded: true,
   };
@@ -91,10 +89,10 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const targetSpeed = WALK_SPEED * intent.forward * (state.blocked ? 0 : 1);
   let speed = approach(state.speed, targetSpeed, ACCELERATION * seconds);
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
-  const ahead = ground.under(moved, radius, STEP_UP, state.cell);
+  const ahead = ground.under(moved);
   const blocked = ahead.radius > radius + STEP_UP;
   const direction = blocked ? up : moved;
-  const here = blocked ? ground.under(up, radius, STEP_UP, state.cell) : ahead;
+  const here = blocked ? ground.under(up) : ahead;
   if (blocked) speed = 0;
   else if (here.radius > radius + 1e-6) speed *= STEP_SLOWDOWN ** (seconds * 60 * 0.15);
 
@@ -116,7 +114,6 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     speed,
     fallSpeed,
     phase: fraction(state.phase + phaseRate(speed) * seconds * Math.sign(speed || 1)),
-    cell: here.cell,
     blocked,
     grounded,
   };

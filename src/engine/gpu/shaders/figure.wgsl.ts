@@ -1,11 +1,12 @@
-import { commonWgsl, VOXEL_WGSL, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
 
 export function figureWgsl(seed: number): string {
   return `
 ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
-${VOXEL_WGSL}
+${TERRAIN_FIELD_WGSL}
 @group(1) @binding(0) var<storage, read> segments: array<vec4f>;
 
 struct VertexOut {
@@ -34,7 +35,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let view = normalize(frame.camera.xyz - in.world);
   let sun = frame.sun.xyz;
   let up = normalize(in.world);
-  let shadow = voxelShadow(in.world + n * 0.02, sun);
+  let shadow = terrainShadow(in.world + n * 0.02, sun);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * shadow;
   let albedo = vec3f(0.035, 0.033, 0.034);
   let diffuse = albedo * (sunLight * max(dot(n, sun), 0.0) + skyAmbient(up, sun) * (0.6 + 0.4 * dot(n, up)));

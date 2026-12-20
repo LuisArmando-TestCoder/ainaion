@@ -1,6 +1,7 @@
+import { meanQuadWidth } from '../../world/cube-sphere.ts';
 import { FOOTPRINT, PLANET } from '../../world/terrain-params.ts';
-import { meanCellWidth } from '../../world/hex-planet.ts';
-import { commonWgsl, VOXEL_WGSL, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const FOOTPRINT_SLOTS = FOOTPRINT.capacity * 2;
 
@@ -8,30 +9,40 @@ export function terrainWgsl(seed: number): string {
   return `
 ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
-${VOXEL_WGSL}
+${TERRAIN_FIELD_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
+const ROCK = vec3f(0.56, 0.37, 0.27);
+const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const GRAIN_SCALE = 90.0;
-const CELL_WIDTH = ${meanCellWidth(PLANET.frequency, PLANET.radius).toFixed(4)};
-
-struct VertexIn {
-  @location(0) position: vec3f,
-  @location(1) normal: vec4f,
-  @location(2) material: vec4f,
-}
+const QUAD_WIDTH = ${meanQuadWidth().toFixed(4)};
+const SKIRT_DEPTH = ${PLANET.skirtDepth.toFixed(2)};
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
-  @location(2) ao: f32,
-  @location(3) tint: f32,
+}
+
+fn gridPoint(chunk: u32, i: i32, j: i32) -> vec3f {
+  return gridDirection(chunk, f32(i), f32(j)) * (PLANET_RADIUS + storedHeight(chunk, i, j));
 }
 
 @vertex
-fn vertexMain(in: VertexIn) -> VertexOut {
-  return VertexOut(frame.viewProjection * vec4f(in.position, 1.0), in.position, in.normal.xyz, in.material.x, in.material.y);
+fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk: u32) -> VertexOut {
+  let gridVertices = GRID_SIDE * GRID_SIDE;
+  let skirt = vertex >= gridVertices;
+  let id = select(vertex, vertex - gridVertices, skirt);
+  let i = i32(id % GRID_SIDE);
+  let j = i32(id / GRID_SIDE);
+  let across = gridPoint(chunk, i + 1, j) - gridPoint(chunk, i - 1, j);
+  let along = gridPoint(chunk, i, j + 1) - gridPoint(chunk, i, j - 1);
+  let normal = normalize(cross(along, across));
+  let direction = gridDirection(chunk, f32(i), f32(j));
+  let radius = PLANET_RADIUS + storedHeight(chunk, i, j) - select(0.0, SKIRT_DEPTH, skirt);
+  let world = direction * radius;
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal);
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -55,14 +66,6 @@ fn tangentFrame(up: vec3f) -> Frame3 {
   }
   wind = normalize(wind);
   return Frame3(up, wind, cross(up, wind));
-}
-
-fn macroSlope(up: vec3f, f: Frame3) -> vec2f {
-  let eps = 0.8;
-  let h0 = surfaceHeight(up * PLANET_RADIUS, SEED);
-  let h1 = surfaceHeight(normalize(up * PLANET_RADIUS + f.wind * eps) * PLANET_RADIUS, SEED);
-  let h2 = surfaceHeight(normalize(up * PLANET_RADIUS + f.side * eps) * PLANET_RADIUS, SEED);
-  return vec2f(h1 - h0, h2 - h0) / eps;
 }
 
 fn ripple(phase: f32) -> f32 {
@@ -95,75 +98,65 @@ fn footprintField(p: vec3f, up: vec3f) -> PrintField {
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let p = in.world;
   let up = normalize(p);
-  let farField = smoothstep(CELL_WIDTH / 4.0, CELL_WIDTH / 1.5, length(fwidth(p)));
+  let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
   let toCamera = frame.camera.xyz - p;
   let viewDistance = length(toCamera);
   let view = toCamera / viewDistance;
   let sun = frame.sun.xyz;
   let geometric = normalize(in.normal);
-  let isCap = dot(geometric, up) > 0.9;
   let tf = tangentFrame(up);
+  let steepness = 1.0 - dot(geometric, up);
+  let rock = smoothstep(0.16, 0.34, steepness + 0.12 * gradientNoise3(p * 0.2, SEED + 12u));
+  let sand = 1.0 - rock;
 
-  var slope = vec2f(0.0);
-  if (isCap && viewDistance < 160.0) {
-    slope = macroSlope(up, tf);
+  let filterFade = (1.0 - smoothstep(4.0, 70.0, viewDistance)) * (1.0 - farField);
+  var downhill = tf.wind;
+  let tangentSlope = geometric - up * dot(geometric, up);
+  if (length(tangentSlope) > 1e-3) {
+    downhill = normalize(tangentSlope);
   }
-  let macroNormal = normalize(up - tf.wind * slope.x - tf.side * slope.y);
-  var hollow = 1.0;
-  var n = select(geometric, normalize(mix(geometric, macroNormal, 0.5)), isCap);
-
-  let filterFade = 1.0 - smoothstep(4.0, 70.0, viewDistance);
-  let steep = smoothstep(0.2, 0.6, length(slope));
-  if (isCap) {
-    var downhill = tf.wind;
-    if (length(slope) > 1e-3) {
-      downhill = normalize(tf.wind * slope.x + tf.side * slope.y);
-    }
-    let shallowDir = tf.wind;
-    let steepDir = normalize(mix(tf.side, downhill, 0.35));
-    let bend = 3.5 * gradientNoise3(p * 0.12, SEED + 9u) + 1.2 * gradientNoise3(p * 0.45, SEED + 10u);
-    let shallow = ripple(dot(p, shallowDir) * 26.0 + bend) * shallowDir;
-    let steepRipple = ripple(dot(p, steepDir) * 18.0 + bend * 0.6) * steepDir;
-    let rippleSlope = mix(shallow, steepRipple, steep) * 0.07 * filterFade;
-    n = normalize(n - rippleSlope);
-    let prints = footprintField(p, up);
-    n = normalize(n - prints.slope);
-    hollow = clamp(1.0 + prints.depth * 8.0, 0.6, 1.0);
-  } else {
-    let strata = ripple(length(p) * 13.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
-    n = normalize(n - up * strata * 0.05 * filterFade);
-  }
+  let steep = smoothstep(0.05, 0.2, steepness);
+  let steepDir = normalize(mix(tf.side, downhill, 0.35));
+  let bend = 3.5 * gradientNoise3(p * 0.12, SEED + 9u) + 1.2 * gradientNoise3(p * 0.45, SEED + 10u);
+  let shallow = ripple(dot(p, tf.wind) * 26.0 + bend) * tf.wind;
+  let steepRipple = ripple(dot(p, steepDir) * 18.0 + bend * 0.6) * steepDir;
+  let rippleSlope = mix(shallow, steepRipple, steep) * 0.07 * filterFade * sand;
+  let strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+  var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
+  let prints = footprintField(p, up);
+  n = normalize(n - prints.slope * sand);
+  let hollow = clamp(1.0 + prints.depth * 8.0 * sand, 0.6, 1.0);
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
-  let grainCell = vec3i(floor(p * GRAIN_SCALE));
-  let grainNormal = randomUnit(grainCell, 21u);
+  let grainNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE)), 21u);
   n = normalize(n + (grainNormal - n * dot(grainNormal, n)) * grainStrength);
 
-  n = normalize(mix(n, up, farField));
   var shadow = 1.0;
-  if (farField < 1.0) {
-    shadow = select(0.0, voxelShadow(p + geometric * 0.03, sun), dot(geometric, sun) > -0.05);
+  if (dot(geometric, sun) > -0.1) {
+    shadow = terrainShadow(p + geometric * 0.05, sun);
+  } else {
+    shadow = 0.0;
   }
-  shadow = mix(shadow, 1.0, farField);
   let sunLight = sunLightAt(p, sun, frame.sun.w);
-  let flattened = n - up * dot(n, up) * 0.4;
-  let contrast = clamp(mix(4.0, 1.6, farField) * dot(flattened, sun), 0.0, 1.0) * shadow;
-  let ao = mix(in.ao * hollow, 0.85, farField);
-  let albedo = SAND * (0.9 + 0.2 * in.tint);
-  let ambient = SAND_SHADOW * skyAmbient(up, sun) * ao;
-  let lit = albedo * sunLight * (0.55 + 0.45 * ao);
+  let flattened = n - up * dot(n, up) * 0.4 * sand;
+  let contrast = clamp(mix(mix(4.0, 1.6, farField), 1.3, rock) * dot(flattened, sun), 0.0, 1.0) * shadow;
+  let tone = 0.5 + 0.5 * gradientNoise3(p * 0.07, SEED + 13u);
+  let rockColor = mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0));
+  let albedo = mix(SAND * (0.92 + 0.16 * tone), rockColor, rock);
+  let ambient = mix(SAND_SHADOW, rockColor * 0.7, rock) * skyAmbient(n, sun) * hollow;
+  let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
-  color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * ao;
+  color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * sand;
 
   let halfway = normalize(sun + view);
-  color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow;
+  color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow * sand;
 
   let glitterNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE * 0.7)), 33u);
   let sparkle = smoothstep(0.9975, 1.0, dot(glitterNormal, halfway)) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
-  color += sparkle * 2.0 * sunLight * shadow;
+  color += sparkle * 2.0 * sunLight * shadow * sand;
 
   return vec4f(color, 1.0);
 }

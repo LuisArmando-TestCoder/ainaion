@@ -70,12 +70,12 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
         colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
         depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
-      const chunksDrawn = terrain.draw(pass, view.camera);
+      const drawn = terrain.draw(pass, view.camera);
       figure.draw(pass);
       pass.end();
       composite.draw(encoder, scene, output);
       device.queue.submit([encoder.finish()]);
-      return { chunksDrawn, triangles: terrain.triangleCount };
+      return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
     },
   };
 }

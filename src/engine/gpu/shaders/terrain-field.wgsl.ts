@@ -1,0 +1,82 @@
+import { CHUNK_COUNT, FACES, GRID_SIDE, HEIGHT_SIDE, HEIGHTS_PER_CHUNK } from '../../world/cube-sphere.ts';
+import { PLANET } from '../../world/terrain-params.ts';
+
+const vector = (v: readonly number[]): string => `vec3f(${v.map((x) => x.toFixed(1)).join(', ')})`;
+
+export const CUBE_SPHERE_WGSL = `
+const CHUNKS_PER_FACE: u32 = ${PLANET.chunksPerFace}u;
+const CHUNK_QUADS = ${PLANET.chunkQuads}.0;
+const GRID_SIDE: u32 = ${GRID_SIDE}u;
+const HEIGHT_SIDE: u32 = ${HEIGHT_SIDE}u;
+const HEIGHTS_PER_CHUNK: u32 = ${HEIGHTS_PER_CHUNK}u;
+const CHUNK_COUNT: u32 = ${CHUNK_COUNT}u;
+const TERRAIN_TOP = ${PLANET.radius + PLANET.terrainCeiling}.0;
+const QUARTER_TURN = 0.78539816;
+
+const FACE_NORMALS = array<vec3f, 6>(${FACES.map((f) => vector(f.normal)).join(', ')});
+const FACE_RIGHTS = array<vec3f, 6>(${FACES.map((f) => vector(f.right)).join(', ')});
+const FACE_DOWNS = array<vec3f, 6>(${FACES.map((f) => vector(f.down)).join(', ')});
+
+fn gridDirection(chunk: u32, i: f32, j: f32) -> vec3f {
+  let perFace = CHUNKS_PER_FACE * CHUNKS_PER_FACE;
+  let face = chunk / perFace;
+  let local = chunk - face * perFace;
+  let column = f32(local % CHUNKS_PER_FACE);
+  let row = f32(local / CHUNKS_PER_FACE);
+  let s = ((column + i / CHUNK_QUADS) / f32(CHUNKS_PER_FACE)) * 2.0 - 1.0;
+  let t = ((row + j / CHUNK_QUADS) / f32(CHUNKS_PER_FACE)) * 2.0 - 1.0;
+  return normalize(FACE_NORMALS[face] + FACE_RIGHTS[face] * tan(s * QUARTER_TURN) + FACE_DOWNS[face] * tan(t * QUARTER_TURN));
+}
+`;
+
+export const TERRAIN_FIELD_WGSL = `
+fn storedHeight(chunk: u32, i: i32, j: i32) -> f32 {
+  return heights[chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)];
+}
+
+fn terrainHeight(direction: vec3f) -> f32 {
+  var face = 0u;
+  var best = -2.0;
+  for (var f = 0u; f < 6u; f++) {
+    let facing = dot(direction, FACE_NORMALS[f]);
+    if (facing > best) {
+      best = facing;
+      face = f;
+    }
+  }
+  let s = atan(dot(direction, FACE_RIGHTS[face]) / best) / QUARTER_TURN;
+  let t = atan(dot(direction, FACE_DOWNS[face]) / best) / QUARTER_TURN;
+  let cells = f32(CHUNKS_PER_FACE);
+  let u = clamp((s * 0.5 + 0.5) * cells, 0.0, cells - 1e-4);
+  let v = clamp((t * 0.5 + 0.5) * cells, 0.0, cells - 1e-4);
+  let chunk = face * CHUNKS_PER_FACE * CHUNKS_PER_FACE + u32(v) * CHUNKS_PER_FACE + u32(u);
+  let gi = fract(u) * CHUNK_QUADS;
+  let gj = fract(v) * CHUNK_QUADS;
+  let i = i32(floor(gi));
+  let j = i32(floor(gj));
+  let fi = gi - f32(i);
+  let fj = gj - f32(j);
+  let top = mix(storedHeight(chunk, i, j), storedHeight(chunk, i + 1, j), fi);
+  let bottom = mix(storedHeight(chunk, i, j + 1), storedHeight(chunk, i + 1, j + 1), fi);
+  return mix(top, bottom, fj);
+}
+
+fn terrainShadow(origin: vec3f, sun: vec3f) -> f32 {
+  var visibility = 1.0;
+  var t = 0.08;
+  for (var step = 0; step < 48; step++) {
+    let p = origin + sun * t;
+    let r = length(p);
+    if (r >= TERRAIN_TOP) {
+      break;
+    }
+    let clearance = r - PLANET_RADIUS - terrainHeight(p / r);
+    if (clearance < 0.0) {
+      return 0.0;
+    }
+    visibility = min(visibility, 6.0 * clearance / t);
+    t += max(0.12, clearance * 0.6);
+  }
+  return smoothstep(0.0, 1.0, visibility);
+}
+`;

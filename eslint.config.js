@@ -1,10 +1,15 @@
 import tseslint from 'typescript-eslint';
 import { noComments } from './lint/no-comments.js';
 
+const RETIRED_TERRAIN = {
+  group: ['**/hex-planet*', '**/hexel-*', '**/columns*', '**/cell-cube*', '**/geodesic*'],
+  message: 'The planet is a smooth height field on a cube-sphere; hex cells and voxel columns were retired. Query engine/world/planet instead.',
+};
+
 const layer = (files, allowed, message) => ({
   files,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }] }],
+    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, RETIRED_TERRAIN] }],
   },
 });
 
@@ -24,6 +29,7 @@ export default tseslint.config(
         { object: 'performance', property: 'now', message: 'Time flows only from engine/clock.' },
         { object: 'navigator', property: 'gpu', message: 'Only engine/gpu talks to the GPU.' },
       ],
+      'no-restricted-imports': ['error', { patterns: [RETIRED_TERRAIN] }],
       'no-restricted-globals': [
         'error',
         { name: 'setTimeout', message: 'No timers: time flows from the fixed-step loop. Fix the ordering instead of waiting.' },

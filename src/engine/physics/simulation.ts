@@ -22,7 +22,7 @@ export function startDirection(sun: Vec3): Vec3 {
 }
 
 export function createSimulation(planet: Planet): Simulation {
-  const ground: Ground = { under: (direction, radius, stepUp, hint) => groundUnder(planet, direction, radius, stepUp, hint) };
+  const ground: Ground = { under: (direction) => groundUnder(planet, direction) };
   const footprints = createFootprintField();
   const sun0 = sunDirection(0);
   let walker = createWalker(startDirection(sun0), sun0, ground);

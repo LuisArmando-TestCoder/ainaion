@@ -1,11 +1,11 @@
 export const WORLD_SEED = 7;
 
 export const PLANET = {
-  frequency: 96,
-  chunkFrequency: 8,
   radius: 137,
-  layerHeight: 0.5,
-  layers: 32,
+  terrainCeiling: 26,
+  chunksPerFace: 8,
+  chunkQuads: 32,
+  skirtDepth: 2,
   atmosphereHeight: 95,
 } as const;
 
@@ -43,9 +43,6 @@ export const TERRAIN = {
   swellFrequency: 0.05,
   swellAmplitude: 1.0,
   swellOctaves: 3,
-  overhangBand: 3,
-  overhangFrequency: 0.26,
-  overhangAmplitude: 1.9,
   windX: 0.62,
   windY: 0.35,
   windZ: 0.70,

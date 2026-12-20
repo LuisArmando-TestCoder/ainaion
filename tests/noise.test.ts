@@ -22,9 +22,9 @@ test('3D gradient noise is zero on lattice points and bounded elsewhere', () => 
   }
 });
 
-test('surface height is deterministic per seed, bounded by the column, and continuous', () => {
+test('surface height is deterministic per seed, inside the terrain envelope, and continuous', () => {
   const random = createRng(2);
-  const ceiling = PLANET.layers * PLANET.layerHeight;
+  const ceiling = PLANET.terrainCeiling;
   for (let i = 0; i < 3000; i++) {
     const z = random() * 2 - 1;
     const angle = random() * Math.PI * 2;
@@ -32,7 +32,7 @@ test('surface height is deterministic per seed, bounded by the column, and conti
     const p: [number, number, number] = [ring * Math.cos(angle), ring * Math.sin(angle), z * PLANET.radius];
     const h = surfaceHeight(...p, 7);
     assert.equal(h, surfaceHeight(...p, 7));
-    assert.ok(h > -ceiling && h < ceiling * 2, `height ${h} outside envelope`);
+    assert.ok(h > 0 && h < ceiling, `height ${h} outside envelope`);
     assert.ok(Math.abs(surfaceHeight(p[0] + 0.01, p[1], p[2], 7) - h) < 0.05, 'height jumps between neighbouring points');
   }
   assert.notEqual(surfaceHeight(10, 120, -40, 7), surfaceHeight(10, 120, -40, 8));

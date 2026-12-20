@@ -13,7 +13,7 @@ const START: Vec3 = normalize([-0.02, 0, 1]);
 const planet = buildPlanet(7);
 
 function terrace(rise: number): Ground {
-  return { under: (direction) => ({ cell: direction[0] > 0 ? 1 : 0, radius: RADIUS + (direction[0] > 0 ? rise : 0) }) };
+  return { under: (direction) => ({ radius: RADIUS + (direction[0] > 0 ? rise : 0) }) };
 }
 
 function walkEast(ground: Ground, frames: number, observe: (state: WalkerState) => void = () => {}): WalkerState {
@@ -60,7 +60,7 @@ test('on the planet the walker never sinks below the ground it stands on', () =>
     const walker = simulation.walker();
     const radius = radiusOf(walker);
     assert.ok(Number.isFinite(radius), 'walker position became non-finite');
-    const ground = groundUnder(planet, normalize(walker.position), radius, 0, walker.cell);
+    const ground = groundUnder(planet, normalize(walker.position));
     assert.ok(radius >= ground.radius - 1e-9, `walker at ${radius} below ground ${ground.radius}`);
   }
 });
@@ -74,7 +74,7 @@ test('the same inputs replay to the same place', () => {
   assert.deepEqual(run(), run());
 });
 
-test('the voxel clearance ray stops at the ground and passes through open sky', () => {
+test('the clearance ray stops at the ground and passes through open sky', () => {
   const up = normalize([0.3, 0.8, -0.5]);
   const high: Vec3 = [up[0] * 200, up[1] * 200, up[2] * 200];
   const higher: Vec3 = [up[0] * 230, up[1] * 230, up[2] * 230];
@@ -83,5 +83,5 @@ test('the voxel clearance ray stops at the ground and passes through open sky', 
   const fraction = clearFraction(planet, high, core);
   assert.ok(fraction > 0 && fraction < 1);
   const stop = 200 * (1 - fraction);
-  assert.ok(stop >= 137 - 0.3 && stop <= 137 + 16 + 0.3, `ray stopped at radius ${stop}`);
+  assert.ok(stop >= 137 - 0.3 && stop <= 137 + 26 + 0.3, `ray stopped at radius ${stop}`);
 });
