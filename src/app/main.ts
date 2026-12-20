@@ -2,6 +2,7 @@ import figureBytes from '../../assets/figure.bin';
 import { parseFigureMesh } from '../engine/body/figure-mesh.ts';
 import { FIGURE_BONES } from '../engine/body/figure-rig.ts';
 import { STEP_SECONDS, startFixedStepLoop } from '../engine/clock/fixed-step.ts';
+import { between, type Snapshot } from './interpolation.ts';
 import { createGpuContext } from '../engine/gpu/context.ts';
 import { createRenderer, type RenderStats } from '../engine/gpu/renderer.ts';
 import { createSimulation } from '../engine/physics/simulation.ts';
@@ -46,7 +47,12 @@ async function start(): Promise<void> {
   gpu.device.lost.then((info) => showFailure(`The GPU device was lost: ${info.message}`));
   gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`));
 
+  const snapshot = (): Snapshot => ({ body: simulation.body(), camera: camera.pose() });
+  let previous = snapshot();
+  let blend = 1;
+
   const step = (seconds: number): void => {
+    previous = snapshot();
     const controls = input.read();
     simulation.step(journeyIntent(controls, simulation.walker(), simulation.sun()), seconds);
     const walker = simulation.walker();
@@ -54,10 +60,12 @@ async function start(): Promise<void> {
   };
 
   const drawInto = (output: GPUTexture): void => {
-    stats = renderer.render(buildFrameView(simulation, camera.pose(), output.width / output.height, footprints), output);
+    const shown = between(previous, snapshot(), blend);
+    stats = renderer.render(buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, footprints), output);
   };
 
-  const draw = (): void => {
+  const draw = (stepBlend: number): void => {
+    blend = stepBlend;
     const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
     drawInto(gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio))));
   };

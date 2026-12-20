@@ -1,4 +1,5 @@
 import tseslint from 'typescript-eslint';
+import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { noComments } from './lint/no-comments.js';
 
 const RETIRED_TERRAIN = {
@@ -17,9 +18,10 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing } } },
     rules: {
       'ainaion/no-comments': 'error',
+      'ainaion/frame-rate-smoothing': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'off',
       'no-restricted-properties': [

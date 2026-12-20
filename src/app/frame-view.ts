@@ -1,3 +1,4 @@
+import type { BodyPose } from '../engine/body/anatomy.ts';
 import { boneMatrices } from '../engine/body/skinning.ts';
 import type { FrameView } from '../engine/gpu/renderer.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
@@ -11,7 +12,7 @@ const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 
-export function buildFrameView(simulation: Simulation, camera: CameraPose, aspect: number, footprints: Float32Array): FrameView {
+export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, footprints: Float32Array): FrameView {
   const seconds = simulation.seconds();
   const view = lookAt(camera.eye, camera.target, camera.up);
   const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), view);
@@ -29,7 +30,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, aspec
     moonRadius: MOON.radius,
     cloudDrift: [TERRAIN.windX * seconds * CLOUD_DRIFT, TERRAIN.windY * seconds * CLOUD_DRIFT, TERRAIN.windZ * seconds * CLOUD_DRIFT],
     cloudCoverage: CLOUD_COVERAGE,
-    figureBones: boneMatrices(simulation.body()),
+    figureBones: boneMatrices(body),
     footprints,
     footprintCount,
   };

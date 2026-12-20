@@ -129,6 +129,10 @@ function tilted(point: Vec3, lean: number): Vec3 {
   return rotateAround(point, RIGHT, lean);
 }
 
+function banked(point: Vec3, side: number): Vec3 {
+  return rotateAround(point, FORWARD, -side);
+}
+
 function arm(side: Side, shoulder: Vec3, swing: number, lean: number): Partial<Record<Joint, Vec3>> {
   const out = sideSign(side) * GAIT.armOutward;
   const upper = rotateAround(rotateAround(DOWN, RIGHT, -swing - lean * 0.5), FORWARD, out);
@@ -150,7 +154,15 @@ const ANKLES = Object.fromEntries(
 const HEEL_RAISE_PASSES = 8;
 const DEGREE = Math.PI / 180;
 
+export interface Lean {
+  readonly forward: number;
+  readonly side: number;
+}
+
+export const UPRIGHT: Lean = { forward: 0, side: 0 };
+
 interface Stance {
+  readonly lean: Lean;
   readonly phase: number;
   readonly stride: number;
   readonly weight: number;
@@ -159,6 +171,7 @@ interface Stance {
 
 function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): MutablePose {
   const { phase, stride, weight, terrain } = stance;
+  const bank = stance.lean.side;
   const cycle = 2 * Math.PI * phase;
   const feet = {
     L: placeFoot('L', phase, stride, weight, terrain, heelRaise.L),
@@ -174,11 +187,11 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): Mu
     ...SIDES.map((side) => highestReachableHip(sway + hipOffset(side)[0], hipOffset(side)[2], feet[side].ankle) - hipOffset(side)[1]),
   );
   const midHip: Vec3 = [sway, hipY, 0];
-  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(terrain.slope);
-  const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), yaw));
+  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(terrain.slope) + stance.lean.forward;
+  const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(banked(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), bank * 0.5), yaw));
   const belly = pelvisPart('belly');
   const chestYaw = -GAIT.chestCounterYaw * yaw;
-  const chestPart = (joint: Joint): Vec3 => add(belly, yawed(tilted(sub(REST_POSE[joint], REST_POSE.belly), lean), chestYaw));
+  const chestPart = (joint: Joint): Vec3 => add(belly, yawed(banked(tilted(sub(REST_POSE[joint], REST_POSE.belly), lean), bank), chestYaw));
   const neck = chestPart('neck');
   const head = add(neck, tilted(sub(REST_POSE.head, REST_POSE.neck), lean * (1 - GAIT.headSteadiness)));
   const swing = GAIT.armSwing * weight * Math.cos(cycle);
@@ -202,10 +215,10 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): Mu
   } as MutablePose;
 }
 
-export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND): BodyPose {
+export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND, lean: Lean = UPRIGHT): BodyPose {
   const weight = Math.min(Math.abs(speed) / 0.4, 1);
   const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
-  const stance: Stance = { phase, weight, terrain: { ground, slope }, stride: strideLength(speed) * (1 - GAIT.slopeStride * Math.abs(slope)) };
+  const stance: Stance = { lean, phase, weight, terrain: { ground, slope }, stride: strideLength(speed) * (1 - GAIT.slopeStride * Math.abs(slope)) };
   const heelRaise = { L: 0, R: 0 };
   let pose = assemble(stance, heelRaise);
   for (let pass = 0; pass < HEEL_RAISE_PASSES; pass++) {
