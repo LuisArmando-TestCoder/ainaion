@@ -1,5 +1,6 @@
 import { type HexGrid } from './hex-planet.ts';
-import { gradientNoise3, surfaceHeight } from './noise.ts';
+import { gradientNoise3 } from './noise.ts';
+import { surfaceHeight } from './terrain.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export type Columns = Uint32Array;

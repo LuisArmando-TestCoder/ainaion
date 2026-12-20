@@ -1,5 +1,6 @@
 import { createRng } from '../src/engine/rng/rng.ts';
-import { gradientNoise3, surfaceHeight } from '../src/engine/world/noise.ts';
+import { gradientNoise3 } from '../src/engine/world/noise.ts';
+import { surfaceHeight } from '../src/engine/world/terrain.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
 

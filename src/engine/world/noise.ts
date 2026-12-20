@@ -1,5 +1,3 @@
-import { TERRAIN } from './terrain-params.ts';
-
 const GRADIENTS = [
   1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 0,
   1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, -1,
@@ -58,22 +56,80 @@ export function fbm3(x: number, y: number, z: number, seed: number, octaves: num
   return sum;
 }
 
-function ridge(x: number, y: number, z: number, seed: number): number {
-  const crest = Math.max(1 - Math.abs(gradientNoise3(x, y, z, seed)) * TERRAIN.ridgeSharpness, 0);
-  return crest ** TERRAIN.ridgeExponent;
+export type NoiseSample = readonly [value: number, dx: number, dy: number, dz: number];
+
+function gradientAt(cx: number, cy: number, cz: number, seed: number): readonly [number, number, number] {
+  const k = (hash3(cx, cy, cz, seed) & 15) * 3;
+  return [GRADIENTS[k]!, GRADIENTS[k + 1]!, GRADIENTS[k + 2]!];
 }
 
-export function surfaceHeight(x: number, y: number, z: number, seed: number): number {
-  const t = TERRAIN;
-  const wf = t.warpFrequency;
-  const px = x + t.warpAmplitude * gradientNoise3(x * wf + 5.2, y * wf + 1.3, z * wf + 7.7, seed);
-  const py = y + t.warpAmplitude * gradientNoise3(x * wf + 1.7, y * wf + 9.2, z * wf + 3.1, seed + 1);
-  const pz = z + t.warpAmplitude * gradientNoise3(x * wf + 8.3, y * wf + 2.8, z * wf + 4.4, seed + 2);
-  const along = (px * t.windX + py * t.windY + pz * t.windZ) * t.duneFrequency * (1 - 1 / t.duneStretch);
-  const qx = (px * t.duneFrequency) / t.duneStretch + t.windX * along;
-  const qy = (py * t.duneFrequency) / t.duneStretch + t.windY * along;
-  const qz = (pz * t.duneFrequency) / t.duneStretch + t.windZ * along;
-  const dunes = ridge(qx, qy, qz, seed + 3) + t.duneDetailWeight * ridge(qx * 2.1 + 3.1, qy * 2.1 - 1.7, qz * 2.1 + 0.4, seed + 4);
-  const swells = fbm3(x * t.swellFrequency, y * t.swellFrequency, z * t.swellFrequency, seed + 5, t.swellOctaves);
-  return t.baseHeight + t.duneAmplitude * dunes + t.swellAmplitude * swells;
+function fadeSlope(t: number): number {
+  return 30 * t * t * (t - 1) * (t - 1);
+}
+
+export function gradientNoiseDerivative3(x: number, y: number, z: number, seed: number): NoiseSample {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fy = y - iy;
+  const fz = z - iz;
+  const g = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => gradientAt(ix + (i & 1), iy + ((i >> 1) & 1), iz + ((i >> 2) & 1), seed));
+  const v = g.map(([gx, gy, gz], i) => gx * (fx - (i & 1)) + gy * (fy - ((i >> 1) & 1)) + gz * (fz - ((i >> 2) & 1)));
+  const [a, b, c, d, e, f, gg, h] = v as [number, number, number, number, number, number, number, number];
+  const u = fade(fx);
+  const w = fade(fy);
+  const t = fade(fz);
+  const k1 = b - a;
+  const k2 = c - a;
+  const k3 = e - a;
+  const k4 = a - b - c + d;
+  const k5 = a - c - e + gg;
+  const k6 = a - b - e + f;
+  const k7 = -a + b + c - d + e - f - gg + h;
+  const value = a + u * k1 + w * k2 + t * k3 + u * w * k4 + w * t * k5 + t * u * k6 + u * w * t * k7;
+  const slope = [fadeSlope(fx), fadeSlope(fy), fadeSlope(fz)] as const;
+  const blend = (axis: 0 | 1 | 2): number => {
+    const [ga, gb, gc, gd, ge, gf, gg2, gh] = g.map((vector) => vector[axis]) as [number, number, number, number, number, number, number, number];
+    return ga + u * (gb - ga) + w * (gc - ga) + t * (ge - ga) + u * w * (ga - gb - gc + gd) + w * t * (ga - gc - ge + gg2) + t * u * (ga - gb - ge + gf) + u * w * t * (-ga + gb + gc - gd + ge - gf - gg2 + gh);
+  };
+  return [
+    value,
+    blend(0) + slope[0] * (k1 + w * k4 + t * k6 + w * t * k7),
+    blend(1) + slope[1] * (k2 + u * k4 + t * k5 + u * t * k7),
+    blend(2) + slope[2] * (k3 + w * k5 + u * k6 + u * w * k7),
+  ];
+}
+
+export function erodedFbm3(x: number, y: number, z: number, seed: number, octaves: number, erosion: number): number {
+  let sum = 0;
+  let amplitude = 1;
+  let frequency = 1;
+  let gx = 0;
+  let gy = 0;
+  let gz = 0;
+  for (let octave = 0; octave < octaves; octave++) {
+    const [value, dx, dy, dz] = gradientNoiseDerivative3(x * frequency, y * frequency, z * frequency, seed + octave);
+    gx += dx;
+    gy += dy;
+    gz += dz;
+    sum += (amplitude * value) / (1 + erosion * (gx * gx + gy * gy + gz * gz));
+    amplitude *= 0.5;
+    frequency *= 2;
+  }
+  return sum;
+}
+
+export function smoothMin(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+export function smoothMax(a: number, b: number, k: number): number {
+  return -smoothMin(-a, -b, k);
+}
+
+export function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
 }

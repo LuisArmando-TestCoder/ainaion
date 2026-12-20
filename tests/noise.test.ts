@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { gradientNoise3, hash3, surfaceHeight } from '../src/engine/world/noise.ts';
+import { gradientNoise3, gradientNoiseDerivative3, hash3 } from '../src/engine/world/noise.ts';
+import { craters, surfaceHeight } from '../src/engine/world/terrain.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 test('hash3 is a pure 32-bit function of its inputs', () => {
@@ -35,4 +36,32 @@ test('surface height is deterministic per seed, bounded by the column, and conti
     assert.ok(Math.abs(surfaceHeight(p[0] + 0.01, p[1], p[2], 7) - h) < 0.05, 'height jumps between neighbouring points');
   }
   assert.notEqual(surfaceHeight(10, 120, -40, 7), surfaceHeight(10, 120, -40, 8));
+});
+
+test('analytic noise derivative matches finite differences', () => {
+  const random = createRng(4);
+  const step = 1e-4;
+  for (let i = 0; i < 500; i++) {
+    const p: [number, number, number] = [random() * 60 - 30, random() * 60 - 30, random() * 60 - 30];
+    const [value, ...gradient] = gradientNoiseDerivative3(...p, 9);
+    assert.ok(Math.abs(value - gradientNoise3(...p, 9)) < 1e-12, 'derivative noise disagrees with plain noise');
+    for (let axis = 0; axis < 3; axis++) {
+      const ahead = [...p] as [number, number, number];
+      const behind = [...p] as [number, number, number];
+      ahead[axis]! += step;
+      behind[axis]! -= step;
+      const slope = (gradientNoiseDerivative3(...ahead, 9)[0] - gradientNoiseDerivative3(...behind, 9)[0]) / (2 * step);
+      assert.ok(Math.abs(slope - gradient[axis]!) < 1e-5, `axis ${axis}: ${slope} vs ${gradient[axis]}`);
+    }
+  }
+});
+
+test('craters have compact support so neighbouring cells never cut them off', () => {
+  const random = createRng(5);
+  for (let i = 0; i < 2000; i++) {
+    const p: [number, number, number] = [random() * 400 - 200, random() * 400 - 200, random() * 400 - 200];
+    const h = craters(...p, 7);
+    assert.ok(Number.isFinite(h));
+    assert.ok(Math.abs(craters(p[0] + 0.01, p[1], p[2], 7) - h) < 0.02, 'crater field jumps');
+  }
 });
