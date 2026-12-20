@@ -6,8 +6,8 @@ const HEIGHT_TOLERANCE = 2e-3;
 const NOISE_TOLERANCE = 1e-4;
 const SEEDS = [7, 1, 2024];
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts'], bundle: true, format: 'esm', write: false });
-const page = `<!doctype html><script type="module">${bundle.outputFiles[0].text}</script>`;
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer((_, response) => response.end(page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({
@@ -17,8 +17,12 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function');
 let failed = false;
+for (const { shader, errors } of await tab.evaluate(() => window.compileShaders())) {
+  failed ||= errors.length > 0;
+  console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
+}
 for (const seed of SEEDS) {
   const report = await tab.evaluate((s) => window.measureAgreement(s), seed);
   const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;

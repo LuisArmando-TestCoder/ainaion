@@ -1,0 +1,211 @@
+import { CELL_UV, GRASS, PATCH_SIDE, REACH_METRES } from '../../world/grass-field.ts';
+import { BIOME_WGSL } from './biome.wgsl.ts';
+import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
+
+export const BLADE_SEGMENTS = 4;
+export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
+export const BLADE_FLOATS = 12;
+export const MAX_BLADES = Math.ceil(((Math.PI * REACH_METRES * REACH_METRES) / (GRASS.spacing * GRASS.spacing)) * 1.1);
+
+const BLADE_STRUCT = `
+struct Blade {
+  root: vec4f,
+  ground: vec4f,
+  look: vec4f,
+}
+
+struct GrassParams {
+  patches: array<vec4i, ${GRASS.maxPatches}>,
+  reference: vec4f,
+}
+`;
+
+export function grassScatterWgsl(seed: number): string {
+  return `
+${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${WORLD_BINDINGS_WGSL}
+${TERRAIN_FIELD_WGSL}
+${BIOME_WGSL}
+${BLADE_STRUCT}
+@group(1) @binding(0) var<uniform> params: GrassParams;
+@group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${MAX_BLADES}>;
+@group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
+
+const PATCH_SIDE: u32 = ${PATCH_SIDE}u;
+const CELL_UV = ${CELL_UV};
+const REACH = ${REACH_METRES.toFixed(3)};
+const MAX_BLADES: u32 = ${MAX_BLADES}u;
+const PROBE = 0.3;
+
+fn unitOf(h: u32) -> f32 {
+  return f32(h & 0xffffu) / 65535.0;
+}
+
+fn faceDirection(face: u32, s: f32, t: f32) -> vec3f {
+  return normalize(FACE_NORMALS[face] + FACE_RIGHTS[face] * tan(s * QUARTER_TURN) + FACE_DOWNS[face] * tan(t * QUARTER_TURN));
+}
+
+fn groundPoint(direction: vec3f) -> vec3f {
+  return direction * (PLANET_RADIUS + terrainHeight(direction));
+}
+
+@compute @workgroup_size(64)
+fn scatter(@builtin(global_invocation_id) id: vec3u) {
+  let perPatch = PATCH_SIDE * PATCH_SIDE;
+  let patchIndex = id.x / perPatch;
+  if (patchIndex >= u32(params.reference.w)) {
+    return;
+  }
+  let tile = params.patches[patchIndex];
+  let local = id.x % perPatch;
+  let face = u32(tile.x);
+  let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
+  let h = hash3(vec3i(cell, tile.x), SEED + 40u);
+  let s = (f32(cell.x) + unitOf(h)) * CELL_UV - 1.0;
+  let t = (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0;
+  let direction = faceDirection(face, s, t);
+  if (dominantFace(direction) != face) {
+    return;
+  }
+  let reference = params.reference.xyz;
+  let root = groundPoint(direction);
+  if (distance(root, reference) > REACH || length(root) - PLANET_RADIUS < SEA_LEVEL + 0.25) {
+    return;
+  }
+  let basis = tangentBasis(direction);
+  let across = groundPoint(normalize(root + basis[0] * PROBE)) - groundPoint(normalize(root - basis[0] * PROBE));
+  let along = groundPoint(normalize(root + basis[1] * PROBE)) - groundPoint(normalize(root - basis[1] * PROBE));
+  var ground = normalize(cross(across, along));
+  if (dot(ground, direction) < 0.0) {
+    ground = -ground;
+  }
+  let biome = biomeAt(root, ground);
+  let traits = hash3(vec3i(cell, tile.x), SEED + 41u);
+  if (unitOf(traits) > smoothstep(0.3, 0.8, biome.meadow)) {
+    return;
+  }
+  var shadow = 0.0;
+  if (dot(ground, frame.sun.xyz) > -0.1) {
+    shadow = terrainShadow(root + direction * 0.3, frame.sun.xyz);
+  }
+  let index = atomicAdd(&drawArgs[1], 1u);
+  if (index >= MAX_BLADES) {
+    atomicSub(&drawArgs[1], 1u);
+    return;
+  }
+  let height = mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(unitOf(traits >> 16u), 1.6)) * mix(0.5, 1.0, biome.meadow);
+  let facing = unitOf(hash3(vec3i(cell, tile.x), SEED + 42u)) * 2.0 * PI;
+  blades[index] = Blade(vec4f(root, height), vec4f(ground, facing), vec4f(meadowColor(root, biome.dry), shadow));
+}
+
+fn tangentBasis(up: vec3f) -> mat2x3f {
+  var helper = vec3f(0.0, 1.0, 0.0);
+  if (abs(up.y) > 0.9) {
+    helper = vec3f(1.0, 0.0, 0.0);
+  }
+  let east = normalize(cross(helper, up));
+  return mat2x3f(east, cross(up, east));
+}
+`;
+}
+
+export function grassDrawWgsl(seed: number): string {
+  return `
+${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${WORLD_BINDINGS_WGSL}
+${BLADE_STRUCT}
+@group(1) @binding(0) var<storage, read> blades: array<Blade, ${MAX_BLADES}>;
+
+const SEGMENTS = ${BLADE_SEGMENTS}.0;
+const BLADE_WIDTH = 0.045;
+const FADE_START = ${GRASS.fadeStart.toFixed(2)};
+const FADE_END = ${GRASS.fadeEnd.toFixed(2)};
+const PUSH_RADIUS = 0.75;
+
+struct BladeOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) ground: vec3f,
+  @location(3) look: vec4f,
+  @location(4) height: f32,
+}
+
+fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
+  return v - up * dot(v, up);
+}
+
+fn windAt(root: vec3f, up: vec3f, seconds: f32, seed: f32) -> vec3f {
+  var wind = tangentPart(WIND, up);
+  if (dot(wind, wind) < 1e-4) {
+    wind = cross(up, vec3f(0.0, 0.0, 1.0));
+  }
+  wind = normalize(wind);
+  let across = cross(up, wind);
+  let wave = dot(root, wind) * 0.35 - seconds * 1.9 + 0.8 * sin(dot(root, across) * 0.21 + seconds * 0.3);
+  let gust = 0.5 + 0.5 * sin(wave);
+  let flutter = 0.07 * sin(seconds * 6.5 + seed * 40.0);
+  return wind * (0.12 + 0.55 * gust * gust + flutter);
+}
+
+fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
+  let offset = tangentPart(root - frame.walker.xyz, up);
+  let distanceAway = length(offset);
+  if (distanceAway < 1e-3 || distance(root, frame.walker.xyz) > 2.0) {
+    return vec3f(0.0);
+  }
+  return offset / distanceAway * 1.1 * (1.0 - smoothstep(0.1, PUSH_RADIUS, distanceAway));
+}
+
+@vertex
+fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> BladeOut {
+  let blade = blades[instance];
+  let root = blade.root.xyz;
+  let up = normalize(root);
+  let fade = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.walker.xyz));
+  let height = blade.root.w * fade;
+  let level = min(f32(vertex / 2u), SEGMENTS) / SEGMENTS;
+  let tip = vertex == u32(SEGMENTS) * 2u;
+  let side = select(-0.5, 0.5, (vertex & 1u) == 1u && !tip);
+  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let north = cross(up, east);
+  let facing = east * cos(blade.ground.w) + north * sin(blade.ground.w);
+  let bend = windAt(root, up, frame.camera.w, blade.ground.w) + pushFromWalker(root, up);
+  let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
+  let spine = (up * level + bend * level * level) * height * shortening;
+  let width = BLADE_WIDTH * (1.0 - level * 0.85) * select(1.0, 0.0, tip);
+  let world = root + spine + facing * side * width;
+  let tangent = normalize(up + bend * 2.0 * level);
+  let normal = normalize(cross(facing, tangent));
+  var out: BladeOut;
+  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  if (height < 0.02) {
+    out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
+  }
+  out.world = world;
+  out.normal = normal;
+  out.ground = blade.ground.xyz;
+  out.look = blade.look;
+  out.height = level;
+  return out;
+}
+
+@fragment
+fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let sun = frame.sun.xyz;
+  let view = normalize(frame.camera.xyz - in.world);
+  let faceNormal = select(-in.normal, in.normal, front);
+  let n = normalize(mix(faceNormal, in.ground, 0.55));
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.look.w;
+  let base = in.look.rgb;
+  let albedo = mix(base * 0.3, base * 0.95 + vec3f(0.03, 0.025, 0.0) * in.height, sqrt(in.height));
+  let wrap = clamp((dot(n, sun) + 0.3) / 1.3, 0.0, 1.0);
+  let translucency = pow(clamp(dot(-view, sun), 0.0, 1.0), 4.0) * 0.4 * in.height;
+  let ambient = skyAmbient(in.ground, sun) * (0.3 + 0.5 * in.height);
+  let color = albedo * (sunLight * (wrap + translucency) + ambient);
+  return vec4f(color, 1.0);
+}
+`;
+}

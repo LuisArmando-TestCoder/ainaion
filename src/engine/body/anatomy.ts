@@ -1,4 +1,5 @@
-import type { Vec3 } from '../math/vec3.ts';
+import { length, sub, type Vec3 } from '../math/vec3.ts';
+import { FIGURE_REST } from './figure-rig.ts';
 
 export const JOINTS = [
   'pelvis', 'belly', 'chest', 'neck', 'head',
@@ -24,50 +25,22 @@ export const PARENT: Readonly<Record<Joint, Joint | null>> = {
 };
 
 export const STATURE = 1.72;
-const of = (fraction: number): number => fraction * STATURE;
+
+export const REST_POSE: BodyPose = FIGURE_REST;
+
+const span = (a: Joint, b: Joint): number => length(sub(REST_POSE[b], REST_POSE[a]));
 
 export const LIMB = {
-  thigh: of(0.245),
-  shin: of(0.246),
-  ankleHeight: of(0.039),
-  footReach: of(0.1),
-  hipHalfWidth: of(0.052),
-  upperArm: of(0.186),
-  forearm: of(0.146),
-  hand: of(0.055),
-  shoulderHalfWidth: of(0.105),
+  thigh: span('hipR', 'kneeR'),
+  shin: span('kneeR', 'ankleR'),
+  ankleHeight: REST_POSE.ankleR[1],
+  footReach: REST_POSE.toeR[2] - REST_POSE.ankleR[2],
+  hipHalfWidth: REST_POSE.hipR[0],
+  upperArm: span('shoulderR', 'elbowR'),
+  forearm: span('elbowR', 'wristR'),
+  hand: span('wristR', 'handR'),
+  shoulderHalfWidth: REST_POSE.shoulderR[0],
 } as const;
-
-const mirrored = (side: Side, point: Vec3): Vec3 => [sideSign(side) * point[0], point[1], point[2]];
-
-function limbRest(side: Side): Partial<Record<Joint, Vec3>> {
-  const ankleY = LIMB.ankleHeight;
-  const kneeY = ankleY + LIMB.shin;
-  const hipY = kneeY + LIMB.thigh;
-  const shoulderY = of(0.815);
-  const elbowY = shoulderY - LIMB.upperArm;
-  const wristY = elbowY - LIMB.forearm;
-  return {
-    [`hip${side}`]: mirrored(side, [LIMB.hipHalfWidth, hipY, 0]),
-    [`knee${side}`]: mirrored(side, [LIMB.hipHalfWidth, kneeY, 0.012]),
-    [`ankle${side}`]: mirrored(side, [LIMB.hipHalfWidth, ankleY, 0]),
-    [`toe${side}`]: mirrored(side, [LIMB.hipHalfWidth + 0.012, 0.03, LIMB.footReach]),
-    [`shoulder${side}`]: mirrored(side, [LIMB.shoulderHalfWidth, shoulderY, -0.01]),
-    [`elbow${side}`]: mirrored(side, [LIMB.shoulderHalfWidth + 0.02, elbowY, -0.025]),
-    [`wrist${side}`]: mirrored(side, [LIMB.shoulderHalfWidth + 0.025, wristY, 0.01]),
-    [`hand${side}`]: mirrored(side, [LIMB.shoulderHalfWidth + 0.02, wristY - LIMB.hand, 0.02]),
-  };
-}
-
-export const REST_POSE = {
-  pelvis: [0, of(0.555), -0.03],
-  belly: [0, of(0.655), -0.01],
-  chest: [0, of(0.765), 0.045],
-  neck: [0, of(0.84), -0.005],
-  head: [0, of(0.925), 0.02],
-  ...limbRest('L'),
-  ...limbRest('R'),
-} as BodyPose;
 
 export const BONES: readonly (readonly [Joint, Joint])[] = [
   ...JOINTS.flatMap((joint) => (PARENT[joint] ? [[PARENT[joint], joint] as const] : [])),

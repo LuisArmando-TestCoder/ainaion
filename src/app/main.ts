@@ -5,7 +5,9 @@ import { STEP_SECONDS, startFixedStepLoop } from '../engine/clock/fixed-step.ts'
 import { between, type Snapshot } from './interpolation.ts';
 import { createGpuContext } from '../engine/gpu/context.ts';
 import { createRenderer, type RenderStats } from '../engine/gpu/renderer.ts';
-import { createSimulation, planetGround } from '../engine/physics/simulation.ts';
+import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
+import { sunDirection } from '../engine/world/sky.ts';
+import { normalize, type Vec3 } from '../engine/math/vec3.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { FOOTPRINT, WORLD_SEED } from '../engine/world/terrain-params.ts';
 import { measure } from '../engine/clock/stopwatch.ts';
@@ -27,6 +29,11 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+function startFrom(params: URLSearchParams): Vec3 {
+  const at = params.get('at')?.split(',').map(Number);
+  return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : startDirection(sunDirection(0));
+}
+
 async function start(): Promise<void> {
   const canvas = document.getElementById('world');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing #world canvas.');
@@ -37,7 +44,7 @@ async function start(): Promise<void> {
   const timings: Record<string, number> = {};
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
   const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length));
-  const simulation = createSimulation(planetGround(planet));
+  const simulation = createSimulation(planetGround(planet), startFrom(params));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1);
   const camera = createFollowCamera(planet, startZoom);

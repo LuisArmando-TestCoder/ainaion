@@ -1,5 +1,5 @@
 import { blendDualQuaternions, DUAL_QUATERNION_FLOATS, dualQuaternionFromRigid, rotateByQuaternion, transformByDualQuaternion, type DualQuaternion } from '../math/dual-quaternion.ts';
-import { cross, dot, normalize, sub, type Vec3 } from '../math/vec3.ts';
+import { cross, dot, mix, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { PARENT, type BodyPose, type Joint } from './anatomy.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
@@ -91,8 +91,24 @@ export function skinnedFrame(packed: Float32Array, influence: Influence): DualQu
   return blendDualQuaternions(parts, Array.from(influence.weights));
 }
 
+export const DUAL_QUATERNION_SHARE = 0.5;
+
+function linearBlend(packed: Float32Array, influence: Influence, point: Vec3): Vec3 {
+  const sum: [number, number, number] = [0, 0, 0];
+  for (let k = 0; k < influence.bones.length; k++) {
+    const moved = transformByDualQuaternion(dualQuaternionAt(packed, influence.bones[k]!), point);
+    const weight = influence.weights[k]!;
+    sum[0] += moved[0] * weight;
+    sum[1] += moved[1] * weight;
+    sum[2] += moved[2] * weight;
+  }
+  return sum;
+}
+
 export function skinVertex(packed: Float32Array, influence: Influence, point: Vec3): Vec3 {
-  return transformByDualQuaternion(skinnedFrame(packed, influence), point);
+  const bulging = transformByDualQuaternion(skinnedFrame(packed, influence), point);
+  const collapsing = linearBlend(packed, influence, point);
+  return mix(collapsing, bulging, DUAL_QUATERNION_SHARE);
 }
 
 export function skinNormal(packed: Float32Array, influence: Influence, normal: Vec3): Vec3 {

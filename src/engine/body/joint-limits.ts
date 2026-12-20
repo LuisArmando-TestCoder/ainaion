@@ -39,16 +39,19 @@ export interface ConeLimit {
 
 export type JointLimit = SwingLimit | HingeLimit | ConeLimit;
 
-const sided = (side: Side): JointLimit[] => [
+type HingeAroundRest = Omit<HingeLimit, 'min' | 'max'> & { readonly belowRest: number; readonly aboveRest: number };
+type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit;
+
+const sided = (side: Side): LimitSpec[] => [
   { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 25, outward: 45, inward: 25 },
-  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, min: -3, max: 145, lateral: 10, parentShare: 0 },
-  { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, min: 25, max: 105, lateral: 25, parentShare: 0.7 },
+  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: 10, parentShare: 0 },
+  { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, belowRest: 55, aboveRest: 25, lateral: 25, parentShare: 0.7 },
   { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
-  { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, min: -5, max: 150, lateral: 40, parentShare: 0 },
+  { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, belowRest: 16, aboveRest: 140, lateral: 40, parentShare: 0 },
   { kind: 'cone', pivot: `wrist${side}`, parent: `elbow${side}`, child: `hand${side}`, halfAngle: 65 },
 ];
 
-export const JOINT_LIMITS: readonly JointLimit[] = [
+const LIMIT_SPECS: readonly LimitSpec[] = [
   { kind: 'swing', pivot: 'belly', child: 'chest', frame: 'pelvis', side: null, forward: 50, backward: 25, outward: 30, inward: 30 },
   { kind: 'swing', pivot: 'neck', child: 'head', frame: 'chest', side: null, forward: 45, backward: 50, outward: 40, inward: 40 },
   ...SIDES.flatMap(sided),
@@ -198,3 +201,12 @@ export function enforceLimits(pose: MutablePose, yielding = false): void {
     else enforceCone(pose, limit);
   });
 }
+
+function centredOnRest(spec: LimitSpec): JointLimit {
+  if (spec.kind !== 'hinge') return spec;
+  const { belowRest, aboveRest, ...hinge } = spec;
+  const rest = hingeOf(REST_POSE, { ...hinge, min: 0, max: 0 })!.bend;
+  return { ...hinge, min: rest - belowRest, max: rest + aboveRest };
+}
+
+export const JOINT_LIMITS: readonly JointLimit[] = LIMIT_SPECS.map(centredOnRest);

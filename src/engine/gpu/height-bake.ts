@@ -5,7 +5,7 @@ import { CUBE_SPHERE_WGSL } from './shaders/terrain-field.wgsl.ts';
 
 const WORKGROUP = 64;
 
-function bakeWgsl(seed: number): string {
+export function bakeWgsl(seed: number): string {
   return `
 ${WORLD_WGSL}
 ${CUBE_SPHERE_WGSL}

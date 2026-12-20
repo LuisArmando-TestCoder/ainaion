@@ -1,3 +1,4 @@
+import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
@@ -7,6 +8,7 @@ export function figureWgsl(seed: number, boneCount: number): string {
 ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
+const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
 @group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
 
 struct DualQuaternion {
@@ -57,7 +59,13 @@ struct VertexOut {
 @vertex
 fn vertexMain(in: VertexIn) -> VertexOut {
   let skin = blendBones(in.joints, in.weights);
-  let world = rotateBy(skin.real, in.position) + translationOf(skin);
+  let bulging = rotateBy(skin.real, in.position) + translationOf(skin);
+  var collapsing = vec3f(0.0);
+  for (var k = 0u; k < 4u; k++) {
+    let bone = DualQuaternion(bones[in.joints[k] * 2u], bones[in.joints[k] * 2u + 1u]);
+    collapsing += (rotateBy(bone.real, in.position) + translationOf(bone)) * in.weights[k];
+  }
+  let world = mix(collapsing, bulging, DUAL_QUATERNION_SHARE);
   let normal = rotateBy(skin.real, in.normal);
   let albedo = pow(in.color.rgb, vec3f(2.2));
   return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, albedo);

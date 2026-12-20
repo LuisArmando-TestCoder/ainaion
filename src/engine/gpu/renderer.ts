@@ -6,6 +6,7 @@ import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
+import { createGrassPass } from './grass-pass.ts';
 import { createSceneTargetCache } from './scene-targets.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
@@ -42,6 +43,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const world = createWorldResources(device, planet, frameData.byteLength, luts);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
+  const grass = createGrassPass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), luts, planet.seed);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
@@ -66,12 +68,14 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();
+      grass.scatter(encoder, view.walker, view.seconds);
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
         depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
       const drawn = terrain.draw(pass, view.camera);
       figure.draw(pass);
+      grass.draw(pass, view.camera, view.walker);
       pass.end();
       composite.draw(encoder, scene, output);
       device.queue.submit([encoder.finish()]);

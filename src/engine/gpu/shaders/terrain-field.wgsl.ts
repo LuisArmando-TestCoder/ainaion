@@ -34,7 +34,7 @@ fn storedHeight(chunk: u32, i: i32, j: i32) -> f32 {
   return heights[chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)];
 }
 
-fn terrainHeight(direction: vec3f) -> f32 {
+fn dominantFace(direction: vec3f) -> u32 {
   var face = 0u;
   var best = -2.0;
   for (var f = 0u; f < 6u; f++) {
@@ -44,6 +44,12 @@ fn terrainHeight(direction: vec3f) -> f32 {
       face = f;
     }
   }
+  return face;
+}
+
+fn terrainHeight(direction: vec3f) -> f32 {
+  let face = dominantFace(direction);
+  let best = dot(direction, FACE_NORMALS[face]);
   let s = atan(dot(direction, FACE_RIGHTS[face]) / best) / QUARTER_TURN;
   let t = atan(dot(direction, FACE_DOWNS[face]) / best) / QUARTER_TURN;
   let cells = f32(CHUNKS_PER_FACE);

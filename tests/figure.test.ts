@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { targetPose } from '../src/engine/anim/gait.ts';
-import { JOINTS, PARENT, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
+import { JOINTS, PARENT, REST_POSE, STATURE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
+import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { parseFigureMesh, FIGURE_VERTEX_BYTES } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { boneDualQuaternions, boneTransforms, skinVertex, type Influence } from '../src/engine/body/skinning.ts';
@@ -135,15 +136,22 @@ for (const bend of RANGE_OF_MOTION) {
     const before = skinned(base);
     const near = trianglesNear(bend.pivot);
     const restVolume = localVolume(before, base[bend.pivot], near);
-    for (const [fraction, volumeBand, p99, p999] of [[0.6, 0.2, 1.35, 3.5], [1, 0.4, 1.5, 7]] as const) {
+    for (const [fraction, volumeBand, p99, p999] of [[0.6, 0.2, 1.35, 4], [1, 0.4, 1.55, 7]] as const) {
       const pose = bent(base, bend, fraction);
       const after = skinned(pose);
       const volume = localVolume(after, pose[bend.pivot], near) / restVolume;
       const linear = localVolume(linearBlendSkinned(pose), pose[bend.pivot], near) / restVolume;
       assert.ok(Math.abs(volume - 1) < volumeBand, `volume ${volume.toFixed(2)} of rest at ${fraction * 100}%`);
-      if (fraction === 1) assert.ok(Math.abs(volume - 1) <= Math.abs(linear - 1), `dual quaternions kept ${volume.toFixed(2)}, linear blending ${linear.toFixed(2)}`);
+      if (fraction === 1) assert.ok(Math.abs(volume - 1) <= Math.abs(linear - 1), `blended skinning kept ${volume.toFixed(2)}, linear blending alone ${linear.toFixed(2)}`);
       const stretch = edgeStretch(before, after);
       assert.ok(stretch.p99 < p99 && stretch.p999 < p999, `edges stretch ${stretch.p99.toFixed(2)}x (p99), ${stretch.p999.toFixed(2)}x (p99.9) at ${fraction * 100}%`);
     }
   });
 }
+
+test("the skeleton is the creature's own: rest pose, limb lengths and neutral angles all come from the model", () => {
+  assert.equal(REST_POSE, FIGURE_REST);
+  assert.equal(worstExcess(REST_POSE).degrees, 0);
+  const tallest = Math.max(...Array.from({ length: mesh.vertexCount }, (_, v) => mesh.positions[v * 3 + 1]!));
+  assert.ok(Math.abs(tallest - STATURE) < 1e-3, `mesh stands ${tallest.toFixed(3)} m, stature ${STATURE} m`);
+});

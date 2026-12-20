@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STANCE_FRACTION } from '../src/engine/anim/gait.ts';
-import { JOINTS, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
+import { JOINTS, REST_POSE, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { readPosture, type PostureReading } from '../src/engine/body/posture-reading.ts';
 import { dot, length, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -34,15 +34,17 @@ interface Scenario {
   readonly bounds: Bounds;
 }
 
-const LEVEL: Bounds = { trunkPitch: [-8, 12], trunkRoll: 8, lowestHips: 0.8, midStanceKnee: 20 };
-const SLOPED: Bounds = { trunkPitch: [-10, 16], trunkRoll: 8, lowestHips: 0.76, midStanceKnee: 40 };
+const AUTHORED = readPosture(REST_POSE, [0, 1, 0], [0, 0, 1], 0);
+
+const LEVEL: Bounds = { trunkPitch: [-8, 12], trunkRoll: 8, lowestHips: 0.88, midStanceKnee: 18 };
+const SLOPED: Bounds = { trunkPitch: [-10, 16], trunkRoll: 8, lowestHips: 0.84, midStanceKnee: 35 };
 
 const SCENARIOS: readonly Scenario[] = [
   { name: 'walking on level sand', degrees: 0, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: LEVEL },
   { name: 'walking up a 10 degree dune', degrees: 10, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: SLOPED },
   { name: 'walking down a 10 degree dune', degrees: -10, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: SLOPED },
-  { name: 'walking in a tight circle', degrees: 0, seconds: 8, intent: () => ({ forward: 1, turn: 0.8 }), bounds: { ...LEVEL, trunkRoll: 22, midStanceKnee: 32 } },
-  { name: 'walking backward', degrees: 0, seconds: 8, intent: () => ({ forward: -1, turn: 0 }), bounds: { ...LEVEL, lowestHips: 0.77, midStanceKnee: 30 } },
+  { name: 'walking in a tight circle', degrees: 0, seconds: 8, intent: () => ({ forward: 1, turn: 0.8 }), bounds: { ...LEVEL, trunkRoll: 22, midStanceKnee: 27 } },
+  { name: 'walking backward', degrees: 0, seconds: 8, intent: () => ({ forward: -1, turn: 0 }), bounds: { ...LEVEL, lowestHips: 0.85, midStanceKnee: 25 } },
   { name: 'starting, stopping and starting again', degrees: 0, seconds: 9, intent: (t) => ({ forward: Math.floor(t / 3) % 2 === 0 ? 1 : 0, turn: 0 }), bounds: LEVEL },
   { name: 'standing idle', degrees: 0, seconds: 12, intent: () => ({ forward: 0, turn: 0 }), bounds: LEVEL },
 ];
@@ -72,18 +74,22 @@ for (const scenario of SCENARIOS) {
       const at = `at ${t.toFixed(2)} s`;
       const posture = reading(simulation);
       const [lowPitch, highPitch] = scenario.bounds.trunkPitch;
-      assert.ok(posture.trunkPitch > lowPitch && posture.trunkPitch < highPitch, `trunk pitched ${posture.trunkPitch.toFixed(1)} degrees ${at}`);
+      const pitch = posture.trunkPitch - AUTHORED.trunkPitch;
+      assert.ok(pitch > lowPitch && pitch < highPitch, `trunk pitched ${pitch.toFixed(1)} degrees from the model's stance ${at}`);
       assert.ok(Math.abs(posture.trunkRoll) < scenario.bounds.trunkRoll, `trunk rolled ${posture.trunkRoll.toFixed(1)} degrees ${at}`);
-      assert.ok(Math.abs(posture.headPitch) < 28, `head pitched ${posture.headPitch.toFixed(1)} degrees ${at}`);
-      assert.ok(posture.hipHeight > scenario.bounds.lowestHips, `hips sank to ${posture.hipHeight.toFixed(3)} m ${at}`);
+      const nod = posture.headPitch - AUTHORED.headPitch;
+      assert.ok(Math.abs(nod) < 20, `head nodded ${nod.toFixed(1)} degrees from the model's stance ${at}`);
+      const height = posture.hipHeight / AUTHORED.hipHeight;
+      assert.ok(height > scenario.bounds.lowestHips, `hips sank to ${(height * 100).toFixed(0)}% of the model's standing height ${at}`);
       SIDES.forEach((side) => {
-        assert.ok(Math.abs(posture.handForward[side]) < 0.35, `${side} hand ${posture.handForward[side].toFixed(2)} m ahead of its shoulder ${at}`);
-        assert.ok(posture.handDrop[side] > 0.4, `${side} hand only ${posture.handDrop[side].toFixed(2)} m below its shoulder ${at}`);
+        const reach = posture.handForward[side] - AUTHORED.handForward[side];
+        assert.ok(Math.abs(reach) < 0.35, `${side} hand ${reach.toFixed(2)} m off its resting place ${at}`);
+        assert.ok(posture.handDrop[side] > AUTHORED.handDrop[side] * 0.72, `${side} hand raised to ${posture.handDrop[side].toFixed(2)} m below its shoulder ${at}`);
         const s = legPhase(simulation, side);
         const speed = simulation.walker().speed;
         const intoStance = speed > 0 ? s / STANCE_FRACTION : 1 - s / STANCE_FRACTION;
         const midStance = Math.abs(speed) > 0.5 && intoStance > 0.45 && intoStance < 0.67;
-        if (midStance) assert.ok(posture.kneeBend[side] < scenario.bounds.midStanceKnee, `${side} knee bent ${posture.kneeBend[side].toFixed(0)} degrees at mid-stance ${at}`);
+        if (midStance) assert.ok(posture.kneeBend[side] - AUTHORED.kneeBend[side] < scenario.bounds.midStanceKnee, `${side} knee bent ${(posture.kneeBend[side] - AUTHORED.kneeBend[side]).toFixed(0)} degrees past the model's stance at mid-stance ${at}`);
       });
       const worst = worstExcess(simulation.body());
       assert.ok(worst.degrees < 1, `${worst.limit.pivot} ${worst.degrees.toFixed(2)} degrees past its limit ${at}`);

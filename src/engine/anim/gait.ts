@@ -1,7 +1,7 @@
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { enforceLimits, hingeBend, JOINT_LIMITS, type HingeLimit, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
-import { add, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
 import { idleMotion, type IdleMotion } from './idle.ts';
 
 export type FootGround = (side: number, forward: number) => number;
@@ -17,6 +17,8 @@ export const GAIT = {
   lean: 0.02,
   walkLean: 0.05,
   reachAhead: 0.35,
+  strideBase: 0.53,
+  stridePerSpeed: 0.355,
   maxHeelOff: 0.7,
   heelOffPhase: 0.25,
   slopeLean: 0.55,
@@ -30,9 +32,7 @@ export const GAIT = {
   chestCounterYaw: 0.6,
   headSteadiness: 0.6,
   armSwing: 0.42,
-  armOutward: 0.07,
-  elbowBend: 0.28,
-  elbowSwingBend: 0.5,
+  elbowSwingBend: 0.35,
   toeOff: 0.45,
   heelStrike: 0.22,
   toeClearance: 0.03,
@@ -41,7 +41,6 @@ export const GAIT = {
 
 const RIGHT: Vec3 = [1, 0, 0];
 const UP: Vec3 = [0, 1, 0];
-const DOWN: Vec3 = [0, -1, 0];
 const FORWARD: Vec3 = [0, 0, 1];
 const LEG = LIMB.thigh + LIMB.shin;
 const REST_FOOT = sub(REST_POSE.toeR, REST_POSE.ankleR);
@@ -51,7 +50,7 @@ const REST_HIP_Y = REST_POSE.hipR[1];
 const REST_MID_HIP: Vec3 = [0, REST_HIP_Y, 0];
 
 export function strideLength(speed: number): number {
-  return 0.45 + 0.3 * Math.min(Math.abs(speed), 1.5);
+  return LEG * (GAIT.strideBase + GAIT.stridePerSpeed * Math.min(Math.abs(speed), 1.5));
 }
 
 export function phaseRate(speed: number): number {
@@ -144,17 +143,17 @@ function banked(point: Vec3, side: number): Vec3 {
 }
 
 function arm(side: Side, shoulder: Vec3, swing: number): Partial<Record<Joint, Vec3>> {
-  const out = sideSign(side) * GAIT.armOutward;
-  const upper = rotateAround(rotateAround(DOWN, RIGHT, -swing), FORWARD, out);
-  const bend = GAIT.elbowBend + GAIT.elbowSwingBend * Math.max(swing, 0);
-  const lower = rotateAround(upper, RIGHT, -bend);
-  const elbow = add(shoulder, scale(upper, LIMB.upperArm));
-  const wrist = add(elbow, scale(lower, LIMB.forearm));
+  const rest = (from: Joint, to: Joint): Vec3 => sub(REST_POSE[to], REST_POSE[from]);
+  const swung = (v: Vec3): Vec3 => rotateAround(v, RIGHT, -swing);
+  const extraBend = GAIT.elbowSwingBend * Math.max(swing, 0);
+  const curled = (v: Vec3): Vec3 => rotateAround(swung(v), RIGHT, -extraBend);
+  const elbow = add(shoulder, swung(rest(`shoulder${side}`, `elbow${side}`)));
+  const wrist = add(elbow, curled(rest(`elbow${side}`, `wrist${side}`)));
   return {
     [`shoulder${side}`]: shoulder,
     [`elbow${side}`]: elbow,
     [`wrist${side}`]: wrist,
-    [`hand${side}`]: add(wrist, scale(rotateAround(lower, RIGHT, -0.15), LIMB.hand)),
+    [`hand${side}`]: add(wrist, curled(rest(`wrist${side}`, `hand${side}`))),
   };
 }
 

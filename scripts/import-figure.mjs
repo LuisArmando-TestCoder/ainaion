@@ -3,7 +3,7 @@ import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const TARGET_TRIANGLES = 14000;
-const BODY_LEG_LENGTH = 0.8446;
+const STATURE = 1.72;
 const INFLUENCES = 4;
 const FALLOFF = 5;
 const SMOOTHING = 0.5;
@@ -143,7 +143,6 @@ const LIMB_OF = {
   shoulderR: 'armR', elbowR: 'armR', wristR: 'armR', handR: 'armR',
   hipL: 'legL', kneeL: 'legL', ankleL: 'legL', toeL: 'legL',
   hipR: 'legR', kneeR: 'legR', ankleR: 'legR', toeR: 'legR',
-  belly: 'torso', chest: 'torso',
 };
 
 const BONE_INDEX = Object.fromEntries(BONES.map((bone, index) => [bone.child, index]));
@@ -175,8 +174,9 @@ function sampler(jpegBytes) {
 
 const model = readGlb(new Uint8Array(await readFile(glbPath)));
 const landmarks = JSON.parse(await readFile(landmarksPath, 'utf8')).joints;
-const modelLeg = length(sub(landmarks.kneeL, landmarks.hipL)) + length(sub(landmarks.ankleL, landmarks.kneeL));
-const size = BODY_LEG_LENGTH / modelLeg;
+let modelHeight = 0;
+for (let i = 1; i < model.positions.length; i += 3) modelHeight = Math.max(modelHeight, model.positions[i]);
+const size = STATURE / modelHeight;
 const joints = Object.fromEntries(Object.entries(landmarks).map(([name, point]) => [name, toBody(point, size)]));
 
 await MeshoptSimplifier.ready;

@@ -14,7 +14,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const footprints = device.createBuffer({ label: 'footprints', size: FOOTPRINT_SLOTS * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: 'world',
     entries: [
