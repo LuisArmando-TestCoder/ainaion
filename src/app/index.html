@@ -16,13 +16,16 @@
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
   body[data-state="failed"] .veil, body[data-state="failed"] .hint { display: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-style: italic; opacity: 0.7; }
+  body:not([data-state="loading"]) #loading { display: none; }
   @keyframes fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 </style>
 </head>
 <body data-state="loading">
 <canvas id="world"></canvas>
+<div id="loading">Gathering the dunes</div>
 <div class="veil"><h1>AINAION</h1><p>Vrikshavalliyam ha, soya re vanachare</p></div>
-<div class="hint">W A S D to walk &middot; drag to look &middot; scroll to draw near &middot; space to rest or journey on</div>
+<div class="hint">W A S D to walk &middot; drag to look &middot; scroll to rise into space or come back down &middot; space to rest or journey on</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

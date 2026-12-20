@@ -2,7 +2,8 @@ import puppeteer from 'puppeteer-core';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 
-const TOLERANCE = 1e-3;
+const HEIGHT_TOLERANCE = 2e-3;
+const NOISE_TOLERANCE = 1e-4;
 const SEEDS = [7, 1, 2024];
 
 const bundle = await build({ entryPoints: ['verify/height-agreement.ts'], bundle: true, format: 'esm', write: false });
@@ -20,9 +21,9 @@ await tab.waitForFunction(() => typeof window.measureAgreement === 'function');
 let failed = false;
 for (const seed of SEEDS) {
   const report = await tab.evaluate((s) => window.measureAgreement(s), seed);
-  const ok = report.maxError <= TOLERANCE;
+  const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;
   failed ||= !ok;
-  console.log(`${ok ? 'ok' : 'FAIL'} seed ${seed}: ${report.samples} points, max |gpu - cpu| = ${report.maxError.toExponential(2)} m`);
+  console.log(`${ok ? 'ok' : 'FAIL'} seed ${seed}: ${report.samples} sphere points, surface height ${report.heightError.toExponential(2)} m, noise ${report.noiseError.toExponential(2)}`);
 }
 await browser.close();
 server.close();

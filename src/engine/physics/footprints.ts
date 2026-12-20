@@ -1,6 +1,12 @@
+import type { Vec3 } from '../math/vec3.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
-import type { Footprint } from '../world/footprint.ts';
 import type { FootPlant } from './walker.ts';
+
+export interface Footprint {
+  readonly position: Vec3;
+  readonly forward: Vec3;
+  readonly strength: number;
+}
 
 export interface FootprintField {
   readonly add: (plant: FootPlant, seconds: number) => void;
@@ -19,7 +25,7 @@ export function footprintStrength(age: number): number {
 export function createFootprintField(): FootprintField {
   const stamps: Stamp[] = [];
   const at = (seconds: number): Footprint[] =>
-    stamps.map((stamp) => ({ x: stamp.x, z: stamp.z, angle: stamp.angle, strength: footprintStrength(seconds - stamp.born) }));
+    stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, strength: footprintStrength(seconds - stamp.born) }));
   return {
     add: (plant, seconds) => {
       stamps.push({ ...plant, born: seconds });
@@ -28,7 +34,7 @@ export function createFootprintField(): FootprintField {
     at,
     pack: (seconds, target) => {
       const prints = at(seconds);
-      prints.forEach((print, index) => target.set([print.x, print.z, print.angle, print.strength], index * 4));
+      prints.forEach((print, index) => target.set([...print.position, print.strength, ...print.forward, 0], index * 8));
       return prints.length;
     },
   };

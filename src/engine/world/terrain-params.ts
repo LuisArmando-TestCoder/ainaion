@@ -1,27 +1,33 @@
 export const WORLD_SEED = 7;
 
-export const TERRAIN = {
-  warpFrequency: 0.0021,
-  warpAmplitude: 150,
-  duneFrequency: 0.0036,
-  duneAmplitude: 32,
-  duneStretch: 1.8,
-  duneDetailWeight: 0.22,
-  swellFrequency: 0.011,
-  swellAmplitude: 5,
-  swellOctaves: 3,
-  ridgeSharpness: 1.6,
-  ridgeExponent: 1.7,
-  windX: 0.8253356149,
-  windZ: 0.5646424734,
-  rippleFrequency: 22,
+export const PLANET = {
+  frequency: 96,
+  chunkFrequency: 8,
+  radius: 137,
+  layerHeight: 0.5,
+  layers: 32,
+  atmosphereHeight: 95,
 } as const;
 
-export const SUNLIGHT = {
-  marchSteps: 40,
-  firstStep: 1,
-  stepGrowth: 1.15,
-  penumbra: 10,
+export const TERRAIN = {
+  baseHeight: 3,
+  warpFrequency: 0.011,
+  warpAmplitude: 22,
+  duneFrequency: 0.021,
+  duneAmplitude: 5.5,
+  duneStretch: 1.9,
+  duneDetailWeight: 0.25,
+  ridgeSharpness: 1.6,
+  ridgeExponent: 1.7,
+  swellFrequency: 0.05,
+  swellAmplitude: 1.0,
+  swellOctaves: 3,
+  overhangBand: 3,
+  overhangFrequency: 0.26,
+  overhangAmplitude: 1.9,
+  windX: 0.62,
+  windY: 0.35,
+  windZ: 0.70,
 } as const;
 
 export const FOOTPRINT = {

@@ -1,18 +1,28 @@
-export type Vec3 = readonly [number, number, number];
+import { normalize, type Vec3 } from '../math/vec3.ts';
 
-const AZIMUTH_START = 0.35;
-const AZIMUTH_RATE = 0.0035;
-const ELEVATION_MEAN = 0.27;
-const ELEVATION_SWING = 0.08;
-const ELEVATION_RATE = 0.0021;
+export type { Vec3 };
+
+const DAY_SECONDS = 1440;
+const AXIS_TILT = 0.4;
+const START_ANGLE = 0.3;
 
 export function sunDirection(seconds: number): Vec3 {
-  const azimuth = AZIMUTH_START + seconds * AZIMUTH_RATE;
-  const elevation = ELEVATION_MEAN + ELEVATION_SWING * Math.sin(seconds * ELEVATION_RATE);
-  const flat = Math.cos(elevation);
-  return [flat * Math.sin(azimuth), Math.sin(elevation), flat * Math.cos(azimuth)];
+  const angle = START_ANGLE + (seconds / DAY_SECONDS) * Math.PI * 2;
+  return normalize([Math.cos(angle) * Math.cos(AXIS_TILT), Math.sin(AXIS_TILT), Math.sin(angle) * Math.cos(AXIS_TILT)]);
 }
 
-export function sunAzimuth(direction: Vec3): number {
-  return Math.atan2(direction[0], direction[2]);
+export const MOON = {
+  orbitRadius: 760,
+  radius: 26,
+  periodSeconds: 900,
+  inclination: 0.35,
+} as const;
+
+export function moonPosition(seconds: number): Vec3 {
+  const angle = 2.4 + (seconds / MOON.periodSeconds) * Math.PI * 2;
+  const c = Math.cos(MOON.inclination);
+  const s = Math.sin(MOON.inclination);
+  const x = Math.cos(angle) * MOON.orbitRadius;
+  const z = Math.sin(angle) * MOON.orbitRadius;
+  return [x, -z * s, z * c];
 }

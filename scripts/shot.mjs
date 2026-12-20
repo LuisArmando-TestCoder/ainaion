@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 
-const [output = 'shot.png', secondsArg = '20', query = ''] = process.argv.slice(2);
+const [output = 'shot.png', secondsArg = '20', zoomArg = '1', orbitArg = '0'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -17,16 +17,17 @@ const page = await browser.newPage();
 page.on('console', (message) => console.log(`[console] ${message.text()}`));
 page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
 await page.setViewport({ width: 1280, height: 720 });
-await page.goto(`http://127.0.0.1:${port}/?frozen${query}`);
-await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 120000 });
+await page.goto(`http://127.0.0.1:${port}/?frozen`);
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
 const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 if (failure) console.log(`[failed] ${failure}`);
-const state = await page.evaluate(async (seconds) => {
+const state = await page.evaluate(async (seconds, zoom, orbit) => {
   document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
   window.ainaion.advance(seconds);
+  window.ainaion.setView(zoom, orbit);
   const image = await window.ainaion.capture(1280, 720);
   return { ...window.ainaion.state(), image };
-}, Number(secondsArg));
+}, Number(secondsArg), Number(zoomArg), Number(orbitArg));
 const { image, ...summary } = state;
 console.log(JSON.stringify(summary));
 const after = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);

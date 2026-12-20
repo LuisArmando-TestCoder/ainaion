@@ -41,9 +41,10 @@ export default tseslint.config(
       'no-restricted-properties': ['error', { object: 'Math', property: 'random' }, { object: 'Date', property: 'now' }, { object: 'performance', property: 'now' }],
     },
   },
-  layer(['src/engine/world/**'], ['math', 'clock', 'rng', 'anim', 'physics', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports nothing outside itself.'),
-  layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'anim', 'physics', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
+  layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
+  layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
+  layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
   layer(['src/engine/anim/**'], ['world', 'physics', 'gpu', 'app', 'clock'], 'Animation is pure pose math.'),
-  layer(['src/engine/physics/**'], ['gpu', 'app', 'clock', 'math'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
+  layer(['src/engine/physics/**'], ['gpu', 'mesh', 'app', 'clock'], 'Physics never touches the GPU and runs on the CPU twin of the world.'),
   layer(['src/engine/gpu/**'], ['physics', 'app', 'clock', 'rng'], 'The GPU layer draws what it is given; it never reads physics or app state.'),
 );

@@ -1,78 +1,101 @@
-import { FOOTPRINT } from '../world/terrain-params.ts';
-import { GRID_SIZE } from './shaders/common.wgsl.ts';
+import { meshChunk } from '../mesh/hexel-mesher.ts';
+import { BYTES_PER_VERTEX } from '../mesh/hexel-mesher.ts';
+import { type Vec3 } from '../math/vec3.ts';
+import type { Planet } from '../world/planet.ts';
+import { PLANET } from '../world/terrain-params.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { terrainWgsl } from './shaders/terrain.wgsl.ts';
-import type { RenderTargets } from './render-targets.ts';
+import type { WorldResources } from './world-resources.ts';
+
+interface ChunkDraw {
+  readonly direction: Vec3;
+  readonly angularRadius: number;
+  readonly baseVertex: number;
+  readonly firstIndex: number;
+  readonly indexCount: number;
+}
 
 export interface TerrainPass {
-  readonly footprints: GPUBuffer;
-  readonly bake: (encoder: GPUCommandEncoder) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3) => number;
+  readonly triangleCount: number;
 }
 
-const VERTEX_COUNT = GRID_SIZE * GRID_SIZE;
-
-function gridIndices(): Uint32Array {
-  const indices = new Uint32Array((GRID_SIZE - 1) * (GRID_SIZE - 1) * 6);
-  let cursor = 0;
-  for (let row = 0; row < GRID_SIZE - 1; row++) {
-    for (let column = 0; column < GRID_SIZE - 1; column++) {
-      const a = row * GRID_SIZE + column;
-      const b = a + GRID_SIZE;
-      indices.set([a, b, a + 1, a + 1, b, b + 1], cursor);
-      cursor += 6;
-    }
-  }
-  return indices;
+function tintOf(planet: Planet): (cell: number) => number {
+  return (cell) => {
+    const h = Math.imul(cell ^ planet.seed, 0x9e3779b1) >>> 0;
+    return (h & 0xff) / 255;
+  };
 }
 
-export function createTerrainPass(device: GPUDevice, targets: RenderTargets, frame: GPUBuffer, seed: number): TerrainPass {
-  const module = device.createShaderModule({ label: 'terrain', code: terrainWgsl(seed) });
-  const cells = device.createBuffer({ size: VERTEX_COUNT * 8, usage: GPUBufferUsage.STORAGE });
-  const footprints = device.createBuffer({ size: FOOTPRINT.capacity * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const indexData = gridIndices();
-  const indices = device.createBuffer({ size: indexData.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(indices, 0, indexData);
+function visible(chunk: ChunkDraw, camera: Vec3): boolean {
+  const distance = Math.hypot(camera[0], camera[1], camera[2]);
+  const cosine = (chunk.direction[0] * camera[0] + chunk.direction[1] * camera[1] + chunk.direction[2] * camera[2]) / distance;
+  const top = PLANET.radius + PLANET.layers * PLANET.layerHeight;
+  const horizon = Math.acos(Math.min(PLANET.radius / Math.max(distance, PLANET.radius), 1)) + Math.acos(PLANET.radius / top);
+  return Math.acos(Math.max(-1, Math.min(1, cosine))) < horizon + chunk.angularRadius;
+}
 
-  const bakePipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'bake' } });
-  const bakeGroup = device.createBindGroup({
-    layout: bakePipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frame } },
-      { binding: 1, resource: { buffer: cells } },
-    ],
+export function createTerrainPass(device: GPUDevice, world: WorldResources, planet: Planet): TerrainPass {
+  const meshes = planet.chunks.cellsOf.map((cells) => meshChunk(planet.grid, planet.columns, cells, tintOf(planet)));
+  const vertexBytes = meshes.reduce((sum, mesh) => sum + mesh.vertices.byteLength, 0);
+  const indexCount = meshes.reduce((sum, mesh) => sum + mesh.indices.length, 0);
+  const vertices = device.createBuffer({ label: 'terrain vertices', size: vertexBytes, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  const indices = device.createBuffer({ label: 'terrain indices', size: indexCount * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  const chunks: ChunkDraw[] = [];
+  let vertexOffset = 0;
+  let indexOffset = 0;
+  meshes.forEach((mesh, chunk) => {
+    device.queue.writeBuffer(vertices, vertexOffset * BYTES_PER_VERTEX, mesh.vertices);
+    device.queue.writeBuffer(indices, indexOffset * 4, mesh.indices);
+    const c = planet.chunks.centers;
+    chunks.push({
+      direction: [c[chunk * 3]!, c[chunk * 3 + 1]!, c[chunk * 3 + 2]!],
+      angularRadius: (2.2 / PLANET.chunkFrequency) * 0.6,
+      baseVertex: vertexOffset,
+      firstIndex: indexOffset,
+      indexCount: mesh.indices.length,
+    });
+    vertexOffset += mesh.vertexCount;
+    indexOffset += mesh.indices.length;
   });
 
-  const drawPipeline = device.createRenderPipeline({
-    layout: 'auto',
-    vertex: { module, entryPoint: 'vertexMain' },
-    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: targets.format }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: targets.depthFormat, depthWriteEnabled: true, depthCompare: 'greater' },
-    multisample: { count: targets.sampleCount },
-  });
-  const drawGroup = device.createBindGroup({
-    layout: drawPipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frame } },
-      { binding: 2, resource: { buffer: cells } },
-      { binding: 3, resource: { buffer: footprints } },
-    ],
+  const module = device.createShaderModule({ label: 'terrain', code: terrainWgsl(planet.seed) });
+  const pipeline = device.createRenderPipeline({
+    label: 'terrain',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
+    vertex: {
+      module,
+      entryPoint: 'vertexMain',
+      buffers: [
+        {
+          arrayStride: BYTES_PER_VERTEX,
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: 'float32x3' },
+            { shaderLocation: 1, offset: 12, format: 'snorm8x4' },
+            { shaderLocation: 2, offset: 16, format: 'unorm8x4' },
+          ],
+        },
+      ],
+    },
+    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'back' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
 
   return {
-    footprints,
-    bake: (encoder) => {
-      const pass = encoder.beginComputePass({ label: 'terrain bake' });
-      pass.setPipeline(bakePipeline);
-      pass.setBindGroup(0, bakeGroup);
-      pass.dispatchWorkgroups(Math.ceil(VERTEX_COUNT / 64));
-      pass.end();
-    },
-    draw: (pass) => {
-      pass.setPipeline(drawPipeline);
-      pass.setBindGroup(0, drawGroup);
+    triangleCount: indexCount / 3,
+    draw: (pass, camera) => {
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, world.group);
+      pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint32');
-      pass.drawIndexed(indexData.length);
+      let drawn = 0;
+      for (const chunk of chunks) {
+        if (chunk.indexCount === 0 || !visible(chunk, camera)) continue;
+        pass.drawIndexed(chunk.indexCount, 1, chunk.firstIndex, chunk.baseVertex);
+        drawn++;
+      }
+      return drawn;
     },
   };
 }

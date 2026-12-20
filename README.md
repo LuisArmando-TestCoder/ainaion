@@ -1,37 +1,66 @@
 # Ainaion
 
-A small self-made WebGPU engine and a contemplative dune walk. No three.js, no Babylon.
+A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune planet. No three.js, no Babylon.
+
+## How the world works
+
+- The planet is an icosahedron geodesic (frequency 96) turned into its Goldberg dual: 92,162 hexagon cells plus 12 pentagons.
+- Each cell is a column of 32 half-metre layers stored as one `Uint32` bitmask. The surface comes from 3D noise (warped ridged dunes along the wind), and a thin band of 3D noise carves overhangs.
+- That voxel data is the single source of truth. The mesher, the walker physics and the ray-traced sun shadows all read the same columns.
+- Cells are grouped into 642 chunks. Each chunk becomes centre-fan hex caps plus merged wall runs, with ambient occlusion baked per vertex into 20-byte packed vertices in one mega buffer.
+- On the GPU a cube-map lookup texture turns a direction into a cell, so shaders can march the voxel columns for shadows.
+- Far-field LOD is chosen by pixel size, not distance. Once a hex cell covers less than a couple of pixels, the shader drops the voxel shading (shadows, AO, ripples) and shades the smooth skin, so the planet doesn't shimmer from space.
+- Sky: Rayleigh and Mie scattering with a soft planet shadow, a Worley-noise cloud shell (Beer's law, powder term, Henyey-Greenstein), a moon, and stars that fade with daylight. Ray marches are jittered per pixel to avoid banding.
+- Sand follows the Journey recipe: contrast diffuse, grain normals, Fresnel rim, ocean specular, glitter, and shallow and steep ripples that follow the slope.
+- Footprints are volume-conserving stamps in the walker's tangent frame and slowly fill back in.
+- `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
 ## Layout
 
 ```
-src/engine/world    pure height(p, seed) noise, footprint shape, sun path, and their WGSL twin
+src/engine/world    hex grid, voxel columns, chunks, noise, footprint shape, sky path, WGSL twin
+src/engine/mesh     hexel mesher (world -> packed vertex bytes)
 src/engine/anim     procedural walk cycle (pure pose math)
-src/engine/physics  walker on the CPU twin of the terrain, footprints, simulation
-src/engine/gpu      the only code that touches WebGPU: compute bake, terrain + figure passes
-src/engine/clock    fixed 60 Hz step loop (the only place time is read)
+src/engine/physics  walker on the voxel planet, footprints, simulation
+src/engine/gpu      the only code that touches WebGPU: passes, shaders, cloud noise bake
+src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is read)
 src/engine/rng      seeded RNG (the only randomness)
+src/engine/math     vectors and matrices
 src/app             input, follow camera, page shell
 tests               node:test property tests
-verify              in-browser checks (CPU vs GPU height agreement)
+verify              in-browser checks (CPU vs GPU noise and surface agreement)
 lint                local ESLint rules
 ```
 
 ## Guardrails (deterministic, not prose)
 
-- `ainaion/no-comments`: comments are banned; fix the root cause instead.
-- `no-restricted-properties`: no `Math.random`, `Date.now`, `performance.now` outside clock/rng; no `navigator.gpu` outside `engine/gpu`.
-- `no-restricted-globals`: no `setTimeout` / `setInterval`.
-- `no-restricted-imports`: folder boundaries above (world imports nothing; physics never imports gpu; gpu never imports physics or app).
-- GPU struct layout generated from one TypeScript schema (`gpu/struct-layout.ts`).
-- Terrain constants live once in `world/terrain-params.ts` and are injected into WGSL.
+- `ainaion/no-comments`: comments are banned. Fix the root cause instead.
+- `no-restricted-properties`: no `Math.random`, `Date.now` or `performance.now` outside clock and rng, and no `navigator.gpu` outside `engine/gpu`.
+- `no-restricted-globals`: no `setTimeout` or `setInterval`.
+- `no-restricted-imports` enforces folder boundaries:
+  - world imports only math.
+  - mesh imports only world and math.
+  - physics never imports gpu or mesh.
+  - gpu never imports physics or app.
+- The GPU struct layout is generated from one TypeScript schema (`gpu/struct-layout.ts`).
+- Planet and terrain constants live once in `world/terrain-params.ts` and are injected into WGSL.
+- Tests check that:
+  - the cell count is 10F²+2 with exactly 12 pentagons;
+  - neighbour links are mutual and the nearest-cell walk is exact;
+  - chunks cover every cell once;
+  - every triangle winds with its normal;
+  - walls block the walker, ledges are climbed and cliffs are fallen from;
+  - the walker never sinks below the ground;
+  - runs replay deterministically;
+  - footprints conserve sand.
+- `verify:gpu` checks that the WGSL noise and surface twin match the CPU within 1e-4.
 
 ## Commands
 
 ```
 npm install
-npm run check        # typecheck, lint, tests, build, CPU vs GPU height agreement
-npm run shot -- out.png 40   # deterministic frame after 40 s of walking, rendered headless
+npm run check                          # typecheck, lint, tests, build, CPU vs GPU agreement
+npm run shot -- out.png 20 1.4 0       # deterministic frame: seconds walked, zoom, orbit
 ```
 
 `dist/index.html` is the single-file page.

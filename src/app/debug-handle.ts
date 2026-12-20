@@ -1,14 +1,18 @@
 import { createCaptureTexture, readTexture, type Capture } from '../engine/gpu/capture.ts';
 
 export interface DebugState {
-  readonly x: number;
-  readonly z: number;
+  readonly position: readonly number[];
   readonly footprints: number;
   readonly seconds: number;
+  readonly blocked: boolean;
+  readonly chunksDrawn: number;
+  readonly triangles: number;
+  readonly buildMilliseconds: Readonly<Record<string, number>>;
 }
 
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
+  readonly setView: (zoom: number, orbit: number) => void;
   readonly state: () => DebugState;
   readonly capture: (width: number, height: number) => Promise<string>;
 }
@@ -32,6 +36,7 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
+  readonly setView: (zoom: number, orbit: number) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly state: () => DebugState;
 }
@@ -41,6 +46,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     advance: (seconds) => {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
+    setView: hooks.setView,
     state: hooks.state,
     capture: async (width, height) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);

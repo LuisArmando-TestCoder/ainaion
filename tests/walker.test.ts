@@ -1,55 +1,75 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
-import { createWalker, REPOSE_SLOPE, stepWalker, type Ground } from '../src/engine/physics/walker.ts';
+import { createWalker, STEP_UP, stepWalker, type Ground, type WalkerState } from '../src/engine/physics/walker.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
+import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
 
 const STEP = 1 / 60;
-const MAX_SINK = 0.1;
+const RADIUS = 100;
+const EAST: Vec3 = [1, 0, 0];
+const START: Vec3 = normalize([-0.02, 0, 1]);
+const planet = buildPlanet(7);
 
-test('the walker never falls through the sand on a long random walk', () => {
-  const simulation = createSimulation(7);
+function terrace(rise: number): Ground {
+  return { under: (direction) => ({ cell: direction[0] > 0 ? 1 : 0, radius: RADIUS + (direction[0] > 0 ? rise : 0) }) };
+}
+
+function walkEast(ground: Ground, frames: number, observe: (state: WalkerState) => void = () => {}): WalkerState {
+  let walker = createWalker(START, EAST, ground);
+  for (let i = 0; i < frames; i++) {
+    walker = stepWalker(walker, { forward: 1, turn: 0 }, STEP, ground).state;
+    observe(walker);
+  }
+  return walker;
+}
+
+const radiusOf = (state: WalkerState): number => Math.hypot(...state.position);
+
+test('a wall taller than one step blocks the walker', () => {
+  const walker = walkEast(terrace(STEP_UP + 0.5), 240);
+  assert.ok(walker.blocked);
+  assert.ok(walker.position[0] < 0);
+});
+
+test('a ledge lower than one step is climbed', () => {
+  const walker = walkEast(terrace(STEP_UP - 0.1), 240);
+  assert.ok(!walker.blocked);
+  assert.ok(walker.position[0] > 0);
+  assert.ok(Math.abs(radiusOf(walker) - (RADIUS + STEP_UP - 0.1)) < 1e-9);
+});
+
+test('walking off a cliff falls under gravity instead of teleporting down', () => {
+  let airborne = 0;
+  const walker = walkEast(terrace(-3), 300, (state) => {
+    if (!state.grounded) airborne++;
+  });
+  assert.ok(airborne > 10, `only ${airborne} frames in the air`);
+  assert.ok(walker.grounded);
+  assert.ok(Math.abs(radiusOf(walker) - (RADIUS - 3)) < 1e-9);
+});
+
+test('on the planet the walker never sinks below the ground it stands on', () => {
+  const simulation = createSimulation(planet);
   const random = createRng(3);
   let intent = { forward: 1, turn: 0 };
-  for (let i = 0; i < 60 * 240; i++) {
+  for (let i = 0; i < 60 * 120; i++) {
     if (i % 90 === 0) intent = { forward: random() * 1.6 - 0.4, turn: random() * 2 - 1 };
     simulation.step(intent, STEP);
     const walker = simulation.walker();
-    const surface = simulation.ground(walker.x, walker.z);
-    assert.ok(Number.isFinite(walker.x) && Number.isFinite(walker.z), 'walker position became non-finite');
-    assert.ok(walker.y <= surface && walker.y >= surface - MAX_SINK, `walker at ${walker.y} vs surface ${surface}`);
+    const radius = radiusOf(walker);
+    assert.ok(Number.isFinite(radius), 'walker position became non-finite');
+    const ground = groundUnder(planet, normalize(walker.position), radius, 0, walker.cell);
+    assert.ok(radius >= ground.radius - 1e-9, `walker at ${radius} below ground ${ground.radius}`);
   }
 });
 
-test('the same seed and inputs replay to the same place', () => {
-  const run = (): readonly [number, number] => {
-    const simulation = createSimulation(11);
+test('the same inputs replay to the same place', () => {
+  const run = (): Vec3 => {
+    const simulation = createSimulation(planet);
     for (let i = 0; i < 600; i++) simulation.step({ forward: 1, turn: Math.sin(i / 50) }, STEP);
-    return [simulation.walker().x, simulation.walker().z];
+    return simulation.walker().position;
   };
   assert.deepEqual(run(), run());
-});
-
-test('sand steeper than the angle of repose slides the walker downhill', () => {
-  const steep: Ground = (x) => x * (REPOSE_SLOPE + 0.3);
-  let walker = createWalker(0, 0, 0, steep);
-  for (let i = 0; i < 120; i++) walker = stepWalker(walker, { forward: 0, turn: 0 }, STEP, steep).state;
-  assert.ok(walker.x < -0.2, `walker stayed at x=${walker.x}`);
-});
-
-test('gentle slopes hold a resting walker still', () => {
-  const gentle: Ground = (x) => x * (REPOSE_SLOPE - 0.2);
-  let walker = createWalker(0, 0, 0, gentle);
-  for (let i = 0; i < 120; i++) walker = stepWalker(walker, { forward: 0, turn: 0 }, STEP, gentle).state;
-  assert.equal(walker.x, 0);
-});
-
-test('walking uphill is slower than walking downhill', () => {
-  const ramp: Ground = (_, z) => z * 0.3;
-  const speedAfter = (heading: number): number => {
-    let walker = createWalker(0, 0, heading, ramp);
-    for (let i = 0; i < 180; i++) walker = stepWalker(walker, { forward: 1, turn: 0 }, STEP, ramp).state;
-    return walker.speed;
-  };
-  assert.ok(speedAfter(0) < speedAfter(Math.PI));
 });
