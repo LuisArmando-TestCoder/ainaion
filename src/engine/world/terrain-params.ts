@@ -49,8 +49,8 @@ export const TERRAIN = {
   desertBeltInner: 0.3,
   desertBeltOuter: 0.62,
   desertBeltDryness: 0.75,
-  wetEdge: 0.32,
-  dryEdge: 0.5,
+  wetEdge: 0.12,
+  dryEdge: 0.72,
   hillFrequency: 0.024,
   hillOctaves: 4,
   hillAmplitude: 2.6,
@@ -69,3 +69,25 @@ export const FOOTPRINT = {
   capacity: 128,
   fillSeconds: 120,
 } as const;
+
+export const BIOME = {
+  rockSteepStart: 0.1,
+  rockSteepEnd: 0.48,
+  slopeSpan: 4,
+  rockNoise: 0.14,
+  rockNoiseFrequency: 0.2,
+  meadowDryStart: 0.08,
+  meadowDryEnd: 0.92,
+  edgeNoise: 0.22,
+  edgeNoiseFrequency: 0.035,
+  edgeDetail: 0.3,
+  edgeDetailFrequency: 0.08,
+  snowBand: 0.14,
+  snowNoise: 0.06,
+  snowNoiseFrequency: 0.15,
+  snowReferenceHeight: 8,
+  snowSteepStart: 0.3,
+  snowSteepEnd: 0.55,
+  screeBand: 0.16,
+} as const;
+

@@ -1,7 +1,7 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
 import { FOOTPRINT, PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { BIOME_WGSL } from './biome.wgsl.ts';
+import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const FOOTPRINT_SLOTS = FOOTPRINT.capacity * 2;
@@ -12,12 +12,14 @@ ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${BIOME_WGSL}
+${BROAD_NORMAL_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.9, 0.93, 1.0);
+const SCREE = vec3f(0.6, 0.58, 0.55);
 const WET_SAND = vec3f(0.55, 0.43, 0.32);
 const GRAIN_SCALE = 90.0;
 const QUAD_WIDTH = ${meanQuadWidth().toFixed(4)};
@@ -111,12 +113,11 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let tf = tangentFrame(up);
   let steepness = 1.0 - dot(geometric, up);
   let height = length(p) - PLANET_RADIUS;
-  let biome = biomeAt(p, geometric);
+  let biome = biomeAt(p, broadNormal(p));
   let rock = biome.rock;
   let snow = biome.snow;
   let meadow = biome.meadow;
   let sand = biome.sand;
-  let dry = biome.dry;
 
   let filterFade = (1.0 - smoothstep(4.0, 70.0, viewDistance)) * (1.0 - farField);
   var downhill = tf.wind;
@@ -147,13 +148,14 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   } else {
     shadow = 0.0;
   }
+  shadow = mix(shadow, smoothstep(-0.15, 0.25, dot(geometric, sun)), smoothstep(80.0, 500.0, viewDistance) * 0.8);
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = n - up * dot(n, up) * 0.4 * sand;
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6 + snow * 0.4);
   let contrast = clamp(sharpness * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
   let tone = 0.5 + 0.5 * gradientNoise3(p * 0.07, SEED + 13u);
-  let rockColor = mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0));
-  let grassColor = meadowColor(p, dry);
+  let rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
+  let grassColor = meadowColor(p, biome);
   let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + SNOW * snow;
   let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW * 0.75 * snow) * skyAmbient(n, sun) * hollow;

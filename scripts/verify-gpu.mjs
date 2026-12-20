@@ -4,9 +4,10 @@ import { createServer } from 'node:http';
 
 const HEIGHT_TOLERANCE = 2e-3;
 const NOISE_TOLERANCE = 1e-4;
+const BIOME_TOLERANCE = 1e-3;
 const SEEDS = [7, 1, 2024];
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer((_, response) => response.end(page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -17,7 +18,7 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function');
 let failed = false;
 for (const { shader, errors } of await tab.evaluate(() => window.compileShaders())) {
   failed ||= errors.length > 0;
@@ -28,6 +29,10 @@ for (const seed of SEEDS) {
   const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;
   failed ||= !ok;
   console.log(`${ok ? 'ok' : 'FAIL'} seed ${seed}: ${report.samples} sphere points, surface height ${report.heightError.toExponential(2)} m, noise ${report.noiseError.toExponential(2)}`);
+  const biomes = await tab.evaluate((s) => window.measureBiomeAgreement(s), seed);
+  const biomesOk = biomes.weightError <= BIOME_TOLERANCE;
+  failed ||= !biomesOk;
+  console.log(`${biomesOk ? 'ok' : 'FAIL'} seed ${seed}: ${biomes.samples} ground points, biome weights ${biomes.weightError.toExponential(2)}`);
 }
 await browser.close();
 server.close();
