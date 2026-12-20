@@ -62,8 +62,12 @@ export function gaitWeight(speed: number): number {
   return Math.min(Math.abs(speed) / FULL_GAIT_SPEED, 1);
 }
 
-export function phaseRate(speed: number): number {
-  return (STANCE_FRACTION * Math.abs(speed)) / strideLength(speed);
+export function strideOnSlope(speed: number, slope: number): number {
+  return strideLength(speed) * (1 - GAIT.slopeStride * Math.min(Math.abs(slope), 1));
+}
+
+export function phaseRate(speed: number, slope = 0): number {
+  return (STANCE_FRACTION * Math.abs(speed)) / strideOnSlope(speed, slope);
 }
 
 const fraction = (value: number): number => value - Math.floor(value);
@@ -175,6 +179,7 @@ const DEGREE = Math.PI / 180;
 export interface Lean {
   readonly forward: number;
   readonly side: number;
+  readonly feltSlope?: number;
 }
 
 export const UPRIGHT: Lean = { forward: 0, side: 0 };
@@ -212,7 +217,7 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const reachable = (side: Side): number => highestReachableHip(sway + hipOffset(side)[0], hipOffset(side)[2], feet[side].ankle) - hipOffset(side)[1];
   const hipY = Math.min(desired, ...SIDES.filter((side) => feet[side].planted).map(reachable));
   const midHip: Vec3 = [sway, hipY, 0];
-  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(terrain.slope) + stance.lean.forward;
+  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
   const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(banked(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), bank * 0.5), yaw));
   const belly = pelvisPart('belly');
   const chestYaw = -GAIT.chestCounterYaw * yaw;
@@ -252,7 +257,7 @@ export function targetPose(phase: number, speed: number, ground: FootGround = FL
   const weight = gaitWeight(speed);
   const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
   const ahead = reachAhead(speed);
-  const stance: Stance = { lean, phase, weight, ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideLength(speed) * (1 - GAIT.slopeStride * Math.abs(slope)) };
+  const stance: Stance = { lean, phase, weight, ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideOnSlope(speed, slope) };
   const legPhase: Record<Side, number> = { L: phase, R: phase + 0.5 };
   const heelRaise = { L: 0, R: 0 };
   let built = assemble(stance, heelRaise);

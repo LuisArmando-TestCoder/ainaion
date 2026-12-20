@@ -34,6 +34,14 @@ test('a wall taller than one step blocks the walker', () => {
   assert.ok(walker.position[0] < 0);
 });
 
+test('the walker stays blocked for as long as it pushes at the wall', () => {
+  const blockedSteps: boolean[] = [];
+  walkEast(terrace(STEP_UP + 0.5), 300, (state) => blockedSteps.push(state.blocked));
+  const firstBlocked = blockedSteps.indexOf(true);
+  assert.ok(firstBlocked >= 0);
+  assert.ok(blockedSteps.slice(firstBlocked).every(Boolean), 'blocking flickered');
+});
+
 test('a ledge lower than one step is climbed', () => {
   const walker = walkEast(terrace(STEP_UP - 0.1), 240);
   assert.ok(!walker.blocked);

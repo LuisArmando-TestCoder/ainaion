@@ -1,4 +1,4 @@
-import { phaseRate } from '../anim/gait.ts';
+import { GAIT, phaseRate } from '../anim/gait.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
@@ -13,6 +13,9 @@ export interface WalkerState {
   readonly phase: number;
   readonly blocked: boolean;
   readonly grounded: boolean;
+  readonly slope: number;
+  readonly sideSlope: number;
+  readonly pace: number;
 }
 
 export interface WalkerIntent {
@@ -29,7 +32,19 @@ export const STEP_UP = 0.55;
 export const GRAVITY = 9.8;
 const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
-const STEP_SLOWDOWN = 0.55;
+const PACE_CHANGE = 0.4;
+const WALL_FEELER = 0.02;
+export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
+
+export function paceOnSlope(grade: number): number {
+  return 1 / (1 + (grade > 0 ? SLOPE_EFFORT.climbing : -SLOPE_EFFORT.descending) * grade);
+}
+
+function gradeAlong(position: Vec3, along: Vec3, ground: Ground): number {
+  const radiusAt = (distance: number): number => ground.under(normalize(add(position, scale(along, distance)))).radius;
+  const grade = (radiusAt(GAIT.slopeProbe) - radiusAt(-GAIT.slopeProbe)) / (2 * GAIT.slopeProbe);
+  return Math.max(-1, Math.min(1, grade));
+}
 
 export function upOf(state: WalkerState): Vec3 {
   return normalize(state.position);
@@ -50,6 +65,9 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     phase: 0,
     blocked: false,
     grounded: true,
+    slope: 0,
+    sideSlope: 0,
+    pace: 1,
   };
 }
 
@@ -65,15 +83,17 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const up = upOf(state);
   const radius = Math.hypot(...state.position);
   const forward = normalize(tangentPart(rotateAround(state.forward, up, -intent.turn * TURN_RATE * seconds), up));
-  const targetSpeed = WALK_SPEED * intent.forward * (state.blocked ? 0 : 1);
+  const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
+  const targetSpeed = WALK_SPEED * intent.forward * pace * (state.blocked ? 0 : 1);
   let speed = approach(state.speed, targetSpeed, ACCELERATION * seconds);
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(moved);
-  const blocked = ahead.radius > radius + STEP_UP;
+  const heading = Math.sign(speed || intent.forward);
+  const feeler = normalize(add(state.position, scale(forward, heading * Math.max(Math.abs(speed) * seconds, WALL_FEELER))));
+  const blocked = heading !== 0 && ground.under(feeler).radius > radius + STEP_UP;
   const direction = blocked ? up : moved;
   const here = blocked ? ground.under(up) : ahead;
   if (blocked) speed = 0;
-  else if (here.radius > radius + 1e-6) speed *= STEP_SLOWDOWN ** (seconds * 60 * 0.15);
 
   let fallSpeed = state.fallSpeed;
   let height = radius;
@@ -87,14 +107,20 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   }
   const grounded = height === here.radius;
   const newUp = direction;
+  const position = scale(newUp, height);
+  const facing = normalize(tangentPart(forward, newUp));
+  const slope = gradeAlong(position, facing, ground);
   const next: WalkerState = {
-    position: scale(newUp, height),
-    forward: normalize(tangentPart(forward, newUp)),
+    position,
+    forward: facing,
     speed,
     fallSpeed,
-    phase: fraction(state.phase + phaseRate(speed) * seconds * Math.sign(speed || 1)),
+    phase: fraction(state.phase + phaseRate(speed, slope) * seconds * Math.sign(speed || 1)),
     blocked,
     grounded,
+    slope,
+    sideSlope: gradeAlong(position, normalize(cross(facing, newUp)), ground),
+    pace,
   };
   return { state: next };
 }
