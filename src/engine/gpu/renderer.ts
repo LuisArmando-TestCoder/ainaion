@@ -1,4 +1,4 @@
-import type { Segment } from '../anim/gait.ts';
+import type { Capsule } from '../body/shapes.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Planet } from '../world/planet.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
@@ -22,7 +22,7 @@ export interface FrameView {
   readonly moonRadius: number;
   readonly cloudDrift: Vec3;
   readonly cloudCoverage: number;
-  readonly figure: readonly Segment[];
+  readonly figure: readonly Capsule[];
   readonly footprints: Float32Array;
   readonly footprintCount: number;
 }

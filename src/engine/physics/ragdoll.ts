@@ -1,0 +1,117 @@
+import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } from '../body/anatomy.ts';
+import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { GRAVITY, type Ground } from './walker.ts';
+
+export const RAGDOLL = {
+  substeps: 8,
+  iterations: 8,
+  damping: 3,
+  friction: 1,
+  impactThreshold: 0.25,
+} as const;
+
+export const MUSCLE: Readonly<Record<Joint, number>> = {
+  pelvis: 260, belly: 200, chest: 150, neck: 110, head: 70,
+  hipL: 220, kneeL: 90, ankleL: 140, toeL: 140,
+  hipR: 220, kneeR: 90, ankleR: 140, toeR: 140,
+  shoulderL: 120, elbowL: 45, wristL: 28, handL: 20,
+  shoulderR: 120, elbowR: 45, wristR: 28, handR: 20,
+};
+
+export interface RagdollState {
+  readonly pose: BodyPose;
+  readonly velocity: BodyPose;
+  readonly touching: ReadonlySet<Joint>;
+}
+
+export interface Impact {
+  readonly joint: Joint;
+  readonly position: Vec3;
+  readonly speed: number;
+}
+
+export interface RagdollStep {
+  readonly state: RagdollState;
+  readonly impacts: readonly Impact[];
+}
+
+const ZERO: Vec3 = [0, 0, 0];
+const BONE_LENGTHS = BONES.map(([a, b]) => length(sub(REST_POSE[b], REST_POSE[a])));
+
+function mapJoints(make: (joint: Joint) => Vec3): MutablePose {
+  return Object.fromEntries(JOINTS.map((joint) => [joint, make(joint)])) as MutablePose;
+}
+
+export function createRagdoll(pose: BodyPose): RagdollState {
+  return { pose: mapJoints((joint) => pose[joint]), velocity: mapJoints(() => ZERO), touching: new Set() };
+}
+
+function solveBones(pose: MutablePose): void {
+  BONES.forEach(([a, b], index) => {
+    const delta = sub(pose[b], pose[a]);
+    const current = length(delta);
+    if (current < 1e-9) return;
+    const correction = scale(delta, (0.5 * (current - BONE_LENGTHS[index]!)) / current);
+    pose[a] = add(pose[a], correction);
+    pose[b] = sub(pose[b], correction);
+  });
+}
+
+interface Contact {
+  readonly joint: Joint;
+  readonly approach: number;
+}
+
+function onOrAbove(point: Vec3, ground: Ground, radius: number): Vec3 {
+  const up = normalize(point);
+  return scale(up, Math.max(length(point), ground.under(up).radius + radius));
+}
+
+function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, approachOf: (joint: Joint) => number): Contact[] {
+  return JOINTS.flatMap((joint) => {
+    const up = normalize(predicted[joint]);
+    const floor = ground.under(up).radius + CONTACT_RADIUS[joint];
+    if (length(predicted[joint]) >= floor) return [];
+    const depth = floor - length(predicted[joint]);
+    const lifted = scale(up, floor);
+    const slide = tangentPart(sub(lifted, previous[joint]), up);
+    const distance = length(slide);
+    const grip = distance > 0 ? Math.min(1, (RAGDOLL.friction * depth) / distance) : 0;
+    predicted[joint] = onOrAbove(sub(lifted, scale(slide, grip)), ground, CONTACT_RADIUS[joint]);
+    return [{ joint, approach: approachOf(joint) }];
+  });
+}
+
+export function stepRagdoll(state: RagdollState, from: BodyPose, to: BodyPose, seconds: number, ground: Ground): RagdollStep {
+  const h = seconds / RAGDOLL.substeps;
+  const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
+  const keep = Math.exp(-RAGDOLL.damping * h);
+  let pose: MutablePose = mapJoints((joint) => state.pose[joint]);
+  let velocity: MutablePose = mapJoints((joint) => state.velocity[joint]);
+  const strongest = new Map<Joint, number>();
+
+  for (let substep = 1; substep <= RAGDOLL.substeps; substep++) {
+    const blend = substep / RAGDOLL.substeps;
+    const predicted = mapJoints((joint) => {
+      const fall = scale(normalize(pose[joint]), -GRAVITY * h * h);
+      const free = add(add(pose[joint], scale(velocity[joint], h)), fall);
+      return mix(free, mix(from[joint], to[joint], blend), pull[joint]);
+    });
+    const before = pose;
+    for (let i = 0; i < RAGDOLL.iterations; i++) {
+      solveBones(predicted);
+      enforceLimits(predicted, true);
+      const contacts = collide(before, predicted, ground, (joint) => -dot(velocity[joint], normalize(before[joint])));
+      contacts.forEach((contact) => strongest.set(contact.joint, Math.max(strongest.get(contact.joint) ?? 0, contact.approach)));
+    }
+    velocity = mapJoints((joint) => scale(sub(predicted[joint], before[joint]), keep / h));
+    pose = predicted;
+  }
+
+  const touching = new Set(strongest.keys());
+  const impacts = [...strongest]
+    .filter(([joint, speed]) => !state.touching.has(joint) && speed > RAGDOLL.impactThreshold)
+    .map(([joint, speed]) => ({ joint, position: pose[joint], speed }));
+  return { state: { pose, velocity, touching }, impacts };
+}

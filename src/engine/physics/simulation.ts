@@ -1,7 +1,10 @@
+import type { BodyPose } from '../body/anatomy.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
 import { createFootprintField, type FootprintField } from './footprints.ts';
+import { worldTarget } from './posture.ts';
+import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createWalker, stepWalker, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
@@ -10,6 +13,8 @@ export interface Simulation {
   readonly footprints: FootprintField;
   readonly step: (intent: WalkerIntent, seconds: number) => void;
   readonly walker: () => WalkerState;
+  readonly body: () => BodyPose;
+  readonly impacts: () => readonly Impact[];
   readonly seconds: () => number;
   readonly sun: () => Vec3;
 }
@@ -26,6 +31,9 @@ export function createSimulation(planet: Planet): Simulation {
   const footprints = createFootprintField();
   const sun0 = sunDirection(0);
   let walker = createWalker(startDirection(sun0), sun0, ground);
+  let target = worldTarget(walker, ground);
+  let ragdoll = createRagdoll(target);
+  let impacts: readonly Impact[] = [];
   let elapsed = 0;
   return {
     planet,
@@ -34,10 +42,17 @@ export function createSimulation(planet: Planet): Simulation {
     step: (intent, seconds) => {
       const result = stepWalker(walker, intent, seconds, ground);
       walker = result.state;
+      const nextTarget = worldTarget(walker, ground);
+      const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);
+      target = nextTarget;
+      ragdoll = body.state;
+      impacts = body.impacts;
       elapsed += seconds;
       result.plants.forEach((plant) => footprints.add(plant, elapsed));
     },
     walker: () => walker,
+    body: () => ragdoll.pose,
+    impacts: () => impacts,
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),
   };

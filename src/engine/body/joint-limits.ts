@@ -1,0 +1,200 @@
+import { add, cross, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { descendants, REST_POSE, SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
+import { frameOf, orthogonalTo, toLocal, toWorld, type FrameName } from './frames.ts';
+
+export type MutablePose = Record<Joint, Vec3>;
+
+export interface SwingLimit {
+  readonly kind: 'swing';
+  readonly pivot: Joint;
+  readonly child: Joint;
+  readonly frame: FrameName;
+  readonly side: Side | null;
+  readonly forward: number;
+  readonly backward: number;
+  readonly outward: number;
+  readonly inward: number;
+}
+
+export interface HingeLimit {
+  readonly kind: 'hinge';
+  readonly pivot: Joint;
+  readonly parent: Joint;
+  readonly child: Joint;
+  readonly frame: FrameName;
+  readonly sign: 1 | -1;
+  readonly min: number;
+  readonly max: number;
+  readonly lateral: number;
+  readonly parentShare: number;
+}
+
+export interface ConeLimit {
+  readonly kind: 'cone';
+  readonly pivot: Joint;
+  readonly parent: Joint;
+  readonly child: Joint;
+  readonly halfAngle: number;
+}
+
+export type JointLimit = SwingLimit | HingeLimit | ConeLimit;
+
+const sided = (side: Side): JointLimit[] => [
+  { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 25, outward: 45, inward: 25 },
+  { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, min: -3, max: 145, lateral: 10, parentShare: 0 },
+  { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, min: 25, max: 105, lateral: 25, parentShare: 0.7 },
+  { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
+  { kind: 'hinge', pivot: `elbow${side}`, parent: `shoulder${side}`, child: `wrist${side}`, frame: 'chest', sign: -1, min: -5, max: 150, lateral: 40, parentShare: 0 },
+  { kind: 'cone', pivot: `wrist${side}`, parent: `elbow${side}`, child: `hand${side}`, halfAngle: 65 },
+];
+
+export const JOINT_LIMITS: readonly JointLimit[] = [
+  { kind: 'swing', pivot: 'belly', child: 'chest', frame: 'pelvis', side: null, forward: 50, backward: 25, outward: 30, inward: 30 },
+  { kind: 'swing', pivot: 'neck', child: 'head', frame: 'chest', side: null, forward: 45, backward: 50, outward: 40, inward: 40 },
+  ...SIDES.flatMap(sided),
+];
+
+const DEGREE = Math.PI / 180;
+const DEGENERATE = 0.3;
+
+function direction(pose: BodyPose, from: Joint, to: Joint): Vec3 {
+  return normalize(sub(pose[to], pose[from]));
+}
+
+function rotateSubtree(pose: MutablePose, root: Joint, pivot: Vec3, axis: Vec3, angle: number): void {
+  if (Math.abs(angle) < 1e-12) return;
+  descendants(root).forEach((joint) => {
+    pose[joint] = add(pivot, rotateAround(sub(pose[joint], pivot), axis, angle));
+  });
+}
+
+function turnSubtree(pose: MutablePose, root: Joint, pivot: Joint, toward: Vec3): void {
+  const current = direction(pose, pivot, root);
+  const axis = cross(current, toward);
+  const sine = length(axis);
+  if (sine < 1e-9) return;
+  rotateSubtree(pose, root, pose[pivot], scale(axis, 1 / sine), Math.atan2(sine, dot(current, toward)));
+}
+
+interface Swing {
+  readonly angle: number;
+  readonly allowed: number;
+  readonly rest: Vec3;
+  readonly tangent: Vec3;
+}
+
+const restCache = new Map<SwingLimit, Vec3>();
+
+function restOf(limit: SwingLimit): Vec3 {
+  const cached = restCache.get(limit);
+  if (cached) return cached;
+  const rest = toLocal(frameOf(REST_POSE, limit.frame), direction(REST_POSE, limit.pivot, limit.child));
+  restCache.set(limit, rest);
+  return rest;
+}
+
+function swingOf(pose: BodyPose, limit: SwingLimit): Swing | null {
+  const local = toLocal(frameOf(pose, limit.frame), direction(pose, limit.pivot, limit.child));
+  const rest = restOf(limit);
+  const tangentRaw = orthogonalTo(local, rest);
+  if (length(tangentRaw) < 1e-9) return null;
+  const tangent = normalize(tangentRaw);
+  const front = normalize(orthogonalTo([0, 0, 1], rest));
+  const side = normalize(orthogonalTo(orthogonalTo([1, 0, 0], rest), front));
+  const a = dot(tangent, front);
+  const b = dot(tangent, side);
+  const rightward = limit.side === 'L' ? limit.inward : limit.outward;
+  const leftward = limit.side === 'L' ? limit.outward : limit.inward;
+  const along = (a >= 0 ? limit.forward : limit.backward) * DEGREE;
+  const across = (b >= 0 ? rightward : leftward) * DEGREE;
+  const allowed = 1 / Math.hypot(a / along, b / across);
+  return { angle: Math.acos(Math.max(-1, Math.min(1, dot(local, rest)))), allowed, rest, tangent };
+}
+
+interface Hinge {
+  readonly bend: number;
+  readonly lateral: number;
+  readonly axis: Vec3;
+  readonly inPlane: Vec3;
+}
+
+function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
+  const upper = direction(pose, limit.parent, limit.pivot);
+  const lower = direction(pose, limit.pivot, limit.child);
+  const axisRaw = orthogonalTo(frameOf(pose, limit.frame).right, upper);
+  if (length(axisRaw) < DEGENERATE) return null;
+  const axis = normalize(axisRaw);
+  const inPlane = normalize(orthogonalTo(lower, axis));
+  const bend = limit.sign * Math.atan2(dot(cross(upper, inPlane), axis), dot(upper, inPlane));
+  return { bend: bend / DEGREE, lateral: Math.asin(Math.max(-1, Math.min(1, dot(lower, axis)))) / DEGREE, axis, inPlane };
+}
+
+export function hingeBend(pose: BodyPose, limit: HingeLimit): number | null {
+  return hingeOf(pose, limit)?.bend ?? null;
+}
+
+function coneAngle(pose: BodyPose, limit: ConeLimit): number {
+  const upper = direction(pose, limit.parent, limit.pivot);
+  const lower = direction(pose, limit.pivot, limit.child);
+  return Math.acos(Math.max(-1, Math.min(1, dot(upper, lower)))) / DEGREE;
+}
+
+export function limitExcess(pose: BodyPose, limit: JointLimit): number {
+  if (limit.kind === 'swing') {
+    const swing = swingOf(pose, limit);
+    return swing ? Math.max(0, swing.angle - swing.allowed) / DEGREE : 0;
+  }
+  if (limit.kind === 'cone') return Math.max(0, coneAngle(pose, limit) - limit.halfAngle);
+  const hinge = hingeOf(pose, limit);
+  if (!hinge) return 0;
+  return Math.max(0, limit.min - hinge.bend, hinge.bend - limit.max, Math.abs(hinge.lateral) - limit.lateral);
+}
+
+export function worstExcess(pose: BodyPose): { readonly limit: JointLimit; readonly degrees: number } {
+  return JOINT_LIMITS.map((limit) => ({ limit, degrees: limitExcess(pose, limit) })).reduce((worst, next) => (next.degrees > worst.degrees ? next : worst));
+}
+
+function enforceSwing(pose: MutablePose, limit: SwingLimit): void {
+  const swing = swingOf(pose, limit);
+  if (!swing || swing.angle <= swing.allowed) return;
+  const local = add(scale(swing.rest, Math.cos(swing.allowed)), scale(swing.tangent, Math.sin(swing.allowed)));
+  turnSubtree(pose, limit.child, limit.pivot, toWorld(frameOf(pose, limit.frame), local));
+}
+
+function rotatePoint(pose: MutablePose, joint: Joint, pivot: Joint, axis: Vec3, angle: number): void {
+  pose[joint] = add(pose[pivot], rotateAround(sub(pose[joint], pose[pivot]), axis, angle));
+}
+
+function enforceHinge(pose: MutablePose, limit: HingeLimit, yielding: boolean): void {
+  const parentShare = yielding ? limit.parentShare : 0;
+  const before = hingeOf(pose, limit);
+  if (!before) return;
+  if (Math.abs(before.lateral) > limit.lateral) {
+    const lateral = Math.sign(before.lateral) * limit.lateral * DEGREE;
+    turnSubtree(pose, limit.child, limit.pivot, add(scale(before.inPlane, Math.cos(lateral)), scale(before.axis, Math.sin(lateral))));
+  }
+  const hinge = hingeOf(pose, limit);
+  if (!hinge) return;
+  const clamped = Math.max(limit.min, Math.min(limit.max, hinge.bend));
+  const correction = limit.sign * (clamped - hinge.bend) * DEGREE;
+  rotateSubtree(pose, limit.child, pose[limit.pivot], hinge.axis, correction * (1 - parentShare));
+  rotatePoint(pose, limit.pivot, limit.child, hinge.axis, correction * parentShare);
+}
+
+function enforceCone(pose: MutablePose, limit: ConeLimit): void {
+  const angle = coneAngle(pose, limit);
+  if (angle <= limit.halfAngle) return;
+  const upper = direction(pose, limit.parent, limit.pivot);
+  const lower = direction(pose, limit.pivot, limit.child);
+  const sideways = normalize(orthogonalTo(lower, upper));
+  const allowed = limit.halfAngle * DEGREE;
+  turnSubtree(pose, limit.child, limit.pivot, add(scale(upper, Math.cos(allowed)), scale(sideways, Math.sin(allowed))));
+}
+
+export function enforceLimits(pose: MutablePose, yielding = false): void {
+  JOINT_LIMITS.forEach((limit) => {
+    if (limit.kind === 'swing') enforceSwing(pose, limit);
+    else if (limit.kind === 'hinge') enforceHinge(pose, limit, yielding);
+    else enforceCone(pose, limit);
+  });
+}

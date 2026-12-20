@@ -18,14 +18,15 @@ struct VertexOut {
 @vertex
 fn vertexMain(@location(0) local: vec4f, @builtin(instance_index) instance: u32) -> VertexOut {
   let start = segments[instance * 2u];
-  let end = segments[instance * 2u + 1u].xyz;
+  let finish = segments[instance * 2u + 1u];
+  let end = finish.xyz;
   let span = end - start.xyz;
   let axis = select(normalize(start.xyz), normalize(span), length(span) > 1e-4);
   let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(axis.x) > 0.9);
   let side = normalize(cross(axis, helper));
   let front = cross(side, axis);
   let normal = side * local.x + axis * local.y + front * local.z;
-  let world = mix(start.xyz, end, local.w) + normal * start.w;
+  let world = mix(start.xyz, end, local.w) + normal * mix(start.w, finish.w, local.w);
   return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal);
 }
 

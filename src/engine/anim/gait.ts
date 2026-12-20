@@ -1,10 +1,7 @@
-export type Point = readonly [number, number, number];
-
-export interface Segment {
-  readonly from: Point;
-  readonly to: Point;
-  readonly radius: number;
-}
+import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { enforceLimits, hingeBend, JOINT_LIMITS, type HingeLimit, type MutablePose } from '../body/joint-limits.ts';
+import { solveTwoBone } from '../body/two-bone.ts';
+import { add, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export type FootGround = (side: number, forward: number) => number;
 
@@ -12,18 +9,42 @@ export const FLAT_GROUND: FootGround = () => 0;
 export const STANCE_FRACTION = 0.6;
 export const MAX_FOOT_RISE = 0.55;
 export const MAX_FOOT_DROP = 0.4;
-export const THIGH_LENGTH = 0.46;
-export const SHIN_LENGTH = 0.45;
-const THIGH = THIGH_LENGTH;
-const SHIN = SHIN_LENGTH;
-const HIP_HEIGHT = 0.9;
-export const HIP_HALF_WIDTH = 0.11;
-const SHOULDER_HALF_WIDTH = 0.19;
-const SPINE = 0.5;
-const UPPER_ARM = 0.3;
-const FOREARM = 0.28;
-const FOOT_LIFT = 0.13;
-const LEAN = 0.5;
+
+export const GAIT = {
+  footLift: 0.12,
+  uphillLift: 1.5,
+  lean: 0.1,
+  walkLean: 0.08,
+  slopeLean: 0.55,
+  slopeStride: 0.35,
+  slopeProbe: 0.35,
+  kneeSoftening: 0.025,
+  bob: 0.025,
+  sway: 0.022,
+  yaw: 0.08,
+  roll: 0.035,
+  chestCounterYaw: 0.6,
+  headSteadiness: 0.6,
+  armSwing: 0.42,
+  armOutward: 0.07,
+  elbowBend: 0.28,
+  elbowSwingBend: 0.5,
+  toeOff: 0.45,
+  heelStrike: 0.22,
+  toeClearance: 0.03,
+  press: 0.012,
+} as const;
+
+const RIGHT: Vec3 = [1, 0, 0];
+const UP: Vec3 = [0, 1, 0];
+const DOWN: Vec3 = [0, -1, 0];
+const FORWARD: Vec3 = [0, 0, 1];
+const LEG = LIMB.thigh + LIMB.shin;
+const REST_FOOT = sub(REST_POSE.toeR, REST_POSE.ankleR);
+const REST_FOOT_PITCH = Math.atan2(REST_FOOT[1], REST_FOOT[2]);
+const REST_FOOT_LENGTH = Math.hypot(REST_FOOT[1], REST_FOOT[2]);
+const REST_HIP_Y = REST_POSE.hipR[1];
+const REST_MID_HIP: Vec3 = [0, REST_HIP_Y, 0];
 
 export function strideLength(speed: number): number {
   return 0.45 + 0.3 * Math.min(Math.abs(speed), 1.5);
@@ -33,93 +54,167 @@ export function phaseRate(speed: number): number {
   return (STANCE_FRACTION * Math.abs(speed)) / strideLength(speed);
 }
 
+const fraction = (value: number): number => value - Math.floor(value);
+const smooth = (t: number): number => {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+};
+
 export function footOffset(legPhase: number, stride: number): { readonly forward: number; readonly lift: number } {
-  const s = legPhase - Math.floor(legPhase);
-  if (s < STANCE_FRACTION) {
-    return { forward: stride * (0.5 - s / STANCE_FRACTION), lift: 0 };
-  }
+  const s = fraction(legPhase);
+  if (s < STANCE_FRACTION) return { forward: stride * (0.5 - s / STANCE_FRACTION), lift: 0 };
   const swing = (s - STANCE_FRACTION) / (1 - STANCE_FRACTION);
-  return { forward: stride * (swing - 0.5), lift: FOOT_LIFT * Math.sin(Math.PI * swing) };
+  return { forward: stride * (swing - 0.5), lift: GAIT.footLift * Math.sin(Math.PI * swing) };
 }
 
-function knee(hip: Point, ankle: Point): Point {
-  const dy = ankle[1] - hip[1];
-  const dz = ankle[2] - hip[2];
-  const reach = Math.min(Math.hypot(dy, dz), THIGH + SHIN - 1e-4);
-  const uy = dy / (Math.hypot(dy, dz) || 1);
-  const uz = dz / (Math.hypot(dy, dz) || 1);
-  const along = (THIGH * THIGH - SHIN * SHIN + reach * reach) / (2 * reach);
-  const out = Math.sqrt(Math.max(THIGH * THIGH - along * along, 0));
-  return [hip[0], hip[1] + uy * along + uz * out, hip[2] + uz * along - uy * out];
+export function footPitch(legPhase: number): number {
+  const s = fraction(legPhase);
+  if (s < 0.1) return GAIT.heelStrike * (1 - smooth(s / 0.1));
+  if (s < 0.4) return 0;
+  if (s < STANCE_FRACTION) return -GAIT.toeOff * smooth((s - 0.4) / 0.2);
+  if (s < 0.8) return -GAIT.toeOff * (1 - smooth((s - STANCE_FRACTION) / 0.2));
+  return GAIT.heelStrike * smooth((s - 0.8) / 0.2);
 }
 
-function leanForward(point: Point, pivot: Point, angle: number): Point {
-  const y = point[1] - pivot[1];
-  const z = point[2] - pivot[2];
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return [point[0], pivot[1] + y * c - z * s, pivot[2] + y * s + z * c];
+interface FootTarget {
+  readonly side: Side;
+  readonly ankle: Vec3;
+  readonly toe: Vec3;
 }
 
-interface Foot {
-  readonly side: number;
-  readonly forward: number;
-  readonly lift: number;
-  readonly ground: number;
+interface Terrain {
+  readonly ground: FootGround;
+  readonly slope: number;
 }
 
-function placeFoot(side: number, legPhase: number, stride: number, weight: number, ground: FootGround): Foot {
+const clampHeight = (height: number): number => Math.min(MAX_FOOT_RISE, Math.max(-MAX_FOOT_DROP, height));
+
+function footVector(pitch: number): Vec3 {
+  return [REST_FOOT[0], REST_FOOT_LENGTH * Math.sin(pitch), REST_FOOT_LENGTH * Math.cos(pitch)];
+}
+
+function placeFoot(side: Side, legPhase: number, stride: number, weight: number, terrain: Terrain, heelRaise: number): FootTarget {
+  const x = sideSign(side) * LIMB.hipHalfWidth;
   const offset = footOffset(legPhase, stride);
   const forward = offset.forward * weight;
-  const height = Math.min(MAX_FOOT_RISE, Math.max(-MAX_FOOT_DROP, ground(side, forward)));
-  return { side, forward, lift: offset.lift * weight, ground: height };
+  const lift = offset.lift * weight * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0));
+  const heelGround = clampHeight(terrain.ground(sideSign(side), forward));
+  const toeGround = clampHeight(terrain.ground(sideSign(side), forward + LIMB.footReach));
+  const groundPitch = Math.atan2(toeGround - heelGround, LIMB.footReach);
+  const planted = fraction(legPhase) < STANCE_FRACTION;
+  const pitch = footPitch(legPhase) * weight - (planted ? heelRaise : 0);
+  const foot = footVector(REST_FOOT_PITCH + groundPitch + pitch);
+  const press = planted ? GAIT.press * weight : 0;
+  const toeRest = toeGround + GAIT.toeClearance - press;
+  const rolling = pitch < 0 && planted;
+  const ankleFromHeel = heelGround + LIMB.ankleHeight + lift - press;
+  const ankleY = rolling ? toeRest - foot[1] : Math.max(ankleFromHeel, toeRest - foot[1] + lift);
+  const placed: Vec3 = [x, Math.max(ankleY, heelGround + LIMB.ankleHeight - press), forward];
+  const toeFloor = clampHeight(terrain.ground(sideSign(side), placed[2] + foot[2])) + GAIT.toeClearance - press;
+  const ankle = add(placed, [0, Math.max(0, toeFloor - placed[1] - foot[1]), 0]);
+  return { side, ankle, toe: add(ankle, foot) };
 }
 
-function leg(foot: Foot, hipY: number): Segment[] {
-  const hip: Point = [foot.side * HIP_HALF_WIDTH, hipY, 0];
-  const ankle: Point = [foot.side * HIP_HALF_WIDTH, foot.ground + 0.07 + foot.lift, foot.forward];
-  const kneePoint = knee(hip, ankle);
-  const toe: Point = [ankle[0], foot.ground + 0.03, ankle[2] + 0.17];
-  return [
-    { from: hip, to: kneePoint, radius: 0.062 },
-    { from: kneePoint, to: ankle, radius: 0.045 },
-    { from: ankle, to: toe, radius: 0.036 },
-  ];
+function highestReachableHip(hipX: number, hipZ: number, ankle: Vec3): number {
+  const reach = LEG * 0.995;
+  const flat = Math.hypot(hipX - ankle[0], hipZ - ankle[2]);
+  return ankle[1] + Math.sqrt(Math.max(reach * reach - flat * flat, 0));
 }
 
-function arm(side: number, shoulder: Point, swing: number): Segment[] {
-  const elbow: Point = [shoulder[0] + side * 0.03, shoulder[1] - UPPER_ARM * Math.cos(swing), shoulder[2] + UPPER_ARM * Math.sin(swing)];
-  const bend = swing + 0.35 + Math.max(swing, 0) * 0.6;
-  const hand: Point = [elbow[0], elbow[1] - FOREARM * Math.cos(bend), elbow[2] + FOREARM * Math.sin(bend)];
-  return [
-    { from: shoulder, to: elbow, radius: 0.036 },
-    { from: elbow, to: hand, radius: 0.03 },
-  ];
+function yawed(point: Vec3, yaw: number): Vec3 {
+  return rotateAround(point, UP, yaw);
 }
 
-export function pose(phase: number, speed: number, ground: FootGround = FLAT_GROUND): Segment[] {
-  const stride = strideLength(speed);
+function tilted(point: Vec3, lean: number): Vec3 {
+  return rotateAround(point, RIGHT, lean);
+}
+
+function arm(side: Side, shoulder: Vec3, swing: number, lean: number): Partial<Record<Joint, Vec3>> {
+  const out = sideSign(side) * GAIT.armOutward;
+  const upper = rotateAround(rotateAround(DOWN, RIGHT, -swing - lean * 0.5), FORWARD, out);
+  const bend = GAIT.elbowBend + GAIT.elbowSwingBend * Math.max(swing, 0);
+  const lower = rotateAround(upper, RIGHT, -bend);
+  const elbow = add(shoulder, scale(upper, LIMB.upperArm));
+  const wrist = add(elbow, scale(lower, LIMB.forearm));
+  return {
+    [`shoulder${side}`]: shoulder,
+    [`elbow${side}`]: elbow,
+    [`wrist${side}`]: wrist,
+    [`hand${side}`]: add(wrist, scale(rotateAround(lower, RIGHT, -0.15), LIMB.hand)),
+  };
+}
+
+const ANKLES = Object.fromEntries(
+  SIDES.map((side) => [side, JOINT_LIMITS.find((limit): limit is HingeLimit => limit.kind === 'hinge' && limit.pivot === `ankle${side}`)!]),
+) as Record<Side, HingeLimit>;
+const HEEL_RAISE_PASSES = 8;
+const DEGREE = Math.PI / 180;
+
+interface Stance {
+  readonly phase: number;
+  readonly stride: number;
+  readonly weight: number;
+  readonly terrain: Terrain;
+}
+
+function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): MutablePose {
+  const { phase, stride, weight, terrain } = stance;
+  const cycle = 2 * Math.PI * phase;
+  const feet = {
+    L: placeFoot('L', phase, stride, weight, terrain, heelRaise.L),
+    R: placeFoot('R', phase + 0.5, stride, weight, terrain, heelRaise.R),
+  };
+  const yaw = GAIT.yaw * weight * Math.cos(cycle);
+  const roll = -GAIT.roll * weight * Math.cos(cycle - 0.6 * Math.PI);
+  const sway = -GAIT.sway * weight * Math.cos(cycle - 0.6 * Math.PI);
+  const hipOffset = (side: Side): Vec3 => yawed([sideSign(side) * LIMB.hipHalfWidth, sideSign(side) * roll * LIMB.hipHalfWidth, 0], yaw);
+  const desired = REST_HIP_Y - GAIT.kneeSoftening * weight - GAIT.bob * weight * 0.5 * (1 - Math.cos(2 * cycle));
+  const hipY = Math.min(
+    desired,
+    ...SIDES.map((side) => highestReachableHip(sway + hipOffset(side)[0], hipOffset(side)[2], feet[side].ankle) - hipOffset(side)[1]),
+  );
+  const midHip: Vec3 = [sway, hipY, 0];
+  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(terrain.slope);
+  const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), yaw));
+  const belly = pelvisPart('belly');
+  const chestYaw = -GAIT.chestCounterYaw * yaw;
+  const chestPart = (joint: Joint): Vec3 => add(belly, yawed(tilted(sub(REST_POSE[joint], REST_POSE.belly), lean), chestYaw));
+  const neck = chestPart('neck');
+  const head = add(neck, tilted(sub(REST_POSE.head, REST_POSE.neck), lean * (1 - GAIT.headSteadiness)));
+  const swing = GAIT.armSwing * weight * Math.cos(cycle);
+
+  const legs = SIDES.flatMap((side) => {
+    const hip = add(midHip, hipOffset(side));
+    const knee = solveTwoBone(hip, feet[side].ankle, LIMB.thigh, LIMB.shin, FORWARD);
+    const toe = add(knee.end, sub(feet[side].toe, feet[side].ankle));
+    return [[`hip${side}`, hip], [`knee${side}`, knee.middle], [`ankle${side}`, knee.end], [`toe${side}`, toe]] as const;
+  });
+
+  return {
+    pelvis: pelvisPart('pelvis'),
+    belly,
+    chest: chestPart('chest'),
+    neck,
+    head,
+    ...Object.fromEntries(legs),
+    ...arm('L', chestPart('shoulderL'), -swing, lean),
+    ...arm('R', chestPart('shoulderR'), swing, lean),
+  } as MutablePose;
+}
+
+export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND): BodyPose {
   const weight = Math.min(Math.abs(speed) / 0.4, 1);
-  const left = placeFoot(-1, phase, stride, weight, ground);
-  const right = placeFoot(1, phase + 0.5, stride, weight, ground);
-  const hipDrop = Math.min(0, left.ground, right.ground);
-  const hipY = HIP_HEIGHT + hipDrop - 0.035 * weight * (1 - Math.cos(4 * Math.PI * phase)) * 0.5;
-  const pelvis: Point = [0, hipY + 0.05, 0];
-  const lean = LEAN * (0.6 + 0.4 * weight);
-  const chest = leanForward([0, pelvis[1] + SPINE, 0], pelvis, lean);
-  const neck = leanForward([0, pelvis[1] + SPINE + 0.1, 0.03], pelvis, lean + 0.15);
-  const head = leanForward([0, pelvis[1] + SPINE + 0.24, 0.07], pelvis, lean + 0.1);
-  const shoulderY = chest[1] - 0.04;
-  const armSwing = 0.35 * weight * Math.sin(2 * Math.PI * phase);
-  return [
-    ...leg(left, hipY),
-    ...leg(right, hipY),
-    { from: [-HIP_HALF_WIDTH, hipY, 0], to: [HIP_HALF_WIDTH, hipY, 0], radius: 0.075 },
-    { from: pelvis, to: chest, radius: 0.1 },
-    { from: [-SHOULDER_HALF_WIDTH, shoulderY, chest[2]], to: [SHOULDER_HALF_WIDTH, shoulderY, chest[2]], radius: 0.05 },
-    { from: chest, to: neck, radius: 0.05 },
-    { from: head, to: [head[0], head[1] + 0.05, head[2] + 0.02], radius: 0.095 },
-    ...arm(-1, [-SHOULDER_HALF_WIDTH, shoulderY, chest[2]], armSwing),
-    ...arm(1, [SHOULDER_HALF_WIDTH, shoulderY, chest[2]], -armSwing),
-  ];
+  const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
+  const stance: Stance = { phase, weight, terrain: { ground, slope }, stride: strideLength(speed) * (1 - GAIT.slopeStride * Math.abs(slope)) };
+  const heelRaise = { L: 0, R: 0 };
+  let pose = assemble(stance, heelRaise);
+  for (let pass = 0; pass < HEEL_RAISE_PASSES; pass++) {
+    SIDES.forEach((side) => {
+      const bend = hingeBend(pose, ANKLES[side]);
+      if (bend !== null && bend > ANKLES[side].max) heelRaise[side] += (bend - ANKLES[side].max) * DEGREE;
+    });
+    pose = assemble(stance, heelRaise);
+  }
+  enforceLimits(pose);
+  return pose;
 }

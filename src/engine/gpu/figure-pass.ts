@@ -1,4 +1,4 @@
-import type { Segment } from '../anim/gait.ts';
+import type { Capsule } from '../body/shapes.ts';
 import { createCapsuleMesh } from './capsule-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
@@ -7,7 +7,7 @@ import type { WorldResources } from './world-resources.ts';
 const MAX_SEGMENTS = 32;
 
 export interface FigurePass {
-  readonly upload: (segments: readonly Segment[]) => void;
+  readonly upload: (segments: readonly Capsule[]) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
@@ -41,7 +41,7 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
   return {
     upload: (segments) => {
       count = Math.min(segments.length, MAX_SEGMENTS);
-      segments.slice(0, count).forEach((segment, index) => segmentData.set([...segment.from, segment.radius, ...segment.to, 0], index * 8));
+      segments.slice(0, count).forEach((segment, index) => segmentData.set([...segment.from, segment.radiusFrom, ...segment.to, segment.radiusTo], index * 8));
       device.queue.writeBuffer(segmentBuffer, 0, segmentData);
     },
     draw: (pass) => {

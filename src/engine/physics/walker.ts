@@ -1,4 +1,5 @@
-import { footOffset, HIP_HALF_WIDTH, phaseRate, strideLength } from '../anim/gait.ts';
+import { footOffset, phaseRate, strideLength } from '../anim/gait.ts';
+import { LIMB } from '../body/anatomy.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
@@ -76,7 +77,7 @@ function plantsBetween(before: WalkerState, after: WalkerState): FootPlant[] {
   LEG_PHASES.forEach((offset, index) => {
     if (fraction(after.phase + offset) >= fraction(before.phase + offset)) return;
     const forward = footOffset(after.phase + offset, stride).forward + 0.08;
-    const side = (index === 0 ? -1 : 1) * HIP_HALF_WIDTH;
+    const side = (index === 0 ? -1 : 1) * LIMB.hipHalfWidth;
     plants.push({ position: add(add(after.position, scale(after.forward, forward)), scale(right, side)), forward: after.forward });
   });
   return plants;
