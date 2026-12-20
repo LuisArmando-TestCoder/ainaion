@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { targetPose } from '../src/engine/anim/gait.ts';
-import { JOINTS, PARENT } from '../src/engine/body/anatomy.ts';
+import { JOINTS, PARENT, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
 import { parseFigureMesh, FIGURE_VERTEX_BYTES } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
-import { boneMatrices, MATRIX_FLOATS, skinPoint } from '../src/engine/body/skinning.ts';
-import { add, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { boneDualQuaternions, boneTransforms, skinVertex, type Influence } from '../src/engine/body/skinning.ts';
+import { DUAL_QUATERNION_FLOATS } from '../src/engine/math/dual-quaternion.ts';
+import { bent, RANGE_OF_MOTION, standing } from './support/range-of-motion.ts';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
 const mesh = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
 
@@ -26,41 +28,122 @@ test('the imported mesh is laptop-sized and every vertex is bound to real bones 
   }
 });
 
+const restPoint = (v: number): Vec3 => [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+const influenceOf = (v: number): Influence => ({
+  bones: mesh.attributes.subarray(v * FIGURE_VERTEX_BYTES + 4, v * FIGURE_VERTEX_BYTES + 8),
+  weights: Array.from(mesh.attributes.subarray(v * FIGURE_VERTEX_BYTES + 8, v * FIGURE_VERTEX_BYTES + 12), (w) => w / 255),
+});
+
+function skinned(pose: BodyPose): Vec3[] {
+  const frames = boneDualQuaternions(pose);
+  return Array.from({ length: mesh.vertexCount }, (_, v) => skinVertex(frames, influenceOf(v), restPoint(v)));
+}
+
+function linearBlendSkinned(pose: BodyPose): Vec3[] {
+  const transforms = boneTransforms(pose);
+  return Array.from({ length: mesh.vertexCount }, (_, v) => {
+    const { bones, weights } = influenceOf(v);
+    const p = restPoint(v);
+    let sum: Vec3 = [0, 0, 0];
+    for (let k = 0; k < bones.length; k++) {
+      const { rotation: m, translation: t } = transforms[bones[k]!]!;
+      const moved: Vec3 = [m[0]! * p[0] + m[3]! * p[1] + m[6]! * p[2] + t[0], m[1]! * p[0] + m[4]! * p[1] + m[7]! * p[2] + t[1], m[2]! * p[0] + m[5]! * p[1] + m[8]! * p[2] + t[2]];
+      sum = add(sum, scale(moved, weights[k]!));
+    }
+    return sum;
+  });
+}
+
+const LOCAL_RADIUS = 0.12;
+
+function localVolume(points: readonly Vec3[], centre: Vec3, triangles: readonly number[]): number {
+  return triangles.reduce((sum, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => sub(points[mesh.indices[t + k]!]!, centre)) as [Vec3, Vec3, Vec3];
+    return sum + dot(a, cross(b, c)) / 6;
+  }, 0);
+}
+
+function trianglesNear(joint: Joint): number[] {
+  const centre = FIGURE_REST[joint];
+  const near: number[] = [];
+  for (let t = 0; t < mesh.indexCount; t += 3) {
+    if ([0, 1, 2].every((k) => length(sub(restPoint(mesh.indices[t + k]!), centre)) < LOCAL_RADIUS)) near.push(t);
+  }
+  return near;
+}
+
+function edgeStretch(before: readonly Vec3[], after: readonly Vec3[]): { readonly p99: number; readonly p999: number } {
+  const ratios: number[] = [];
+  for (let t = 0; t < mesh.indexCount; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const i = mesh.indices[t + k]!;
+      const j = mesh.indices[t + ((k + 1) % 3)]!;
+      const rest = length(sub(before[i]!, before[j]!));
+      if (rest < 1e-3) continue;
+      const ratio = length(sub(after[i]!, after[j]!)) / rest;
+      ratios.push(Math.max(ratio, 1 / ratio));
+    }
+  }
+  ratios.sort((a, b) => a - b);
+  return { p99: ratios[Math.floor(ratios.length * 0.99)]!, p999: ratios[Math.floor(ratios.length * 0.999)]! };
+}
+
 test('the rest pose skins to itself', () => {
-  const matrices = boneMatrices(FIGURE_REST);
+  const frames = boneDualQuaternions(FIGURE_REST);
   for (let bone = 0; bone < FIGURE_BONES.length; bone++) {
-    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    identity.forEach((value, i) => assert.ok(Math.abs(matrices[bone * MATRIX_FLOATS + i]! - value) < 1e-6));
+    const identity = [0, 0, 0, 1, 0, 0, 0, 0];
+    identity.forEach((value, i) => assert.ok(Math.abs(Math.abs(frames[bone * DUAL_QUATERNION_FLOATS + i]!) - value) < 1e-6));
   }
 });
 
 test('each bone carries its rest joints onto the posed joints', () => {
   const pose = targetPose(0.3, 1.2, (_side, forward) => 0.3 * forward);
-  const matrices = boneMatrices(pose);
+  const frames = boneDualQuaternions(pose);
   FIGURE_BONES.forEach((child, bone) => {
     const parent = PARENT[child]!;
-    const start = skinPoint(matrices, bone, FIGURE_REST[parent]);
-    assert.ok(length(sub(start, pose[parent])) < 1e-5, `${child} start`);
-    const end = skinPoint(matrices, bone, FIGURE_REST[child]);
+    const only: Influence = { bones: [bone], weights: [1] };
+    assert.ok(length(sub(skinVertex(frames, only, FIGURE_REST[parent]), pose[parent])) < 1e-5, `${child} start`);
     const restLength = length(sub(FIGURE_REST[child], FIGURE_REST[parent]));
     const expected = add(pose[parent], scale(normalize(sub(pose[child], pose[parent])), restLength));
-    assert.ok(length(sub(end, expected)) < 1e-5, `${child} end`);
+    assert.ok(length(sub(skinVertex(frames, only, FIGURE_REST[child]), expected)) < 1e-5, `${child} end`);
   });
 });
 
 test('a walking pose keeps every skinned vertex attached to the body', () => {
   const pose = targetPose(0.15, 1.25);
-  const matrices = boneMatrices(pose);
-  let farthest = 0;
-  for (let v = 0; v < mesh.vertexCount; v += 7) {
-    const point: Vec3 = [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
-    const base = v * FIGURE_VERTEX_BYTES;
-    let skinned: Vec3 = [0, 0, 0];
-    for (let k = 0; k < 4; k++) {
-      skinned = add(skinned, scale(skinPoint(matrices, mesh.attributes[base + 4 + k]!, point), mesh.attributes[base + 8 + k]! / 255));
-    }
-    const nearest = Math.min(...JOINTS.map((joint) => length(sub(skinned, pose[joint]))));
-    farthest = Math.max(farthest, nearest);
-  }
+  const points = skinned(pose);
+  const farthest = Math.max(...points.filter((_, v) => v % 7 === 0).map((p) => Math.min(...JOINTS.map((joint) => length(sub(p, pose[joint]))))));
   assert.ok(farthest < 0.35, `a vertex drifted ${farthest.toFixed(2)} m from every joint`);
 });
+
+test('no triangle ties one limb to another, so a hand resting on a thigh cannot drag skin with it', () => {
+  const limbOf = (bone: number): string | undefined => {
+    const name = FIGURE_BONES[bone]!;
+    if (/^(elbow|wrist|hand)/.test(name)) return `arm${name.at(-1)}`;
+    if (/^(knee|ankle|toe)/.test(name)) return `leg${name.at(-1)}`;
+    return undefined;
+  };
+  for (let t = 0; t < mesh.indexCount; t += 3) {
+    const limbs = [0, 1, 2].map((k) => limbOf(mesh.attributes[mesh.indices[t + k]! * FIGURE_VERTEX_BYTES + 4]!)).filter((limb) => limb !== undefined);
+    assert.ok(new Set(limbs).size <= 1, `triangle ${t / 3} spans ${[...new Set(limbs)].join(' and ')}`);
+  }
+});
+
+for (const bend of RANGE_OF_MOTION) {
+  test(`${bend.name}: flesh keeps its volume and skin stretches smoothly, across everyday and full range`, () => {
+    const base = standing();
+    const before = skinned(base);
+    const near = trianglesNear(bend.pivot);
+    const restVolume = localVolume(before, base[bend.pivot], near);
+    for (const [fraction, volumeBand, p99, p999] of [[0.6, 0.2, 1.35, 3.5], [1, 0.4, 1.5, 7]] as const) {
+      const pose = bent(base, bend, fraction);
+      const after = skinned(pose);
+      const volume = localVolume(after, pose[bend.pivot], near) / restVolume;
+      const linear = localVolume(linearBlendSkinned(pose), pose[bend.pivot], near) / restVolume;
+      assert.ok(Math.abs(volume - 1) < volumeBand, `volume ${volume.toFixed(2)} of rest at ${fraction * 100}%`);
+      if (fraction === 1) assert.ok(Math.abs(volume - 1) <= Math.abs(linear - 1), `dual quaternions kept ${volume.toFixed(2)}, linear blending ${linear.toFixed(2)}`);
+      const stretch = edgeStretch(before, after);
+      assert.ok(stretch.p99 < p99 && stretch.p999 < p999, `edges stretch ${stretch.p99.toFixed(2)}x (p99), ${stretch.p999.toFixed(2)}x (p99.9) at ${fraction * 100}%`);
+    }
+  });
+}

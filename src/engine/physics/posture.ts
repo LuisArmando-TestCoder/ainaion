@@ -15,8 +15,8 @@ export function footGround(walker: WalkerState, ground: Ground): FootGround {
   return (side, forward) => ground.under(normalize(toWorld([side * LIMB.hipHalfWidth, 0, forward]))).radius - radius;
 }
 
-export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT): BodyPose {
-  const local = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean);
+export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
+  const local = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds);
   const toWorld = bodyToWorld(walker);
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

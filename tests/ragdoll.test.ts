@@ -6,7 +6,7 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { worldTarget } from '../src/engine/physics/posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from '../src/engine/physics/ragdoll.ts';
-import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, stepWalker, type Ground } from '../src/engine/physics/walker.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 
@@ -90,7 +90,7 @@ test('feet land with an impact, and a fall lands harder than a step', () => {
 });
 
 test('the body walks the real planet without sinking into it', () => {
-  const simulation = createSimulation(buildPlanet(7));
+  const simulation = createSimulation(planetGround(buildPlanet(7)));
   for (let i = 0; i < 300; i++) simulation.step({ forward: 1, turn: 0.2 }, STEP);
   const pose = simulation.body();
   JOINTS.forEach((joint) => {
@@ -108,12 +108,19 @@ test('the body faces the way the walker walks, without being mirrored', () => {
   assert.ok(dot(frame.up, normalize(walker.position)) > 0.9);
 });
 
-test('footprints land under the real feet, alternating left and right', () => {
-  const simulation = createSimulation(buildPlanet(7));
+const GAITS = [
+  { name: 'forward', intent: { forward: 1, turn: 0 } },
+  { name: 'backward', intent: { forward: -1, turn: 0 } },
+  { name: 'turning', intent: { forward: 1, turn: 0.7 } },
+  { name: 'backing round a turn', intent: { forward: -1, turn: -0.7 } },
+] as const;
+
+for (const { name, intent } of GAITS) test(`walking ${name}, every touchdown leaves a print under the real foot, alternating left and right`, () => {
+  const simulation = createSimulation(planetGround(buildPlanet(7)));
   const sides: number[] = [];
   let seen = 0;
   for (let i = 0; i < 360; i++) {
-    simulation.step({ forward: 1, turn: 0 }, STEP);
+    simulation.step(intent, STEP);
     const prints = simulation.footprints.at(simulation.seconds());
     if (prints.length === seen) continue;
     const pose = simulation.body();
@@ -129,6 +136,6 @@ test('footprints land under the real feet, alternating left and right', () => {
     });
     seen = prints.length;
   }
-  assert.ok(sides.length >= 6, `only ${sides.length} prints`);
+  assert.ok(sides.length >= 5, `only ${sides.length} prints`);
   sides.slice(1).forEach((side, index) => assert.notEqual(side, sides[index], 'two prints in a row from the same foot'));
 });

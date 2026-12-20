@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, STEP_UP, stepWalker, type Ground, type WalkerState } from '../src/engine/physics/walker.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { buildPlanet, clearFraction, groundUnder } from '../src/engine/world/planet.ts';
@@ -52,7 +52,7 @@ test('walking off a cliff falls under gravity instead of teleporting down', () =
 });
 
 test('on the planet the walker never sinks below the ground it stands on', () => {
-  const simulation = createSimulation(planet);
+  const simulation = createSimulation(planetGround(planet));
   const random = createRng(3);
   let intent = { forward: 1, turn: 0 };
   for (let i = 0; i < 60 * 120; i++) {
@@ -68,7 +68,7 @@ test('on the planet the walker never sinks below the ground it stands on', () =>
 
 test('the same inputs replay to the same place', () => {
   const run = (): Vec3 => {
-    const simulation = createSimulation(planet);
+    const simulation = createSimulation(planetGround(planet));
     for (let i = 0; i < 600; i++) simulation.step({ forward: 1, turn: Math.sin(i / 50) }, STEP);
     return simulation.walker().position;
   };

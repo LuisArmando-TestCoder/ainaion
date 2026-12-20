@@ -7,7 +7,37 @@ export function figureWgsl(seed: number, boneCount: number): string {
 ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-@group(1) @binding(0) var<storage, read> bones: array<mat4x4f, ${boneCount}>;
+@group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
+
+struct DualQuaternion {
+  real: vec4f,
+  dual: vec4f,
+}
+
+fn blendBones(joints: vec4u, weights: vec4f) -> DualQuaternion {
+  let pivot = bones[joints.x * 2u];
+  var real = vec4f(0.0);
+  var dual = vec4f(0.0);
+  for (var k = 0u; k < 4u; k++) {
+    let q = bones[joints[k] * 2u];
+    let w = weights[k] * select(1.0, -1.0, dot(q, pivot) < 0.0);
+    real += q * w;
+    dual += bones[joints[k] * 2u + 1u] * w;
+  }
+  let norm = length(real);
+  return DualQuaternion(real / norm, dual / norm);
+}
+
+fn rotateBy(q: vec4f, v: vec3f) -> vec3f {
+  let t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
+
+fn translationOf(dq: DualQuaternion) -> vec3f {
+  let r = dq.real;
+  let d = dq.dual;
+  return 2.0 * (d.xyz * r.w - r.xyz * d.w + cross(r.xyz, d.xyz));
+}
 
 struct VertexIn {
   @location(0) position: vec3f,
@@ -26,9 +56,9 @@ struct VertexOut {
 
 @vertex
 fn vertexMain(in: VertexIn) -> VertexOut {
-  let skin = bones[in.joints.x] * in.weights.x + bones[in.joints.y] * in.weights.y + bones[in.joints.z] * in.weights.z + bones[in.joints.w] * in.weights.w;
-  let world = (skin * vec4f(in.position, 1.0)).xyz;
-  let normal = (skin * vec4f(in.normal, 0.0)).xyz;
+  let skin = blendBones(in.joints, in.weights);
+  let world = rotateBy(skin.real, in.position) + translationOf(skin);
+  let normal = rotateBy(skin.real, in.normal);
   let albedo = pow(in.color.rgb, vec3f(2.2));
   return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, albedo);
 }

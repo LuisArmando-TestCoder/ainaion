@@ -2,14 +2,13 @@ import type { BodyPose } from '../body/anatomy.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
-import { createFootprintField, heelStrikes, plantOf, type FootprintField } from './footprints.ts';
+import { createFootprintField, createTouchdownDetector, plantOf, type FootprintField } from './footprints.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createWalker, stepWalker, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
-  readonly planet: Planet;
   readonly ground: Ground;
   readonly footprints: FootprintField;
   readonly step: (intent: WalkerIntent, seconds: number) => void;
@@ -27,31 +26,34 @@ export function startDirection(sun: Vec3): Vec3 {
   return normalize(add(scale(sun, Math.cos(START_SUN_ANGLE)), scale(side, Math.sin(START_SUN_ANGLE))));
 }
 
-export function createSimulation(planet: Planet): Simulation {
-  const ground: Ground = { under: (direction) => groundUnder(planet, direction) };
+export function planetGround(planet: Planet): Ground {
+  return { under: (direction) => groundUnder(planet, direction) };
+}
+
+export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {
   const footprints = createFootprintField();
-  const sun0 = sunDirection(0);
-  let walker = createWalker(startDirection(sun0), sun0, ground);
+  let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
   let ragdoll = createRagdoll(target);
+  const touchdowns = createTouchdownDetector(target, ground);
   let impacts: readonly Impact[] = [];
   const lean = createLeanFilter();
   let elapsed = 0;
   return {
-    planet,
     ground,
     footprints,
     step: (intent, seconds) => {
       const result = stepWalker(walker, intent, seconds, ground);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
-      const nextTarget = worldTarget(walker, ground, leaning);
+      const nextTarget = worldTarget(walker, ground, leaning, elapsed + seconds);
       const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);
+      const landed = touchdowns.step(body.state.pose);
       target = nextTarget;
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
-      heelStrikes(impacts).forEach((side) => footprints.add(plantOf(ragdoll.pose, side, ground), elapsed));
+      landed.forEach((side) => footprints.add(plantOf(ragdoll.pose, side, ground), elapsed));
     },
     walker: () => walker,
     body: () => ragdoll.pose,

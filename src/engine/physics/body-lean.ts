@@ -4,7 +4,7 @@ import { cross, dot, type Vec3 } from '../math/vec3.ts';
 import { upOf, type WalkerState } from './walker.ts';
 
 export const LEAN_MOTION: Motion = { frequency: 1.3, damping: 0.5, response: 1.6 };
-const ACCELERATION_LEAN = 0.09;
+const ACCELERATION_LEAN = 0.06;
 const TURN_LEAN = 0.22;
 const MAX_LEAN = 0.35;
 

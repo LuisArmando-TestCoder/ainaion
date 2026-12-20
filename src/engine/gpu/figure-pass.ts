@@ -1,10 +1,11 @@
+import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface FigurePass {
-  readonly upload: (boneMatrices: Float32Array) => void;
+  readonly upload: (bones: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
@@ -22,7 +23,7 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
   const indexFormat: GPUIndexFormat = mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32';
   const indices = device.createBuffer({ label: 'figure indices', size: Math.ceil(mesh.indices.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(indices, 0, mesh.indices.buffer, mesh.indices.byteOffset, Math.ceil(mesh.indices.byteLength / 4) * 4);
-  const bones = device.createBuffer({ label: 'figure bones', size: boneCount * 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const pipeline = device.createRenderPipeline({
     label: 'figure',
@@ -50,7 +51,7 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
   const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] });
 
   return {
-    upload: (boneMatrices) => device.queue.writeBuffer(bones, 0, boneMatrices.buffer, boneMatrices.byteOffset, boneMatrices.byteLength),
+    upload: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
     draw: (pass) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
