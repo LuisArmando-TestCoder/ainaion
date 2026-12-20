@@ -1,5 +1,6 @@
 import type { Planet } from '../world/planet.ts';
 import { CUBE_SIZE } from '../world/cell-cube.ts';
+import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import { FOOTPRINT_SLOTS } from './shaders/terrain.wgsl.ts';
 
 export interface WorldResources {
@@ -9,7 +10,7 @@ export interface WorldResources {
   readonly footprints: GPUBuffer;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const columns = device.createBuffer({ label: 'columns', size: planet.columns.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(columns, 0, planet.columns);
@@ -29,6 +30,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 1, visibility, buffer: { type: 'read-only-storage' } },
       { binding: 2, visibility, texture: { sampleType: 'uint', viewDimension: '2d-array' } },
       { binding: 3, visibility, buffer: { type: 'uniform' } },
+      { binding: 4, visibility, texture: { sampleType: 'float' } },
+      { binding: 5, visibility, texture: { sampleType: 'float' } },
+      { binding: 6, visibility, sampler: { type: 'filtering' } },
     ],
   });
   const group = device.createBindGroup({
@@ -38,6 +42,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 1, resource: { buffer: columns } },
       { binding: 2, resource: cellCube.createView({ dimension: '2d-array' }) },
       { binding: 3, resource: { buffer: footprints } },
+      { binding: 4, resource: luts.transmittance.createView() },
+      { binding: 5, resource: luts.multiScattering.createView() },
+      { binding: 6, resource: luts.sampler },
     ],
   });
   return { layout, group, frame, footprints };

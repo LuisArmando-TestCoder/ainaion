@@ -9,7 +9,8 @@ const CLOUD_BOTTOM = PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0;
 const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
 const EXPOSURE = 0.42;
 const CLOUD_DENSITY = 1.1;
-const SKY_GAIN = 2.6;
+const SKY_GAIN = 3.2;
+const ATMOSPHERE_STEPS = 16;
 const STAR_GAIN = 1.0;
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -18,6 +19,9 @@ const STAR_GAIN = 1.0;
 @group(0) @binding(3) var cloudShape: texture_3d<f32>;
 @group(0) @binding(4) var cloudDetail: texture_3d<f32>;
 @group(0) @binding(5) var cloudSampler: sampler;
+@group(0) @binding(6) var transmittanceLut: texture_2d<f32>;
+@group(0) @binding(7) var multiScatteringLut: texture_2d<f32>;
+@group(0) @binding(8) var lutSampler: sampler;
 
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -87,7 +91,7 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
     if (density > 0.0) {
       let sunlight = sunLightAt(p, sun, frame.sun.w) * cloudLightMarch(p, sun);
       let powder = 1.0 - exp(-density * stepLength * 2.0);
-      let lit = sunlight * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * 0.6;
+      let lit = sunlight * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * 1.4;
       let absorbed = exp(-density * stepLength);
       layer.light += lit * layer.transmittance * (1.0 - absorbed);
       layer.transmittance *= absorbed;
@@ -104,6 +108,13 @@ struct Air {
   transmittance: vec3f,
 }
 
+fn scatteredToward(p: vec3f, medium: Medium, direction: vec3f, toLight: vec3f) -> vec3f {
+  let cosine = dot(direction, toLight);
+  let single = (medium.rayleigh * rayleighPhase(cosine) + vec3f(medium.mie * cornetteShanksPhase(cosine, MIE_G))) * lightAt(p, toLight);
+  let multiple = (medium.rayleigh + vec3f(medium.mie)) * multiScattering(p, toLight);
+  return single + multiple;
+}
+
 fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: f32) -> Air {
   let shell = raySphere(origin, direction, ATMOSPHERE_RADIUS);
   let start = max(shell.x, 0.0);
@@ -112,25 +123,21 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   if (end <= start) {
     return air;
   }
-  let steps = 12;
+  let sunLight = SUN_COLOR * frame.sun.w;
+  let moon = normalize(frame.moon.xyz);
+  let moonLight = sunLight * moonIllumination(sun);
+  let steps = ATMOSPHERE_STEPS;
   let stepLength = (end - start) / f32(steps);
-  var viewDepth = vec2f(0.0);
-  var rayleigh = vec3f(0.0);
-  var mie = vec3f(0.0);
+  var light = vec3f(0.0);
   for (var i = 0; i < steps; i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
-    let density = airDensity(p) * stepLength;
-    viewDepth += density;
-    let toSun = sunOpticalDepth(p, sun);
-    let reach = extinction(toSun + viewDepth);
-    rayleigh += density.x * reach;
-    mie += density.y * reach;
+    let medium = mediumAt(p);
+    let source = scatteredToward(p, medium, direction, sun) * sunLight + scatteredToward(p, medium, direction, moon) * moonLight;
+    let stepTransmittance = exp(-medium.extinction * stepLength);
+    light += air.transmittance * (source - source * stepTransmittance) / max(medium.extinction, vec3f(1e-7));
+    air.transmittance *= stepTransmittance;
   }
-  let cosine = dot(direction, sun);
-  let rayleighPhase = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
-  let miePhase = henyeyGreenstein(cosine, MIE_G);
-  air.light = SUN_COLOR * frame.sun.w * SKY_GAIN * (rayleigh * RAYLEIGH * rayleighPhase + mie * MIE * miePhase);
-  air.transmittance = extinction(viewDepth);
+  air.light = light * SKY_GAIN;
   return air;
 }
 

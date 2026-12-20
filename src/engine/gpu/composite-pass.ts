@@ -1,3 +1,4 @@
+import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { SceneTargets } from './scene-targets.ts';
 import { compositeWgsl } from './shaders/composite.wgsl.ts';
@@ -6,7 +7,7 @@ export interface CompositePass {
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture) => void;
 }
 
-export function createCompositePass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer, clouds: CloudNoise, seed: number): CompositePass {
+export function createCompositePass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
   const module = device.createShaderModule({ label: 'composite', code: compositeWgsl(seed) });
   const pipeline = device.createRenderPipeline({
     label: 'composite',
@@ -28,6 +29,9 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
         { binding: 3, resource: clouds.shape.createView() },
         { binding: 4, resource: clouds.detail.createView() },
         { binding: 5, resource: sampler },
+        { binding: 6, resource: luts.transmittance.createView() },
+        { binding: 7, resource: luts.multiScattering.createView() },
+        { binding: 8, resource: luts.sampler },
       ],
     });
     cached = { scene, group };

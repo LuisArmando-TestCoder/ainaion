@@ -1,12 +1,8 @@
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
+import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
-const RAYLEIGH = vec3f(0.0046, 0.0071, 0.0118);
-const RAYLEIGH_HEIGHT = 16.0;
-const MIE = 0.0032;
-const MIE_HEIGHT = 7.0;
-const MIE_G = 0.76;
 const SUN_COLOR = vec3f(1.0, 0.96, 0.9);
 const NIGHT_LIGHT = vec3f(0.010, 0.013, 0.022);
 const PI = 3.14159265;
@@ -20,33 +16,6 @@ fn raySphere(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
   }
   let s = sqrt(disc);
   return vec2f(-b - s, -b + s);
-}
-
-fn airDensity(p: vec3f) -> vec2f {
-  let h = max(length(p) - PLANET_RADIUS, 0.0);
-  return vec2f(exp(-h / RAYLEIGH_HEIGHT), exp(-h / MIE_HEIGHT));
-}
-
-fn sunOpticalDepth(p: vec3f, sun: vec3f) -> vec2f {
-  let along = max(-dot(p, sun), 0.0);
-  let closest = length(p + sun * along);
-  let shade = 1.0 - smoothstep(PLANET_RADIUS - 4.0, PLANET_RADIUS + 10.0, closest);
-  let umbra = vec2f(shade * 400.0);
-  let far = raySphere(p, sun, ATMOSPHERE_RADIUS).y;
-  let stepLength = max(far, 0.0) / 6.0;
-  var depth = vec2f(0.0);
-  for (var i = 0; i < 6; i++) {
-    depth += airDensity(p + sun * (f32(i) + 0.5) * stepLength) * stepLength;
-  }
-  return depth + umbra;
-}
-
-fn extinction(depth: vec2f) -> vec3f {
-  return exp(-(RAYLEIGH * depth.x + MIE * 1.1 * depth.y));
-}
-
-fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
-  return SUN_COLOR * intensity * extinction(sunOpticalDepth(p, sun));
 }
 
 fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
@@ -127,6 +96,9 @@ export const WORLD_BINDINGS_WGSL = `
 @group(0) @binding(1) var<storage, read> columns: array<u32>;
 @group(0) @binding(2) var cellCube: texture_2d_array<u32>;
 @group(0) @binding(3) var<uniform> footprints: array<vec4f, FOOTPRINT_SLOTS>;
+@group(0) @binding(4) var transmittanceLut: texture_2d<f32>;
+@group(0) @binding(5) var multiScatteringLut: texture_2d<f32>;
+@group(0) @binding(6) var lutSampler: sampler;
 `;
 
 export function commonWgsl(seed: number, footprintSlots: number): string {
@@ -136,5 +108,7 @@ ${WORLD_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
 const FOOTPRINT_SLOTS: u32 = ${footprintSlots}u;
 ${SKY_WGSL}
+${ATMOSPHERE_MEDIA_WGSL}
+${ATMOSPHERE_LOOKUP_WGSL}
 `;
 }

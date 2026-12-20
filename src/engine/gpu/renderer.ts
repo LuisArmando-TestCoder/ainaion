@@ -1,6 +1,7 @@
 import type { Segment } from '../anim/gait.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Planet } from '../world/planet.ts';
+import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
@@ -37,10 +38,11 @@ export interface Renderer {
 
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet): Renderer {
   const frameData = new Float32Array(FRAME.floats);
-  const world = createWorldResources(device, planet, frameData.byteLength);
+  const luts = createAtmosphereLuts(device);
+  const world = createWorldResources(device, planet, frameData.byteLength, luts);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed);
-  const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), planet.seed);
+  const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), luts, planet.seed);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
 

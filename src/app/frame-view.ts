@@ -10,7 +10,7 @@ import type { CameraPose } from './follow-camera.ts';
 
 const FIELD_OF_VIEW = 0.9;
 const NEAR = 0.05;
-const SUN_INTENSITY = 9;
+const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 
