@@ -1,0 +1,28 @@
+{
+  "name": "ainaion",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test 'tests/*.test.ts'",
+    "typecheck": "tsc -p .",
+    "lint": "eslint .",
+    "verify:gpu": "node scripts/verify-gpu.mjs",
+    "build": "node scripts/build.mjs",
+    "shot": "node scripts/shot.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@webgpu/types": "^0.1.74",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "type": "module"
+}

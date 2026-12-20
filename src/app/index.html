@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ainaion</title>
+<meta name="claude:search" content="A contemplative 3D desert walk rendered with a hand-written WebGPU engine. A lone dark figure crosses endless noise-generated sand dunes under a black sky, leaving footprints that the wind slowly fills while a low sun turns. Walk with W A S D or let the figure journey on its own; drag to look around. Similar to Journey-style sand walking scenes.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #cbbfae; overflow: hidden; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  #world { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  #world:active { cursor: grabbing; }
+  .veil { position: fixed; left: 0; right: 0; top: 9vh; text-align: center; pointer-events: none; animation: fade 14s ease-in forwards; }
+  .veil h1 { margin: 0; font-weight: 400; font-size: clamp(28px, 4vw, 46px); letter-spacing: 0.5em; padding-left: 0.5em; }
+  .veil p { margin: 14px 0 0; font-style: italic; font-size: 15px; opacity: 0.8; }
+  .hint { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 12px; letter-spacing: 0.12em; opacity: 0.45; pointer-events: none; animation: fade 22s ease-in forwards; }
+  #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
+  body[data-state="failed"] #notice { display: grid; }
+  body[data-state="failed"] .veil, body[data-state="failed"] .hint { display: none; }
+  @keyframes fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+</style>
+</head>
+<body data-state="loading">
+<canvas id="world"></canvas>
+<div class="veil"><h1>AINAION</h1><p>Vrikshavalliyam ha, soya re vanachare</p></div>
+<div class="hint">W A S D to walk &middot; drag to look &middot; scroll to draw near &middot; space to rest or journey on</div>
+<div id="notice"></div>
+<output id="probe" hidden></output>
+<script type="module">__BUNDLE__</script>
+</body>
+</html>

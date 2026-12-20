@@ -1,0 +1,36 @@
+import puppeteer from 'puppeteer-core';
+import { createServer } from 'node:http';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const [output = 'shot.png', secondsArg = '20', query = ''] = process.argv.slice(2);
+const html = await readFile('dist/index.html');
+const server = createServer((_, response) => response.end(html));
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const browser = await puppeteer.launch({
+  executablePath: '/usr/bin/google-chrome',
+  headless: 'new',
+  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist'],
+  protocolTimeout: 600000,
+});
+const page = await browser.newPage();
+page.on('console', (message) => console.log(`[console] ${message.text()}`));
+page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
+await page.setViewport({ width: 1280, height: 720 });
+await page.goto(`http://127.0.0.1:${port}/?frozen${query}`);
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 120000 });
+const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
+if (failure) console.log(`[failed] ${failure}`);
+const state = await page.evaluate(async (seconds) => {
+  document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
+  window.ainaion.advance(seconds);
+  const image = await window.ainaion.capture(1280, 720);
+  return { ...window.ainaion.state(), image };
+}, Number(secondsArg));
+const { image, ...summary } = state;
+console.log(JSON.stringify(summary));
+const after = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
+if (after) console.log(`[failed] ${after}`);
+await writeFile(output, Buffer.from(image.split(',')[1], 'base64'));
+await browser.close();
+server.close();

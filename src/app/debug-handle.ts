@@ -1,0 +1,53 @@
+import { createCaptureTexture, readTexture, type Capture } from '../engine/gpu/capture.ts';
+
+export interface DebugState {
+  readonly x: number;
+  readonly z: number;
+  readonly footprints: number;
+  readonly seconds: number;
+}
+
+export interface DebugHandle {
+  readonly advance: (seconds: number) => void;
+  readonly state: () => DebugState;
+  readonly capture: (width: number, height: number) => Promise<string>;
+}
+
+declare global {
+  interface Window {
+    ainaion?: DebugHandle;
+  }
+}
+
+function toPng(capture: Capture): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = capture.width;
+  canvas.height = capture.height;
+  canvas.getContext('2d')?.putImageData(new ImageData(capture.rgba, capture.width, capture.height), 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+export interface DebugHooks {
+  readonly device: GPUDevice;
+  readonly format: GPUTextureFormat;
+  readonly step: (seconds: number) => void;
+  readonly stepSeconds: number;
+  readonly drawInto: (output: GPUTexture) => void;
+  readonly state: () => DebugState;
+}
+
+export function exposeDebugHandle(hooks: DebugHooks): void {
+  window.ainaion = {
+    advance: (seconds) => {
+      for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
+    },
+    state: hooks.state,
+    capture: async (width, height) => {
+      const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
+      hooks.drawInto(texture);
+      const png = toPng(await readTexture(hooks.device, texture));
+      texture.destroy();
+      return png;
+    },
+  };
+}
