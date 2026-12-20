@@ -1,56 +1,65 @@
-import type { Capsule } from '../body/shapes.ts';
-import { createCapsuleMesh } from './capsule-mesh.ts';
+import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-const MAX_SEGMENTS = 32;
-
 export interface FigurePass {
-  readonly upload: (segments: readonly Capsule[]) => void;
+  readonly upload: (boneMatrices: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
-export function createFigurePass(device: GPUDevice, world: WorldResources, seed: number): FigurePass {
-  const module = device.createShaderModule({ label: 'figure', code: figureWgsl(seed) });
-  const mesh = createCapsuleMesh();
-  const vertices = device.createBuffer({ size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-  const indices = device.createBuffer({ size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(vertices, 0, mesh.vertices);
-  device.queue.writeBuffer(indices, 0, mesh.indices);
-  const segmentData = new Float32Array(MAX_SEGMENTS * 8);
-  const segmentBuffer = device.createBuffer({ size: segmentData.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const segmentLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }],
-  });
+function vertexBuffer(device: GPUDevice, data: ArrayBufferView, label: string): GPUBuffer {
+  const buffer = device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, data.buffer, data.byteOffset, data.byteLength);
+  return buffer;
+}
+
+export function createFigurePass(device: GPUDevice, world: WorldResources, seed: number, mesh: FigureMesh, boneCount: number): FigurePass {
+  const module = device.createShaderModule({ label: 'figure', code: figureWgsl(seed, boneCount) });
+  const positions = vertexBuffer(device, mesh.positions, 'figure positions');
+  const normals = vertexBuffer(device, restNormals(mesh), 'figure normals');
+  const attributes = vertexBuffer(device, mesh.attributes, 'figure skin');
+  const indexFormat: GPUIndexFormat = mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32';
+  const indices = device.createBuffer({ label: 'figure indices', size: Math.ceil(mesh.indices.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(indices, 0, mesh.indices.buffer, mesh.indices.byteOffset, Math.ceil(mesh.indices.byteLength / 4) * 4);
+  const bones = device.createBuffer({ label: 'figure bones', size: boneCount * 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const boneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const pipeline = device.createRenderPipeline({
     label: 'figure',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, segmentLayout] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, boneLayout] }),
     vertex: {
       module,
       entryPoint: 'vertexMain',
-      buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }],
+      buffers: [
+        { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+        { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
+        {
+          arrayStride: FIGURE_VERTEX_BYTES,
+          attributes: [
+            { shaderLocation: 2, offset: 0, format: 'unorm8x4' },
+            { shaderLocation: 3, offset: 4, format: 'uint8x4' },
+            { shaderLocation: 4, offset: 8, format: 'unorm8x4' },
+          ],
+        },
+      ],
     },
     fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const segmentGroup = device.createBindGroup({ layout: segmentLayout, entries: [{ binding: 0, resource: { buffer: segmentBuffer } }] });
-  let count = 0;
+  const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] });
 
   return {
-    upload: (segments) => {
-      count = Math.min(segments.length, MAX_SEGMENTS);
-      segments.slice(0, count).forEach((segment, index) => segmentData.set([...segment.from, segment.radiusFrom, ...segment.to, segment.radiusTo], index * 8));
-      device.queue.writeBuffer(segmentBuffer, 0, segmentData);
-    },
+    upload: (boneMatrices) => device.queue.writeBuffer(bones, 0, boneMatrices.buffer, boneMatrices.byteOffset, boneMatrices.byteLength),
     draw: (pass) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, segmentGroup);
-      pass.setVertexBuffer(0, vertices);
-      pass.setIndexBuffer(indices, 'uint16');
-      pass.drawIndexed(mesh.indices.length, count);
+      pass.setBindGroup(1, boneGroup);
+      pass.setVertexBuffer(0, positions);
+      pass.setVertexBuffer(1, normals);
+      pass.setVertexBuffer(2, attributes);
+      pass.setIndexBuffer(indices, indexFormat);
+      pass.drawIndexed(mesh.indexCount);
     },
   };
 }

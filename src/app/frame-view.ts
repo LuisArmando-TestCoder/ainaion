@@ -1,4 +1,4 @@
-import { capsulesOf } from '../engine/body/shapes.ts';
+import { boneMatrices } from '../engine/body/skinning.ts';
 import type { FrameView } from '../engine/gpu/renderer.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
 import type { Simulation } from '../engine/physics/simulation.ts';
@@ -29,7 +29,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, aspec
     moonRadius: MOON.radius,
     cloudDrift: [TERRAIN.windX * seconds * CLOUD_DRIFT, TERRAIN.windY * seconds * CLOUD_DRIFT, TERRAIN.windZ * seconds * CLOUD_DRIFT],
     cloudCoverage: CLOUD_COVERAGE,
-    figure: capsulesOf(simulation.body()),
+    figureBones: boneMatrices(simulation.body()),
     footprints,
     footprintCount,
   };

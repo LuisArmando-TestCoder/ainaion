@@ -1,4 +1,4 @@
-import type { Capsule } from '../body/shapes.ts';
+import type { FigureMesh } from '../body/figure-mesh.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Planet } from '../world/planet.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
@@ -22,7 +22,7 @@ export interface FrameView {
   readonly moonRadius: number;
   readonly cloudDrift: Vec3;
   readonly cloudCoverage: number;
-  readonly figure: readonly Capsule[];
+  readonly figureBones: Float32Array;
   readonly footprints: Float32Array;
   readonly footprintCount: number;
 }
@@ -36,12 +36,12 @@ export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture) => RenderStats;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const world = createWorldResources(device, planet, frameData.byteLength, luts);
   const terrain = createTerrainPass(device, world, planet);
-  const figure = createFigurePass(device, world, planet.seed);
+  const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), luts, planet.seed);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
@@ -62,7 +62,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('moon', [...view.moon, view.moonRadius]);
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.footprints, 0, view.footprints);
-      figure.upload(view.figure);
+      figure.upload(view.figureBones);
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();

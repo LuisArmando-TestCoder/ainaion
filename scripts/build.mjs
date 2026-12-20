@@ -8,6 +8,7 @@ const result = await build({
   target: 'es2022',
   minify: false,
   write: false,
+  loader: { '.bin': 'binary' },
 });
 const bundle = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const shell = await readFile('src/app/index.html', 'utf8');

@@ -1,3 +1,6 @@
+import figureBytes from '../../assets/figure.bin';
+import { parseFigureMesh } from '../engine/body/figure-mesh.ts';
+import { FIGURE_BONES } from '../engine/body/figure-rig.ts';
 import { STEP_SECONDS, startFixedStepLoop } from '../engine/clock/fixed-step.ts';
 import { createGpuContext } from '../engine/gpu/context.ts';
 import { createRenderer, type RenderStats } from '../engine/gpu/renderer.ts';
@@ -32,7 +35,7 @@ async function start(): Promise<void> {
   await nextFrame();
   const timings: Record<string, number> = {};
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length));
   const simulation = createSimulation(planet);
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1);
