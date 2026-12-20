@@ -7,12 +7,14 @@ import { createGpuContext } from '../engine/gpu/context.ts';
 import { createRenderer, type RenderStats } from '../engine/gpu/renderer.ts';
 import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
 import { sunDirection } from '../engine/world/sky.ts';
-import { normalize, type Vec3 } from '../engine/math/vec3.ts';
+import { distanceBetween, normalize, type Vec3 } from '../engine/math/vec3.ts';
+import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { FOOTPRINT, WORLD_SEED } from '../engine/world/terrain-params.ts';
 import { measure } from '../engine/clock/stopwatch.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
-import { createFollowCamera, SPACE_ZOOM } from './follow-camera.ts';
+import { creatureView } from './creature-camera.ts';
+import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createInput, journeyIntent } from './input.ts';
 
@@ -54,7 +56,12 @@ async function start(): Promise<void> {
   gpu.device.lost.then((info) => showFailure(`The GPU device was lost: ${info.message}`));
   gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`));
 
-  const snapshot = (): Snapshot => ({ body: simulation.body(), camera: camera.pose() });
+  let watched: number | null = null;
+  const cameraPose = (): CameraPose => {
+    const creature = watched === null ? undefined : simulation.creatures()[watched];
+    return creature ? creatureView(creature, camera.pose().fieldOfView) : camera.pose();
+  };
+  const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
   let previous = snapshot();
   let blend = 1;
 
@@ -87,6 +94,10 @@ async function start(): Promise<void> {
       camera.snap();
       camera.update(simulation.walker(), { yaw: CAMERA_SIDE_ANGLE + orbit, pitch: 0, zoom, resting: false }, 0);
     },
+    watchCreature: (index) => {
+      watched = index;
+      previous = snapshot();
+    },
     drawInto,
     state: () => {
       const walker = simulation.walker();
@@ -98,6 +109,7 @@ async function start(): Promise<void> {
         chunksDrawn: stats.chunksDrawn,
         triangles: stats.triangles,
         buildMilliseconds: timings,
+        creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };
     },
   });

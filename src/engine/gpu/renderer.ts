@@ -4,6 +4,7 @@ import type { Planet } from '../world/planet.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
+import { createCreaturePass } from './creature-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGrassPass } from './grass-pass.ts';
@@ -26,6 +27,8 @@ export interface FrameView {
   readonly figureBones: Float32Array;
   readonly footprints: Float32Array;
   readonly footprintCount: number;
+  readonly creatureCapsules: Float32Array;
+  readonly creatureCapsuleCount: number;
 }
 
 export interface RenderStats {
@@ -44,6 +47,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = createGrassPass(device, world, planet.seed);
+  const creatures = createCreaturePass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), luts, planet.seed);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
@@ -65,6 +69,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.footprints, 0, view.footprints);
       figure.upload(view.figureBones);
+      creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();
@@ -75,6 +80,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       });
       const drawn = terrain.draw(pass, view.camera);
       figure.draw(pass);
+      creatures.draw(pass);
       grass.draw(pass, view.camera, view.walker);
       pass.end();
       composite.draw(encoder, scene, output);

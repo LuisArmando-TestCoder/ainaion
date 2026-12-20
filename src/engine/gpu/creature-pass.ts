@@ -1,0 +1,71 @@
+import { createCapsuleMesh } from './capsule-mesh.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { creatureWgsl } from './shaders/creature.wgsl.ts';
+import type { WorldResources } from './world-resources.ts';
+
+type Point = readonly [number, number, number];
+
+export interface CapsuleInstance {
+  readonly from: Point;
+  readonly to: Point;
+  readonly fromRadius: number;
+  readonly toRadius: number;
+  readonly fromColor: Point;
+  readonly toColor: Point;
+}
+
+export interface CreaturePass {
+  readonly upload: (capsules: Float32Array, count: number) => void;
+  readonly draw: (pass: GPURenderPassEncoder) => void;
+}
+
+export const CAPSULE_FLOATS = 16;
+export const MOST_CAPSULES = 512;
+
+export function packCapsules(capsules: readonly CapsuleInstance[], target: Float32Array): number {
+  const count = Math.min(capsules.length, Math.floor(target.length / CAPSULE_FLOATS));
+  capsules.slice(0, count).forEach((capsule, index) =>
+    target.set([...capsule.from, capsule.fromRadius, ...capsule.to, capsule.toRadius, ...capsule.fromColor, 0, ...capsule.toColor, 0], index * CAPSULE_FLOATS),
+  );
+  return count;
+}
+
+export function createCreaturePass(device: GPUDevice, world: WorldResources, seed: number): CreaturePass {
+  const mesh = createCapsuleMesh();
+  const module = device.createShaderModule({ label: 'creatures', code: creatureWgsl(seed) });
+  const vertices = device.createBuffer({ label: 'capsule vertices', size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(vertices, 0, mesh.vertices);
+  const indexBytes = Math.ceil(mesh.indices.byteLength / 4) * 4;
+  const indices = device.createBuffer({ label: 'capsule indices', size: indexBytes, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  const paddedIndices = new Uint16Array(indexBytes / 2);
+  paddedIndices.set(mesh.indices);
+  device.queue.writeBuffer(indices, 0, paddedIndices);
+  const instances = device.createBuffer({ label: 'creature capsules', size: MOST_CAPSULES * CAPSULE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const instanceLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const pipeline = device.createRenderPipeline({
+    label: 'creatures',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, instanceLayout] }),
+    vertex: { module, entryPoint: 'vertexMain', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] },
+    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  const group = device.createBindGroup({ layout: instanceLayout, entries: [{ binding: 0, resource: { buffer: instances } }] });
+  let count = 0;
+
+  return {
+    upload: (capsules, capsuleCount) => {
+      count = Math.min(capsuleCount, MOST_CAPSULES);
+      device.queue.writeBuffer(instances, 0, capsules.buffer, capsules.byteOffset, count * CAPSULE_FLOATS * 4);
+    },
+    draw: (pass) => {
+      if (count === 0) return;
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, group);
+      pass.setVertexBuffer(0, vertices);
+      pass.setIndexBuffer(indices, 'uint16');
+      pass.drawIndexed(mesh.indices.length, count);
+    },
+  };
+}

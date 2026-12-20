@@ -1,25 +1,4 @@
-import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
-import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
-import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
-import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
-import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
-import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
-import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
-import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
-
-const SEED = 7;
-
-const SHADERS: Readonly<Record<string, string>> = {
-  terrain: terrainWgsl(SEED),
-  figure: figureWgsl(SEED, FIGURE_BONES.length),
-  composite: compositeWgsl(SEED),
-  'grass scatter': grassScatterWgsl(SEED),
-  'grass blades': grassDrawWgsl(SEED),
-  'height bake': bakeWgsl(SEED),
-  transmittance: transmittanceBakeWgsl(),
-  'multiple scattering': multiScatteringBakeWgsl(),
-  worley: worleyWgsl([4, 8, 16, 32], SEED),
-};
+import { SHADERS } from './shader-sources.ts';
 
 export interface CompileReport {
   readonly shader: string;

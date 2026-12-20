@@ -2,11 +2,16 @@ import type { BodyPose } from '../body/anatomy.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
+import { PLANET, TERRAIN } from '../world/terrain-params.ts';
+import type { Creature } from '../life/creature.ts';
+import type { Sound } from '../life/hearing.ts';
+import { createPopulation } from '../life/population.ts';
+import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, createTouchdownDetector, plantOf, type FootprintField } from './footprints.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
-import { createWalker, stepWalker, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { createWalker, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
   readonly ground: Ground;
@@ -17,6 +22,14 @@ export interface Simulation {
   readonly impacts: () => readonly Impact[];
   readonly seconds: () => number;
   readonly sun: () => Vec3;
+  readonly creatures: () => readonly Creature[];
+}
+
+const QUIETEST_STEP = 0.4;
+const HERD_SEED = 1;
+
+function footstepSound(position: Vec3, speed: number): Sound {
+  return { position, loudness: QUIETEST_STEP + (1 - QUIETEST_STEP) * Math.min(1, Math.abs(speed) / WALK_SPEED) };
 }
 
 const START_SUN_ANGLE = 1.25;
@@ -38,6 +51,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const touchdowns = createTouchdownDetector(target, ground);
   let impacts: readonly Impact[] = [];
   const lean = createLeanFilter();
+  const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
+  const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let elapsed = 0;
   return {
     ground,
@@ -53,12 +68,15 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
-      landed.forEach((side) => footprints.add(plantOf(ragdoll.pose, side, ground), elapsed));
+      const plants = landed.map((side) => plantOf(ragdoll.pose, side, ground));
+      plants.forEach((plant) => footprints.add(plant, elapsed));
+      herd.step({ seconds: elapsed, stranger: walker, sounds: plants.map((plant) => footstepSound(plant.position, walker.speed)) }, seconds, terrain);
     },
     walker: () => walker,
     body: () => ragdoll.pose,
     impacts: () => impacts,
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),
+    creatures: herd.creatures,
   };
 }

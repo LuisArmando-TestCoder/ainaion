@@ -8,11 +8,13 @@ export interface DebugState {
   readonly chunksDrawn: number;
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
+  readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
   readonly setView: (zoom: number, orbit: number) => void;
+  readonly watchCreature: (index: number | null) => void;
   readonly state: () => DebugState;
   readonly capture: (width: number, height: number) => Promise<string>;
 }
@@ -37,6 +39,7 @@ export interface DebugHooks {
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
   readonly setView: (zoom: number, orbit: number) => void;
+  readonly watchCreature: (index: number | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly state: () => DebugState;
 }
@@ -47,6 +50,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
     setView: hooks.setView,
+    watchCreature: hooks.watchCreature,
     state: hooks.state,
     capture: async (width, height) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);

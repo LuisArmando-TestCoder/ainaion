@@ -46,3 +46,7 @@ export function tangentPart(v: Vec3, up: Vec3): Vec3 {
 export function anyPerpendicular(n: Vec3): Vec3 {
   return normalize(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
 }
+
+export function distanceBetween(a: Vec3, b: Vec3): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}

@@ -1,6 +1,8 @@
 import type { BodyPose } from '../engine/body/anatomy.ts';
 import { boneDualQuaternions } from '../engine/body/skinning.ts';
+import { CAPSULE_FLOATS, MOST_CAPSULES, packCapsules } from '../engine/gpu/creature-pass.ts';
 import type { FrameView } from '../engine/gpu/renderer.ts';
+import { creatureCapsules } from '../engine/life/creature-shape.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
 import type { Simulation } from '../engine/physics/simulation.ts';
 import { MOON, moonPosition } from '../engine/world/sky.ts';
@@ -11,6 +13,7 @@ const NEAR = 0.05;
 const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
+const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 
 export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, footprints: Float32Array): FrameView {
   const seconds = simulation.seconds();
@@ -18,6 +21,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
   const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), view);
   footprints.fill(0);
   const footprintCount = simulation.footprints.pack(seconds, footprints);
+  const creatureCapsuleCount = packCapsules(simulation.creatures().flatMap(creatureCapsules), capsules);
   return {
     viewProjection,
     inverseViewProjection: invert(viewProjection),
@@ -33,5 +37,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
     figureBones: boneDualQuaternions(body),
     footprints,
     footprintCount,
+    creatureCapsules: capsules,
+    creatureCapsuleCount,
   };
 }

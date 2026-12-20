@@ -1,6 +1,7 @@
 import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
 
 export function figureWgsl(seed: number, boneCount: number): string {
@@ -8,6 +9,7 @@ export function figureWgsl(seed: number, boneCount: number): string {
 ${commonWgsl(seed, FOOTPRINT_SLOTS)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
+${LIT_SURFACE_WGSL}
 const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
 @group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
 
@@ -74,16 +76,7 @@ fn vertexMain(in: VertexIn) -> VertexOut {
 @fragment
 fn fragmentMain(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let n = normalize(select(-in.normal, in.normal, front));
-  let view = normalize(frame.camera.xyz - in.world);
-  let sun = frame.sun.xyz;
-  let up = normalize(in.world);
-  let shadow = terrainShadow(in.world + n * 0.02, sun);
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * shadow;
-  let wrap = clamp((dot(n, sun) + 0.25) / 1.25, 0.0, 1.0);
-  let diffuse = in.albedo * (sunLight * wrap + skyAmbient(up, sun) * (0.6 + 0.4 * dot(n, up)));
-  let rim = pow(1.0 - max(dot(n, view), 0.0), 4.0) * 0.08 * (sunLight + skyAmbient(up, sun));
-  let gloss = pow(max(dot(n, normalize(sun + view)), 0.0), 40.0) * 0.1 * sunLight;
-  return vec4f(diffuse + rim + gloss, 1.0);
+  return vec4f(litSurface(in.world, n, in.albedo, 1.0), 1.0);
 }
 `;
 }

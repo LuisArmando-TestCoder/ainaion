@@ -25,6 +25,8 @@ const state = await page.evaluate(async (seconds, zoom, orbit) => {
   document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
   window.ainaion.advance(seconds);
   window.ainaion.setView(zoom, orbit);
+  const watch = new URLSearchParams(location.search).get('watchCreature');
+  if (watch !== null) window.ainaion.watchCreature(Number(watch));
   const image = await window.ainaion.capture(1280, 720);
   return { ...window.ainaion.state(), image };
 }, Number(secondsArg), Number(zoomArg), Number(orbitArg));
