@@ -21,15 +21,19 @@ await page.goto(`http://127.0.0.1:${port}/?frozen${query ? `&${query}` : ''}`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
 const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 if (failure) console.log(`[failed] ${failure}`);
-const state = await page.evaluate(async (seconds, zoom, orbit) => {
+await page.evaluate((seconds) => window.ainaion.advance(seconds), Number(secondsArg));
+const steering = new URLSearchParams(query);
+const heldKeys = steering.get('keys')?.split(',') ?? [];
+for (const key of heldKeys) await page.keyboard.down(key);
+await page.evaluate((seconds) => window.ainaion.advance(seconds), Number(steering.get('hold') ?? 0));
+const state = await page.evaluate(async (zoom, orbit) => {
   document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
-  window.ainaion.advance(seconds);
   window.ainaion.setView(zoom, orbit);
   const watch = new URLSearchParams(location.search).get('watchCreature');
   if (watch !== null) window.ainaion.watchCreature(Number(watch));
   const image = await window.ainaion.capture(1280, 720);
   return { ...window.ainaion.state(), image };
-}, Number(secondsArg), Number(zoomArg), Number(orbitArg));
+}, Number(zoomArg), Number(orbitArg));
 const { image, ...summary } = state;
 console.log(JSON.stringify(summary));
 const after = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);

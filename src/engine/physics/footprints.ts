@@ -1,4 +1,4 @@
-import { CONTACT_RADIUS, sideSign, SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
+import { sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { add, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
 import type { Ground } from './walker.ts';
@@ -22,36 +22,10 @@ export function plantOf(pose: BodyPose, side: Side, ground: Ground): FootPlant {
   };
 }
 
-const TOUCHING = 0.004;
-const LIFTED = 0.015;
-
-export function footClearance(pose: BodyPose, side: Side, ground: Ground): number {
-  return Math.min(
-    ...([`ankle${side}`, `toe${side}`] as const).map((joint) => length(pose[joint]) - ground.under(normalize(pose[joint])).radius - CONTACT_RADIUS[joint]),
-  );
-}
-
-export interface TouchdownDetector {
-  readonly step: (pose: BodyPose) => Side[];
-}
-
-export function createTouchdownDetector(pose: BodyPose, ground: Ground): TouchdownDetector {
-  const airborne = { L: footClearance(pose, 'L', ground) > LIFTED, R: footClearance(pose, 'R', ground) > LIFTED };
-  return {
-    step: (next) =>
-      SIDES.filter((side) => {
-        const clearance = footClearance(next, side, ground);
-        const landed = airborne[side] && clearance <= TOUCHING;
-        if (clearance > LIFTED) airborne[side] = true;
-        if (landed) airborne[side] = false;
-        return landed;
-      }),
-  };
-}
-
 export interface Footprint {
   readonly position: Vec3;
   readonly forward: Vec3;
+  readonly side: number;
   readonly strength: number;
 }
 
@@ -72,7 +46,7 @@ export function footprintStrength(age: number): number {
 export function createFootprintField(): FootprintField {
   const stamps: Stamp[] = [];
   const at = (seconds: number): Footprint[] =>
-    stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, strength: footprintStrength(seconds - stamp.born) }));
+    stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, side: stamp.side, strength: footprintStrength(seconds - stamp.born) }));
   return {
     add: (plant, seconds) => {
       stamps.push({ ...plant, born: seconds });

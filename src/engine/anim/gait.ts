@@ -19,6 +19,8 @@ export const GAIT = {
   reachAhead: 0.35,
   strideBase: 0.53,
   stridePerSpeed: 0.355,
+  backwardStride: 0.8,
+  backwardReachAhead: 0.4,
   maxHeelOff: 0.7,
   heelOffPhase: 0.25,
   slopeLean: 0.55,
@@ -50,7 +52,14 @@ const REST_HIP_Y = REST_POSE.hipR[1];
 const REST_MID_HIP: Vec3 = [0, REST_HIP_Y, 0];
 
 export function strideLength(speed: number): number {
-  return LEG * (GAIT.strideBase + GAIT.stridePerSpeed * Math.min(Math.abs(speed), 1.5));
+  const shortening = speed < 0 ? GAIT.backwardStride : 1;
+  return LEG * (GAIT.strideBase + GAIT.stridePerSpeed * Math.min(Math.abs(speed), 1.5)) * shortening;
+}
+
+const FULL_GAIT_SPEED = 0.4;
+
+export function gaitWeight(speed: number): number {
+  return Math.min(Math.abs(speed) / FULL_GAIT_SPEED, 1);
 }
 
 export function phaseRate(speed: number): number {
@@ -64,7 +73,7 @@ const smooth = (t: number): number => {
 };
 
 export function reachAhead(speed: number): number {
-  return speed < 0 ? 1 - GAIT.reachAhead : GAIT.reachAhead;
+  return speed < 0 ? GAIT.backwardReachAhead : GAIT.reachAhead;
 }
 
 export function footOffset(legPhase: number, stride: number, ahead = 0.5): { readonly forward: number; readonly lift: number } {
@@ -236,13 +245,11 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
 
 function heelCanLift(legPhase: number, ahead: number): boolean {
   const s = fraction(legPhase);
-  const walkingBackward = ahead > 0.5;
-  const behindHip = walkingBackward ? s < STANCE_FRACTION * (1 - GAIT.heelOffPhase * 2) : s > STANCE_FRACTION * GAIT.heelOffPhase * 2;
-  return s < STANCE_FRACTION && behindHip;
+  return s < STANCE_FRACTION && s > STANCE_FRACTION * Math.max(GAIT.heelOffPhase * 2, ahead);
 }
 
 export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
-  const weight = Math.min(Math.abs(speed) / 0.4, 1);
+  const weight = gaitWeight(speed);
   const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
   const ahead = reachAhead(speed);
   const stance: Stance = { lean, phase, weight, ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideLength(speed) * (1 - GAIT.slopeStride * Math.abs(slope)) };

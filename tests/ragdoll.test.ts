@@ -124,9 +124,8 @@ for (const { name, intent } of GAITS) test(`walking ${name}, every touchdown lea
     const prints = simulation.footprints.at(simulation.seconds());
     if (prints.length === seen) continue;
     const pose = simulation.body();
-    const right = frameOf(pose, 'pelvis').right;
     prints.slice(seen).forEach((print) => {
-      const side = dot(sub(print.position, pose.pelvis), right) > 0 ? 1 : -1;
+      const { side } = print;
       const foot = side > 0 ? pose.ankleR : pose.ankleL;
       const up = normalize(foot);
       const offset = sub(print.position, foot);

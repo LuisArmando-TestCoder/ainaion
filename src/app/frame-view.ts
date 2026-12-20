@@ -34,7 +34,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
     moonRadius: MOON.radius,
     cloudDrift: [TERRAIN.windX * seconds * CLOUD_DRIFT, TERRAIN.windY * seconds * CLOUD_DRIFT, TERRAIN.windZ * seconds * CLOUD_DRIFT],
     cloudCoverage: CLOUD_COVERAGE,
-    figureBones: boneDualQuaternions(body),
+    figureBones: boneDualQuaternions(body, simulation.headTurn()),
     footprints,
     footprintCount,
     creatureCapsules: capsules,

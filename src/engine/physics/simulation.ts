@@ -1,4 +1,4 @@
-import type { BodyPose } from '../body/anatomy.ts';
+import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
@@ -7,10 +7,11 @@ import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
-import { createFootprintField, createTouchdownDetector, plantOf, type FootprintField } from './footprints.ts';
+import { createFootprintField, plantOf, type FootprintField } from './footprints.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
+import { createTurnState, steered, stepTurning } from './turning.ts';
 import { createWalker, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
@@ -19,6 +20,8 @@ export interface Simulation {
   readonly step: (intent: WalkerIntent, seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
+  readonly headTurn: () => number;
+  readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
   readonly seconds: () => number;
   readonly sun: () => Vec3;
@@ -47,8 +50,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const footprints = createFootprintField();
   let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
+  let turning = createTurnState(target, walker, ground);
+  let headTurn = 0;
   let ragdoll = createRagdoll(target);
-  const touchdowns = createTouchdownDetector(target, ground);
   let impacts: readonly Impact[] = [];
   const lean = createLeanFilter();
   const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
@@ -58,22 +62,26 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     ground,
     footprints,
     step: (intent, seconds) => {
-      const result = stepWalker(walker, intent, seconds, ground);
+      const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
-      const nextTarget = worldTarget(walker, ground, leaning, elapsed + seconds);
+      const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
+      const nextTarget = turned.pose;
+      turning = turned.state;
+      headTurn = turned.headTurn;
       const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);
-      const landed = touchdowns.step(body.state.pose);
       target = nextTarget;
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
-      const plants = landed.map((side) => plantOf(ragdoll.pose, side, ground));
+      const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       herd.step({ seconds: elapsed, stranger: walker, sounds: plants.map((plant) => footstepSound(plant.position, walker.speed)) }, seconds, terrain);
     },
     walker: () => walker,
     body: () => ragdoll.pose,
+    headTurn: () => headTurn,
+    plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),

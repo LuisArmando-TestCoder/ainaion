@@ -1,0 +1,327 @@
+import { GAIT, gaitWeight, STANCE_FRACTION } from '../anim/gait.ts';
+import { LIMB, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { solveTwoBone } from '../body/two-bone.ts';
+import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+
+export const TURNING = {
+  headRate: 9,
+  chestRate: 4.5,
+  pelvisRate: 2.6,
+  walkingBoost: 3,
+  neckTwist: 1,
+  spineTwist: 0.55,
+  pelvisTurnRate: 2.4,
+  footTwist: 0.33,
+  kneeTwistShare: 0.28,
+  stepYaw: 0.3,
+  landingLead: 0.24,
+  stepDrift: 0.09,
+  stepSeconds: 0.24,
+  stepLift: 0.05,
+  movingSpeed: 0.05,
+  flatReach: 0.32,
+  legExtension: 0.995,
+  deepestCrouch: 0.2,
+  toeRollShare: 0.8,
+  rollStart: 0.15,
+  rollFull: 0.45,
+  trailingBend: 0.06,
+  steepestHeel: 1.05,
+  trailLimit: 0.4,
+  gazeLeadStart: 1.1,
+  gazeLeadEnd: 1.7,
+} as const;
+
+export const BODY_PARTS = ['head', 'chest', 'pelvis'] as const;
+export type BodyPart = (typeof BODY_PARTS)[number];
+export type Facing = Readonly<Record<BodyPart, Vec3>>;
+
+export interface Placement {
+  readonly ankle: Vec3;
+  readonly toe: Vec3;
+  readonly facing: Vec3;
+}
+
+type FootMode = 'held' | 'trailing' | 'swinging' | 'stepping';
+
+export interface FootHold {
+  readonly mode: FootMode;
+  readonly planted: Placement;
+  readonly shown: Placement;
+  readonly from: Placement;
+  readonly progress: number;
+  readonly releaseOffset: Vec3;
+  readonly releaseYaw: number;
+}
+
+export interface TurnState {
+  readonly facing: Facing;
+  readonly feet: Readonly<Record<Side, FootHold>>;
+}
+
+export interface TurnStep {
+  readonly state: TurnState;
+  readonly pose: BodyPose;
+  readonly headTurn: number;
+  readonly landed: readonly Side[];
+}
+
+const PELVIS_GROUP: readonly Joint[] = ['pelvis', 'belly', 'hipL', 'hipR'];
+const CHEST_GROUP: readonly Joint[] = ['chest', 'neck', 'head', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
+const LEG = LIMB.thigh + LIMB.shin;
+const RATE: Readonly<Record<BodyPart, number>> = { head: TURNING.headRate, chest: TURNING.chestRate, pelvis: TURNING.pelvisRate };
+
+const fraction = (value: number): number => value - Math.floor(value);
+const smooth = (t: number): number => {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+};
+const clamp = (value: number, limit: number): number => Math.max(-limit, Math.min(limit, value));
+
+export function signedAngle(from: Vec3, to: Vec3, up: Vec3): number {
+  return Math.atan2(dot(up, cross(from, to)), dot(from, to));
+}
+
+function flat(v: Vec3, up: Vec3): Vec3 {
+  return normalize(tangentPart(v, up));
+}
+
+function placementOf(pose: BodyPose, side: Side, up: Vec3): Placement {
+  const ankle = pose[`ankle${side}`];
+  const toe = pose[`toe${side}`];
+  return { ankle, toe, facing: flat(sub(toe, ankle), up) };
+}
+
+function onGround(ground: Ground, point: Vec3, height: number): Vec3 {
+  const direction = normalize(point);
+  return scale(direction, ground.under(direction).radius + height);
+}
+
+export function plantAt(ground: Ground, ankle: Vec3, facing: Vec3): Placement {
+  const heel = onGround(ground, ankle, LIMB.ankleHeight);
+  return { ankle: heel, toe: onGround(ground, add(heel, scale(facing, LIMB.footReach)), GAIT.toeClearance), facing };
+}
+
+function pressedIn(placement: Placement, up: Vec3, depth: number): Placement {
+  const sink = scale(up, -depth);
+  return { ...placement, ankle: add(placement.ankle, sink), toe: add(placement.toe, sink) };
+}
+
+function held(planted: Placement): FootHold {
+  return { mode: 'held', planted, shown: planted, from: planted, progress: 1, releaseOffset: [0, 0, 0], releaseYaw: 0 };
+}
+
+export function createTurnState(pose: BodyPose, walker: WalkerState, ground: Ground): TurnState {
+  const up = upOf(walker);
+  const plant = (side: Side): FootHold => {
+    const at = placementOf(pose, side, up);
+    return held(plantAt(ground, at.ankle, at.facing));
+  };
+  return { facing: { head: walker.forward, chest: walker.forward, pelvis: walker.forward }, feet: { L: plant('L'), R: plant('R') } };
+}
+
+export function steered(intent: WalkerIntent, state: TurnState, walker: WalkerState): WalkerIntent {
+  const lead = Math.abs(signedAngle(state.facing.pelvis, walker.forward, upOf(walker)));
+  const waiting = smooth((lead - TURNING.gazeLeadStart) / (TURNING.gazeLeadEnd - TURNING.gazeLeadStart));
+  return { ...intent, turn: intent.turn * (1 - waiting) };
+}
+
+function follow(previous: Vec3, toward: Vec3, up: Vec3, rate: number, seconds: number, fastest = Infinity): Vec3 {
+  const carried = flat(previous, up);
+  return flat(rotateAround(carried, up, clamp(signedAngle(carried, toward, up) * (1 - Math.exp(-rate * seconds)), fastest * seconds)), up);
+}
+
+function within(facing: Vec3, anchor: Vec3, up: Vec3, limit: number): Vec3 {
+  return rotateAround(anchor, up, clamp(signedAngle(anchor, facing, up), limit));
+}
+
+function nextFacing(state: TurnState, walker: WalkerState, toeOut: Readonly<Record<Side, number>>, seconds: number): Facing {
+  const up = upOf(walker);
+  const { facing } = state;
+  const boost = 1 + TURNING.walkingBoost * gaitWeight(walker.speed);
+  const eager = follow(facing.pelvis, walker.forward, up, RATE.pelvis * boost, seconds, TURNING.pelvisTurnRate);
+  const pelvis = SIDES.filter((side) => state.feet[side].mode === 'held').reduce((turned, side) => within(turned, flat(rotateAround(state.feet[side].planted.facing, up, -toeOut[side]), up), up, TURNING.footTwist), eager);
+  const chest = within(follow(facing.chest, walker.forward, up, RATE.chest * boost, seconds), pelvis, up, TURNING.spineTwist);
+  const head = within(follow(facing.head, walker.forward, up, RATE.head * boost, seconds), chest, up, TURNING.neckTwist);
+  return { head, chest, pelvis };
+}
+
+function aboutAxis(point: Vec3, pivot: Vec3, up: Vec3, angle: number): Vec3 {
+  return add(pivot, rotateAround(sub(point, pivot), up, angle));
+}
+
+function turnedToward(from: Vec3, to: Vec3, up: Vec3, share: number): Vec3 {
+  return flat(rotateAround(from, up, signedAngle(from, to, up) * share), up);
+}
+
+interface FootContext {
+  readonly up: Vec3;
+  readonly ground: Ground;
+  readonly gaitPlanted: boolean;
+  readonly swing: number;
+  readonly gait: Placement;
+  readonly comfort: Placement;
+  readonly landing: Placement;
+  readonly hip: Vec3;
+  readonly mayStep: boolean;
+  readonly seconds: number;
+}
+
+export function discomfort(planted: Placement, context: Pick<FootContext, 'comfort' | 'up' | 'hip'>): number {
+  const yaw = Math.abs(signedAngle(planted.facing, context.comfort.facing, context.up)) / TURNING.stepYaw;
+  const drift = length(tangentPart(sub(planted.ankle, context.comfort.ankle), context.up)) / TURNING.stepDrift;
+  const stretch = length(tangentPart(sub(planted.ankle, context.hip), context.up)) / TURNING.flatReach;
+  return Math.max(yaw, drift, stretch);
+}
+
+function released(hold: FootHold, context: FootContext, mode: FootMode): FootHold {
+  const { gait, up } = context;
+  const fresh = hold.mode === 'held' || hold.mode === 'stepping';
+  const releaseOffset = fresh ? sub(hold.shown.ankle, gait.ankle) : hold.releaseOffset;
+  const releaseYaw = fresh ? signedAngle(gait.facing, hold.shown.facing, up) : hold.releaseYaw;
+  const fade = 1 - smooth(context.swing);
+  const ankle = add(gait.ankle, scale(releaseOffset, fade));
+  const reach = rotateAround(sub(gait.toe, gait.ankle), up, releaseYaw * fade);
+  return { ...hold, mode, shown: { ankle, toe: add(ankle, reach), facing: flat(reach, up) }, progress: 1, releaseOffset, releaseYaw };
+}
+
+function aheadOfHip(hip: Vec3, planted: Placement): boolean {
+  return dot(sub(planted.ankle, hip), planted.facing) > 0;
+}
+
+function overreached(hold: FootHold, context: FootContext): boolean {
+  const { planted } = hold;
+  if (aheadOfHip(context.hip, planted)) return distanceBetween(context.hip, planted.ankle) > LEG * TURNING.legExtension;
+  return length(tangentPart(sub(planted.ankle, context.hip), context.up)) > TURNING.trailLimit;
+}
+
+function walkingFoot(hold: FootHold, context: FootContext): FootHold {
+  if (!context.gaitPlanted) return released(hold, context, 'swinging');
+  if (hold.mode === 'trailing' || (hold.mode === 'held' && overreached(hold, context))) return released(hold, context, 'trailing');
+  return hold.mode === 'held' ? hold : held(plantAt(context.ground, hold.shown.ankle, hold.shown.facing));
+}
+
+function standingFoot(hold: FootHold, context: FootContext): FootHold {
+  const { up } = context;
+  if (hold.mode === 'swinging' || hold.mode === 'trailing') return held(plantAt(context.ground, hold.shown.ankle, hold.shown.facing));
+  if (hold.mode === 'held') {
+    const uneasy = discomfort(hold.planted, context) > 1;
+    return uneasy && context.mayStep ? { ...hold, mode: 'stepping', from: hold.planted, progress: 0 } : hold;
+  }
+  const landing = plantAt(context.ground, context.landing.ankle, context.landing.facing);
+  const progress = Math.min(1, hold.progress + context.seconds / TURNING.stepSeconds);
+  if (progress >= 1) return held(landing);
+  const eased = smooth(progress);
+  const arc = scale(up, TURNING.stepLift * Math.sin(Math.PI * progress));
+  const facing = turnedToward(hold.from.facing, landing.facing, up, eased);
+  const ankle = add(mix(hold.from.ankle, landing.ankle, eased), arc);
+  return { ...hold, progress, shown: { ankle, toe: add(mix(hold.from.toe, landing.toe, eased), arc), facing } };
+}
+
+function swingProgress(legPhase: number, speed: number): number {
+  const through = (legPhase - STANCE_FRACTION) / (1 - STANCE_FRACTION);
+  return speed < 0 ? 1 - through : through;
+}
+
+function legReach(across: number): number {
+  const trailing = smooth((across - TURNING.rollStart) / (TURNING.rollFull - TURNING.rollStart));
+  return LEG * (TURNING.legExtension - TURNING.trailingBend * trailing);
+}
+
+export function rolledOntoToe(hip: Vec3, planted: Placement, up: Vec3): Placement {
+  if (aheadOfHip(hip, planted)) return planted;
+  const heelward = scale(planted.facing, -1);
+  const fromToe = sub(hip, planted.toe);
+  const hipBack = dot(fromToe, heelward);
+  const hipUp = dot(fromToe, up);
+  const aside = length(sub(fromToe, add(scale(heelward, hipBack), scale(up, hipUp))));
+  const reach = Math.sqrt(Math.max(legReach(length(tangentPart(sub(hip, planted.ankle), up))) ** 2 - aside * aside, 1e-6));
+  const flatHeel = sub(planted.ankle, planted.toe);
+  const heel: readonly [number, number] = [dot(flatHeel, heelward), dot(flatHeel, up)];
+  if (Math.hypot(hipBack - heel[0], hipUp - heel[1]) <= reach) return planted;
+  const foot = Math.hypot(...heel);
+  const span = Math.hypot(hipBack, hipUp);
+  const alongToe = Math.min(foot, (foot * foot - reach * reach + span * span) / (2 * span));
+  const radius = Math.sqrt(Math.max(foot * foot - alongToe * alongToe, 0));
+  const toward: readonly [number, number] = [hipBack / span, hipUp / span];
+  const lifted = [-1, 1]
+    .map((sign): readonly [number, number] => [toward[0] * alongToe - sign * toward[1] * radius, toward[1] * alongToe + sign * toward[0] * radius])
+    .reduce((best, option) => (option[0] > best[0] ? option : best));
+  const steepest = foot * Math.sin(TURNING.steepestHeel);
+  const raised: readonly [number, number] = lifted[1] > steepest ? [foot * Math.cos(TURNING.steepestHeel), steepest] : lifted;
+  return { ...planted, ankle: add(planted.toe, add(scale(heelward, raised[0]), scale(up, raised[1]))) };
+}
+
+function crouchFor(hip: Vec3, planted: Placement, up: Vec3): number {
+  const offset = sub(hip, planted.toe);
+  const rise = dot(offset, up);
+  const across = length(tangentPart(offset, up));
+  const reach = LEG * TURNING.legExtension + distanceBetween(planted.ankle, planted.toe) * TURNING.toeRollShare;
+  return Math.max(0, rise - Math.sqrt(Math.max(reach * reach - across * across, 0)));
+}
+
+export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerState, seconds: number, ground: Ground): TurnStep {
+  const up = upOf(walker);
+  const toeOut = { L: signedAngle(walker.forward, placementOf(target, 'L', up).facing, up), R: signedAngle(walker.forward, placementOf(target, 'R', up).facing, up) };
+  const facing = nextFacing(state, walker, toeOut, seconds);
+  const lag = (part: BodyPart): number => signedAngle(walker.forward, facing[part], up);
+  const pivot = mix(target.hipL, target.hipR, 0.5);
+  const pose: Record<Joint, Vec3> = { ...target };
+  PELVIS_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('pelvis'))));
+  CHEST_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('chest'))));
+
+  const moving = Math.abs(walker.speed) > TURNING.movingSpeed;
+  const legPhase: Record<Side, number> = { L: fraction(walker.phase), R: fraction(walker.phase + 0.5) };
+  const ahead = clamp(-lag('pelvis'), TURNING.landingLead) + lag('pelvis');
+  const turnedBy = (placement: Placement, angle: number): Placement => ({
+    ankle: aboutAxis(placement.ankle, pivot, up, angle),
+    toe: aboutAxis(placement.toe, pivot, up, angle),
+    facing: flat(rotateAround(placement.facing, up, angle), up),
+  });
+  const contextFor = (side: Side, mayStep: boolean): FootContext => {
+    const gait = placementOf(target, side, up);
+    return {
+      up,
+      ground,
+      gaitPlanted: legPhase[side] < STANCE_FRACTION,
+      swing: swingProgress(legPhase[side], walker.speed),
+      gait,
+      comfort: turnedBy(gait, lag('pelvis')),
+      landing: turnedBy(gait, ahead),
+      hip: pose[`hip${side}`],
+      mayStep,
+      seconds,
+    };
+  };
+  const unease = (side: Side): number => discomfort(state.feet[side].planted, contextFor(side, false));
+  const turningToward = sideSign('R') * signedAngle(walker.forward, state.facing.pelvis, up) > 0 ? 'R' : 'L';
+  const firstToStep: Side = Math.abs(unease('L') - unease('R')) < 0.05 ? turningToward : unease('L') > unease('R') ? 'L' : 'R';
+  const other = (side: Side): Side => (side === 'L' ? 'R' : 'L');
+  const feet = Object.fromEntries(
+    SIDES.map((side) => {
+      const mayStep = state.feet[other(side)].mode === 'held' && side === firstToStep;
+      const context = contextFor(side, mayStep);
+      return [side, moving ? walkingFoot(state.feet[side], context) : standingFoot(state.feet[side], context)];
+    }),
+  ) as Record<Side, FootHold>;
+
+  const crouch = Math.min(TURNING.deepestCrouch, Math.max(...SIDES.filter((side) => feet[side].mode === 'held').map((side) => crouchFor(pose[`hip${side}`], feet[side].planted, up)), 0));
+  [...PELVIS_GROUP, ...CHEST_GROUP].forEach((joint) => (pose[joint] = sub(pose[joint], scale(up, crouch))));
+
+  const shownFeet = Object.fromEntries(
+    SIDES.map((side) => {
+      const hold = feet[side];
+      return [side, hold.mode === 'held' ? { ...hold, shown: rolledOntoToe(pose[`hip${side}`], pressedIn(hold.planted, up, GAIT.press * gaitWeight(walker.speed)), up) } : hold];
+    }),
+  ) as Record<Side, FootHold>;
+  SIDES.forEach((side) => {
+    const { shown } = shownFeet[side];
+    const leg = solveTwoBone(pose[`hip${side}`], shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
+    pose[`knee${side}`] = leg.middle;
+    pose[`ankle${side}`] = leg.end;
+    pose[`toe${side}`] = add(leg.end, sub(shown.toe, shown.ankle));
+  });
+  const landed = SIDES.filter((side) => feet[side].mode === 'held' && state.feet[side].mode !== 'held');
+  return { state: { facing, feet: shownFeet }, pose, headTurn: signedAngle(facing.chest, facing.head, up), landed };
+}
