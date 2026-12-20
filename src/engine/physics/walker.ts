@@ -1,4 +1,4 @@
-import { footOffset, phaseRate, strideLength } from '../anim/gait.ts';
+import { footOffset, HIP_HALF_WIDTH, phaseRate, strideLength } from '../anim/gait.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
@@ -37,7 +37,6 @@ export const GRAVITY = 9.8;
 const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
 const STEP_SLOWDOWN = 0.55;
-const HIP_HALF_WIDTH = 0.11;
 const LEG_PHASES = [0, 0.5] as const;
 
 export function upOf(state: WalkerState): Vec3 {

@@ -1,9 +1,10 @@
-import { pose, type Point, type Segment } from '../engine/anim/gait.ts';
+import { HIP_HALF_WIDTH, pose, type FootGround, type Point, type Segment } from '../engine/anim/gait.ts';
 import type { FrameView } from '../engine/gpu/renderer.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
-import { add, scale } from '../engine/math/vec3.ts';
+import { add, normalize, scale } from '../engine/math/vec3.ts';
 import type { Simulation } from '../engine/physics/simulation.ts';
-import { rightOf, upOf } from '../engine/physics/walker.ts';
+import { rightOf, STEP_UP, upOf } from '../engine/physics/walker.ts';
+import { groundUnder } from '../engine/world/planet.ts';
 import { MOON, moonPosition } from '../engine/world/sky.ts';
 import { TERRAIN } from '../engine/world/terrain-params.ts';
 import type { CameraPose } from './follow-camera.ts';
@@ -18,7 +19,12 @@ function figureSegments(simulation: Simulation): Segment[] {
   const up = upOf(walker);
   const right = rightOf(walker);
   const toWorld = (point: Point): Point => add(add(add(walker.position, scale(right, point[0])), scale(up, point[1] - 0.03)), scale(walker.forward, point[2]));
-  return pose(walker.phase, walker.speed).map((segment) => ({ from: toWorld(segment.from), to: toWorld(segment.to), radius: segment.radius }));
+  const radius = Math.hypot(...walker.position);
+  const ground: FootGround = (side, forward) => {
+    const foot = toWorld([side * HIP_HALF_WIDTH, 0.03, forward]);
+    return groundUnder(simulation.planet, normalize(foot), radius, STEP_UP, walker.cell).radius - radius;
+  };
+  return pose(walker.phase, walker.speed, ground).map((segment) => ({ from: toWorld(segment.from), to: toWorld(segment.to), radius: segment.radius }));
 }
 
 export function buildFrameView(simulation: Simulation, camera: CameraPose, aspect: number, footprints: Float32Array): FrameView {

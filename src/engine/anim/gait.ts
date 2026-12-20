@@ -6,11 +6,18 @@ export interface Segment {
   readonly radius: number;
 }
 
+export type FootGround = (side: number, forward: number) => number;
+
+export const FLAT_GROUND: FootGround = () => 0;
 export const STANCE_FRACTION = 0.6;
-const THIGH = 0.46;
-const SHIN = 0.45;
+export const MAX_FOOT_RISE = 0.55;
+export const MAX_FOOT_DROP = 0.4;
+export const THIGH_LENGTH = 0.46;
+export const SHIN_LENGTH = 0.45;
+const THIGH = THIGH_LENGTH;
+const SHIN = SHIN_LENGTH;
 const HIP_HEIGHT = 0.9;
-const HIP_HALF_WIDTH = 0.11;
+export const HIP_HALF_WIDTH = 0.11;
 const SHOULDER_HALF_WIDTH = 0.19;
 const SPINE = 0.5;
 const UPPER_ARM = 0.3;
@@ -54,12 +61,25 @@ function leanForward(point: Point, pivot: Point, angle: number): Point {
   return [point[0], pivot[1] + y * c - z * s, pivot[2] + y * s + z * c];
 }
 
-function leg(side: number, legPhase: number, stride: number, weight: number, hipY: number): Segment[] {
-  const foot = footOffset(legPhase, stride);
-  const hip: Point = [side * HIP_HALF_WIDTH, hipY, 0];
-  const ankle: Point = [side * HIP_HALF_WIDTH, 0.07 + foot.lift * weight, foot.forward * weight];
+interface Foot {
+  readonly side: number;
+  readonly forward: number;
+  readonly lift: number;
+  readonly ground: number;
+}
+
+function placeFoot(side: number, legPhase: number, stride: number, weight: number, ground: FootGround): Foot {
+  const offset = footOffset(legPhase, stride);
+  const forward = offset.forward * weight;
+  const height = Math.min(MAX_FOOT_RISE, Math.max(-MAX_FOOT_DROP, ground(side, forward)));
+  return { side, forward, lift: offset.lift * weight, ground: height };
+}
+
+function leg(foot: Foot, hipY: number): Segment[] {
+  const hip: Point = [foot.side * HIP_HALF_WIDTH, hipY, 0];
+  const ankle: Point = [foot.side * HIP_HALF_WIDTH, foot.ground + 0.07 + foot.lift, foot.forward];
   const kneePoint = knee(hip, ankle);
-  const toe: Point = [ankle[0], 0.03, ankle[2] + 0.17];
+  const toe: Point = [ankle[0], foot.ground + 0.03, ankle[2] + 0.17];
   return [
     { from: hip, to: kneePoint, radius: 0.062 },
     { from: kneePoint, to: ankle, radius: 0.045 },
@@ -77,10 +97,13 @@ function arm(side: number, shoulder: Point, swing: number): Segment[] {
   ];
 }
 
-export function pose(phase: number, speed: number): Segment[] {
+export function pose(phase: number, speed: number, ground: FootGround = FLAT_GROUND): Segment[] {
   const stride = strideLength(speed);
   const weight = Math.min(Math.abs(speed) / 0.4, 1);
-  const hipY = HIP_HEIGHT - 0.035 * weight * (1 - Math.cos(4 * Math.PI * phase)) * 0.5;
+  const left = placeFoot(-1, phase, stride, weight, ground);
+  const right = placeFoot(1, phase + 0.5, stride, weight, ground);
+  const hipDrop = Math.min(0, left.ground, right.ground);
+  const hipY = HIP_HEIGHT + hipDrop - 0.035 * weight * (1 - Math.cos(4 * Math.PI * phase)) * 0.5;
   const pelvis: Point = [0, hipY + 0.05, 0];
   const lean = LEAN * (0.6 + 0.4 * weight);
   const chest = leanForward([0, pelvis[1] + SPINE, 0], pelvis, lean);
@@ -89,8 +112,8 @@ export function pose(phase: number, speed: number): Segment[] {
   const shoulderY = chest[1] - 0.04;
   const armSwing = 0.35 * weight * Math.sin(2 * Math.PI * phase);
   return [
-    ...leg(-1, phase, stride, weight, hipY),
-    ...leg(1, phase + 0.5, stride, weight, hipY),
+    ...leg(left, hipY),
+    ...leg(right, hipY),
     { from: [-HIP_HALF_WIDTH, hipY, 0], to: [HIP_HALF_WIDTH, hipY, 0], radius: 0.075 },
     { from: pelvis, to: chest, radius: 0.1 },
     { from: [-SHOULDER_HALF_WIDTH, shoulderY, chest[2]], to: [SHOULDER_HALF_WIDTH, shoulderY, chest[2]], radius: 0.05 },
