@@ -2,7 +2,7 @@ import type { BodyPose } from '../body/anatomy.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
-import { createFootprintField, type FootprintField } from './footprints.ts';
+import { createFootprintField, heelStrikes, plantOf, type FootprintField } from './footprints.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createWalker, stepWalker, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
@@ -48,7 +48,7 @@ export function createSimulation(planet: Planet): Simulation {
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
-      result.plants.forEach((plant) => footprints.add(plant, elapsed));
+      heelStrikes(impacts).forEach((side) => footprints.add(plantOf(ragdoll.pose, side, ground), elapsed));
     },
     walker: () => walker,
     body: () => ragdoll.pose,

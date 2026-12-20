@@ -107,3 +107,28 @@ test('the body faces the way the walker walks, without being mirrored', () => {
   assert.ok(dot(frame.forward, walker.forward) > 0.95);
   assert.ok(dot(frame.up, normalize(walker.position)) > 0.9);
 });
+
+test('footprints land under the real feet, alternating left and right', () => {
+  const simulation = createSimulation(buildPlanet(7));
+  const sides: number[] = [];
+  let seen = 0;
+  for (let i = 0; i < 360; i++) {
+    simulation.step({ forward: 1, turn: 0 }, STEP);
+    const prints = simulation.footprints.at(simulation.seconds());
+    if (prints.length === seen) continue;
+    const pose = simulation.body();
+    const right = frameOf(pose, 'pelvis').right;
+    prints.slice(seen).forEach((print) => {
+      const side = dot(sub(print.position, pose.pelvis), right) > 0 ? 1 : -1;
+      const foot = side > 0 ? pose.ankleR : pose.ankleL;
+      const up = normalize(foot);
+      const offset = sub(print.position, foot);
+      const flat = length(sub(offset, scale(up, dot(offset, up))));
+      assert.ok(flat < 0.12, `print is ${flat.toFixed(3)} m from the ${side > 0 ? 'right' : 'left'} foot`);
+      sides.push(side);
+    });
+    seen = prints.length;
+  }
+  assert.ok(sides.length >= 6, `only ${sides.length} prints`);
+  sides.slice(1).forEach((side, index) => assert.notEqual(side, sides[index], 'two prints in a row from the same foot'));
+});

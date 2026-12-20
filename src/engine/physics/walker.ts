@@ -1,5 +1,4 @@
-import { footOffset, phaseRate, strideLength } from '../anim/gait.ts';
-import { LIMB } from '../body/anatomy.ts';
+import { phaseRate } from '../anim/gait.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
@@ -21,14 +20,8 @@ export interface WalkerIntent {
   readonly turn: number;
 }
 
-export interface FootPlant {
-  readonly position: Vec3;
-  readonly forward: Vec3;
-}
-
 export interface WalkerStep {
   readonly state: WalkerState;
-  readonly plants: readonly FootPlant[];
 }
 
 export const WALK_SPEED = 1.25;
@@ -37,7 +30,6 @@ export const GRAVITY = 9.8;
 const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
 const STEP_SLOWDOWN = 0.55;
-const LEG_PHASES = [0, 0.5] as const;
 
 export function upOf(state: WalkerState): Vec3 {
   return normalize(state.position);
@@ -67,20 +59,6 @@ function approach(current: number, target: number, maxDelta: number): number {
 
 function fraction(value: number): number {
   return value - Math.floor(value);
-}
-
-function plantsBetween(before: WalkerState, after: WalkerState): FootPlant[] {
-  if (Math.abs(after.speed) < 0.1 || !after.grounded) return [];
-  const stride = strideLength(after.speed);
-  const right = rightOf(after);
-  const plants: FootPlant[] = [];
-  LEG_PHASES.forEach((offset, index) => {
-    if (fraction(after.phase + offset) >= fraction(before.phase + offset)) return;
-    const forward = footOffset(after.phase + offset, stride).forward + 0.08;
-    const side = (index === 0 ? -1 : 1) * LIMB.hipHalfWidth;
-    plants.push({ position: add(add(after.position, scale(after.forward, forward)), scale(right, side)), forward: after.forward });
-  });
-  return plants;
 }
 
 export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, ground: Ground): WalkerStep {
@@ -118,7 +96,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     blocked,
     grounded,
   };
-  return { state: next, plants: plantsBetween(state, next) };
+  return { state: next };
 }
 
 export function headingToward(state: WalkerState, target: Vec3): number {
