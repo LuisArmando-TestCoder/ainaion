@@ -10,7 +10,8 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - Cells are grouped into 642 chunks. Each chunk becomes centre-fan hex caps plus merged wall runs, with ambient occlusion baked per vertex into 20-byte packed vertices in one mega buffer.
 - On the GPU a cube-map lookup texture turns a direction into a cell, so shaders can march the voxel columns for shadows.
 - Far-field LOD is chosen by pixel size, not distance. Once a hex cell covers less than a couple of pixels, the shader drops the voxel shading (shadows, AO, ripples) and shades the smooth skin, so the planet doesn't shimmer from space.
-- Sky: Rayleigh and Mie scattering with a soft planet shadow, a Worley-noise cloud shell (Beer's law, powder term, Henyey-Greenstein), a moon, and stars that fade with daylight. Ray marches are jittered per pixel to avoid banding.
+- Sky follows Hillaire (EGSR 2020): Earth's Rayleigh, Mie and ozone media scaled to this planet, a transmittance LUT and a multi-scattering LUT baked by compute, and a jittered ray march lit by both the sun and the moon. It also has a Worley-noise cloud shell (Beer's law, powder term, Henyey-Greenstein) and stars that fade with daylight.
+- The camera is a push/pop state stack over a typed profile table (walk, rest, dig, flight, landing, space) whose fields blend continuously. Pitch is clamped to ±70° of local up, distance follows a pitch curve, a voxel ray plus two whisker rays pull it in before it hits a dune and it recovers slowly, and footsteps and landings add a small shake. Scrolling from space down to the walker is one continuous blend.
 - Sand follows the Journey recipe: contrast diffuse, grain normals, Fresnel rim, ocean specular, glitter, and shallow and steep ripples that follow the slope.
 - Footprints are volume-conserving stamps in the walker's tangent frame and slowly fill back in.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
@@ -21,6 +22,7 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 src/engine/world    hex grid, voxel columns, chunks, noise, footprint shape, sky path, WGSL twin
 src/engine/mesh     hexel mesher (world -> packed vertex bytes)
 src/engine/anim     procedural walk cycle (pure pose math)
+src/engine/camera   camera profiles, state stack, rig with collision, shake (pure math)
 src/engine/physics  walker on the voxel planet, footprints, simulation
 src/engine/gpu      the only code that touches WebGPU: passes, shaders, cloud noise bake
 src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is read)

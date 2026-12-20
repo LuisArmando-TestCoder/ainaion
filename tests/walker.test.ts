@@ -4,7 +4,7 @@ import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { createWalker, STEP_UP, stepWalker, type Ground, type WalkerState } from '../src/engine/physics/walker.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
+import { buildPlanet, clearFraction, groundUnder } from '../src/engine/world/planet.ts';
 
 const STEP = 1 / 60;
 const RADIUS = 100;
@@ -72,4 +72,16 @@ test('the same inputs replay to the same place', () => {
     return simulation.walker().position;
   };
   assert.deepEqual(run(), run());
+});
+
+test('the voxel clearance ray stops at the ground and passes through open sky', () => {
+  const up = normalize([0.3, 0.8, -0.5]);
+  const high: Vec3 = [up[0] * 200, up[1] * 200, up[2] * 200];
+  const higher: Vec3 = [up[0] * 230, up[1] * 230, up[2] * 230];
+  const core: Vec3 = [0, 0, 0];
+  assert.equal(clearFraction(planet, high, higher), 1);
+  const fraction = clearFraction(planet, high, core);
+  assert.ok(fraction > 0 && fraction < 1);
+  const stop = 200 * (1 - fraction);
+  assert.ok(stop >= 137 - 0.3 && stop <= 137 + 16 + 0.3, `ray stopped at radius ${stop}`);
 });

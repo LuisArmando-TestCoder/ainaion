@@ -55,3 +55,26 @@ export function topSurface(planet: Planet, cell: number): number {
   while (top > 0 && !isSolid(planet.columns, cell, top)) top--;
   return layerBottom(top + 1);
 }
+
+const CLEARANCE_STEP = 0.25;
+
+export function solidAt(planet: Planet, point: readonly [number, number, number], hint: number): { readonly solid: boolean; readonly cell: number } {
+  const radius = Math.hypot(...point);
+  if (radius < PLANET.radius) return { solid: true, cell: hint };
+  if (radius >= layerBottom(PLANET.layers)) return { solid: false, cell: hint };
+  const cell = nearestCell(planet.grid, [point[0] / radius, point[1] / radius, point[2] / radius], hint);
+  return { solid: isSolid(planet.columns, cell, Math.floor((radius - PLANET.radius) / PLANET.layerHeight)), cell };
+}
+
+export function clearFraction(planet: Planet, from: readonly [number, number, number], to: readonly [number, number, number]): number {
+  const span = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const steps = Math.max(1, Math.ceil(span / CLEARANCE_STEP));
+  let hint = 0;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const probe = solidAt(planet, [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t], hint);
+    hint = probe.cell;
+    if (probe.solid) return (i - 1) / steps;
+  }
+  return 1;
+}

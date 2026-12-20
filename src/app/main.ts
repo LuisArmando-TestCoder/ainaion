@@ -47,7 +47,7 @@ async function start(): Promise<void> {
     const controls = input.read();
     simulation.step(journeyIntent(controls, simulation.walker(), simulation.sun()), seconds);
     const walker = simulation.walker();
-    camera.update(walker.position, walker.forward, CAMERA_SIDE_ANGLE + controls.orbit, controls.zoom, seconds);
+    camera.update(walker, { yaw: CAMERA_SIDE_ANGLE + controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: !controls.journeying && !controls.steering }, seconds);
   };
 
   const drawInto = (output: GPUTexture): void => {
@@ -66,9 +66,8 @@ async function start(): Promise<void> {
     stepSeconds: STEP_SECONDS,
     setView: (zoom, orbit) => {
       input.setZoom(zoom);
-      camera.snapZoom(zoom);
-      const walker = simulation.walker();
-      camera.update(walker.position, walker.forward, CAMERA_SIDE_ANGLE + orbit, zoom, 10);
+      camera.snap();
+      camera.update(simulation.walker(), { yaw: CAMERA_SIDE_ANGLE + orbit, pitch: 0, zoom, resting: false }, 0);
     },
     drawInto,
     state: () => {

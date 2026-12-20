@@ -8,7 +8,6 @@ import { MOON, moonPosition } from '../engine/world/sky.ts';
 import { TERRAIN } from '../engine/world/terrain-params.ts';
 import type { CameraPose } from './follow-camera.ts';
 
-const FIELD_OF_VIEW = 0.9;
 const NEAR = 0.05;
 const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
@@ -25,7 +24,7 @@ function figureSegments(simulation: Simulation): Segment[] {
 export function buildFrameView(simulation: Simulation, camera: CameraPose, aspect: number, footprints: Float32Array): FrameView {
   const seconds = simulation.seconds();
   const view = lookAt(camera.eye, camera.target, camera.up);
-  const viewProjection = multiply(perspectiveReversedInfinite(FIELD_OF_VIEW, aspect, NEAR), view);
+  const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), view);
   footprints.fill(0);
   const footprintCount = simulation.footprints.pack(seconds, footprints);
   return {

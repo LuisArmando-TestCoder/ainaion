@@ -1,0 +1,75 @@
+export const CAMERA_STATES = ['walk', 'rest', 'dig', 'flight', 'landing', 'space'] as const;
+
+export type CameraState = (typeof CAMERA_STATES)[number];
+
+export interface CameraProfile {
+  readonly fieldOfView: number;
+  readonly distance: number;
+  readonly targetHeight: number;
+  readonly shoulder: number;
+  readonly pitch: number;
+  readonly pitchMin: number;
+  readonly pitchMax: number;
+  readonly focusRate: number;
+  readonly core: number;
+  readonly blendRate: number;
+}
+
+export const GROUND_PITCH_LIMIT = (70 * Math.PI) / 180;
+
+const WALK: CameraProfile = {
+  fieldOfView: 0.9,
+  distance: 1,
+  targetHeight: 1.3,
+  shoulder: 0.35,
+  pitch: 0.14,
+  pitchMin: -GROUND_PITCH_LIMIT,
+  pitchMax: GROUND_PITCH_LIMIT,
+  focusRate: 6.6,
+  core: 0,
+  blendRate: 1.6,
+};
+
+export const CAMERA_PROFILES: Readonly<Record<CameraState, CameraProfile>> = {
+  walk: WALK,
+  rest: { ...WALK, fieldOfView: 0.8, distance: 0.8, shoulder: 0.2, pitch: 0.24, focusRate: 3, blendRate: 0.8 },
+  dig: { ...WALK, fieldOfView: 0.85, distance: 0.6, targetHeight: 0.7, shoulder: 0.5, pitch: 0.55, blendRate: 2.5 },
+  flight: { ...WALK, fieldOfView: 1.0, distance: 1.25, pitch: 0.3, focusRate: 9, blendRate: 3 },
+  landing: { ...WALK, fieldOfView: 0.95, distance: 1.1, pitch: 0.22, focusRate: 8, blendRate: 2 },
+  space: { ...WALK, fieldOfView: 0.9, shoulder: 0, pitch: 1.39, pitchMin: 0.2, pitchMax: 1.45, focusRate: 2, core: 1, blendRate: 0.9 },
+};
+
+export const PITCH_DISTANCE_CURVE: readonly (readonly [number, number])[] = [
+  [-GROUND_PITCH_LIMIT, 0.45],
+  [0, 1],
+  [GROUND_PITCH_LIMIT, 1.3],
+];
+
+export function sampleCurve(curve: readonly (readonly [number, number])[], x: number): number {
+  const first = curve[0]!;
+  const last = curve[curve.length - 1]!;
+  if (x <= first[0]) return first[1];
+  if (x >= last[0]) return last[1];
+  for (let i = 1; i < curve.length; i++) {
+    const [x1, y1] = curve[i]!;
+    const [x0, y0] = curve[i - 1]!;
+    if (x <= x1) return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+  }
+  return last[1];
+}
+
+export function mixProfiles(a: CameraProfile, b: CameraProfile, t: number): CameraProfile {
+  const lerp = (x: number, y: number): number => x + (y - x) * t;
+  return {
+    fieldOfView: lerp(a.fieldOfView, b.fieldOfView),
+    distance: lerp(a.distance, b.distance),
+    targetHeight: lerp(a.targetHeight, b.targetHeight),
+    shoulder: lerp(a.shoulder, b.shoulder),
+    pitch: lerp(a.pitch, b.pitch),
+    pitchMin: lerp(a.pitchMin, b.pitchMin),
+    pitchMax: lerp(a.pitchMax, b.pitchMax),
+    focusRate: lerp(a.focusRate, b.focusRate),
+    core: lerp(a.core, b.core),
+    blendRate: lerp(a.blendRate, b.blendRate),
+  };
+}
