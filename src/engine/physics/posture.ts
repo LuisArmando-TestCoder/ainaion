@@ -1,3 +1,4 @@
+import { afloat, swimPose } from '../anim/swim.ts';
 import { targetPose, UPRIGHT, type FootGround, type Lean } from '../anim/gait.ts';
 import { JOINTS, LIMB, type BodyPose } from '../body/anatomy.ts';
 import { add, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
@@ -16,7 +17,7 @@ export function footGround(walker: WalkerState, ground: Ground): FootGround {
 }
 
 export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
-  const local = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds, walker.slide);
+  const local = afloat(targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds, walker.slide), swimPose(walker.phase), walker.swim);
   const toWorld = bodyToWorld(walker);
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

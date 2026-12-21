@@ -95,7 +95,7 @@ test('every spot on the planet has one sand cell, and the cell leads back to the
 
 test('the sand feed presses each print once, ploughs along the path walked, and starts over on a new face', () => {
   const print = (x: number): Footprint => ({ position: scale(normalize([x, 0, 420]), 420), forward: [1, 0, 0], side: 1, strength: 1 });
-  const at = (x: number): Wader => ({ position: scale(normalize([x, 0, 420]), 420), slide: 0 });
+  const at = (x: number): Wader => ({ position: scale(normalize([x, 0, 420]), 420), slide: 0, swim: 0, wading: 0 });
   const prints = [print(0), print(0.7), print(1.4)];
   const feed = createSandFeed();
   const first = feed.next(at(0), prints, 3, 0);
@@ -109,7 +109,7 @@ test('the sand feed presses each print once, ploughs along the path walked, and 
   assert.ok(walked.furrow && distanceBetween(walked.furrow.start, at(0).position) < 1e-9 && distanceBetween(walked.furrow.end, at(0.05).position) < 1e-9);
   assert.equal(feed.next(at(40), prints, 4, 3).furrow, null);
   assert.ok(feed.next(at(40.05), prints, 4, 3).furrow, 'ploughing did not resume after a jump');
-  const moved = feed.next({ position: [420, 0, 0], slide: 0 }, [...prints, print(2.1)], 4, 4);
+  const moved = feed.next({ position: [420, 0, 0], slide: 0, swim: 0, wading: 0 }, [...prints, print(2.1)], 4, 4);
   assert.equal(moved.prints.length, 4);
   assert.notEqual(moved.face, first.face);
   assert.equal(packSand(walked, new Float32Array(SAND_FLOATS))[5], 2);

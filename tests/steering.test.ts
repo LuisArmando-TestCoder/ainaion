@@ -186,7 +186,7 @@ test('the sprint is a ninja run: torso thrown forward, head up, both arms traili
 });
 
 function slideOn(grade: number, seconds: number): Simulation {
-  const tilted: Ground = { under: (direction) => ({ radius: 425 - grade * direction[0] * 425 }) };
+  const tilted: Ground = { under: (direction) => ({ radius: 440 - grade * direction[0] * 440 }) };
   const simulation = createSimulation(tilted, START, EAST);
   drive(simulation, { ...AHEAD, sprinting: true }, EAST, 1.5);
   drive(simulation, { ...AHEAD, sprinting: true, sliding: true }, EAST, seconds);

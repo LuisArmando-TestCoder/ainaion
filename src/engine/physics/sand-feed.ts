@@ -24,6 +24,8 @@ export interface SandFrame {
 export interface Wader {
   readonly position: Vec3;
   readonly slide: number;
+  readonly swim: number;
+  readonly wading: number;
 }
 
 export interface SandFeed {
@@ -32,11 +34,17 @@ export interface SandFeed {
 
 const NOWHERE = [-1e6, -1e6] as const;
 
+const WADING_SOFTENS = 0.75;
+
+function shallower(plough: Plough, wading: number): Plough {
+  return { ...plough, depth: plough.depth * (1 - WADING_SOFTENS * wading) };
+}
+
 export function furrowBetween(start: Vec3 | null, wader: Wader): Furrow | null {
-  if (start === null) return null;
+  if (start === null || wader.swim > 0) return null;
   const waded = distanceBetween(start, wader.position);
   const joined = waded > TRAIL.shortestStep && waded < TRAIL.longestStep;
-  return joined ? { start, end: wader.position, plough: ploughFor(wader.slide) } : null;
+  return joined ? { start, end: wader.position, plough: shallower(ploughFor(wader.slide), wader.wading) } : null;
 }
 
 export function createSandFeed(): SandFeed {

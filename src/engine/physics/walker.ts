@@ -1,8 +1,10 @@
 import { GAIT, phaseRate } from '../anim/gait.ts';
+import { SWIM } from '../anim/swim.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
+  readonly sea?: number;
 }
 
 export interface WalkerState {
@@ -18,6 +20,8 @@ export interface WalkerState {
   readonly pace: number;
   readonly slide: number;
   readonly slideSpent: boolean;
+  readonly swim: number;
+  readonly wading: number;
 }
 
 export interface WalkerIntent {
@@ -81,6 +85,8 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     pace: 1,
     slide: 0,
     slideSpent: false,
+    swim: 0,
+    wading: 0,
   };
 }
 
@@ -92,12 +98,26 @@ function fraction(value: number): number {
   return value - Math.floor(value);
 }
 
+export const WADING_DRAG = 0.5;
+
+export function swimming(state: WalkerState): boolean {
+  return state.swim > 0.5;
+}
+
+function footingIn(ground: Ground, sea: number): Ground {
+  return { under: (direction) => ({ radius: Math.max(ground.under(direction).radius, sea - SWIM.depth) }) };
+}
+
+function strokeRate(speed: number): number {
+  return SWIM.strokesPerSecond * (SWIM.treadingShare + (1 - SWIM.treadingShare) * Math.min(1, Math.abs(speed) / SWIM.speed));
+}
+
 export function sliding(state: WalkerState): boolean {
   return state.slide > 0.5;
 }
 
 function keepsSliding(state: WalkerState, intent: WalkerIntent): boolean {
-  if (intent.slide !== true || state.slideSpent || state.blocked) return false;
+  if (intent.slide !== true || state.slideSpent || state.blocked || state.wading > 0) return false;
   return state.speed > (state.slide > 0 ? SLIDE.slowest : SLIDE.entrySpeed);
 }
 
@@ -115,12 +135,14 @@ function quickeningToward(targetSpeed: number): number {
   return targetSpeed > WALK_SPEED ? SPRINT_ACCELERATION : ACCELERATION;
 }
 
-export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, ground: Ground): WalkerStep {
+export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, sea = -Infinity): WalkerStep {
+  const ground = footingIn(land, sea);
   const up = upOf(state);
   const radius = Math.hypot(...state.position);
   const forward = normalize(tangentPart(rotateAround(state.forward, up, -intent.turn * TURN_RATE * seconds), up));
   const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
-  const targetSpeed = WALK_SPEED * intent.forward * pace * (state.blocked ? 0 : 1);
+  const strolling = WALK_SPEED * intent.forward * pace * (1 - WADING_DRAG * state.wading) * (state.blocked ? 0 : 1);
+  const targetSpeed = swimming(state) ? Math.max(-SWIM.speed, Math.min(SWIM.speed, strolling)) : strolling;
   const slowing = Math.abs(targetSpeed) < Math.abs(state.speed);
   const quickening = quickeningToward(Math.abs(targetSpeed));
   const gliding = keepsSliding(state, intent);
@@ -149,18 +171,21 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const position = scale(newUp, height);
   const facing = normalize(tangentPart(forward, newUp));
   const slope = gradeAlong(position, facing, ground);
+  const depth = sea - land.under(newUp).radius;
   const next: WalkerState = {
     position,
     forward: facing,
     speed,
     fallSpeed,
-    phase: gliding ? state.phase : fraction(state.phase + phaseRate(speed, slope) * seconds * Math.sign(speed || 1)),
+    phase: gliding ? state.phase : fraction(state.phase + (swimming(state) ? strokeRate(speed) : phaseRate(speed, slope) * Math.sign(speed || 1)) * seconds),
     blocked,
     grounded,
     slope,
     sideSlope: gradeAlong(position, normalize(cross(facing, newUp)), ground),
     pace,
     slide: approach(state.slide, gliding ? 1 : 0, seconds / SLIDE.settleSeconds),
+    swim: approach(state.swim, depth >= SWIM.depth ? 1 : 0, seconds / SWIM.settleSeconds),
+    wading: Math.max(0, Math.min(1, depth / SWIM.depth)),
     slideSpent: intent.slide === true && (state.slideSpent || (state.slide > 0 && !gliding)),
   };
   return { state: next };

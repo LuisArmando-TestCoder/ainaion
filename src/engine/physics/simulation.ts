@@ -17,7 +17,7 @@ import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
-import { createWalker, PACES, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
   readonly ground: Ground;
@@ -47,7 +47,10 @@ function footstepSound(position: Vec3, speed: number): Sound {
 }
 
 const CHEST_SWELL = { resting: 0.006, labouring: 0.014 } as const;
-const EXERTION = { paceCurve: 1.3, climbing: 3, joltSpeed: 4, gentlestJolt: 1.2 } as const;
+const EXERTION = { paceCurve: 1.3, climbing: 3, joltSpeed: 4, gentlestJolt: 1.2, swimming: 0.45 } as const;
+
+const STROKE_SPLASH = 0.4;
+const strokesOf = (walker: WalkerState): number => Math.floor(walker.phase * 2);
 
 export function movementDemands(walker: WalkerState): readonly Demand[] {
   const pace = Math.abs(walker.speed) / (WALK_SPEED * PACES.sprint);
@@ -55,6 +58,7 @@ export function movementDemands(walker: WalkerState): readonly Demand[] {
   return [
     { source: 'pace', level: Math.min(1, pace) ** EXERTION.paceCurve },
     { source: 'climb', level: EXERTION.climbing * climb },
+    { source: 'swim', level: EXERTION.swimming * walker.swim },
   ];
 }
 
@@ -73,7 +77,7 @@ export function startDirection(sun: Vec3): Vec3 {
 }
 
 export function planetGround(planet: Planet): Ground {
-  return { under: (direction) => groundUnder(planet, direction) };
+  return { under: (direction) => groundUnder(planet, direction), sea: PLANET.radius + TERRAIN.seaLevel };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {
@@ -100,7 +104,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     footprints,
     ripples,
     step: (intent, seconds, demands = []) => {
-      const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground);
+      const strokesBefore = strokesOf(walker);
+      const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
       const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
@@ -121,6 +126,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps }, seconds, terrain);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
+        ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('footstep', walker.position, STROKE_SPLASH, true, waters)] : []),
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
