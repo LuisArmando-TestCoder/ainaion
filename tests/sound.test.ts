@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
+import { burstFor } from '../src/app/audio/voices.ts';
+import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
+import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
+import { frameOf } from '../src/engine/body/frames.ts';
+import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
+import { footfallsBetween } from '../src/engine/life/footfalls.ts';
+import { dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { nearestWater, noiseAt, underWater, WATER_SEARCH, type Noise, type Waters } from '../src/engine/physics/noises.ts';
+import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
+
+const STEP = 1 / 60;
+const SEA = PLANET.radius + TERRAIN.seaLevel;
+const START: Vec3 = [0, 0, 1];
+const EAST: Vec3 = [1, 0, 0];
+const DRY_LAND: Waters = { ground: { under: () => ({ radius: SEA + 2 }) }, waterRadius: SEA };
+const POND_EAST: Waters = { ground: { under: (direction) => ({ radius: SEA + (direction[0] * SEA > 10 ? -1 : 2) }) }, waterRadius: SEA };
+
+function settled(exertion: number): BreathState {
+  let breath = CALM;
+  for (let t = 0; t < 30; t += STEP) breath = stepBreath(breath, exertion, 0, STEP);
+  return breath;
+}
+
+test('breath strokes last as long as measured ones: about 1.9 s in at rest and 0.6 s flat out', () => {
+  const rest = settled(0);
+  const hard = settled(1);
+  const strokes = (breath: BreathState): { inhale: number; exhale: number; pause: number } => {
+    const cycle = 60 / breath.breathsPerMinute;
+    return { inhale: cycle * breath.inhaleShare, exhale: cycle * (1 - breath.inhaleShare - breath.pauseShare), pause: cycle * breath.pauseShare };
+  };
+  assert.ok(Math.abs(strokes(rest).inhale - 1.9) < 0.25, `resting inhale ${strokes(rest).inhale.toFixed(2)} s`);
+  assert.ok(strokes(rest).exhale + strokes(rest).pause > strokes(rest).inhale);
+  assert.ok(strokes(rest).pause > 0.4);
+  assert.ok(Math.abs(strokes(hard).inhale - 0.63) < 0.08, `hardest inhale ${strokes(hard).inhale.toFixed(2)} s`);
+  assert.ok(strokes(hard).pause < 0.02);
+  assert.equal(BREATH.restingRate, 14);
+  assert.equal(BREATH.hardestRate, 47);
+});
+
+test('at rest there is a silent pause after breathing out, with the lungs staying empty', () => {
+  const rest = settled(0);
+  const pausing: BreathState = { ...rest, phase: 1 - rest.pauseShare / 2 };
+  assert.ok(Math.abs(airflow(pausing)) < 1e-9);
+  assert.ok(lungFill(pausing) < 1e-9);
+});
+
+test('breaths deepen before they quicken as effort rises', () => {
+  const light = settled(0.3);
+  const rest = settled(0);
+  const hard = settled(1);
+  const deepened = (light.depth - rest.depth) / (hard.depth - rest.depth);
+  const quickened = (light.breathsPerMinute - rest.breathsPerMinute) / (hard.breathsPerMinute - rest.breathsPerMinute);
+  assert.ok(deepened > quickened * 2, `depth rose ${(deepened * 100).toFixed(0)}%, rate ${(quickened * 100).toFixed(0)}%`);
+});
+
+test('the chest swells a few millimetres with each breath, in step with the lungs, whatever the sound is doing', () => {
+  const simulation = createSimulation(DRY_LAND.ground, START, EAST);
+  const sternum: Vec3 = [0, 1.25, 0.09];
+  const influence = { bones: [FIGURE_BONES.indexOf('chest')], weights: [1] };
+  let widest = 0;
+  for (let t = 0; t < 12; t += STEP) {
+    simulation.step({ forward: 1, turn: 0 }, STEP);
+    const body = simulation.body();
+    const still = skinVertex(boneDualQuaternions(body, 0, 0), influence, sternum);
+    const breathing = skinVertex(boneDualQuaternions(body, 0, simulation.chestSwell()), influence, sternum);
+    const pushed = dot(sub(breathing, still), frameOf(body, 'chest').forward);
+    assert.ok(Math.abs(pushed - simulation.chestSwell()) < 1e-4);
+    assert.ok(simulation.chestSwell() >= 0 && simulation.chestSwell() <= 0.02 * lungFill(simulation.breath()) + 1e-9);
+    widest = Math.max(widest, pushed);
+  }
+  assert.ok(widest > 0.004 && widest < 0.02, `the chest swelled ${(widest * 1000).toFixed(1)} mm at most`);
+});
+
+test('a sound fades with distance, never grows, and is dropped once too faint to hear', () => {
+  const metres = Array.from({ length: 80 }, (_, index) => index);
+  metres.slice(1).forEach((distance, index) => assert.ok(loudnessAt(distance) <= loudnessAt(metres[index]!)));
+  assert.equal(loudnessAt(0), 1);
+  assert.equal(loudnessAt(SPATIAL.farthestMetres), 0);
+  assert.ok(audible([3, 0, 0], [0, 0, 0], 0.5));
+  assert.ok(!audible([60, 0, 0], [0, 0, 0], 0.2));
+});
+
+const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6): Noise => ({ kind, position: [0, 0, SEA], strength, wet, own: true });
+
+test('steps and knocks in water sound brighter and ring longer than on sand', () => {
+  (['footstep', 'knock', 'patter'] as const).forEach((kind) => {
+    assert.ok(burstFor(noise(kind, true)).hertz > burstFor(noise(kind, false)).hertz * 2);
+    assert.ok(burstFor(noise(kind, true)).seconds > burstFor(noise(kind, false)).seconds * 2);
+  });
+  assert.ok(burstFor(noise('footstep', false, 1)).level > burstFor(noise('footstep', false, 0.1)).level);
+  assert.ok(burstFor(noise('patter', false)).level < burstFor(noise('footstep', false)).level / 2);
+});
+
+test('a noise knows whether it landed in water', () => {
+  const inPond = scale(normalize([20, 0, SEA]), SEA);
+  const onShore = scale(normalize([0, 0, SEA]), SEA + 2);
+  assert.ok(underWater(inPond, POND_EAST));
+  assert.ok(noiseAt('footstep', inPond, 0.5, true, POND_EAST).wet);
+  assert.ok(!noiseAt('footstep', onShore, 0.5, true, POND_EAST).wet);
+  assert.equal(noiseAt('knock', onShore, 9, true, POND_EAST).strength, 1);
+});
+
+test('the nearest water is found within reach, and nothing is reported on dry land', () => {
+  const standing: Vec3 = [0, 0, SEA + 2];
+  const found = nearestWater(standing, EAST, POND_EAST);
+  assert.ok(found !== null && found[0] > 10 && found[0] < WATER_SEARCH.rings.at(-1)!);
+  assert.equal(nearestWater(standing, EAST, DRY_LAND), null);
+});
+
+test('skinks make a footfall each time a leg lands, and only then', () => {
+  const simulation = createSimulation(DRY_LAND.ground, START, EAST);
+  let patters = 0;
+  let landings = 0;
+  let before = simulation.creatures();
+  for (let t = 0; t < 20; t += STEP) {
+    simulation.step({ forward: 1, turn: 0 }, STEP);
+    const after = simulation.creatures();
+    landings += footfallsBetween(before, after).length;
+    patters += simulation.noises().filter((heard) => heard.kind === 'patter').length;
+    assert.equal(footfallsBetween(after, after).length, 0);
+    before = after;
+  }
+  assert.ok(patters > 10, `only ${patters} footfalls in 20 s`);
+  assert.equal(patters, landings);
+  assert.ok(simulation.noises().every((heard) => heard.kind !== 'patter' || !heard.own));
+});

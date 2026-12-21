@@ -10,6 +10,8 @@ import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, plantOf, type FootprintField } from './footprints.ts';
+import { footfallsBetween } from '../life/footfalls.ts';
+import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
@@ -25,9 +27,11 @@ export interface Simulation {
   readonly headTurn: () => number;
   readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
-  readonly landings: () => number;
+  readonly noises: () => readonly Noise[];
+  readonly nearestWater: () => Vec3 | null;
   readonly effort: () => EffortState;
   readonly breath: () => BreathState;
+  readonly chestSwell: () => number;
   readonly seconds: () => number;
   readonly sun: () => Vec3;
   readonly creatures: () => readonly Creature[];
@@ -40,7 +44,7 @@ function footstepSound(position: Vec3, speed: number): Sound {
   return { position, loudness: QUIETEST_STEP + (1 - QUIETEST_STEP) * Math.min(1, Math.abs(speed) / WALK_SPEED) };
 }
 
-const CHEST_RISE = { resting: 0.007, labouring: 0.016 } as const;
+const CHEST_SWELL = { resting: 0.006, labouring: 0.014 } as const;
 const EXERTION = { paceCurve: 1.3, climbing: 3, joltSpeed: 4, gentlestJolt: 1.2 } as const;
 
 export function movementDemands(walker: WalkerState): readonly Demand[] {
@@ -57,6 +61,8 @@ function joltOf(impacts: readonly Impact[]): number {
   return hardest < EXERTION.gentlestJolt ? 0 : Math.min(1, hardest / EXERTION.joltSpeed);
 }
 
+const PATTER_STRENGTH = 0.35;
+const WATER_SEARCH_SECONDS = 0.5;
 const START_SUN_ANGLE = 1.25;
 
 export function startDirection(sun: Vec3): Vec3 {
@@ -76,11 +82,14 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
   let impacts: readonly Impact[] = [];
-  let landings = 0;
+  let noises: readonly Noise[] = [];
+  let water: Vec3 | null = null;
+  let sinceWaterSearch = Infinity;
   let effort = RESTED;
   let breath = CALM;
   const lean = createLeanFilter();
   const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
+  const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let elapsed = 0;
   return {
@@ -88,7 +97,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     footprints,
     step: (intent, seconds, demands = []) => {
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground);
-      const leaning = { ...lean.step(desiredLean(walker, result.state, seconds), seconds), chestRise: lungFill(breath) * (CHEST_RISE.resting + CHEST_RISE.labouring * breath.depth) };
+      const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
       const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
       const nextTarget = turned.pose;
@@ -99,21 +108,34 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
-      landings = turned.landed.length;
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));
       plants.forEach((plant) => footprints.add(plant, elapsed));
-      herd.step({ seconds: elapsed, stranger: walker, sounds: plants.map((plant) => footstepSound(plant.position, walker.speed)) }, seconds, terrain);
+      const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
+      const herdBefore = herd.creatures();
+      herd.step({ seconds: elapsed, stranger: walker, sounds: steps }, seconds, terrain);
+      noises = [
+        ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
+        ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
+        ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
+      ];
+      sinceWaterSearch += seconds;
+      if (sinceWaterSearch >= WATER_SEARCH_SECONDS) {
+        water = nearestWater(walker.position, walker.forward, waters);
+        sinceWaterSearch = 0;
+      }
     },
     walker: () => walker,
     body: () => ragdoll.pose,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
-    landings: () => landings,
+    noises: () => noises,
+    nearestWater: () => water,
     effort: () => effort,
     breath: () => breath,
+    chestSwell: () => lungFill(breath) * (CHEST_SWELL.resting + CHEST_SWELL.labouring * breath.depth),
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),
     creatures: herd.creatures,

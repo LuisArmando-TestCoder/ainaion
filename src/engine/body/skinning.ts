@@ -1,5 +1,5 @@
 import { blendDualQuaternions, DUAL_QUATERNION_FLOATS, dualQuaternionFromRigid, rotateByQuaternion, transformByDualQuaternion, type DualQuaternion } from '../math/dual-quaternion.ts';
-import { cross, dot, mix, normalize, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PARENT, type BodyPose, type Joint } from './anatomy.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
@@ -30,6 +30,8 @@ const USES_UP: ReadonlyMap<Joint, boolean> = new Map(
 );
 
 export const HEAD_TURN_SHARE: Readonly<Partial<Record<Joint, number>>> = { neck: 0.4, head: 1 };
+export const CHEST_SWELL_SHARE: Readonly<Partial<Record<Joint, number>>> = { chest: 1, neck: 0.7 };
+const SWELL_LIFT = 0.3;
 
 function boneBasis(pose: BodyPose, child: Joint, headTurn = 0): Basis {
   const along = normalize(sub(pose[child], pose[parentOf(child)]));
@@ -63,16 +65,18 @@ export interface BoneTransform {
   readonly translation: Vec3;
 }
 
-export function boneTransforms(pose: BodyPose, headTurn = 0): BoneTransform[] {
+export function boneTransforms(pose: BodyPose, headTurn = 0, chestSwell = 0): BoneTransform[] {
+  const chest = frameOf(pose, 'chest');
+  const swelling = add(scale(chest.forward, chestSwell), scale(chest.up, chestSwell * SWELL_LIFT));
   return FIGURE_BONES.map((child) => {
     const rotation = rotationBetween(REST_BASES.get(child)!, boneBasis(pose, child, headTurn));
-    const translation = sub(pose[parentOf(child)], apply(rotation, FIGURE_REST[parentOf(child)]));
-    return { rotation, translation };
+    const placed = sub(pose[parentOf(child)], apply(rotation, FIGURE_REST[parentOf(child)]));
+    return { rotation, translation: add(placed, scale(swelling, CHEST_SWELL_SHARE[child] ?? 0)) };
   });
 }
 
-export function boneDualQuaternions(pose: BodyPose, headTurn = 0, target: Float32Array = new Float32Array(FIGURE_BONES.length * DUAL_QUATERNION_FLOATS)): Float32Array {
-  boneTransforms(pose, headTurn).forEach(({ rotation, translation }, index) => {
+export function boneDualQuaternions(pose: BodyPose, headTurn = 0, chestSwell = 0, target: Float32Array = new Float32Array(FIGURE_BONES.length * DUAL_QUATERNION_FLOATS)): Float32Array {
+  boneTransforms(pose, headTurn, chestSwell).forEach(({ rotation, translation }, index) => {
     const { real, dual } = dualQuaternionFromRigid(rotation, translation);
     target.set([...real, ...dual], index * DUAL_QUATERNION_FLOATS);
   });

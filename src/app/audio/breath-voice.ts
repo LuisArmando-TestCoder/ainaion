@@ -9,11 +9,15 @@ export interface Voice {
 export const BREATH_VOICE = {
   quietest: 0.05,
   loudest: 0.5,
-  inhaleHertz: 1900,
-  exhaleHertz: 950,
-  effortHertz: 700,
-  softSharpness: 0.7,
-  hardSharpness: 1.6,
+  inhaleHertz: 1500,
+  exhaleHertz: 1050,
+  effortHertz: 900,
+  rumbleHertz: 160,
+  mouthHertz: 1900,
+  mouthDecibels: 5,
+  softSharpness: 0.5,
+  hardSharpness: 0.9,
+  closeMetres: 6,
 } as const;
 
 export function breathVoice(breath: BreathState): Voice {
