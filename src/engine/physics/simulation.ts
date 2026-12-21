@@ -15,7 +15,6 @@ import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
-import { createSlideTrail } from './slide-trail.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
 import { createWalker, PACES, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
@@ -80,7 +79,6 @@ export function planetGround(planet: Planet): Ground {
 export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {
   const footprints = createFootprintField();
   const ripples = createRippleField();
-  const slideTrail = createSlideTrail();
   let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
@@ -116,7 +114,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       elapsed += seconds;
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
-      const plants = [...turned.landed, ...slideTrail.step(walker, seconds)].map((side) => plantOf(ragdoll.pose, side, ground));
+      const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();

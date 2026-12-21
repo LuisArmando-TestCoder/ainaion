@@ -93,14 +93,50 @@ fn sandHeight(cell: vec2f) -> f32 {
   return textureSampleLevel(sandBed, sandSampler, cell / f32(SAND_SIZE), 0.0).r;
 }
 
-fn sandField(p: vec3f) -> PrintField {
-  let cell = sandCell(normalize(p));
+const SAND_RELIEF_REACH = 30.0;
+const SAND_SHADE_TAPS = 5;
+const SAND_SHADE_REACH = 0.22;
+
+fn sandWindowFade(cell: vec3f) -> f32 {
   let edge = max(abs(cell.x - frame.sand.x), abs(cell.y - frame.sand.y));
   let reach = f32(SAND_HALF) - 2.0;
   if (cell.z != frame.sand.z || edge > reach) {
+    return 0.0;
+  }
+  return 1.0 - smoothstep(reach * 0.75, reach, edge);
+}
+
+fn sandDepthAt(p: vec3f) -> f32 {
+  let cell = sandCell(normalize(p));
+  return sandHeight(cell.xy) * sandWindowFade(cell);
+}
+
+fn sunkenPoint(p: vec3f, up: vec3f, ray: vec3f) -> vec3f {
+  let steepness = max(-dot(ray, up), 0.3);
+  let along = (ray - up * dot(ray, up)) / steepness;
+  let first = p - along * sandDepthAt(p);
+  return p - along * sandDepthAt(first);
+}
+
+fn sandSelfShadow(p: vec3f, up: vec3f, sun: vec3f) -> f32 {
+  let climb = max(dot(sun, up), 0.02);
+  let toward = (sun - up * dot(sun, up)) / max(length(sun - up * dot(sun, up)), 1e-4);
+  let here = sandDepthAt(p);
+  var lit = 1.0;
+  for (var tap = 1; tap <= SAND_SHADE_TAPS; tap++) {
+    let reach = SAND_SHADE_REACH * f32(tap) / f32(SAND_SHADE_TAPS);
+    let ray = here + reach * climb / sqrt(max(1.0 - climb * climb, 1e-4));
+    lit = min(lit, 1.0 - smoothstep(0.0, 0.012, sandDepthAt(p + toward * reach) - ray));
+  }
+  return lit;
+}
+
+fn sandField(p: vec3f) -> PrintField {
+  let cell = sandCell(normalize(p));
+  let fade = sandWindowFade(cell);
+  if (fade <= 0.0) {
     return PrintField(0.0, vec3f(0.0));
   }
-  let fade = 1.0 - smoothstep(reach * 0.75, reach, edge);
   let face = i32(cell.z);
   let here = sandDirection(face, cell.xy);
   let east = (sandDirection(face, cell.xy + vec2f(1.0, 0.0)) - here) * length(p);
@@ -153,9 +189,15 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
-  let prints = sandField(p);
+  var prints = PrintField(0.0, vec3f(0.0));
+  var sandLit = 1.0;
+  if (sand > 0.01 && viewDistance < SAND_RELIEF_REACH) {
+    let sunken = sunkenPoint(p, up, -toCamera / viewDistance);
+    prints = sandField(sunken);
+    sandLit = mix(1.0, sandSelfShadow(sunken, up, sun), sand);
+  }
   n = normalize(n - prints.slope * sand);
-  let hollow = clamp(1.0 + prints.depth * 8.0 * sand, 0.6, 1.0);
+  let hollow = clamp(1.0 + prints.depth * 9.0 * sand, 0.55, 1.12);
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -171,7 +213,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   } else {
     shadow = facing;
   }
-  shadow = mix(shadow, facing, smoothstep(80.0, SHADOW_REACH, viewDistance));
+  shadow = mix(shadow, facing, smoothstep(80.0, SHADOW_REACH, viewDistance)) * sandLit;
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = n - up * dot(n, up) * 0.4 * sand;
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6 + snow * 0.4);

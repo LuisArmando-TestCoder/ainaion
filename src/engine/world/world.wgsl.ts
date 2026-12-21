@@ -1,4 +1,4 @@
-import { FOOTPRINT, PLANET, TERRAIN, TRAIL } from './terrain-params.ts';
+import { FOOTPRINT, PLANET, TERRAIN } from './terrain-params.ts';
 
 function f32(value: number): string {
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
@@ -226,10 +226,8 @@ fn footprintDeformation(along: f32, across: f32, strength: f32) -> Deformation {
   return Deformation(-amount * (1.0 - r2) * e, vec2f(dr2 * 2.0 * a / ${f32(FOOTPRINT.length)}, dr2 * 2.0 * b / ${f32(FOOTPRINT.width)}));
 }
 
-fn trailDeformation(across: f32, strength: f32) -> vec2f {
-  let x = across / ${f32(TRAIL.width)};
-  let e = exp(-x * x);
-  let amount = ${f32(TRAIL.depth)} * strength;
-  return vec2f(-amount * (1.0 - 2.0 * x * x) * e, amount * e * x * (6.0 - 4.0 * x * x) / ${f32(TRAIL.width)});
+fn trailOffset(across: f32, width: f32, depth: f32) -> f32 {
+  let x = across / width;
+  return -depth * (1.0 - 2.0 * x * x) * exp(-x * x);
 }
 `;

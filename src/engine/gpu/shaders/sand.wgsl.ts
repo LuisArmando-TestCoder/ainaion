@@ -85,7 +85,7 @@ fn pressed(stamp: Stamp, here: vec3f, up: vec3f) -> f32 {
     let along = dot(here - start, span) / max(dot(span, span), 1e-6);
     if (along >= 0.0 && along < 1.0) {
       let off = here - (start + span * along);
-      change += trailDeformation(length(off - up * dot(off, up)), stamp.place.w).x;
+      change += trailOffset(length(off - up * dot(off, up)), stamp.furrowStart.w, stamp.furrowEnd.w);
     }
   }
   return change;

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { footprintStrength, type Footprint } from '../src/engine/physics/footprints.ts';
-import { createSandFeed, furrowInto } from '../src/engine/physics/sand-feed.ts';
-import { footprintOffset, trailOffset } from '../src/engine/world/footprint.ts';
+import { createSandFeed, packSand, type Wader } from '../src/engine/physics/sand-feed.ts';
+import { footprintOffset, ploughFor, trailOffset } from '../src/engine/world/footprint.ts';
 import { sandCellOf, sandDirection, slump } from '../src/engine/world/sand-bed.ts';
-import { SAND } from '../src/engine/world/sand-params.ts';
+import { SAND, SAND_FLOATS } from '../src/engine/world/sand-params.ts';
 import { PLANET, TRAIL } from '../src/engine/world/terrain-params.ts';
 
 test('a footprint stamp conserves sand: the rim holds what the print removes', () => {
@@ -26,22 +26,24 @@ test('a footprint stamp conserves sand: the rim holds what the print removes', (
 test('wind fills footprints back in over time', () => {
   assert.equal(footprintStrength(0), 1);
   assert.ok(footprintStrength(60) < 1 && footprintStrength(60) > footprintStrength(600));
-  assert.ok(footprintStrength(1200) < 0.001);
+  assert.ok(footprintStrength(3600) < 0.001);
 });
 
-test('the trail furrow conserves sand and fades with the prints it joins', () => {
+test('the ploughed trail conserves sand, and a slide ploughs wider and deeper than a walk', () => {
   const step = 0.0005;
+  const walked = ploughFor(0);
   let net = 0;
   let dug = 0;
-  for (let across = -0.8; across <= 0.8; across += step) {
-    const offset = trailOffset(across, 1) * step;
+  for (let across = -1.2; across <= 1.2; across += step) {
+    const offset = trailOffset(across, walked) * step;
     net += offset;
     dug += Math.min(offset, 0);
   }
   assert.ok(dug < 0);
   assert.ok(Math.abs(net) < Math.abs(dug) * 0.01, `net ${net} vs dug ${dug}`);
-  assert.equal(trailOffset(0, 1), -TRAIL.depth);
-  assert.ok(Math.abs(trailOffset(0, footprintStrength(300))) < Math.abs(trailOffset(0, 1)) * 0.1);
+  assert.equal(trailOffset(0, walked), -TRAIL.depth);
+  assert.ok(trailOffset(walked.width * 1.3, walked) > 0, 'no berm beside the trench');
+  assert.ok(ploughFor(1).width > walked.width && ploughFor(1).depth > walked.depth);
 });
 
 const BED = 32;
@@ -91,18 +93,24 @@ test('every spot on the planet has one sand cell, and the cell leads back to the
   assert.ok(Math.abs(distanceBetween(step, [0, 0, 1]) * PLANET.radius - SAND.cellMetres) < 1e-6);
 });
 
-test('the sand feed presses each print once, joins it to the path, and starts over on a new face', () => {
+test('the sand feed presses each print once, ploughs along the path walked, and starts over on a new face', () => {
   const print = (x: number): Footprint => ({ position: scale(normalize([x, 0, 420]), 420), forward: [1, 0, 0], side: 1, strength: 1 });
+  const at = (x: number): Wader => ({ position: scale(normalize([x, 0, 420]), 420), slide: 0 });
   const prints = [print(0), print(0.7), print(1.4)];
   const feed = createSandFeed();
-  const first = feed.next([0, 0, 420], prints, 3, 0);
-  assert.equal(first.stamps.length, 3);
-  assert.equal(first.stamps[0]!.furrow, null);
-  assert.ok(first.stamps[2]!.furrow);
-  assert.equal(feed.next([0, 0, 420], prints, 3, 1).stamps.length, 0);
-  assert.equal(feed.next([0, 0, 420], [...prints, print(2.1)], 4, 2).stamps.length, 1);
-  const moved = feed.next([420, 0, 0], [...prints, print(2.1)], 4, 3);
-  assert.equal(moved.stamps.length, 4);
+  const first = feed.next(at(0), prints, 3, 0);
+  assert.equal(first.prints.length, 3);
+  assert.equal(first.furrow, null);
+  const still = feed.next(at(0), prints, 3, 1);
+  assert.equal(still.prints.length, 0);
+  assert.equal(still.furrow, null);
+  const walked = feed.next(at(0.05), [...prints, print(2.1)], 4, 2);
+  assert.equal(walked.prints.length, 1);
+  assert.ok(walked.furrow && distanceBetween(walked.furrow.start, at(0).position) < 1e-9 && distanceBetween(walked.furrow.end, at(0.05).position) < 1e-9);
+  assert.equal(feed.next(at(40), prints, 4, 3).furrow, null);
+  assert.ok(feed.next(at(40.05), prints, 4, 3).furrow, 'ploughing did not resume after a jump');
+  const moved = feed.next({ position: [420, 0, 0], slide: 0 }, [...prints, print(2.1)], 4, 4);
+  assert.equal(moved.prints.length, 4);
   assert.notEqual(moved.face, first.face);
-  assert.equal(furrowInto([print(0), print(0.7), print(30)], 2), null);
+  assert.equal(packSand(walked, new Float32Array(SAND_FLOATS))[5], 2);
 });

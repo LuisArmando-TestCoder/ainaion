@@ -25,7 +25,17 @@ await page.evaluate((seconds) => window.ainaion.advance(seconds), Number(seconds
 const steering = new URLSearchParams(query);
 const heldKeys = steering.get('keys')?.split(',') ?? [];
 for (const key of heldKeys) await page.keyboard.down(key);
-await page.evaluate((seconds) => window.ainaion.advance(seconds), Number(steering.get('hold') ?? 0));
+const held = Number(steering.get('hold') ?? 0);
+if (steering.has('film')) {
+  await page.evaluate(async (seconds) => {
+    for (let filmed = 0; filmed < seconds; filmed += 1 / 30) {
+      window.ainaion.advance(1 / 30);
+      await window.ainaion.capture(64, 36);
+    }
+  }, held);
+} else {
+  await page.evaluate((seconds) => window.ainaion.advance(seconds), held);
+}
 const state = await page.evaluate(async (zoom, orbit) => {
   document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
   window.ainaion.setView(zoom, orbit);

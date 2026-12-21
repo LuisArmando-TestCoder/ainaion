@@ -208,9 +208,8 @@ test('sliding down a dune keeps its speed and gathers more, up to a cap', () => 
   assert.ok(downhill.speed <= SLIDE.fastest);
 });
 
-test('a slide crouches low over gliding feet, leaves a trail, and keeps joints in range', () => {
+test('a slide crouches low over gliding feet and keeps joints in range', () => {
   const simulation = slideOn(0.25, 0.2);
-  const printsBefore = simulation.footprints.count();
   let worst = 0;
   let lowest = Infinity;
   const standing = Math.hypot(...fresh().body().pelvis) - Math.hypot(...fresh().walker().position);
@@ -220,7 +219,6 @@ test('a slide crouches low over gliding feet, leaves a trail, and keeps joints i
     lowest = Math.min(lowest, Math.hypot(...simulation.body().pelvis) - Math.hypot(...simulation.walker().position));
   }
   assert.ok(lowest < standing - 0.2, `the hips only dropped ${(standing - lowest).toFixed(2)} m`);
-  assert.ok(simulation.footprints.count() - printsBefore >= 8, 'the slide left no marks');
   assert.ok(worst < 6, `a joint went ${worst.toFixed(1)} degrees past its range`);
 });
 
