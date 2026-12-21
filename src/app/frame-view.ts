@@ -15,12 +15,10 @@ const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 
-export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, footprints: Float32Array, ripples: Float32Array): FrameView {
+export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array): FrameView {
   const seconds = simulation.seconds();
   const view = lookAt(camera.eye, camera.target, camera.up);
   const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), view);
-  footprints.fill(0);
-  const footprintCount = simulation.footprints.pack(seconds, footprints);
   const creatureCapsuleCount = packCapsules(simulation.creatures().flatMap(creatureCapsules), capsules);
   return {
     viewProjection,
@@ -35,10 +33,9 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
     cloudDrift: [TERRAIN.windX * seconds * CLOUD_DRIFT, TERRAIN.windY * seconds * CLOUD_DRIFT, TERRAIN.windZ * seconds * CLOUD_DRIFT],
     cloudCoverage: CLOUD_COVERAGE,
     figureBones: boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell()),
-    footprints,
+    sand,
     ripples,
     rippleCount: simulation.ripples.pack(seconds, ripples),
-    footprintCount,
     creatureCapsules: capsules,
     creatureCapsuleCount,
   };

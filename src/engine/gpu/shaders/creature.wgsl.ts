@@ -1,13 +1,12 @@
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
-import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
 
 export const CREATURE_GROUND_SHADE = { depth: 0.12, darkest: 0.45 };
 
 export function creatureWgsl(seed: number): string {
   return `
-${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

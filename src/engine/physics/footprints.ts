@@ -1,5 +1,5 @@
 import { sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
-import { add, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
 import type { Ground } from './walker.ts';
 
@@ -32,7 +32,7 @@ export interface Footprint {
 export interface FootprintField {
   readonly add: (plant: FootPlant, seconds: number) => void;
   readonly at: (seconds: number) => readonly Footprint[];
-  readonly pack: (seconds: number, target: Float32Array) => number;
+  readonly count: () => number;
 }
 
 interface Stamp extends FootPlant {
@@ -45,30 +45,16 @@ export function footprintStrength(age: number): number {
 
 export function createFootprintField(): FootprintField {
   const stamps: Stamp[] = [];
+  let added = 0;
   const at = (seconds: number): Footprint[] =>
     stamps.map((stamp) => ({ position: stamp.position, forward: stamp.forward, side: stamp.side, strength: footprintStrength(seconds - stamp.born) }));
   return {
     add: (plant, seconds) => {
       stamps.push({ ...plant, born: seconds });
+      added += 1;
       if (stamps.length > FOOTPRINT.capacity) stamps.shift();
     },
     at,
-    pack: (seconds, target) => {
-      const prints = at(seconds);
-      prints.forEach((print, index) => target.set([...print.position, print.strength, ...print.forward, 0], index * 8));
-      groupBounds(prints.map((print) => print.position)).forEach((bound, group) => target.set(bound, FOOTPRINT.capacity * 8 + group * 4));
-      return prints.length;
-    },
+    count: () => added,
   };
-}
-
-export const FOOTPRINT_FLOATS = FOOTPRINT.capacity * 8 + (FOOTPRINT.capacity / FOOTPRINT.groupSize) * 4;
-
-export function groupBounds(positions: readonly Vec3[]): number[][] {
-  const groups = Math.ceil(positions.length / FOOTPRINT.groupSize);
-  return Array.from({ length: groups }, (_, group) => {
-    const members = positions.slice(group * FOOTPRINT.groupSize, (group + 1) * FOOTPRINT.groupSize);
-    const centre = scale(members.reduce((sum, position) => add(sum, position), [0, 0, 0] as Vec3), 1 / members.length);
-    return [...centre, Math.max(...members.map((position) => length(sub(position, centre)))) + FOOTPRINT.reach];
-  });
 }

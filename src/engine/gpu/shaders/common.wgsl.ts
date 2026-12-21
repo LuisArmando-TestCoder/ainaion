@@ -44,18 +44,18 @@ export const WORLD_BINDINGS_WGSL = `
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 @group(0) @binding(2) var<storage, read> surface: array<u32>;
-@group(0) @binding(3) var<uniform> footprints: array<vec4f, FOOTPRINT_SLOTS>;
+@group(0) @binding(3) var sandBed: texture_2d<f32>;
 @group(0) @binding(4) var transmittanceLut: texture_2d<f32>;
 @group(0) @binding(5) var multiScatteringLut: texture_2d<f32>;
 @group(0) @binding(6) var lutSampler: sampler;
+@group(0) @binding(7) var sandSampler: sampler;
 `;
 
-export function commonWgsl(seed: number, footprintSlots: number): string {
+export function commonWgsl(seed: number): string {
   return `
 ${FRAME.wgsl}
 ${WORLD_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
-const FOOTPRINT_SLOTS: u32 = ${footprintSlots}u;
 ${SKY_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}

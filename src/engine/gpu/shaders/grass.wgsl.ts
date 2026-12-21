@@ -2,7 +2,6 @@ import { CELL_UV, GRASS, PATCH_SIDE, REACH_METRES } from '../../world/grass-fiel
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
-import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
 export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
@@ -24,7 +23,7 @@ struct GrassParams {
 
 export function grassScatterWgsl(seed: number): string {
   return `
-${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${BIOME_WGSL}
@@ -114,7 +113,7 @@ fn tangentBasis(up: vec3f) -> mat2x3f {
 
 export function grassDrawWgsl(seed: number): string {
   return `
-${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${BLADE_STRUCT}
 @group(1) @binding(0) var<storage, read> blades: array<Blade, ${MAX_BLADES}>;

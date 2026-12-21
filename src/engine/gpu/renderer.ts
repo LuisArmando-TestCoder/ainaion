@@ -8,9 +8,13 @@ import { createCreaturePass } from './creature-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGrassPass } from './grass-pass.ts';
+import { createSandPass } from './sand-pass.ts';
 import { createSceneTargetCache } from './scene-targets.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
+
+const SAND_CENTRE = 0;
+const SAND_FACE = 4;
 
 export interface FrameView {
   readonly viewProjection: Mat4;
@@ -25,10 +29,9 @@ export interface FrameView {
   readonly cloudDrift: Vec3;
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
-  readonly footprints: Float32Array;
+  readonly sand: Float32Array;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
-  readonly footprintCount: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
 }
@@ -38,7 +41,7 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'composite'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'composite'] as const;
 export type PassName = (typeof PASSES)[number];
 
 export interface Renderer {
@@ -48,7 +51,8 @@ export interface Renderer {
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
-  const world = createWorldResources(device, planet, frameData.byteLength, luts);
+  const sand = createSandPass(device);
+  const world = createWorldResources(device, planet, frameData.byteLength, luts, sand);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = createGrassPass(device, world, planet.seed);
@@ -68,18 +72,19 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('inverseViewProjection', view.inverseViewProjection);
       put('camera', [...view.camera, view.seconds]);
       put('sun', [...view.sun, view.sunIntensity]);
-      put('walker', [...view.walker, view.footprintCount]);
+      put('walker', [...view.walker, 0]);
+      put('sand', [view.sand[SAND_CENTRE]!, view.sand[SAND_CENTRE + 1]!, view.sand[SAND_FACE]!, 0]);
       put('screen', [output.width, output.height, frameIndex++, view.rippleCount]);
       put('clouds', [...view.cloudDrift, view.cloudCoverage]);
       put('moon', [...view.moon, view.moonRadius]);
       device.queue.writeBuffer(world.frame, 0, frameData);
-      device.queue.writeBuffer(world.footprints, 0, view.footprints);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
       creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();
+      if (runs('sand')) sand.step(encoder, view.sand);
       if (runs('grass scatter')) grass.scatter(encoder, view.walker, view.seconds);
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],

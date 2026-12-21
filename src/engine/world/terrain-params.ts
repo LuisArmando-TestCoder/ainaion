@@ -67,14 +67,12 @@ export const FOOTPRINT = {
   width: 0.065,
   depth: 0.05,
   capacity: 128,
-  groupSize: 16,
-  reach: 0.6,
   fillSeconds: 120,
 } as const;
 
 export const TRAIL = {
-  width: 0.1,
-  depth: 0.015,
+  width: 0.13,
+  depth: 0.014,
   longestGap: 2.6,
 } as const;
 

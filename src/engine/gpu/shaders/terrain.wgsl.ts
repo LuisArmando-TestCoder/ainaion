@@ -1,14 +1,14 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
-import { FOOTPRINT, PLANET, TRAIL } from '../../world/terrain-params.ts';
+import { SAND_WGSL } from '../../world/sand.wgsl.ts';
+import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
-export const FOOTPRINT_SLOTS = FOOTPRINT.capacity * 2 + FOOTPRINT.capacity / FOOTPRINT.groupSize;
-
 export function terrainWgsl(seed: number): string {
   return `
-${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${commonWgsl(seed)}
+${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${BIOME_WGSL}
@@ -33,10 +33,6 @@ struct VertexOut {
   @location(3) climate: vec4f,
 }
 
-const FOOTPRINT_CAPACITY: u32 = ${FOOTPRINT.capacity}u;
-const FOOTPRINT_GROUP: u32 = ${FOOTPRINT.groupSize}u;
-const TRAIL_LONGEST_GAP = ${TRAIL.longestGap.toFixed(2)};
-const FOOTPRINT_REACH_SQUARED = ${(FOOTPRINT.reach ** 2).toFixed(4)};
 const DETAIL_REACH = 70.0;
 const SHADOW_REACH = 500.0;
 
@@ -93,50 +89,28 @@ struct PrintField {
   slope: vec3f,
 }
 
-fn trailBetween(p: vec3f, up: vec3f, before: vec3f, print: vec4f, after: vec3f) -> PrintField {
-  if (max(distance(before, print.xyz), distance(print.xyz, after)) > TRAIL_LONGEST_GAP) {
-    return PrintField(0.0, vec3f(0.0));
-  }
-  let start = 0.5 * (before + print.xyz);
-  let span = 0.5 * (print.xyz + after) - start;
-  let along = dot(p - start, span) / max(dot(span, span), 1e-6);
-  if (along < 0.0 || along >= 1.0) {
-    return PrintField(0.0, vec3f(0.0));
-  }
-  let off = p - (start + span * along);
-  let flat = off - up * dot(off, up);
-  let across = length(flat);
-  let furrow = trailDeformation(across, print.w);
-  return PrintField(furrow.x, flat / max(across, 1e-4) * furrow.y);
+fn sandHeight(cell: vec2f) -> f32 {
+  return textureSampleLevel(sandBed, sandSampler, cell / f32(SAND_SIZE), 0.0).r;
 }
 
-fn footprintField(p: vec3f, up: vec3f) -> PrintField {
-  var total = PrintField(0.0, vec3f(0.0));
-  let count = min(u32(frame.walker.w), FOOTPRINT_CAPACITY);
-  for (var first = 0u; first < count; first += FOOTPRINT_GROUP) {
-    let bound = footprints[FOOTPRINT_CAPACITY * 2u + first / FOOTPRINT_GROUP];
-    let away = p - bound.xyz;
-    if (dot(away, away) > bound.w * bound.w) {
-      continue;
-    }
-    for (var i = first; i < min(first + FOOTPRINT_GROUP, count); i++) {
-      let print = footprints[i * 2u];
-      let d = p - print.xyz;
-      if (dot(d, d) < FOOTPRINT_REACH_SQUARED && print.w > 0.01) {
-        let forward = footprints[i * 2u + 1u].xyz;
-        let right = normalize(cross(forward, up));
-        let one = footprintDeformation(dot(d, forward), dot(d, right), print.w);
-        total.depth += one.offset;
-        total.slope += forward * one.slope.x + right * one.slope.y;
-        if (i > 0u && i + 1u < count) {
-          let furrow = trailBetween(p, up, footprints[(i - 1u) * 2u].xyz, print, footprints[(i + 1u) * 2u].xyz);
-          total.depth += furrow.depth;
-          total.slope += furrow.slope;
-        }
-      }
-    }
+fn sandField(p: vec3f) -> PrintField {
+  let cell = sandCell(normalize(p));
+  let edge = max(abs(cell.x - frame.sand.x), abs(cell.y - frame.sand.y));
+  let reach = f32(SAND_HALF) - 2.0;
+  if (cell.z != frame.sand.z || edge > reach) {
+    return PrintField(0.0, vec3f(0.0));
   }
-  return total;
+  let fade = 1.0 - smoothstep(reach * 0.75, reach, edge);
+  let face = i32(cell.z);
+  let here = sandDirection(face, cell.xy);
+  let east = (sandDirection(face, cell.xy + vec2f(1.0, 0.0)) - here) * length(p);
+  let north = (sandDirection(face, cell.xy + vec2f(0.0, 1.0)) - here) * length(p);
+  let rise = vec2f(
+    sandHeight(cell.xy + vec2f(1.0, 0.0)) - sandHeight(cell.xy - vec2f(1.0, 0.0)),
+    sandHeight(cell.xy + vec2f(0.0, 1.0)) - sandHeight(cell.xy - vec2f(0.0, 1.0)),
+  ) * 0.5;
+  let slope = east * rise.x / dot(east, east) + north * rise.y / dot(north, north);
+  return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
 @fragment
@@ -179,7 +153,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
-  let prints = footprintField(p, up);
+  let prints = sandField(p);
   n = normalize(n - prints.slope * sand);
   let hollow = clamp(1.0 + prints.depth * 8.0 * sand, 0.6, 1.0);
   let smoothNormal = n;

@@ -2,11 +2,10 @@ import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
-import { FOOTPRINT_SLOTS } from './terrain.wgsl.ts';
 
 export function figureWgsl(seed: number, boneCount: number): string {
   return `
-${commonWgsl(seed, FOOTPRINT_SLOTS)}
+${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

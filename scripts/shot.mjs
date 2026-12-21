@@ -31,6 +31,7 @@ const state = await page.evaluate(async (zoom, orbit) => {
   window.ainaion.setView(zoom, orbit);
   const watch = new URLSearchParams(location.search).get('watchCreature');
   if (watch !== null) window.ainaion.watchCreature(Number(watch));
+  for (let frame = 0; frame < Number(new URLSearchParams(location.search).get('settle') ?? 0); frame++) await window.ainaion.capture(64, 36);
   const image = await window.ainaion.capture(1280, 720);
   return { ...window.ainaion.state(), image };
 }, Number(zoomArg), Number(orbitArg));

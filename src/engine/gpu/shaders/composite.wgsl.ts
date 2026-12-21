@@ -37,7 +37,7 @@ fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
 
 export function skyWgsl(seed: number): string {
   return `
-${commonWgsl(seed, 1)}
+${commonWgsl(seed)}
 const CLOUD_BOTTOM = PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0;
 const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
 const CLOUD_DENSITY = 1.1;
@@ -188,7 +188,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
 
 export function compositeWgsl(seed: number): string {
   return `
-${commonWgsl(seed, 1)}
+${commonWgsl(seed)}
 const EXPOSURE = 0.42;
 const STAR_GAIN = 1.0;
 ${LUT_BINDINGS_WGSL}

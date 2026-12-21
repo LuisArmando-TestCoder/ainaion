@@ -12,7 +12,8 @@ import { distanceBetween, normalize, sub, type Vec3 } from '../engine/math/vec3.
 import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { WORLD_SEED } from '../engine/world/terrain-params.ts';
-import { FOOTPRINT_FLOATS } from '../engine/physics/footprints.ts';
+import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
+import { SAND_FLOATS } from '../engine/world/sand-params.ts';
 import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
 import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from './render-scale.ts';
@@ -64,7 +65,8 @@ async function start(): Promise<void> {
   });
   let heading = simulation.walker().forward;
   const camera = createFollowCamera(planet, startZoom);
-  const footprints = new Float32Array(FOOTPRINT_FLOATS);
+  const sand = new Float32Array(SAND_FLOATS);
+  const sandFeed = createSandFeed();
   const ripples = new Float32Array(RIPPLE_FLOATS);
   let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
@@ -100,7 +102,9 @@ async function start(): Promise<void> {
 
   const viewFor = (output: GPUTexture): FrameView => {
     const shown = between(previous, snapshot(), blend);
-    return buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, footprints, ripples);
+    const seconds = simulation.seconds();
+    packSand(sandFeed.next(simulation.walker().position, simulation.footprints.at(seconds), simulation.footprints.count(), seconds), sand);
+    return buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples);
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set()): void => {
     stats = renderer.render(viewFor(output), output, skipped);
