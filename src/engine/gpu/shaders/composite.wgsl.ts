@@ -1,5 +1,6 @@
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
+import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
 export const SKY_DOWNSCALE = 2;
@@ -191,6 +192,8 @@ export function compositeWgsl(seed: number): string {
 ${commonWgsl(seed)}
 const EXPOSURE = 0.42;
 const STAR_GAIN = 1.0;
+${VOID_MARK_WGSL}
+${HALO_WGSL}
 ${LUT_BINDINGS_WGSL}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
@@ -468,6 +471,48 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   return mix(straight, water, shore);
 }
 
+fn isVoid(pixel: vec2i) -> bool {
+  let inside = clamp(pixel, vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
+  return textureLoad(sceneColor, inside, 0).a < VOID_MARK_BELOW && textureLoad(sceneDepth, inside, 0) > 0.0;
+}
+
+fn voidAround(pixel: vec2i, pixels: f32) -> f32 {
+  var covered = 0.0;
+  for (var bearing = 0; bearing < HALO_BEARINGS; bearing++) {
+    covered += select(0.0, 1.0, isVoid(pixel + vec2i(round(HALO_OFFSETS[bearing] * pixels))));
+  }
+  return min(1.0, 2.0 * covered / f32(HALO_BEARINGS));
+}
+
+fn pixelOf(clip: vec4f) -> vec2f {
+  return (clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5) * frame.screen.xy;
+}
+
+fn nearFigure(clip: vec2f) -> bool {
+  let middle = frame.walker.xyz + normalize(frame.walker.xyz) * HALO_FIGURE_MIDDLE;
+  let aside = normalize(cross(middle - frame.camera.xyz, frame.walker.xyz)) * HALO_FIGURE_REACH;
+  let centre = frame.viewProjection * vec4f(middle, 1.0);
+  let edge = frame.viewProjection * vec4f(middle + aside, 1.0);
+  if (centre.w <= 0.0 || edge.w <= 0.0) {
+    return false;
+  }
+  let spot = pixelOf(centre);
+  return distance(clip, spot) < distance(pixelOf(edge), spot);
+}
+
+fn lavaHalo(clip: vec2f, behind: vec3f) -> vec3f {
+  let pixel = vec2i(clip);
+  if (!nearFigure(clip) || isVoid(pixel)) {
+    return behind;
+  }
+  let scale = frame.screen.y / HALO_REFERENCE_HEIGHT;
+  let rim = voidAround(pixel, max(1.0, HALO_RIM_PIXELS * scale));
+  let glow = voidAround(pixel, max(1.0, HALO_GLOW_PIXELS * scale));
+  let flow = 0.5 + 0.5 * sin((clip.y + 3.0 * sin(clip.x * HALO_FLOW_PER_PIXEL / scale)) * HALO_FLOW_PER_PIXEL / scale - frame.camera.w * HALO_FLOW_PER_SECOND);
+  let lava = mix(HALO_EMBER, HALO_GOLD, 0.35 + 0.65 * flow);
+  return mix(behind, lava * HALO_RIM_GAIN, rim) + lava * glow * HALO_GLOW_GAIN * (1.0 - rim);
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(clip.xy);
@@ -495,15 +540,20 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     }
   }
   let surface = seaLimit(origin, direction, limit);
-  if (surface < limit) {
+  let submerged = surface < limit;
+  if (submerged) {
     color = shadeWater(pixel, origin + direction * surface, direction, color, limit, surface, sun);
     limit = surface;
+  }
+  if (!submerged && isVoid(pixel)) {
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sky = skyAt(pixel, limit);
   if (depth <= 0.0) {
     color *= 1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722)));
   }
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
+  color = lavaHalo(clip.xy, color);
   return vec4f(tonemap(color * EXPOSURE) + grain(clip.xy, frame.screen.z), 1.0);
 }
 `;

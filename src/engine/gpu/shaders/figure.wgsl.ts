@@ -1,14 +1,12 @@
 import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
-import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
+import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export function figureWgsl(seed: number, boneCount: number): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
-${LIT_SURFACE_WGSL}
+${VOID_MARK_WGSL}
 const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
 @group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
 
@@ -52,9 +50,6 @@ struct VertexIn {
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) albedo: vec3f,
 }
 
 @vertex
@@ -67,15 +62,12 @@ fn vertexMain(in: VertexIn) -> VertexOut {
     collapsing += (rotateBy(bone.real, in.position) + translationOf(bone)) * in.weights[k];
   }
   let world = mix(collapsing, bulging, DUAL_QUATERNION_SHARE);
-  let normal = rotateBy(skin.real, in.normal);
-  let albedo = pow(in.color.rgb, vec3f(2.2));
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, albedo);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0));
 }
 
 @fragment
-fn fragmentMain(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  let n = normalize(select(-in.normal, in.normal, front));
-  return vec4f(litSurface(in.world, n, in.albedo, 1.0), 1.0);
+fn fragmentMain() -> @location(0) vec4f {
+  return vec4f(0.0, 0.0, 0.0, VOID_MARK);
 }
 `;
 }
