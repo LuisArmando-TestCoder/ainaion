@@ -28,7 +28,7 @@ export interface WalkerStep {
 }
 
 export const WALK_SPEED = 1.25;
-export const PACES = { stroll: 0.5, walk: 1, jog: 1.7, sprint: 2.6 } as const;
+export const PACES = { stroll: 0.5, walk: 1, jog: 1.7, sprint: 3.3 } as const;
 export type Pace = keyof typeof PACES;
 export const STEP_UP = 0.55;
 export const GRAVITY = 9.8;
@@ -36,6 +36,9 @@ const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
 const BRAKING = 5;
 const SPRINT_ACCELERATION = 3.2;
+const DASH_ACCELERATION = 14;
+const DASH_PACE = (PACES.jog + PACES.sprint) / 2;
+const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
 const WALL_FEELER = 0.02;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
@@ -83,6 +86,15 @@ function fraction(value: number): number {
   return value - Math.floor(value);
 }
 
+function brakingFrom(speed: number): number {
+  return speed > WALK_SPEED * DASH_PACE ? DASH_BRAKING : BRAKING;
+}
+
+function quickeningToward(targetSpeed: number): number {
+  if (targetSpeed > WALK_SPEED * DASH_PACE) return DASH_ACCELERATION;
+  return targetSpeed > WALK_SPEED ? SPRINT_ACCELERATION : ACCELERATION;
+}
+
 export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, ground: Ground): WalkerStep {
   const up = upOf(state);
   const radius = Math.hypot(...state.position);
@@ -90,8 +102,8 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
   const targetSpeed = WALK_SPEED * intent.forward * pace * (state.blocked ? 0 : 1);
   const slowing = Math.abs(targetSpeed) < Math.abs(state.speed);
-  const quickening = Math.abs(targetSpeed) > WALK_SPEED ? SPRINT_ACCELERATION : ACCELERATION;
-  let speed = approach(state.speed, targetSpeed, (slowing ? BRAKING : quickening) * seconds);
+  const quickening = quickeningToward(Math.abs(targetSpeed));
+  let speed = approach(state.speed, targetSpeed, (slowing ? brakingFrom(Math.abs(state.speed)) : quickening) * seconds);
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);

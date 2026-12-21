@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STILL, steerIntent, type MoveCommand } from '../src/app/steering.ts';
-import { dot, normalize, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
+import { dot, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BANK, bankFor } from '../src/engine/physics/body-lean.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import { upOf, type Ground } from '../src/engine/physics/walker.ts';
@@ -15,14 +15,13 @@ const NORTH: Vec3 = [0, 1, 0];
 const STRAIGHT_SECONDS = 3;
 const TURN_SECONDS = 3;
 const DEEPEST_BANK = 9;
-const QUICKEST_BANK = 120;
+const QUICKEST_BANK = 180;
 
 function bankOf(simulation: Simulation): number {
   const body = simulation.body();
   const up = upOf(simulation.walker());
-  const shoulders = normalize(tangentPart(sub(body.shoulderR, body.shoulderL), up));
-  const trunk = normalize(sub(body.chest, body.pelvis));
-  return Math.atan2(dot(trunk, shoulders), dot(trunk, up)) / DEGREE;
+  const shoulders = sub(body.shoulderR, body.shoulderL);
+  return -Math.atan2(dot(shoulders, up), Math.hypot(...tangentPart(shoulders, up))) / DEGREE;
 }
 
 interface Banking {

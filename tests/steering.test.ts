@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHeadingLatch, STILL, STEERING, paceOf, steerIntent, withoutDeadZone, type MoveCommand } from '../src/app/steering.ts';
 import { createViewHeading, VIEW_FOLLOW } from '../src/app/view-heading.ts';
-import { stanceFractionAt, STANCE_FRACTION } from '../src/engine/anim/gait.ts';
+import { dashEffort, stanceFractionAt, STANCE_FRACTION, targetPose } from '../src/engine/anim/gait.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
-import { distanceBetween, dot, type Vec3 } from '../src/engine/math/vec3.ts';
+import { distanceBetween, dot, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import { PACES, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
 
@@ -157,4 +157,30 @@ test('a new direction, or pressing again after letting go, is read against the c
   latch.reference(STILL, EAST, up);
   latch.reference(AHEAD, EAST, up);
   assert.ok(dot(latch.reference(nudged, NORTH, up), EAST) > 1 - 1e-9, 'a small stick wobble re-aimed the being');
+});
+
+test('a sprint bursts to full speed in well under a second, like a dash', () => {
+  const simulation = fresh();
+  drive(simulation, { ...AHEAD, sprinting: true }, EAST, 0.5);
+  assert.ok(simulation.walker().speed > WALK_SPEED * PACES.sprint * 0.9, `only ${simulation.walker().speed} m/s after half a second`);
+});
+
+test('the sprint is a ninja run: torso thrown forward, head up, both arms trailing behind', () => {
+  const sprint = WALK_SPEED * PACES.sprint;
+  assert.equal(dashEffort(WALK_SPEED * PACES.jog), 0);
+  assert.equal(dashEffort(sprint), 1);
+  for (let phase = 0; phase < 1; phase += 0.05) {
+    const pose = targetPose(phase, sprint);
+    const spine = sub(pose.neck, pose.pelvis);
+    const leanDegrees = (Math.atan2(spine[2], spine[1]) * 180) / Math.PI;
+    assert.ok(leanDegrees > 25 && leanDegrees < 50, `lean ${leanDegrees} at phase ${phase}`);
+    const gaze = sub(pose.head, pose.neck);
+    assert.ok(Math.atan2(gaze[2], gaze[1]) * 180 / Math.PI < leanDegrees * 0.6, 'the head drops with the torso');
+    (['L', 'R'] as const).forEach((side) => {
+      assert.ok(pose[`wrist${side}`][2] < pose[`shoulder${side}`][2] - 0.2, `wrist ${side} is not behind its shoulder at phase ${phase}`);
+      assert.ok(pose[`wrist${side}`][2] < pose.pelvis[2] + 0.05, `wrist ${side} is ahead of the hips at phase ${phase}`);
+    });
+  }
+  const jogging = Array.from({ length: 20 }, (_, index) => targetPose(index / 20, WALK_SPEED * PACES.jog));
+  assert.ok(jogging.some((pose) => pose.wristR[2] > pose.shoulderR[2]), 'a jog still pumps the arms forward');
 });
