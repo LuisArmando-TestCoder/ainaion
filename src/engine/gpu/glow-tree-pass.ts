@@ -1,0 +1,97 @@
+import { GLOW_TREE, glowGain, strandsShown, type TreeSite } from '../world/glow-tree.ts';
+import type { SceneTargets } from './scene-targets.ts';
+import { glowTreeDrawWgsl, glowTreeStepWgsl } from './shaders/glow-tree.wgsl.ts';
+
+export const GLOW_FORMAT: GPUTextureFormat = 'rgba16float';
+
+export interface GlowTreePass {
+  readonly grow: (encoder: GPUCommandEncoder, seconds: number, detail: number) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, glow: GPUTextureView) => void;
+  readonly settle: (seconds: number) => void;
+}
+
+const TREE_FLOATS = 16;
+const WORKGROUP = 64;
+const VERTICES_PER_STRAND = 2;
+
+export function treeUniform(site: TreeSite, seconds: number, step: number, detail: number): Float32Array<ArrayBuffer> {
+  return new Float32Array([...site.base, seconds, ...site.east, step, ...site.up, glowGain(detail), ...site.north, 0]);
+}
+
+export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: TreeSite): GlowTreePass {
+  const strands = device.createBuffer({ label: 'tree strands', size: GLOW_TREE.strands * GLOW_TREE.strandFloats * 4, usage: GPUBufferUsage.STORAGE });
+  const tree = device.createBuffer({ label: 'tree', size: TREE_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const stepLayout = device.createBindGroupLayout({
+    label: 'tree step',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+    ],
+  });
+  const stepPipeline = device.createComputePipeline({
+    label: 'tree step',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [stepLayout] }),
+    compute: { module: device.createShaderModule({ label: 'tree step', code: glowTreeStepWgsl() }), entryPoint: 'grow' },
+  });
+  const stepGroup = device.createBindGroup({ layout: stepLayout, entries: [{ binding: 0, resource: { buffer: tree } }, { binding: 1, resource: { buffer: strands } }] });
+  const drawVisibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const drawLayout = device.createBindGroupLayout({
+    label: 'tree draw',
+    entries: [
+      { binding: 0, visibility: drawVisibility, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: drawVisibility, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
+    ],
+  });
+  const drawModule = device.createShaderModule({ label: 'tree draw', code: glowTreeDrawWgsl() });
+  const additive: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
+  const drawPipeline = device.createRenderPipeline({
+    label: 'tree draw',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [drawLayout] }),
+    vertex: { module: drawModule, entryPoint: 'vertexMain' },
+    fragment: { module: drawModule, entryPoint: 'fragmentMain', targets: [{ format: GLOW_FORMAT, blend: { color: additive, alpha: additive } }] },
+    primitive: { topology: 'line-list' },
+  });
+  let bound: { readonly scene: SceneTargets; readonly group: GPUBindGroup } | undefined;
+  const groupFor = (scene: SceneTargets): GPUBindGroup => {
+    if (bound?.scene !== scene) {
+      const entries = [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: tree } }, { binding: 2, resource: { buffer: strands } }, { binding: 3, resource: scene.depth.createView() }];
+      bound = { scene, group: device.createBindGroup({ layout: drawLayout, entries }) };
+    }
+    return bound.group;
+  };
+  let grownTo: number | undefined;
+  let shown: number = GLOW_TREE.strands;
+  const advance = (encoder: GPUCommandEncoder): void => {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(stepPipeline);
+    pass.setBindGroup(0, stepGroup);
+    pass.dispatchWorkgroups(Math.ceil(shown / WORKGROUP));
+    pass.end();
+  };
+  return {
+    grow: (encoder, seconds, detail) => {
+      shown = strandsShown(detail);
+      const step = Math.max(0, Math.min(GLOW_TREE.longestStep, seconds - (grownTo ?? seconds - GLOW_TREE.longestStep)));
+      grownTo = seconds;
+      device.queue.writeBuffer(tree, 0, treeUniform(site, seconds, step, detail));
+      if (step > 0) advance(encoder);
+    },
+    settle: (seconds) => {
+      for (let settled = 0; settled < seconds; settled += GLOW_TREE.longestStep) {
+        const encoder = device.createCommandEncoder();
+        device.queue.writeBuffer(tree, 0, treeUniform(site, (grownTo ?? 0) + settled, GLOW_TREE.longestStep, 1));
+        advance(encoder);
+        device.queue.submit([encoder.finish()]);
+      }
+    },
+    draw: (encoder, scene, glow) => {
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      pass.setPipeline(drawPipeline);
+      pass.setBindGroup(0, groupFor(scene));
+      pass.draw(VERTICES_PER_STRAND, shown);
+      pass.end();
+    },
+  };
+}

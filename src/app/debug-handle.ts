@@ -14,7 +14,8 @@ export interface DebugState {
 
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
-  readonly setView: (zoom: number, orbit: number) => void;
+  readonly growTree: (seconds: number) => void;
+  readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly state: () => DebugState;
   readonly capture: (width: number, height: number) => Promise<string>;
@@ -40,7 +41,8 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
-  readonly setView: (zoom: number, orbit: number) => void;
+  readonly growTree: (seconds: number) => void;
+  readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
@@ -52,6 +54,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     advance: (seconds) => {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
+    growTree: hooks.growTree,
     setView: hooks.setView,
     watchCreature: hooks.watchCreature,
     state: hooks.state,

@@ -2,10 +2,12 @@ import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { compositeWgsl, SKY_DOWNSCALE, skyWgsl } from './shaders/composite.wgsl.ts';
+import { GLOW_DOWNSCALE } from './shaders/glow-tree.wgsl.ts';
 
 export interface CompositePass {
   readonly drawSky: (encoder: GPUCommandEncoder, scene: SceneTargets) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture) => void;
+  readonly glowFor: (scene: SceneTargets) => GPUTextureView;
 }
 
 interface SkyTargets {
@@ -16,8 +18,13 @@ interface SkyTargets {
 interface Bound {
   readonly scene: SceneTargets;
   readonly sky: SkyTargets;
+  readonly glow: GPUTexture;
   readonly skyGroup: GPUBindGroup;
   readonly compositeGroup: GPUBindGroup;
+}
+
+export function glowSize(sceneSide: number): number {
+  return Math.ceil(sceneSide / GLOW_DOWNSCALE);
 }
 
 export function skySize(sceneSide: number): number {
@@ -35,7 +42,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }] });
-  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }] });
+  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9)] });
   const fullscreen = (label: string, code: string, layout: GPUBindGroupLayout, targets: GPUColorTargetState[]): GPURenderPipeline => {
     const module = device.createShaderModule({ label, code });
     return device.createRenderPipeline({ label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
@@ -56,19 +63,22 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
     if (bound?.scene === scene) return bound;
     bound?.sky.light.destroy();
     bound?.sky.transmittance.destroy();
+    bound?.glow.destroy();
     const target = (label: string): GPUTexture =>
       device.createTexture({ label, size: [skySize(scene.color.width), skySize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const sky = { light: target('sky light'), transmittance: target('sky transmittance') };
+    const glow = device.createTexture({ label: 'glow', size: [glowSize(scene.color.width), glowSize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     bound = {
       scene,
       sky,
+      glow,
       skyGroup: device.createBindGroup({
         layout: skyLayout,
         entries: [...shared(scene), { binding: 5, resource: clouds.shape.createView() }, { binding: 6, resource: clouds.detail.createView() }, { binding: 7, resource: cloudSampler }],
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,
-        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }],
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }],
       }),
     };
     return bound;
@@ -87,6 +97,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
       const { sky, skyGroup } = bind(scene);
       fill(encoder, [cleared(sky.light.createView()), cleared(sky.transmittance.createView())], skyPipeline, skyGroup);
     },
+    glowFor: (scene) => bind(scene).glow.createView(),
     draw: (encoder, scene, output) => fill(encoder, [cleared(output.createView())], compositePipeline, bind(scene).compositeGroup),
   };
 }

@@ -24,6 +24,14 @@ export function pixelRatioOf(scale: RenderScale): number {
   return RENDER_SCALE.levels[scale.level]!;
 }
 
+export function detailOf(scale: RenderScale, sparsest: number): number {
+  return Math.min(1, sparsest + ((1 - sparsest) * scale.level) / RENDER_SCALE.startLevel);
+}
+
+export function strugglingScale(): RenderScale {
+  return { ...startingScale(), level: 0 };
+}
+
 export function highestLevel(devicePixelRatio: number): number {
   return RENDER_SCALE.levels.reduce((best, ratio, index) => (ratio <= devicePixelRatio + 1e-6 ? index : best), 0);
 }

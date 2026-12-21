@@ -15,10 +15,11 @@ import { WORLD_SEED } from '../engine/world/terrain-params.ts';
 import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
 import { localClock } from '../engine/world/sky.ts';
 import { clockText } from './clock-text.ts';
+import { GLOW_TREE, treeSiteNear } from '../engine/world/glow-tree.ts';
 import { SAND_FLOATS } from '../engine/world/sand-params.ts';
 import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
 import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
-import { highestLevel, nextScale, pixelRatioOf, startingScale } from './render-scale.ts';
+import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
@@ -31,6 +32,7 @@ import { createSound } from './audio/sound.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
 const RESTING_SPEED = 0.05;
+const STRUGGLING_DETAIL = detailOf(strugglingScale(), GLOW_TREE.sparsestDetail);
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
   if (notice) notice.textContent = message;
@@ -55,7 +57,7 @@ async function start(): Promise<void> {
   await nextFrame();
   const timings: Record<string, number> = {};
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSiteNear(startDirection(sunDirection(0)), planetGround(planet))));
   const simulation = createSimulation(planetGround(planet), startFrom(params));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
@@ -102,14 +104,14 @@ async function start(): Promise<void> {
     camera.update(walker, { heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
 
-  const viewFor = (output: GPUTexture): FrameView => {
+  const viewFor = (output: GPUTexture, treeDetail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds), sand);
-    return buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples);
+    return { ...buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples), treeDetail };
   };
-  const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set()): void => {
-    stats = renderer.render(viewFor(output), output, skipped);
+  const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), treeDetail = 1): void => {
+    stats = renderer.render(viewFor(output, treeDetail), output, skipped);
   };
 
   const clockElement = document.getElementById('clock');
@@ -125,7 +127,7 @@ async function start(): Promise<void> {
     scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const ratio = pixelRatioOf(scale);
     const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
-    drawInto(output);
+    drawInto(output, new Set(), detailOf(scale, GLOW_TREE.sparsestDetail));
     showClock();
     overlay?.record({ frameSeconds, width: output.width, height: output.height, pixelRatio: ratio, chunks: stats.chunksDrawn, triangles: stats.triangles, stepMilliseconds });
   };
@@ -135,19 +137,20 @@ async function start(): Promise<void> {
     format: gpu.format,
     step,
     stepSeconds: STEP_SECONDS,
-    setView: (zoom, orbit) => {
+    setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
       camera.snap();
-      camera.update(simulation.walker(), { heading, yaw: CAMERA_SIDE_ANGLE + orbit, pitch: 0, zoom, resting: false }, 0);
+      camera.update(simulation.walker(), { heading, yaw: CAMERA_SIDE_ANGLE + orbit, pitch, zoom, resting: false }, 0);
     },
     watchCreature: (index) => {
       watched = index;
       previous = snapshot();
     },
     drawInto,
+    growTree: renderer.growTree,
     profile: (output, frames) =>
       profileFrames(
-        { device: gpu.device, step: () => step(STEP_SECONDS), buildView: () => viewFor(output), render: (target, skipped) => drawInto(target, skipped) },
+        { device: gpu.device, step: () => step(STEP_SECONDS), buildView: () => viewFor(output, STRUGGLING_DETAIL), render: (target, skipped) => drawInto(target, skipped, STRUGGLING_DETAIL) },
         output,
         frames,
       ),

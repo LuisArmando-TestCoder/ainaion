@@ -199,6 +199,7 @@ struct Ripple {
   place: vec4f,
   force: vec4f,
 }
+@group(0) @binding(9) var glow: texture_2d<f32>;
 @group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
@@ -403,6 +404,24 @@ fn bedFlatness(pixel: vec2i, up: vec3f) -> f32 {
   return smoothstep(0.55, 0.85, abs(dot(facing, up)));
 }
 
+const GLOW_UNDER_WATER = 0.25;
+const GLOW_HALO = 0.35;
+
+fn glowAt(uv: vec2f) -> vec3f {
+  let texel = 1.0 / vec2f(textureDimensions(glow));
+  let core = textureSampleLevel(glow, lutSampler, uv, 0.0).rgb;
+  let halo = textureSampleLevel(glow, lutSampler, uv + vec2f(texel.x * 3.0, 0.0), 0.0).rgb
+    + textureSampleLevel(glow, lutSampler, uv - vec2f(texel.x * 3.0, 0.0), 0.0).rgb
+    + textureSampleLevel(glow, lutSampler, uv + vec2f(0.0, texel.y * 3.0), 0.0).rgb
+    + textureSampleLevel(glow, lutSampler, uv - vec2f(0.0, texel.y * 3.0), 0.0).rgb;
+  return core + halo * 0.25 * GLOW_HALO;
+}
+
+fn mirroredGlow(p: vec3f, mirrored: vec3f) -> vec3f {
+  let spot = onScreen(p + mirrored * length(frame.tree.xyz - p));
+  return glowAt(spot.ndc * vec2f(0.5, -0.5) + 0.5) * spot.inside;
+}
+
 fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: f32, surface: f32, sun: vec3f) -> vec3f {
   let origin = frame.camera.xyz;
   let up = normalize(p);
@@ -436,7 +455,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let mirrored = reflect(direction, n);
   let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
   let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0;
-  let reflection = reflectedScene(p, lifted, sun) + glint;
+  let reflection = reflectedScene(p, lifted, sun) + glint + mirroredGlow(p, lifted);
 
   var water = mix(body, reflection, fresnel);
   if (depthHere < FOAM_DEPTH * 2.0) {
@@ -484,7 +503,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   if (depth <= 0.0) {
     color *= 1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722)));
   }
-  color = color * sky.transmittance + sky.light;
+  color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   return vec4f(tonemap(color * EXPOSURE) + grain(clip.xy, frame.screen.z), 1.0);
 }
 `;

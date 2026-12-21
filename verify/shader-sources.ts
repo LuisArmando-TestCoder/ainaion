@@ -6,6 +6,7 @@ import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
+import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
@@ -19,6 +20,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   sky: skyWgsl(SEED),
   'grass scatter': grassScatterWgsl(SEED),
   'grass blades': grassDrawWgsl(SEED),
+  'tree growth': glowTreeStepWgsl(),
+  'tree strands': glowTreeDrawWgsl(),
   'height bake': bakeWgsl(SEED),
   'surface bake': surfaceBakeWgsl(SEED),
   transmittance: transmittanceBakeWgsl(),

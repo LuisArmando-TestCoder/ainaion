@@ -1,5 +1,6 @@
 import type { FigureMesh } from '../body/figure-mesh.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
+import type { TreeSite } from '../world/glow-tree.ts';
 import type { Planet } from '../world/planet.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { createCloudNoise } from './cloud-noise.ts';
@@ -7,6 +8,7 @@ import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
+import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createSceneTargetCache } from './scene-targets.ts';
@@ -32,6 +34,7 @@ export interface FrameView {
   readonly sand: Float32Array;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
+  readonly treeDetail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
 }
@@ -41,14 +44,15 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'composite'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite'] as const;
 export type PassName = (typeof PASSES)[number];
 
 export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
+  readonly growTree: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sand = createSandPass(device);
@@ -58,6 +62,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const grass = createGrassPass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
+  const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
 
@@ -66,6 +71,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   };
 
   return {
+    growTree: glowTree.settle,
     render: (view, output, skipped = new Set()) => {
       const runs = (name: PassName): boolean => !skipped.has(name);
       put('viewProjection', view.viewProjection);
@@ -77,6 +83,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('screen', [output.width, output.height, frameIndex++, view.rippleCount]);
       put('clouds', [...view.cloudDrift, view.cloudCoverage]);
       put('moon', [...view.moon, view.moonRadius]);
+      put('tree', [...treeSite.base, 0]);
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
@@ -96,6 +103,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       if (runs('grass blades')) grass.draw(pass, view.camera, view.walker);
       pass.end();
       if (runs('sky')) composite.drawSky(encoder, scene);
+      if (runs('glow tree')) {
+        glowTree.grow(encoder, view.seconds, view.treeDetail);
+        glowTree.draw(encoder, scene, composite.glowFor(scene));
+      }
       if (runs('composite')) composite.draw(encoder, scene, output);
       device.queue.submit([encoder.finish()]);
       return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };

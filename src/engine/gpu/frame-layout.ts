@@ -10,4 +10,5 @@ export const FRAME = defineStruct('Frame', [
   { name: 'clouds', type: 'vec4f' },
   { name: 'moon', type: 'vec4f' },
   { name: 'sand', type: 'vec4f' },
+  { name: 'tree', type: 'vec4f' },
 ]);

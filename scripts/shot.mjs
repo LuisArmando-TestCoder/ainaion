@@ -26,6 +26,7 @@ const steering = new URLSearchParams(query);
 const heldKeys = steering.get('keys')?.split(',') ?? [];
 for (const key of heldKeys) await page.keyboard.down(key);
 const held = Number(steering.get('hold') ?? 0);
+await page.evaluate((seconds) => window.ainaion.growTree(seconds), Number(steering.get('tree') ?? 0));
 if (steering.has('film')) {
   await page.evaluate(async (seconds) => {
     for (let filmed = 0; filmed < seconds; filmed += 1 / 30) {
@@ -38,7 +39,7 @@ if (steering.has('film')) {
 }
 const state = await page.evaluate(async (zoom, orbit) => {
   document.querySelectorAll('.veil, .hint').forEach((element) => element.remove());
-  window.ainaion.setView(zoom, orbit);
+  window.ainaion.setView(zoom, orbit, Number(new URLSearchParams(location.search).get('pitch') ?? 0));
   const watch = new URLSearchParams(location.search).get('watchCreature');
   if (watch !== null) window.ainaion.watchCreature(Number(watch));
   for (let frame = 0; frame < Number(new URLSearchParams(location.search).get('settle') ?? 0); frame++) await window.ainaion.capture(64, 36);
