@@ -4,14 +4,14 @@ export interface Sidechain {
 
 export const SIDECHAIN = {
   releaseSeconds: 0.14,
-  deepestDuck: 0.85,
+  deepestDuck: 0.3,
 } as const;
 
 export const OPEN: Sidechain = { duck: 0 };
 
 export function stepSidechain(state: Sidechain, hits: readonly number[], seconds: number): Sidechain {
   const released = state.duck * Math.exp(-seconds / SIDECHAIN.releaseSeconds);
-  const struck = Math.min(SIDECHAIN.deepestDuck, Math.max(0, ...hits));
+  const struck = SIDECHAIN.deepestDuck * Math.min(1, Math.max(0, ...hits));
   return { duck: Math.max(released, struck) };
 }
 

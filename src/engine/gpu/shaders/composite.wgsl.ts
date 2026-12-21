@@ -218,34 +218,6 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
 }
 
-const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
-const WATER_DEEP = vec3f(0.015, 0.09, 0.12);
-
-fn waveNormal(p: vec3f, up: vec3f, seconds: f32) -> vec3f {
-  let t = seconds * 0.35;
-  let a = vec3f(gradientNoise3(p * 0.9 + vec3f(t, 0.0, t * 0.6), 81u), gradientNoise3(p * 0.9 + vec3f(0.0, t, -t), 82u), gradientNoise3(p * 0.9 + vec3f(-t, t * 0.4, 0.0), 83u));
-  let b = vec3f(gradientNoise3(p * 3.1 - vec3f(t * 2.0), 84u), gradientNoise3(p * 3.1 + vec3f(t * 1.7), 85u), gradientNoise3(p * 3.1 + vec3f(0.0, t * 2.2, 0.0), 86u));
-  let ripple = a * 0.07 + b * 0.025;
-  return normalize(up + ripple - up * dot(ripple, up));
-}
-
-fn shadeWater(p: vec3f, direction: vec3f, seabed: vec3f, column: f32, sun: vec3f) -> vec3f {
-  let up = normalize(p);
-  let n = waveNormal(p, up, frame.camera.w);
-  let facing = max(dot(-direction, n), 0.0);
-  let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
-  let sunLight = sunLightAt(p, sun, frame.sun.w);
-  let mirrored = reflect(direction, n);
-  let reflection = skyAmbient(mirrored, sun) * 2.2 + pow(max(dot(mirrored, sun), 0.0), 350.0) * sunLight * 18.0;
-  let absorbed = exp(-column * WATER_ABSORPTION);
-  let scattered = WATER_DEEP * (sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun));
-  let body = seabed * absorbed + scattered * (1.0 - absorbed);
-  let shallowness = column * max(abs(dot(direction, up)), 0.15);
-  let foamNoise = gradientNoise3(p * 2.4 + vec3f(frame.camera.w * 0.2), 87u) * 0.5 + 0.5;
-  let foam = smoothstep(0.22, 0.0, shallowness) * smoothstep(0.35, 0.75, foamNoise + 0.3 * sin(frame.camera.w * 1.3 - shallowness * 30.0));
-  return mix(body, reflection, fresnel) + foam * (sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun)) * 0.55;
-}
-
 struct Sky {
   light: vec3f,
   transmittance: vec3f,
@@ -270,6 +242,151 @@ fn skyAt(pixel: vec2i, limit: f32) -> Sky {
     total += weight;
   }
   return Sky(sky.light / total, sky.transmittance / total);
+}
+
+const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
+const WATER_DEEP = vec3f(0.012, 0.075, 0.105);
+const WATER_SHALLOW = vec3f(0.04, 0.26, 0.24);
+const WAVE_COUNT = 6;
+const WAVE_TURN = 2.2;
+const WAVE_DRAG = 0.12;
+const SHORE_SOFTNESS = 0.07;
+const REFRACTION_PIXELS = 26.0;
+const REFLECTION_STEPS = 8;
+const REFLECTION_FIRST_STEP = 0.9;
+const REFLECTION_GROWTH = 1.75;
+const FOAM_DEPTH = 0.16;
+
+struct Tangents {
+  east: vec3f,
+  north: vec3f,
+}
+
+fn tangentsOf(up: vec3f) -> Tangents {
+  let axis = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9);
+  let east = normalize(cross(axis, up));
+  return Tangents(east, cross(up, east));
+}
+
+fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
+  let basis = tangentsOf(up);
+  var slope = vec3f(0.0);
+  var at = p;
+  var angle = 0.4;
+  var wavelength = 5.5;
+  var height = 0.055;
+  for (var i = 0; i < WAVE_COUNT; i++) {
+    let heading = basis.east * cos(angle) + basis.north * sin(angle);
+    let k = 6.2831853 / wavelength;
+    let phase = dot(at, heading) * k + seconds * sqrt(9.8 * k) * 0.55;
+    let crest = exp(sin(phase) - 1.0);
+    let steepness = height * k * crest * cos(phase) * smoothstep(1.5, 4.0, wavelength / footprint);
+    slope += heading * steepness;
+    at -= heading * steepness * WAVE_DRAG * wavelength;
+    angle += WAVE_TURN;
+    wavelength *= 0.62;
+    height *= 0.6;
+  }
+  return slope;
+}
+
+fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
+  let basis = tangentsOf(up);
+  let x = dot(p, basis.east);
+  let y = dot(p, basis.north);
+  let weave = sin(x * 5.1 + seconds * 0.9) + sin((x * 0.5 + y * 0.87) * 6.3 - seconds * 1.2) + sin((x * -0.5 + y * 0.87) * 4.3 + seconds * 0.7);
+  return pow(max(1.0 - abs(weave) * 0.55, 0.0), 5.0);
+}
+
+struct ScreenPoint {
+  pixel: vec2i,
+  ndc: vec2f,
+  inside: f32,
+}
+
+fn onScreen(p: vec3f) -> ScreenPoint {
+  let clip = frame.viewProjection * vec4f(p, 1.0);
+  let ndc = clip.xy / max(clip.w, 1e-6);
+  let size = frame.screen.xy;
+  let pixel = vec2i(vec2f((ndc.x * 0.5 + 0.5) * size.x, (0.5 - ndc.y * 0.5) * size.y));
+  let margin = min(1.0 - abs(ndc.x), 1.0 - abs(ndc.y));
+  return ScreenPoint(clamp(pixel, vec2i(0), vec2i(size) - vec2i(1)), ndc, select(0.0, smoothstep(0.0, 0.12, margin), clip.w > 0.0));
+}
+
+fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
+  let origin = frame.camera.xyz;
+  let fallback = skyAmbient(mirrored, sun) * mix(2.6, 1.3, clamp(dot(mirrored, normalize(p)), 0.0, 1.0));
+  var reach = REFLECTION_FIRST_STEP;
+  var travelled = 0.0;
+  for (var i = 0; i < REFLECTION_STEPS; i++) {
+    travelled += reach;
+    let probe = p + mirrored * travelled;
+    let spot = onScreen(probe);
+    if (spot.inside <= 0.0) {
+      return fallback;
+    }
+    let depth = textureLoad(sceneDepth, spot.pixel, 0);
+    if (depth > 0.0) {
+      let solid = length(unproject(spot.ndc, depth) - origin);
+      let gap = length(probe - origin) - solid;
+      if (gap > 0.0 && gap < reach * 1.5 + 1.0) {
+        return mix(fallback, textureLoad(sceneColor, spot.pixel, 0).rgb, spot.inside);
+      }
+    }
+    reach *= REFLECTION_GROWTH;
+  }
+  let far = onScreen(p + mirrored * 4000.0);
+  if (far.inside <= 0.0 || textureLoad(sceneDepth, far.pixel, 0) > 0.0) {
+    return fallback;
+  }
+  let sky = skyAt(far.pixel, ${SKY.farthest.toFixed(1)});
+  return mix(fallback, sky.light, far.inside);
+}
+
+fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: f32, surface: f32, sun: vec3f) -> vec3f {
+  let origin = frame.camera.xyz;
+  let up = normalize(p);
+  let downward = max(abs(dot(direction, up)), 0.05);
+  let footprint = surface * 2.0 / (frame.screen.y * downward);
+  let slope = waveSlope(p, up, frame.camera.w, footprint);
+  let n = normalize(up - slope);
+  let depthHere = (limit - surface) * downward;
+  let shore = smoothstep(0.0, SHORE_SOFTNESS, depthHere);
+
+  let bend = vec2f(dot(slope, tangentsOf(up).east), dot(slope, tangentsOf(up).north)) * REFRACTION_PIXELS * min(depthHere * 2.0, 1.0) * frame.screen.y / (720.0 * max(surface * 0.25, 1.0));
+  let bentPixel = clamp(pixel + vec2i(bend), vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
+  let bentDepth = textureLoad(sceneDepth, bentPixel, 0);
+  let bentNdc = vec2f((f32(bentPixel.x) + 0.5) / frame.screen.x * 2.0 - 1.0, 1.0 - (f32(bentPixel.y) + 0.5) / frame.screen.y * 2.0);
+  let bentLimit = length(unproject(bentNdc, bentDepth) - origin);
+  let submerged = bentDepth > 0.0 && bentLimit > surface;
+  let seabed = select(straight, textureLoad(sceneColor, bentPixel, 0).rgb, submerged);
+  let column = select(limit, bentLimit, submerged) - surface;
+  let floorPoint = origin + direction * (surface + column);
+
+  let sunLight = sunLightAt(p, sun, frame.sun.w);
+  let daylight = sunLight * max(dot(up, sun), 0.0) + skyAmbient(up, sun);
+  let depth = column * downward;
+  let ripples = caustics(floorPoint, up, frame.camera.w) * exp(-depth * 0.9) * smoothstep(0.02, 0.25, depth);
+  let absorbed = exp(-column * WATER_ABSORPTION);
+  let tint = mix(WATER_SHALLOW, WATER_DEEP, smoothstep(0.0, 2.5, depth));
+  let body = seabed * (1.0 + ripples * 0.7) * absorbed + tint * daylight * (1.0 - absorbed);
+
+  let facing = max(dot(-direction, n), 0.0);
+  let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+  let mirrored = reflect(direction, n);
+  let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
+  let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0;
+  let reflection = reflectedScene(p, lifted, sun) + glint;
+
+  var water = mix(body, reflection, fresnel);
+  if (depthHere < FOAM_DEPTH * 2.0) {
+    let breakup = gradientNoise3(p * 3.1 + vec3f(frame.camera.w * 0.15), 87u) * 0.5 + 0.5;
+    let lapping = 0.5 + 0.5 * sin(frame.camera.w * 1.1 - depthHere * 55.0 + breakup * 4.0);
+    let edge = smoothstep(FOAM_DEPTH, 0.0, depthHere);
+    let foam = edge * smoothstep(0.55, 0.9, lapping * 0.6 + breakup * 0.6 + edge * 0.35);
+    water = mix(water, daylight * 0.85, foam * 0.8);
+  }
+  return mix(straight, water, shore);
 }
 
 @fragment
@@ -300,7 +417,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let surface = seaLimit(origin, direction, limit);
   if (surface < limit) {
-    color = shadeWater(origin + direction * surface, direction, color, limit - surface, sun);
+    color = shadeWater(pixel, origin + direction * surface, direction, color, limit, surface, sun);
     limit = surface;
   }
   let sky = skyAt(pixel, limit);
