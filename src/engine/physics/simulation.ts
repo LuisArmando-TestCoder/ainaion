@@ -9,7 +9,7 @@ import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
-import { createFootprintField, plantOf, type FootprintField } from './footprints.ts';
+import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintField } from './footprints.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
@@ -22,6 +22,7 @@ import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, typ
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
+  readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly walker: () => WalkerState;
@@ -138,6 +139,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       }
     },
     walker: () => walker,
+    footDrags: () => SIDES.map((side) => dragOf(ragdoll.pose, side, ground)),
     body: () => ragdoll.pose,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),

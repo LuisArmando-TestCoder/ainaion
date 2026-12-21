@@ -1,9 +1,10 @@
+import type { Side } from '../body/anatomy.ts';
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { ploughFor, type Plough } from '../world/footprint.ts';
 import { sandCellOf } from '../world/sand-bed.ts';
 import { SAND } from '../world/sand-params.ts';
 import { FOOTPRINT, TRAIL } from '../world/terrain-params.ts';
-import type { Footprint } from './footprints.ts';
+import type { FootDrag, Footprint } from './footprints.ts';
 
 export interface Furrow {
   readonly start: Vec3;
@@ -18,7 +19,7 @@ export interface SandFrame {
   readonly radius: number;
   readonly keep: number;
   readonly prints: readonly Footprint[];
-  readonly furrow: Furrow | null;
+  readonly furrows: readonly Furrow[];
 }
 
 export interface Wader {
@@ -26,6 +27,7 @@ export interface Wader {
   readonly slide: number;
   readonly swim: number;
   readonly wading: number;
+  readonly feet: readonly FootDrag[];
 }
 
 export interface SandFeed {
@@ -33,18 +35,14 @@ export interface SandFeed {
 }
 
 const NOWHERE = [-1e6, -1e6] as const;
-
 const WADING_SOFTENS = 0.75;
 
-function shallower(plough: Plough, wading: number): Plough {
-  return { ...plough, depth: plough.depth * (1 - WADING_SOFTENS * wading) };
-}
-
-export function furrowBetween(start: Vec3 | null, wader: Wader): Furrow | null {
-  if (start === null || wader.swim > 0) return null;
-  const waded = distanceBetween(start, wader.position);
-  const joined = waded > TRAIL.shortestStep && waded < TRAIL.longestStep;
-  return joined ? { start, end: wader.position, plough: shallower(ploughFor(wader.slide), wader.wading) } : null;
+export function furrowBehind(start: Vec3 | undefined, foot: FootDrag, wader: Wader): Furrow | null {
+  if (start === undefined || wader.swim > 0) return null;
+  const dragged = distanceBetween(start, foot.position);
+  const plough = ploughFor(wader.slide, foot.lift);
+  const joined = dragged > TRAIL.shortestStep && dragged < TRAIL.longestStep && plough.depth > 0;
+  return joined ? { start, end: foot.position, plough: { ...plough, depth: plough.depth * (1 - WADING_SOFTENS * wader.wading) } } : null;
 }
 
 export function createSandFeed(): SandFeed {
@@ -52,7 +50,7 @@ export function createSandFeed(): SandFeed {
   let face = -1;
   let centre: readonly [number, number] = NOWHERE;
   let before = 0;
-  let ploughedTo: Vec3 | null = null;
+  const draggedTo = new Map<Side, Vec3>();
   return {
     next: (wader, prints, printed, seconds) => {
       const cell = sandCellOf(normalize(wader.position));
@@ -60,14 +58,19 @@ export function createSandFeed(): SandFeed {
       const sameFace = cell.face === face;
       const previousCentre = sameFace ? centre : NOWHERE;
       const first = sameFace ? Math.max(stamped, oldest) : oldest;
-      const furrow = furrowBetween(ploughedTo, wader);
+      const furrows = wader.feet.flatMap((foot) => {
+        const start = draggedTo.get(foot.side);
+        const furrow = furrowBehind(start, foot, wader);
+        const stoodStill = start !== undefined && distanceBetween(start, foot.position) <= TRAIL.shortestStep;
+        if (!stoodStill) draggedTo.set(foot.side, foot.position);
+        return furrow ? [furrow] : [];
+      });
       const keep = Math.exp(-Math.max(seconds - before, 0) / FOOTPRINT.fillSeconds);
       stamped = printed;
       face = cell.face;
       centre = [Math.floor(cell.x), Math.floor(cell.y)];
       before = seconds;
-      if (furrow !== null || ploughedTo === null || distanceBetween(ploughedTo, wader.position) >= TRAIL.longestStep) ploughedTo = wader.position;
-      return { face, centre, previousCentre, radius: Math.hypot(...wader.position), keep, prints: prints.slice(first - oldest), furrow };
+      return { face, centre, previousCentre, radius: Math.hypot(...wader.position), keep, prints: prints.slice(first - oldest), furrows };
     },
   };
 }
@@ -76,7 +79,7 @@ export function packSand(frame: SandFrame, target: Float32Array): Float32Array {
   target.fill(0);
   const stamps = [
     ...frame.prints.map((print) => [...print.position, print.strength, ...print.forward, 0]),
-    ...(frame.furrow ? [[...frame.furrow.end, 0, 1, 0, 0, 1, ...frame.furrow.start, frame.furrow.plough.width, ...frame.furrow.end, frame.furrow.plough.depth]] : []),
+    ...frame.furrows.map((furrow) => [...furrow.end, 0, 1, 0, 0, 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
   ];
   target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.keep]);
   stamps.forEach((stamp, index) => target.set(stamp, SAND.headerFloats + index * SAND.stampFloats));

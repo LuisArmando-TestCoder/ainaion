@@ -12,8 +12,9 @@ export interface Plough {
   readonly depth: number;
 }
 
-export function ploughFor(slide: number): Plough {
-  return { width: TRAIL.width + (TRAIL.slideWidth - TRAIL.width) * slide, depth: TRAIL.depth + (TRAIL.slideDepth - TRAIL.depth) * slide };
+export function ploughFor(slide: number, lift = 0): Plough {
+  const dragging = Math.max(0, 1 - Math.max(lift, 0) / TRAIL.dragHeight);
+  return { width: TRAIL.width + (TRAIL.slideWidth - TRAIL.width) * slide, depth: (TRAIL.depth + (TRAIL.slideDepth - TRAIL.depth) * slide) * dragging };
 }
 
 export function trailOffset(across: number, plough: Plough): number {

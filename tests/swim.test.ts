@@ -4,7 +4,7 @@ import { STILL, steerIntent, type MoveCommand } from '../src/app/steering.ts';
 import { SWIM } from '../src/engine/anim/swim.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
-import { createSandFeed } from '../src/engine/physics/sand-feed.ts';
+import { createSandFeed, type Wader } from '../src/engine/physics/sand-feed.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import { swimming, WADING_DRAG, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
@@ -76,6 +76,7 @@ test('wading slows the being, and walking down a beach turns into swimming and b
 
 test('a swimmer ploughs no trench in the sand below', () => {
   const feed = createSandFeed();
-  feed.next({ position: [0, 0, SEA], slide: 0, swim: 1, wading: 1 }, [], 0, 0);
-  assert.equal(feed.next({ position: [0.05, 0, SEA], slide: 0, swim: 1, wading: 1 }, [], 0, 1).furrow, null);
+  const swimmer = (x: number): Wader => ({ position: [x, 0, SEA], slide: 0, swim: 1, wading: 1, feet: [{ side: 'L', position: [x, 0, SEA - 1], lift: 0 }] });
+  feed.next(swimmer(0), [], 0, 0);
+  assert.equal(feed.next(swimmer(0.05), [], 0, 1).furrows.length, 0);
 });

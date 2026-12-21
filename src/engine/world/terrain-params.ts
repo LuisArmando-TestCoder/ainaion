@@ -71,10 +71,11 @@ export const FOOTPRINT = {
 } as const;
 
 export const TRAIL = {
-  width: 0.15,
-  depth: 0.03,
-  slideWidth: 0.24,
-  slideDepth: 0.055,
+  width: 0.075,
+  depth: 0.026,
+  slideWidth: 0.11,
+  slideDepth: 0.05,
+  dragHeight: 0.22,
   shortestStep: 0.005,
   longestStep: 2,
 } as const;

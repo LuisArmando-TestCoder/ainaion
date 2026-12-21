@@ -105,7 +105,7 @@ async function start(): Promise<void> {
   const viewFor = (output: GPUTexture): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
-    packSand(sandFeed.next(simulation.walker(), simulation.footprints.at(seconds), simulation.footprints.count(), seconds), sand);
+    packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds), sand);
     return buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples);
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set()): void => {

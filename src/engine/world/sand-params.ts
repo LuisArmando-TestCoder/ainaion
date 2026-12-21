@@ -8,7 +8,7 @@ export const SAND = {
   deepest: 0.09,
   highest: 0.06,
   stampReach: 0.6,
-  stampsPerFrame: FOOTPRINT.capacity + 1,
+  stampsPerFrame: FOOTPRINT.capacity + 2,
   stampFloats: 16,
   headerFloats: 8,
 } as const;

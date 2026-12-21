@@ -1,4 +1,4 @@
-import { sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
+import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { FOOTPRINT } from '../world/terrain-params.ts';
 import type { Ground } from './walker.ts';
@@ -20,6 +20,18 @@ export function plantOf(pose: BodyPose, side: Side, ground: Ground): FootPlant {
     forward: normalize(tangentPart(sub(toe, ankle), up)),
     side: sideSign(side),
   };
+}
+
+export interface FootDrag {
+  readonly side: Side;
+  readonly position: Vec3;
+  readonly lift: number;
+}
+
+export function dragOf(pose: BodyPose, side: Side, ground: Ground): FootDrag {
+  const ankle = pose[`ankle${side}`];
+  const lift = Math.hypot(...ankle) - ground.under(normalize(ankle)).radius - LIMB.ankleHeight;
+  return { side, position: plantOf(pose, side, ground).position, lift };
 }
 
 export interface Footprint {
