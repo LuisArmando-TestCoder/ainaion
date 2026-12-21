@@ -11,6 +11,8 @@ export const GRASS = {
   bladeMin: 0.18,
   bladeMax: 0.5,
   sparsestDetail: 0.1,
+  trampleDepth: 0.012,
+  trampledShare: 0.8,
 } as const;
 
 const QUARTER_TURN = Math.PI / 4;

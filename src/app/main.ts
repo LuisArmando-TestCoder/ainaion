@@ -16,6 +16,7 @@ import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
 import { localClock } from '../engine/world/sky.ts';
 import { clockText } from './clock-text.ts';
 import { treeSiteNear } from '../engine/world/glow-tree.ts';
+import { groundKindAt } from '../engine/world/ground-kind.ts';
 import { meadowHomeNear, pastureOf } from '../engine/world/home.ts';
 import { SAND_FLOATS } from '../engine/world/sand-params.ts';
 import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
@@ -102,14 +103,14 @@ async function start(): Promise<void> {
     const walker = simulation.walker();
     heading = view.step(walker, cameraForward, controls.looking, seconds);
     const ears = camera.pose();
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater() }, seconds);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position) }, seconds);
     camera.update(walker, { heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
 
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
-    packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds), sand);
+    packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
     return { ...buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples), detail };
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {

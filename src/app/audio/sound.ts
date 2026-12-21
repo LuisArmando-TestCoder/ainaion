@@ -5,7 +5,8 @@ import { createRng, type Rng } from '../../engine/rng/rng.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
-import { burstFor } from './voices.ts';
+import { burstFor, grainsOf, WIND_OVER } from './voices.ts';
+import type { GroundKind } from '../../engine/world/ground-kind.ts';
 
 export interface Ears {
   readonly position: Vec3;
@@ -19,6 +20,7 @@ export interface Soundscape {
   readonly mouth: Vec3;
   readonly noises: readonly Noise[];
   readonly water: Vec3 | null;
+  readonly ground: GroundKind;
 }
 
 export interface Sound {
@@ -29,6 +31,8 @@ export interface Sound {
 const NOISE_SECONDS = 2;
 const NOISE_SEED = 11;
 const GLIDE_SECONDS = 0.03;
+const WIND_CHANGE_SECONDS = 1.5;
+const GRAIN_SHARPNESS = 3;
 const MASTER_LEVEL = 0.6;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
 
@@ -103,6 +107,23 @@ export function createSound(): Sound {
   const waterPlace = placed(context);
   loopOf(context, noise).connect(lapping).connect(swell).connect(waterLevel).connect(waterPlace).connect(master);
 
+  const windBand = new BiquadFilterNode(context, { type: 'bandpass', frequency: WIND_OVER.sand.hertz, Q: WIND_OVER.sand.sharpness });
+  const gust = new GainNode(context, { gain: 1 });
+  const gustRate = new OscillatorNode(context, { frequency: WIND_OVER.sand.gustHertz });
+  const gustDepth = new GainNode(context, { gain: WIND_OVER.sand.gustDepth });
+  gustRate.connect(gustDepth).connect(gust.gain);
+  gustRate.start();
+  const windLevel = new GainNode(context, { gain: 0 });
+  loopOf(context, noise).connect(windBand).connect(gust).connect(windLevel).connect(master);
+  const blowOver = (ground: GroundKind, now: number): void => {
+    const wind = WIND_OVER[ground];
+    windBand.frequency.setTargetAtTime(wind.hertz, now, WIND_CHANGE_SECONDS);
+    windBand.Q.setTargetAtTime(wind.sharpness, now, WIND_CHANGE_SECONDS);
+    gustRate.frequency.setTargetAtTime(wind.gustHertz, now, WIND_CHANGE_SECONDS);
+    gustDepth.gain.setTargetAtTime(wind.gustDepth, now, WIND_CHANGE_SECONDS);
+    windLevel.gain.setTargetAtTime(wind.level, now, WIND_CHANGE_SECONDS);
+  };
+
   const wake = (): void => void context.resume();
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
@@ -123,6 +144,16 @@ export function createSound(): Sound {
     place.positionZ.value = heard.position[2];
     source.connect(body).connect(envelope).connect(place).connect(master);
     source.start(now, random() * (NOISE_SECONDS - burst.seconds), burst.seconds);
+    grainsOf(burst, random).forEach((grain) => {
+      const crackle = context.createBufferSource();
+      crackle.buffer = noise;
+      const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: grain.hertz, Q: GRAIN_SHARPNESS });
+      const snap = context.createGain();
+      snap.gain.setValueAtTime(burst.grains.level * burst.level, now + grain.delay);
+      snap.gain.exponentialRampToValueAtTime(0.0001, now + grain.delay + burst.grains.seconds);
+      crackle.connect(tone).connect(snap).connect(place);
+      crackle.start(now + grain.delay, random() * (NOISE_SECONDS - burst.grains.seconds), burst.grains.seconds);
+    });
   };
 
   let sidechain = OPEN;
@@ -141,6 +172,7 @@ export function createSound(): Sound {
       moveTo(breathPlace, scape.mouth, now);
       waterLevel.gain.setTargetAtTime(scape.water ? WATER.level : 0, now, WATER.fadeSeconds);
       if (scape.water) moveTo(waterPlace, scape.water, now);
+      blowOver(scape.ground, now);
       scape.noises.filter((heard) => audible(heard.position, scape.ears.position, burstFor(heard).level)).forEach(strike);
     },
     toggleMute: () => {

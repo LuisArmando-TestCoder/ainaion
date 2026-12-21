@@ -1,10 +1,12 @@
 import { GAIT, phaseRate } from '../anim/gait.ts';
 import { SWIM } from '../anim/swim.ts';
 import { add, cross, dot, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { GroundKind } from '../world/ground-kind.ts';
 
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly sea?: number;
+  readonly kindAt?: (direction: Vec3) => GroundKind;
 }
 
 export interface WalkerState {

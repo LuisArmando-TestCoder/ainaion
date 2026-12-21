@@ -1,4 +1,5 @@
 import { CELL_UV, GRASS, PATCH_SIDE, REACH_METRES } from '../../world/grass-field.ts';
+import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -116,6 +117,7 @@ export function grassDrawWgsl(seed: number): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${BLADE_STRUCT}
+${SAND_WGSL}
 @group(1) @binding(0) var<storage, read> blades: array<Blade, ${MAX_BLADES}>;
 
 const SEGMENTS = ${BLADE_SEGMENTS}.0;
@@ -162,6 +164,16 @@ fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
   return offset / distanceAway * 1.1 * (1.0 - smoothstep(0.1, PUSH_RADIUS, distanceAway));
 }
 
+fn trampledAt(root: vec3f) -> f32 {
+  let cell = sandCell(normalize(root));
+  let edge = max(abs(cell.x - frame.sand.x), abs(cell.y - frame.sand.y));
+  if (cell.z != frame.sand.z || edge > f32(SAND_HALF) - 2.0) {
+    return 0.0;
+  }
+  let pressed = -textureSampleLevel(sandBed, sandSampler, cell.xy / f32(SAND_SIZE), 0.0).r;
+  return clamp(pressed / ${GRASS.trampleDepth}, 0.0, 1.0);
+}
+
 @vertex
 fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> BladeOut {
   let blade = blades[instance];
@@ -170,7 +182,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let nearWalker = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.walker.xyz));
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let fade = nearWalker * nearCamera;
-  let height = blade.root.w * fade;
+  let height = blade.root.w * fade * (1.0 - ${GRASS.trampledShare} * trampledAt(root));
   let level = min(f32(vertex / 2u), SEGMENTS) / SEGMENTS;
   let tip = vertex == u32(SEGMENTS) * 2u;
   let side = select(-0.5, 0.5, (vertex & 1u) == 1u && !tip);

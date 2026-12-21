@@ -99,5 +99,7 @@ export const BIOME = {
   snowSteepStart: 0.3,
   snowSteepEnd: 0.55,
   screeBand: 0.16,
+  tundraBand: 0.22,
+  tundraGap: 0.03,
 } as const;
 

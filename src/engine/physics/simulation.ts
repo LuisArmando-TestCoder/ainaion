@@ -18,6 +18,7 @@ import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
 import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { groundKindAt } from '../world/ground-kind.ts';
 
 export interface Simulation {
   readonly ground: Ground;
@@ -78,7 +79,7 @@ export function startDirection(sun: Vec3): Vec3 {
 }
 
 export function planetGround(planet: Planet): Ground {
-  return { under: (direction) => groundUnder(planet, direction), sea: PLANET.radius + TERRAIN.seaLevel };
+  return { under: (direction) => groundUnder(planet, direction), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {

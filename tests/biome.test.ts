@@ -100,3 +100,20 @@ test('meadow gives way to sand over tens of metres, not at a line', () => {
   const narrowest = Math.min(...widths);
   assert.ok(narrowest > 15, `a meadow turned to sand within ${narrowest.toFixed(1)} m`);
 });
+
+test('snow only ever borders tundra or rock: no meadow or sand touches it', () => {
+  const random = createRng(23);
+  let closest = 0;
+  for (let path = 0; path < 16; path++) {
+    for (const direction of walk(random, 1200)) {
+      const biome = biomeOnGround(direction);
+      closest = Math.max(closest, Math.min(biome.snow, biome.meadow + biome.sand));
+    }
+  }
+  assert.ok(closest < 0.02, `snow and soft ground overlap by ${closest.toFixed(3)}`);
+});
+
+test('the tundra band between meadow and snow is wide enough to walk through', () => {
+  assert.ok(BIOME.tundraBand - BIOME.tundraGap >= 0.15);
+  assert.ok(BIOME.tundraGap > 0);
+});

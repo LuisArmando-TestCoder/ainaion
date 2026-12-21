@@ -27,9 +27,11 @@ export function biomeAt(p: Point, normal: Point, seed: number): Biome {
   const snowy = smoothstep(TERRAIN.snowLatitude, TERRAIN.snowLatitude + B.snowBand, snowLine) * (1 - smoothstep(B.snowSteepStart, B.snowSteepEnd, steepness));
   const edge = B.edgeNoise * (noiseAt(p, B.edgeNoiseFrequency, seed + 17) + B.edgeDetail * noiseAt(p, B.edgeDetailFrequency, seed + 18));
   const green = 1 - smoothstep(B.meadowDryStart, B.meadowDryEnd, dry + edge);
-  const open = (1 - rocky) * (1 - snowy);
+  const tundra = smoothstep(TERRAIN.snowLatitude - B.tundraBand, TERRAIN.snowLatitude - B.tundraGap, snowLine);
+  const bare = (1 - rocky) * (1 - snowy);
+  const open = bare * (1 - tundra);
   return {
-    rock: rocky,
+    rock: rocky + bare * tundra,
     snow: (1 - rocky) * snowy,
     meadow: open * green,
     sand: open * (1 - green),

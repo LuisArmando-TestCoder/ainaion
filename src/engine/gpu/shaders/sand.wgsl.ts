@@ -18,6 +18,7 @@ struct Stamp {
 struct Sand {
   centres: vec4f,
   state: vec4f,
+  ground: vec4f,
   stamps: array<Stamp, ${SAND.stampsPerFrame}>,
 }
 
@@ -67,7 +68,11 @@ fn slumped(cell: vec2i, height: f32, here: vec3f) -> f32 {
       moved += sign(difference) * max(abs(difference) - reposeDrop, 0.0);
     }
   }
-  return height + SLUMP_RATE * moved;
+  return height + SLUMP_RATE * sand.ground.x * moved;
+}
+
+fn rimmed(change: f32, rim: f32) -> f32 {
+  return min(change, 0.0) + max(change, 0.0) * rim;
 }
 
 fn pressed(stamp: Stamp, here: vec3f, up: vec3f) -> f32 {
@@ -77,7 +82,7 @@ fn pressed(stamp: Stamp, here: vec3f, up: vec3f) -> f32 {
   if (dot(away, away) < STAMP_REACH_SQUARED) {
     let forward = stamp.heading.xyz;
     let right = normalize(cross(forward, up));
-    change += footprintDeformation(dot(away, forward), dot(away, right), stamp.place.w).offset;
+    change += rimmed(footprintDeformation(dot(away, forward), dot(away, right), stamp.place.w).offset, stamp.furrowStart.w);
   }
   if (stamp.heading.w > 0.5) {
     let start = normalize(stamp.furrowStart.xyz) * radius;
@@ -85,7 +90,7 @@ fn pressed(stamp: Stamp, here: vec3f, up: vec3f) -> f32 {
     let along = dot(here - start, span) / max(dot(span, span), 1e-6);
     if (along >= 0.0 && along < 1.0) {
       let off = here - (start + span * along);
-      change += trailOffset(length(off - up * dot(off, up)), stamp.furrowStart.w, stamp.furrowEnd.w);
+      change += rimmed(trailOffset(length(off - up * dot(off, up)), stamp.furrowStart.w, stamp.furrowEnd.w), stamp.place.w);
     }
   }
   return change;

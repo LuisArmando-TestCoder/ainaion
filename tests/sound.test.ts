@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
-import { burstFor } from '../src/app/audio/voices.ts';
+import { burstFor, FOOTSTEP_ON, grainsOf, WIND_OVER } from '../src/app/audio/voices.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
 import { footfallsBetween } from '../src/engine/life/footfalls.ts';
 import { dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { createRng } from '../src/engine/rng/rng.ts';
+import { GROUND_KINDS, type GroundKind } from '../src/engine/world/ground-kind.ts';
 import { nearestWater, noiseAt, underWater, WATER_SEARCH, type Noise, type Waters } from '../src/engine/physics/noises.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
@@ -85,7 +87,7 @@ test('a sound fades with distance, never grows, and is dropped once too faint to
   assert.ok(!audible([60, 0, 0], [0, 0, 0], 0.2));
 });
 
-const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6): Noise => ({ kind, position: [0, 0, SEA], strength, wet, own: true });
+const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6, ground: GroundKind = 'rock'): Noise => ({ kind, position: [0, 0, SEA], strength, wet, own: true, ground });
 
 test('steps and knocks in water sound brighter and ring longer than on sand', () => {
   (['footstep', 'knock', 'patter'] as const).forEach((kind) => {
@@ -135,7 +137,40 @@ test('calm breathing stays quieter than a little being stepping ten metres away'
   const rest = settled(0);
   const phases = Array.from({ length: 200 }, (_, index) => index / 200);
   const loudestBreath = Math.max(...phases.map((phase) => breathVoice({ ...rest, phase }).loudness));
-  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, own: false });
+  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, own: false, ground: 'sand' });
   assert.ok(loudestBreath > 0);
   assert.ok(loudestBreath < patter.level * loudnessAt(HEARD_FROM), `${loudestBreath} against ${patter.level * loudnessAt(HEARD_FROM)}`);
+});
+
+test('every ground has its own footstep, and loose grounds crackle where rock only taps', () => {
+  const voices = GROUND_KINDS.map((ground) => burstFor(noise('footstep', false, 0.6, ground)));
+  const signatures = new Set(voices.map((voice) => `${voice.filter} ${voice.hertz} ${voice.seconds} ${voice.grains.count}`));
+  assert.equal(signatures.size, GROUND_KINDS.length);
+  (['sand', 'grass', 'gravel', 'snow'] as const).forEach((ground) => assert.ok(FOOTSTEP_ON[ground].grains.count > FOOTSTEP_ON.rock.grains.count));
+  assert.ok(FOOTSTEP_ON.snow.grains.count >= Math.max(...GROUND_KINDS.map((ground) => FOOTSTEP_ON[ground].grains.count)));
+  assert.ok(FOOTSTEP_ON.snow.seconds > FOOTSTEP_ON.rock.seconds);
+  assert.ok(FOOTSTEP_ON.grass.hertz > FOOTSTEP_ON.sand.hertz && FOOTSTEP_ON.sand.hertz > FOOTSTEP_ON.snow.hertz);
+});
+
+test('the crackle of a step falls inside the step, spread around its own pitch', () => {
+  const burst = burstFor(noise('footstep', false, 0.8, 'snow'));
+  const grains = grainsOf(burst, createRng(5));
+  assert.equal(grains.length, burst.grains.count);
+  grains.forEach((grain) => {
+    assert.ok(grain.delay >= 0 && grain.delay <= burst.seconds);
+    assert.ok(Math.abs(grain.hertz / burst.grains.hertz - 1) <= burst.grains.spread + 1e-9);
+  });
+  assert.deepEqual(grainsOf(burstFor(noise('knock', false)), createRng(5)), []);
+});
+
+test('a step into water sounds like water whatever the bed is made of', () => {
+  const wet = GROUND_KINDS.map((ground) => burstFor(noise('footstep', true, 0.6, ground)));
+  wet.forEach((voice) => assert.deepEqual(voice, wet[0]));
+});
+
+test('each ground has its own wind, always quieter than a footstep there', () => {
+  const winds = new Set(GROUND_KINDS.map((ground) => `${WIND_OVER[ground].hertz} ${WIND_OVER[ground].sharpness}`));
+  assert.equal(winds.size, GROUND_KINDS.length);
+  GROUND_KINDS.forEach((ground) => assert.ok(WIND_OVER[ground].level < 0.25 * FOOTSTEP_ON[ground].level));
+  assert.ok(WIND_OVER.snow.hertz < WIND_OVER.sand.hertz && WIND_OVER.sand.hertz < WIND_OVER.grass.hertz);
 });

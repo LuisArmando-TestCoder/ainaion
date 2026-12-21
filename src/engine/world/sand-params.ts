@@ -10,7 +10,7 @@ export const SAND = {
   stampReach: 0.6,
   stampsPerFrame: FOOTPRINT.capacity + 2,
   stampFloats: 16,
-  headerFloats: 8,
+  headerFloats: 12,
 } as const;
 
 export const SAND_CELLS_PER_UNIT = PLANET.radius / SAND.cellMetres;

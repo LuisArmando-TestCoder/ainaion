@@ -30,9 +30,11 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + ${f(B.snowBand)}, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));
   let edge = ${f(B.edgeNoise)} * (gradientNoise3(p * ${f(B.edgeNoiseFrequency)}, SEED + 17u) + ${f(B.edgeDetail)} * gradientNoise3(p * ${f(B.edgeDetailFrequency)}, SEED + 18u));
   let green = 1.0 - smoothstep(${f(B.meadowDryStart)}, ${f(B.meadowDryEnd)}, dry + edge);
-  let open = (1.0 - rocky) * (1.0 - snowy);
+  let tundra = smoothstep(SNOW_LATITUDE - ${f(B.tundraBand)}, SNOW_LATITUDE - ${f(B.tundraGap)}, snowLine);
+  let bare = (1.0 - rocky) * (1.0 - snowy);
+  let open = bare * (1.0 - tundra);
   return Biome(
-    rocky,
+    rocky + bare * tundra,
     (1.0 - rocky) * snowy,
     open * green,
     open * (1.0 - green),
