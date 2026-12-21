@@ -16,11 +16,14 @@ export interface WalkerState {
   readonly slope: number;
   readonly sideSlope: number;
   readonly pace: number;
+  readonly slide: number;
+  readonly slideSpent: boolean;
 }
 
 export interface WalkerIntent {
   readonly forward: number;
   readonly turn: number;
+  readonly slide?: boolean;
 }
 
 export interface WalkerStep {
@@ -41,6 +44,7 @@ const DASH_PACE = (PACES.jog + PACES.sprint) / 2;
 const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
 const WALL_FEELER = 0.02;
+export const SLIDE = { entrySpeed: 2, slowest: 0.9, fastest: 9, friction: 1.6, settleSeconds: 0.22 } as const;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
 
 export function paceOnSlope(grade: number): number {
@@ -75,6 +79,8 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     slope: 0,
     sideSlope: 0,
     pace: 1,
+    slide: 0,
+    slideSpent: false,
   };
 }
 
@@ -84,6 +90,20 @@ function approach(current: number, target: number, maxDelta: number): number {
 
 function fraction(value: number): number {
   return value - Math.floor(value);
+}
+
+export function sliding(state: WalkerState): boolean {
+  return state.slide > 0.5;
+}
+
+function keepsSliding(state: WalkerState, intent: WalkerIntent): boolean {
+  if (intent.slide !== true || state.slideSpent || state.blocked) return false;
+  return state.speed > (state.slide > 0 ? SLIDE.slowest : SLIDE.entrySpeed);
+}
+
+function slidSpeed(state: WalkerState, seconds: number): number {
+  const downhill = -state.slope / Math.hypot(1, state.slope);
+  return Math.min(SLIDE.fastest, Math.max(0, state.speed + (GRAVITY * downhill - SLIDE.friction) * seconds));
 }
 
 function brakingFrom(speed: number): number {
@@ -103,7 +123,8 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const targetSpeed = WALK_SPEED * intent.forward * pace * (state.blocked ? 0 : 1);
   const slowing = Math.abs(targetSpeed) < Math.abs(state.speed);
   const quickening = quickeningToward(Math.abs(targetSpeed));
-  let speed = approach(state.speed, targetSpeed, (slowing ? brakingFrom(Math.abs(state.speed)) : quickening) * seconds);
+  const gliding = keepsSliding(state, intent);
+  let speed = gliding ? slidSpeed(state, seconds) : approach(state.speed, targetSpeed, (slowing ? brakingFrom(Math.abs(state.speed)) : quickening) * seconds);
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);
@@ -133,12 +154,14 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     forward: facing,
     speed,
     fallSpeed,
-    phase: fraction(state.phase + phaseRate(speed, slope) * seconds * Math.sign(speed || 1)),
+    phase: gliding ? state.phase : fraction(state.phase + phaseRate(speed, slope) * seconds * Math.sign(speed || 1)),
     blocked,
     grounded,
     slope,
     sideSlope: gradeAlong(position, normalize(cross(facing, newUp)), ground),
     pace,
+    slide: approach(state.slide, gliding ? 1 : 0, seconds / SLIDE.settleSeconds),
+    slideSpent: intent.slide === true && (state.slideSpent || (state.slide > 0 && !gliding)),
   };
   return { state: next };
 }

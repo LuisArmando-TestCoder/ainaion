@@ -16,7 +16,7 @@ export function footGround(walker: WalkerState, ground: Ground): FootGround {
 }
 
 export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
-  const local = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds);
+  const local = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds, walker.slide);
   const toWorld = bodyToWorld(walker);
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

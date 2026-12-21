@@ -6,9 +6,10 @@ export interface MoveCommand {
   readonly aside: number;
   readonly sprinting: boolean;
   readonly walking: boolean;
+  readonly sliding: boolean;
 }
 
-export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false };
+export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false, sliding: false };
 
 export const STEERING = {
   deadZone: 0.18,
@@ -40,14 +41,14 @@ export function paceOf(command: MoveCommand): number {
 
 export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState): WalkerIntent {
   const pace = paceOf(command);
-  if (pace === 0) return { forward: 0, turn: 0 };
+  if (pace === 0) return { forward: 0, turn: 0, slide: command.sliding };
   const up = upOf(walker);
   const ahead = normalize(tangentPart(cameraForward, up));
   const aside = cross(ahead, up);
   const wanted = normalize(add(scale(ahead, command.ahead), scale(aside, command.aside)));
   const error = Math.atan2(dot(wanted, rightOf(walker)), dot(wanted, walker.forward));
   const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
-  return { forward: pace * Math.max(0, Math.cos(error)), turn };
+  return { forward: pace * Math.max(0, Math.cos(error)), turn, slide: command.sliding };
 }
 
 export interface HeadingLatch {

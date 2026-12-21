@@ -19,13 +19,14 @@ const BACK_KEYS = ['KeyS'];
 const LEFT_KEYS = ['KeyA'];
 const RIGHT_KEYS = ['KeyD'];
 const SPRINT_KEYS = ['ShiftLeft', 'ShiftRight'];
+const SLIDE_KEYS = ['KeyC'];
 const WALK_TOGGLE_KEYS = new Set(['CapsLock', 'KeyX']);
 const LOOK_LEFT_KEYS = ['ArrowLeft'];
 const LOOK_RIGHT_KEYS = ['ArrowRight'];
 const LOOK_UP_KEYS = ['ArrowUp'];
 const LOOK_DOWN_KEYS = ['ArrowDown'];
 const PAGE_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [1, 7], sprintLatch: 10, walkToggle: 11 } as const;
+const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], sprintLatch: 10, walkToggle: 11 } as const;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = PLANET.radius * 0.6;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
@@ -77,9 +78,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     { passive: true },
   );
 
-  const readPad = (): { readonly move: readonly [number, number]; readonly look: readonly [number, number]; readonly sprinting: boolean } => {
+  const readPad = (): { readonly move: readonly [number, number]; readonly look: readonly [number, number]; readonly sprinting: boolean; readonly sliding: boolean } => {
     const pad = connectedPad();
-    if (!pad) return { move: [0, 0], look: [0, 0], sprinting: false };
+    if (!pad) return { move: [0, 0], look: [0, 0], sprinting: false, sliding: false };
     const pressed = pad.buttons.map((button) => button.pressed);
     const justPressed = (index: number): boolean => pressed[index] === true && padButtonsBefore[index] !== true;
     if (justPressed(PAD.sprintLatch)) sprintLatched = !sprintLatched;
@@ -87,7 +88,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     padButtonsBefore = pressed;
     const move = withoutDeadZone(pad.axes[PAD.moveX] ?? 0, pad.axes[PAD.moveY] ?? 0);
     if (move[0] === 0 && move[1] === 0) sprintLatched = false;
-    return { move, look: withoutDeadZone(pad.axes[PAD.lookX] ?? 0, pad.axes[PAD.lookY] ?? 0), sprinting: sprintLatched || PAD.sprintButtons.some((index) => pressed[index] === true) };
+    return { move, look: withoutDeadZone(pad.axes[PAD.lookX] ?? 0, pad.axes[PAD.lookY] ?? 0), sprinting: sprintLatched || PAD.sprintButtons.some((index) => pressed[index] === true), sliding: PAD.slideButtons.some((index) => pressed[index] === true) };
   };
 
   return {
@@ -105,6 +106,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         ahead: usingKeys ? keys[1] : -pad.move[1],
         sprinting: anyHeld(SPRINT_KEYS) || pad.sprinting,
         walking,
+        sliding: anyHeld(SLIDE_KEYS) || pad.sliding,
       };
       return { move, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
     },

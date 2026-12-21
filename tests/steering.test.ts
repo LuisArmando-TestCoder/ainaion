@@ -6,7 +6,7 @@ import { dashEffort, stanceFractionAt, STANCE_FRACTION, targetPose } from '../sr
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { distanceBetween, dot, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
-import { PACES, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
+import { PACES, SLIDE, sliding, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
 const FLAT: Ground = { under: () => ({ radius: 420 }) };
@@ -183,4 +183,49 @@ test('the sprint is a ninja run: torso thrown forward, head up, both arms traili
   }
   const jogging = Array.from({ length: 20 }, (_, index) => targetPose(index / 20, WALK_SPEED * PACES.jog));
   assert.ok(jogging.some((pose) => pose.wristR[2] > pose.shoulderR[2]), 'a jog still pumps the arms forward');
+});
+
+function slideOn(grade: number, seconds: number): Simulation {
+  const tilted: Ground = { under: (direction) => ({ radius: 425 - grade * direction[0] * 425 }) };
+  const simulation = createSimulation(tilted, START, EAST);
+  drive(simulation, { ...AHEAD, sprinting: true }, EAST, 1.5);
+  drive(simulation, { ...AHEAD, sprinting: true, sliding: true }, EAST, seconds);
+  return simulation;
+}
+
+test('sliding out of a sprint glides on flat sand, losing speed to friction until the being stands up', () => {
+  const early = slideOn(0, 0.5).walker();
+  assert.ok(sliding(early));
+  assert.ok(early.speed < WALK_SPEED * PACES.sprint && early.speed > SLIDE.slowest);
+  const late = slideOn(0, 6).walker();
+  assert.ok(!sliding(late), 'the slide never ended');
+});
+
+test('sliding down a dune keeps its speed and gathers more, up to a cap', () => {
+  const downhill = slideOn(0.4, 4).walker();
+  assert.ok(sliding(downhill));
+  assert.ok(downhill.speed > WALK_SPEED * PACES.sprint);
+  assert.ok(downhill.speed <= SLIDE.fastest);
+});
+
+test('a slide crouches low over gliding feet, leaves a trail, and keeps joints in range', () => {
+  const simulation = slideOn(0.25, 0.2);
+  const printsBefore = simulation.footprints.count();
+  let worst = 0;
+  let lowest = Infinity;
+  const standing = Math.hypot(...fresh().body().pelvis) - Math.hypot(...fresh().walker().position);
+  for (let i = 0; i < 90; i++) {
+    simulation.step(steerIntent({ ...AHEAD, sprinting: true, sliding: true }, EAST, simulation.walker()), STEP);
+    worst = Math.max(worst, worstExcess(simulation.body()).degrees);
+    lowest = Math.min(lowest, Math.hypot(...simulation.body().pelvis) - Math.hypot(...simulation.walker().position));
+  }
+  assert.ok(lowest < standing - 0.2, `the hips only dropped ${(standing - lowest).toFixed(2)} m`);
+  assert.ok(simulation.footprints.count() - printsBefore >= 8, 'the slide left no marks');
+  assert.ok(worst < 6, `a joint went ${worst.toFixed(1)} degrees past its range`);
+});
+
+test('a slide cannot start from a walk', () => {
+  const simulation = fresh();
+  drive(simulation, { ...AHEAD, sliding: true, walking: true }, EAST, 2);
+  assert.ok(!sliding(simulation.walker()));
 });

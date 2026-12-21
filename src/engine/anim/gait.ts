@@ -42,6 +42,10 @@ export const GAIT = {
   runStance: 0.4,
   fastestWalk: 1.5,
   fullRun: 3.2,
+  slideCrouch: 0.34,
+  slideLean: -0.18,
+  slideLeadFoot: 0.42,
+  slideRearFoot: 0.02,
   dashFrom: 2.4,
   dashFull: 4,
   dashLean: 0.42,
@@ -153,13 +157,14 @@ function placeFoot(side: Side, legPhase: number, stance: Stance, heelRaise: numb
   const { stride, weight, terrain } = stance;
   const x = sideSign(side) * LIMB.hipHalfWidth;
   const offset = footOffset(legPhase, stride, stance.ahead);
-  const forward = offset.forward * weight;
-  const lift = offset.lift * weight * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0)) * (1 + GAIT.runLift * stance.effort);
+  const striding = 1 - stance.slide;
+  const forward = offset.forward * weight * striding + (side === 'L' ? GAIT.slideLeadFoot : GAIT.slideRearFoot) * stance.slide;
+  const lift = offset.lift * weight * striding * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0)) * (1 + GAIT.runLift * stance.effort);
   const heelGround = clampHeight(terrain.ground(sideSign(side), forward));
   const toeGround = clampHeight(terrain.ground(sideSign(side), forward + LIMB.footReach));
   const groundPitch = Math.atan2(toeGround - heelGround, LIMB.footReach);
-  const planted = fraction(legPhase) < STANCE_FRACTION;
-  const pitch = footPitch(legPhase) * weight - (planted ? heelRaise : 0);
+  const planted = fraction(legPhase) < STANCE_FRACTION || stance.slide > 0.5;
+  const pitch = (footPitch(legPhase) * weight - (planted ? heelRaise : 0)) * striding;
   const foot = footVector(REST_FOOT_PITCH + groundPitch + pitch);
   const press = planted ? GAIT.press * weight : 0;
   const toeRest = toeGround + GAIT.toeClearance - press;
@@ -228,6 +233,7 @@ interface Stance {
   readonly weight: number;
   readonly effort: number;
   readonly dash: number;
+  readonly slide: number;
   readonly terrain: Terrain;
   readonly idle: IdleMotion;
 }
@@ -238,7 +244,8 @@ interface Assembly {
 }
 
 function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): Assembly {
-  const { phase, weight, effort, dash, terrain } = stance;
+  const { phase, weight, effort, terrain } = stance;
+  const dash = stance.dash * (1 - stance.slide);
   const bank = stance.lean.side;
   const cycle = 2 * Math.PI * phase;
   const feet = {
@@ -251,11 +258,11 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const roll = -GAIT.roll * weight * Math.cos(cycle - 0.6 * Math.PI) + idle.roll * rest;
   const sway = -GAIT.sway * weight * Math.cos(cycle - 0.6 * Math.PI) + idle.sway * rest;
   const hipOffset = (side: Side): Vec3 => yawed([sideSign(side) * LIMB.hipHalfWidth, sideSign(side) * roll * LIMB.hipHalfWidth, 0], yaw);
-  const desired = REST_HIP_Y - GAIT.kneeSoftening * weight - GAIT.dashCrouch * dash - GAIT.bob * weight * (1 + GAIT.runBob * effort) * (1 - GAIT.dashBobCalm * dash) * 0.5 * (1 + Math.cos(2 * cycle));
+  const desired = REST_HIP_Y - GAIT.kneeSoftening * weight - GAIT.dashCrouch * dash - GAIT.slideCrouch * stance.slide - GAIT.bob * weight * (1 + GAIT.runBob * effort) * (1 - GAIT.dashBobCalm * dash) * 0.5 * (1 + Math.cos(2 * cycle));
   const reachable = (side: Side): number => highestReachableHip(sway + hipOffset(side)[0], hipOffset(side)[2], feet[side].ankle) - hipOffset(side)[1];
   const hipY = Math.min(desired, ...SIDES.filter((side) => feet[side].planted).map(reachable));
   const midHip: Vec3 = [sway, hipY, 0];
-  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.runLean * effort + GAIT.dashLean * dash + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
+  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.runLean * effort + GAIT.dashLean * dash + GAIT.slideLean * stance.slide + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
   const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(banked(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), bank * 0.5), yaw));
   const belly = pelvisPart('belly');
   const chestYaw = -GAIT.chestCounterYaw * yaw;
@@ -292,12 +299,12 @@ function heelCanLift(legPhase: number, ahead: number): boolean {
   return s < STANCE_FRACTION && s > STANCE_FRACTION * Math.max(GAIT.heelOffPhase * 2, ahead);
 }
 
-export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
+export function targetPose(phase: number, speed: number, ground: FootGround = FLAT_GROUND, lean: Lean = UPRIGHT, seconds = 0, slide = 0): BodyPose {
   const weight = gaitWeight(speed);
   const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
   const ahead = reachAhead(speed);
   const legPhase: Record<Side, number> = { L: walkingPhase(phase, speed), R: walkingPhase(phase + 0.5, speed) };
-  const stance: Stance = { lean, phase, legPhase, weight, effort: runEffort(speed), dash: dashEffort(speed), ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideOnSlope(speed, slope) };
+  const stance: Stance = { lean, phase, legPhase, weight, effort: runEffort(speed), dash: dashEffort(speed), slide, ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideOnSlope(speed, slope) };
   const heelRaise = { L: 0, R: 0 };
   let built = assemble(stance, heelRaise);
   for (let pass = 0; pass < HEEL_RAISE_PASSES; pass++) {
