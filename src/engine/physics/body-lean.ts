@@ -9,13 +9,14 @@ const ACCELERATION_LEAN = 0.06;
 const TURN_LEAN = 0.22;
 const CROSS_SLOPE_LEAN = 0.3;
 const MAX_LEAN = 0.35;
+const MAX_PUSH_LEAN = 0.11;
 
 const clamp = (value: number): number => Math.max(-MAX_LEAN, Math.min(MAX_LEAN, value));
 
 export function desiredLean(before: WalkerState, after: WalkerState, seconds: number): Lean {
   const acceleration = (after.speed - before.speed) / seconds;
   const turnRate = Math.asin(Math.max(-1, Math.min(1, dot(cross(before.forward, after.forward), upOf(after))))) / seconds;
-  return { forward: clamp(ACCELERATION_LEAN * acceleration), side: clamp(-TURN_LEAN * turnRate * after.speed - CROSS_SLOPE_LEAN * Math.atan(after.sideSlope)), feltSlope: after.slope };
+  return { forward: Math.max(-MAX_PUSH_LEAN, Math.min(MAX_PUSH_LEAN, ACCELERATION_LEAN * acceleration)), side: clamp(-TURN_LEAN * turnRate * after.speed - CROSS_SLOPE_LEAN * Math.atan(after.sideSlope)), feltSlope: after.slope };
 }
 
 export function createLeanFilter(): { readonly step: (target: Lean, seconds: number) => Lean } {

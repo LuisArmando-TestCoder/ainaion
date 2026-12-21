@@ -1,4 +1,4 @@
-import { GAIT, gaitWeight, STANCE_FRACTION } from '../anim/gait.ts';
+import { GAIT, gaitWeight, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
 import { LIMB, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -72,7 +72,6 @@ const CHEST_GROUP: readonly Joint[] = ['chest', 'neck', 'head', 'shoulderL', 'el
 const LEG = LIMB.thigh + LIMB.shin;
 const RATE: Readonly<Record<BodyPart, number>> = { head: TURNING.headRate, chest: TURNING.chestRate, pelvis: TURNING.pelvisRate };
 
-const fraction = (value: number): number => value - Math.floor(value);
 const smooth = (t: number): number => {
   const x = Math.max(0, Math.min(1, t));
   return x * x * (3 - 2 * x);
@@ -272,7 +271,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   CHEST_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('chest'))));
 
   const moving = Math.abs(walker.speed) > TURNING.movingSpeed;
-  const legPhase: Record<Side, number> = { L: fraction(walker.phase), R: fraction(walker.phase + 0.5) };
+  const legPhase: Record<Side, number> = { L: walkingPhase(walker.phase, walker.speed), R: walkingPhase(walker.phase + 0.5, walker.speed) };
   const ahead = clamp(-lag('pelvis'), TURNING.landingLead) + lag('pelvis');
   const turnedBy = (placement: Placement, angle: number): Placement => ({
     ankle: aboutAxis(placement.ankle, pivot, up, angle),

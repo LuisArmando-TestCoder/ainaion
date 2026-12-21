@@ -2,12 +2,14 @@ import { PLANET } from '../engine/world/terrain-params.ts';
 import { CAMERA_PROFILES } from '../engine/camera/profiles.ts';
 import { createCameraRig, type CameraPose } from '../engine/camera/rig.ts';
 import { createCameraStack } from '../engine/camera/state-stack.ts';
+import type { Vec3 } from '../engine/math/vec3.ts';
 import type { WalkerState } from '../engine/physics/walker.ts';
 import { clearFraction, type Planet } from '../engine/world/planet.ts';
 
 export type { CameraPose };
 
 export interface CameraIntent {
+  readonly heading: Vec3;
   readonly yaw: number;
   readonly pitch: number;
   readonly zoom: number;
@@ -65,7 +67,7 @@ export function createFollowCamera(planet: Planet, startZoom: number): FollowCam
       const profile = settleNext ? stack.settle() : stack.update(seconds);
       if (settleNext) rig.snap();
       settleNext = false;
-      current = rig.update({ anchor: walker.position, forward: walker.forward, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, occluder, seconds);
+      current = rig.update({ anchor: walker.position, forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, occluder, seconds);
     },
     snap: () => {
       settleNext = true;

@@ -8,7 +8,7 @@ import { createRenderer, type FrameView, type PassName, type RenderStats } from 
 import { profileFrames } from './profiler.ts';
 import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
 import { sunDirection } from '../engine/world/sky.ts';
-import { distanceBetween, normalize, type Vec3 } from '../engine/math/vec3.ts';
+import { distanceBetween, normalize, sub, type Vec3 } from '../engine/math/vec3.ts';
 import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { WORLD_SEED } from '../engine/world/terrain-params.ts';
@@ -20,9 +20,12 @@ import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
 import { buildFrameView } from './frame-view.ts';
-import { createInput, journeyIntent } from './input.ts';
+import { createInput } from './input.ts';
+import { steerIntent } from './steering.ts';
+import { createViewHeading } from './view-heading.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
+const RESTING_SPEED = 0.05;
 
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -51,7 +54,9 @@ async function start(): Promise<void> {
   const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length));
   const simulation = createSimulation(planetGround(planet), startFrom(params));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
-  const input = createInput(canvas, 1);
+  const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
+  const view = createViewHeading(simulation.walker().forward);
+  let heading = simulation.walker().forward;
   const camera = createFollowCamera(planet, startZoom);
   const footprints = new Float32Array(FOOTPRINT_FLOATS);
   let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
@@ -74,10 +79,13 @@ async function start(): Promise<void> {
   };
   const advance = (seconds: number): void => {
     previous = snapshot();
-    const controls = input.read();
-    simulation.step(journeyIntent(controls, simulation.walker(), simulation.sun()), seconds);
+    const controls = input.read(seconds);
+    const seen = camera.pose();
+    const cameraForward = sub(seen.target, seen.eye);
+    simulation.step(steerIntent(controls.move, cameraForward, simulation.walker()), seconds);
     const walker = simulation.walker();
-    camera.update(walker, { yaw: CAMERA_SIDE_ANGLE + controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: !controls.journeying && !controls.steering }, seconds);
+    heading = view.step(walker, cameraForward, controls.looking, seconds);
+    camera.update(walker, { heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
 
   const viewFor = (output: GPUTexture): FrameView => {
@@ -108,7 +116,7 @@ async function start(): Promise<void> {
     setView: (zoom, orbit) => {
       input.setZoom(zoom);
       camera.snap();
-      camera.update(simulation.walker(), { yaw: CAMERA_SIDE_ANGLE + orbit, pitch: 0, zoom, resting: false }, 0);
+      camera.update(simulation.walker(), { heading, yaw: CAMERA_SIDE_ANGLE + orbit, pitch: 0, zoom, resting: false }, 0);
     },
     watchCreature: (index) => {
       watched = index;

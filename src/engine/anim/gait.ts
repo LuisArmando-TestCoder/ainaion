@@ -34,6 +34,14 @@ export const GAIT = {
   chestCounterYaw: 0.6,
   headSteadiness: 0.6,
   armSwing: 0.42,
+  runArmSwing: 0.5,
+  runElbowBend: 1.1,
+  runLean: 0.16,
+  runLift: 1.2,
+  runBob: 1,
+  runStance: 0.4,
+  fastestWalk: 1.5,
+  fullRun: 3.2,
   elbowSwingBend: 0.35,
   toeOff: 0.45,
   heelStrike: 0.22,
@@ -62,12 +70,26 @@ export function gaitWeight(speed: number): number {
   return Math.min(Math.abs(speed) / FULL_GAIT_SPEED, 1);
 }
 
+export function runEffort(speed: number): number {
+  return smooth((Math.abs(speed) - GAIT.fastestWalk) / (GAIT.fullRun - GAIT.fastestWalk));
+}
+
+export function stanceFractionAt(speed: number): number {
+  return STANCE_FRACTION + (GAIT.runStance - STANCE_FRACTION) * runEffort(speed);
+}
+
+export function walkingPhase(legPhase: number, speed: number): number {
+  const s = fraction(legPhase);
+  const stance = stanceFractionAt(speed);
+  return s < stance ? (s / stance) * STANCE_FRACTION : STANCE_FRACTION + ((s - stance) / (1 - stance)) * (1 - STANCE_FRACTION);
+}
+
 export function strideOnSlope(speed: number, slope: number): number {
   return strideLength(speed) * (1 - GAIT.slopeStride * Math.min(Math.abs(slope), 1));
 }
 
 export function phaseRate(speed: number, slope = 0): number {
-  return (STANCE_FRACTION * Math.abs(speed)) / strideOnSlope(speed, slope);
+  return (stanceFractionAt(speed) * Math.abs(speed)) / strideOnSlope(speed, slope);
 }
 
 const fraction = (value: number): number => value - Math.floor(value);
@@ -119,7 +141,7 @@ function placeFoot(side: Side, legPhase: number, stance: Stance, heelRaise: numb
   const x = sideSign(side) * LIMB.hipHalfWidth;
   const offset = footOffset(legPhase, stride, stance.ahead);
   const forward = offset.forward * weight;
-  const lift = offset.lift * weight * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0));
+  const lift = offset.lift * weight * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0)) * (1 + GAIT.runLift * stance.effort);
   const heelGround = clampHeight(terrain.ground(sideSign(side), forward));
   const toeGround = clampHeight(terrain.ground(sideSign(side), forward + LIMB.footReach));
   const groundPitch = Math.atan2(toeGround - heelGround, LIMB.footReach);
@@ -155,10 +177,10 @@ function banked(point: Vec3, side: number): Vec3 {
   return rotateAround(point, FORWARD, -side);
 }
 
-function arm(side: Side, shoulder: Vec3, swing: number): Partial<Record<Joint, Vec3>> {
+function arm(side: Side, shoulder: Vec3, swing: number, pumping: number): Partial<Record<Joint, Vec3>> {
   const rest = (from: Joint, to: Joint): Vec3 => sub(REST_POSE[to], REST_POSE[from]);
   const swung = (v: Vec3): Vec3 => rotateAround(v, RIGHT, -swing);
-  const extraBend = GAIT.elbowSwingBend * Math.max(swing, 0);
+  const extraBend = GAIT.elbowSwingBend * Math.max(swing, 0) + GAIT.runElbowBend * pumping;
   const curled = (v: Vec3): Vec3 => rotateAround(swung(v), RIGHT, -extraBend);
   const elbow = add(shoulder, swung(rest(`shoulder${side}`, `elbow${side}`)));
   const wrist = add(elbow, curled(rest(`elbow${side}`, `wrist${side}`)));
@@ -187,9 +209,11 @@ export const UPRIGHT: Lean = { forward: 0, side: 0 };
 interface Stance {
   readonly lean: Lean;
   readonly phase: number;
+  readonly legPhase: Readonly<Record<Side, number>>;
   readonly stride: number;
   readonly ahead: number;
   readonly weight: number;
+  readonly effort: number;
   readonly terrain: Terrain;
   readonly idle: IdleMotion;
 }
@@ -200,12 +224,12 @@ interface Assembly {
 }
 
 function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): Assembly {
-  const { phase, weight, terrain } = stance;
+  const { phase, weight, effort, terrain } = stance;
   const bank = stance.lean.side;
   const cycle = 2 * Math.PI * phase;
   const feet = {
-    L: placeFoot('L', phase, stance, heelRaise.L),
-    R: placeFoot('R', phase + 0.5, stance, heelRaise.R),
+    L: placeFoot('L', stance.legPhase.L, stance, heelRaise.L),
+    R: placeFoot('R', stance.legPhase.R, stance, heelRaise.R),
   };
   const rest = 1 - weight;
   const idle = stance.idle;
@@ -213,11 +237,11 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const roll = -GAIT.roll * weight * Math.cos(cycle - 0.6 * Math.PI) + idle.roll * rest;
   const sway = -GAIT.sway * weight * Math.cos(cycle - 0.6 * Math.PI) + idle.sway * rest;
   const hipOffset = (side: Side): Vec3 => yawed([sideSign(side) * LIMB.hipHalfWidth, sideSign(side) * roll * LIMB.hipHalfWidth, 0], yaw);
-  const desired = REST_HIP_Y - GAIT.kneeSoftening * weight - GAIT.bob * weight * 0.5 * (1 + Math.cos(2 * cycle));
+  const desired = REST_HIP_Y - GAIT.kneeSoftening * weight - GAIT.bob * weight * (1 + GAIT.runBob * effort) * 0.5 * (1 + Math.cos(2 * cycle));
   const reachable = (side: Side): number => highestReachableHip(sway + hipOffset(side)[0], hipOffset(side)[2], feet[side].ankle) - hipOffset(side)[1];
   const hipY = Math.min(desired, ...SIDES.filter((side) => feet[side].planted).map(reachable));
   const midHip: Vec3 = [sway, hipY, 0];
-  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
+  const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.runLean * effort + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
   const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(banked(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), bank * 0.5), yaw));
   const belly = pelvisPart('belly');
   const chestYaw = -GAIT.chestCounterYaw * yaw;
@@ -226,7 +250,7 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const neck = chestPart('neck');
   const gaze = yawed(tilted(sub(REST_POSE.head, REST_POSE.neck), lean * (1 - GAIT.headSteadiness) + idle.headPitch * rest), idle.headYaw * rest);
   const head = add(neck, gaze);
-  const swing = GAIT.armSwing * weight * Math.cos(cycle) + idle.armSway * rest;
+  const swing = (GAIT.armSwing + GAIT.runArmSwing * effort) * weight * Math.cos(cycle) + idle.armSway * rest;
 
   const legs = SIDES.flatMap((side) => {
     const hip = add(midHip, hipOffset(side));
@@ -242,8 +266,8 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
     neck,
     head,
     ...Object.fromEntries(legs),
-    ...arm('L', chestPart('shoulderL'), -swing),
-    ...arm('R', chestPart('shoulderR'), swing),
+    ...arm('L', chestPart('shoulderL'), -swing, effort),
+    ...arm('R', chestPart('shoulderR'), swing, effort),
   } as MutablePose;
   return { pose, shortfall: { L: Math.max(desired - reachable('L'), 0), R: Math.max(desired - reachable('R'), 0) } };
 }
@@ -257,8 +281,8 @@ export function targetPose(phase: number, speed: number, ground: FootGround = FL
   const weight = gaitWeight(speed);
   const slope = Math.max(-1, Math.min(1, (clampHeight(ground(0, GAIT.slopeProbe)) - clampHeight(ground(0, -GAIT.slopeProbe))) / (2 * GAIT.slopeProbe)));
   const ahead = reachAhead(speed);
-  const stance: Stance = { lean, phase, weight, ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideOnSlope(speed, slope) };
-  const legPhase: Record<Side, number> = { L: phase, R: phase + 0.5 };
+  const legPhase: Record<Side, number> = { L: walkingPhase(phase, speed), R: walkingPhase(phase + 0.5, speed) };
+  const stance: Stance = { lean, phase, legPhase, weight, effort: runEffort(speed), ahead, idle: idleMotion(seconds), terrain: { ground, slope }, stride: strideOnSlope(speed, slope) };
   const heelRaise = { L: 0, R: 0 };
   let built = assemble(stance, heelRaise);
   for (let pass = 0; pass < HEEL_RAISE_PASSES; pass++) {

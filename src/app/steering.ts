@@ -1,0 +1,51 @@
+import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../engine/math/vec3.ts';
+import { PACES, rightOf, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/walker.ts';
+
+export interface MoveCommand {
+  readonly ahead: number;
+  readonly aside: number;
+  readonly sprinting: boolean;
+  readonly walking: boolean;
+}
+
+export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false };
+
+export const STEERING = {
+  deadZone: 0.18,
+  strollTilt: 0.45,
+  walkTilt: 0.8,
+  turnGain: 4,
+  quickestTurn: 2.2,
+} as const;
+
+export function withoutDeadZone(x: number, y: number): readonly [number, number] {
+  const tilt = Math.hypot(x, y);
+  if (tilt < STEERING.deadZone) return [0, 0];
+  const live = Math.min(1, (tilt - STEERING.deadZone) / (1 - STEERING.deadZone));
+  return [(x / tilt) * live, (y / tilt) * live];
+}
+
+function tiltPace(tilt: number): number {
+  if (tilt <= STEERING.strollTilt) return (PACES.stroll * tilt) / STEERING.strollTilt;
+  if (tilt <= STEERING.walkTilt) return PACES.stroll + ((PACES.walk - PACES.stroll) * (tilt - STEERING.strollTilt)) / (STEERING.walkTilt - STEERING.strollTilt);
+  return PACES.walk + ((PACES.jog - PACES.walk) * (tilt - STEERING.walkTilt)) / (1 - STEERING.walkTilt);
+}
+
+export function paceOf(command: MoveCommand): number {
+  const tilt = Math.min(1, Math.hypot(command.ahead, command.aside));
+  if (tilt === 0) return 0;
+  if (command.sprinting) return PACES.sprint;
+  return command.walking ? Math.min(tiltPace(tilt), PACES.walk) : tiltPace(tilt);
+}
+
+export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState): WalkerIntent {
+  const pace = paceOf(command);
+  if (pace === 0) return { forward: 0, turn: 0 };
+  const up = upOf(walker);
+  const ahead = normalize(tangentPart(cameraForward, up));
+  const aside = cross(ahead, up);
+  const wanted = normalize(add(scale(ahead, command.ahead), scale(aside, command.aside)));
+  const error = Math.atan2(dot(wanted, rightOf(walker)), dot(wanted, walker.forward));
+  const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
+  return { forward: pace * Math.max(0, Math.cos(error)), turn };
+}
