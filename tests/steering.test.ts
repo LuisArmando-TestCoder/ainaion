@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STILL, STEERING, paceOf, steerIntent, withoutDeadZone, type MoveCommand } from '../src/app/steering.ts';
+import { createHeadingLatch, STILL, STEERING, paceOf, steerIntent, withoutDeadZone, type MoveCommand } from '../src/app/steering.ts';
 import { createViewHeading, VIEW_FOLLOW } from '../src/app/view-heading.ts';
 import { stanceFractionAt, STANCE_FRACTION } from '../src/engine/anim/gait.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
@@ -136,4 +136,25 @@ test('the camera keeps its heading while you look, and only drifts behind a movi
   let still: Vec3 = NORTH;
   for (let t = 0; t < 5; t += STEP) still = resting.step({ ...walker, speed: 0 }, still, false, STEP);
   assert.ok(dot(still, NORTH) > 1 - 1e-9);
+});
+
+test('spinning the camera while a direction is held does not change where the being is going', () => {
+  const latch = createHeadingLatch();
+  const up = START;
+  assert.ok(dot(latch.reference(AHEAD, EAST, up), EAST) > 1 - 1e-9);
+  assert.ok(dot(latch.reference(AHEAD, NORTH, up), EAST) > 1 - 1e-9, 'the held direction followed the camera');
+  assert.ok(dot(latch.reference({ ...AHEAD, sprinting: true }, NORTH, up), EAST) > 1 - 1e-9, 'sprinting re-aimed the being');
+});
+
+test('a new direction, or pressing again after letting go, is read against the camera as it is now', () => {
+  const latch = createHeadingLatch();
+  const up = START;
+  latch.reference(AHEAD, EAST, up);
+  assert.ok(dot(latch.reference({ ...STILL, aside: 1 }, NORTH, up), NORTH) > 1 - 1e-9);
+  latch.reference(STILL, NORTH, up);
+  assert.ok(dot(latch.reference({ ...STILL, aside: 1 }, EAST, up), EAST) > 1 - 1e-9);
+  const nudged = { ...STILL, ahead: Math.cos(0.1), aside: Math.sin(0.1) };
+  latch.reference(STILL, EAST, up);
+  latch.reference(AHEAD, EAST, up);
+  assert.ok(dot(latch.reference(nudged, NORTH, up), EAST) > 1 - 1e-9, 'a small stick wobble re-aimed the being');
 });

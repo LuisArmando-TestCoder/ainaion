@@ -6,7 +6,7 @@ import { between, type Snapshot } from './interpolation.ts';
 import { createGpuContext } from '../engine/gpu/context.ts';
 import { createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/renderer.ts';
 import { profileFrames } from './profiler.ts';
-import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
+import { createSimulation, planetGround, startDirection, type Simulation } from '../engine/physics/simulation.ts';
 import { sunDirection } from '../engine/world/sky.ts';
 import { distanceBetween, normalize, sub, type Vec3 } from '../engine/math/vec3.ts';
 import { headOf } from '../engine/life/creature.ts';
@@ -21,11 +21,22 @@ import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createInput } from './input.ts';
-import { steerIntent } from './steering.ts';
+import { createHeadingLatch, steerIntent } from './steering.ts';
 import { createViewHeading } from './view-heading.ts';
+import { createSound, type Hit } from './audio/sound.ts';
+import { WALK_SPEED } from '../engine/physics/walker.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
 const RESTING_SPEED = 0.05;
+const SOFTEST_STEP = 0.35;
+const HARDEST_FALL = 4;
+
+function hitsOf(simulation: Simulation): readonly Hit[] {
+  const pace = Math.min(1, Math.abs(simulation.walker().speed) / (WALK_SPEED * 2));
+  const steps = Array.from({ length: simulation.landings() }, (): Hit => ({ strength: SOFTEST_STEP + (1 - SOFTEST_STEP) * pace, heavy: false }));
+  const knocks = simulation.impacts().map((impact): Hit => ({ strength: Math.min(1, impact.speed / HARDEST_FALL), heavy: true }));
+  return [...steps, ...knocks];
+}
 
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -56,6 +67,11 @@ async function start(): Promise<void> {
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
   const view = createViewHeading(simulation.walker().forward);
+  const sound = createSound();
+  const latch = createHeadingLatch();
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyM' && !event.repeat) sound.toggleMute();
+  });
   let heading = simulation.walker().forward;
   const camera = createFollowCamera(planet, startZoom);
   const footprints = new Float32Array(FOOTPRINT_FLOATS);
@@ -82,9 +98,11 @@ async function start(): Promise<void> {
     const controls = input.read(seconds);
     const seen = camera.pose();
     const cameraForward = sub(seen.target, seen.eye);
-    simulation.step(steerIntent(controls.move, cameraForward, simulation.walker()), seconds);
+    const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
+    simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     const walker = simulation.walker();
     heading = view.step(walker, cameraForward, controls.looking, seconds);
+    sound.update(simulation.breath(), hitsOf(simulation), seconds);
     camera.update(walker, { heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
 

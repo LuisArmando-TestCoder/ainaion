@@ -1,4 +1,6 @@
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
+import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
+import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection } from '../world/sky.ts';
@@ -12,17 +14,20 @@ import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
-import { createWalker, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { createWalker, PACES, stepWalker, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
-  readonly step: (intent: WalkerIntent, seconds: number) => void;
+  readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
   readonly headTurn: () => number;
   readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
+  readonly landings: () => number;
+  readonly effort: () => EffortState;
+  readonly breath: () => BreathState;
   readonly seconds: () => number;
   readonly sun: () => Vec3;
   readonly creatures: () => readonly Creature[];
@@ -33,6 +38,23 @@ const HERD_SEED = 1;
 
 function footstepSound(position: Vec3, speed: number): Sound {
   return { position, loudness: QUIETEST_STEP + (1 - QUIETEST_STEP) * Math.min(1, Math.abs(speed) / WALK_SPEED) };
+}
+
+const CHEST_RISE = { resting: 0.007, labouring: 0.016 } as const;
+const EXERTION = { paceCurve: 1.3, climbing: 3, joltSpeed: 4, gentlestJolt: 1.2 } as const;
+
+export function movementDemands(walker: WalkerState): readonly Demand[] {
+  const pace = Math.abs(walker.speed) / (WALK_SPEED * PACES.sprint);
+  const climb = Math.max(0, walker.slope * Math.sign(walker.speed)) * Math.min(1, Math.abs(walker.speed) / WALK_SPEED);
+  return [
+    { source: 'pace', level: Math.min(1, pace) ** EXERTION.paceCurve },
+    { source: 'climb', level: EXERTION.climbing * climb },
+  ];
+}
+
+function joltOf(impacts: readonly Impact[]): number {
+  const hardest = Math.max(0, ...impacts.map((impact) => impact.speed));
+  return hardest < EXERTION.gentlestJolt ? 0 : Math.min(1, hardest / EXERTION.joltSpeed);
 }
 
 const START_SUN_ANGLE = 1.25;
@@ -54,6 +76,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
   let impacts: readonly Impact[] = [];
+  let landings = 0;
+  let effort = RESTED;
+  let breath = CALM;
   const lean = createLeanFilter();
   const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
@@ -61,9 +86,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   return {
     ground,
     footprints,
-    step: (intent, seconds) => {
+    step: (intent, seconds, demands = []) => {
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground);
-      const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
+      const leaning = { ...lean.step(desiredLean(walker, result.state, seconds), seconds), chestRise: lungFill(breath) * (CHEST_RISE.resting + CHEST_RISE.labouring * breath.depth) };
       walker = result.state;
       const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
       const nextTarget = turned.pose;
@@ -74,6 +99,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
+      landings = turned.landed.length;
+      effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
+      breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       herd.step({ seconds: elapsed, stranger: walker, sounds: plants.map((plant) => footstepSound(plant.position, walker.speed)) }, seconds, terrain);
@@ -83,6 +111,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
+    landings: () => landings,
+    effort: () => effort,
+    breath: () => breath,
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),
     creatures: herd.creatures,

@@ -49,3 +49,26 @@ export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: W
   const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
   return { forward: pace * Math.max(0, Math.cos(error)), turn };
 }
+
+export interface HeadingLatch {
+  readonly reference: (command: MoveCommand, cameraForward: Vec3, up: Vec3) => Vec3;
+}
+
+export const LATCH = { stickRadians: 0.2 } as const;
+
+export function createHeadingLatch(): HeadingLatch {
+  let held: { readonly stick: number; readonly forward: Vec3 } | null = null;
+  return {
+    reference: (command, cameraForward, up) => {
+      const seen = normalize(tangentPart(cameraForward, up));
+      if (command.ahead === 0 && command.aside === 0) {
+        held = null;
+        return seen;
+      }
+      const stick = Math.atan2(command.aside, command.ahead);
+      const turned = held === null ? Infinity : Math.abs(Math.atan2(Math.sin(stick - held.stick), Math.cos(stick - held.stick)));
+      held = held === null || turned > LATCH.stickRadians ? { stick, forward: seen } : { stick: held.stick, forward: normalize(tangentPart(held.forward, up)) };
+      return held.forward;
+    },
+  };
+}
