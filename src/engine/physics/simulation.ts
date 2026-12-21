@@ -3,7 +3,7 @@ import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts'
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
-import { sunDirection } from '../world/sky.ts';
+import { sunDirection, localClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
@@ -123,7 +123,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
-      herd.step({ seconds: elapsed, stranger: walker, sounds: steps }, seconds, terrain);
+      herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('footstep', walker.position, STROKE_SPLASH, true, waters)] : []),

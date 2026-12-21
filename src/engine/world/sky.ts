@@ -2,13 +2,28 @@ import { normalize, type Vec3 } from '../math/vec3.ts';
 
 export type { Vec3 };
 
-const DAY_SECONDS = 1440;
+export const DAY_SECONDS = 1440;
 const AXIS_TILT = 0.4;
 const START_ANGLE = 0.3;
 
 export function sunDirection(seconds: number): Vec3 {
   const angle = START_ANGLE + (seconds / DAY_SECONDS) * Math.PI * 2;
   return normalize([Math.cos(angle) * Math.cos(AXIS_TILT), Math.sin(AXIS_TILT), Math.sin(angle) * Math.cos(AXIS_TILT)]);
+}
+
+export interface LocalClock {
+  readonly hour: number;
+  readonly day: number;
+}
+
+const HOURS = 24;
+
+export function localClock(position: Vec3, seconds: number): LocalClock {
+  const longitude = Math.atan2(position[2], position[0]);
+  const noonOffset = HOURS / 2 + (HOURS * (START_ANGLE - longitude)) / (2 * Math.PI);
+  const localHours = (HOURS * seconds) / DAY_SECONDS + noonOffset;
+  const day = Math.floor(localHours / HOURS);
+  return { hour: localHours - day * HOURS, day };
 }
 
 export const MOON = {

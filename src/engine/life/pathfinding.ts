@@ -2,6 +2,8 @@ import { createMinHeap } from '../math/min-heap.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { onSurface, type Surface } from './surface.ts';
 
+export const WADE_DEPTH = 0.1;
+
 export interface Terrain extends Surface {
   readonly waterRadius: number;
 }
@@ -54,7 +56,7 @@ export function findPath(terrain: Terrain, request: PathRequest): Path {
     points.set(key, point);
     return point;
   };
-  const dry = (cell: Cell): boolean => Math.hypot(...pointAt(cell)) >= terrain.waterRadius;
+  const dry = (cell: Cell): boolean => Math.hypot(...pointAt(cell)) >= terrain.waterRadius - WADE_DEPTH;
   const offset = sub(request.to, origin);
   const clamp = (value: number): number => Math.max(-PATH_GRID.half, Math.min(PATH_GRID.half, Math.round(value / PATH_GRID.cell)));
   const goal: Cell = { i: clamp(dot(offset, east)), j: clamp(dot(offset, north)) };

@@ -13,6 +13,8 @@ import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { WORLD_SEED } from '../engine/world/terrain-params.ts';
 import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
+import { localClock } from '../engine/world/sky.ts';
+import { clockText } from './clock-text.ts';
 import { SAND_FLOATS } from '../engine/world/sand-params.ts';
 import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
 import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
@@ -110,6 +112,11 @@ async function start(): Promise<void> {
     stats = renderer.render(viewFor(output), output, skipped);
   };
 
+  const clockElement = document.getElementById('clock');
+  const showClock = (): void => {
+    const text = clockText(localClock(simulation.walker().position, simulation.seconds()));
+    if (clockElement && clockElement.textContent !== text) clockElement.textContent = text;
+  };
   const statsElement = document.getElementById('stats');
   const overlay = statsElement ? createStatsOverlay(statsElement, params.has('stats')) : undefined;
   let scale = startingScale();
@@ -119,6 +126,7 @@ async function start(): Promise<void> {
     const ratio = pixelRatioOf(scale);
     const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
     drawInto(output);
+    showClock();
     overlay?.record({ frameSeconds, width: output.width, height: output.height, pixelRatio: ratio, chunks: stats.chunksDrawn, triangles: stats.triangles, stepMilliseconds });
   };
 
@@ -153,7 +161,7 @@ async function start(): Promise<void> {
         chunksDrawn: stats.chunksDrawn,
         triangles: stats.triangles,
         buildMilliseconds: timings,
-        creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
+        creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };
     },
   });

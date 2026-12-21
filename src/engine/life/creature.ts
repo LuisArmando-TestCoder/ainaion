@@ -1,9 +1,10 @@
 import { createRng, type Rng } from '../rng/rng.ts';
-import { distanceBetween, sub, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { createBody, stepBody, type CreatureBody, type Drive } from './creature-body.ts';
 import type { Sound } from './hearing.ts';
 import { calmMind, think, type Mind, type Stranger } from './mind.ts';
 import { findPath, type Path, type Terrain } from './pathfinding.ts';
+import { MIDNIGHT, shallowsNear, type Clock } from './routine.ts';
 import type { Species } from './species.ts';
 
 export interface Creature {
@@ -20,6 +21,7 @@ export interface World {
   readonly seconds: number;
   readonly stranger: Stranger;
   readonly sounds: readonly Sound[];
+  readonly clockAt?: (position: Vec3) => Clock;
 }
 
 export function createCreature(species: Species, at: Vec3, heading: Vec3, terrain: Terrain, seed: number): Creature {
@@ -51,13 +53,24 @@ function nextWaypoint(path: Path, start: number, head: Vec3, arriveDistance: num
 function driveFor(creature: Creature, waypoint: number): Drive {
   const { mind, path, species, body } = creature;
   const head = headOf(creature);
-  const moving = mind.mood === 'wander' || mind.mood === 'investigate' || mind.mood === 'flee';
-  if (moving && path && !arrivedAt(creature)) return { toward: sub(path.waypoints[waypoint], head), speed: species.speeds[mind.mood] };
+  const pace = mind.mood === 'chore' ? species.speeds.wander : mind.mood === 'wander' || mind.mood === 'investigate' || mind.mood === 'flee' ? species.speeds[mind.mood] : 0;
+  if (pace > 0 && path && !arrivedAt(creature)) return { toward: sub(path.waypoints[waypoint], head), speed: pace };
   return { toward: mind.lookAt ? sub(mind.lookAt, head) : body.heading, speed: 0 };
 }
 
 export function stepCreature(creature: Creature, world: World, seconds: number, terrain: Terrain): Creature {
-  const mind = think(creature.species, creature.mind, { seconds: world.seconds, position: headOf(creature), arrived: arrivedAt(creature), stranger: world.stranger, sounds: world.sounds }, creature.rng);
+  const head = headOf(creature);
+  const senses = {
+    seconds: world.seconds,
+    position: head,
+    arrived: arrivedAt(creature),
+    stranger: world.stranger,
+    sounds: world.sounds,
+    clock: world.clockAt?.(head) ?? MIDNIGHT,
+    wet: terrain.under(normalize(head)).radius < terrain.waterRadius,
+    findWater: () => shallowsNear(head, terrain),
+  };
+  const mind = think(creature.species, creature.mind, senses, creature.rng);
   const route = planned(creature, mind, world.seconds, terrain);
   const waypoint = route.path ? nextWaypoint(route.path, route.waypoint, headOf(creature), creature.species.arriveDistance) : 0;
   const steering = { ...creature, mind, ...route, waypoint };

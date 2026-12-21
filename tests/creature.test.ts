@@ -6,6 +6,7 @@ import { legFrame, reachOf } from '../src/engine/life/limb-motor.ts';
 import { calmMind, think, type Senses, type Stranger } from '../src/engine/life/mind.ts';
 import type { Terrain } from '../src/engine/life/pathfinding.ts';
 import { createPopulation } from '../src/engine/life/population.ts';
+import { MIDNIGHT } from '../src/engine/life/routine.ts';
 import { DUNE_SKINK, type Species } from '../src/engine/life/species.ts';
 import { distanceBetween, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
@@ -68,7 +69,7 @@ for (const [mood, speed] of Object.entries(DUNE_SKINK.speeds)) {
 }
 
 function senses(overrides: Partial<Senses>): Senses {
-  return { seconds: 10, position: pointAt(0, 0), arrived: false, stranger: FAR_AWAY, sounds: [], ...overrides };
+  return { seconds: 10, position: pointAt(0, 0), arrived: false, stranger: FAR_AWAY, sounds: [], clock: MIDNIGHT, wet: false, findWater: () => null, ...overrides };
 }
 
 test('a resting creature hears a footstep in range and goes to look from a shy distance', () => {
