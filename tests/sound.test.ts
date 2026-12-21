@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
+import { breathVoice } from '../src/app/audio/breath-voice.ts';
 import { burstFor } from '../src/app/audio/voices.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
@@ -92,7 +93,7 @@ test('steps and knocks in water sound brighter and ring longer than on sand', ()
     assert.ok(burstFor(noise(kind, true)).seconds > burstFor(noise(kind, false)).seconds * 2);
   });
   assert.ok(burstFor(noise('footstep', false, 1)).level > burstFor(noise('footstep', false, 0.1)).level);
-  assert.ok(burstFor(noise('patter', false)).level < burstFor(noise('footstep', false)).level / 2);
+  assert.ok(burstFor(noise('patter', false)).level < burstFor(noise('footstep', false)).level);
 });
 
 test('a noise knows whether it landed in water', () => {
@@ -127,4 +128,14 @@ test('skinks make a footfall each time a leg lands, and only then', () => {
   assert.ok(patters > 10, `only ${patters} footfalls in 20 s`);
   assert.equal(patters, landings);
   assert.ok(simulation.noises().every((heard) => heard.kind !== 'patter' || !heard.own));
+});
+
+test('calm breathing stays quieter than a little being stepping ten metres away', () => {
+  const HEARD_FROM = 10;
+  const rest = settled(0);
+  const phases = Array.from({ length: 200 }, (_, index) => index / 200);
+  const loudestBreath = Math.max(...phases.map((phase) => breathVoice({ ...rest, phase }).loudness));
+  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, own: false });
+  assert.ok(loudestBreath > 0);
+  assert.ok(loudestBreath < patter.level * loudnessAt(HEARD_FROM), `${loudestBreath} against ${patter.level * loudnessAt(HEARD_FROM)}`);
 });

@@ -26,6 +26,8 @@ export interface FrameView {
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
   readonly footprints: Float32Array;
+  readonly ripples: Float32Array;
+  readonly rippleCount: number;
   readonly footprintCount: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
@@ -51,7 +53,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = createGrassPass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
-  const composite = createCompositePass(device, format, world.frame, createCloudNoise(device, planet.seed), luts, planet.seed);
+  const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const sceneTargets = createSceneTargetCache(device);
   let frameIndex = 0;
 
@@ -67,11 +69,12 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('camera', [...view.camera, view.seconds]);
       put('sun', [...view.sun, view.sunIntensity]);
       put('walker', [...view.walker, view.footprintCount]);
-      put('screen', [output.width, output.height, frameIndex++, 0]);
+      put('screen', [output.width, output.height, frameIndex++, view.rippleCount]);
       put('clouds', [...view.cloudDrift, view.cloudCoverage]);
       put('moon', [...view.moon, view.moonRadius]);
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.footprints, 0, view.footprints);
+      device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
       creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
 

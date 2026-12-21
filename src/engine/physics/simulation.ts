@@ -12,6 +12,7 @@ import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, plantOf, type FootprintField } from './footprints.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { nearestWater, noiseAt, type Noise } from './noises.ts';
+import { createRippleField, type RippleField } from './ripples.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
@@ -21,6 +22,7 @@ import { createWalker, PACES, stepWalker, WALK_SPEED, type Ground, type WalkerIn
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
+  readonly ripples: RippleField;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
@@ -76,6 +78,7 @@ export function planetGround(planet: Planet): Ground {
 
 export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {
   const footprints = createFootprintField();
+  const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
@@ -95,6 +98,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   return {
     ground,
     footprints,
+    ripples,
     step: (intent, seconds, demands = []) => {
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
@@ -120,6 +124,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
+      noises.filter((heard) => heard.wet).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
       sinceWaterSearch += seconds;
       if (sinceWaterSearch >= WATER_SEARCH_SECONDS) {
         water = nearestWater(walker.position, walker.forward, waters);

@@ -1,7 +1,9 @@
+import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
 
-export const CLOUD_LAYER = { bottom: 40, top: 58 } as const;
+export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
 export const SKY_DOWNSCALE = 2;
+export const RIPPLE_SLOTS = RIPPLE.capacity;
 export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
 
 const SCREEN_WGSL = `
@@ -193,6 +195,11 @@ ${LUT_BINDINGS_WGSL}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
 @group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
+struct Ripple {
+  place: vec4f,
+  force: vec4f,
+}
+@group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 fn stars(direction: vec3f) -> vec3f {
@@ -252,9 +259,10 @@ const WAVE_TURN = 2.2;
 const WAVE_DRAG = 0.12;
 const SHORE_SOFTNESS = 0.07;
 const REFRACTION_PIXELS = 26.0;
-const REFLECTION_STEPS = 8;
-const REFLECTION_FIRST_STEP = 0.9;
-const REFLECTION_GROWTH = 1.75;
+const REFLECTION_STEPS = 12;
+const REFLECTION_REFINEMENTS = 4;
+const REFLECTION_FIRST_STEP = 0.25;
+const REFLECTION_GROWTH = 1.5;
 const FOAM_DEPTH = 0.16;
 
 struct Tangents {
@@ -290,6 +298,30 @@ fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
   return slope;
 }
 
+const RIPPLE_SPEED = ${RIPPLE.metresPerSecond.toFixed(3)};
+const RIPPLE_HEIGHT = 0.0035;
+
+fn rippleSlope(p: vec3f, up: vec3f) -> vec3f {
+  var slope = vec3f(0.0);
+  let count = i32(frame.screen.w);
+  for (var i = 0; i < count; i++) {
+    let ripple = ripples[i];
+    let age = ripple.place.w;
+    let outward = p - ripple.place.xyz;
+    let across = outward - up * dot(outward, up);
+    let distance = max(length(across), 1e-3);
+    let front = RIPPLE_SPEED * age;
+    let behind = front - distance;
+    let spacing = 0.28 + 0.16 * distance;
+    let width = 0.25 + 0.5 * front;
+    let ring = exp(-(behind * behind) / (width * width)) * step(-0.5 * spacing, behind);
+    let fade = ripple.force.x * exp(-age * 0.7) / (1.0 + distance * 0.9);
+    let k = 6.2831853 / spacing;
+    slope += (across / distance) * RIPPLE_HEIGHT * fade * ring * k * cos(behind * k);
+  }
+  return slope;
+}
+
 fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
   let basis = tangentsOf(up);
   let x = dot(p, basis.east);
@@ -313,26 +345,42 @@ fn onScreen(p: vec3f) -> ScreenPoint {
   return ScreenPoint(clamp(pixel, vec2i(0), vec2i(size) - vec2i(1)), ndc, select(0.0, smoothstep(0.0, 0.12, margin), clip.w > 0.0));
 }
 
-fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
+fn gapBehind(probe: vec3f, spot: ScreenPoint) -> f32 {
+  let depth = textureLoad(sceneDepth, spot.pixel, 0);
+  if (depth <= 0.0) {
+    return -1.0;
+  }
   let origin = frame.camera.xyz;
+  return length(probe - origin) - length(unproject(spot.ndc, depth) - origin);
+}
+
+fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
   let fallback = skyAmbient(mirrored, sun) * mix(2.6, 1.3, clamp(dot(mirrored, normalize(p)), 0.0, 1.0));
   var reach = REFLECTION_FIRST_STEP;
   var travelled = 0.0;
   for (var i = 0; i < REFLECTION_STEPS; i++) {
-    travelled += reach;
-    let probe = p + mirrored * travelled;
+    let probe = p + mirrored * (travelled + reach);
     let spot = onScreen(probe);
     if (spot.inside <= 0.0) {
       return fallback;
     }
-    let depth = textureLoad(sceneDepth, spot.pixel, 0);
-    if (depth > 0.0) {
-      let solid = length(unproject(spot.ndc, depth) - origin);
-      let gap = length(probe - origin) - solid;
-      if (gap > 0.0 && gap < reach * 1.5 + 1.0) {
-        return mix(fallback, textureLoad(sceneColor, spot.pixel, 0).rgb, spot.inside);
+    let gap = gapBehind(probe, spot);
+    if (gap > 0.0 && gap < reach + 0.3) {
+      var near = travelled;
+      var beyond = travelled + reach;
+      for (var j = 0; j < REFLECTION_REFINEMENTS; j++) {
+        let middle = 0.5 * (near + beyond);
+        let between = p + mirrored * middle;
+        if (gapBehind(between, onScreen(between)) > 0.0) {
+          beyond = middle;
+        } else {
+          near = middle;
+        }
       }
+      let hit = onScreen(p + mirrored * beyond);
+      return mix(fallback, textureLoad(sceneColor, hit.pixel, 0).rgb, hit.inside);
     }
+    travelled += reach;
     reach *= REFLECTION_GROWTH;
   }
   let far = onScreen(p + mirrored * 4000.0);
@@ -343,12 +391,24 @@ fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
   return mix(fallback, sky.light, far.inside);
 }
 
+fn bedAt(pixel: vec2i) -> vec3f {
+  let inside = clamp(pixel, vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
+  let ndc = vec2f((f32(inside.x) + 0.5) / frame.screen.x * 2.0 - 1.0, 1.0 - (f32(inside.y) + 0.5) / frame.screen.y * 2.0);
+  return unproject(ndc, textureLoad(sceneDepth, inside, 0));
+}
+
+fn bedFlatness(pixel: vec2i, up: vec3f) -> f32 {
+  let here = bedAt(pixel);
+  let facing = normalize(cross(bedAt(pixel + vec2i(1, 0)) - here, bedAt(pixel + vec2i(0, 1)) - here));
+  return smoothstep(0.55, 0.85, abs(dot(facing, up)));
+}
+
 fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: f32, surface: f32, sun: vec3f) -> vec3f {
   let origin = frame.camera.xyz;
   let up = normalize(p);
   let downward = max(abs(dot(direction, up)), 0.05);
   let footprint = surface * 2.0 / (frame.screen.y * downward);
-  let slope = waveSlope(p, up, frame.camera.w, footprint);
+  let slope = waveSlope(p, up, frame.camera.w, footprint) + rippleSlope(p, up);
   let n = normalize(up - slope);
   let depthHere = (limit - surface) * downward;
   let shore = smoothstep(0.0, SHORE_SOFTNESS, depthHere);
@@ -383,7 +443,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
     let breakup = gradientNoise3(p * 3.1 + vec3f(frame.camera.w * 0.15), 87u) * 0.5 + 0.5;
     let lapping = 0.5 + 0.5 * sin(frame.camera.w * 1.1 - depthHere * 55.0 + breakup * 4.0);
     let edge = smoothstep(FOAM_DEPTH, 0.0, depthHere);
-    let foam = edge * smoothstep(0.55, 0.9, lapping * 0.6 + breakup * 0.6 + edge * 0.35);
+    let foam = edge * smoothstep(0.55, 0.9, lapping * 0.6 + breakup * 0.6 + edge * 0.35) * bedFlatness(pixel, up);
     water = mix(water, daylight * 0.85, foam * 0.8);
   }
   return mix(straight, water, shore);

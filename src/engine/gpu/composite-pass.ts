@@ -24,7 +24,7 @@ export function skySize(sceneSide: number): number {
   return Math.ceil(sceneSide / SKY_DOWNSCALE);
 }
 
-export function createCompositePass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
+export function createCompositePass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
   const visibility = GPUShaderStage.FRAGMENT;
   const sharedLayout: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility, buffer: { type: 'uniform' } },
@@ -35,7 +35,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }] });
-  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7)] });
+  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }] });
   const fullscreen = (label: string, code: string, layout: GPUBindGroupLayout, targets: GPUColorTargetState[]): GPURenderPipeline => {
     const module = device.createShaderModule({ label, code });
     return device.createRenderPipeline({ label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
@@ -68,7 +68,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,
-        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }],
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }],
       }),
     };
     return bound;
