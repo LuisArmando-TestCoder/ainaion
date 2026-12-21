@@ -72,6 +72,12 @@ export const FOOTPRINT = {
   fillSeconds: 120,
 } as const;
 
+export const TRAIL = {
+  width: 0.1,
+  depth: 0.015,
+  longestGap: 2.6,
+} as const;
+
 export const BIOME = {
   rockSteepStart: 0.1,
   rockSteepEnd: 0.48,

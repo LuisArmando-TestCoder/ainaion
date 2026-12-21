@@ -1,5 +1,5 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
-import { FOOTPRINT, PLANET } from '../../world/terrain-params.ts';
+import { FOOTPRINT, PLANET, TRAIL } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -35,6 +35,7 @@ struct VertexOut {
 
 const FOOTPRINT_CAPACITY: u32 = ${FOOTPRINT.capacity}u;
 const FOOTPRINT_GROUP: u32 = ${FOOTPRINT.groupSize}u;
+const TRAIL_LONGEST_GAP = ${TRAIL.longestGap.toFixed(2)};
 const FOOTPRINT_REACH_SQUARED = ${(FOOTPRINT.reach ** 2).toFixed(4)};
 const DETAIL_REACH = 70.0;
 const SHADOW_REACH = 500.0;
@@ -92,6 +93,23 @@ struct PrintField {
   slope: vec3f,
 }
 
+fn trailBetween(p: vec3f, up: vec3f, before: vec3f, print: vec4f, after: vec3f) -> PrintField {
+  if (max(distance(before, print.xyz), distance(print.xyz, after)) > TRAIL_LONGEST_GAP) {
+    return PrintField(0.0, vec3f(0.0));
+  }
+  let start = 0.5 * (before + print.xyz);
+  let span = 0.5 * (print.xyz + after) - start;
+  let along = dot(p - start, span) / max(dot(span, span), 1e-6);
+  if (along < 0.0 || along >= 1.0) {
+    return PrintField(0.0, vec3f(0.0));
+  }
+  let off = p - (start + span * along);
+  let flat = off - up * dot(off, up);
+  let across = length(flat);
+  let furrow = trailDeformation(across, print.w);
+  return PrintField(furrow.x, flat / max(across, 1e-4) * furrow.y);
+}
+
 fn footprintField(p: vec3f, up: vec3f) -> PrintField {
   var total = PrintField(0.0, vec3f(0.0));
   let count = min(u32(frame.walker.w), FOOTPRINT_CAPACITY);
@@ -110,6 +128,11 @@ fn footprintField(p: vec3f, up: vec3f) -> PrintField {
         let one = footprintDeformation(dot(d, forward), dot(d, right), print.w);
         total.depth += one.offset;
         total.slope += forward * one.slope.x + right * one.slope.y;
+        if (i > 0u && i + 1u < count) {
+          let furrow = trailBetween(p, up, footprints[(i - 1u) * 2u].xyz, print, footprints[(i + 1u) * 2u].xyz);
+          total.depth += furrow.depth;
+          total.slope += furrow.slope;
+        }
       }
     }
   }
