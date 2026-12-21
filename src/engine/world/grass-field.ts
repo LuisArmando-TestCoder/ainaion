@@ -10,6 +10,7 @@ export const GRASS = {
   refreshSeconds: 2,
   bladeMin: 0.18,
   bladeMax: 0.5,
+  sparsestDetail: 0.1,
 } as const;
 
 const QUARTER_TURN = Math.PI / 4;

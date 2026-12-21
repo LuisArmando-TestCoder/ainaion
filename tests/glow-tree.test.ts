@@ -85,8 +85,8 @@ test('the glow is drawn at a reduced size and its uniform matches the shader str
 });
 
 test('a struggling machine draws fewer whole filaments, each brighter, and a fast one draws them all', () => {
-  const sparse = strandsShown(detailOf(strugglingScale(), GLOW_TREE.sparsestDetail));
-  assert.equal(strandsShown(detailOf(startingScale(), GLOW_TREE.sparsestDetail)), GLOW_TREE.strands);
+  const sparse = strandsShown(detailOf(strugglingScale()));
+  assert.equal(strandsShown(detailOf(startingScale())), GLOW_TREE.strands);
   assert.equal(sparse, GLOW_TREE.strands * GLOW_TREE.sparsestDetail);
   assert.equal(sparse % STRANDS_PER_FILAMENT, 0);
   assert.equal(strandsShown(0), sparse);

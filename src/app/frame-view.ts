@@ -15,7 +15,7 @@ const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 
-export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array): Omit<FrameView, 'treeDetail'> {
+export function buildFrameView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array): Omit<FrameView, 'detail'> {
   const seconds = simulation.seconds();
   const view = lookAt(camera.eye, camera.target, camera.up);
   const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), view);

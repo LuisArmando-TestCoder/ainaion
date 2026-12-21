@@ -34,7 +34,7 @@ export interface FrameView {
   readonly sand: Float32Array;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
-  readonly treeDetail: number;
+  readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
 }
@@ -83,7 +83,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('screen', [output.width, output.height, frameIndex++, view.rippleCount]);
       put('clouds', [...view.cloudDrift, view.cloudCoverage]);
       put('moon', [...view.moon, view.moonRadius]);
-      put('tree', [...treeSite.base, 0]);
+      put('tree', [...treeSite.base, view.detail]);
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
@@ -104,7 +104,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       pass.end();
       if (runs('sky')) composite.drawSky(encoder, scene);
       if (runs('glow tree')) {
-        glowTree.grow(encoder, view.seconds, view.treeDetail);
+        glowTree.grow(encoder, view.seconds, view.detail);
         glowTree.draw(encoder, scene, composite.glowFor(scene));
       }
       if (runs('composite')) composite.draw(encoder, scene, output);

@@ -32,7 +32,7 @@ export const GLOW_TREE = {
   arcFromStart: 0.5,
   bearings: 12,
   driestMargin: 1.5,
-  sparsestDetail: 0.1,
+  sparsestDetail: 0.25,
 } as const;
 
 export const STRANDS_PER_FILAMENT = GLOW_TREE.strands / GLOW_TREE.filaments;

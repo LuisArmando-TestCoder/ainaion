@@ -90,7 +90,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
       pass.setPipeline(drawPipeline);
       pass.setBindGroup(0, groupFor(scene));
-      pass.draw(VERTICES_PER_STRAND, shown);
+      pass.draw(VERTICES_PER_STRAND * shown);
       pass.end();
     },
   };

@@ -161,7 +161,8 @@ fn worldOf(local: vec3f) -> vec3f {
 }
 
 @vertex
-fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> StrandOut {
+fn vertexMain(@builtin(vertex_index) vertex: u32) -> StrandOut {
+  let index = vertex / 2u;
   let strand = strands[index];
   let fade = fadeOf(index, strand);
   let head = worldOf(strand.place.xyz);
@@ -170,7 +171,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let reach = max(length(streak), 1e-3);
   let along = streak / reach * clamp(reach, 0.05, LONGEST_STREAK);
   let pixel = distance(frame.camera.xyz, head) * 1.15 / frame.screen.y * GLOW_PIXELS;
-  let place = head - along * f32(vertex);
+  let place = head - along * f32(vertex % 2u);
   let thinned = min(1.0, STRAND_WIDTH / pixel);
   var out: StrandOut;
   out.clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(place, 1.0), fade > 0.0);

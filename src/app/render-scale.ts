@@ -24,8 +24,8 @@ export function pixelRatioOf(scale: RenderScale): number {
   return RENDER_SCALE.levels[scale.level]!;
 }
 
-export function detailOf(scale: RenderScale, sparsest: number): number {
-  return Math.min(1, sparsest + ((1 - sparsest) * scale.level) / RENDER_SCALE.startLevel);
+export function detailOf(scale: RenderScale): number {
+  return Math.min(1, scale.level / RENDER_SCALE.startLevel);
 }
 
 export function strugglingScale(): RenderScale {

@@ -83,7 +83,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   let biome = biomeAt(root, broadNormal(root));
   let traits = hash3(vec3i(cell, tile.x), SEED + 41u);
-  if (unitOf(traits) > smoothstep(0.05, 0.75, biome.meadow)) {
+  if (unitOf(traits) > smoothstep(0.05, 0.75, biome.meadow) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
     return;
   }
   var shadow = 0.0;
