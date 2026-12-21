@@ -18,7 +18,11 @@ const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
-const SNOW = vec3f(0.9, 0.93, 1.0);
+const SNOW = vec3f(0.3, 0.34, 0.42);
+const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
+const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
+const SNOW_LOOSENESS = 0.8;
+const SNOW_SPARKLE = 1.6;
 const SCREE = vec3f(0.6, 0.58, 0.55);
 const WET_SAND = vec3f(0.55, 0.43, 0.32);
 const GRAIN_SCALE = 90.0;
@@ -167,6 +171,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let snow = biome.snow;
   let meadow = biome.meadow;
   let sand = biome.sand;
+  let loose = sand + snow * SNOW_LOOSENESS;
   let detailed = viewDistance < DETAIL_REACH;
 
   let filterFade = (1.0 - smoothstep(4.0, 70.0, viewDistance)) * (1.0 - farField);
@@ -191,13 +196,13 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   var prints = PrintField(0.0, vec3f(0.0));
   var sandLit = 1.0;
-  if (sand > 0.01 && viewDistance < SAND_RELIEF_REACH) {
+  if (loose > 0.01 && viewDistance < SAND_RELIEF_REACH) {
     let sunken = sunkenPoint(p, up, -toCamera / viewDistance);
     prints = sandField(sunken);
-    sandLit = mix(1.0, sandSelfShadow(sunken, up, sun), sand);
+    sandLit = mix(1.0, sandSelfShadow(sunken, up, sun), loose);
   }
-  n = normalize(n - prints.slope * sand);
-  let hollow = clamp(1.0 + prints.depth * 9.0 * sand, 0.55, 1.12);
+  n = normalize(n - prints.slope * loose);
+  let hollow = clamp(1.0 + prints.depth * 9.0 * loose, 0.55, 1.12);
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -215,8 +220,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   }
   shadow = mix(shadow, facing, smoothstep(80.0, SHADOW_REACH, viewDistance)) * sandLit;
   let sunLight = sunLightAt(p, sun, frame.sun.w);
-  let flattened = n - up * dot(n, up) * 0.4 * sand;
-  let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6 + snow * 0.4);
+  let flattened = n - up * dot(n, up) * 0.4 * loose;
+  let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6);
   let contrast = clamp(sharpness * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
   let tone = in.climate.w;
   let rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
@@ -225,20 +230,26 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     grassColor = meadowColor(p, biome);
   }
   let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
-  let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + SNOW * snow;
-  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW * 0.75 * snow) * skyAmbient(n, sun) * hollow;
+  var snowColor = SNOW;
+  if (detailed && snow > 0.01) {
+    let streak = gradientNoise3(vec3f(dot(p, tf.wind) * 0.22, dot(p, tf.side) * 1.5, height * 0.4), SEED + 31u);
+    let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
+    snowColor = mix(SNOW, SNOW_SCOURED, scoured);
+  }
+  let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow;
+  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW_SHADOW * snow) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
-  color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * sand;
+  color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * loose;
 
   let halfway = normalize(sun + view);
-  color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow * sand;
+  color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow * loose;
 
   let glitterNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE * 0.7)), 33u);
   let sparkle = smoothstep(0.9975, 1.0, dot(glitterNormal, halfway)) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
-  color += sparkle * 2.0 * sunLight * shadow * sand;
+  color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
 
   return vec4f(color, 1.0);
 }

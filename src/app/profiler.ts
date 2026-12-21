@@ -27,7 +27,7 @@ export async function profileFrames(hooks: ProfileHooks, output: GPUTexture, fra
   const gpuTime = async (skipped: ReadonlySet<PassName>): Promise<number> => {
     const samples: number[] = [];
     for (let i = 0; i < frames; i++) samples.push(await settledMilliseconds(() => hooks.render(output, skipped), settled));
-    return median(samples);
+    return Math.min(...samples);
   };
   const steps = Array.from({ length: frames }, () => elapsedMilliseconds(hooks.step));
   const views = Array.from({ length: frames }, () => elapsedMilliseconds(hooks.buildView));
