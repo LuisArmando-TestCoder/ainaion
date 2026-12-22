@@ -1,4 +1,5 @@
-/** @central How the fitted coat is drawn: skinned by the body's own bones, shaded as leather, and with its skirt hung from the hips toward the planet's down and pushed clear of the leg capsules in the vertex stage so a striding leg tents the cloth instead of cutting through it. */
+/** @central How the fitted coat is drawn: skinned by the body's own bones, shaded as leather, and with its skirt moved by the simulated cloth grid's drift and then pushed clear of the leg capsules in the vertex stage so a striding leg tents the cloth instead of cutting through it. */
+import { SKIRT, SKIRT_NODES } from '../../body/coat-skirt.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../../body/figure-rig.ts';
 import type { Joint } from '../../body/anatomy.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -7,7 +8,6 @@ import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const COAT_SKIRT = {
-  hangs: 0.85,
   thighReach: 0.14,
   shinReach: 0.118,
   passes: 2,
@@ -35,9 +35,12 @@ ${LEATHER_WGSL}
 ${figureSkinWgsl(boneCount)}
 
 const NO_BELT = 1.0;
-const HIP_BONE = ${FIGURE_BONES.indexOf('hipL')}u;
 const PELVIS_AT_REST = vec3f(${FIGURE_REST.pelvis.map(f).join(', ')});
-const SKIRT_HANGS = ${f(COAT_SKIRT.hangs)};
+const TAU = 6.28318530718;
+const SKIRT_COLUMNS = ${SKIRT.columns}u;
+const SKIRT_ROWS = ${f(SKIRT.rows)};
+const SKIRT_TOP = ${f(SKIRT.top)};
+const SKIRT_HEM = ${f(SKIRT.hem)};
 const PLAIN_LEATHER = 0.0;
 const FAR_FROM_AN_EDGE = 1.0;
 const LINED = 0.0;
@@ -66,19 +69,23 @@ fn clearOfLeg(point: vec3f, top: vec3f, bottom: vec3f, reach: f32) -> vec3f {
   return point + away * (reach / gap - 1.0);
 }
 
-fn skirtHungFromTheHips(point: vec3f) -> vec3f {
-  let hips = DualQuaternion(bones[HIP_BONE * 2u], bones[HIP_BONE * 2u + 1u]);
-  let pivot = rotateBy(hips.real, PELVIS_AT_REST) + translationOf(hips);
-  let tilted = rotateBy(hips.real, vec3f(0.0, 1.0, 0.0));
-  let upright = normalize(pivot);
-  let axis = cross(tilted, upright);
-  let alike = dot(tilted, upright);
-  if (alike < -0.99) {
-    return point;
-  }
-  let offset = point - pivot;
-  let hung = offset * alike + cross(axis, offset) + axis * (dot(axis, offset) / (1.0 + alike));
-  return pivot + mix(offset, hung, SKIRT_HANGS);
+@group(1) @binding(1) var<storage, read> skirtDrift: array<vec4f, ${SKIRT_NODES}>;
+
+fn driftOfNode(column: f32, row: f32) -> vec3f {
+  return skirtDrift[u32(row) * SKIRT_COLUMNS + u32(column)].xyz;
+}
+
+fn skirtDriftAt(rest: vec3f) -> vec3f {
+  let turn = fract(atan2(rest.x, rest.z - PELVIS_AT_REST.z) / TAU + 1.0);
+  let column = clamp(turn * f32(SKIRT_COLUMNS) - 0.5, 0.0, f32(SKIRT_COLUMNS) - 1.0);
+  let row = clamp((SKIRT_TOP - rest.y) / (SKIRT_TOP - SKIRT_HEM), 0.0, 1.0) * (SKIRT_ROWS - 1.0);
+  let c0 = floor(column);
+  let c1 = min(c0 + 1.0, f32(SKIRT_COLUMNS) - 1.0);
+  let r0 = floor(row);
+  let r1 = min(r0 + 1.0, SKIRT_ROWS - 1.0);
+  let upper = mix(driftOfNode(c0, r0), driftOfNode(c1, r0), column - c0);
+  let lower = mix(driftOfNode(c0, r1), driftOfNode(c1, r1), column - c0);
+  return mix(upper, lower, row - r0);
 }
 
 fn skirtClearOfLegs(point: vec3f) -> vec3f {
@@ -92,7 +99,7 @@ ${LEG_CAPSULES}
 @vertex
 fn shellVertex(in: VertexIn) -> ShellOut {
   let body = skinned(in);
-  let world = mix(body.world, skirtClearOfLegs(skirtHungFromTheHips(body.world)), in.color.r);
+  let world = mix(body.world, skirtClearOfLegs(body.world + skirtDriftAt(in.position)), in.color.r);
   return ShellOut(frame.viewProjection * vec4f(world, 1.0), world, body.normal, in.position, in.color.r);
 }
 

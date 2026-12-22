@@ -25,6 +25,11 @@ const FIT = {
   shoulderBy: 0.16,
   room: 0.014,
   roomSearch: 0.12,
+  tailorSearch: 0.2,
+  loosest: 0.03,
+  takenIn: 0.7,
+  tailorFrom: -0.05,
+  tailorBy: 0.12,
   roomPasses: 2,
   weightPasses: 5,
   weightSmoothing: 0.5,
@@ -231,27 +236,40 @@ const bodyInfluence = (vertex) => ({ bones: Array.from(figure.attributes.subarra
 const loweredBody = bodyPoints.map((point, vertex) => armsLowered(point, bodyInfluence(vertex)));
 const loweredNormals = restNormals({ ...figure, positions: Float32Array.from(loweredBody.flat()) });
 
+function nearestSkin(point, within) {
+  let nearest = -1;
+  let closest = within ** 2;
+  for (let vertex = 0; vertex < loweredBody.length; vertex++) {
+    const body = loweredBody[vertex];
+    const span = (point[0] - body[0]) ** 2 + (point[1] - body[1]) ** 2 + (point[2] - body[2]) ** 2;
+    if (span < closest) [closest, nearest] = [span, vertex];
+  }
+  if (nearest < 0) return null;
+  const outward = at(loweredNormals, nearest);
+  return { outward, room: dot(sub(point, loweredBody[nearest]), outward) };
+}
+
 function clearOfBody(points) {
   let pushed = 0;
   const cleared = points.map((point) => {
-    let nearest = -1;
-    let closest = FIT.roomSearch ** 2;
-    for (let vertex = 0; vertex < loweredBody.length; vertex++) {
-      const body = loweredBody[vertex];
-      const span = (point[0] - body[0]) ** 2 + (point[1] - body[1]) ** 2 + (point[2] - body[2]) ** 2;
-      if (span < closest) [closest, nearest] = [span, vertex];
-    }
-    if (nearest < 0) return point;
-    const outward = at(loweredNormals, nearest);
-    const room = dot(sub(point, loweredBody[nearest]), outward);
-    if (room >= FIT.room) return point;
+    const skin = nearestSkin(point, FIT.roomSearch);
+    if (skin === null || skin.room >= FIT.room) return point;
     pushed++;
-    return add(point, scale(outward, FIT.room - room));
+    return add(point, scale(skin.outward, FIT.room - skin.room));
   });
   return { cleared, pushed };
 }
 
-let fitted = worn;
+function tailored(points) {
+  return points.map((point) => {
+    const skin = nearestSkin(point, FIT.tailorSearch);
+    if (skin === null || skin.room <= FIT.loosest) return point;
+    const aboveTheSkirt = smoothstep(FIGURE_REST.pelvis[1] + FIT.tailorFrom, FIGURE_REST.pelvis[1] + FIT.tailorBy, point[1]);
+    return sub(point, scale(skin.outward, (skin.room - FIT.loosest) * FIT.takenIn * aboveTheSkirt));
+  });
+}
+
+let fitted = tailored(worn);
 const pushes = [];
 for (let pass = 0; pass < FIT.roomPasses; pass++) {
   const { cleared, pushed } = clearOfBody(fitted);

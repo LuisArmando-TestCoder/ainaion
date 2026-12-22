@@ -19,6 +19,7 @@ export interface FrameView {
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
   readonly cape: Float32Array;
+  readonly skirtDrift: Float32Array;
   readonly sand: Float32Array;
   readonly sandBeds: readonly SandBed[];
   readonly sandBedPressed: number;

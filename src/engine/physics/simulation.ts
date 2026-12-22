@@ -25,6 +25,7 @@ import { aloft, createWalker, footingAround, PACES, stepWalker, swimming, WALK_S
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
+import { createSkirt, type Skirt } from './skirt.ts';
 import { armsClearOfCoat } from './coat-room.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
@@ -37,6 +38,7 @@ export interface Simulation {
   readonly ripples: RippleField;
   readonly wind: WindField;
   readonly cape: Cape;
+  readonly skirt: Skirt;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
@@ -124,6 +126,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
   const cape = createCape(ragdoll.pose);
+  const skirt = createSkirt(ragdoll.pose);
   let elapsed = 0;
   return {
     ground,
@@ -131,6 +134,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     ripples,
     wind,
     cape,
+    skirt,
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
@@ -153,6 +157,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
       cape.step(shown, { wind: wind.at(shown.chest), floor: Math.max(ground.under(normalize(shown.pelvis)).radius, ground.sea ?? 0) }, seconds);
+      skirt.step(shown, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(shown, side, footing));
@@ -187,6 +192,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       ragdoll = carriedRagdoll(ragdoll, passage);
       [shownBefore, shown] = [carriedPose(shownBefore, passage), carriedPose(shown, passage)];
       cape.carry(passage.point);
+      skirt.carry(passage.point);
       sinceWaterSearch = Infinity;
     },
     skip: (seconds) => {

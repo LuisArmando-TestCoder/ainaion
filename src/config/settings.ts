@@ -1,6 +1,6 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { AIRBORNE, FEATS, GAIT, IDLE, SHIELD, SWIM } from '../engine/anim/index.ts';
-import { ARM_HANG, BREATH, CAPE, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB, ROBE } from '../engine/body/index.ts';
+import { ARM_HANG, BREATH, CAPE, SKIRT, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB, ROBE } from '../engine/body/index.ts';
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
 import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
 import { COAT_METAL, COAT_PARTS, LEATHER } from '../engine/gpu/shaders/leather.wgsl.ts';
@@ -11,7 +11,7 @@ import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { STONE } from '../engine/gpu/shaders/ruin.wgsl.ts';
 import { GREEDY, PIT_SHEET } from '../engine/mesh/index.ts';
 import { DUNE_SKINK, HERD, PATH_GRID, WADE } from '../engine/life/index.ts';
-import { BANK, BANK_MOTION, CLOTH, LEAN_MOTION, MUSCLE, PACES, PARKOUR, RAGDOLL, WALLS, WALL_ROOM, SLIDE, SLOPE_EFFORT, SLOPE_MOTION, TURNING, WATER_SEARCH } from '../engine/physics/index.ts';
+import { BANK, BANK_MOTION, CLOTH, SKIRT_CLOTH, LEAN_MOTION, MUSCLE, PACES, PARKOUR, RAGDOLL, WALLS, WALL_ROOM, SLIDE, SLOPE_EFFORT, SLOPE_MOTION, TURNING, WATER_SEARCH } from '../engine/physics/index.ts';
 import {
   BIOME,
   BLADES,
@@ -50,8 +50,8 @@ import { VIEW_FOLLOW } from '../app/view-heading.ts';
 
 export const SETTINGS = {
   world: { PLANET, TERRAIN, BIOME, MATTER, HOME, SEARCH, SAND, FOOTPRINT, TRAIL, RIPPLE, WIND, GRASS, BLADES, CLUMPS, GLOW_TREE, PORTAL, MOON, MOONLIGHT, EARTH_MEDIA_PER_KM, VOID_FIGURE, VOXEL, RUINS, DIG },
-  body: { LIMB, ARM_HANG, JOINT_TOP_SPEED, JOINT_TOP_QUICKENING, JOINT_FLICKER, CONTACT_RADIUS, CAPE, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
-  motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MUSCLE, CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
+  body: { LIMB, ARM_HANG, JOINT_TOP_SPEED, JOINT_TOP_QUICKENING, JOINT_FLICKER, CONTACT_RADIUS, CAPE, SKIRT, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
+  motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MUSCLE, CLOTH, SKIRT_CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
   picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },

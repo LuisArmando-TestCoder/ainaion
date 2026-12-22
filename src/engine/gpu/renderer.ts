@@ -83,7 +83,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const upload = (view: FrameView): void => {
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
-    figure.upload(view.figureBones);
+    figure.upload(view.figureBones, view.skirtDrift);
     cape.upload(view.cape);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;

@@ -1,6 +1,7 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, cape, sky and wind. Portal rules are added afterwards by portal-views.ts. */
 import { type BodyPose, boneDualQuaternions, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, packCape } from '../engine/body/index.ts';
 import { CAPSULE_FLOATS, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
+import { SKIRT_NODES, SKIRT_NODE_FLOATS } from '../engine/body/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { length } from '../engine/math/index.ts';
 import { type Simulation } from '../engine/physics/index.ts';
@@ -14,6 +15,15 @@ const CLOUD_DRIFT = 0.0012;
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 const capeShown = new Float32Array(CAPE_POINTS * 3);
 const capeVertices = new Float32Array(CAPE_VERTICES * CAPE_VERTEX_FLOATS);
+
+const skirtShown = new Float32Array(SKIRT_NODES * SKIRT_NODE_FLOATS);
+
+function skirtBetween(simulation: Simulation, blend: number): Float32Array {
+  const before = simulation.skirt.before();
+  const now = simulation.skirt.drift();
+  for (let i = 0; i < skirtShown.length; i++) skirtShown[i] = before[i]! + (now[i]! - before[i]!) * blend;
+  return skirtShown;
+}
 
 function capeBetween(simulation: Simulation, blend: number): Float32Array {
   const before = simulation.cape.before();
@@ -57,6 +67,7 @@ function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, as
     cloudDrift: [TERRAIN.windX * seconds * CLOUD_DRIFT, TERRAIN.windY * seconds * CLOUD_DRIFT, TERRAIN.windZ * seconds * CLOUD_DRIFT],
     cloudCoverage: CLOUD_COVERAGE,
     cape: capeBetween(simulation, blend),
+    skirtDrift: skirtBetween(simulation, blend),
     figureBones: boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell()),
     sand: sand.pressing,
     sandBeds: sand.beds,
