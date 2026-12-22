@@ -43,7 +43,7 @@ type HingeAroundRest = Omit<HingeLimit, 'min' | 'max'> & { readonly belowRest: n
 type LimitSpec = SwingLimit | HingeAroundRest | ConeLimit;
 
 const sided = (side: Side): LimitSpec[] => [
-  { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 25, outward: 45, inward: 25 },
+  { kind: 'swing', pivot: `hip${side}`, child: `knee${side}`, frame: 'pelvis', side, forward: 115, backward: 35, outward: 45, inward: 25 },
   { kind: 'hinge', pivot: `knee${side}`, parent: `hip${side}`, child: `ankle${side}`, frame: 'pelvis', sign: 1, belowRest: 6, aboveRest: 142, lateral: 10, parentShare: 0 },
   { kind: 'hinge', pivot: `ankle${side}`, parent: `knee${side}`, child: `toe${side}`, frame: 'pelvis', sign: -1, belowRest: 55, aboveRest: 25, lateral: 38, parentShare: 0.7 },
   { kind: 'swing', pivot: `shoulder${side}`, child: `elbow${side}`, frame: 'chest', side, forward: 165, backward: 55, outward: 150, inward: 40 },
@@ -64,14 +64,14 @@ function direction(pose: BodyPose, from: Joint, to: Joint): Vec3 {
   return normalize(sub(pose[to], pose[from]));
 }
 
-function rotateSubtree(pose: MutablePose, root: Joint, pivot: Vec3, axis: Vec3, angle: number): void {
+export function rotateSubtree(pose: MutablePose, root: Joint, pivot: Vec3, axis: Vec3, angle: number): void {
   if (Math.abs(angle) < 1e-12) return;
   descendants(root).forEach((joint) => {
     pose[joint] = add(pivot, rotateAround(sub(pose[joint], pivot), axis, angle));
   });
 }
 
-function turnSubtree(pose: MutablePose, root: Joint, pivot: Joint, toward: Vec3): void {
+export function turnSubtree(pose: MutablePose, root: Joint, pivot: Joint, toward: Vec3): void {
   const current = direction(pose, pivot, root);
   const axis = cross(current, toward);
   const sine = length(axis);
@@ -134,6 +134,11 @@ function hingeOf(pose: BodyPose, limit: HingeLimit): Hinge | null {
 
 export function hingeBend(pose: BodyPose, limit: HingeLimit): number | null {
   return hingeOf(pose, limit)?.bend ?? null;
+}
+
+export function bendHingeBy(pose: MutablePose, limit: HingeLimit, degrees: number): void {
+  const hinge = hingeOf(pose, limit);
+  if (hinge) rotateSubtree(pose, limit.child, pose[limit.pivot], hinge.axis, limit.sign * degrees * DEGREE);
 }
 
 function coneAngle(pose: BodyPose, limit: ConeLimit): number {

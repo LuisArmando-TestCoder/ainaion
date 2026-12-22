@@ -1,4 +1,5 @@
 import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } from '../body/anatomy.ts';
+import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { GRAVITY, type Ground } from './walker.ts';
@@ -83,7 +84,29 @@ function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, app
   });
 }
 
-export function stepRagdoll(state: RagdollState, from: BodyPose, to: BodyPose, seconds: number, ground: Ground): RagdollStep {
+export function liftedClearOfGround(pose: BodyPose, ground: Ground): BodyPose {
+  const sunk = Math.max(0, ...JOINTS.map((joint) => ground.under(normalize(pose[joint])).radius - length(pose[joint])));
+  if (sunk === 0) return pose;
+  const lift = scale(normalize(pose.pelvis), sunk);
+  return mapJoints((joint) => add(pose[joint], lift));
+}
+
+function carriedWith(from: BodyPose, to: BodyPose): { readonly point: (point: Vec3) => Vec3; readonly direction: (vector: Vec3) => Vec3 } {
+  const [before, after] = [frameOf(from, 'pelvis'), frameOf(to, 'pelvis')];
+  const direction = (vector: Vec3): Vec3 => toWorld(after, toLocal(before, vector));
+  return { direction, point: (point) => add(to.pelvis, direction(sub(point, from.pelvis))) };
+}
+
+function carried(state: RagdollState, from: BodyPose, to: BodyPose): { readonly state: RagdollState; readonly from: BodyPose } {
+  const carry = carriedWith(from, to);
+  return {
+    state: { ...state, pose: mapJoints((joint) => carry.point(state.pose[joint])), velocity: mapJoints((joint) => carry.direction(state.velocity[joint])) },
+    from: mapJoints((joint) => carry.point(from[joint])),
+  };
+}
+
+export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, seconds: number, ground: Ground, wholeBodyMoves = false): RagdollStep {
+  const { state, from } = wholeBodyMoves ? carried(loose, start, to) : { state: loose, from: start };
   const h = seconds / RAGDOLL.substeps;
   const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
   const keep = Math.exp(-RAGDOLL.damping * h);

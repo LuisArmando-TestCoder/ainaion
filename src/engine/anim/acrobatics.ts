@@ -1,5 +1,6 @@
 /** @central Every acrobatic move the body can make, and the one function that shapes a pose into it: FEATS lists each move's duration, tuck, hand reach and spin, and `acrobatic` applies it to a walking pose. */
 import { JOINTS, LIMB, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 
@@ -17,9 +18,9 @@ const HANDS_FREE: Vec3 = [0.29, -0.77, 0.19];
 
 export const FEATS = {
   none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0, low: 0 },
-  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.11, 1.15, 0.1], pitch: 1, twists: 1, flips: 0, low: 0 },
+  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.22, 0.86, 0.5], pitch: 1, twists: 1, flips: 0, low: 0 },
   flip: { seconds: 0.5, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1, low: 0 },
-  roll: { seconds: 0.55, tuck: 1, hands: [0.29, -0.19, 0.57], pitch: 0, twists: 0, flips: 1, low: 0.55 },
+  roll: { seconds: 0.55, tuck: 1, hands: [0.29, -0.19, 0.57], pitch: 0, twists: 0, flips: 1, low: 0.38 },
   step: { seconds: 0.3, tuck: 0.5, hands: [0.42, 0.0, 0.48], pitch: 0.15, twists: 0, flips: 0, low: 0 },
   vault: { seconds: 0.5, tuck: 0.9, hands: [0.23, -0.48, 0.57], pitch: 0.45, twists: 0, flips: 0, low: 0 },
   mantle: { seconds: 0.85, tuck: 0.6, hands: [0.27, 0.86, 0.57], pitch: 0.25, twists: 0, flips: 0, low: 0 },
@@ -32,6 +33,7 @@ export const AIRBORNE = {
   trailingLegShare: 0.55,
   kneeLift: 0.3,
   armsRiseWithLeap: 0.15,
+  elbowTurnsBelowShoulder: 0.5,
   settleSeconds: 0.14,
   shapeInShare: 0.25,
 } as const;
@@ -71,7 +73,8 @@ function reachingArm(pose: BodyPose, side: Side, move: Acrobatics): Placed {
   const free: Vec3 = [sign * HANDS_FREE[0], HANDS_FREE[1] + AIRBORNE.armsRiseWithLeap * move.rising, HANDS_FREE[2]];
   const [across, rise, ahead] = FEATS[move.feat].hands;
   const goal = add(shoulder, scale(mix(free, [sign * across, rise, ahead], swellOf(move.progress)), ARM_REACH));
-  const arm = solveTwoBone(shoulder, goal, LIMB.upperArm, LIMB.forearm, [sign, -0.4, -0.3]);
+  const overhead = Math.max(0, Math.min(1, (goal[1] - shoulder[1]) / ARM_REACH + AIRBORNE.elbowTurnsBelowShoulder));
+  const arm = solveTwoBone(shoulder, goal, LIMB.upperArm, LIMB.forearm, mix([sign, -0.4, -0.3], [sign * 0.6, 0, 1], overhead));
   return [[`elbow${side}`, arm.middle], [`wrist${side}`, arm.end], [`hand${side}`, add(arm.end, scale(normalize(sub(arm.end, arm.middle)), LIMB.hand))]];
 }
 
@@ -96,5 +99,7 @@ export function acrobatic(pose: BodyPose, move: Acrobatics): BodyPose {
   const tuck = Math.min(1, AIRBORNE.tuck * move.air + shape.tuck * swell);
   const limbs = SIDES.flatMap((side) => [...tuckedLeg(pose, side, tuck), ...reachingArm(pose, side, move)]);
   const eased = limbs.map(([joint, point]) => [joint, mix(pose[joint], point, loose)] as const);
-  return spun({ ...pose, ...Object.fromEntries(eased) } as BodyPose, move);
+  const shaped = { ...pose, ...Object.fromEntries(eased) } as MutablePose;
+  enforceLimits(shaped);
+  return spun(shaped, move);
 }

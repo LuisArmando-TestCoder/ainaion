@@ -2,6 +2,7 @@
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
+import { heldSteady } from '../body/joint-speeds.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import { sunDirection, localClock } from '../world/sky.ts';
@@ -16,9 +17,9 @@ import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
-import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
+import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
-import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
@@ -104,6 +105,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   let turning = createTurnState(target, walker, ground);
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
+  let shown: BodyPose = ragdoll.pose;
+  let shownBefore: BodyPose = shown;
   let impacts: readonly Impact[] = [];
   let noises: readonly Noise[] = [];
   let water: Vec3 | null = null;
@@ -136,16 +139,18 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
       turning = turned.state;
       headTurn = turned.headTurn;
-      const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);
+      const offTheGround = aloft(walker) || walker.feat !== 'none';
+      const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground, offTheGround);
       target = nextTarget;
       ragdoll = body.state;
+      [shownBefore, shown] = [shown, liftedClearOfGround(heldSteady(shownBefore, shown, ragdoll.pose, seconds), ground)];
       impacts = body.impacts;
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
-      cape.step(ragdoll.pose, { wind: wind.at(ragdoll.pose.chest), floor: Math.max(ground.under(normalize(ragdoll.pose.pelvis)).radius, ground.sea ?? 0) }, seconds);
+      cape.step(shown, { wind: wind.at(shown.chest), floor: Math.max(ground.under(normalize(shown.pelvis)).radius, ground.sea ?? 0) }, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
-      const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));
+      const plants = turned.landed.map((side) => plantOf(shown, side, ground));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
@@ -168,12 +173,14 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       target = armsClearOfCoat(worldTarget(walker, ground));
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
+      [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
     },
     carry: (passage) => {
       walker = carriedWalker(walker, passage);
       target = carriedPose(target, passage);
       turning = carriedTurn(turning, passage);
       ragdoll = carriedRagdoll(ragdoll, passage);
+      [shownBefore, shown] = [carriedPose(shownBefore, passage), carriedPose(shown, passage)];
       cape.carry(passage.point);
       sinceWaterSearch = Infinity;
     },
@@ -181,8 +188,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       elapsed += Math.max(0, seconds);
     },
     walker: () => walker,
-    footDrags: () => SIDES.map((side) => dragOf(ragdoll.pose, side, ground)),
-    body: () => ragdoll.pose,
+    footDrags: () => SIDES.map((side) => dragOf(shown, side, ground)),
+    body: () => shown,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,

@@ -5,7 +5,7 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { normalize, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { worldTarget } from '../src/engine/physics/posture.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
-import { createTurnState, signedAngle, steered, stepTurning, TURNING, type TurnState } from '../src/engine/physics/turning.ts';
+import { createTurnState, REST_TOE_OUT, signedAngle, steered, stepTurning, TURNING, type TurnState } from '../src/engine/physics/turning.ts';
 import { createWalker, stepWalker, upOf, type Ground, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
@@ -38,8 +38,7 @@ function simulate(seconds: number, intentAt: (t: number) => WalkerIntent): Frame
     const target = worldTarget(walker, FLAT);
     const stepped = stepTurning(turn, target, walker, STEP, FLAT);
     turn = stepped.state;
-    const toeOut = (side: Side): number => signedAngle(walker.forward, tangentPart(sub(target[`toe${side}`], target[`ankle${side}`]), upOf(walker)), upOf(walker));
-    frames.push({ walker, turn, pose: stepped.pose, headTurn: stepped.headTurn, restingToeOut: { L: toeOut('L'), R: toeOut('R') } });
+    frames.push({ walker, turn, pose: stepped.pose, headTurn: stepped.headTurn, restingToeOut: REST_TOE_OUT });
   }
   return frames;
 }
