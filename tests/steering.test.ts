@@ -194,9 +194,11 @@ function slideOn(grade: number, seconds: number): Simulation {
 }
 
 test('sliding out of a sprint glides on flat sand, losing speed to friction until the being stands up', () => {
-  const early = slideOn(0, 0.5).walker();
-  assert.ok(sliding(early));
-  assert.ok(early.speed < WALK_SPEED * PACES.sprint && early.speed > SLIDE.slowest);
+  const early = slideOn(0, 0.1).walker();
+  assert.ok(early.speed > WALK_SPEED * PACES.sprint, 'dropping into a slide gives a burst of speed');
+  const settled = slideOn(0, 2.5).walker();
+  assert.ok(sliding(settled));
+  assert.ok(settled.speed < WALK_SPEED * PACES.sprint && settled.speed > SLIDE.slowest);
   const late = slideOn(0, 6).walker();
   assert.ok(!sliding(late), 'the slide never ended');
 });

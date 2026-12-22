@@ -2,7 +2,7 @@ import { GAIT, gaitWeight, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts
 import { LIMB, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { sliding, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, sliding, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export const TURNING = {
   headRate: 9,
@@ -270,7 +270,8 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   PELVIS_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('pelvis'))));
   CHEST_GROUP.forEach((joint) => (pose[joint] = aboutAxis(target[joint], pivot, up, lag('chest'))));
 
-  const moving = Math.abs(walker.speed) > TURNING.movingSpeed || swimming(walker);
+  const offTheGround = aloft(walker) || walker.feat === 'roll';
+  const moving = Math.abs(walker.speed) > TURNING.movingSpeed || swimming(walker) || offTheGround;
   const legPhase: Record<Side, number> = { L: walkingPhase(walker.phase, walker.speed), R: walkingPhase(walker.phase + 0.5, walker.speed) };
   const ahead = clamp(-lag('pelvis'), TURNING.landingLead) + lag('pelvis');
   const turnedBy = (placement: Placement, angle: number): Placement => ({
@@ -283,7 +284,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     return {
       up,
       ground,
-      gaitPlanted: legPhase[side] < STANCE_FRACTION && !sliding(walker) && !swimming(walker),
+      gaitPlanted: legPhase[side] < STANCE_FRACTION && !sliding(walker) && !swimming(walker) && !offTheGround,
       swing: swingProgress(legPhase[side], walker.speed),
       gait,
       comfort: turnedBy(gait, lag('pelvis')),
@@ -314,7 +315,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
       return [side, hold.mode === 'held' ? { ...hold, shown: rolledOntoToe(pose[`hip${side}`], pressedIn(hold.planted, up, GAIT.press * gaitWeight(walker.speed)), up) } : hold];
     }),
   ) as Record<Side, FootHold>;
-  SIDES.forEach((side) => {
+  SIDES.filter(() => !offTheGround).forEach((side) => {
     const { shown } = shownFeet[side];
     const leg = solveTwoBone(pose[`hip${side}`], shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
     pose[`knee${side}`] = leg.middle;

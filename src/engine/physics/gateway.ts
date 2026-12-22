@@ -26,7 +26,8 @@ export function carriedPose(pose: BodyPose, passage: Passage): BodyPose {
 }
 
 export function carriedWalker(walker: WalkerState, passage: Passage): WalkerState {
-  return { ...walker, position: passage.point(walker.position), forward: normalize(passage.direction(walker.forward)) };
+  const ledge = walker.ledge && { from: passage.point(walker.ledge.from), to: passage.point(walker.ledge.to), over: walker.ledge.over };
+  return { ...walker, position: passage.point(walker.position), forward: normalize(passage.direction(walker.forward)), ledge };
 }
 
 function carriedPlacement(placement: Placement, passage: Passage): Placement {
