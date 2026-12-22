@@ -5,7 +5,7 @@ import { createCreature, headOf, stepCreature } from '../src/engine/life/creatur
 import { legFrame, reachOf } from '../src/engine/life/limb-motor.ts';
 import { calmMind, think, type Senses, type Stranger } from '../src/engine/life/mind.ts';
 import type { Terrain } from '../src/engine/life/pathfinding.ts';
-import { createPopulation } from '../src/engine/life/population.ts';
+import { createPopulation, HERD } from '../src/engine/life/population.ts';
 import { MIDNIGHT } from '../src/engine/life/routine.ts';
 import { DUNE_SKINK, type Species } from '../src/engine/life/species.ts';
 import { distanceBetween, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -130,4 +130,24 @@ test('the same seed replays the same herd', () => {
     return herd.creatures().map(headOf);
   };
   assert.deepEqual(positions(), positions());
+});
+
+test('a herd stays where it was when the being leaves for another place, and is found again on return', () => {
+  const home = pointAt(0, 0);
+  const beyondThePortal = pointAt(0.4, 0.2);
+  const herd = createPopulation(DUNE_SKINK, 11, home, FLAT);
+  const standingAt = (position: Vec3, seconds: number): void => {
+    for (let t = 0; t < seconds; t += STEP) herd.step({ seconds: t, stranger: { ...FAR_AWAY, position }, sounds: [] }, STEP, FLAT);
+  };
+  const nearTo = (place: Vec3): number => herd.creatures().filter((creature) => distanceBetween(headOf(creature), place) < HERD.strayDistance).length;
+  standingAt(home, 1);
+  assert.equal(nearTo(home), HERD.count);
+  standingAt(beyondThePortal, 3);
+  assert.equal(nearTo(home), HERD.count, 'the first herd left when the being did');
+  assert.equal(nearTo(beyondThePortal), HERD.count, 'no herd met the being on the far side');
+  const leftBehind = herd.creatures().slice(0, HERD.count).map(headOf);
+  standingAt(home, STEP);
+  herd.creatures().slice(0, HERD.count).forEach((creature, index) => {
+    assert.ok(distanceBetween(headOf(creature), leftBehind[index]) < 0.5, 'the herd was replaced on return');
+  });
 });

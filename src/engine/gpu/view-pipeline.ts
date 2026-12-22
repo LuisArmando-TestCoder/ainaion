@@ -61,7 +61,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, ruins, pits, creatures, figure, cape, composite, glowTree } = passes;
+  const { terrain, ruins, pits, creatures, figure, composite, glowTree } = passes;
   const levels: Level[] = [];
   const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: GRASS_LAYERS.map(parts.grass), portal: parts.portal() });
 
@@ -110,7 +110,6 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const pass = encoder().beginRenderPass(kept(scene));
     confine(pass, region, scene.color);
     figure.draw(pass);
-    cape.draw(pass);
     pass.end();
     if (!ownLens) describe(view, output);
     return {};

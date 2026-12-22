@@ -10,7 +10,7 @@ export const ROBE = {
   smoothingPasses: 24,
   smoothingShare: 0.5,
   leastRoom: 0.015,
-  clothed: ['belly', 'chest', 'neck', 'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR'] as readonly Joint[],
+  clothed: ['chest', 'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR'] as readonly Joint[],
   edge: 0.5,
   tuck: 0.3,
 } as const;

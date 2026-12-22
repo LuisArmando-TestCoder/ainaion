@@ -1,3 +1,4 @@
+/** @central Where the animals live: one herd per place the being has been, each bound to its place, so leaving through a portal or by flight leaves that herd where it was and coming back finds it again. Only the herd around the being follows it and brings strays back. */
 import { createRng, type Rng } from '../rng/rng.ts';
 import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { createCreature, headOf, stepCreature, type Creature, type World } from './creature.ts';
@@ -10,7 +11,13 @@ export interface Population {
   readonly creatures: () => readonly Creature[];
 }
 
-export const HERD = { count: 6, nearest: 9, farthest: 26, strayDistance: 70, placementTries: 8 };
+export const HERD = { count: 6, nearest: 9, farthest: 26, strayDistance: 70, placementTries: 8, places: 3 };
+
+interface Herd {
+  readonly home: Vec3;
+  readonly visited: number;
+  readonly creatures: readonly Creature[];
+}
 
 function placeNear(centre: Vec3, terrain: Terrain, rng: Rng): Vec3 {
   const up = normalize(centre);
@@ -27,20 +34,49 @@ function headingFrom(at: Vec3, rng: Rng): Vec3 {
   return rotateAround(anyPerpendicular(up), up, rng() * 2 * Math.PI);
 }
 
+function longestUnvisited(herds: readonly Herd[]): number {
+  return herds.reduce((oldest, herd, index) => (herd.visited < herds[oldest].visited ? index : oldest), 0);
+}
+
 export function createPopulation(species: Species, seed: number, around: Vec3, terrain: Terrain): Population {
   const rng = createRng(seed);
   const spawn = (index: number, centre: Vec3): Creature => {
     const at = placeNear(centre, terrain, rng);
     return createCreature(species, at, headingFrom(at, rng), terrain, seed + index * 7919);
   };
-  let creatures = Array.from({ length: HERD.count }, (_, index) => spawn(index, around));
+  const settledAt = (place: number, home: Vec3, visited: number): Herd => ({
+    home,
+    visited,
+    creatures: Array.from({ length: HERD.count }, (_, index) => spawn(place * HERD.count + index, home)),
+  });
+  let visits = 0;
+  let herds: readonly Herd[] = [settledAt(0, around, visits)];
+  const herdAround = (stranger: Vec3): number => {
+    const near = herds.findIndex((herd) => distanceBetween(herd.home, stranger) < HERD.strayDistance);
+    if (near >= 0) {
+      return near;
+    }
+    const place = herds.length < HERD.places ? herds.length : longestUnvisited(herds);
+    herds = [...herds.slice(0, place), settledAt(place, stranger, visits), ...herds.slice(place + 1)];
+    return place;
+  };
   return {
     step: (world, seconds, terrain) => {
-      creatures = creatures.map((creature, index) => {
-        const strayed = distanceBetween(headOf(creature), world.stranger.position) > HERD.strayDistance;
-        return stepCreature(strayed ? spawn(index, world.stranger.position) : creature, world, seconds, terrain);
+      visits += 1;
+      const followed = herdAround(world.stranger.position);
+      herds = herds.map((herd, place) => {
+        const accompanies = place === followed;
+        const kept = (creature: Creature, index: number): Creature => {
+          const strayed = accompanies && distanceBetween(headOf(creature), world.stranger.position) > HERD.strayDistance;
+          return strayed ? spawn(place * HERD.count + index, world.stranger.position) : creature;
+        };
+        return {
+          home: accompanies ? world.stranger.position : herd.home,
+          visited: accompanies ? visits : herd.visited,
+          creatures: herd.creatures.map((creature, index) => stepCreature(kept(creature, index), world, seconds, terrain)),
+        };
       });
     },
-    creatures: () => creatures,
+    creatures: () => herds.flatMap((herd) => herd.creatures),
   };
 }

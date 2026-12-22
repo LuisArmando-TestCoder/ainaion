@@ -32,14 +32,14 @@ export interface Renderer {
   readonly growTree: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruinMesh: RuinVertices): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, coatMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
   const wind = createWindTexture(device);
   const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind);
   const terrain = createTerrainPass(device, world, planet);
-  const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
+  const figure = createFigurePass(device, world, planet.seed, figureMesh, coatMesh, boneCount);
   const cape = createCapePass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
