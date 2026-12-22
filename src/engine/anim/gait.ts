@@ -1,7 +1,8 @@
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { enforceLimits, hingeBend, JOINT_LIMITS, type HingeLimit, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
-import { add, rotateAround, sub, type Vec3 } from '../math/vec3.ts';
+import { add, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { clipArmDirection, towardClip, type ArmBone } from './clip-arms.ts';
 import { idleMotion, type IdleMotion } from './idle.ts';
 
 export type FootGround = (side: number, forward: number) => number;
@@ -12,6 +13,7 @@ export const MAX_FOOT_RISE = 0.55;
 export const MAX_FOOT_DROP = 0.4;
 
 export const GAIT = {
+  armsFromTheClips: 0.85,
   footLift: 0.12,
   uphillLift: 1.5,
   lean: 0.02,
@@ -209,18 +211,27 @@ function banked(point: Vec3, side: number): Vec3 {
   return rotateAround(point, FORWARD, -side);
 }
 
-function arm(side: Side, shoulder: Vec3, swing: number, pumping: number, dash: number): Partial<Record<Joint, Vec3>> {
+interface ClipSwing {
+  readonly phase: number;
+  readonly running: number;
+  readonly share: number;
+  readonly carried: (direction: Vec3) => Vec3;
+}
+
+function arm(side: Side, shoulder: Vec3, swing: number, pumping: number, dash: number, clip: ClipSwing): Partial<Record<Joint, Vec3>> {
   const rest = (from: Joint, to: Joint): Vec3 => sub(REST_POSE[to], REST_POSE[from]);
   const swung = (v: Vec3): Vec3 => rotateAround(v, RIGHT, -swing);
   const extraBend = GAIT.elbowSwingBend * Math.max(swing, 0) + GAIT.runElbowBend * pumping * (1 - dash) + GAIT.dashElbowBend * dash;
   const curled = (v: Vec3): Vec3 => rotateAround(swung(v), RIGHT, -extraBend);
-  const elbow = add(shoulder, swung(rest(`shoulder${side}`, `elbow${side}`)));
-  const wrist = add(elbow, curled(rest(`elbow${side}`, `wrist${side}`)));
+  const along = (bone: ArmBone, procedural: Vec3): Vec3 =>
+    scale(towardClip(procedural, clip.carried(clipArmDirection(bone, side, clip.phase, clip.running)), clip.share), Math.hypot(...procedural));
+  const elbow = add(shoulder, along('upperArm', swung(rest(`shoulder${side}`, `elbow${side}`))));
+  const wrist = add(elbow, along('foreArm', curled(rest(`elbow${side}`, `wrist${side}`))));
   return {
     [`shoulder${side}`]: shoulder,
     [`elbow${side}`]: elbow,
     [`wrist${side}`]: wrist,
-    [`hand${side}`]: add(wrist, curled(rest(`wrist${side}`, `hand${side}`))),
+    [`hand${side}`]: add(wrist, along('hand', curled(rest(`wrist${side}`, `hand${side}`)))),
   };
 }
 
@@ -287,6 +298,12 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const head = add(neck, gaze);
   const swing = (GAIT.armSwing + GAIT.runArmSwing * effort) * (1 - GAIT.dashArmStillness * dash) * weight * Math.cos(cycle) + idle.armSway * rest;
   const sweep = GAIT.dashArmSweep * dash;
+  const clipSwing: ClipSwing = {
+    phase,
+    running: effort,
+    share: GAIT.armsFromTheClips * weight * (1 - dash) * (1 - stance.slide),
+    carried: (direction) => yawed(banked(direction, bank), chestYaw),
+  };
 
   const legs = SIDES.flatMap((side) => {
     const hip = add(midHip, hipOffset(side));
@@ -302,8 +319,8 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
     neck,
     head,
     ...Object.fromEntries(legs),
-    ...arm('L', chestPart('shoulderL'), -swing - sweep, effort, dash),
-    ...arm('R', chestPart('shoulderR'), swing - sweep, effort, dash),
+    ...arm('L', chestPart('shoulderL'), -swing - sweep, effort, dash, clipSwing),
+    ...arm('R', chestPart('shoulderR'), swing - sweep, effort, dash, clipSwing),
   } as MutablePose;
   return { pose, shortfall: { L: Math.max(desired - reachable('L'), 0), R: Math.max(desired - reachable('R'), 0) } };
 }
