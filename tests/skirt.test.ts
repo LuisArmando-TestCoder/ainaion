@@ -13,7 +13,6 @@ const STEP = 1 / 60;
 const FRAMES = 480;
 const SLACK = 1e-3;
 const SKIN_DEEP = 0.005;
-const SQUEEZE = 0.02;
 const STRETCH = 0.75;
 const NO_DRIFT = 1e-5;
 const LEGS = [
@@ -57,11 +56,10 @@ Object.entries({ walk: PACES.walk, jog: PACES.jog, sprint: PACES.sprint }).forEa
           assert.ok(drifted < NO_DRIFT, 'the waist left the hips');
           continue;
         }
-        const gaps = LEGS.map(([from, to, reach]) => ({ to, reach, gap: gapToLeg(nodes[node]!, body[from], body[to]) }));
-        const pinnedByTheLimit = drifted >= SKIRT_CLOTH.driftAtHem * downOfRow(row) - SLACK;
-        const squeezedBetweenLegs = gaps.filter(({ gap, reach }) => gap < reach + SQUEEZE).length > 1;
-        gaps.forEach(({ to, reach, gap }) => {
-          assert.ok(gap >= reach - SKIN_DEEP || pinnedByTheLimit || squeezedBetweenLegs, `frame ${frame}: a node of row ${row} is ${gap.toFixed(3)} m from the ${to} bone, inside ${reach}`);
+        LEGS.forEach(([from, to, reach]) => {
+          const gap = gapToLeg(nodes[node]!, body[from], body[to]);
+          const pinnedByTheLimit = drifted >= SKIRT_CLOTH.driftAtHem * downOfRow(row) - SLACK;
+          assert.ok(gap >= reach - SKIN_DEEP || pinnedByTheLimit, `frame ${frame}: a node of row ${row} is ${gap.toFixed(3)} m from the ${to} bone, inside ${reach}`);
         });
         const rest = distanceBetween(skirtAnchor(column, row), skirtAnchor(column, row - 1));
         const long = distanceBetween(nodes[node]!, nodes[skirtNode(column, row - 1)]!);

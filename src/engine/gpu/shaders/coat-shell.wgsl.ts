@@ -77,10 +77,10 @@ fn driftOfNode(column: f32, row: f32) -> vec3f {
 
 fn skirtDriftAt(rest: vec3f) -> vec3f {
   let turn = fract(atan2(rest.x, rest.z - PELVIS_AT_REST.z) / TAU + 1.0);
-  let column = fract((turn * f32(SKIRT_COLUMNS) - 0.5) / f32(SKIRT_COLUMNS) + 1.0) * f32(SKIRT_COLUMNS);
+  let column = clamp(turn * f32(SKIRT_COLUMNS) - 0.5, 0.0, f32(SKIRT_COLUMNS) - 1.0);
   let row = clamp((SKIRT_TOP - rest.y) / (SKIRT_TOP - SKIRT_HEM), 0.0, 1.0) * (SKIRT_ROWS - 1.0);
   let c0 = floor(column);
-  let c1 = (c0 + 1.0) % f32(SKIRT_COLUMNS);
+  let c1 = min(c0 + 1.0, f32(SKIRT_COLUMNS) - 1.0);
   let r0 = floor(row);
   let r1 = min(r0 + 1.0, SKIRT_ROWS - 1.0);
   let upper = mix(driftOfNode(c0, r0), driftOfNode(c1, r0), column - c0);
