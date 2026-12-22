@@ -29,6 +29,8 @@ import { createSkirt, type Skirt } from './skirt.ts';
 import { armsClearOfCoat } from './coat-room.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
+import { gaitWeight } from '../anim/gait.ts';
+import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
 export interface Simulation {
@@ -147,7 +149,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
       const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
       turning = turned.state;
-      headTurn = turned.headTurn;
+      headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
       const offTheGround = aloft(walker) || walker.feat !== 'none';
       const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground, offTheGround);
       target = nextTarget;

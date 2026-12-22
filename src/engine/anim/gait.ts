@@ -294,7 +294,7 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   };
   const rest = 1 - weight;
   const idle = stance.idle;
-  const yaw = GAIT.yaw * weight * Math.cos(cycle);
+  const yaw = GAIT.yaw * weight * Math.cos(cycle) + idle.hipYaw * rest;
   const roll = -GAIT.roll * weight * Math.cos(cycle - 0.6 * Math.PI) + idle.roll * rest;
   const clip = clipBodyAt(phase, effort);
   const clipShare = GAIT.bodyFromTheClips * weight * (1 - stance.slide);
@@ -313,13 +313,13 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
   const lean = GAIT.lean + GAIT.walkLean * weight + GAIT.runLean * effort + GAIT.dashLean * dash + GAIT.slideLean * stance.slide + GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
   const pelvisPart = (joint: Joint): Vec3 => add(midHip, yawed(banked(tilted(sub(REST_POSE[joint], REST_MID_HIP), lean * 0.4), bank * 0.5), yaw));
   const belly = pelvisPart('belly');
-  const chestYaw = -GAIT.chestCounterYaw * yaw;
+  const chestYaw = -GAIT.chestCounterYaw * GAIT.yaw * weight * Math.cos(cycle) + idle.chestYaw * rest;
   const breath: Vec3 = [0, idle.breath * rest, idle.breath * rest * 0.4];
   const chestPart = (joint: Joint): Vec3 => add(add(belly, yawed(banked(tilted(sub(REST_POSE[joint], REST_POSE.belly), lean), bank), chestYaw)), breath);
   const neck = chestPart('neck');
   const gaze = yawed(tilted(sub(REST_POSE.head, REST_POSE.neck), lean * (1 - GAIT.headSteadiness) * (1 - dash) + idle.headPitch * rest), idle.headYaw * rest);
   const head = add(neck, gaze);
-  const swing = (GAIT.armSwing + GAIT.runArmSwing * effort) * (1 - GAIT.dashArmStillness * dash) * weight * Math.cos(cycle) + idle.armSway * rest;
+  const swing = (GAIT.armSwing + GAIT.runArmSwing * effort) * (1 - GAIT.dashArmStillness * dash) * weight * Math.cos(cycle);
   const sweep = GAIT.dashArmSweep * dash;
   const clipSwing: ClipSwing = {
     phase,
@@ -342,8 +342,8 @@ function assemble(stance: Stance, heelRaise: Readonly<Record<Side, number>>): As
     neck,
     head,
     ...Object.fromEntries(legs),
-    ...arm('L', chestPart('shoulderL'), -swing - sweep, effort, dash, clipSwing),
-    ...arm('R', chestPart('shoulderR'), swing - sweep, effort, dash, clipSwing),
+    ...arm('L', chestPart('shoulderL'), -swing - sweep + idle.armSwing.L * rest, effort, dash, clipSwing),
+    ...arm('R', chestPart('shoulderR'), swing - sweep + idle.armSwing.R * rest, effort, dash, clipSwing),
   } as MutablePose;
   const feltLean = GAIT.slopeLean * Math.atan(stance.lean.feltSlope ?? terrain.slope) + stance.lean.forward;
   UPPER_BODY.forEach((joint) => {
