@@ -4,6 +4,10 @@ import { createRng } from '../src/engine/rng/rng.ts';
 import { FACES, type Direction } from '../src/engine/world/cube-sphere.ts';
 import {
   bladeDirection,
+  BLADES,
+  CLUMPS,
+  GRASS_LAYERS,
+  layoutOf,
   cellOf,
   GRASS,
   grassPatches,
@@ -93,5 +97,32 @@ test('neighbouring blades sit about one spacing apart anywhere on the planet', (
     const here = bladeDirection(face, x, y, 0, 0);
     const gap = Math.max(arcMetres(here, bladeDirection(face, x + 1, y, 0, 0)), arcMetres(here, bladeDirection(face, x, y + 1, 0, 0)));
     assert.ok(gap > GRASS.spacing * 0.6 && gap < GRASS.spacing * 1.05, `gap ${gap.toFixed(3)} m`);
+  }
+});
+
+test('far clumps take over where single blades thin out, so the meadow has no visible edge', () => {
+  assert.ok(CLUMPS.growsFrom < BLADES.fadeStart && CLUMPS.grownBy <= BLADES.fadeEnd, 'clumps must be fully grown before the blades are gone');
+  assert.ok(CLUMPS.fadeEnd >= BLADES.fadeEnd * 3, 'clumps reach at least three times further than blades');
+  assert.ok(CLUMPS.width >= CLUMPS.spacing, 'clump cards must be wide enough to close the gaps between them');
+});
+
+test('every layer covers its whole ring around the walker with a bounded number of blades', () => {
+  const random = createRng(8);
+  for (const layer of GRASS_LAYERS) {
+    const layout = layoutOf(layer);
+    assert.ok(layout.innerMetres <= Math.max(0, layer.growsFrom - layout.snapMetres), `${layer.name} leaves a hole`);
+    assert.ok(layout.maxBlades < 140_000, `${layer.name} may scatter ${layout.maxBlades} blades`);
+    for (let k = 0; k < 200; k++) {
+      const walker = randomDirection(random);
+      const point = offsetBy(walker, layer.growsFrom + random() * (layout.reachMetres - layer.growsFrom), random() * Math.PI * 2);
+      const held = grassPatches(walker, layout).some((patch) => {
+        if (!ownsBlade(patch.face, point)) return false;
+        const uv = projectOntoFace(patch.face, point)!;
+        const x = cellOf(uv.s, layout) - patch.cellX;
+        const y = cellOf(uv.t, layout) - patch.cellY;
+        return x >= 0 && x < layout.patchSide && y >= 0 && y < layout.patchSide;
+      });
+      assert.ok(held, `${layer.name}: point ${arcMetres(walker, point).toFixed(1)} m away not covered`);
+    }
   }
 });

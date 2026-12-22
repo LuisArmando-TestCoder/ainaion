@@ -19,6 +19,7 @@ const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.3, 0.34, 0.42);
+const TURF_SHADE = 0.34;
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
 const SNOW_LOOSENESS = 0.8;
@@ -237,8 +238,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let albedo = sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow;
-  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * 0.55 * meadow + SNOW_SHADOW * snow) * skyAmbient(n, sun) * hollow;
+  let albedo = sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow;
+  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * TURF_SHADE * meadow + SNOW_SHADOW * snow) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 

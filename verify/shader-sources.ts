@@ -8,6 +8,7 @@ import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
+import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
@@ -19,8 +20,10 @@ export const SHADERS: Readonly<Record<string, string>> = {
   creatures: creatureWgsl(SEED),
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
-  'grass scatter': grassScatterWgsl(SEED),
-  'grass blades': grassDrawWgsl(SEED),
+  ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
+    [`grass scatter ${layer.name}`, grassScatterWgsl(SEED, layoutOf(layer))],
+    [`grass ${layer.name}`, grassDrawWgsl(SEED, layoutOf(layer))],
+  ])),
   'sand bed': SAND_STEP_WGSL,
   'tree growth': glowTreeStepWgsl(),
   'tree strands': glowTreeDrawWgsl(),

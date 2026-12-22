@@ -1,21 +1,23 @@
 import { normalize, type Vec3 } from '../math/vec3.ts';
-import { GRASS, grassPatches, PATCH_SIDE, patchKey } from '../world/grass-field.ts';
+import { GRASS, grassPatches, layoutOf, patchKey, type GrassLayer } from '../world/grass-field.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { BLADE_FLOATS, BLADE_VERTICES, grassDrawWgsl, grassScatterWgsl, MAX_BLADES } from './shaders/grass.wgsl.ts';
+import { BLADE_FLOATS, BLADE_VERTICES, grassDrawWgsl, grassScatterWgsl } from './shaders/grass.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 const WORKGROUP = 64;
 const PARAM_FLOATS = GRASS.maxPatches * 4 + 4;
-const VISIBLE_FROM = 60;
 
 export interface GrassPass {
   readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
 
-export function createGrassPass(device: GPUDevice, world: WorldResources, seed: number): GrassPass {
+export function createGrassPass(device: GPUDevice, world: WorldResources, seed: number, layer: GrassLayer): GrassPass {
+  const layout = layoutOf(layer);
+  const scatterLabel = `grass scatter ${layer.name}`;
+  const drawLabel = `grass ${layer.name}`;
   const params = device.createBuffer({ label: 'grass params', size: PARAM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const blades = device.createBuffer({ label: 'grass blades', size: MAX_BLADES * BLADE_FLOATS * 4, usage: GPUBufferUsage.STORAGE });
+  const blades = device.createBuffer({ label: 'grass blades', size: layout.maxBlades * BLADE_FLOATS * 4, usage: GPUBufferUsage.STORAGE });
   const drawArgs = device.createBuffer({ label: 'grass draw args', size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
 
   const scatterLayout = device.createBindGroupLayout({
@@ -26,9 +28,9 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
     ],
   });
   const scatterPipeline = device.createComputePipeline({
-    label: 'grass scatter',
+    label: scatterLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, scatterLayout] }),
-    compute: { module: device.createShaderModule({ label: 'grass scatter', code: grassScatterWgsl(seed) }), entryPoint: 'scatter' },
+    compute: { module: device.createShaderModule({ label: scatterLabel, code: grassScatterWgsl(seed, layout) }), entryPoint: 'scatter' },
   });
   const scatterGroup = device.createBindGroup({
     layout: scatterLayout,
@@ -40,9 +42,9 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
   });
 
   const drawLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const drawModule = device.createShaderModule({ label: 'grass blades', code: grassDrawWgsl(seed) });
+  const drawModule = device.createShaderModule({ label: drawLabel, code: grassDrawWgsl(seed, layout) });
   const drawPipeline = device.createRenderPipeline({
-    label: 'grass blades',
+    label: drawLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
     vertex: { module: drawModule, entryPoint: 'bladeVertex' },
     fragment: { module: drawModule, entryPoint: 'bladeFragment', targets: [{ format: SCENE_FORMAT }] },
@@ -56,7 +58,7 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
 
   return {
     scatter: (encoder, walker, seconds) => {
-      const patches = grassPatches(normalize(walker));
+      const patches = grassPatches(normalize(walker), layout);
       const key = patchKey(patches);
       if (key === scatteredKey && seconds - scatteredAt < GRASS.refreshSeconds) return;
       scatteredKey = key;
@@ -67,15 +69,15 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
       reference.set([...walker, patches.length]);
       device.queue.writeBuffer(params, 0, data);
       device.queue.writeBuffer(drawArgs, 0, new Uint32Array([BLADE_VERTICES, 0, 0, 0]));
-      const compute = encoder.beginComputePass({ label: 'grass scatter' });
+      const compute = encoder.beginComputePass({ label: scatterLabel });
       compute.setPipeline(scatterPipeline);
       compute.setBindGroup(0, world.group);
       compute.setBindGroup(1, scatterGroup);
-      compute.dispatchWorkgroups(Math.ceil((patches.length * PATCH_SIDE * PATCH_SIDE) / WORKGROUP));
+      compute.dispatchWorkgroups(Math.ceil((patches.length * layout.patchSide * layout.patchSide) / WORKGROUP));
       compute.end();
     },
     draw: (pass, camera, walker) => {
-      if (Math.hypot(camera[0] - walker[0], camera[1] - walker[1], camera[2] - walker[2]) > VISIBLE_FROM) return;
+      if (Math.hypot(camera[0] - walker[0], camera[1] - walker[1], camera[2] - walker[2]) > layer.visibleFrom) return;
       pass.setPipeline(drawPipeline);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, drawGroup);

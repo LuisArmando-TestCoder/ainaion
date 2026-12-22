@@ -3,6 +3,7 @@ import { boneDualQuaternions } from '../engine/body/skinning.ts';
 import { CAPSULE_FLOATS, MOST_CAPSULES, packCapsules } from '../engine/gpu/creature-pass.ts';
 import type { FrameView } from '../engine/gpu/renderer.ts';
 import { creatureCapsules } from '../engine/life/creature-shape.ts';
+import { length } from '../engine/math/vec3.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../engine/math/mat4.ts';
 import type { Simulation } from '../engine/physics/simulation.ts';
 import { MOON, moonPosition } from '../engine/world/sky.ts';
@@ -36,6 +37,7 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
     sand,
     wind: simulation.wind.cells(),
     windAnchor: simulation.wind.anchor(),
+    windAloft: length(simulation.wind.aloft()),
     ripples,
     rippleCount: simulation.ripples.pack(seconds, ripples),
     creatureCapsules: capsules,
