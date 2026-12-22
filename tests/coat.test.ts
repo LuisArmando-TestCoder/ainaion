@@ -59,3 +59,17 @@ test('every herd that can live at once fits in what the creature pass draws', ()
 test('an open coat hides no skin of the torso: only the arms inside its sleeves are left undrawn', () => {
   ROBE.clothed.forEach((joint) => assert.match(joint, /^(elbow|wrist)[LR]$/, `${joint} would be cut out of the body under an open coat`));
 });
+
+test('the top of the coat rests on the shoulders: no more than 3 cm of air above the skin there', () => {
+  const body = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
+  const overTheShoulder = (positions: Float32Array, count: number): number => {
+    let top = -Infinity;
+    for (let index = 0; index < count; index++) {
+      const [x, y, z] = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+      if (Math.abs(Math.abs(x) - Math.abs(FIGURE_REST.shoulderL[0])) < 0.04 && Math.abs(z - FIGURE_REST.shoulderL[2]) < 0.06) top = Math.max(top, y);
+    }
+    return top;
+  };
+  const air = overTheShoulder(coat.positions, coat.vertexCount) - overTheShoulder(body.positions, body.vertexCount);
+  assert.ok(air > 0 && air < 0.03, `the coat sits ${(air * 100).toFixed(1)} cm above the shoulder skin`);
+});

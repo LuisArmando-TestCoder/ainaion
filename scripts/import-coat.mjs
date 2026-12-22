@@ -28,6 +28,8 @@ const FIT = {
   tailorSearch: 0.2,
   loosest: 0.03,
   takenIn: 0.7,
+  restsOnSkinFacingUpFrom: 0.2,
+  restsOnSkinFacingUpBy: 0.6,
   tailorFrom: -0.05,
   tailorBy: 0.12,
   roomPasses: 2,
@@ -263,9 +265,13 @@ function clearOfBody(points) {
 function tailored(points) {
   return points.map((point) => {
     const skin = nearestSkin(point, FIT.tailorSearch);
-    if (skin === null || skin.room <= FIT.loosest) return point;
+    if (skin === null) return point;
+    const onTheShoulders = smoothstep(FIGURE_REST.chest[1], FIGURE_REST.shoulderL[1], point[1]) * smoothstep(FIT.restsOnSkinFacingUpFrom, FIT.restsOnSkinFacingUpBy, skin.outward[1]);
+    const loosest = FIT.loosest + (FIT.room - FIT.loosest) * onTheShoulders;
+    if (skin.room <= loosest) return point;
     const aboveTheSkirt = smoothstep(FIGURE_REST.pelvis[1] + FIT.tailorFrom, FIGURE_REST.pelvis[1] + FIT.tailorBy, point[1]);
-    return sub(point, scale(skin.outward, (skin.room - FIT.loosest) * FIT.takenIn * aboveTheSkirt));
+    const takenIn = FIT.takenIn + (1 - FIT.takenIn) * onTheShoulders;
+    return sub(point, scale(skin.outward, (skin.room - loosest) * takenIn * aboveTheSkirt));
   });
 }
 
