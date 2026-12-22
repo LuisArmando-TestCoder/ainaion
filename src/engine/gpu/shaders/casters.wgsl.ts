@@ -6,6 +6,7 @@ export const CASTERS = {
   sunSoftness: 0.035,
   contactSoftness: 0.012,
   farthest: 40,
+  seenWithin: 90,
   marchSteps: 28,
   shortestStride: 0.04,
 } as const;
@@ -118,6 +119,10 @@ fn ruinShadow(origin: vec3f, direction: vec3f) -> f32 {
 }
 
 fn casterShadow(origin: vec3f, sun: vec3f) -> f32 {
+  let away = origin - frame.camera.xyz;
+  if (dot(away, away) > ${f(CASTERS.seenWithin ** 2)}) {
+    return 1.0;
+  }
   let lit = bodiesShadow(origin, sun);
   if (lit <= 0.0) {
     return 0.0;

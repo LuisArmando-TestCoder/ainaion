@@ -5,7 +5,7 @@ import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 export const OCCLUSION = {
   downscale: 2,
   bearings: 4,
-  stepsPerBearing: 3,
+  stepsPerBearing: 2,
   reachMetres: 0.9,
   widestReachShare: 0.12,
   strength: 2.7,

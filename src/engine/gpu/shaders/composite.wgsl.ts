@@ -6,7 +6,7 @@ import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
 export const SKY_DOWNSCALE = 2;
-export const MIST = { density: 0.011, highestSun: 0.42, fullBelow: 0.12, lowestSun: -0.14, ceiling: 60, settlesWithin: 7, reach: 420, steps: 8 } as const;
+export const MIST = { density: 0.011, highestSun: 0.42, fullBelow: 0.12, lowestSun: -0.06, ceiling: 60, settlesWithin: 7, reach: 420, steps: 8 } as const;
 export const RIPPLE_SLOTS = RIPPLE.capacity;
 export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
 
