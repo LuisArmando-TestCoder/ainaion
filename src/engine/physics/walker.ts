@@ -51,6 +51,15 @@ export const WALK_SPEED = 1.25;
 export const PACES = { stroll: 0.5, walk: 1, jog: 1.7, sprint: 3.3 } as const;
 export type Pace = keyof typeof PACES;
 export const STEP_UP = 0.55;
+
+export function footingAround(ground: Ground, state: Pick<WalkerState, 'position'>): Ground {
+  const standing = length(state.position);
+  const under: Ground['under'] = (direction) => {
+    const radius = ground.under(direction).radius;
+    return { radius: radius > standing + STEP_UP ? standing : radius };
+  };
+  return { ...ground, under };
+}
 export const GRAVITY = 9.8;
 const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
@@ -60,7 +69,7 @@ const DASH_ACCELERATION = 14;
 const DASH_PACE = (PACES.jog + PACES.sprint) / 2;
 const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
-const WALL_FEELER = 0.02;
+export const WALL_ROOM = { ahead: 0.4, behind: 0.2, keepsBlockedWithin: 0.15 } as const;
 const GROUND_SNAP = 0.05;
 export const SLIDE = { entrySpeed: 2, slowest: 0.9, fastest: 9, friction: 1.6, settleSeconds: 0.22 } as const;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
@@ -241,7 +250,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);
-  const feeler = normalize(add(state.position, scale(forward, heading * Math.max(Math.abs(speed) * seconds, WALL_FEELER))));
+  const feeler = normalize(add(state.position, scale(forward, heading * ((state.blocked ? WALL_ROOM.keepsBlockedWithin : Math.abs(speed) * seconds) + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
   const blocked = heading !== 0 && ground.under(feeler).radius > radius + STEP_UP;
   const climbing = blocked && heading > 0 ? ontoLedge(state, intent, forward, ground) : null;
   if (climbing !== null) return { state: climbing };

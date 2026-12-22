@@ -21,7 +21,7 @@ import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
-import { aloft, createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, footingAround, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
@@ -137,7 +137,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
-      const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
+      const footing = footingAround(ground, walker);
+      const turned = stepTurning(turning, worldTarget(walker, footing, leaning, elapsed + seconds), walker, seconds, footing);
       const gust = wind.at(walker.position);
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
       const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
@@ -154,7 +155,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       cape.step(shown, { wind: wind.at(shown.chest), floor: Math.max(ground.under(normalize(shown.pelvis)).radius, ground.sea ?? 0) }, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
-      const plants = turned.landed.map((side) => plantOf(shown, side, ground));
+      const plants = turned.landed.map((side) => plantOf(shown, side, footing));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
@@ -192,7 +193,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       elapsed += Math.max(0, seconds);
     },
     walker: () => walker,
-    footDrags: () => SIDES.map((side) => dragOf(shown, side, ground)),
+    footDrags: () => SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))),
     body: () => shown,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),

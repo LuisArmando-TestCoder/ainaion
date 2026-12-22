@@ -6,6 +6,8 @@ import { JOINT_LIMITS, worstExcess } from '../src/engine/body/joint-limits.ts';
 import { fastestJoint, flickeringJoints, heldSteady, JOINT_TOP_SPEED, topSpeedOf } from '../src/engine/body/joint-speeds.ts';
 import { length, sub } from '../src/engine/math/vec3.ts';
 import { targetPose } from '../src/engine/anim/gait.ts';
+import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
+import { boneTransforms } from '../src/engine/body/skinning.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { PACES, type WalkerIntent } from '../src/engine/physics/walker.ts';
 import { FLAT } from './support/terrains.ts';
@@ -109,4 +111,32 @@ test('the walk and sprint themselves have no flicker in the upper body', () => {
     });
     reversalsByJoint(targets.slice(FRAMES / 2)).forEach((count, joint) => assert.ok(LEGS.test(joint) || count === 0, `${joint} flickers ${count} times at pace ${pace}`));
   });
+});
+
+const ARM_BONES = ['elbowL', 'wristL', 'handL', 'elbowR', 'wristR', 'handR'] as const;
+const ARM_BONE_TOP_TURN = 1500;
+
+function fastestArmBoneTurn(pace: number): number {
+  const simulation = createSimulation({ under: () => ({ radius: 420 }) }, [0, 1, 0], [0, 0, 1]);
+  let fastest = 0;
+  let before = boneTransforms(simulation.body());
+  for (let frame = 0; frame < 600; frame++) {
+    simulation.step({ forward: pace, turn: 0 }, 1 / 60);
+    const now = boneTransforms(simulation.body());
+    for (const bone of ARM_BONES) {
+      const index = FIGURE_BONES.indexOf(bone);
+      const trace = now[index]!.rotation.reduce((sum, value, cell) => sum + value * before[index]!.rotation[cell]!, 0);
+      const turned = (Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * 180) / Math.PI;
+      if (frame > 120) fastest = Math.max(fastest, turned * 60);
+    }
+    before = now;
+  }
+  return fastest;
+}
+
+test('the drawn arm and hand never flip over: through a whole swing no arm bone turns faster than a wrist can', () => {
+  for (const [name, pace] of Object.entries(PACES)) {
+    const fastest = fastestArmBoneTurn(pace);
+    assert.ok(fastest < ARM_BONE_TOP_TURN, `${name}: an arm bone turned at ${fastest.toFixed(0)} degrees a second`);
+  }
 });

@@ -8,7 +8,7 @@ export const PARKOUR = {
   air: { control: 0.8 },
   slide: { boost: 2, cooldownSeconds: 1 },
   landing: { rollFallSpeed: 5.5, rollPace: 2.4, rollBraking: 0.2 },
-  ledge: { runningSpeed: 2.4, reach: 0.6, probes: [0.15, 0.3, 0.45, 0.6], riseDoneBy: 0.5, crossingFrom: 0.5 },
+  ledge: { runningSpeed: 2.4, reach: 1, probes: [0.15, 0.3, 0.45, 0.6, 0.8, 1], riseDoneBy: 0.5, crossingFrom: 0.5 },
   ledgeMoves: [
     { feat: 'step', highest: 0.8, keeps: 1 },
     { feat: 'vault', highest: 1.3, keeps: 0.85 },

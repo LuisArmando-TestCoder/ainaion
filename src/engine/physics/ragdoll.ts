@@ -2,7 +2,7 @@ import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } f
 import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { GRAVITY, type Ground } from './walker.ts';
+import { GRAVITY, STEP_UP, type Ground } from './walker.ts';
 
 export const RAGDOLL = {
   substeps: 8,
@@ -64,6 +64,21 @@ interface Contact {
   readonly approach: number;
 }
 
+export const WALLS = { retreats: 8, retreatBy: 0.06 } as const;
+const CARRIES_THE_BODY: readonly Joint[] = ['pelvis', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR'];
+
+const sunkUnder = (point: Vec3, ground: Ground): number => ground.under(normalize(point)).radius - length(point);
+
+export function outOfWalls(point: Vec3, body: Vec3, ground: Ground): Vec3 {
+  const back = tangentPart(sub(body, point), normalize(point));
+  const reach = length(back);
+  let moved = point;
+  for (let retreat = 1; retreat <= WALLS.retreats && sunkUnder(moved, ground) > STEP_UP && reach > 0; retreat++) {
+    moved = add(point, scale(back, Math.min(1, (retreat * WALLS.retreatBy) / reach)));
+  }
+  return moved;
+}
+
 function onOrAbove(point: Vec3, ground: Ground, radius: number): Vec3 {
   const up = normalize(point);
   return scale(up, Math.max(length(point), ground.under(up).radius + radius));
@@ -71,6 +86,7 @@ function onOrAbove(point: Vec3, ground: Ground, radius: number): Vec3 {
 
 function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, approachOf: (joint: Joint) => number): Contact[] {
   return JOINTS.flatMap((joint) => {
+    predicted[joint] = outOfWalls(predicted[joint], predicted.pelvis, ground);
     const up = normalize(predicted[joint]);
     const floor = ground.under(up).radius + CONTACT_RADIUS[joint];
     if (length(predicted[joint]) >= floor) return [];
@@ -85,10 +101,10 @@ function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, app
 }
 
 export function liftedClearOfGround(pose: BodyPose, ground: Ground): BodyPose {
-  const sunk = Math.max(0, ...JOINTS.map((joint) => ground.under(normalize(pose[joint])).radius - length(pose[joint])));
-  if (sunk === 0) return pose;
+  const clear = mapJoints((joint) => outOfWalls(pose[joint], pose.pelvis, ground));
+  const sunk = Math.max(0, ...CARRIES_THE_BODY.map((joint) => sunkUnder(clear[joint], ground)));
   const lift = scale(normalize(pose.pelvis), sunk);
-  return mapJoints((joint) => add(pose[joint], lift));
+  return mapJoints((joint) => onOrAbove(add(clear[joint], lift), ground, 0));
 }
 
 function carriedWith(from: BodyPose, to: BodyPose): { readonly point: (point: Vec3) => Vec3; readonly direction: (vector: Vec3) => Vec3 } {

@@ -138,3 +138,38 @@ test('the being vaults the low ruin wall at a sprint, walks through the arch, an
   const stopped = runAt(8, { forward: PACES.jog, turn: 0 });
   assert.ok(stopped.blocked && stopped.endsAt[2] > 1, 'the high wall holds');
 });
+
+const CORE: readonly ('pelvis' | 'belly' | 'chest' | 'neck' | 'head')[] = ['pelvis', 'belly', 'chest', 'neck', 'head'];
+
+function coreAgainstStone(x: number, intent: WalkerIntent): { readonly inStone: string[]; readonly fastestHead: number } {
+  const ground: Ground = { under: (direction) => ({ radius: highestUnder([ruin], direction, RADIUS) }) };
+  const simulation = createSimulation(ground, over(x, 6), ruin.forward.map((part) => -part) as unknown as Vec3);
+  const inStone = new Set<string>();
+  let fastestHead = 0;
+  let headBefore = simulation.body().head;
+  for (let frame = 0; frame < 240; frame++) {
+    simulation.step(intent, 1 / 60);
+    const body = simulation.body();
+    CORE.filter((joint) => inRuin(ruin, body[joint])).forEach((joint) => inStone.add(joint));
+    fastestHead = Math.max(fastestHead, Math.hypot(body.head[0] - headBefore[0], body.head[1] - headBefore[1], body.head[2] - headBefore[2]) * 60);
+    headBefore = body.head;
+  }
+  return { inStone: [...inStone], fastestHead };
+}
+
+test('meeting a wall, the being stays outside the stone and its head never thrashes', () => {
+  const HEAD_TOP_SPEED = 25;
+  const meetings: readonly (readonly [string, number, WalkerIntent])[] = [
+    ['sprinting at the 2 m block', -4, { forward: PACES.sprint, turn: 0 }],
+    ['jogging at the 2 m block', -4, { forward: PACES.jog, turn: 0 }],
+    ['walking at the 2 m block', -4, { forward: PACES.walk, turn: 0 }],
+    ['sprinting at the high wall', 8, { forward: PACES.sprint, turn: 0 }],
+    ['jogging at the high wall', 8, { forward: PACES.jog, turn: 0 }],
+    ['sprinting at the low wall', -0.5, { forward: PACES.sprint, turn: 0 }],
+  ];
+  for (const [name, x, intent] of meetings) {
+    const met = coreAgainstStone(x, intent);
+    assert.deepEqual(met.inStone, [], `${name}: ${met.inStone} entered the stone`);
+    assert.ok(met.fastestHead < HEAD_TOP_SPEED, `${name}: the head moved at ${met.fastestHead.toFixed(1)} m/s`);
+  }
+});

@@ -33,7 +33,25 @@ export const HEAD_TURN_SHARE: Readonly<Partial<Record<Joint, number>>> = { neck:
 export const CHEST_SWELL_SHARE: Readonly<Partial<Record<Joint, number>>> = { chest: 1, neck: 0.7 };
 const SWELL_LIFT = 0.3;
 
+const CARRIES_ITS_PARENTS_TWIST: ReadonlySet<Joint> = new Set(['elbowL', 'wristL', 'handL', 'elbowR', 'wristR', 'handR']);
+const STRAIGHT_ON = 1e-6;
+
+function swungWith(from: Vec3, to: Vec3, carried: Vec3): Vec3 {
+  const hinge = cross(from, to);
+  const sine = Math.hypot(...hinge);
+  if (sine < STRAIGHT_ON) return carried;
+  return rotateAround(carried, scale(hinge, 1 / sine), Math.atan2(sine, dot(from, to)));
+}
+
+function limbBasis(pose: BodyPose, child: Joint): Basis {
+  const [parentAlong, parentSide] = boneBasis(pose, parentOf(child));
+  const along = normalize(sub(pose[child], pose[parentOf(child)]));
+  const side = normalize(orthogonalTo(swungWith(parentAlong, along, parentSide), along));
+  return [along, side, cross(along, side)];
+}
+
 function boneBasis(pose: BodyPose, child: Joint, headTurn = 0): Basis {
+  if (CARRIES_ITS_PARENTS_TWIST.has(child)) return limbBasis(pose, child);
   const along = normalize(sub(pose[child], pose[parentOf(child)]));
   const reference = normalize(orthogonalTo(referenceAxis(pose, child, USES_UP.get(child)!), along));
   const side = rotateAround(reference, along, headTurn * (HEAD_TURN_SHARE[child] ?? 0));
