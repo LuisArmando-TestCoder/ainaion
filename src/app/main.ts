@@ -23,6 +23,7 @@ import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera
 import { createDigging } from './digging.ts';
 import { buildFrameView } from './frame-view.ts';
 import { carriedCamera, type Gateways } from './portal-views.ts';
+import { firstPersonShare, towardTheBeingsEyes } from './portal-nearness.ts';
 import { createPortalTravel } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
@@ -161,6 +162,7 @@ async function start(): Promise<void> {
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const followed = travel.followed(walker, heading);
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
+    camera.look(towardTheBeingsEyes(camera.pose(), followed.walker.position, followed.heading, firstPersonShare(gateways.pair, followed.walker.position)));
     camera.aim(travel.squeezedEye(camera.pose()));
     travel.cameraMoved(camera.pose().eye);
   };

@@ -47,6 +47,7 @@ import { SIDECHAIN } from '../app/audio/sidechain.ts';
 import { FOOTSTEP_ON, WIND_OVER } from '../app/audio/voices.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
 import { CHEAT_HOURS } from '../app/cheats.ts';
+import { PORTAL_APPROACH } from '../app/portal-nearness.ts';
 import { PORTAL_VIEW } from '../app/portal-views.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import { LATCH, STEERING } from '../app/steering.ts';
@@ -60,7 +61,7 @@ export const SETTINGS = {
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
   picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
-  controls: { STEERING, LATCH, CHEAT_HOURS },
+  controls: { STEERING, LATCH, CHEAT_HOURS, PORTAL_APPROACH },
 } as const;
 
 export const NOT_SETTINGS: readonly string[] = ['STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];
