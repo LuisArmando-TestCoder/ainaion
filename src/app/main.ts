@@ -14,10 +14,14 @@ import { buildPlanet } from '../engine/world/planet.ts';
 import { WORLD_SEED } from '../engine/world/terrain-params.ts';
 import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
 import { localClock } from '../engine/world/sky.ts';
+import { bindCheatPanel } from './cheat-panel.ts';
+import { secondsUntil } from './cheats.ts';
 import { clockText } from './clock-text.ts';
 import { treeSiteNear } from '../engine/world/glow-tree.ts';
 import { groundKindAt } from '../engine/world/ground-kind.ts';
 import { meadowHomeNear, pastureOf } from '../engine/world/home.ts';
+import { nearestPlace, ringAround } from '../engine/world/places.ts';
+import { SWIM } from '../engine/anim/swim.ts';
 import { SAND_FLOATS } from '../engine/world/sand-params.ts';
 import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
 import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
@@ -34,6 +38,7 @@ import { createSound } from './audio/sound.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
 const RESTING_SPEED = 0.05;
+const TREE_VIEW_METRES = 60;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -60,7 +65,8 @@ async function start(): Promise<void> {
   const timings: Record<string, number> = {};
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
   const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSiteNear(home, planetGround(planet))));
+  const treeSite = treeSiteNear(home, planetGround(planet));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite));
   const simulation = createSimulation(planetGround(planet), startFrom(params, home));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
@@ -88,6 +94,23 @@ async function start(): Promise<void> {
   const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
   let previous = snapshot();
   let blend = 1;
+  const cheatPanel = document.getElementById('cheats');
+  if (cheatPanel) {
+    bindCheatPanel(cheatPanel, {
+      goTo: (place) => {
+        const here = normalize(simulation.walker().position);
+        const there = place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : nearestPlace(planet, place, here, SWIM.depth);
+        if (!there) return false;
+        simulation.teleport(there);
+        heading = simulation.walker().forward;
+        camera.snap();
+        previous = snapshot();
+        return true;
+      },
+      setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
+      lockSprint: input.lockSprint,
+    });
+  }
 
   let stepMilliseconds = 0;
   const step = (seconds: number): void => {

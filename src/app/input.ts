@@ -12,6 +12,7 @@ export interface Controls {
 export interface Input {
   readonly read: (seconds: number) => Controls;
   readonly setZoom: (zoom: number) => void;
+  readonly lockSprint: (locked: boolean) => void;
 }
 
 const AHEAD_KEYS = ['KeyW'];
@@ -43,6 +44,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   const held = new Set<string>();
   let walking = false;
   let sprintLatched = false;
+  let sprintLocked = false;
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
@@ -104,7 +106,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         ...STILL,
         aside: usingKeys ? keys[0] : pad.move[0],
         ahead: usingKeys ? keys[1] : -pad.move[1],
-        sprinting: anyHeld(SPRINT_KEYS) || pad.sprinting,
+        sprinting: sprintLocked || anyHeld(SPRINT_KEYS) || pad.sprinting,
         walking,
         sliding: anyHeld(SLIDE_KEYS) || pad.sliding,
       };
@@ -112,6 +114,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     },
     setZoom: (value) => {
       zoom = value;
+    },
+    lockSprint: (locked) => {
+      sprintLocked = locked;
     },
   };
 }

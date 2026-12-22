@@ -15,6 +15,13 @@
   .hint { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 12px; letter-spacing: 0.12em; opacity: 0.45; pointer-events: none; animation: fade 22s ease-in forwards; }
   #clock { position: fixed; right: 14px; top: 12px; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 0.1em; opacity: 0.55; pointer-events: none; }
   #stats { position: fixed; left: 10px; top: 10px; font: 12px ui-monospace, Menlo, monospace; padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none; }
+  #cheats { position: fixed; left: 12px; bottom: 12px; width: 250px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); color: #eee; font: 12px ui-monospace, Menlo, monospace; }
+  #cheats h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }
+  #cheats p { margin: 8px 0 4px; opacity: 0.7; }
+  #cheats .row { display: flex; flex-wrap: wrap; gap: 4px; }
+  #cheats button { font: inherit; color: inherit; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 4px; padding: 4px 7px; cursor: pointer; }
+  #cheats button:hover { background: rgba(255, 255, 255, 0.25); }
+  #cheats label { display: block; margin-top: 8px; }
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
   body[data-state="failed"] .veil, body[data-state="failed"] .hint { display: none; }
@@ -30,6 +37,15 @@
 <div class="hint">W A S D to move &middot; Shift to sprint &middot; C to slide &middot; X to walk or jog &middot; drag or arrow keys to look &middot; scroll to rise into space &middot; gamepad ready &middot; M to mute &middot; P for stats</div>
 <div id="stats" hidden></div>
 <div id="clock"></div>
+<div id="cheats" hidden>
+  <h2>Cheats</h2>
+  <p>Go to</p>
+  <div class="row"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="snow">Snow</button><button data-place="water">Deep water</button><button data-place="tree">Tree</button></div>
+  <p>Time of day</p>
+  <div class="row"><button data-hour="dawn">Dawn</button><button data-hour="noon">Noon</button><button data-hour="dusk">Dusk</button><button data-hour="midnight">Midnight</button></div>
+  <label><input type="checkbox" data-cheat="sprint"> Always sprint</label>
+  <p data-status></p>
+</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

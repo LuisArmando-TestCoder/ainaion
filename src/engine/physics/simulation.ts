@@ -26,6 +26,8 @@ export interface Simulation {
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
+  readonly teleport: (direction: Vec3) => void;
+  readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
   readonly headTurn: () => number;
@@ -138,6 +140,15 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
         water = nearestWater(walker.position, walker.forward, waters);
         sinceWaterSearch = 0;
       }
+    },
+    teleport: (direction) => {
+      walker = createWalker(normalize(direction), walker.forward, ground);
+      target = worldTarget(walker, ground);
+      turning = createTurnState(target, walker, ground);
+      ragdoll = createRagdoll(target);
+    },
+    skip: (seconds) => {
+      elapsed += Math.max(0, seconds);
     },
     walker: () => walker,
     footDrags: () => SIDES.map((side) => dragOf(ragdoll.pose, side, ground)),
