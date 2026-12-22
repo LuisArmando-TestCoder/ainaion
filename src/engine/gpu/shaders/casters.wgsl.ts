@@ -1,4 +1,4 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; the ruin is a union of boxes and its distance field is ray marched. How closely a ray passes sets how soft the shadow is. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; the ruin is a union of boxes and its distance field is ray marched. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
 export const CASTERS = {
   mostGroups: 16,
   mostCapsules: 256,
@@ -42,7 +42,7 @@ struct Casters {
 }
 `;
 
-export const CASTER_SHADOW_WGSL = `
+const NEARNESS_WGSL = `
 fn softened(gap: f32, travelled: f32) -> f32 {
   let width = ${f(CASTERS.contactSoftness)} + travelled * ${f(CASTERS.sunSoftness)};
   return smoothstep(-width, width, gap);
@@ -59,6 +59,13 @@ fn rayNears(origin: vec3f, direction: vec3f, bounds: vec4f) -> bool {
   return dot(across, across) < reach * reach;
 }
 
+fn castersSeen(origin: vec3f) -> bool {
+  let away = origin - frame.camera.xyz;
+  return dot(away, away) <= ${f(CASTERS.seenWithin ** 2)};
+}
+`;
+
+const BODIES_WGSL = `
 fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
   let axis = capsule.tip.xyz - capsule.tail.xyz;
   let offset = origin - capsule.tail.xyz;
@@ -75,6 +82,9 @@ fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
 }
 
 fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
+  if (!castersSeen(origin)) {
+    return 1.0;
+  }
   var lit = 1.0;
   for (var g = 0; g < i32(casters.counts.x); g++) {
     let group = casters.groups[g];
@@ -88,7 +98,9 @@ fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
   }
   return lit;
 }
+`;
 
+const STANDING_WGSL = `
 fn ruinDistance(local: vec3f) -> f32 {
   var nearest = 1e6;
   for (var b = 0; b < i32(casters.counts.y); b++) {
@@ -99,7 +111,7 @@ fn ruinDistance(local: vec3f) -> f32 {
 }
 
 fn ruinShadow(origin: vec3f, direction: vec3f) -> f32 {
-  if (!rayNears(origin, direction, casters.ruinBounds)) {
+  if (!castersSeen(origin) || !rayNears(origin, direction, casters.ruinBounds)) {
     return 1.0;
   }
   let frame3 = transpose(mat3x3f(casters.ruinRight.xyz, casters.ruinUp.xyz, casters.ruinForward.xyz));
@@ -118,23 +130,28 @@ fn ruinShadow(origin: vec3f, direction: vec3f) -> f32 {
   return lit;
 }
 
-fn casterShadow(origin: vec3f, sun: vec3f) -> f32 {
-  let away = origin - frame.camera.xyz;
-  if (dot(away, away) > ${f(CASTERS.seenWithin ** 2)}) {
-    return 1.0;
-  }
-  let lit = bodiesShadow(origin, sun);
-  if (lit <= 0.0) {
-    return 0.0;
-  }
-  return lit * ruinShadow(origin, sun);
-}
-
-fn sunVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
+fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   let open = terrainShadow(origin, sun, steps);
   if (open <= 0.0) {
     return 0.0;
   }
-  return open * casterShadow(origin, sun);
+  return open * ruinShadow(origin, sun);
+}
+`;
+
+export const BODY_SHADOW_WGSL = `${NEARNESS_WGSL}${BODIES_WGSL}`;
+
+export const STANDING_SHADOW_WGSL = `${NEARNESS_WGSL}${STANDING_WGSL}`;
+
+export const CASTER_SHADOW_WGSL = `
+${NEARNESS_WGSL}
+${BODIES_WGSL}
+${STANDING_WGSL}
+fn sunVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
+  let standing = standingVisibility(origin, sun, steps);
+  if (standing <= 0.0) {
+    return 0.0;
+  }
+  return standing * bodiesShadow(origin, sun);
 }
 `;

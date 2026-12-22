@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boundsOfBody, boundsOfRuin, CASTER_FLOATS, packBodyCasters, packRuinCaster, type CastingBody } from '../src/engine/gpu/casters.ts';
 import { CASTER_STRUCT_WGSL, CASTERS } from '../src/engine/gpu/shaders/casters.wgsl.ts';
+import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
+import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { fromRuinFrame, ruinOn } from '../src/engine/world/ruins.ts';
 
 const rng = createRng(11);
@@ -46,4 +48,12 @@ test('the whole ruin fits, and a crowd too large to pack drops whole bodies with
   packBodyCasters(Array.from({ length: 40 }, () => body(25)), packed);
   assert.equal(packed[0], Math.min(CASTERS.mostGroups, Math.floor(CASTERS.mostCapsules / 25)));
   assert.deepEqual(packed.slice(4, 24 + CASTERS.mostBlocks * 8), stones);
+});
+
+test('grass never stores the shadow of a moving body, and looks for it every frame', () => {
+  const readsBodies = /casters\.(groups|capsules)/;
+  for (const layout of GRASS_LAYERS.map(layoutOf)) {
+    assert.doesNotMatch(grassScatterWgsl(1, layout), readsBodies);
+    assert.match(grassDrawWgsl(1, layout), readsBodies);
+  }
 });
