@@ -111,7 +111,7 @@ fn sandWindowFade(cell: vec3f) -> f32 {
 }
 
 fn sandDepthAt(p: vec3f) -> f32 {
-  let cell = sandCell(normalize(p));
+  let cell = sandCellOn(i32(frame.sand.z), normalize(p));
   return sandHeight(cell.xy) * sandWindowFade(cell);
 }
 
@@ -136,7 +136,7 @@ fn sandSelfShadow(p: vec3f, up: vec3f, sun: vec3f) -> f32 {
 }
 
 fn sandField(p: vec3f) -> PrintField {
-  let cell = sandCell(normalize(p));
+  let cell = sandCellOn(i32(frame.sand.z), normalize(p));
   let fade = sandWindowFade(cell);
   if (fade <= 0.0) {
     return PrintField(0.0, vec3f(0.0));

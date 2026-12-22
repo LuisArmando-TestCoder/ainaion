@@ -46,11 +46,25 @@ fn inWindow(cell: vec2i, centre: vec2i) -> bool {
   return all(offset >= vec2i(-SAND_HALF)) && all(offset < vec2i(SAND_HALF));
 }
 
+fn cellBefore(cell: vec2i) -> vec3i {
+  let face = i32(sand.state.x);
+  let faceBefore = i32(sand.ground.y);
+  if (faceBefore == face) {
+    return vec3i(cell, 1);
+  }
+  if (faceBefore < 0) {
+    return vec3i(0);
+  }
+  let before = sandCellOn(faceBefore, sandDirection(face, vec2f(cell) + 0.5));
+  return vec3i(vec2i(floor(before.xy)), select(0, 1, before.z >= 0.0));
+}
+
 fn settledHeight(cell: vec2i) -> f32 {
-  if (!inWindow(cell, vec2i(sand.centres.xy)) || !inWindow(cell, vec2i(sand.centres.zw))) {
+  let before = cellBefore(cell);
+  if (before.z == 0 || !inWindow(cell, vec2i(sand.centres.xy)) || !inWindow(before.xy, vec2i(sand.centres.zw))) {
     return 0.0;
   }
-  return textureLoad(bed, wrapped(cell), 0).r;
+  return textureLoad(bed, wrapped(before.xy), 0).r;
 }
 
 fn placeOf(cell: vec2i) -> vec3f {
@@ -79,18 +93,19 @@ fn pressed(stamp: Stamp, here: vec3f, up: vec3f) -> f32 {
   let radius = sand.state.z;
   let away = here - normalize(stamp.place.xyz) * radius;
   var change = 0.0;
-  if (dot(away, away) < STAMP_REACH_SQUARED) {
+  let furrowed = stamp.heading.w > 0.5;
+  if (!furrowed && dot(away, away) < STAMP_REACH_SQUARED) {
     let forward = stamp.heading.xyz;
     let right = normalize(cross(forward, up));
     change += rimmed(footprintDeformation(dot(away, forward), dot(away, right), stamp.place.w).offset, stamp.furrowStart.w);
   }
-  if (stamp.heading.w > 0.5) {
+  if (furrowed) {
     let start = normalize(stamp.furrowStart.xyz) * radius;
     let span = normalize(stamp.furrowEnd.xyz) * radius - start;
     let along = dot(here - start, span) / max(dot(span, span), 1e-6);
     if (along >= 0.0 && along < 1.0) {
       let off = here - (start + span * along);
-      change += rimmed(trailOffset(length(off - up * dot(off, up)), stamp.furrowStart.w, stamp.furrowEnd.w), stamp.place.w);
+      change += rimmed(trailOffset(length(off - up * dot(off, up)), stamp.furrowStart.w, mix(stamp.heading.x, stamp.furrowEnd.w, along)), stamp.place.w);
     }
   }
   return change;

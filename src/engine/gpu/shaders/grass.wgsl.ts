@@ -165,7 +165,7 @@ fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
 }
 
 fn trampledAt(root: vec3f) -> f32 {
-  let cell = sandCell(normalize(root));
+  let cell = sandCellOn(i32(frame.sand.z), normalize(root));
   let edge = max(abs(cell.x - frame.sand.x), abs(cell.y - frame.sand.y));
   if (cell.z != frame.sand.z || edge > f32(SAND_HALF) - 2.0) {
     return 0.0;

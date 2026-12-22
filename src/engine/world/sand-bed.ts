@@ -1,5 +1,5 @@
 import { normalize, type Vec3 } from '../math/vec3.ts';
-import { SAND_CELLS_PER_UNIT } from './sand-params.ts';
+import { SAND, SAND_CELLS_PER_UNIT } from './sand-params.ts';
 
 export interface SandCell {
   readonly face: number;
@@ -18,6 +18,14 @@ export function sandCellOf(direction: Vec3): SandCell {
   const major = direction[axis]!;
   const across = (offset: number): number => (direction[(axis + offset) % 3]! / Math.abs(major) + 1) * SAND_CELLS_PER_UNIT;
   return { face: axis * 2 + (major < 0 ? 1 : 0), x: across(1), y: across(2) };
+}
+
+export function sandCellOn(face: number, direction: Vec3): SandCell | null {
+  const axis = Math.floor(face / 2);
+  const toward = direction[axis]! * (face % 2 === 1 ? -1 : 1);
+  if (toward <= SAND.faceReach) return null;
+  const across = (offset: number): number => (direction[(axis + offset) % 3]! / toward + 1) * SAND_CELLS_PER_UNIT;
+  return { face, x: across(1), y: across(2) };
 }
 
 export function sandDirection(cell: SandCell): Vec3 {

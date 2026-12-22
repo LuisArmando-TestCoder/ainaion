@@ -12,6 +12,7 @@ export interface Furrow {
   readonly end: Vec3;
   readonly plough: Plough;
   readonly rim: number;
+  readonly startDepth: number;
 }
 
 export interface PressedPrint extends Footprint {
@@ -26,6 +27,7 @@ export interface SandFrame {
   readonly face: number;
   readonly centre: readonly [number, number];
   readonly previousCentre: readonly [number, number];
+  readonly previousFace: number;
   readonly radius: number;
   readonly keep: number;
   readonly creep: number;
@@ -52,13 +54,14 @@ export function pressedInto(print: Footprint, response: PrintResponse): PressedP
   return { ...print, strength: print.strength * response.depth, rim: response.rim };
 }
 
-export function furrowBehind(start: Vec3 | undefined, foot: FootDrag, wader: Wader, response: PrintResponse = printResponse('sand')): Furrow | null {
+export function furrowBehind(start: Vec3 | undefined, foot: FootDrag, wader: Wader, response: PrintResponse = printResponse('sand'), startDepth?: number): Furrow | null {
   if (start === undefined || wader.swim > 0) return null;
   const dragged = distanceBetween(start, foot.position);
   const plough = ploughFor(wader.slide, foot.lift);
   const depth = plough.depth * response.depth * (1 - WADING_SOFTENS * wader.wading);
-  const joined = dragged > TRAIL.shortestStep && dragged < TRAIL.longestStep && depth > 0;
-  return joined ? { start, end: foot.position, plough: { ...plough, depth }, rim: response.rim } : null;
+  const from = startDepth ?? depth;
+  const joined = dragged > TRAIL.shortestStep && dragged < TRAIL.longestStep && Math.max(depth, from) > 0;
+  return joined ? { start, end: foot.position, plough: { ...plough, depth }, rim: response.rim, startDepth: from } : null;
 }
 
 export function createSandFeed(): SandFeed {
@@ -67,18 +70,20 @@ export function createSandFeed(): SandFeed {
   let centre: readonly [number, number] = NOWHERE;
   let before = 0;
   const draggedTo = new Map<Side, Vec3>();
+  const draggedDepth = new Map<Side, number>();
   return {
     next: (wader, prints, printed, seconds, kindAt = ALL_SAND) => {
       const cell = sandCellOf(normalize(wader.position));
       const oldest = printed - prints.length;
-      const sameFace = cell.face === face;
-      const previousCentre = sameFace ? centre : NOWHERE;
-      const first = sameFace ? Math.max(stamped, oldest) : oldest;
+      const previousCentre = centre;
+      const previousFace = face;
+      const first = Math.max(stamped, oldest);
       const furrows = wader.feet.flatMap((foot) => {
         const start = draggedTo.get(foot.side);
-        const furrow = furrowBehind(start, foot, wader, printResponse(kindAt(foot.position)));
+        const furrow = furrowBehind(start, foot, wader, printResponse(kindAt(foot.position)), draggedDepth.get(foot.side));
         const stoodStill = start !== undefined && distanceBetween(start, foot.position) <= TRAIL.shortestStep;
         if (!stoodStill) draggedTo.set(foot.side, foot.position);
+        if (!stoodStill) draggedDepth.set(foot.side, furrow?.plough.depth ?? 0);
         return furrow ? [furrow] : [];
       });
       const keep = Math.exp(-Math.max(seconds - before, 0) / FOOTPRINT.fillSeconds);
@@ -87,7 +92,7 @@ export function createSandFeed(): SandFeed {
       centre = [Math.floor(cell.x), Math.floor(cell.y)];
       before = seconds;
       const fresh = prints.slice(first - oldest).map((print) => pressedInto(print, printResponse(kindAt(print.position))));
-      return { face, centre, previousCentre, radius: Math.hypot(...wader.position), keep, creep: printResponse(kindAt(wader.position)).creep, prints: fresh, furrows };
+      return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), keep, creep: printResponse(kindAt(wader.position)).creep, prints: fresh, furrows };
     },
   };
 }
@@ -96,9 +101,9 @@ export function packSand(frame: SandFrame, target: Float32Array): Float32Array {
   target.fill(0);
   const stamps = [
     ...frame.prints.map((print) => [...print.position, print.strength, ...print.forward, 0, 0, 0, 0, print.rim]),
-    ...frame.furrows.map((furrow) => [...furrow.end, furrow.rim, 1, 0, 0, 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
+    ...frame.furrows.map((furrow) => [...furrow.end, furrow.rim, furrow.startDepth, 0, 0, 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
   ];
-  target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.keep, frame.creep, 0, 0, 0]);
+  target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.keep, frame.creep, frame.previousFace, 0, 0]);
   stamps.forEach((stamp, index) => target.set(stamp, SAND.headerFloats + index * SAND.stampFloats));
   return target;
 }

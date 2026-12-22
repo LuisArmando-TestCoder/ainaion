@@ -11,6 +11,8 @@ const CENTRE = 0;
 const PREVIOUS_CENTRE = 2;
 const STAMP_COUNT = 5;
 const KEEP = 7;
+const FACE = 4;
+const FACE_BEFORE = 9;
 
 function settlingOnly(sand: Float32Array): Float32Array<ArrayBuffer> {
   const settling = new Float32Array(SAND_FLOATS);
@@ -18,6 +20,7 @@ function settlingOnly(sand: Float32Array): Float32Array<ArrayBuffer> {
   settling.copyWithin(PREVIOUS_CENTRE, CENTRE, CENTRE + 2);
   settling[STAMP_COUNT] = 0;
   settling[KEEP] = 1;
+  settling[FACE_BEFORE] = settling[FACE]!;
   return settling;
 }
 
