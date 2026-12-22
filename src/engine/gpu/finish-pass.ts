@@ -1,0 +1,136 @@
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
+import type { Mat4 } from '../math/mat4.ts';
+import type { Vec3 } from '../math/vec3.ts';
+import { createFullscreenPass } from './fullscreen.ts';
+import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
+import { type Lens, sameShot } from './temporal.ts';
+
+export interface FinishShot {
+  readonly lens: Lens;
+  readonly steady: Mat4;
+  readonly camera: Vec3;
+  readonly sun: Vec3;
+  readonly seconds: number;
+  readonly frameIndex: number;
+}
+
+export interface FinishPass {
+  readonly pictureFor: (output: GPUTexture) => GPUTexture;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, shot: FinishShot) => void;
+}
+
+interface Level {
+  readonly view: GPUTextureView;
+  readonly gather: GPUBindGroup;
+}
+
+interface Bound {
+  readonly picture: GPUTexture;
+  readonly owned: readonly GPUTexture[];
+  readonly settled: readonly GPUTextureView[];
+  readonly levels: readonly (readonly Level[])[];
+  readonly spreads: readonly GPUBindGroup[];
+  readonly shaftView: GPUTextureView;
+  readonly pooledShafts: GPUTextureView;
+  readonly poolingShafts: GPUBindGroup;
+}
+
+interface Past {
+  readonly viewProjection: Mat4;
+  readonly camera: Vec3;
+  readonly seconds: number;
+}
+
+const HISTORIES = [0, 1] as const;
+
+export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): readonly [x: number, y: number, strength: number] {
+  const clip = (row: number): number => viewProjection[row]! * sun[0] + viewProjection[4 + row]! * sun[1] + viewProjection[8 + row]! * sun[2];
+  const w = clip(3);
+  if (w <= 1e-3) return [0, 0, 0];
+  const x = (clip(0) / w) * 0.5 + 0.5;
+  const y = 0.5 - (clip(1) / w) * 0.5;
+  const beyondEdge = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
+  const height = (camera[0] * sun[0] + camera[1] * sun[1] + camera[2] * sun[2]) / Math.hypot(...camera);
+  const risen = Math.min(1, Math.max(0, (height + 0.12) / 0.14));
+  return [x, y, Math.max(0, 1 - beyondEdge / 0.35) * risen];
+}
+
+export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {
+  const lens = device.createBuffer({ label: 'finish lens', size: FINISH_LENS.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const lensData = new Float32Array(FINISH_LENS.floats);
+  const smooth = device.createSampler({ label: 'finish', magFilter: 'linear', minFilter: 'linear' });
+  const adding: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
+  const settle = createFullscreenPass(device, 'settle', SETTLE_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler']);
+  const gatherBright = createFullscreenPass(device, 'bloom bright', bloomGatherWgsl(true), SCENE_FORMAT, ['color', 'sampler']);
+  const gather = createFullscreenPass(device, 'bloom gather', bloomGatherWgsl(false), SCENE_FORMAT, ['color', 'sampler']);
+  const spread = createFullscreenPass(device, 'bloom spread', BLOOM_SPREAD_WGSL, SCENE_FORMAT, ['color', 'sampler'], { color: adding, alpha: adding });
+  const shafts = createFullscreenPass(device, 'sun shafts', SHAFTS_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color']);
+  const poolShafts = createFullscreenPass(device, 'sun shafts pool', SHAFT_POOL_WGSL, SCENE_FORMAT, ['color', 'sampler']);
+  const eye = createFullscreenPass(device, 'eye', EYE_WGSL, SCENE_FORMAT, ['uniform', 'color', 'color']);
+  const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler']);
+
+  const target = (label: string, width: number, height: number): GPUTexture =>
+    device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  const eyes = HISTORIES.map(() => target('eye', 1, 1).createView());
+  let bound: Bound | undefined;
+  let past: Past | undefined;
+
+  const build = (width: number, height: number): Bound => {
+    const picture = target('hdr picture', width, height);
+    const settledTextures = HISTORIES.map(() => target('settled picture', width, height));
+    const bloom = Array.from({ length: FINISH.bloomLevels }, (_, level) => target(`bloom ${level}`, width / 2 ** (level + 1), height / 2 ** (level + 1)));
+    const [shaft, pooled] = ['sun shafts', 'sun shafts pooled'].map((label) => target(label, width / FINISH.shaftDownscale, height / FINISH.shaftDownscale)) as [GPUTexture, GPUTexture];
+    const shaftView = shaft.createView();
+    const views = bloom.map((texture) => texture.createView());
+    const settled = settledTextures.map((texture) => texture.createView());
+    return {
+      picture,
+      owned: [picture, ...settledTextures, ...bloom, shaft, pooled],
+      settled,
+      levels: settled.map((source) => views.map((view, level) => ({ view, gather: level === 0 ? gatherBright.bind(source, smooth) : gather.bind(views[level - 1]!, smooth) }))),
+      spreads: views.slice(1).map((view) => spread.bind(view, smooth)),
+      shaftView,
+      pooledShafts: pooled.createView(),
+      poolingShafts: poolShafts.bind(shaftView, smooth),
+    };
+  };
+  const boundTo = (output: GPUTexture): Bound => {
+    if (bound && bound.picture.width === output.width && bound.picture.height === output.height) return bound;
+    bound?.owned.forEach((texture) => texture.destroy());
+    past = undefined;
+    bound = build(output.width, output.height);
+    return bound;
+  };
+
+  const describe = (shot: FinishShot, before: Past | undefined): void => {
+    const put = (name: string, values: ArrayLike<number>): void => lensData.set(values, FINISH_LENS.offsets[name]);
+    const passed = before ? Math.max(0, shot.seconds - before.seconds) : 0;
+    put('inverseViewProjection', shot.lens.inverseViewProjection);
+    put('previousViewProjection', before?.viewProjection ?? shot.steady);
+    put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
+    put('sun', [...sunOnScreen(shot.steady, shot.camera, shot.sun), shot.frameIndex % 64]);
+    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, 0, 0, 0]);
+    device.queue.writeBuffer(lens, 0, lensData);
+  };
+
+  return {
+    pictureFor: (output) => boundTo(output).picture,
+    draw: (encoder, scene, output, shot) => {
+      const { picture, settled, levels, spreads, shaftView, pooledShafts, poolingShafts } = boundTo(output);
+      describe(shot, past);
+      past = { viewProjection: shot.steady, camera: shot.camera, seconds: shot.seconds };
+      const now = shot.frameIndex % 2;
+      const before = 1 - now;
+      const buffer = { buffer: lens };
+      const depth = scene.depth.createView();
+      settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth), settled[now]!);
+      levels[now]!.forEach(({ view, gather: group }, level) => (level === 0 ? gatherBright : gather).run(encoder, group, view));
+      for (let level = spreads.length - 1; level >= 0; level--) spread.run(encoder, spreads[level]!, levels[now]![level]!.view, 'load');
+      shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
+      poolShafts.run(encoder, poolingShafts, pooledShafts);
+      eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
+      grade.run(encoder, grade.bind(buffer, settled[now]!, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth), output.createView());
+    },
+  };
+}

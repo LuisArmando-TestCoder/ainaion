@@ -3,6 +3,7 @@ import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
+import type { CastingBody } from './casters.ts';
 import type { PitVertices } from './pit-pass.ts';
 
 export interface FrameView {
@@ -31,6 +32,7 @@ export interface FrameView {
   readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
+  readonly casting: readonly CastingBody[];
   readonly clip: Plane;
   readonly grass: Vec3 | undefined;
   readonly figure: FigureShot | undefined;
@@ -66,5 +68,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite', 'portal'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

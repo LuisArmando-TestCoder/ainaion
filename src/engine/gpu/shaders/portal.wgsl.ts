@@ -23,8 +23,8 @@ struct PortalFrame {
 
 const HALF = vec2f(${f(PORTAL.width / 2)}, ${f(PORTAL.height / 2)});
 const RIM = ${f(PORTAL.rim)};
-const RIM_HOT = vec3f(1.0, 0.93, 0.72);
-const RIM_WARM = vec3f(0.98, 0.62, 0.2);
+const RIM_HOT = vec3f(6.0, 4.6, 2.1);
+const RIM_WARM = vec3f(3.0, 1.0, 0.09);
 
 struct PortalOut {
   @builtin(position) clip: vec4f,

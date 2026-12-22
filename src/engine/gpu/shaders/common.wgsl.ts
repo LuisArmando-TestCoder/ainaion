@@ -2,6 +2,7 @@ import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
+import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
@@ -29,19 +30,10 @@ fn skyAmbient(up: vec3f, sun: vec3f) -> vec3f {
   let day = smoothstep(-0.25, 0.35, dot(up, sun));
   return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day);
 }
-
-fn tonemap(color: vec3f) -> vec3f {
-  let mapped = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
-  return pow(mapped, vec3f(1.0 / 2.2));
-}
-
-fn grain(pixel: vec2f, frameIndex: f32) -> f32 {
-  let h = hash3(vec3i(vec2i(pixel), 0), u32(frameIndex));
-  return (f32(h) / 4294967295.0 - 0.5) * 0.014;
-}
 `;
 
 export const WORLD_BINDINGS_WGSL = `
+${CASTER_STRUCT_WGSL}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 @group(0) @binding(2) var<storage, read> surface: array<u32>;
@@ -52,6 +44,7 @@ export const WORLD_BINDINGS_WGSL = `
 @group(0) @binding(7) var sandSampler: sampler;
 @group(0) @binding(8) var windField: texture_2d<f32>;
 @group(0) @binding(9) var dugVolume: texture_3d<f32>;
+@group(0) @binding(10) var<uniform> casters: Casters;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

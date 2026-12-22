@@ -4,6 +4,9 @@ import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from '../src/engine/gpu/shaders/finish.wgsl.ts';
+import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
+import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { capeWgsl } from '../src/engine/gpu/shaders/cape.wgsl.ts';
 import { coatShellWgsl } from '../src/engine/gpu/shaders/coat-shell.wgsl.ts';
@@ -30,6 +33,17 @@ export const SHADERS: Readonly<Record<string, string>> = {
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
+  'screen cover': COVER_WGSL,
+  occlusion: OCCLUSION_WGSL,
+  'occlusion pool': OCCLUSION_POOL_WGSL,
+  settle: SETTLE_WGSL,
+  'bloom bright': bloomGatherWgsl(true),
+  'bloom gather': bloomGatherWgsl(false),
+  'bloom spread': BLOOM_SPREAD_WGSL,
+  'sun shafts': SHAFTS_WGSL,
+  'sun shafts pool': SHAFT_POOL_WGSL,
+  eye: EYE_WGSL,
+  grade: GRADE_WGSL,
   ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
     [`grass scatter ${layer.name}`, grassScatterWgsl(SEED, layoutOf(layer))],
     [`grass ${layer.name}`, grassDrawWgsl(SEED, layoutOf(layer))],

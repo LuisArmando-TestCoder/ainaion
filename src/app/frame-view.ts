@@ -1,9 +1,9 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, cape, sky and wind. Portal rules are added afterwards by portal-views.ts. */
-import { type BodyPose, boneDualQuaternions, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, packCape } from '../engine/body/index.ts';
-import { CAPSULE_FLOATS, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
+import { type BodyPose, boneDualQuaternions, capsulesOf, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, packCape } from '../engine/body/index.ts';
+import { CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
 import { SKIRT_NODES, SKIRT_NODE_FLOATS } from '../engine/body/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
-import { length } from '../engine/math/index.ts';
+import { length, mix } from '../engine/math/index.ts';
 import { type Simulation } from '../engine/physics/index.ts';
 import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
@@ -32,6 +32,15 @@ function capeBetween(simulation: Simulation, blend: number): Float32Array {
   return packCape(capeShown, capeVertices);
 }
 
+const COAT_SHADOW = { hem: 0.45, waist: 0.17, flare: 0.27 };
+
+function clothedBody(body: BodyPose): CastingBody {
+  const limbs = capsulesOf(body).map(({ from, to, radiusFrom, radiusTo }) => ({ from, to, fromRadius: radiusFrom, toRadius: radiusTo }));
+  const knees = mix(body.kneeL, body.kneeR, 0.5);
+  const coat = { from: body.chest, to: mix(knees, mix(body.ankleL, body.ankleR, 0.5), COAT_SHADOW.hem), fromRadius: COAT_SHADOW.waist, toRadius: COAT_SHADOW.flare };
+  return [...limbs, coat];
+}
+
 export interface SandShown {
   readonly pressing: Float32Array;
   readonly beds: readonly SandBed[];
@@ -47,11 +56,13 @@ export function buildFrameView(simulation: Simulation, shot: Shot, sand: SandSho
 function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
-  const creatureCapsuleCount = packCapsules(simulation.creatures().flatMap(creatureCapsules), capsules);
+  const animals = simulation.creatures().map(creatureCapsules);
+  const creatureCapsuleCount = packCapsules(animals.flat(), capsules);
   return {
     viewProjection,
     inverseViewProjection,
     detail,
+    casting: [clothedBody(body), ...animals],
     clip: OPEN_SPACE,
     grass: simulation.walker().position,
     figure: undefined,

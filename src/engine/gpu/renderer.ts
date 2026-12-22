@@ -1,8 +1,10 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
 import type { FigureMesh } from '../body/figure-mesh.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
+import type { Ruin } from '../world/ruins.ts';
 import type { Planet } from '../world/planet.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
+import { CASTER_FLOATS, packBodyCasters, packRuinCaster } from './casters.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
@@ -10,6 +12,9 @@ import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
+import { createFinishPass } from './finish-pass.ts';
+import { createOcclusionPass } from './occlusion-pass.ts';
+import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
@@ -32,7 +37,7 @@ export interface Renderer {
   readonly growTree: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, coatMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruinMesh: RuinVertices): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, coatMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -45,17 +50,22 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
-  const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
+  const occlusion = createOcclusionPass(device, world.frame);
+  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
+  const casters = new Float32Array(CASTER_FLOATS);
+  packRuinCaster(ruin, casters);
   let frameIndex = 0;
+  let offset: Offset = [0, 0];
 
   const put = (name: string, values: ArrayLike<number>): void => {
     frameData.set(values, FRAME.offsets[name]);
   };
 
   const describe = (view: FrameView, output: GPUTexture): void => {
-    put('viewProjection', view.viewProjection);
-    put('inverseViewProjection', view.inverseViewProjection);
+    const lens = offsetLens(view, offset);
+    put('viewProjection', lens.viewProjection);
+    put('inverseViewProjection', lens.inverseViewProjection);
     put('camera', [...view.camera, view.seconds]);
     put('sun', [...view.sun, view.sunIntensity]);
     put('walker', [...view.walker, 0]);
@@ -75,8 +85,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, ruins, pits, creatures, figure, cape, composite, glowTree },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), portal: () => createPortalPass(device, format, world.frame) },
+    { terrain, ruins, pits, creatures, figure, cape, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
+    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
 
@@ -85,6 +95,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     figure.upload(view.figureBones, view.skirtDrift);
     cape.upload(view.cape);
+    packBodyCasters(view.casting, casters);
+    device.queue.writeBuffer(world.casters, 0, casters);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
@@ -97,8 +109,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     render: (view, output, skipped = new Set()) => {
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
+      offset = offsetInView(frameIndex, output.width, output.height);
+      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex };
       upload(view);
-      return pipeline.draw(view, output, runs, (encoder) => {
+      return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail);
       });

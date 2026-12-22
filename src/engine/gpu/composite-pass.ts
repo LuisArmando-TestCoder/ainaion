@@ -1,5 +1,6 @@
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import type { OcclusionPass } from './occlusion-pass.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { compositeWgsl, SKY_DOWNSCALE, skyWgsl } from './shaders/composite.wgsl.ts';
@@ -33,7 +34,7 @@ export function skySize(sceneSide: number): number {
   return Math.ceil(sceneSide / SKY_DOWNSCALE);
 }
 
-export function createCompositePass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
+export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
   const visibility = GPUShaderStage.FRAGMENT;
   const sharedLayout: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility, buffer: { type: 'uniform' } },
@@ -44,13 +45,13 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }] });
-  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9)] });
+  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10)] });
   const fullscreen = (label: string, code: string, layout: GPUBindGroupLayout, targets: GPUColorTargetState[]): GPURenderPipeline => {
     const module = device.createShaderModule({ label, code });
     return device.createRenderPipeline({ label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
   const skyPipeline = fullscreen('sky', skyWgsl(seed), skyLayout, [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
-  const compositePipeline = fullscreen('composite', compositeWgsl(seed), compositeLayout, [{ format }]);
+  const compositePipeline = fullscreen('composite', compositeWgsl(seed), compositeLayout, [{ format: SCENE_FORMAT }]);
   const cloudSampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const bounds = new Map<SceneTargets, Bound>();
 
@@ -78,7 +79,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,
-        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }],
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }],
       }),
     };
     bounds.set(scene, bound);
@@ -101,6 +102,7 @@ export function createCompositePass(device: GPUDevice, format: GPUTextureFormat,
     },
     glowFor: (scene) => bind(scene).glow,
     forget: (scene) => {
+      occlusion.forget(scene);
       const bound = bounds.get(scene);
       if (!bound) return;
       bound.sky.light.destroy();

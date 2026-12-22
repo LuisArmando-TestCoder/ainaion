@@ -62,7 +62,7 @@ async function start(): Promise<void> {
   const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
   const treeSite = treeSiteNear(home, planetGround(planet));
   const ruins = [ruinNear(home, (direction) => surfaceRadius(planet, direction))];
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), parseFigureMesh(coatBytes), FIGURE_BONES.length, treeSite, ruinMesh(ruins[0]!)));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), parseFigureMesh(coatBytes), FIGURE_BONES.length, treeSite, ruins[0]!, ruinMesh(ruins[0]!)));
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
   simulation.wind.blowHard(params.has('gale'));

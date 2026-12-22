@@ -1,25 +1,14 @@
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
+import { OCCLUSION } from './occlusion.wgsl.ts';
+import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
 export const SKY_DOWNSCALE = 2;
+export const MIST = { density: 0.011, highestSun: 0.42, fullBelow: 0.12, lowestSun: -0.14, ceiling: 60, settlesWithin: 7, reach: 420, steps: 8 } as const;
 export const RIPPLE_SLOTS = RIPPLE.capacity;
 export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
-
-const SCREEN_WGSL = `
-@vertex
-fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
-  let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
-  return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
-}
-
-fn unproject(ndc: vec2f, depth: f32) -> vec3f {
-  let p = frame.inverseViewProjection * vec4f(ndc, depth, 1.0);
-  return p.xyz / p.w;
-}
-
-`;
 
 const LUT_BINDINGS_WGSL = `
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -158,6 +147,32 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   return air;
 }
 
+fn marchMist(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f) -> Layer {
+  var layer = Layer(vec3f(0.0), 1.0);
+  let up = normalize(origin);
+  let elevation = dot(up, sun);
+  let strength = ${MIST.density.toFixed(4)} * smoothstep(${MIST.highestSun.toFixed(2)}, ${MIST.fullBelow.toFixed(2)}, elevation) * smoothstep(${MIST.lowestSun.toFixed(2)}, 0.0, elevation);
+  let slab = raySphere(origin, direction, PLANET_RADIUS + ${MIST.ceiling.toFixed(1)});
+  if (strength <= 0.0 || length(origin) > PLANET_RADIUS + ${MIST.ceiling.toFixed(1)}) {
+    return layer;
+  }
+  let reach = min(min(slab.y, limit), ${MIST.reach.toFixed(1)});
+  let phase = henyeyGreenstein(dot(direction, sun), 0.65) * 4.0;
+  for (var i = 0; i < ${MIST.steps}; i++) {
+    let near = f32(i) / ${MIST.steps}.0;
+    let far = (f32(i) + 1.0) / ${MIST.steps}.0;
+    let stepLength = reach * (far * far - near * near);
+    let p = origin + direction * reach * 0.5 * (far * far + near * near);
+    let height = max(length(p) - SEA_RADIUS, 0.0);
+    let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
+    let absorbed = exp(-strength * exp(-height / ${MIST.settlesWithin.toFixed(1)}) * max(billow, 0.0) * stepLength);
+    let lit = sunLightAt(p, sun, frame.sun.w) * phase * 0.35 + skyAmbient(up, sun) * 0.9;
+    layer.light += lit * layer.transmittance * (1.0 - absorbed);
+    layer.transmittance *= absorbed;
+  }
+  return layer;
+}
+
 struct SkyOut {
   @location(0) light: vec4f,
   @location(1) transmittance: vec4f,
@@ -182,7 +197,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
   let air = marchAtmosphere(origin, direction, limit, sun, 0.5);
   let clouds = marchClouds(origin, direction, limit, sun, jitter);
-  return SkyOut(vec4f(air.light * clouds.transmittance + clouds.light, limit), vec4f(air.transmittance * clouds.transmittance, 1.0));
+  let mist = marchMist(origin, direction, limit, sun);
+  let beyond = air.light * clouds.transmittance + clouds.light;
+  return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));
 }
 `;
 }
@@ -190,7 +207,6 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
 export function compositeWgsl(seed: number): string {
   return `
 ${commonWgsl(seed)}
-const EXPOSURE = 0.42;
 const STAR_GAIN = 1.0;
 ${VOID_MARK_WGSL}
 ${HALO_WGSL}
@@ -203,6 +219,7 @@ struct Ripple {
   force: vec4f,
 }
 @group(0) @binding(9) var glow: texture_2d<f32>;
+@group(0) @binding(10) var occlusion: texture_2d<f32>;
 @group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
@@ -253,6 +270,33 @@ fn skyAt(pixel: vec2i, limit: f32) -> Sky {
     total += weight;
   }
   return Sky(sky.light / total, sky.transmittance / total);
+}
+
+fn openness(pixel: vec2i, limit: f32) -> f32 {
+  let extent = vec2i(textureDimensions(occlusion)) - vec2i(1);
+  let position = (vec2f(pixel) + vec2f(0.5)) / ${OCCLUSION.downscale}.0 - vec2f(0.5);
+  let base = vec2i(floor(position));
+  let blend = position - floor(position);
+  var open = 0.0;
+  var total = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let corner = vec2i(k & 1, k >> 1);
+    let found = textureLoad(occlusion, clamp(base + corner, vec2i(0), extent), 0);
+    let across = mix(1.0 - blend.x, blend.x, f32(corner.x));
+    let down = mix(1.0 - blend.y, blend.y, f32(corner.y));
+    let weight = (across * down + 1e-3) / (0.02 + abs(found.g - limit) / max(limit, 1e-3));
+    open += found.r * weight;
+    total += weight;
+  }
+  return open / total;
+}
+
+const SUNLIT_KEEPS = 0.45;
+
+fn shadedByNeighbours(color: vec3f, pixel: vec2i, limit: f32) -> vec3f {
+  let brightness = dot(color, vec3f(0.2126, 0.7152, 0.0722));
+  let kept = SUNLIT_KEEPS * brightness / (brightness + 0.6);
+  return color * mix(openness(pixel, limit), 1.0, kept);
 }
 
 const WATER_ABSORPTION = vec3f(0.42, 0.11, 0.07);
@@ -528,6 +572,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   if (depth > 0.0) {
     color = textureLoad(sceneColor, pixel, 0).rgb;
     limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
+    color = shadedByNeighbours(color, pixel, limit);
   } else {
     let toSun = dot(direction, sun);
     let planetHit = raySphere(origin, direction, PLANET_RADIUS);
@@ -546,7 +591,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     limit = surface;
   }
   if (!submerged && isVoid(pixel)) {
-    return vec4f(0.0, 0.0, 0.0, 1.0);
+    return vec4f(0.0);
   }
   let sky = skyAt(pixel, limit);
   if (depth <= 0.0) {
@@ -554,7 +599,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   color = lavaHalo(clip.xy, color);
-  return vec4f(tonemap(color * EXPOSURE) + grain(clip.xy, frame.screen.z), 1.0);
+  return vec4f(color, 1.0);
 }
 `;
 }

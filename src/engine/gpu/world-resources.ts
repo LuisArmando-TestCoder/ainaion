@@ -2,6 +2,7 @@ import type { Planet } from '../world/planet.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { SandPass } from './sand-pass.ts';
 import type { WindTexture } from './wind-texture.ts';
+import { CASTER_FLOATS } from './casters.ts';
 import { bakeTerrainHeights } from './height-bake.ts';
 import { bakeSurface } from './surface-bake.ts';
 import { RIPPLE_SLOTS } from './shaders/composite.wgsl.ts';
@@ -14,6 +15,7 @@ export interface WorldResources {
   readonly frame: GPUBuffer;
   readonly ripples: GPUBuffer;
   readonly dug: GPUTexture;
+  readonly casters: GPUBuffer;
 }
 
 export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture): WorldResources {
@@ -22,6 +24,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
   const surface = bakeSurface(device, planet.seed, heights);
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const dug = device.createTexture({ label: 'dug volume', size: [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const casters = device.createBuffer({ label: 'shadow casters', size: CASTER_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: 'world',
@@ -36,6 +39,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 7, visibility, sampler: { type: 'filtering' } },
       { binding: 8, visibility, texture: { sampleType: 'unfilterable-float' } },
       { binding: 9, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 10, visibility, buffer: { type: 'uniform' } },
     ],
   });
   const groups = sands.map((sand) => device.createBindGroup({
@@ -51,6 +55,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 7, resource: sand.sampler },
       { binding: 8, resource: wind.view },
       { binding: 9, resource: dug.createView() },
+      { binding: 10, resource: { buffer: casters } },
     ],
   }));
   let shown = 0;
@@ -65,5 +70,6 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
     frame,
     ripples,
     dug,
+    casters,
   };
 }

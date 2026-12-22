@@ -1,12 +1,14 @@
-/** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. */
+/** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The finish runs once, on the main picture. */
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import type { CapePass } from './cape-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
+import type { FinishPass, FinishShot } from './finish-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
+import type { OcclusionPass } from './occlusion-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { RuinPass } from './ruin-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
@@ -27,6 +29,8 @@ export interface ScenePasses {
   readonly cape: CapePass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
+  readonly occlusion: OcclusionPass;
+  readonly finish: FinishPass;
 }
 
 export interface LevelParts {
@@ -35,7 +39,7 @@ export interface LevelParts {
 }
 
 export interface ViewPipeline {
-  readonly draw: (view: FrameView, output: GPUTexture, runs: Runs, oncePerFrame: Recording) => RenderStats;
+  readonly draw: (view: FrameView, output: GPUTexture, runs: Runs, finishShot: FinishShot, oncePerFrame: Recording) => RenderStats;
 }
 
 export type Recording = (encoder: GPUCommandEncoder) => void;
@@ -61,7 +65,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, ruins, pits, creatures, figure, composite, glowTree } = passes;
+  const { terrain, ruins, pits, creatures, figure, composite, glowTree, occlusion, finish } = passes;
   const levels: Level[] = [];
   const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: GRASS_LAYERS.map(parts.grass), portal: parts.portal() });
 
@@ -116,6 +120,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   };
 
   const atmosphere: Stage = ({ scene, output, region, runs, encoder }) => {
+    if (runs('occlusion')) occlusion.draw(encoder(), scene);
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
     if (runs('composite')) composite.draw(encoder(), scene, output, region);
@@ -140,11 +145,13 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   };
 
   return {
-    draw: (view, output, runs, oncePerFrame) => {
+    draw: (view, output, runs, finishShot, oncePerFrame) => {
       described = undefined;
-      describe(view, output);
+      const picture = finish.pictureFor(output);
+      describe(view, picture);
       oncePerFrame(encoder());
-      const stats = drawAt(view, output, undefined, runs, 0);
+      const stats = drawAt(view, picture, undefined, runs, 0);
+      if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
       submit();
       return stats;
     },

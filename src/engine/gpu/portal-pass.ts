@@ -1,5 +1,5 @@
 import type { Portal } from '../world/portal.ts';
-import { DEPTH_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
 
 export interface PortalPass {
@@ -16,7 +16,7 @@ export function packPortals(portals: readonly Portal[], open: number | undefined
   return out;
 }
 
-export function createPortalPass(device: GPUDevice, format: GPUTextureFormat, frame: GPUBuffer): PortalPass {
+export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPass {
   const module = device.createShaderModule({ label: 'portal', code: PORTAL_WGSL });
   const frames = device.createBuffer({ label: 'portal frames', size: PORTAL_SLOTS * PORTAL_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const packed = new Float32Array(PORTAL_SLOTS * PORTAL_FLOATS);
@@ -34,7 +34,7 @@ export function createPortalPass(device: GPUDevice, format: GPUTextureFormat, fr
     label: 'portal',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'portalVertex' },
-    fragment: { module, entryPoint: 'portalFragment', targets: [{ format }] },
+    fragment: { module, entryPoint: 'portalFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
   });
@@ -43,7 +43,7 @@ export function createPortalPass(device: GPUDevice, format: GPUTextureFormat, fr
   const windowOf = (width: number, height: number): GPUTexture => {
     if (window && window.width === width && window.height === height) return window;
     window?.destroy();
-    window = device.createTexture({ label: 'portal window', size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    window = device.createTexture({ label: 'portal window', size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     group = undefined;
     return window;
   };

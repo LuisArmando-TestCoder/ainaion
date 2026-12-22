@@ -3,6 +3,7 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
@@ -28,6 +29,7 @@ export function grassScatterWgsl(seed: number, layout: GrassLayout): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
+${CASTER_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${BLADE_STRUCT}
@@ -93,7 +95,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   var shadow = 0.0;
   if (dot(ground, frame.sun.xyz) > -0.1) {
-    shadow = terrainShadow(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
+    shadow = sunVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= MAX_BLADES) {

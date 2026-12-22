@@ -4,7 +4,11 @@ import { ARM_HANG, BREATH, CAPE, SKIRT, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFOR
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
 import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
 import { COAT_METAL, COAT_PARTS, LEATHER } from '../engine/gpu/shaders/leather.wgsl.ts';
-import { CLOUD_LAYER, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
+import { TEMPORAL } from '../engine/gpu/temporal.ts';
+import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
+import { FINISH } from '../engine/gpu/shaders/finish.wgsl.ts';
+import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
+import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
 import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
 import { COAT_SKIRT } from '../engine/gpu/shaders/coat-shell.wgsl.ts';
 import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
@@ -54,7 +58,7 @@ export const SETTINGS = {
   motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MUSCLE, CLOTH, SKIRT_CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
+  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
   controls: { STEERING, LATCH, CHEAT_HOURS },
 } as const;

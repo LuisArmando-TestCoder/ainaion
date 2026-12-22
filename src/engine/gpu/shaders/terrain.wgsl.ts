@@ -3,6 +3,7 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export function terrainWgsl(seed: number): string {
@@ -11,6 +12,7 @@ ${commonWgsl(seed)}
 ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
+${CASTER_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 
@@ -219,7 +221,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (dot(geometric, sun) <= -0.1) {
     shadow = 0.0;
   } else if (viewDistance < SHADOW_REACH) {
-    shadow = terrainShadow(p + geometric * 0.05, sun, shadowSteps(viewDistance));
+    shadow = sunVisibility(p + geometric * 0.05, sun, shadowSteps(viewDistance));
   } else {
     shadow = facing;
   }
