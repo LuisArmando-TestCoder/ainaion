@@ -1,3 +1,4 @@
+import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
@@ -50,6 +51,29 @@ export const WORLD_BINDINGS_WGSL = `
 @group(0) @binding(6) var lutSampler: sampler;
 @group(0) @binding(7) var sandSampler: sampler;
 @group(0) @binding(8) var windField: texture_2d<f32>;
+@group(0) @binding(9) var dugVolume: texture_3d<f32>;
+
+fn dugAt(p: vec3f) -> bool {
+  if (frame.dug.w == 0.0) {
+    return false;
+  }
+  let cell = vec3i(floor(p / ${DIG.cell})) - vec3i(frame.dug.xyz);
+  if (any(cell < vec3i(0)) || any(cell >= vec3i(i32(frame.dug.w)))) {
+    return false;
+  }
+  return textureLoad(dugVolume, cell, 0).r > 0.5;
+}
+
+fn openedAt(surface: vec3f) -> bool {
+  if (frame.dug.w == 0.0) {
+    return false;
+  }
+  let cell = (surface + normalize(surface) * ${DIG.cell / 2}) / ${DIG.cell} - frame.dug.xyz;
+  if (any(cell < vec3f(0.5)) || any(cell > vec3f(frame.dug.w - 0.5))) {
+    return false;
+  }
+  return textureSampleLevel(dugVolume, sandSampler, cell / frame.dug.w, 0.0).r > 0.5;
+}
 `;
 
 export function commonWgsl(seed: number): string {

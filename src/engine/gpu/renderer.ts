@@ -6,7 +6,9 @@ import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
+import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
+import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
@@ -42,6 +44,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const cape = createCapePass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
+  const pits = createPitPass(device, world, planet.seed);
+  let dugShown = -1;
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   let frameIndex = 0;
@@ -64,12 +68,13 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('windCentre', [...view.windAnchor.centre, view.windAloft]);
     put('windEast', [...view.windAnchor.east, 0]);
     put('clip', view.clip);
+    put('dug', [...view.dug.origin, view.dug.windowCells]);
     device.queue.writeBuffer(world.frame, 0, frameData);
   };
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, ruins, creatures, figure, cape, composite, glowTree },
+    { terrain, ruins, pits, creatures, figure, cape, composite, glowTree },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), portal: () => createPortalPass(device, format, world.frame) },
     describe,
   );
@@ -80,6 +85,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     figure.upload(view.figureBones);
     cape.upload(view.cape);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
+    if (view.dug.revision === dugShown) return;
+    dugShown = view.dug.revision;
+    device.queue.writeTexture({ texture: world.dug }, view.dug.cells() as Uint8Array<ArrayBuffer>, { bytesPerRow: DUG_WINDOW_CELLS, rowsPerImage: DUG_WINDOW_CELLS }, [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS]);
+    pits.upload(view.dug.pit());
   };
 
   return {

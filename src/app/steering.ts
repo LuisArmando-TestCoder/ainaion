@@ -8,9 +8,10 @@ export interface MoveCommand {
   readonly walking: boolean;
   readonly sliding: boolean;
   readonly jumping: boolean;
+  readonly digging: boolean;
 }
 
-export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false, sliding: false, jumping: false };
+export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false, sliding: false, jumping: false, digging: false };
 
 export const STEERING = {
   deadZone: 0.18,

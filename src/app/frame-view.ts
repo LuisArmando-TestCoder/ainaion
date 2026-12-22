@@ -1,6 +1,6 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, cape, sky and wind. Portal rules are added afterwards by portal-views.ts. */
 import { type BodyPose, boneDualQuaternions, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, packCape } from '../engine/body/index.ts';
-import { CAPSULE_FLOATS, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
+import { CAPSULE_FLOATS, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { length } from '../engine/math/index.ts';
 import { type Simulation } from '../engine/physics/index.ts';
@@ -22,13 +22,13 @@ function capeBetween(simulation: Simulation, blend: number): Float32Array {
   return packCape(capeShown, capeVertices);
 }
 
-export function buildFrameView(simulation: Simulation, shot: Shot, sand: Float32Array, ripples: Float32Array, gateways: Gateways): FrameView {
+export function buildFrameView(simulation: Simulation, shot: Shot, sand: Float32Array, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
   const { camera, body, aspect, blend } = shot;
   const view = mainView(simulation, camera, body, aspect, sand, ripples, blend, shot.detail, gateways.pair ? [gateways.pair.near, gateways.pair.far] : []);
-  return withPortals(view, shot, gateways);
+  return withPortals({ ...view, dug }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): FrameView {
+function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const creatureCapsuleCount = packCapsules(simulation.creatures().flatMap(creatureCapsules), capsules);

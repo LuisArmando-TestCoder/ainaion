@@ -22,6 +22,7 @@ const RIGHT_KEYS = ['KeyD'];
 const SPRINT_KEYS = ['ShiftLeft', 'ShiftRight'];
 const SLIDE_KEYS = ['KeyC', 'ControlLeft'];
 const JUMP_KEYS = ['Space'];
+const DIG_KEYS = ['KeyF'];
 const WALK_TOGGLE_KEYS = new Set(['CapsLock', 'KeyX']);
 const LOOK_LEFT_KEYS = ['ArrowLeft'];
 const LOOK_RIGHT_KEYS = ['ArrowRight'];
@@ -111,6 +112,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         walking,
         sliding: anyHeld(SLIDE_KEYS) || pad.sliding,
         jumping: anyHeld(JUMP_KEYS) || pad.jumping,
+        digging: anyHeld(DIG_KEYS),
       };
       return { move, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
     },

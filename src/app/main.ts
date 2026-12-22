@@ -8,7 +8,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandFeed, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -19,6 +19,7 @@ import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
+import { createDigging } from './digging.ts';
 import { buildFrameView } from './frame-view.ts';
 import { carriedCamera, type Gateways } from './portal-views.ts';
 import { createPortalTravel } from './portal-travel.ts';
@@ -61,7 +62,8 @@ async function start(): Promise<void> {
   const treeSite = treeSiteNear(home, planetGround(planet));
   const ruins = [ruinNear(home, (direction) => surfaceRadius(planet, direction))];
   const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruinMesh(ruins[0]!)));
-  const simulation = createSimulation(planetGround(planet, ruins), startFrom(params, home));
+  const dug = createDugVolume();
+  const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
   simulation.wind.blowHard(params.has('gale'));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
@@ -72,7 +74,10 @@ async function start(): Promise<void> {
     if (event.code === 'KeyM' && !event.repeat) sound.toggleMute();
   });
   let heading = simulation.walker().forward;
-  const sight = createSight(createVolume(withRuins(solidGround(planet), ruins)));
+  const standing = withRuins(solidGround(planet), ruins);
+  const volume = createVolume((point) => standing(point) && !dug.dugAt(point));
+  const sight = createSight(volume);
+  const digging = createDigging(planet, dug, volume);
   const camera = createFollowCamera(sight, startZoom);
   const sand = new Float32Array(SAND_FLOATS);
   const sandFeed = createSandFeed();
@@ -149,6 +154,7 @@ async function start(): Promise<void> {
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     travel.beingMoved(before, simulation.walker().position);
+    digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
@@ -162,7 +168,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, sand, ripples, gateways);
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, sand, ripples, gateways, digging.view());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

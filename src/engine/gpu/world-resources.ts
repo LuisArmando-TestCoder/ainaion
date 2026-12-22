@@ -5,12 +5,14 @@ import type { WindTexture } from './wind-texture.ts';
 import { bakeTerrainHeights } from './height-bake.ts';
 import { bakeSurface } from './surface-bake.ts';
 import { RIPPLE_SLOTS } from './shaders/composite.wgsl.ts';
+import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 
 export interface WorldResources {
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;
   readonly frame: GPUBuffer;
   readonly ripples: GPUBuffer;
+  readonly dug: GPUTexture;
 }
 
 export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sand: SandPass, wind: WindTexture): WorldResources {
@@ -18,6 +20,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const dug = device.createTexture({ label: 'dug volume', size: [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: 'world',
@@ -31,6 +34,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 6, visibility, sampler: { type: 'filtering' } },
       { binding: 7, visibility, sampler: { type: 'filtering' } },
       { binding: 8, visibility, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 9, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
     ],
   });
   const group = device.createBindGroup({
@@ -45,7 +49,8 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 6, resource: luts.sampler },
       { binding: 7, resource: sand.sampler },
       { binding: 8, resource: wind.view },
+      { binding: 9, resource: dug.createView() },
     ],
   });
-  return { layout, group, frame, ripples };
+  return { layout, group, frame, ripples, dug };
 }

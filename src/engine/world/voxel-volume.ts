@@ -18,6 +18,7 @@ export interface Volume {
   readonly solid: Solid;
   readonly kindOf: (cell: VoxelCell) => CellKind;
   readonly bricks: () => number;
+  readonly forget: () => void;
 }
 
 const BRICK_CELLS = VOXEL.brick ** 3;
@@ -57,5 +58,6 @@ export function createVolume(solid: Solid): Volume {
       return brick[slot] as CellKind;
     },
     bricks: () => bricks.size,
+    forget: () => bricks.clear(),
   };
 }

@@ -2,6 +2,7 @@
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
+import type { PitVertices } from './pit-pass.ts';
 
 export interface FrameView {
   readonly viewProjection: Mat4;
@@ -31,6 +32,15 @@ export interface FrameView {
   readonly figure: FigureShot | undefined;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
+  readonly dug: DugView;
+}
+
+export interface DugView {
+  readonly origin: Vec3;
+  readonly windowCells: number;
+  readonly revision: number;
+  readonly cells: () => Uint8Array;
+  readonly pit: () => PitVertices;
 }
 
 export interface FigureShot {
@@ -52,5 +62,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite', 'portal'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite', 'portal'] as const;
 export type PassName = (typeof PASSES)[number];

@@ -7,6 +7,7 @@ import type { FigurePass } from './figure-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
+import type { PitPass } from './pit-pass.ts';
 import type { RuinPass } from './ruin-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import type { TerrainPass } from './terrain-pass.ts';
@@ -20,6 +21,7 @@ export type Runs = (name: PassName) => boolean;
 export interface ScenePasses {
   readonly terrain: TerrainPass;
   readonly ruins: RuinPass;
+  readonly pits: PitPass;
   readonly creatures: CreaturePass;
   readonly figure: FigurePass;
   readonly cape: CapePass;
@@ -59,7 +61,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, ruins, creatures, figure, cape, composite, glowTree } = passes;
+  const { terrain, ruins, pits, creatures, figure, cape, composite, glowTree } = passes;
   const levels: Level[] = [];
   const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: GRASS_LAYERS.map(parts.grass), portal: parts.portal() });
 
@@ -91,7 +93,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
-    const stone = runs('ruins') ? ruins.draw(pass) : 0;
+    const stone = (runs('ruins') ? ruins.draw(pass) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (centre && runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();

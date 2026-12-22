@@ -5,6 +5,7 @@ import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effor
 import { heldSteady } from '../body/joint-speeds.ts';
 import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
+import type { DugVolume } from '../world/dug-volume.ts';
 import { highestUnder, type Ruin } from '../world/ruins.ts';
 import { sunDirection, localClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
@@ -94,8 +95,10 @@ export function startDirection(sun: Vec3): Vec3 {
   return normalize(add(scale(sun, Math.cos(START_SUN_ANGLE)), scale(side, Math.sin(START_SUN_ANGLE))));
 }
 
-export function planetGround(planet: Planet, ruins: readonly Ruin[] = []): Ground {
-  return { under: (direction) => ({ radius: highestUnder(ruins, direction, groundUnder(planet, direction).radius) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
+const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => groundRadius };
+
+export function planetGround(planet: Planet, ruins: readonly Ruin[] = [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG): Ground {
+  return { under: (direction) => ({ radius: highestUnder(ruins, direction, dug.floorUnder(direction, groundUnder(planet, direction).radius)) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = startDirection(sunDirection(0)), heading: Vec3 = sunDirection(0)): Simulation {

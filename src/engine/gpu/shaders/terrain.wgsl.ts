@@ -157,7 +157,7 @@ fn sandField(p: vec3f) -> PrintField {
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let p = in.world;
-  if (dot(p, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (dot(p, frame.clip.xyz) + frame.clip.w < 0.0 || openedAt(p)) {
     discard;
   }
   let up = normalize(p);
