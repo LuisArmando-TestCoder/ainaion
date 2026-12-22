@@ -8,6 +8,7 @@ import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { capeWgsl } from '../src/engine/gpu/shaders/cape.wgsl.ts';
 import { coatShellWgsl } from '../src/engine/gpu/shaders/coat-shell.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
+import { ruinWgsl } from '../src/engine/gpu/shaders/ruin.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
@@ -21,6 +22,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
+  ruins: ruinWgsl(SEED),
   cape: capeWgsl(SEED),
   'coat shell': coatShellWgsl(SEED, FIGURE_BONES.length),
   portal: PORTAL_WGSL,
