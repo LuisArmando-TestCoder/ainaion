@@ -9,6 +9,7 @@ import { createCreaturePass } from './creature-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
+import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
@@ -22,8 +23,6 @@ import type { FrameView, RenderStats, PassName } from './view.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
-const SAND_CENTRE = 0;
-const SAND_FACE = 4;
 
 export type { FigureShot, FrameView, PassName, PortalWindow, RenderStats } from './view.ts';
 export { PASSES } from './view.ts';
@@ -36,9 +35,9 @@ export interface Renderer {
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
-  const sand = createSandPass(device);
+  const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
   const wind = createWindTexture(device);
-  const world = createWorldResources(device, planet, frameData.byteLength, luts, sand, wind);
+  const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const cape = createCapePass(device, world, planet.seed);
@@ -60,7 +59,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('camera', [...view.camera, view.seconds]);
     put('sun', [...view.sun, view.sunIntensity]);
     put('walker', [...view.walker, 0]);
-    put('sand', [view.sand[SAND_CENTRE]!, view.sand[SAND_CENTRE + 1]!, view.sand[SAND_FACE]!, 0]);
+    const bed = bedHolding(view.sandBeds, view.walker, view.sandBedPressed);
+    world.showSandBed(bed);
+    put('sand', [...view.sandBeds[bed]!.centre, view.sandBeds[bed]!.face, 0]);
     put('screen', [output.width, output.height, frameIndex, view.rippleCount]);
     put('clouds', [...view.cloudDrift, view.cloudCoverage]);
     put('moon', [...view.moon, view.moonRadius]);
@@ -98,7 +99,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       frameIndex += 1;
       upload(view);
       return pipeline.draw(view, output, runs, (encoder) => {
-        if (runs('sand')) sand.step(encoder, view.sand);
+        if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail);
       });
     },

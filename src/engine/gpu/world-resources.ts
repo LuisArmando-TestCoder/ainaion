@@ -10,12 +10,13 @@ import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 export interface WorldResources {
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;
+  readonly showSandBed: (bed: number) => void;
   readonly frame: GPUBuffer;
   readonly ripples: GPUBuffer;
   readonly dug: GPUTexture;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sand: SandPass, wind: WindTexture): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
@@ -37,7 +38,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 9, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
     ],
   });
-  const group = device.createBindGroup({
+  const groups = sands.map((sand) => device.createBindGroup({
     layout,
     entries: [
       { binding: 0, resource: { buffer: frame } },
@@ -51,6 +52,18 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 8, resource: wind.view },
       { binding: 9, resource: dug.createView() },
     ],
-  });
-  return { layout, group, frame, ripples, dug };
+  }));
+  let shown = 0;
+  return {
+    layout,
+    get group() {
+      return groups[shown]!;
+    },
+    showSandBed: (bed) => {
+      shown = bed;
+    },
+    frame,
+    ripples,
+    dug,
+  };
 }

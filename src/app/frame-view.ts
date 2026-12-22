@@ -4,7 +4,7 @@ import { CAPSULE_FLOATS, type DugView, type FrameView, MOST_CAPSULES, packCapsul
 import { creatureCapsules } from '../engine/life/index.ts';
 import { length } from '../engine/math/index.ts';
 import { type Simulation } from '../engine/physics/index.ts';
-import { MOON, moonPosition, OPEN_SPACE, type Portal, TERRAIN } from '../engine/world/index.ts';
+import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
 
@@ -22,13 +22,19 @@ function capeBetween(simulation: Simulation, blend: number): Float32Array {
   return packCape(capeShown, capeVertices);
 }
 
-export function buildFrameView(simulation: Simulation, shot: Shot, sand: Float32Array, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
+export interface SandShown {
+  readonly pressing: Float32Array;
+  readonly beds: readonly SandBed[];
+  readonly pressed: number;
+}
+
+export function buildFrameView(simulation: Simulation, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
   const { camera, body, aspect, blend } = shot;
   const view = mainView(simulation, camera, body, aspect, sand, ripples, blend, shot.detail, gateways.pair ? [gateways.pair.near, gateways.pair.far] : []);
   return withPortals({ ...view, dug }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: Float32Array, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
+function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const creatureCapsuleCount = packCapsules(simulation.creatures().flatMap(creatureCapsules), capsules);
@@ -52,7 +58,9 @@ function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, as
     cloudCoverage: CLOUD_COVERAGE,
     cape: capeBetween(simulation, blend),
     figureBones: boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell()),
-    sand,
+    sand: sand.pressing,
+    sandBeds: sand.beds,
+    sandBedPressed: sand.pressed,
     wind: simulation.wind.cells(),
     windAnchor: simulation.wind.anchor(),
     windAloft: length(simulation.wind.aloft()),

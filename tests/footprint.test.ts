@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { footprintStrength, type Footprint } from '../src/engine/physics/footprints.ts';
-import { createSandFeed, packSand, type Wader } from '../src/engine/physics/sand-feed.ts';
+import { createSandFeed, createSandPlaces, packSand, type Wader } from '../src/engine/physics/sand-feed.ts';
 import { footprintOffset, ploughFor, trailOffset } from '../src/engine/world/footprint.ts';
-import { sandCellOf, sandCellOn, sandDirection, slump } from '../src/engine/world/sand-bed.ts';
+import { bedHolding, sandCellOf, sandCellOn, sandDirection, slump } from '../src/engine/world/sand-bed.ts';
 import { SAND, SAND_FLOATS } from '../src/engine/world/sand-params.ts';
 import { PLANET, TRAIL } from '../src/engine/world/terrain-params.ts';
 
@@ -146,4 +146,34 @@ test('the bed of one cube face reads on across the seam, so a trail is never cut
   const stretch = step / (distanceBetween(seam, justOver) * PLANET.radius);
   assert.ok(stretch > 1 && stretch < 2.5, `the bed stretches by ${stretch} at the seam`);
   assert.equal(sandCellOn(neighbour, scale(normalize([1, 1, 0.2]), -1)), null);
+});
+
+test('the trail is place independent: leaving for somewhere far starts another bed, and coming back resumes the first', () => {
+  const standing = (position: Vec3): Wader => ({ position, slide: 0, swim: 0, wading: 0, feet: [] });
+  const here = scale(normalize([0, 0, 1]), 420);
+  const nearby = scale(normalize([3, 0, 420]), 420);
+  const beyondThePortal = scale(normalize([0, 1, 0.2]), 420);
+  const elsewhere = scale(normalize([1, 0.1, 0]), 420);
+  const places = createSandPlaces();
+  const first = places.next(standing(here), [], 0, 0);
+  assert.equal(first.keep, 0, 'a new bed starts clean');
+  const home = places.active();
+  assert.ok(places.next(standing(nearby), [], 0, 1).keep > 0, 'walking on keeps the bed');
+  assert.equal(places.active(), home);
+
+  const crossed = places.next(standing(beyondThePortal), [], 0, 2);
+  const away = places.active();
+  assert.notEqual(away, home, 'the far side presses into another bed');
+  assert.equal(crossed.keep, 0);
+  assert.equal(bedHolding(places.beds(), nearby, away), home, 'a view of the ground left behind still draws its bed');
+  assert.equal(bedHolding(places.beds(), beyondThePortal, home), away);
+
+  const back = places.next(standing(nearby), [], 0, 3);
+  assert.equal(places.active(), home, 'coming back resumes the first bed');
+  assert.ok(back.keep > 0, 'and the trail left there is still in it');
+  assert.deepEqual(back.previousCentre, places.beds()[home]!.centre);
+
+  places.next(standing(elsewhere), [], 0, 4);
+  assert.equal(places.active(), away, 'a third place takes the bed the being is not standing in');
+  assert.equal(bedHolding(places.beds(), nearby, away), home);
 });

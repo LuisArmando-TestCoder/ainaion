@@ -1,4 +1,5 @@
-import { normalize, type Vec3 } from '../math/vec3.ts';
+/** @central Where sand cells are on the planet, and which sand bed holds a place. The trail lives in SAND_BEDS beds, each a window of cells around the last place the being stood there; a view draws the bed that holds the ground it looks at. */
+import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { SAND, SAND_CELLS_PER_UNIT } from './sand-params.ts';
 
 export interface SandCell {
@@ -50,4 +51,22 @@ export function slump(heights: Float32Array, size: number, reposeDrop: number, r
     }, 0);
     return height + rate * moved;
   });
+}
+
+export interface SandBed {
+  readonly face: number;
+  readonly centre: readonly [number, number];
+  readonly around: Vec3;
+}
+
+export const SAND_BEDS = 2;
+const BED_REACH = (SAND.size * SAND.cellMetres) / 2;
+
+export function bedHolds(bed: SandBed, position: Vec3): boolean {
+  return bed.face >= 0 && distanceBetween(bed.around, position) < BED_REACH;
+}
+
+export function bedHolding(beds: readonly SandBed[], position: Vec3, otherwise: number): number {
+  const holding = beds.findIndex((bed) => bedHolds(bed, position));
+  return holding < 0 ? otherwise : holding;
 }

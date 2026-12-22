@@ -7,7 +7,7 @@ import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
-import { carriedPose, createSandFeed, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
+import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
 import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -80,7 +80,7 @@ async function start(): Promise<void> {
   const digging = createDigging(planet, dug, volume);
   const camera = createFollowCamera(sight, startZoom);
   const sand = new Float32Array(SAND_FLOATS);
-  const sandFeed = createSandFeed();
+  const sandPlaces = createSandPlaces();
   const ripples = new Float32Array(RIPPLE_FLOATS);
   let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
@@ -167,8 +167,8 @@ async function start(): Promise<void> {
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
-    packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, sand, ripples, gateways, digging.view());
+    packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways, digging.view());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

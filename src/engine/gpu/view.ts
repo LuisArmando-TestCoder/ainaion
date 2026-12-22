@@ -1,6 +1,7 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
+import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
 import type { PitVertices } from './pit-pass.ts';
 
@@ -19,6 +20,8 @@ export interface FrameView {
   readonly figureBones: Float32Array;
   readonly cape: Float32Array;
   readonly sand: Float32Array;
+  readonly sandBeds: readonly SandBed[];
+  readonly sandBedPressed: number;
   readonly wind: Float32Array;
   readonly windAnchor: WindAnchor;
   readonly windAloft: number;

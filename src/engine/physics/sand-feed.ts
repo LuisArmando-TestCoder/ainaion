@@ -1,7 +1,8 @@
+/** @central Turns footprints and dragged feet into what is pressed into the sand each frame, and keeps the trail place independent: `createSandPlaces` holds one feed per sand bed, so leaving through a portal, teleporting or flying starts or resumes another bed instead of wiping the trail left behind. */
 import type { Side } from '../body/anatomy.ts';
 import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { ploughFor, type Plough } from '../world/footprint.ts';
-import { sandCellOf } from '../world/sand-bed.ts';
+import { bedHolds, SAND_BEDS, sandCellOf, type SandBed } from '../world/sand-bed.ts';
 import { SAND } from '../world/sand-params.ts';
 import { printResponse, type GroundKind, type PrintResponse } from '../world/ground-kind.ts';
 import { FOOTPRINT, TRAIL } from '../world/terrain-params.ts';
@@ -86,7 +87,7 @@ export function createSandFeed(): SandFeed {
         if (!stoodStill) draggedDepth.set(foot.side, furrow?.plough.depth ?? 0);
         return furrow ? [furrow] : [];
       });
-      const keep = Math.exp(-Math.max(seconds - before, 0) / FOOTPRINT.fillSeconds);
+      const keep = face < 0 ? 0 : Math.exp(-Math.max(seconds - before, 0) / FOOTPRINT.fillSeconds);
       stamped = printed;
       face = cell.face;
       centre = [Math.floor(cell.x), Math.floor(cell.y)];
@@ -94,6 +95,39 @@ export function createSandFeed(): SandFeed {
       const fresh = prints.slice(first - oldest).map((print) => pressedInto(print, printResponse(kindAt(print.position))));
       return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), keep, creep: printResponse(kindAt(wader.position)).creep, prints: fresh, furrows };
     },
+  };
+}
+
+export interface SandPlaces {
+  readonly next: SandFeed['next'];
+  readonly active: () => number;
+  readonly beds: () => readonly SandBed[];
+}
+
+const NO_BED: SandBed = { face: -1, centre: NOWHERE, around: [0, 0, 0] };
+
+export function createSandPlaces(): SandPlaces {
+  const feeds = Array.from({ length: SAND_BEDS }, createSandFeed);
+  const beds: SandBed[] = feeds.map(() => NO_BED);
+  let active = 0;
+  const placeFor = (position: Vec3): number => {
+    if (bedHolds(beds[active]!, position)) return active;
+    const known = beds.findIndex((bed) => bedHolds(bed, position));
+    if (known >= 0) return known;
+    const spare = (active + 1) % SAND_BEDS;
+    const unused = beds[active] === NO_BED ? active : spare;
+    feeds[unused] = createSandFeed();
+    return unused;
+  };
+  return {
+    next: (wader, prints, printed, seconds, kindAt) => {
+      active = placeFor(wader.position);
+      const frame = feeds[active]!.next(wader, prints, printed, seconds, kindAt);
+      beds[active] = { face: frame.face, centre: frame.centre, around: wader.position };
+      return frame;
+    },
+    active: () => active,
+    beds: () => beds,
   };
 }
 
