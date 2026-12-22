@@ -1,4 +1,4 @@
-/** @central How the fitted coat is drawn: skinned by the body's own bones, shaded as leather, and with its skirt pushed clear of the leg capsules in the vertex stage so a striding leg tents the cloth instead of cutting through it. */
+/** @central How the fitted coat is drawn: skinned by the body's own bones, shaded as leather, and with its skirt hung from the hips toward the planet's down and pushed clear of the leg capsules in the vertex stage so a striding leg tents the cloth instead of cutting through it. */
 import { FIGURE_BONES, FIGURE_REST } from '../../body/figure-rig.ts';
 import type { Joint } from '../../body/anatomy.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -7,6 +7,7 @@ import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const COAT_SKIRT = {
+  hangs: 0.85,
   thighReach: 0.14,
   shinReach: 0.118,
   passes: 2,
@@ -34,6 +35,9 @@ ${LEATHER_WGSL}
 ${figureSkinWgsl(boneCount)}
 
 const NO_BELT = 1.0;
+const HIP_BONE = ${FIGURE_BONES.indexOf('hipL')}u;
+const PELVIS_AT_REST = vec3f(${FIGURE_REST.pelvis.map(f).join(', ')});
+const SKIRT_HANGS = ${f(COAT_SKIRT.hangs)};
 const PLAIN_LEATHER = 0.0;
 const FAR_FROM_AN_EDGE = 1.0;
 const LINED = 0.0;
@@ -62,6 +66,21 @@ fn clearOfLeg(point: vec3f, top: vec3f, bottom: vec3f, reach: f32) -> vec3f {
   return point + away * (reach / gap - 1.0);
 }
 
+fn skirtHungFromTheHips(point: vec3f) -> vec3f {
+  let hips = DualQuaternion(bones[HIP_BONE * 2u], bones[HIP_BONE * 2u + 1u]);
+  let pivot = rotateBy(hips.real, PELVIS_AT_REST) + translationOf(hips);
+  let tilted = rotateBy(hips.real, vec3f(0.0, 1.0, 0.0));
+  let upright = normalize(pivot);
+  let axis = cross(tilted, upright);
+  let alike = dot(tilted, upright);
+  if (alike < -0.99) {
+    return point;
+  }
+  let offset = point - pivot;
+  let hung = offset * alike + cross(axis, offset) + axis * (dot(axis, offset) / (1.0 + alike));
+  return pivot + mix(offset, hung, SKIRT_HANGS);
+}
+
 fn skirtClearOfLegs(point: vec3f) -> vec3f {
   var moved = point;
   for (var sweep = 0; sweep < ${COAT_SKIRT.passes}; sweep++) {
@@ -73,7 +92,7 @@ ${LEG_CAPSULES}
 @vertex
 fn shellVertex(in: VertexIn) -> ShellOut {
   let body = skinned(in);
-  let world = mix(body.world, skirtClearOfLegs(body.world), in.color.r);
+  let world = mix(body.world, skirtClearOfLegs(skirtHungFromTheHips(body.world)), in.color.r);
   return ShellOut(frame.viewProjection * vec4f(world, 1.0), world, body.normal, in.position, in.color.r);
 }
 
