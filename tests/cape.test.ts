@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { REST_POSE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
 import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices, capePoint, packCape } from '../src/engine/body/cape-cloth.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { BODY_CAPSULES, bodyFrame, collarPoint, createCape, pushedOut, type Cape } from '../src/engine/physics/cape.ts';
+import { frameOf } from '../src/engine/body/frames.ts';
+import { BODY_CAPSULES, collarPoint, createCape, pushedOut, type Cape } from '../src/engine/physics/cape.ts';
 import { SPHERE_RADIUS } from './support/terrains.ts';
 
 const STEP = 1 / 60;
@@ -44,7 +45,7 @@ const collarMiddle = (cape: Cape): Vec3 => pointOf(cape, (CAPE.columns - 1) / 2,
 
 test('in still air the cape hangs down the back from the shoulders', () => {
   const cape = worn(CALM, 4);
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   const fall = sub(hemMiddle(cape), collarMiddle(cape));
   assert.ok(dot(fall, [0, -1, 0]) > CAPE.length * 0.8, `hangs ${dot(fall, [0, -1, 0])} m`);
   assert.ok(dot(sub(hemMiddle(cape), pose.pelvis), frame.forward) < 0, 'the hem must be behind the body');
@@ -54,7 +55,7 @@ test('in still air the cape hangs down the back from the shoulders', () => {
 });
 
 test('the cloth never passes through the body and never stretches far', () => {
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   for (const wind of [CALM, scale(frame.forward, -17), scale(frame.forward, 17), scale(frame.right, 12)]) {
     const cape = worn(wind, 4);
     for (let row = 1; row < CAPE.rows; row++) {
@@ -72,7 +73,7 @@ test('the cloth never passes through the body and never stretches far', () => {
 });
 
 test('a wind from the front streams the cape out behind, and a gale lifts it higher than a breeze', () => {
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   const lift = (speed: number): number => dot(sub(hemMiddle(worn(scale(frame.forward, -speed), 5)), collarMiddle(worn(CALM, 0))), [0, 1, 0]);
   const reach = dot(sub(hemMiddle(worn(scale(frame.forward, -17), 5)), pose.chest), frame.forward);
   assert.ok(reach < -0.5, `hem only ${reach} m behind`);
@@ -80,14 +81,14 @@ test('a wind from the front streams the cape out behind, and a gale lifts it hig
 });
 
 test('running makes its own wind', () => {
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   const run = worn(CALM, 4, (elapsed) => standingAt(scale(frame.forward, 7 * elapsed)));
   const body = standingAt(scale(frame.forward, 7 * 4));
   assert.ok(dot(sub(hemMiddle(run), body.chest), frame.forward) < -0.45);
 });
 
 test('a wind from behind wraps the cape against the back instead of through it', () => {
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   const cape = worn(scale(frame.forward, 12), 4);
   assert.ok(dot(sub(hemMiddle(cape), pose.pelvis), frame.forward) < 0.35);
   assert.ok(distanceToBody(pointOf(cape, 5, 6)) < 0.12, 'mid back should lie close to the body');

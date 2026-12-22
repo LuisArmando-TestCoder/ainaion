@@ -20,7 +20,7 @@ export const WIND = {
   wakeMetres: 3,
   wakeShare: 0.7,
   wakeFullSpeed: 4,
-  wakeRate: 6,
+  wakeRate: 1.2,
   fastest: 45,
   flatteningSpeed: 14,
 } as const;

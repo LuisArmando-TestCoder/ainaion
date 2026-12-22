@@ -21,6 +21,7 @@ import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, typ
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
+import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
 export interface Simulation {
   readonly ground: Ground;
@@ -29,6 +30,7 @@ export interface Simulation {
   readonly ripples: RippleField;
   readonly wind: WindField;
   readonly cape: Cape;
+  readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly teleport: (direction: Vec3) => void;
   readonly skip: (seconds: number) => void;
@@ -101,6 +103,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   let noises: readonly Noise[] = [];
   let water: Vec3 | null = null;
   let sinceWaterSearch = Infinity;
+  let shield = UNSHIELDED;
   let effort = RESTED;
   let breath = CALM;
   const lean = createLeanFilter();
@@ -116,13 +119,16 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     ripples,
     wind,
     cape,
+    shield: () => shield,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
       const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
-      const nextTarget = turned.pose;
+      const gust = wind.at(walker.position);
+      shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
+      const nextTarget = shieldedPose(turned.pose, shield, gust);
       turning = turned.state;
       headTurn = turned.headTurn;
       const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);

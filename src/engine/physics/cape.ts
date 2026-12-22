@@ -1,6 +1,7 @@
 import type { BodyPose, Joint } from '../body/anatomy.ts';
+import { frameOf } from '../body/frames.ts';
 import { acrossOf, CAPE, CAPE_POINTS, capePoint, capeWidthAt, downOf } from '../body/cape-cloth.ts';
-import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const CLOTH = {
   substeps: 2,
@@ -67,21 +68,8 @@ export interface Cape {
   readonly before: () => Float32Array;
 }
 
-export interface BodyFrame {
-  readonly right: Vec3;
-  readonly up: Vec3;
-  readonly forward: Vec3;
-}
-
-export function bodyFrame(pose: BodyPose): BodyFrame {
-  const right = normalize(sub(pose.shoulderR, pose.shoulderL));
-  const up = normalize(sub(pose.neck, pose.chest));
-  const forward = normalize(cross(right, up));
-  return { right, up, forward };
-}
-
 export function collarPoint(pose: BodyPose, across: number): Vec3 {
-  const frame = bodyFrame(pose);
+  const frame = frameOf(pose, 'chest');
   const round = Math.sin(Math.PI * across);
   const along = mix(pose.shoulderL, pose.shoulderR, across);
   return add(along, add(scale(frame.up, CAPE.collarLift), scale(frame.forward, -(CAPE.collarBack + CAPE.collarDrape * round))));
@@ -165,7 +153,7 @@ export function createCape(pose: BodyPose): Cape {
   let elapsed = 0;
 
   const hang = (body: BodyPose): void => {
-    const frame = bodyFrame(body);
+    const frame = frameOf(body, 'chest');
     const down = scale(normalize(body.chest), -1);
     for (let row = 0; row < CAPE.rows; row++) {
       for (let column = 0; column < CAPE.columns; column++) {
