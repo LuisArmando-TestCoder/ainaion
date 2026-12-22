@@ -211,9 +211,21 @@ export interface Crossing {
   readonly exit: Portal;
 }
 
+export function backOf(portal: Portal): Portal {
+  return { origin: portal.origin, right: scale(portal.right, -1), up: portal.up, normal: scale(portal.normal, -1) };
+}
+
+export function doorwaysOf(pair: PortalPair): readonly Crossing[] {
+  const [nearBack, farBack] = [backOf(pair.near), backOf(pair.far)];
+  return [
+    { entry: pair.near, exit: pair.far },
+    { entry: pair.far, exit: pair.near },
+    { entry: nearBack, exit: farBack },
+    { entry: farBack, exit: nearBack },
+  ];
+}
+
 export function crossingOf(pair: PortalPair, before: Vec3, after: Vec3): Crossing | null {
   const middle = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
-  if (steppedThrough(pair.near, middle(before), middle(after))) return { entry: pair.near, exit: pair.far };
-  if (steppedThrough(pair.far, middle(before), middle(after))) return { entry: pair.far, exit: pair.near };
-  return null;
+  return doorwaysOf(pair).find((doorway) => steppedThrough(doorway.entry, middle(before), middle(after))) ?? null;
 }

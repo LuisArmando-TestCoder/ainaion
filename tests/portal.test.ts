@@ -10,6 +10,7 @@ import {
   eyeThroughOpening,
   inDoorway,
   crossingOf,
+  doorwaysOf,
   facesViewer,
   inPortal,
   passageThrough,
@@ -205,4 +206,25 @@ test('the portal has thickness: the camera changes side before its near plane re
   assert.ok(eyeHasPassed(near, eyeFrom(near, 0, 0, PORTAL.thickness - 0.01)));
   assert.ok(eyeHasPassed(near, eyeFrom(near, 0, 0, -2)), 'a camera already behind follows at once');
   assert.ok(PORTAL.thickness > 0.05 * 3, 'thicker than the near plane');
+});
+
+test('a portal is a doorway from both sides: walking into its back brings you out of the back of the other', () => {
+  const pair = { near, far };
+  const behind = eyeFrom(near, 0.2, -PORTAL.height / 2, -0.4);
+  const through = eyeFrom(near, 0.2, -PORTAL.height / 2, 0.4);
+  const crossing = crossingOf(pair, behind, through);
+  assert.ok(crossing, 'a step through the back of the portal was not a crossing');
+  const arrived = passageThrough(crossing.entry, crossing.exit).point(through);
+  const [across, , ahead] = inPortal(far, arrived);
+  assert.ok(ahead < 0, `came out ${ahead.toFixed(2)} m in front of the far portal instead of behind it`);
+  assert.ok(Math.abs(Math.abs(ahead) - 0.4) < 1e-6 && Math.abs(Math.abs(across) - 0.2) < 1e-6);
+  const front = crossingOf(pair, eyeFrom(near, 0, -PORTAL.height / 2, 0.4), eyeFrom(near, 0, -PORTAL.height / 2, -0.4));
+  assert.ok(front && front.entry === near && front.exit === far);
+});
+
+test('all four faces of the pair are doorways, each paired with the same face of the other portal', () => {
+  const doorways = doorwaysOf({ near, far });
+  assert.equal(doorways.length, 4);
+  doorways.forEach((doorway) => assert.ok(dot(doorway.entry.normal, doorway.entry.normal) > 0.999 && doorway.entry.origin !== doorway.exit.origin));
+  assert.ok(dot(doorways[2]!.entry.normal, near.normal) < -0.999 && dot(doorways[2]!.exit.normal, far.normal) < -0.999);
 });

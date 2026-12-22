@@ -2,7 +2,7 @@
 import { type BodyPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow } from '../engine/gpu/index.ts';
 import { add, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clipPlaneOf, type Crossing, flipped, inDoorway, inPortal, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, flipped, inDoorway, inPortal, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
 export const NEAR = 0.05;
@@ -49,9 +49,7 @@ export function doorwayOf(pair: PortalPair | null, walker: Vec3): Crossing | nul
   if (!pair) return null;
   const waist = middleOf(walker);
   const entering = (portal: Portal): boolean => inDoorway(portal, waist) && inPortal(portal, waist)[2] > 0;
-  if (entering(pair.near)) return { entry: pair.near, exit: pair.far };
-  if (entering(pair.far)) return { entry: pair.far, exit: pair.near };
-  return null;
+  return doorwaysOf(pair).find((doorway) => entering(doorway.entry)) ?? null;
 }
 
 function shareOf(detail: number): number {
@@ -61,9 +59,7 @@ function shareOf(detail: number): number {
 function seenPortal(view: FrameView, eye: Vec3, gateways: Gateways): Crossing | null {
   const [near, far] = view.portals;
   if (!near || !far) return null;
-  if (portalSeen(near, eye, view.viewProjection, gateways.sight)) return { entry: near, exit: far };
-  if (portalSeen(far, eye, view.viewProjection, gateways.sight)) return { entry: far, exit: near };
-  return null;
+  return doorwaysOf({ near, far }).find((doorway) => portalSeen(doorway.entry, eye, view.viewProjection, gateways.sight)) ?? null;
 }
 
 type Beyond = Pick<FrameView, 'walker' | 'grass' | 'figure'>;
