@@ -160,7 +160,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
     const reach = Math.ceil(WIND.wakeMetres / H);
     for (let y = Math.max(1, Math.round(moverY) - reach); y <= Math.min(LAST - 1, Math.round(moverY) + reach); y++) {
       for (let x = Math.max(1, Math.round(moverX) - reach); x <= Math.min(LAST - 1, Math.round(moverX) + reach); x++) {
-        const away = Math.hypot(x - moverX, y - moverY) * H;
+        const away = Math.sqrt((x - moverX) ** 2 + (y - moverY) ** 2) * H;
         const drag = Math.max(0, 1 - away / WIND.wakeMetres) * stirring;
         const i = indexOf(x, y);
         u[i] = u[i]! + (moverU - u[i]!) * drag;

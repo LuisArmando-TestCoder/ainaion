@@ -49,6 +49,16 @@ export default tseslint.config(
       'no-restricted-properties': ['error', { object: 'Math', property: 'random' }, { object: 'Date', property: 'now' }, { object: 'performance', property: 'now' }],
     },
   },
+  {
+    files: ['src/engine/physics/cape.ts', 'src/engine/physics/wind.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Math', property: 'random', message: 'Use engine/rng createRng(seed) so every run replays from a seed.' },
+        { object: 'Math', property: 'hypot', message: 'Math.hypot is several times slower than Math.sqrt of squares; these solvers run per cell every step.' },
+      ],
+    },
+  },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),

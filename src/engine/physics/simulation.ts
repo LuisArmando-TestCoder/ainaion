@@ -20,6 +20,7 @@ import { createTurnState, steered, stepTurning } from './turning.ts';
 import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
+import { createCape, type Cape } from './cape.ts';
 
 export interface Simulation {
   readonly ground: Ground;
@@ -27,6 +28,7 @@ export interface Simulation {
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly wind: WindField;
+  readonly cape: Cape;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly teleport: (direction: Vec3) => void;
   readonly skip: (seconds: number) => void;
@@ -106,12 +108,14 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
+  const cape = createCape(ragdoll.pose);
   let elapsed = 0;
   return {
     ground,
     footprints,
     ripples,
     wind,
+    cape,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
@@ -127,6 +131,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       impacts = body.impacts;
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
+      cape.step(ragdoll.pose, { wind: wind.at(ragdoll.pose.chest), floor: Math.max(ground.under(normalize(ragdoll.pose.pelvis)).radius, ground.sea ?? 0) }, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));

@@ -10,6 +10,7 @@ import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
+import { createCapePass } from './cape-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
@@ -34,6 +35,7 @@ export interface FrameView {
   readonly cloudDrift: Vec3;
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
+  readonly cape: Float32Array;
   readonly sand: Float32Array;
   readonly wind: Float32Array;
   readonly windAnchor: WindAnchor;
@@ -67,6 +69,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = GRASS_LAYERS.map((layer) => createGrassPass(device, world, planet.seed, layer));
+  const cape = createCapePass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
@@ -97,6 +100,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
+      cape.upload(view.cape);
       creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
 
       const scene = sceneTargets(output.width, output.height);
@@ -108,7 +112,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
         depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
       const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
-      if (runs('figure')) figure.draw(pass);
+      if (runs('figure')) {
+        figure.draw(pass);
+        cape.draw(pass);
+      }
       if (runs('creatures')) creatures.draw(pass);
       if (runs('grass blades')) grass.forEach((layer) => layer.draw(pass, view.camera, view.walker));
       pass.end();

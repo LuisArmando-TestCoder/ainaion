@@ -4,6 +4,7 @@ import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { capeWgsl } from '../src/engine/gpu/shaders/cape.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
@@ -18,6 +19,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
+  cape: capeWgsl(SEED),
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
   ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
