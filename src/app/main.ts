@@ -2,12 +2,13 @@
 import figureBytes from '../../assets/figure.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
+import { ruinMesh } from '../engine/mesh/index.ts';
 import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandFeed, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, SAND_FLOATS, solidGround, sunDirection, treeSiteNear, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -58,8 +59,9 @@ async function start(): Promise<void> {
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
   const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
   const treeSite = treeSiteNear(home, planetGround(planet));
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite));
-  const simulation = createSimulation(planetGround(planet), startFrom(params, home));
+  const ruins = [ruinNear(home, (direction) => surfaceRadius(planet, direction))];
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruinMesh(ruins[0]!)));
+  const simulation = createSimulation(planetGround(planet, ruins), startFrom(params, home));
   simulation.wind.blowHard(params.has('gale'));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
@@ -70,7 +72,7 @@ async function start(): Promise<void> {
     if (event.code === 'KeyM' && !event.repeat) sound.toggleMute();
   });
   let heading = simulation.walker().forward;
-  const sight = createSight(createVolume(solidGround(planet)));
+  const sight = createSight(createVolume(withRuins(solidGround(planet), ruins)));
   const camera = createFollowCamera(sight, startZoom);
   const sand = new Float32Array(SAND_FLOATS);
   const sandFeed = createSandFeed();

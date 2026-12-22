@@ -6,6 +6,7 @@ import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
+import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
@@ -30,7 +31,7 @@ export interface Renderer {
   readonly growTree: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sand = createSandPass(device);
@@ -40,6 +41,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const cape = createCapePass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
+  const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   let frameIndex = 0;
@@ -67,7 +69,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, creatures, figure, cape, composite, glowTree },
+    { terrain, ruins, creatures, figure, cape, composite, glowTree },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), portal: () => createPortalPass(device, format, world.frame) },
     describe,
   );

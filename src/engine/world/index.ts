@@ -13,6 +13,7 @@ export * from './places.ts';
 export * from './planet.ts';
 export * from './portal.ts';
 export * from './ripple-params.ts';
+export * from './ruins.ts';
 export * from './sand-bed.ts';
 export * from './sand-params.ts';
 export * from './sand.wgsl.ts';

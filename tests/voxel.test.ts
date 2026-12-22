@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
+import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { PACES, type Ground, type WalkerIntent } from '../src/engine/physics/walker.ts';
+import { fromRuinFrame, highestUnder, inRuin, inRuinFrame, ruinOn, ruinTopUnder, withRuins } from '../src/engine/world/ruins.ts';
 import { createSight } from '../src/engine/world/voxel-sight.ts';
 import { CELL_KINDS, createVolume, VOXEL, type Solid } from '../src/engine/world/voxel-volume.ts';
 import { voxelCellOf, walkCells, type VoxelCell } from '../src/engine/world/voxel-walk.ts';
@@ -78,4 +81,60 @@ test('sight grazing just above the ground is clear and just below it is not', ()
   assert.ok(!sight.clear([0, 0.3, 0], [40, -0.02, 3]));
   assert.equal(sight.clearShare([0, 1, 0], [0, 2, 0]), 1);
   assert.equal(sight.clearShare([0, -1, 0], [0, -2, 0]), 0);
+});
+
+const RADIUS = 420;
+const ruin = ruinOn([0, RADIUS, 0], [0, RADIUS, 10]);
+const flatBall: Solid = (point) => Math.hypot(...point) < RADIUS;
+const over = (x: number, z: number): Vec3 => {
+  const point = fromRuinFrame(ruin, [x, 0, z]);
+  const far = Math.hypot(...point);
+  return [point[0] / far, point[1] / far, point[2] / far];
+};
+
+test('ruin walls raise the walkable ground by their height, and the arch leaves its doorway open', () => {
+  const top = (x: number): number => ruinTopUnder(ruin, over(x, 0.5), RADIUS) - RADIUS;
+  assert.ok(Math.abs(top(-7.5) - 0.5) < 0.1, 'first stair');
+  assert.ok(Math.abs(top(-6.5) - 1) < 0.1, 'second stair');
+  assert.ok(Math.abs(top(-0.5) - 1) < 0.1, 'the low wall');
+  assert.ok(Math.abs(top(8) - 3.5) < 0.1, 'the high wall');
+  assert.ok(Math.abs(top(4)) < 0.1, 'under the arch the ground is the ground');
+  assert.ok(Math.abs(top(2.5) - 3) < 0.1, 'an arch column');
+  assert.ok(Math.abs(ruinTopUnder(ruin, over(4, 6), RADIUS) - RADIUS) < 1e-9, 'beside the ruin nothing changes');
+});
+
+test('the lintel of the arch is stone overhead and air below', () => {
+  assert.ok(inRuin(ruin, fromRuinFrame(ruin, [4, 3.5, 0.5])));
+  assert.ok(!inRuin(ruin, fromRuinFrame(ruin, [4, 1.5, 0.5])));
+});
+
+test('sight passes through the arch and stops at the walls beside it', () => {
+  const sight = createSight(createVolume(withRuins(flatBall, [ruin])));
+  const eye = fromRuinFrame(ruin, [4, 1.6, 8]);
+  assert.ok(sight.clear(eye, fromRuinFrame(ruin, [4, 1.6, -8])), 'through the doorway');
+  assert.ok(!sight.clear(eye, fromRuinFrame(ruin, [8, 1.6, -8])), 'the high wall is in the way');
+  assert.ok(!sight.clear(fromRuinFrame(ruin, [4, 3.5, 8]), fromRuinFrame(ruin, [4, 3.5, -8])), 'the lintel is in the way');
+});
+
+function runAt(x: number, intent: WalkerIntent): { readonly feats: ReadonlySet<string>; readonly endsAt: Vec3; readonly blocked: boolean } {
+  const ground: Ground = { under: (direction) => ({ radius: highestUnder([ruin], direction, RADIUS) }) };
+  const simulation = createSimulation(ground, over(x, 7), ruin.forward.map((part) => -part) as unknown as Vec3);
+  const feats = new Set<string>();
+  let blocked = false;
+  for (let frame = 0; frame < 240; frame++) {
+    simulation.step(intent, 1 / 60);
+    feats.add(simulation.walker().feat);
+    blocked ||= simulation.walker().blocked;
+  }
+  return { feats, endsAt: inRuinFrame(ruin, simulation.walker().position), blocked };
+}
+
+test('the being vaults the low ruin wall at a sprint, walks through the arch, and is stopped by the high wall', () => {
+  const vaulted = runAt(-0.5, { forward: PACES.sprint, turn: 0 });
+  assert.ok(vaulted.feats.has('vault'), `feats were ${[...vaulted.feats]}`);
+  assert.ok(vaulted.endsAt[2] < 0, 'it ends beyond the wall');
+  const through = runAt(4, { forward: PACES.jog, turn: 0 });
+  assert.ok(through.endsAt[2] < 0 && !through.blocked, 'the doorway is open');
+  const stopped = runAt(8, { forward: PACES.jog, turn: 0 });
+  assert.ok(stopped.blocked && stopped.endsAt[2] > 1, 'the high wall holds');
 });
