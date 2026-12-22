@@ -4,8 +4,14 @@ import { REST_POSE, type BodyPose, type Joint } from '../src/engine/body/anatomy
 import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices, capePoint, packCape } from '../src/engine/body/cape-cloth.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
-import { BODY_CAPSULES, collarPoint, createCape, pushedOut, type Cape } from '../src/engine/physics/cape.ts';
-import { SPHERE_RADIUS } from './support/terrains.ts';
+import { backPlaneOf, BODY_CAPSULES, collarPoint, createCape, pushedOut, type Cape } from '../src/engine/physics/cape.ts';
+import { FLAT, SPHERE_RADIUS } from './support/terrains.ts';
+import { readFileSync } from 'node:fs';
+import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
+import { FIGURE_REST } from '../src/engine/body/figure-rig.ts';
+import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
+import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { PACES } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
 const FEET: Vec3 = [0, SPHERE_RADIUS, 0];
@@ -130,4 +136,88 @@ test('the mesh is a full grid of triangles with a normal and a cloth coordinate 
   assert.equal(packed[(CAPE_POINTS - 1) * CAPE_VERTEX_FLOATS + 6], 1);
   assert.equal(packed[(CAPE_POINTS - 1) * CAPE_VERTEX_FLOATS + 7], 1);
   assert.ok(normalize([packed[3]!, packed[4]!, packed[5]!]).every(Number.isFinite));
+});
+
+const figure = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
+
+function skinClearance(point: Vec3, body: BodyPose): number {
+  return Math.min(
+    ...BODY_CAPSULES.map((capsule) => {
+      const from = body[capsule.from];
+      const along = sub(body[capsule.to], from);
+      const span = dot(along, along);
+      const share = span < 1e-9 ? 0 : Math.min(1, Math.max(0, dot(sub(point, from), along) / span));
+      return length(sub(point, add(from, scale(along, share)))) - capsule.radius;
+    }),
+  );
+}
+
+test('the shapes the cape collides with cover every vertex of the body mesh', () => {
+  const frames = boneDualQuaternions(FIGURE_REST);
+  let deepest = 0;
+  for (let vertex = 0; vertex < figure.vertexCount; vertex++) {
+    const base = vertex * FIGURE_VERTEX_BYTES;
+    const influence = { bones: figure.attributes.subarray(base + 4, base + 8), weights: Array.from(figure.attributes.subarray(base + 8, base + 12), (weight) => weight / 255) };
+    const skin = skinVertex(frames, influence, [figure.positions[vertex * 3]!, figure.positions[vertex * 3 + 1]!, figure.positions[vertex * 3 + 2]!]);
+    deepest = Math.max(deepest, skinClearance(skin, FIGURE_REST));
+  }
+  assert.ok(deepest <= 1e-3, `a vertex sticks ${deepest} m out of the collision shapes`);
+});
+
+function clothSamples(cape: Cape): Vec3[] {
+  const field = cape.positions();
+  const at = (index: number): Vec3 => [field[index * 3]!, field[index * 3 + 1]!, field[index * 3 + 2]!];
+  const indices = capeIndices();
+  const samples: Vec3[] = [];
+  for (let corner = (CAPE.columns - 1) * 6; corner < indices.length; corner += 3) {
+    const [a, b, c] = [at(indices[corner]!), at(indices[corner + 1]!), at(indices[corner + 2]!)];
+    const middle = (p: Vec3, q: Vec3): Vec3 => scale(add(p, q), 0.5);
+    samples.push(a, b, c, middle(a, b), middle(b, c), middle(c, a), scale(add(a, add(b, c)), 1 / 3));
+  }
+  return samples;
+}
+
+function deepestCloth(cape: Cape, body: BodyPose): number {
+  return Math.min(...clothSamples(cape).map((sample) => skinClearance(sample, body)));
+}
+
+test('no part of the cloth surface, not only its points, enters a standing body in any wind', () => {
+  const frame = frameOf(pose, 'chest');
+  for (const wind of [CALM, scale(frame.forward, -17), scale(frame.forward, 17), scale(frame.right, 12), scale(frame.right, -12)]) {
+    const cape = createCape(pose);
+    for (let elapsed = 0; elapsed < 4; elapsed += STEP) {
+      cape.step(pose, { wind, floor: SPHERE_RADIUS }, STEP);
+      assert.ok(deepestCloth(cape, pose) > -1e-3, `wind ${wind} at ${elapsed}s: cloth ${deepestCloth(cape, pose)} m inside the body`);
+    }
+  }
+});
+
+test('walking, sprinting and turning never put the body through the cape', () => {
+  const simulation = createSimulation(FLAT);
+  const paces = [
+    { forward: PACES.walk, turn: 0 },
+    { forward: PACES.sprint, turn: 0 },
+    { forward: PACES.sprint, turn: 1.5 },
+    { forward: PACES.jog, turn: -2 },
+    { forward: 0, turn: 0 },
+  ];
+  for (const [index, intent] of paces.entries()) {
+    simulation.wind.blowHard(index % 2 === 1);
+    for (let step = 0; step < 150; step++) {
+      simulation.step(intent, STEP);
+      const deepest = deepestCloth(simulation.cape, simulation.body());
+      assert.ok(deepest > -1e-3, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
+    }
+  }
+});
+
+test('the cape stays behind the body, so it cannot be trapped in front of an arm', () => {
+  const frame = frameOf(pose, 'chest');
+  const cape = worn(scale(frame.forward, 17), 4);
+  const plane = backPlaneOf(pose);
+  for (let row = 1; row < CAPE.rows; row++) {
+    for (let column = 0; column < CAPE.columns; column++) {
+      assert.ok(dot(sub(pointOf(cape, column, row), plane.origin), plane.forward) <= 1e-6, `row ${row} column ${column} is in front of the body`);
+    }
+  }
 });

@@ -1,8 +1,9 @@
 import { cross, normalize, sub, type Vec3 } from '../math/vec3.ts';
 
 export const CAPE = {
-  columns: 11,
-  rows: 16,
+  columns: 15,
+  rows: 22,
+  rowsGatherNearBody: 1.35,
   length: 1.04,
   collarWidth: 0.38,
   hemWidth: 0.9,
@@ -19,7 +20,7 @@ export const CAPE_INDEX_COUNT = (CAPE.columns - 1) * (CAPE.rows - 1) * 6;
 
 export const capePoint = (column: number, row: number): number => row * CAPE.columns + column;
 export const acrossOf = (column: number): number => column / (CAPE.columns - 1);
-export const downOf = (row: number): number => row / (CAPE.rows - 1);
+export const downOf = (row: number): number => (row / (CAPE.rows - 1)) ** CAPE.rowsGatherNearBody;
 
 export function capeWidthAt(down: number): number {
   return CAPE.collarWidth + (CAPE.hemWidth - CAPE.collarWidth) * down;
