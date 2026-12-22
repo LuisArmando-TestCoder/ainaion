@@ -1,18 +1,27 @@
 import { cross, normalize, sub, type Vec3 } from '../math/vec3.ts';
 
 export const CAPE = {
-  columns: 15,
-  rows: 22,
-  rowsGatherNearBody: 1.35,
-  length: 1.04,
-  collarWidth: 0.38,
-  hemWidth: 0.9,
+  columns: 27,
+  rows: 14,
+  rowsGatherNearBody: 1.2,
+  length: 0.64,
+  waistAcross: 0.2,
+  waistDeep: 0.185,
+  waistShare: 0.75,
+  frontGap: 0.16,
+  hemRadius: 0.3,
   thickness: 0.016,
-  collarLift: 0.1,
-  collarBack: 0.07,
-  collarDrape: 0.07,
   arealDensity: 0.35,
 } as const;
+
+const WRAP = 2 * Math.PI - CAPE.frontGap;
+
+export const COAT_WAIST_LENGTH = WRAP * Math.sqrt((CAPE.waistAcross ** 2 + CAPE.waistDeep ** 2) / 2);
+export const COAT_HEM_LENGTH = WRAP * CAPE.hemRadius;
+
+export function angleAround(across: number): number {
+  return CAPE.frontGap / 2 + across * WRAP;
+}
 
 export const CAPE_POINTS = CAPE.columns * CAPE.rows;
 export const CAPE_VERTEX_FLOATS = 8;
@@ -23,7 +32,7 @@ export const acrossOf = (column: number): number => column / (CAPE.columns - 1);
 export const downOf = (row: number): number => (row / (CAPE.rows - 1)) ** CAPE.rowsGatherNearBody;
 
 export function capeWidthAt(down: number): number {
-  return CAPE.collarWidth + (CAPE.hemWidth - CAPE.collarWidth) * down;
+  return COAT_WAIST_LENGTH + (COAT_HEM_LENGTH - COAT_WAIST_LENGTH) * down;
 }
 
 export function capeIndices(): Uint16Array {

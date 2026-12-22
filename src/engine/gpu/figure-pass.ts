@@ -1,6 +1,7 @@
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { coatShellWgsl } from './shaders/coat-shell.wgsl.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -25,42 +26,47 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
   device.queue.writeBuffer(indices, 0, mesh.indices.buffer, mesh.indices.byteOffset, Math.ceil(mesh.indices.byteLength / 4) * 4);
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const pipeline = device.createRenderPipeline({
-    label: 'figure',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, boneLayout] }),
-    vertex: {
-      module,
-      entryPoint: 'vertexMain',
-      buffers: [
-        { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
-        { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
-        {
-          arrayStride: FIGURE_VERTEX_BYTES,
-          attributes: [
-            { shaderLocation: 2, offset: 0, format: 'unorm8x4' },
-            { shaderLocation: 3, offset: 4, format: 'uint8x4' },
-            { shaderLocation: 4, offset: 8, format: 'unorm8x4' },
-          ],
-        },
-      ],
-    },
-    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
-  });
+  const pipelineFor = (label: string, shader: GPUShaderModule, vertex: string, fragment: string): GPURenderPipeline =>
+    device.createRenderPipeline({
+      label,
+      layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, boneLayout] }),
+      vertex: {
+        module: shader,
+        entryPoint: vertex,
+        buffers: [
+          { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+          { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] },
+          {
+            arrayStride: FIGURE_VERTEX_BYTES,
+            attributes: [
+              { shaderLocation: 2, offset: 0, format: 'unorm8x4' },
+              { shaderLocation: 3, offset: 4, format: 'uint8x4' },
+              { shaderLocation: 4, offset: 8, format: 'unorm8x4' },
+            ],
+          },
+        ],
+      },
+      fragment: { module: shader, entryPoint: fragment, targets: [{ format: SCENE_FORMAT }] },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    });
+  const body = pipelineFor('figure', module, 'vertexMain', 'fragmentMain');
+  const coat = pipelineFor('coat shell', device.createShaderModule({ label: 'coat shell', code: coatShellWgsl(seed, boneCount) }), 'shellVertex', 'shellFragment');
   const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] });
 
   return {
     upload: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
     draw: (pass) => {
-      pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, boneGroup);
       pass.setVertexBuffer(0, positions);
       pass.setVertexBuffer(1, normals);
       pass.setVertexBuffer(2, attributes);
       pass.setIndexBuffer(indices, indexFormat);
-      pass.drawIndexed(mesh.indexCount);
+      for (const layer of [body, coat]) {
+        pass.setPipeline(layer);
+        pass.drawIndexed(mesh.indexCount);
+      }
     },
   };
 }

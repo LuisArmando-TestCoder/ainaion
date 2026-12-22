@@ -6,6 +6,7 @@ import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { capeWgsl } from '../src/engine/gpu/shaders/cape.wgsl.ts';
+import { coatShellWgsl } from '../src/engine/gpu/shaders/coat-shell.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
@@ -21,6 +22,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   cape: capeWgsl(SEED),
+  'coat shell': coatShellWgsl(SEED, FIGURE_BONES.length),
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),

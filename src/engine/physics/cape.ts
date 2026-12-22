@@ -1,6 +1,6 @@
 import type { BodyPose, Joint } from '../body/anatomy.ts';
 import { frameOf } from '../body/frames.ts';
-import { acrossOf, CAPE, CAPE_POINTS, capePoint, capeWidthAt, downOf } from '../body/cape-cloth.ts';
+import { acrossOf, angleAround, CAPE, CAPE_POINTS, capePoint, capeWidthAt, downOf } from '../body/cape-cloth.ts';
 import { add, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const CLOTH = {
@@ -20,13 +20,13 @@ export const CLOTH = {
   grip: 0.5,
   groundClearance: 0.02,
   lostMetres: 3,
-  backRoom: 0.02,
 } as const;
 
 interface Capsule {
   readonly from: Joint;
   readonly to: Joint;
   readonly radius: number;
+  readonly sleeved?: true;
 }
 
 export const BODY_CAPSULES: readonly Capsule[] = [
@@ -41,16 +41,16 @@ export const BODY_CAPSULES: readonly Capsule[] = [
   { from: 'chest', to: 'shoulderL', radius: 0.13 },
   { from: 'chest', to: 'shoulderR', radius: 0.13 },
   { from: 'hipL', to: 'hipR', radius: 0.12 },
-  { from: 'shoulderL', to: 'elbowL', radius: 0.061 },
-  { from: 'shoulderR', to: 'elbowR', radius: 0.061 },
-  { from: 'elbowL', to: 'wristL', radius: 0.052 },
-  { from: 'elbowR', to: 'wristR', radius: 0.052 },
+  { from: 'shoulderL', to: 'elbowL', radius: 0.061, sleeved: true },
+  { from: 'shoulderR', to: 'elbowR', radius: 0.061, sleeved: true },
+  { from: 'elbowL', to: 'wristL', radius: 0.052, sleeved: true },
+  { from: 'elbowR', to: 'wristR', radius: 0.052, sleeved: true },
   { from: 'hipL', to: 'kneeL', radius: 0.123 },
   { from: 'hipR', to: 'kneeR', radius: 0.123 },
   { from: 'kneeL', to: 'ankleL', radius: 0.106 },
   { from: 'kneeR', to: 'ankleR', radius: 0.106 },
-  { from: 'wristL', to: 'handL', radius: 0.089 },
-  { from: 'wristR', to: 'handR', radius: 0.089 },
+  { from: 'wristL', to: 'handL', radius: 0.089, sleeved: true },
+  { from: 'wristR', to: 'handR', radius: 0.089, sleeved: true },
   { from: 'ankleL', to: 'toeL', radius: 0.107 },
   { from: 'ankleR', to: 'toeR', radius: 0.107 },
   { from: 'hipL', to: 'hipL', radius: 0.13 },
@@ -76,11 +76,20 @@ export interface Cape {
   readonly carry: (through: (point: Vec3) => Vec3) => void;
 }
 
+export const UNDER_THE_SKIRT: readonly Capsule[] = BODY_CAPSULES.filter((capsule) => !capsule.sleeved);
+
+export function waistCentre(pose: BodyPose): Vec3 {
+  return mix(pose.pelvis, pose.belly, CAPE.waistShare);
+}
+
+function outwardAt(pose: BodyPose, across: number): Vec3 {
+  const frame = frameOf(pose, 'pelvis');
+  const angle = angleAround(across);
+  return add(scale(frame.right, Math.sin(angle) * CAPE.waistAcross), scale(frame.forward, Math.cos(angle) * CAPE.waistDeep));
+}
+
 export function collarPoint(pose: BodyPose, across: number): Vec3 {
-  const frame = frameOf(pose, 'chest');
-  const round = Math.sin(Math.PI * across);
-  const along = mix(pose.shoulderL, pose.shoulderR, across);
-  return add(along, add(scale(frame.up, CAPE.collarLift), scale(frame.forward, -(CAPE.collarBack + CAPE.collarDrape * round))));
+  return add(waistCentre(pose), outwardAt(pose, across));
 }
 
 function restPoint(column: number, row: number): Vec3 {
@@ -115,7 +124,7 @@ function nearestOnSegment(point: Vec3, from: Vec3, to: Vec3): Vec3 {
 
 export function pushedOut(point: Vec3, pose: BodyPose): Vec3 {
   let moved = point;
-  for (const capsule of BODY_CAPSULES) {
+  for (const capsule of UNDER_THE_SKIRT) {
     const core = nearestOnSegment(moved, pose[capsule.from], pose[capsule.to]);
     const away = sub(moved, core);
     const gap = length(away);
@@ -141,6 +150,8 @@ function springs(): Springs {
 }
 
 const CAPSULE_FLOATS = 7;
+const FIRST_FREE = CAPE.columns * 3;
+
 export function sagOfRow(row: number): number {
   const wide = capeWidthAt(downOf(row)) / (CAPE.columns - 1);
   const above = downOf(row) - downOf(Math.max(0, row - 1));
@@ -157,25 +168,13 @@ export function clothReach(radius: number, sag: number = LOOSEST_SAG): number {
 }
 
 function reachTable(): Float64Array {
-  const table = new Float64Array(CAPE.rows * BODY_CAPSULES.length);
-  for (let row = 0; row < CAPE.rows; row++) BODY_CAPSULES.forEach((capsule, index) => (table[row * BODY_CAPSULES.length + index] = clothReach(capsule.radius, sagOfRow(row))));
+  const table = new Float64Array(CAPE.rows * UNDER_THE_SKIRT.length);
+  for (let row = 0; row < CAPE.rows; row++) UNDER_THE_SKIRT.forEach((capsule, index) => (table[row * UNDER_THE_SKIRT.length + index] = clothReach(capsule.radius, sagOfRow(row))));
   return table;
 }
 
-export interface BackPlane {
-  readonly origin: Vec3;
-  readonly forward: Vec3;
-}
-
-export function backPlaneOf(pose: BodyPose): BackPlane {
-  const spine = normalize(sub(pose.neck, pose.pelvis));
-  const facing = frameOf(pose, 'chest').forward;
-  return { origin: pose.pelvis, forward: normalize(sub(facing, scale(spine, dot(facing, spine)))) };
-}
-const FIRST_FREE = CAPE.columns * 3;
-
 function packedCapsules(pose: BodyPose, out: Float64Array): Float64Array {
-  BODY_CAPSULES.forEach((capsule, index) => {
+  UNDER_THE_SKIRT.forEach((capsule, index) => {
     out.set([...pose[capsule.from], ...pose[capsule.to], 0], index * CAPSULE_FLOATS);
   });
   return out;
@@ -187,20 +186,18 @@ export function createCape(pose: BodyPose): Cape {
   const normals = new Float64Array(CAPE_POINTS * 3);
   const shown = new Float32Array(CAPE_POINTS * 3);
   const before = new Float32Array(CAPE_POINTS * 3);
-  const capsules = new Float64Array(BODY_CAPSULES.length * CAPSULE_FLOATS);
+  const capsules = new Float64Array(UNDER_THE_SKIRT.length * CAPSULE_FLOATS);
   const { ends, rests, stiffness } = springs();
-  const back = new Float64Array(6);
   const reaches = reachTable();
   let elapsed = 0;
 
   const hang = (body: BodyPose): void => {
-    const frame = frameOf(body, 'chest');
-    const down = scale(normalize(body.chest), -1);
+    const down = scale(normalize(body.pelvis), -1);
+    const flare = CAPE.hemRadius / Math.max(CAPE.waistAcross, CAPE.waistDeep) - 1;
     for (let row = 0; row < CAPE.rows; row++) {
       for (let column = 0; column < CAPE.columns; column++) {
-        const collar = collarPoint(body, acrossOf(column));
-        const spread = scale(frame.right, (acrossOf(column) - 0.5) * (capeWidthAt(downOf(row)) - CAPE.collarWidth));
-        const hung = add(collar, add(spread, add(scale(down, downOf(row) * CAPE.length), scale(frame.forward, -0.1 * downOf(row)))));
+        const outward = outwardAt(body, acrossOf(column));
+        const hung = add(add(waistCentre(body), scale(outward, 1 + flare * downOf(row))), scale(down, downOf(row) * CAPE.length));
         now.set(hung, capePoint(column, row) * 3);
       }
     }
@@ -300,7 +297,7 @@ export function createCape(pose: BodyPose): Cape {
       let y = now[at + 1]!;
       let z = now[at + 2]!;
       let touched = false;
-      const rowReaches = Math.floor(at / (CAPE.columns * 3)) * BODY_CAPSULES.length;
+      const rowReaches = Math.floor(at / (CAPE.columns * 3)) * UNDER_THE_SKIRT.length;
       for (let capsule = 0; capsule < capsules.length; capsule += CAPSULE_FLOATS) {
         const fx = capsules[capsule]!;
         const fy = capsules[capsule + 1]!;
@@ -319,13 +316,6 @@ export function createCape(pose: BodyPose): Cape {
         x += ox * (reach / gap - 1);
         y += oy * (reach / gap - 1);
         z += oz * (reach / gap - 1);
-        touched = true;
-      }
-      const ahead = (x - back[0]!) * back[3]! + (y - back[1]!) * back[4]! + (z - back[2]!) * back[5]! + CLOTH.backRoom;
-      if (ahead > 0) {
-        x -= back[3]! * ahead;
-        y -= back[4]! * ahead;
-        z -= back[5]! * ahead;
         touched = true;
       }
       const height = Math.sqrt(x * x + y * y + z * z);
@@ -352,9 +342,6 @@ export function createCape(pose: BodyPose): Cape {
       const collar = collarPoint(body, 0);
       if (Math.sqrt((now[0]! - collar[0]) ** 2 + (now[1]! - collar[1]) ** 2 + (now[2]! - collar[2]) ** 2) > CLOTH.lostMetres) hang(body);
       packedCapsules(body, capsules);
-      const plane = backPlaneOf(body);
-      back.set(plane.origin, 0);
-      back.set(plane.forward, 3);
       const slice = seconds / CLOTH.substeps;
       for (let substep = 0; substep < CLOTH.substeps; substep++) {
         elapsed += slice;

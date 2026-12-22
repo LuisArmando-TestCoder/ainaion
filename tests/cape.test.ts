@@ -4,7 +4,7 @@ import { REST_POSE, type BodyPose, type Joint } from '../src/engine/body/anatomy
 import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices, capePoint, packCape } from '../src/engine/body/cape-cloth.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
-import { backPlaneOf, BODY_CAPSULES, collarPoint, createCape, pushedOut, type Cape } from '../src/engine/physics/cape.ts';
+import { BODY_CAPSULES, collarPoint, createCape, pushedOut, UNDER_THE_SKIRT, type Cape } from '../src/engine/physics/cape.ts';
 import { FLAT, SPHERE_RADIUS } from './support/terrains.ts';
 import { readFileSync } from 'node:fs';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
@@ -36,7 +36,7 @@ function worn(wind: Vec3, seconds: number, body: (elapsed: number) => BodyPose =
 
 function distanceToBody(point: Vec3): number {
   return Math.min(
-    ...BODY_CAPSULES.map((capsule) => {
+    ...UNDER_THE_SKIRT.map((capsule) => {
       const from = pose[capsule.from as Joint];
       const along = sub(pose[capsule.to as Joint], from);
       const span = dot(along, along);
@@ -47,17 +47,23 @@ function distanceToBody(point: Vec3): number {
 }
 
 const hemMiddle = (cape: Cape): Vec3 => pointOf(cape, (CAPE.columns - 1) / 2, CAPE.rows - 1);
-const collarMiddle = (cape: Cape): Vec3 => pointOf(cape, (CAPE.columns - 1) / 2, 0);
 
-test('in still air the cape hangs down the back from the shoulders', () => {
+const hemPoints = (cape: Cape): Vec3[] => Array.from({ length: CAPE.columns }, (_, column) => pointOf(cape, column, CAPE.rows - 1));
+const meanOf = (points: readonly Vec3[]): Vec3 => scale(points.reduce((sum, point) => add(sum, point), [0, 0, 0] as Vec3), 1 / points.length);
+
+test('in still air the coat skirt hangs from the waist all the way around the body', () => {
   const cape = worn(CALM, 4);
-  const frame = frameOf(pose, 'chest');
-  const fall = sub(hemMiddle(cape), collarMiddle(cape));
-  assert.ok(dot(fall, [0, -1, 0]) > CAPE.length * 0.8, `hangs ${dot(fall, [0, -1, 0])} m`);
-  assert.ok(dot(sub(hemMiddle(cape), pose.pelvis), frame.forward) < 0, 'the hem must be behind the body');
-  for (let column = 0; column < CAPE.columns; column++) {
-    assert.ok(length(sub(pointOf(cape, column, 0), collarPoint(pose, acrossOf(column)))) < 1e-3);
-  }
+  const frame = frameOf(pose, 'pelvis');
+  const sides = new Set<string>();
+  hemPoints(cape).forEach((hem, column) => {
+    const waist = pointOf(cape, column, 0);
+    assert.ok(length(sub(waist, collarPoint(pose, acrossOf(column)))) < 1e-3, 'the top row is sewn to the waist');
+    assert.ok(waist[1] - hem[1] > CAPE.length * 0.8, `column ${column} hangs ${waist[1] - hem[1]} m`);
+    const [across, , ahead] = [dot(sub(hem, pose.pelvis), frame.right), 0, dot(sub(hem, pose.pelvis), frame.forward)];
+    assert.ok(Math.hypot(across, ahead) > 0.12, `column ${column} hem is only ${Math.hypot(across, ahead)} m from the spine`);
+    sides.add(Math.abs(across) > Math.abs(ahead) ? (across > 0 ? 'right' : 'left') : ahead > 0 ? 'front' : 'back');
+  });
+  assert.deepEqual([...sides].sort(), ['back', 'front', 'left', 'right']);
 });
 
 test('the cloth never passes through the body and never stretches far', () => {
@@ -78,26 +84,19 @@ test('the cloth never passes through the body and never stretches far', () => {
   }
 });
 
-test('a wind from the front streams the cape out behind, and a gale lifts it higher than a breeze', () => {
-  const frame = frameOf(pose, 'chest');
-  const lift = (speed: number): number => dot(sub(hemMiddle(worn(scale(frame.forward, -speed), 5)), collarMiddle(worn(CALM, 0))), [0, 1, 0]);
-  const reach = dot(sub(hemMiddle(worn(scale(frame.forward, -17), 5)), pose.chest), frame.forward);
-  assert.ok(reach < -0.5, `hem only ${reach} m behind`);
-  assert.ok(lift(17) > lift(4) + 0.15, `gale ${lift(17)}, breeze ${lift(4)}`);
+test('wind carries the hem downwind, and a gale carries it further than a breeze', () => {
+  const frame = frameOf(pose, 'pelvis');
+  const drift = (speed: number): number => dot(sub(meanOf(hemPoints(worn(scale(frame.forward, -speed), 5))), pose.pelvis), scale(frame.forward, -1));
+  assert.ok(drift(4) > drift(0), `breeze ${drift(4)}, calm ${drift(0)}`);
+  assert.ok(drift(17) > drift(4) + 0.03, `gale ${drift(17)}, breeze ${drift(4)}`);
 });
 
-test('running makes its own wind', () => {
-  const frame = frameOf(pose, 'chest');
+test('running makes its own wind: the skirt trails behind the runner', () => {
+  const frame = frameOf(pose, 'pelvis');
   const run = worn(CALM, 4, (elapsed) => standingAt(scale(frame.forward, 7 * elapsed)));
   const body = standingAt(scale(frame.forward, 7 * 4));
-  assert.ok(dot(sub(hemMiddle(run), body.chest), frame.forward) < -0.45);
-});
-
-test('a wind from behind wraps the cape against the back instead of through it', () => {
-  const frame = frameOf(pose, 'chest');
-  const cape = worn(scale(frame.forward, 12), 4);
-  assert.ok(dot(sub(hemMiddle(cape), pose.pelvis), frame.forward) < 0.35);
-  assert.ok(distanceToBody(pointOf(cape, 5, 6)) < 0.12, 'mid back should lie close to the body');
+  const still = dot(sub(meanOf(hemPoints(worn(CALM, 4))), pose.pelvis), frame.forward);
+  assert.ok(dot(sub(meanOf(hemPoints(run)), body.pelvis), frame.forward) < still - 0.05);
 });
 
 test('the cape lands on the ground and stays above it', () => {
@@ -140,9 +139,9 @@ test('the mesh is a full grid of triangles with a normal and a cloth coordinate 
 
 const figure = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
 
-function skinClearance(point: Vec3, body: BodyPose): number {
+function clearanceFrom(shapes: typeof BODY_CAPSULES, point: Vec3, body: BodyPose): number {
   return Math.min(
-    ...BODY_CAPSULES.map((capsule) => {
+    ...shapes.map((capsule) => {
       const from = body[capsule.from];
       const along = sub(body[capsule.to], from);
       const span = dot(along, along);
@@ -159,7 +158,7 @@ test('the shapes the cape collides with cover every vertex of the body mesh', ()
     const base = vertex * FIGURE_VERTEX_BYTES;
     const influence = { bones: figure.attributes.subarray(base + 4, base + 8), weights: Array.from(figure.attributes.subarray(base + 8, base + 12), (weight) => weight / 255) };
     const skin = skinVertex(frames, influence, [figure.positions[vertex * 3]!, figure.positions[vertex * 3 + 1]!, figure.positions[vertex * 3 + 2]!]);
-    deepest = Math.max(deepest, skinClearance(skin, FIGURE_REST));
+    deepest = Math.max(deepest, clearanceFrom(BODY_CAPSULES, skin, FIGURE_REST));
   }
   assert.ok(deepest <= 1e-3, `a vertex sticks ${deepest} m out of the collision shapes`);
 });
@@ -178,10 +177,10 @@ function clothSamples(cape: Cape): Vec3[] {
 }
 
 function deepestCloth(cape: Cape, body: BodyPose): number {
-  return Math.min(...clothSamples(cape).map((sample) => skinClearance(sample, body)));
+  return Math.min(...clothSamples(cape).map((sample) => clearanceFrom(UNDER_THE_SKIRT, sample, body)));
 }
 
-test('no part of the cloth surface, not only its points, enters a standing body in any wind', () => {
+test('no part of the skirt surface, not only its points, enters the torso or legs of a standing body in any wind', () => {
   const frame = frameOf(pose, 'chest');
   for (const wind of [CALM, scale(frame.forward, -17), scale(frame.forward, 17), scale(frame.right, 12), scale(frame.right, -12)]) {
     const cape = createCape(pose);
@@ -192,7 +191,7 @@ test('no part of the cloth surface, not only its points, enters a standing body 
   }
 });
 
-test('walking, sprinting and turning never put the body through the cape', () => {
+test('walking, sprinting and turning never put the torso or legs through the skirt', () => {
   const simulation = createSimulation(FLAT);
   const paces = [
     { forward: PACES.walk, turn: 0 },
@@ -211,13 +210,3 @@ test('walking, sprinting and turning never put the body through the cape', () =>
   }
 });
 
-test('the cape stays behind the body, so it cannot be trapped in front of an arm', () => {
-  const frame = frameOf(pose, 'chest');
-  const cape = worn(scale(frame.forward, 17), 4);
-  const plane = backPlaneOf(pose);
-  for (let row = 1; row < CAPE.rows; row++) {
-    for (let column = 0; column < CAPE.columns; column++) {
-      assert.ok(dot(sub(pointOf(cape, column, row), plane.origin), plane.forward) <= 1e-6, `row ${row} column ${column} is in front of the body`);
-    }
-  }
-});
