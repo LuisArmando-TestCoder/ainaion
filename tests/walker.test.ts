@@ -4,7 +4,9 @@ import { normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, STEP_UP, stepWalker, type Ground, type WalkerState } from '../src/engine/physics/walker.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { buildPlanet, clearFraction, groundUnder } from '../src/engine/world/planet.ts';
+import { buildPlanet, groundUnder, solidAt } from '../src/engine/world/planet.ts';
+import { createSight } from '../src/engine/world/voxel-sight.ts';
+import { createVolume } from '../src/engine/world/voxel-volume.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
@@ -89,8 +91,9 @@ test('the clearance ray stops at the ground and passes through open sky', () => 
   const high: Vec3 = scale(up, sky);
   const higher: Vec3 = scale(up, sky + 30);
   const core: Vec3 = [0, 0, 0];
-  assert.equal(clearFraction(planet, high, higher), 1);
-  const fraction = clearFraction(planet, high, core);
+  const sight = createSight(createVolume((point) => solidAt(planet, point)));
+  assert.equal(sight.clearShare(high, higher), 1);
+  const fraction = sight.clearShare(high, core);
   assert.ok(fraction > 0 && fraction < 1);
   const stop = sky * (1 - fraction);
   assert.ok(stop >= PLANET.radius - 0.3 && stop <= PLANET.radius + PLANET.terrainCeiling + 0.3, `ray stopped at radius ${stop}`);

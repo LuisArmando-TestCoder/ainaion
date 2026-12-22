@@ -4,6 +4,8 @@ import { biomeOnGround } from './ground-kind.ts';
 import { nearestWhere, ringAround } from './places.ts';
 import { solidAt, surfaceRadius, type Planet } from './planet.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
+import type { Sight } from './voxel-sight.ts';
+import type { Solid } from './voxel-volume.ts';
 
 export const PORTAL = {
   width: 2.4,
@@ -11,7 +13,6 @@ export const PORTAL = {
   rim: 0.18,
   sunk: 0.25,
   farthestSeen: 320,
-  sightStep: 1,
   sightClearance: 0.3,
   screenMargin: 0.02,
   flatWithin: 0.45,
@@ -166,23 +167,11 @@ export function screenRegionOf(portal: Portal, viewProjection: ArrayLike<number>
   };
 }
 
-export type Solid = (point: Vec3) => boolean;
-
-export function sightClear(solid: Solid, from: Vec3, to: Vec3): boolean {
-  const span = distanceBetween(from, to);
-  const steps = Math.max(1, Math.ceil(span / PORTAL.sightStep));
-  for (let step = 1; step < steps; step++) {
-    const share = step / steps;
-    if (solid([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, from[2] + (to[2] - from[2]) * share])) return false;
-  }
-  return true;
-}
-
-export function portalSeen(portal: Portal, eye: Vec3, viewProjection: ArrayLike<number>, solid: Solid): boolean {
+export function portalSeen(portal: Portal, eye: Vec3, viewProjection: ArrayLike<number>, sight: Sight): boolean {
   if (!facesViewer(portal, eye) || distanceBetween(portal.origin, eye) > PORTAL.farthestSeen) return false;
   const probes = portalProbes(portal);
   if (!inFrustum(viewProjection, probes)) return false;
-  return probes.some((probe) => projected(viewProjection, probe)[2] > 0 && sightClear(solid, eye, add(probe, scale(portal.normal, PORTAL.sightClearance))));
+  return probes.some((probe) => projected(viewProjection, probe)[2] > 0 && sight.clear(eye, add(probe, scale(portal.normal, PORTAL.sightClearance))));
 }
 
 export function solidGround(planet: Planet): Solid {

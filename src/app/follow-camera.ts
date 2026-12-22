@@ -1,7 +1,7 @@
 import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack } from '../engine/camera/index.ts';
 import { type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
-import { clearFraction, PLANET, type Planet } from '../engine/world/index.ts';
+import { PLANET, type Sight } from '../engine/world/index.ts';
 
 export type { CameraPose };
 
@@ -28,12 +28,17 @@ const AIRBORNE_SECONDS = 0.25;
 const LANDING_SECONDS = 0.7;
 const ZOOM_RATE = 0.9;
 const FOOTSTEP_KICK = 0.012;
+const KEEPS_OFF_THE_GROUND = 0.25;
 const LANDING_KICK_PER_SPEED = 0.03;
 
-export function createFollowCamera(planet: Planet, startZoom: number): FollowCamera {
+export function createFollowCamera(sight: Sight, startZoom: number): FollowCamera {
   const stack = createCameraStack('walk');
   const rig = createCameraRig();
-  const occluder = (from: readonly [number, number, number], to: readonly [number, number, number]): number => clearFraction(planet, from, to);
+  const occluder = (from: readonly [number, number, number], to: readonly [number, number, number]): number => {
+    const span = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const clear = sight.clearShare(from, to);
+    return clear === 1 ? 1 : Math.max(0, clear - KEEPS_OFF_THE_GROUND / Math.max(span, KEEPS_OFF_THE_GROUND));
+  };
   let zoom = startZoom;
   let airborne = 0;
   let landing = 0;

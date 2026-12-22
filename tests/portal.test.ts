@@ -19,12 +19,12 @@ import {
   portalSeen,
   screenRegionOf,
   WHOLE_SCREEN,
-  sightClear,
   solidGround,
   steppedThrough,
   type Portal,
-  type Solid,
 } from '../src/engine/world/portal.ts';
+import { createSight, type Sight } from '../src/engine/world/voxel-sight.ts';
+import { createVolume, type Solid } from '../src/engine/world/voxel-volume.ts';
 import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
 import { createSimulation, planetGround, startDirection } from '../src/engine/physics/simulation.ts';
 import { arrivalBeyond } from '../src/engine/physics/gateway.ts';
@@ -32,7 +32,9 @@ import { sunDirection } from '../src/engine/world/sky.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const R = PLANET.radius;
-const ball: Solid = (point) => length(point) < R;
+const solidBall: Solid = (point) => length(point) < R;
+const sightThrough = (solid: Solid): Sight => createSight(createVolume(solid));
+const ball = sightThrough(solidBall);
 const near = portalOn([0, R, 0], [0, R, 10]);
 const far = portalOn([R, 0, 0], [R, 10, 0]);
 const eyeFrom = (portal: Portal, right: number, up: number, ahead: number): Vec3 => add(portal.origin, add(scale(portal.right, right), add(scale(portal.up, up), scale(portal.normal, ahead))));
@@ -95,7 +97,7 @@ test('the curve of the planet hides a portal that is inside the view but beyond 
   const eye: Vec3 = [0, (R + 1.7) * Math.cos(angle), (R + 1.7) * Math.sin(angle)];
   const view = looking(eye, near.origin);
   assert.ok(distanceBetween(eye, near.origin) < PORTAL.farthestSeen);
-  assert.ok(!sightClear(ball, eye, near.origin));
+  assert.ok(!ball.clear(eye, near.origin));
   assert.ok(!portalSeen(near, eye, view, ball), 'the planet is in the way');
   const high: Vec3 = scale(normalize(eye), R + 60);
   assert.ok(portalSeen(near, high, looking(high, near.origin), ball), 'from high enough it clears the horizon');
@@ -103,7 +105,7 @@ test('the curve of the planet hides a portal that is inside the view but beyond 
 
 test('a hill between the viewer and the portal hides it', () => {
   const eye = eyeFrom(near, 0, 0.2, 30);
-  const hill: Solid = (point) => ball(point) || distanceBetween(point, eyeFrom(near, 0, 0, 15)) < 6;
+  const hill = sightThrough((point) => solidBall(point) || distanceBetween(point, eyeFrom(near, 0, 0, 15)) < 6);
   assert.ok(portalSeen(near, eye, looking(eye, near.origin), ball));
   assert.ok(!portalSeen(near, eye, looking(eye, near.origin), hill));
 });
@@ -123,7 +125,7 @@ test('the real world has a pair: one in the meadow near home, one in snow, both 
   }
   assert.ok(dot(pair.near.normal, sub(scale(home, R), pair.near.origin)) > 0, 'the meadow portal faces home');
   const eye = add(scale(home, surfaceRadius(planet, home) + 1.7), [0, 0, 0]);
-  assert.ok(sightClear(solidGround(planet), eye, add(pair.near.origin, scale(pair.near.up, 1))), 'it can be seen from home');
+  assert.ok(sightThrough(solidGround(planet)).clear(eye, add(pair.near.origin, scale(pair.near.up, 1))), 'it can be seen from home');
 });
 
 test('the being walks into the meadow portal and steps out of the snow one, still walking the same way', () => {

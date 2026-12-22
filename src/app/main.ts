@@ -7,7 +7,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandFeed, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, SAND_FLOATS, solidGround, sunDirection, treeSiteNear, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, SAND_FLOATS, solidGround, sunDirection, treeSiteNear, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -70,7 +70,8 @@ async function start(): Promise<void> {
     if (event.code === 'KeyM' && !event.repeat) sound.toggleMute();
   });
   let heading = simulation.walker().forward;
-  const camera = createFollowCamera(planet, startZoom);
+  const sight = createSight(createVolume(solidGround(planet)));
+  const camera = createFollowCamera(sight, startZoom);
   const sand = new Float32Array(SAND_FLOATS);
   const sandFeed = createSandFeed();
   const ripples = new Float32Array(RIPPLE_FLOATS);
@@ -87,7 +88,7 @@ async function start(): Promise<void> {
   const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
   const pair = portalPair(planet, home, treeSite.up);
   const meadows = pastureOf(planet);
-  const gateways: Gateways = { pair, solid: solidGround(planet), grassy: (point) => meadows.meadow(normalize(point)) > GRASSY_MEADOW };
+  const gateways: Gateways = { pair, sight, grassy: (point) => meadows.meadow(normalize(point)) > GRASSY_MEADOW };
   const travel = createPortalTravel(pair, {
     being: [
       simulation.carry,
