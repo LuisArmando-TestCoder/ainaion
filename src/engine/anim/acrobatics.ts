@@ -13,7 +13,7 @@ interface FeatShape {
   readonly low: number;
 }
 
-const HANDS_FREE: Vec3 = [0.3, 0.05, 0.06];
+const HANDS_FREE: Vec3 = [0.15, -0.4, 0.1];
 
 export const FEATS = {
   none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0, low: 0 },
@@ -31,7 +31,7 @@ export const AIRBORNE = {
   tuck: 0.45,
   trailingLegShare: 0.55,
   kneeLift: 0.3,
-  armsRiseWithLeap: 0.18,
+  armsRiseWithLeap: 0.08,
   settleSeconds: 0.14,
   shapeInShare: 0.25,
 } as const;

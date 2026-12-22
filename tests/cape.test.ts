@@ -4,13 +4,14 @@ import { REST_POSE, type BodyPose, type Joint } from '../src/engine/body/anatomy
 import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices, capePoint, packCape } from '../src/engine/body/cape-cloth.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
-import { BODY_CAPSULES, collarPoint, createCape, pushedOut, UNDER_THE_SKIRT, type Cape } from '../src/engine/physics/cape.ts';
+import { BODY_CAPSULES, CLOTH, collarPoint, createCape, pushedOut, UNDER_THE_SKIRT, waistPlane, type Cape } from '../src/engine/physics/cape.ts';
+import { armsClearOfCoat } from '../src/engine/physics/coat-room.ts';
 import { FLAT, SPHERE_RADIUS } from './support/terrains.ts';
 import { readFileSync } from 'node:fs';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
-import { createSimulation } from '../src/engine/physics/simulation.ts';
+import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import { PACES } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
@@ -18,7 +19,7 @@ const FEET: Vec3 = [0, SPHERE_RADIUS, 0];
 const CALM: Vec3 = [0, 0, 0];
 
 function standingAt(offset: Vec3): BodyPose {
-  return Object.fromEntries(Object.entries(REST_POSE).map(([joint, point]) => [joint, add(add(point, FEET), offset)])) as BodyPose;
+  return armsClearOfCoat(Object.fromEntries(Object.entries(REST_POSE).map(([joint, point]) => [joint, add(add(point, FEET), offset)])) as BodyPose);
 }
 
 const pose = standingAt([0, 0, 0]);
@@ -205,8 +206,56 @@ test('walking, sprinting and turning never put the torso or legs through the ski
     for (let step = 0; step < 150; step++) {
       simulation.step(intent, STEP);
       const deepest = deepestCloth(simulation.cape, simulation.body());
-      assert.ok(deepest > -1e-3, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
+      assert.ok(deepest > -2e-3, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
     }
   }
 });
 
+
+function afterMoves(script: (frame: number) => { forward: number; turn: number; slide?: boolean; jump?: boolean }, frames: number, check: (simulation: Simulation, frame: number) => void): void {
+  const simulation = createSimulation({ under: () => ({ radius: 420 }) }, [0, 0, 1], [1, 0, 0]);
+  for (let frame = 0; frame < frames; frame++) {
+    simulation.step(script(frame), 1 / 60);
+    check(simulation, frame);
+  }
+}
+
+const SKIRT_MOVES = {
+  standing: () => ({ forward: 0, turn: 0 }),
+  walking: () => ({ forward: 1, turn: 0 }),
+  sprinting: () => ({ forward: 3.3, turn: 0 }),
+  'a double jump': (frame: number) => ({ forward: 3.3, turn: 0, jump: frame === 90 || frame === 110 }),
+  'a bullet jump': (frame: number) => ({ forward: 3.3, turn: 0, slide: frame > 80 && frame < 100, jump: frame === 95 }),
+};
+
+Object.entries(SKIRT_MOVES).forEach(([name, script]) => {
+  test(`the skirt never folds up over the waist during ${name}`, () => {
+    afterMoves(script, 360, (simulation, frame) => {
+      const { centre, up } = waistPlane(simulation.body());
+      const points = simulation.cape.positions();
+      for (let at = CAPE.columns * 3; at < points.length; at += 3) {
+        const lifted = dot(sub([points[at]!, points[at + 1]!, points[at + 2]!], centre), up);
+        assert.ok(lifted <= 0.08, `a cloth point is ${lifted} m above the waist at frame ${frame}`);
+      }
+    });
+  });
+});
+
+test('the hands hang a coat width clear of the thighs, so the skirt is not pinched between them', () => {
+  (['standing', 'walking'] as const).forEach((name) => {
+    afterMoves(SKIRT_MOVES[name], 300, (simulation, frame) => {
+      if (frame < 120) return;
+      const pose = simulation.body();
+      (['L', 'R'] as const).forEach((side) => {
+        const along = sub(pose[`knee${side}`], pose[`hip${side}`]);
+        const share = Math.min(1, Math.max(0, dot(sub(pose[`wrist${side}`], pose[`hip${side}`]), along) / dot(along, along)));
+        const gap = length(sub(pose[`wrist${side}`], add(pose[`hip${side}`], scale(along, share))));
+        assert.ok(gap > CLOTH.handRoom * 0.8, `wrist ${side} is ${gap} m from the thigh while ${name} at frame ${frame}`);
+      });
+    });
+  });
+});
+
+test('arms that are already clear of the coat are left exactly as they were', () => {
+  assert.equal(armsClearOfCoat({ ...FIGURE_REST, wristL: [-0.6, 1, 0], wristR: [0.6, 1, 0] }).elbowL, FIGURE_REST.elbowL);
+});

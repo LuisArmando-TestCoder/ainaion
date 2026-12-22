@@ -22,6 +22,7 @@ import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, typ
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
+import { armsClearOfCoat } from './coat-room.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
@@ -99,7 +100,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
-  let target = worldTarget(walker, ground);
+  let target = armsClearOfCoat(worldTarget(walker, ground));
   let turning = createTurnState(target, walker, ground);
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
@@ -132,7 +133,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const turned = stepTurning(turning, worldTarget(walker, ground, leaning, elapsed + seconds), walker, seconds, ground);
       const gust = wind.at(walker.position);
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
-      const nextTarget = shieldedPose(turned.pose, shield, gust);
+      const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
       turning = turned.state;
       headTurn = turned.headTurn;
       const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground);
@@ -164,7 +165,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     },
     teleport: (direction, heading = walker.forward) => {
       walker = createWalker(normalize(direction), heading, ground);
-      target = worldTarget(walker, ground);
+      target = armsClearOfCoat(worldTarget(walker, ground));
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
     },

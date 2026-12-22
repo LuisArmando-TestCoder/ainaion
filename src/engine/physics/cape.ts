@@ -20,6 +20,9 @@ export const CLOTH = {
   grip: 0.5,
   groundClearance: 0.02,
   lostMetres: 3,
+  leastHang: 0.25,
+  handRoom: 0.25,
+  sleevePush: 0.5,
 } as const;
 
 interface Capsule {
@@ -57,6 +60,10 @@ export const BODY_CAPSULES: readonly Capsule[] = [
   { from: 'hipR', to: 'hipR', radius: 0.13 },
 ];
 
+export function waistCentre(pose: BodyPose): Vec3 {
+  return mix(pose.pelvis, pose.belly, CAPE.waistShare);
+}
+
 interface Link {
   readonly a: number;
   readonly b: number;
@@ -76,10 +83,17 @@ export interface Cape {
   readonly carry: (through: (point: Vec3) => Vec3) => void;
 }
 
+const SLEEVE = 0.022;
+const BESIDE_THE_SKIRT: readonly Capsule[] = BODY_CAPSULES.filter((capsule) => capsule.sleeved && !capsule.from.startsWith('shoulder')).map((capsule) => ({ ...capsule, radius: capsule.radius + SLEEVE }));
 export const UNDER_THE_SKIRT: readonly Capsule[] = BODY_CAPSULES.filter((capsule) => !capsule.sleeved);
+const SKIRT_COLLIDERS: readonly Capsule[] = [...BESIDE_THE_SKIRT, ...UNDER_THE_SKIRT];
 
-export function waistCentre(pose: BodyPose): Vec3 {
-  return mix(pose.pelvis, pose.belly, CAPE.waistShare);
+export function waistPlane(pose: BodyPose): { readonly centre: Vec3; readonly up: Vec3 } {
+  return { centre: waistCentre(pose), up: frameOf(pose, 'pelvis').up };
+}
+
+export function leastHangOf(row: number): number {
+  return CLOTH.leastHang * downOf(row) * CAPE.length;
 }
 
 function outwardAt(pose: BodyPose, across: number): Vec3 {
@@ -150,6 +164,7 @@ function springs(): Springs {
 }
 
 const CAPSULE_FLOATS = 7;
+const SLEEVE_FLOATS = BESIDE_THE_SKIRT.length * CAPSULE_FLOATS;
 const FIRST_FREE = CAPE.columns * 3;
 
 export function sagOfRow(row: number): number {
@@ -168,13 +183,13 @@ export function clothReach(radius: number, sag: number = LOOSEST_SAG): number {
 }
 
 function reachTable(): Float64Array {
-  const table = new Float64Array(CAPE.rows * UNDER_THE_SKIRT.length);
-  for (let row = 0; row < CAPE.rows; row++) UNDER_THE_SKIRT.forEach((capsule, index) => (table[row * UNDER_THE_SKIRT.length + index] = clothReach(capsule.radius, sagOfRow(row))));
+  const table = new Float64Array(CAPE.rows * SKIRT_COLLIDERS.length);
+  for (let row = 0; row < CAPE.rows; row++) SKIRT_COLLIDERS.forEach((capsule, index) => (table[row * SKIRT_COLLIDERS.length + index] = clothReach(capsule.radius, sagOfRow(row))));
   return table;
 }
 
 function packedCapsules(pose: BodyPose, out: Float64Array): Float64Array {
-  UNDER_THE_SKIRT.forEach((capsule, index) => {
+  SKIRT_COLLIDERS.forEach((capsule, index) => {
     out.set([...pose[capsule.from], ...pose[capsule.to], 0], index * CAPSULE_FLOATS);
   });
   return out;
@@ -186,7 +201,7 @@ export function createCape(pose: BodyPose): Cape {
   const normals = new Float64Array(CAPE_POINTS * 3);
   const shown = new Float32Array(CAPE_POINTS * 3);
   const before = new Float32Array(CAPE_POINTS * 3);
-  const capsules = new Float64Array(UNDER_THE_SKIRT.length * CAPSULE_FLOATS);
+  const capsules = new Float64Array(SKIRT_COLLIDERS.length * CAPSULE_FLOATS);
   const { ends, rests, stiffness } = springs();
   const reaches = reachTable();
   let elapsed = 0;
@@ -290,14 +305,23 @@ export function createCape(pose: BodyPose): Cape {
     }
   };
 
-  const collide = (air: CapeAir): void => {
+  const collide = (air: CapeAir, waist: { readonly centre: Vec3; readonly up: Vec3 }): void => {
     const floor = air.floor + CLOTH.groundClearance;
+    const [cx, cy, cz] = waist.centre;
+    const [ux, uy, uz] = waist.up;
     for (let at = FIRST_FREE; at < now.length; at += 3) {
       let x = now[at]!;
       let y = now[at + 1]!;
       let z = now[at + 2]!;
       let touched = false;
-      const rowReaches = Math.floor(at / (CAPE.columns * 3)) * UNDER_THE_SKIRT.length;
+      const lifted = (x - cx) * ux + (y - cy) * uy + (z - cz) * uz + leastHangOf(Math.floor(at / (CAPE.columns * 3)));
+      if (lifted > 0) {
+        x -= ux * lifted;
+        y -= uy * lifted;
+        z -= uz * lifted;
+        touched = true;
+      }
+      const rowReaches = Math.floor(at / (CAPE.columns * 3)) * SKIRT_COLLIDERS.length;
       for (let capsule = 0; capsule < capsules.length; capsule += CAPSULE_FLOATS) {
         const fx = capsules[capsule]!;
         const fy = capsules[capsule + 1]!;
@@ -313,9 +337,10 @@ export function createCape(pose: BodyPose): Cape {
         const oz = z - fz - az * share;
         const gap = Math.sqrt(ox * ox + oy * oy + oz * oz);
         if (gap >= reach || gap < 1e-6) continue;
-        x += ox * (reach / gap - 1);
-        y += oy * (reach / gap - 1);
-        z += oz * (reach / gap - 1);
+        const push = (reach / gap - 1) * (capsule < SLEEVE_FLOATS ? CLOTH.sleevePush : 1);
+        x += ox * push;
+        y += oy * push;
+        z += oz * push;
         touched = true;
       }
       const height = Math.sqrt(x * x + y * y + z * z);
@@ -342,6 +367,7 @@ export function createCape(pose: BodyPose): Cape {
       const collar = collarPoint(body, 0);
       if (Math.sqrt((now[0]! - collar[0]) ** 2 + (now[1]! - collar[1]) ** 2 + (now[2]! - collar[2]) ** 2) > CLOTH.lostMetres) hang(body);
       packedCapsules(body, capsules);
+      const waist = waistPlane(body);
       const slice = seconds / CLOTH.substeps;
       for (let substep = 0; substep < CLOTH.substeps; substep++) {
         elapsed += slice;
@@ -349,7 +375,7 @@ export function createCape(pose: BodyPose): Cape {
         pin(body);
         for (let pass = 0; pass < CLOTH.relaxations; pass++) {
           tighten();
-          if (pass >= CLOTH.relaxations - CLOTH.collisionPasses) collide(air);
+          if (pass >= CLOTH.relaxations - CLOTH.collisionPasses) collide(air, waist);
         }
       }
       shown.set(now);

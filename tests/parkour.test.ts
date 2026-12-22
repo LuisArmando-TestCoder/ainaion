@@ -222,3 +222,21 @@ test('a being carried through a portal in the middle of a ledge move takes the l
   const carried = carriedWalker(walker, { point: shift, direction: (direction) => direction });
   assert.deepEqual(carried.ledge, { from: [5, 0, 100], to: [5.6, 0, 101.5], over: 101.5 });
 });
+
+test('in a plain jump the arms stay low and calm instead of flapping', () => {
+  const simulation = createSimulation(FLAT, START, EAST);
+  let before: Vec3 | null = null;
+  for (let frame = 0; frame < 150; frame++) {
+    simulation.step({ forward: 0, turn: 0, jump: frame === 60 }, STEP);
+    const pose = simulation.body();
+    const up = normalize(pose.chest);
+    (['L', 'R'] as const).forEach((side) => {
+      const drop = -(lengthOf(pose[`wrist${side}`]) - lengthOf(pose[`shoulder${side}`]));
+      assert.ok(drop > 0.25, `wrist ${side} is only ${drop} m below its shoulder at frame ${frame}`);
+    });
+    const hand = sub(pose.wristR, pose.shoulderR);
+    if (before !== null && !simulation.walker().grounded) assert.ok(lengthOf(sub(hand, before)) / STEP < 3.5, `the wrist moves ${lengthOf(sub(hand, before)) / STEP} m/s against the shoulder at frame ${frame}`);
+    before = hand;
+    assert.ok(up.every(Number.isFinite));
+  }
+});
