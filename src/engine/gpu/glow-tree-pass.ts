@@ -1,12 +1,13 @@
 import { GLOW_TREE, glowGain, strandsShown, type TreeSite } from '../world/glow-tree.ts';
-import type { SceneTargets } from './scene-targets.ts';
+import { confine, type SceneTargets } from './scene-targets.ts';
+import type { ScreenRegion } from '../world/portal.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from './shaders/glow-tree.wgsl.ts';
 
 export const GLOW_FORMAT: GPUTextureFormat = 'rgba16float';
 
 export interface GlowTreePass {
   readonly grow: (encoder: GPUCommandEncoder, seconds: number, detail: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, glow: GPUTextureView) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, glow: GPUTexture, region?: ScreenRegion) => void;
   readonly settle: (seconds: number) => void;
 }
 
@@ -53,13 +54,14 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
     fragment: { module: drawModule, entryPoint: 'fragmentMain', targets: [{ format: GLOW_FORMAT, blend: { color: additive, alpha: additive } }] },
     primitive: { topology: 'line-list' },
   });
-  let bound: { readonly scene: SceneTargets; readonly group: GPUBindGroup } | undefined;
+  const groups = new WeakMap<SceneTargets, GPUBindGroup>();
   const groupFor = (scene: SceneTargets): GPUBindGroup => {
-    if (bound?.scene !== scene) {
-      const entries = [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: tree } }, { binding: 2, resource: { buffer: strands } }, { binding: 3, resource: scene.depth.createView() }];
-      bound = { scene, group: device.createBindGroup({ layout: drawLayout, entries }) };
-    }
-    return bound.group;
+    const kept = groups.get(scene);
+    if (kept) return kept;
+    const entries = [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: { buffer: tree } }, { binding: 2, resource: { buffer: strands } }, { binding: 3, resource: scene.depth.createView() }];
+    const group = device.createBindGroup({ layout: drawLayout, entries });
+    groups.set(scene, group);
+    return group;
   };
   let grownTo: number | undefined;
   let shown: number = GLOW_TREE.strands;
@@ -86,8 +88,9 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
         device.queue.submit([encoder.finish()]);
       }
     },
-    draw: (encoder, scene, glow) => {
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+    draw: (encoder, scene, glow, region) => {
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      confine(pass, region, glow);
       pass.setPipeline(drawPipeline);
       pass.setBindGroup(0, groupFor(scene));
       pass.draw(VERTICES_PER_STRAND * shown);

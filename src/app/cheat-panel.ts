@@ -1,8 +1,7 @@
-import { CHEAT_HOURS, CHEAT_KEY, isCheatHour, isCheatPlace, type CheatHour } from './cheats.ts';
-import type { Place } from '../engine/world/places.ts';
+import { CHEAT_HOURS, CHEAT_KEY, isCheatHour, isCheatPlace, type CheatHour, type CheatPlace } from './cheats.ts';
 
 export interface CheatActions {
-  readonly goTo: (place: Place | 'tree') => boolean;
+  readonly goTo: (place: CheatPlace) => boolean;
   readonly setHour: (hour: number) => void;
   readonly lockSprint: (locked: boolean) => void;
   readonly blowHard: (hard: boolean) => void;

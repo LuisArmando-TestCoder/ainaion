@@ -13,4 +13,5 @@ export const FRAME = defineStruct('Frame', [
   { name: 'tree', type: 'vec4f' },
   { name: 'windCentre', type: 'vec4f' },
   { name: 'windEast', type: 'vec4f' },
+  { name: 'clip', type: 'vec4f' },
 ]);

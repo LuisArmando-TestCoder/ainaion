@@ -32,7 +32,7 @@ export interface Simulation {
   readonly cape: Cape;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
-  readonly teleport: (direction: Vec3) => void;
+  readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
@@ -158,8 +158,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
         sinceWaterSearch = 0;
       }
     },
-    teleport: (direction) => {
-      walker = createWalker(normalize(direction), walker.forward, ground);
+    teleport: (direction, heading = walker.forward) => {
+      walker = createWalker(normalize(direction), heading, ground);
       target = worldTarget(walker, ground);
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);

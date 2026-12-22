@@ -1,3 +1,4 @@
+import { PLANET } from '../../engine/world/terrain-params.ts';
 import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../../engine/math/vec3.ts';
 import type { GroundKind } from '../../engine/world/ground-kind.ts';
 import { WIND } from '../../engine/world/wind-params.ts';
@@ -35,6 +36,9 @@ export interface WindVoice {
   readonly whistleLevel: number;
   readonly whistleHertz: number;
 }
+
+const WORLD_SPAN_MARGIN = 1.2;
+export const LONGEST_TRAVEL_SECONDS = Math.ceil((2 * PLANET.radius * WORLD_SPAN_MARGIN) / SPEED_OF_SOUND);
 
 export function travelSeconds(source: Vec3, listener: Vec3): number {
   return distanceBetween(source, listener) / SPEED_OF_SOUND;

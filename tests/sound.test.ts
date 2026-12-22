@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
 import { burstFor, FOOTSTEP_ON, grainsOf, WIND_OVER } from '../src/app/audio/voices.ts';
-import { aeolianHertz, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
+import { aeolianHertz, LONGEST_TRAVEL_SECONDS, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
 import { WIND } from '../src/engine/world/wind-params.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
@@ -180,6 +180,11 @@ test('each ground has its own wind, always quieter than a footstep there', () =>
 test('sound takes a second to cross 343 metres', () => {
   assert.equal(travelSeconds([0, 0, 0], [SPEED_OF_SOUND, 0, 0]), 1);
   assert.ok(Math.abs(travelSeconds([0, 420, 0], [14, 420, 0]) - 0.0408) < 1e-3);
+});
+
+test('a sound from the far side of the planet still fits the longest delay', () => {
+  const peak = PLANET.radius * 1.15;
+  assert.ok(travelSeconds([0, peak, 0], [0, -peak, 0]) < LONGEST_TRAVEL_SECONDS);
 });
 
 test('stronger wind is louder, lower-rumbling ears give way to a whistle only in a gale', () => {

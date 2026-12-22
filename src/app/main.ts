@@ -8,7 +8,7 @@ import { createRenderer, type FrameView, type PassName, type RenderStats } from 
 import { profileFrames } from './profiler.ts';
 import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
 import { sunDirection } from '../engine/world/sky.ts';
-import { distanceBetween, normalize, sub, type Vec3 } from '../engine/math/vec3.ts';
+import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/vec3.ts';
 import { headOf } from '../engine/life/creature.ts';
 import { buildPlanet } from '../engine/world/planet.ts';
 import { WORLD_SEED } from '../engine/world/terrain-params.ts';
@@ -30,7 +30,9 @@ import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
-import { buildFrameView } from './frame-view.ts';
+import { buildFrameView, type Gateways } from './frame-view.ts';
+import { portalPair, solidGround } from '../engine/world/portal.ts';
+import { arrivalBeyond } from '../engine/physics/gateway.ts';
 import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
 import { createViewHeading } from './view-heading.ts';
@@ -39,6 +41,7 @@ import { createSound } from './audio/sound.ts';
 const CAMERA_SIDE_ANGLE = -0.75;
 const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 60;
+const PORTAL_VIEW_METRES = 7;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -93,6 +96,18 @@ async function start(): Promise<void> {
     return creature ? creatureView(creature, camera.pose().fieldOfView) : camera.pose();
   };
   const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
+  const pair = portalPair(planet, home, treeSite.up);
+  const gateways: Gateways = { pair, solid: solidGround(planet) };
+  const arriveAt = (direction: Vec3, facing?: Vec3): void => {
+    simulation.teleport(direction, facing);
+    heading = simulation.walker().forward;
+    camera.snap();
+    previous = snapshot();
+  };
+  const passThrough = (before: Vec3): void => {
+    const arrival = arrivalBeyond(pair, before, simulation.walker());
+    if (arrival) arriveAt(arrival.direction, arrival.heading);
+  };
   let previous = snapshot();
   let blend = 1;
   const cheatPanel = document.getElementById('cheats');
@@ -100,12 +115,9 @@ async function start(): Promise<void> {
     bindCheatPanel(cheatPanel, {
       goTo: (place) => {
         const here = normalize(simulation.walker().position);
-        const there = place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : nearestPlace(planet, place, here, SWIM.depth);
+        const there = place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' ? pair && normalize(add(pair.near.origin, scaled(pair.near.normal, PORTAL_VIEW_METRES))) : nearestPlace(planet, place, here, SWIM.depth);
         if (!there) return false;
-        simulation.teleport(there);
-        heading = simulation.walker().forward;
-        camera.snap();
-        previous = snapshot();
+        arriveAt(there, place === 'portal' && pair ? scaled(pair.near.normal, -1) : undefined);
         return true;
       },
       setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
@@ -124,9 +136,11 @@ async function start(): Promise<void> {
     const seen = camera.pose();
     const cameraForward = sub(seen.target, seen.eye);
     const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
+    const before = simulation.walker().position;
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
+    heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
+    passThrough(before);
     const walker = simulation.walker();
-    heading = view.step(walker, cameraForward, controls.looking, seconds);
     const ears = camera.pose();
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     camera.update(walker, { heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
@@ -136,7 +150,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return { ...buildFrameView(simulation, shown.camera, shown.body, output.width / output.height, sand, ripples, blend), detail };
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail }, sand, ripples, gateways);
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

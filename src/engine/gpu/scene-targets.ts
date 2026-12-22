@@ -1,3 +1,4 @@
+import type { ScreenRegion } from '../world/portal.ts';
 export const SCENE_FORMAT: GPUTextureFormat = 'rgba16float';
 export const DEPTH_FORMAT: GPUTextureFormat = 'depth32float';
 
@@ -6,12 +7,15 @@ export interface SceneTargets {
   readonly depth: GPUTexture;
 }
 
-export function createSceneTargetCache(device: GPUDevice): (width: number, height: number) => SceneTargets {
+export function createSceneTargetCache(device: GPUDevice, retire: (old: SceneTargets) => void = () => undefined): (width: number, height: number) => SceneTargets {
   let current: SceneTargets | undefined;
   return (width, height) => {
     if (current && current.color.width === width && current.color.height === height) return current;
-    current?.color.destroy();
-    current?.depth.destroy();
+    if (current) {
+      retire(current);
+      current.color.destroy();
+      current.depth.destroy();
+    }
     const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
     current = {
       color: device.createTexture({ label: 'scene color', size: [width, height], format: SCENE_FORMAT, usage }),
@@ -19,4 +23,23 @@ export function createSceneTargetCache(device: GPUDevice): (width: number, heigh
     };
     return current;
   };
+}
+
+export interface Scissor {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function scissorOf(region: ScreenRegion, width: number, height: number): Scissor {
+  const x = Math.min(width - 1, Math.floor(region.left * width));
+  const y = Math.min(height - 1, Math.floor(region.top * height));
+  return { x, y, width: Math.max(1, Math.min(width, Math.ceil(region.right * width)) - x), height: Math.max(1, Math.min(height, Math.ceil(region.bottom * height)) - y) };
+}
+
+export function confine(pass: GPURenderPassEncoder, region: ScreenRegion | undefined, target: GPUTexture): void {
+  if (!region) return;
+  const scissor = scissorOf(region, target.width, target.height);
+  pass.setScissorRect(scissor.x, scissor.y, scissor.width, scissor.height);
 }

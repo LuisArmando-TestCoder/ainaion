@@ -24,6 +24,7 @@ const profile = await page.evaluate(async (w, h, n) => {
   return { ...measured, chunksDrawn: window.ainaion.state().chunksDrawn };
 }, Number(width), Number(height), Number(frames));
 console.log(JSON.stringify(profile, null, 1));
+const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 const hostFactor = measuredHostFactor();
 const BUDGET = { chunksDrawn: 120, softwareGpuFrame: Math.round(850 * hostFactor), simulationStep: 5 * hostFactor };
 console.log(`host speed factor ${hostFactor.toFixed(2)}, software GPU frame budget ${BUDGET.softwareGpuFrame} ms`);
@@ -31,8 +32,9 @@ const overruns = [
   profile.chunksDrawn > BUDGET.chunksDrawn && `${profile.chunksDrawn} terrain chunks drawn, budget ${BUDGET.chunksDrawn}`,
   width === '640' && profile.gpuFrame > BUDGET.softwareGpuFrame && `software GPU frame ${profile.gpuFrame} ms, budget ${BUDGET.softwareGpuFrame} ms`,
   profile.cpu['simulation step'] > BUDGET.simulationStep && `simulation step ${profile.cpu['simulation step']} ms, budget ${BUDGET.simulationStep} ms`,
+  failure && `the measured frame raised an error: ${failure}`,
 ].filter(Boolean);
-overruns.forEach((overrun) => console.log(`FAIL budget: ${overrun}`));
+overruns.forEach((overrun) => console.log(`FAIL: ${overrun}`));
 process.exitCode = overruns.length ? 1 : 0;
 await browser.close();
 server.close();

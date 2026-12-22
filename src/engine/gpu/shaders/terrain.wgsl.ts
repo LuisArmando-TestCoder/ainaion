@@ -157,6 +157,9 @@ fn sandField(p: vec3f) -> PrintField {
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let p = in.world;
+  if (dot(p, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
   let up = normalize(p);
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
   let toCamera = frame.camera.xyz - p;

@@ -6,7 +6,7 @@ import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { burstFor, grainsOf, WIND_OVER } from './voices.ts';
-import { travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
+import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
 import type { GroundKind } from '../../engine/world/ground-kind.ts';
 
 export interface Ears {
@@ -97,7 +97,7 @@ export function createSound(): Sound {
   const airflow = new GainNode(context, { gain: 0 });
   const ducking = context.createGain();
   const breathPlace = placed(context, BREATH_VOICE.closeMetres);
-  const breathTravel = new DelayNode(context, { maxDelayTime: 1 });
+  const breathTravel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
   loopOf(context, noise).connect(rumbleCut).connect(throat).connect(mouth).connect(airflow).connect(ducking).connect(breathTravel).connect(breathPlace).connect(master);
 
   const lapping = new BiquadFilterNode(context, { type: 'bandpass', frequency: WATER.hertz, Q: WATER.sharpness });
@@ -108,7 +108,7 @@ export function createSound(): Sound {
   swellRate.start();
   const waterLevel = new GainNode(context, { gain: 0 });
   const waterPlace = placed(context);
-  const waterTravel = new DelayNode(context, { maxDelayTime: 1 });
+  const waterTravel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
   loopOf(context, noise).connect(lapping).connect(swell).connect(waterLevel).connect(waterTravel).connect(waterPlace).connect(master);
 
   const rumbleTone = new BiquadFilterNode(context, { type: 'lowpass', frequency: WIND_VOICE.rumbleHertz, Q: 0.7 });
@@ -120,7 +120,7 @@ export function createSound(): Sound {
   const rustles = Array.from({ length: WIND_VOICE.ringSources }, () => {
     const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: WIND_OVER.sand.hertz, Q: WIND_OVER.sand.sharpness });
     const level = new GainNode(context, { gain: 0 });
-    const travel = new DelayNode(context, { maxDelayTime: 1 });
+    const travel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
     const place = placed(context, WIND_VOICE.ringMetres);
     loopOf(context, noise, random() * NOISE_SECONDS).connect(tone).connect(level).connect(travel).connect(place).connect(master);
     return { tone, level, travel, place };

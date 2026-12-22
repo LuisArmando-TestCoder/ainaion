@@ -10,12 +10,14 @@ import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
+import { createPortalPass } from './portal-pass.ts';
+import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import { createCapePass } from './cape-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
-import { createSceneTargetCache } from './scene-targets.ts';
+import { confine, createSceneTargetCache } from './scene-targets.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
@@ -45,6 +47,16 @@ export interface FrameView {
   readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
+  readonly clip: Plane;
+  readonly portals: readonly Portal[];
+  readonly window: PortalWindow | undefined;
+}
+
+export interface PortalWindow {
+  readonly portal: number;
+  readonly share: number;
+  readonly region: ScreenRegion;
+  readonly beyond: FrameView;
 }
 
 export interface RenderStats {
@@ -52,7 +64,7 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite', 'portal'] as const;
 export type PassName = (typeof PASSES)[number];
 
 export interface Renderer {
@@ -73,35 +85,63 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const creatures = createCreaturePass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
-  const sceneTargets = createSceneTargetCache(device);
+  const portal = createPortalPass(device, format, world.frame);
+  const sceneTargets = createSceneTargetCache(device, composite.forget);
+  const windowTargets = createSceneTargetCache(device, composite.forget);
   let frameIndex = 0;
 
   const put = (name: string, values: ArrayLike<number>): void => {
     frameData.set(values, FRAME.offsets[name]);
   };
 
+  const describe = (view: FrameView, output: GPUTexture): void => {
+    put('viewProjection', view.viewProjection);
+    put('inverseViewProjection', view.inverseViewProjection);
+    put('camera', [...view.camera, view.seconds]);
+    put('sun', [...view.sun, view.sunIntensity]);
+    put('walker', [...view.walker, 0]);
+    put('sand', [view.sand[SAND_CENTRE]!, view.sand[SAND_CENTRE + 1]!, view.sand[SAND_FACE]!, 0]);
+    put('screen', [output.width, output.height, frameIndex, view.rippleCount]);
+    put('clouds', [...view.cloudDrift, view.cloudCoverage]);
+    put('moon', [...view.moon, view.moonRadius]);
+    put('tree', [...treeSite.base, view.detail]);
+    put('windCentre', [...view.windAnchor.centre, view.windAloft]);
+    put('windEast', [...view.windAnchor.east, 0]);
+    put('clip', view.clip);
+    device.queue.writeBuffer(world.frame, 0, frameData);
+  };
+
+  const drawBeyond = (view: FrameView, output: GPUTexture, region: ScreenRegion): void => {
+    describe(view, output);
+    const scene = windowTargets(output.width, output.height);
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+      depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+    });
+    confine(pass, region, scene.color);
+    terrain.draw(pass, view.camera, view.viewProjection);
+    creatures.draw(pass);
+    pass.end();
+    composite.drawSky(encoder, scene, region);
+    glowTree.draw(encoder, scene, composite.glowFor(scene), region);
+    composite.draw(encoder, scene, output, region);
+    device.queue.submit([encoder.finish()]);
+  };
+
   return {
     growTree: glowTree.settle,
     render: (view, output, skipped = new Set()) => {
       const runs = (name: PassName): boolean => !skipped.has(name);
-      put('viewProjection', view.viewProjection);
-      put('inverseViewProjection', view.inverseViewProjection);
-      put('camera', [...view.camera, view.seconds]);
-      put('sun', [...view.sun, view.sunIntensity]);
-      put('walker', [...view.walker, 0]);
-      put('sand', [view.sand[SAND_CENTRE]!, view.sand[SAND_CENTRE + 1]!, view.sand[SAND_FACE]!, 0]);
-      put('screen', [output.width, output.height, frameIndex++, view.rippleCount]);
-      put('clouds', [...view.cloudDrift, view.cloudCoverage]);
-      put('moon', [...view.moon, view.moonRadius]);
-      put('tree', [...treeSite.base, view.detail]);
-      put('windCentre', [...view.windAnchor.centre, view.windAloft]);
-      put('windEast', [...view.windAnchor.east, 0]);
+      frameIndex += 1;
       wind.write(view.wind);
-      device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);
       cape.upload(view.cape);
       creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
+      const shown = runs('portal') ? view.window : undefined;
+      if (shown) drawBeyond(shown.beyond, portal.windowFor(output, shown.share), shown.region);
+      describe(view, output);
 
       const scene = sceneTargets(output.width, output.height);
       const encoder = device.createCommandEncoder();
@@ -125,6 +165,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
         glowTree.draw(encoder, scene, composite.glowFor(scene));
       }
       if (runs('composite')) composite.draw(encoder, scene, output);
+      if (runs('portal')) portal.draw(encoder, scene, output, view.portals, shown?.portal);
       device.queue.submit([encoder.finish()]);
       return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
     },
