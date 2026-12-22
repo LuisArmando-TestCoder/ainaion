@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
+import { ROBE } from '../src/engine/body/robe-shape.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { MOST_CAPSULES } from '../src/engine/gpu/creature-pass.ts';
 import { creatureCapsules, DUNE_SKINK } from '../src/engine/life/index.ts';
@@ -53,4 +54,8 @@ test('every herd that can live at once fits in what the creature pass draws', ()
   const flat = { under: () => ({ radius: 420, normal: [0, 1, 0] as const }), waterRadius: 0 };
   const one = createPopulation(DUNE_SKINK, 1, [0, 420, 0], flat as never).creatures()[0];
   assert.ok(creatureCapsules(one).length * HERD.count * HERD.places <= MOST_CAPSULES);
+});
+
+test('an open coat hides no skin of the torso: only the arms inside its sleeves are left undrawn', () => {
+  ROBE.clothed.forEach((joint) => assert.match(joint, /^(elbow|wrist)[LR]$/, `${joint} would be cut out of the body under an open coat`));
 });
