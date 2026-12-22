@@ -44,16 +44,14 @@ export interface Wind {
   readonly hertz: number;
   readonly sharpness: number;
   readonly level: number;
-  readonly gustHertz: number;
-  readonly gustDepth: number;
 }
 
 export const WIND_OVER: Readonly<Record<GroundKind, Wind>> = {
-  sand: { hertz: 420, sharpness: 0.6, level: 0.05, gustHertz: 0.09, gustDepth: 0.5 },
-  grass: { hertz: 2600, sharpness: 0.9, level: 0.035, gustHertz: 0.17, gustDepth: 0.7 },
-  gravel: { hertz: 900, sharpness: 2.5, level: 0.04, gustHertz: 0.13, gustDepth: 0.6 },
-  rock: { hertz: 650, sharpness: 3.5, level: 0.045, gustHertz: 0.11, gustDepth: 0.6 },
-  snow: { hertz: 260, sharpness: 4.5, level: 0.06, gustHertz: 0.07, gustDepth: 0.8 },
+  sand: { hertz: 420, sharpness: 0.6, level: 0.05 },
+  grass: { hertz: 2600, sharpness: 0.9, level: 0.035 },
+  gravel: { hertz: 900, sharpness: 2.5, level: 0.04 },
+  rock: { hertz: 650, sharpness: 3.5, level: 0.045 },
+  snow: { hertz: 260, sharpness: 4.5, level: 0.06 },
 };
 
 const SOFTEST = 0.35;

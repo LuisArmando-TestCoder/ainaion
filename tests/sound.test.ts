@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
 import { burstFor, FOOTSTEP_ON, grainsOf, WIND_OVER } from '../src/app/audio/voices.ts';
+import { aeolianHertz, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
+import { WIND } from '../src/engine/world/wind-params.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
@@ -173,4 +175,41 @@ test('each ground has its own wind, always quieter than a footstep there', () =>
   assert.equal(winds.size, GROUND_KINDS.length);
   GROUND_KINDS.forEach((ground) => assert.ok(WIND_OVER[ground].level < 0.25 * FOOTSTEP_ON[ground].level));
   assert.ok(WIND_OVER.snow.hertz < WIND_OVER.sand.hertz && WIND_OVER.sand.hertz < WIND_OVER.grass.hertz);
+});
+
+test('sound takes a second to cross 343 metres', () => {
+  assert.equal(travelSeconds([0, 0, 0], [SPEED_OF_SOUND, 0, 0]), 1);
+  assert.ok(Math.abs(travelSeconds([0, 420, 0], [14, 420, 0]) - 0.0408) < 1e-3);
+});
+
+test('stronger wind is louder, lower-rumbling ears give way to a whistle only in a gale', () => {
+  GROUND_KINDS.forEach((ground) => {
+    const breeze = windVoice(WIND.breeze, ground);
+    const gale = windVoice(WIND.gale, ground);
+    assert.equal(breeze.whistleLevel, 0);
+    assert.ok(gale.whistleLevel > 0.05);
+    assert.ok(gale.hissLevel > breeze.hissLevel * 3 && gale.hissLevel <= WIND_VOICE.loudestHiss);
+    assert.ok(gale.rumbleLevel > breeze.rumbleLevel * 5 && gale.rumbleLevel <= WIND_VOICE.loudestRumble);
+    assert.ok(gale.hissHertz > breeze.hissHertz && gale.rumbleHertz > breeze.rumbleHertz);
+    assert.ok(Math.abs(breeze.hissLevel - WIND_OVER[ground].level) < 1e-9, 'a breeze sounds as it did before the wind was simulated');
+    assert.equal(windVoice(0, ground).hissLevel, 0);
+  });
+});
+
+test('the whistle follows the vortex-shedding pitch of thin stems', () => {
+  assert.ok(Math.abs(aeolianHertz(10) - (0.2 * 10) / WIND_VOICE.stemMetres) < 1e-9);
+  assert.ok(aeolianHertz(WIND.gale) > 400 && aeolianHertz(WIND.gale) < 2000);
+});
+
+test('rustling is heard from a ring of places around the being, all inside the simulated wind', () => {
+  const centre: Vec3 = [0, PLANET.radius, 0];
+  const ring = windRing(centre, [0, 0, 1]);
+  assert.equal(ring.length, WIND_VOICE.ringSources);
+  ring.forEach((spot) => {
+    assert.ok(Math.abs(Math.hypot(spot[0] - centre[0], spot[1] - centre[1], spot[2] - centre[2]) - WIND_VOICE.ringMetres) < 1e-6);
+    assert.ok(WIND_VOICE.ringMetres < (WIND.cells * WIND.cellMetres) / 2 - WIND.cellMetres * 4);
+    assert.ok(travelSeconds(spot, centre) > 0.03);
+  });
+  const sides = ring.map((spot) => Math.sign(spot[0]));
+  assert.ok(sides.includes(1) && sides.includes(-1), 'sources must surround the listener');
 });
