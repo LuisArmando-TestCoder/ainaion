@@ -1,4 +1,4 @@
-import { CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices } from '../body/cape-cloth.ts';
+import { CAPE_INDEX_COUNT, CAPE_VERTICES, CAPE_VERTEX_FLOATS, capeIndices } from '../body/cape-cloth.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { capeWgsl } from './shaders/cape.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -10,7 +10,7 @@ export interface CapePass {
 
 export function createCapePass(device: GPUDevice, world: WorldResources, seed: number): CapePass {
   const module = device.createShaderModule({ label: 'cape', code: capeWgsl(seed) });
-  const vertices = device.createBuffer({ label: 'cape vertices', size: CAPE_POINTS * CAPE_VERTEX_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  const vertices = device.createBuffer({ label: 'cape vertices', size: CAPE_VERTICES * CAPE_VERTEX_FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const indices = device.createBuffer({ label: 'cape indices', size: CAPE_INDEX_COUNT * 2, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(indices, 0, capeIndices() as Uint16Array<ArrayBuffer>);
   const pipeline = device.createRenderPipeline({

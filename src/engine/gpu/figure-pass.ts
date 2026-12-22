@@ -1,6 +1,7 @@
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { robeShape } from '../body/robe-shape.ts';
 import { coatShellWgsl } from './shaders/coat-shell.wgsl.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -21,6 +22,9 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
   const positions = vertexBuffer(device, mesh.positions, 'figure positions');
   const normals = vertexBuffer(device, restNormals(mesh), 'figure normals');
   const attributes = vertexBuffer(device, mesh.attributes, 'figure skin');
+  const robe = robeShape(mesh);
+  const robePositions = vertexBuffer(device, robe.positions, 'robe positions');
+  const robeNormals = vertexBuffer(device, robe.normals, 'robe normals');
   const indexFormat: GPUIndexFormat = mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32';
   const indices = device.createBuffer({ label: 'figure indices', size: Math.ceil(mesh.indices.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(indices, 0, mesh.indices.buffer, mesh.indices.byteOffset, Math.ceil(mesh.indices.byteLength / 4) * 4);
@@ -59,12 +63,15 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
     draw: (pass) => {
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, boneGroup);
-      pass.setVertexBuffer(0, positions);
-      pass.setVertexBuffer(1, normals);
       pass.setVertexBuffer(2, attributes);
       pass.setIndexBuffer(indices, indexFormat);
-      for (const layer of [body, coat]) {
-        pass.setPipeline(layer);
+      const layers = [
+        { pipeline: body, shape: [positions, normals] },
+        { pipeline: coat, shape: [robePositions, robeNormals] },
+      ] as const;
+      for (const layer of layers) {
+        pass.setPipeline(layer.pipeline);
+        layer.shape.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
         pass.drawIndexed(mesh.indexCount);
       }
     },

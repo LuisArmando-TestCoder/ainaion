@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { REST_POSE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
-import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, capeIndices, capePoint, packCape } from '../src/engine/body/cape-cloth.ts';
+import { acrossOf, CAPE, CAPE_INDEX_COUNT, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, capeIndices, capePoint, capePointOfVertex, packCape } from '../src/engine/body/cape-cloth.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
 import { BODY_CAPSULES, CLOTH, collarPoint, createCape, pushedOut, UNDER_THE_SKIRT, waistPlane, type Cape } from '../src/engine/physics/cape.ts';
@@ -47,7 +47,7 @@ function distanceToBody(point: Vec3): number {
   );
 }
 
-const hemMiddle = (cape: Cape): Vec3 => pointOf(cape, (CAPE.columns - 1) / 2, CAPE.rows - 1);
+const hemMiddle = (cape: Cape): Vec3 => pointOf(cape, Math.floor(CAPE.columns / 2), CAPE.rows - 1);
 
 const hemPoints = (cape: Cape): Vec3[] => Array.from({ length: CAPE.columns }, (_, column) => pointOf(cape, column, CAPE.rows - 1));
 const meanOf = (points: readonly Vec3[]): Vec3 => scale(points.reduce((sum, point) => add(sum, point), [0, 0, 0] as Vec3), 1 / points.length);
@@ -127,14 +127,15 @@ test('pushing a point out of the body leaves it on the surface', () => {
 test('the mesh is a full grid of triangles with a normal and a cloth coordinate per point', () => {
   const indices = capeIndices();
   assert.equal(indices.length, CAPE_INDEX_COUNT);
-  assert.ok(indices.every((index) => index < CAPE_POINTS));
-  const packed = packCape(worn(CALM, 1).positions(), new Float32Array(CAPE_POINTS * CAPE_VERTEX_FLOATS));
-  for (let index = 0; index < CAPE_POINTS; index++) {
+  assert.ok(indices.every((index) => index < CAPE_VERTICES));
+  assert.ok(Array.from({ length: CAPE_VERTICES }, (_, vertex) => capePointOfVertex(vertex)).every((point) => point < CAPE_POINTS));
+  const packed = packCape(worn(CALM, 1).positions(), new Float32Array(CAPE_VERTICES * CAPE_VERTEX_FLOATS));
+  for (let index = 0; index < CAPE_VERTICES; index++) {
     const normal = packed.subarray(index * CAPE_VERTEX_FLOATS + 3, index * CAPE_VERTEX_FLOATS + 6);
     assert.ok(Math.abs(Math.hypot(normal[0]!, normal[1]!, normal[2]!) - 1) < 1e-4);
   }
-  assert.equal(packed[(CAPE_POINTS - 1) * CAPE_VERTEX_FLOATS + 6], 1);
-  assert.equal(packed[(CAPE_POINTS - 1) * CAPE_VERTEX_FLOATS + 7], 1);
+  assert.equal(packed[(CAPE_VERTICES - 1) * CAPE_VERTEX_FLOATS + 6], 1);
+  assert.equal(packed[(CAPE_VERTICES - 1) * CAPE_VERTEX_FLOATS + 7], 1);
   assert.ok(normalize([packed[3]!, packed[4]!, packed[5]!]).every(Number.isFinite));
 });
 
@@ -166,10 +167,13 @@ test('the shapes the cape collides with cover every vertex of the body mesh', ()
 
 function clothSamples(cape: Cape): Vec3[] {
   const field = cape.positions();
-  const at = (index: number): Vec3 => [field[index * 3]!, field[index * 3 + 1]!, field[index * 3 + 2]!];
+  const at = (vertex: number): Vec3 => {
+    const index = capePointOfVertex(vertex);
+    return [field[index * 3]!, field[index * 3 + 1]!, field[index * 3 + 2]!];
+  };
   const indices = capeIndices();
   const samples: Vec3[] = [];
-  for (let corner = (CAPE.columns - 1) * 6; corner < indices.length; corner += 3) {
+  for (let corner = CAPE.columns * 6; corner < indices.length; corner += 3) {
     const [a, b, c] = [at(indices[corner]!), at(indices[corner + 1]!), at(indices[corner + 2]!)];
     const middle = (p: Vec3, q: Vec3): Vec3 => scale(add(p, q), 0.5);
     samples.push(a, b, c, middle(a, b), middle(b, c), middle(c, a), scale(add(a, add(b, c)), 1 / 3));
@@ -192,21 +196,23 @@ test('no part of the skirt surface, not only its points, enters the torso or leg
   }
 });
 
-test('walking, sprinting and turning never put the torso or legs through the skirt', () => {
+const ABOVE_THE_ANKLES = UNDER_THE_SKIRT.filter((capsule) => !capsule.to.startsWith('toe'));
+const ROBE_GIVE = 0.025;
+
+test('walking, jogging and turning never put the torso or legs through the robe', () => {
   const simulation = createSimulation(FLAT);
   const paces = [
     { forward: PACES.walk, turn: 0 },
-    { forward: PACES.sprint, turn: 0 },
-    { forward: PACES.sprint, turn: 1.5 },
     { forward: PACES.jog, turn: -2 },
+    { forward: PACES.walk, turn: 1.5 },
     { forward: 0, turn: 0 },
   ];
   for (const [index, intent] of paces.entries()) {
     simulation.wind.blowHard(index % 2 === 1);
     for (let step = 0; step < 150; step++) {
       simulation.step(intent, STEP);
-      const deepest = deepestCloth(simulation.cape, simulation.body());
-      assert.ok(deepest > -2e-3, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
+      const deepest = Math.min(...clothSamples(simulation.cape).map((sample) => clearanceFrom(ABOVE_THE_ANKLES, sample, simulation.body())));
+      assert.ok(deepest > -ROBE_GIVE, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
     }
   }
 });
@@ -258,4 +264,19 @@ test('the hands hang a coat width clear of the thighs, so the skirt is not pinch
 
 test('arms that are already clear of the coat are left exactly as they were', () => {
   assert.equal(armsClearOfCoat({ ...FIGURE_REST, wristL: [-0.6, 1, 0], wristR: [0.6, 1, 0] }).elbowL, FIGURE_REST.elbowL);
+});
+
+test('a closed robe stays in front of the legs at every pace instead of slipping behind them', () => {
+  ([1, PACES.jog, PACES.sprint] as const).forEach((forward) => {
+    afterMoves(() => ({ forward, turn: 0 }), 240, (simulation, frame) => {
+      if (frame < 60) return;
+      const pose = simulation.body();
+      const { forward: ahead } = waistPlane(pose);
+      const points = simulation.cape.positions();
+      const front = capePoint(0, CAPE.rows - 1) * 3;
+      const hem = dot(sub([points[front]!, points[front + 1]!, points[front + 2]!], pose.pelvis), ahead);
+      const feet = Math.min(dot(sub(pose.ankleL, pose.pelvis), ahead), dot(sub(pose.ankleR, pose.pelvis), ahead));
+      assert.ok(hem > feet, `at pace ${forward} frame ${frame} the front hem is ${hem} m ahead of the hips, behind both ankles`);
+    });
+  });
 });

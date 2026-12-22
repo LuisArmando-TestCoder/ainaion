@@ -1,9 +1,8 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { AIRBORNE, FEATS, GAIT, IDLE, SHIELD, SWIM } from '../engine/anim/index.ts';
-import { BREATH, CAPE, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, LIMB } from '../engine/body/index.ts';
+import { BREATH, CAPE, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, LIMB, ROBE } from '../engine/body/index.ts';
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
 import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
-import { COAT_SHELL } from '../engine/gpu/shaders/coat-shell.wgsl.ts';
 import { COTTON } from '../engine/gpu/shaders/cotton.wgsl.ts';
 import { CLOUD_LAYER, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
 import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
@@ -48,7 +47,7 @@ export const SETTINGS = {
   motion: { PACES, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MUSCLE, CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, COTTON, COAT_SHELL, SKY, CLOUD_LAYER, CREATURE_GROUND_SHADE },
+  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, COTTON, ROBE, SKY, CLOUD_LAYER, CREATURE_GROUND_SHADE },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
   controls: { STEERING, LATCH, CHEAT_HOURS },
 } as const;

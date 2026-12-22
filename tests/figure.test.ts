@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { targetPose } from '../src/engine/anim/gait.ts';
 import { JOINTS, PARENT, REST_POSE, STATURE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
-import { parseFigureMesh, FIGURE_VERTEX_BYTES } from '../src/engine/body/figure-mesh.ts';
+import { parseFigureMesh, FIGURE_VERTEX_BYTES, restNormals } from '../src/engine/body/figure-mesh.ts';
+import { ROBE, robeShape, sleeveFlareOf } from '../src/engine/body/robe-shape.ts';
 import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { boneDualQuaternions, boneTransforms, skinVertex, type Influence } from '../src/engine/body/skinning.ts';
 import { DUAL_QUATERNION_FLOATS } from '../src/engine/math/dual-quaternion.ts';
@@ -154,4 +155,28 @@ test("the skeleton is the creature's own: rest pose, limb lengths and neutral an
   assert.equal(worstExcess(REST_POSE).degrees, 0);
   const tallest = Math.max(...Array.from({ length: mesh.vertexCount }, (_, v) => mesh.positions[v * 3 + 1]!));
   assert.ok(Math.abs(tallest - STATURE) < 1e-3, `mesh stands ${tallest.toFixed(3)} m, stature ${STATURE} m`);
+});
+
+test('the robe hangs clear of the body everywhere it is worn, smoother than the body and with sleeves that widen to the wrist', () => {
+  const robe = robeShape(mesh);
+  const skin = restNormals(mesh);
+  const flatness = (normals: Float32Array): number => {
+    let agreement = 0;
+    for (let t = 0; t < mesh.indexCount; t += 3) {
+      const [a, b] = [mesh.indices[t]! * 3, mesh.indices[t + 1]! * 3];
+      agreement += normals[a]! * normals[b]! + normals[a + 1]! * normals[b + 1]! + normals[a + 2]! * normals[b + 2]!;
+    }
+    return agreement / (mesh.indexCount / 3);
+  };
+  assert.ok(flatness(robe.normals) > flatness(skin), 'the robe shows as much relief as the bare body');
+  let widest = 0;
+  for (let vertex = 0; vertex < mesh.vertexCount; vertex++) {
+    const at = vertex * 3;
+    if (Math.hypot(skin[at]!, skin[at + 1]!, skin[at + 2]!) === 0) continue;
+    const room = [0, 1, 2].reduce((sum, k) => sum + (robe.positions[at + k]! - mesh.positions[at + k]!) * skin[at + k]!, 0);
+    assert.ok(room >= ROBE.leastRoom - 1e-5, `vertex ${vertex} has ${room} m of room`);
+    assert.ok(Math.abs(Math.hypot(robe.normals[at]!, robe.normals[at + 1]!, robe.normals[at + 2]!) - 1) < 1e-3);
+    if (sleeveFlareOf(mesh, vertex) > 0.9) widest = Math.max(widest, room);
+  }
+  assert.ok(widest > ROBE.ease + ROBE.sleeveFlare * 0.5, `the sleeve is only ${widest} m off the wrist`);
 });

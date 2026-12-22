@@ -26,7 +26,7 @@ fn capeFragment(in: CapeOut) -> @location(0) vec4f {
   if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
     discard;
   }
-  let edge = min(min(in.cloth.x, 1.0 - in.cloth.x), 1.0 - in.cloth.y);
+  let edge = 1.0 - in.cloth.y;
   return vec4f(cottonColor(in.world, in.normal, in.cloth, edge), 1.0);
 }
 `;

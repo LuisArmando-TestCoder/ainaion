@@ -1,5 +1,5 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, cape, sky and wind. Portal rules are added afterwards by portal-views.ts. */
-import { type BodyPose, boneDualQuaternions, CAPE_POINTS, CAPE_VERTEX_FLOATS, packCape } from '../engine/body/index.ts';
+import { type BodyPose, boneDualQuaternions, CAPE_POINTS, CAPE_VERTEX_FLOATS, CAPE_VERTICES, packCape } from '../engine/body/index.ts';
 import { CAPSULE_FLOATS, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { length } from '../engine/math/index.ts';
@@ -13,7 +13,7 @@ const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 const capeShown = new Float32Array(CAPE_POINTS * 3);
-const capeVertices = new Float32Array(CAPE_POINTS * CAPE_VERTEX_FLOATS);
+const capeVertices = new Float32Array(CAPE_VERTICES * CAPE_VERTEX_FLOATS);
 
 function capeBetween(simulation: Simulation, blend: number): Float32Array {
   const before = simulation.cape.before();
