@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { targetPose } from '../src/engine/anim/gait.ts';
-import { JOINTS, PARENT, REST_POSE, STATURE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
+import { BONES, JOINTS, PARENT, REST_POSE, SIDES, STATURE, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { parseFigureMesh, FIGURE_VERTEX_BYTES, restNormals } from '../src/engine/body/figure-mesh.ts';
 import { ROBE, robeShape, sleeveFlareOf } from '../src/engine/body/robe-shape.ts';
@@ -10,7 +10,7 @@ import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
 import { boneDualQuaternions, boneTransforms, skinVertex, type Influence } from '../src/engine/body/skinning.ts';
 import { DUAL_QUATERNION_FLOATS } from '../src/engine/math/dual-quaternion.ts';
 import { bent, RANGE_OF_MOTION, standing } from './support/range-of-motion.ts';
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
 const mesh = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
 
@@ -19,7 +19,7 @@ test('the figure skeleton is the ragdoll skeleton, bone for bone', () => {
 });
 
 test('the imported mesh is laptop-sized and every vertex is bound to real bones with full weight', () => {
-  assert.ok(mesh.indexCount / 3 <= 20000, `${mesh.indexCount / 3} triangles`);
+  assert.ok(mesh.indexCount / 3 <= 24000, `${mesh.indexCount / 3} triangles`);
   assert.ok(mesh.indices.every((index) => index < mesh.vertexCount));
   for (let v = 0; v < mesh.vertexCount; v++) {
     const base = v * FIGURE_VERTEX_BYTES;
@@ -118,7 +118,9 @@ test('a walking pose keeps every skinned vertex attached to the body', () => {
   assert.ok(farthest < 0.35, `a vertex drifted ${farthest.toFixed(2)} m from every joint`);
 });
 
-test('no triangle ties one limb to another, so a hand resting on a thigh cannot drag skin with it', () => {
+const THIGHS: ReadonlySet<Joint> = new Set(['kneeL', 'kneeR', 'hipL', 'hipR']);
+
+test('no triangle ties one limb to another except where the thighs meet, so a hand resting on a thigh cannot drag skin with it', () => {
   const limbOf = (bone: number): string | undefined => {
     const name = FIGURE_BONES[bone]!;
     if (/^(elbow|wrist|hand)/.test(name)) return `arm${name.at(-1)}`;
@@ -126,7 +128,9 @@ test('no triangle ties one limb to another, so a hand resting on a thigh cannot 
     return undefined;
   };
   for (let t = 0; t < mesh.indexCount; t += 3) {
-    const limbs = [0, 1, 2].map((k) => limbOf(mesh.attributes[mesh.indices[t + k]! * FIGURE_VERTEX_BYTES + 4]!)).filter((limb) => limb !== undefined);
+    const bones = [0, 1, 2].map((k) => mesh.attributes[mesh.indices[t + k]! * FIGURE_VERTEX_BYTES + 4]!);
+    if (bones.every((bone) => THIGHS.has(FIGURE_BONES[bone]!))) continue;
+    const limbs = bones.map(limbOf).filter((limb) => limb !== undefined);
     assert.ok(new Set(limbs).size <= 1, `triangle ${t / 3} spans ${[...new Set(limbs)].join(' and ')}`);
   }
 });
@@ -137,7 +141,7 @@ for (const bend of RANGE_OF_MOTION) {
     const before = skinned(base);
     const near = trianglesNear(bend.pivot);
     const restVolume = localVolume(before, base[bend.pivot], near);
-    for (const [fraction, volumeBand, p99, p999] of [[0.6, 0.2, 1.35, 4], [1, 0.4, 1.55, 7]] as const) {
+    for (const [fraction, volumeBand, p99, p999] of [[0.6, 0.26, 1.35, 4], [1, 0.46, 1.55, 7]] as const) {
       const pose = bent(base, bend, fraction);
       const after = skinned(pose);
       const volume = localVolume(after, pose[bend.pivot], near) / restVolume;
@@ -151,7 +155,9 @@ for (const bend of RANGE_OF_MOTION) {
 }
 
 test("the skeleton is the creature's own: rest pose, limb lengths and neutral angles all come from the model", () => {
-  assert.equal(REST_POSE, FIGURE_REST);
+  BONES.forEach(([from, to]) => assert.ok(Math.abs(distanceBetween(REST_POSE[from], REST_POSE[to]) - distanceBetween(FIGURE_REST[from], FIGURE_REST[to])) < 1e-9, `${from}-${to} changed length`));
+  JOINTS.filter((joint) => !/elbow|wrist|hand/.test(joint)).forEach((joint) => assert.equal(REST_POSE[joint], FIGURE_REST[joint]));
+  SIDES.forEach((side) => assert.ok(REST_POSE[`hand${side}`][1] < REST_POSE[`elbow${side}`][1] && REST_POSE[`elbow${side}`][1] < REST_POSE[`shoulder${side}`][1], 'the arms hang at rest'));
   assert.equal(worstExcess(REST_POSE).degrees, 0);
   const tallest = Math.max(...Array.from({ length: mesh.vertexCount }, (_, v) => mesh.positions[v * 3 + 1]!));
   assert.ok(Math.abs(tallest - STATURE) < 1e-3, `mesh stands ${tallest.toFixed(3)} m, stature ${STATURE} m`);

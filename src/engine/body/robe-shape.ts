@@ -5,13 +5,14 @@ import type { Joint } from './anatomy.ts';
 
 export const ROBE = {
   ease: 0.045,
-  sleeveFlare: 0.075,
+  sleeveFlare: 0.04,
   forearmShare: 0.45,
   smoothingPasses: 24,
   smoothingShare: 0.5,
   leastRoom: 0.015,
   clothed: ['belly', 'chest', 'neck', 'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR'] as readonly Joint[],
   edge: 0.5,
+  tuck: 0.3,
 } as const;
 
 export interface RobeShape {

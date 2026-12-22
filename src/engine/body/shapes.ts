@@ -33,7 +33,7 @@ export const BODY_SHAPES: readonly Shape[] = [
   { from: 'belly', to: 'chest', radii: [0.1, 0.122] },
   { from: 'shoulderL', to: 'shoulderR', radii: [0.064, 0.064], span: [0.08, 0.92] },
   { from: 'neck', to: 'head', radii: [0.045, 0.045], span: [-0.2, 0.5] },
-  { from: 'neck', to: 'head', radii: [0.088, 0.096], span: [0.85, 1.3] },
+  { from: 'neck', to: 'head', radii: [0.088, 0.096], span: [0.75, 1.08] },
 ];
 
 export function capsulesOf(pose: BodyPose): Capsule[] {

@@ -1,51 +1,49 @@
-import { FIGURE_BONES } from '../../body/figure-rig.ts';
-import { ROBE } from '../../body/robe-shape.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { COTTON, COTTON_THREADS_PER_METRE, COTTON_WGSL } from './cotton.wgsl.ts';
+import { COAT_PARTS, LEATHER_WGSL } from './leather.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { wornWgsl } from './worn.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 
 export function coatShellWgsl(seed: number, boneCount: number): string {
-  const worn = FIGURE_BONES.map((bone) => (ROBE.clothed.includes(bone) ? '1.0' : '0.0')).join(', ');
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${COTTON_WGSL}
+${LEATHER_WGSL}
 ${figureSkinWgsl(boneCount)}
+${wornWgsl()}
 
-const WORN = array<f32, ${FIGURE_BONES.length}>(${worn});
-const CLOTH_PER_METRE = vec2f(${f(COTTON_THREADS_PER_METRE / COTTON.threadsAcross)}, ${f(COTTON_THREADS_PER_METRE / COTTON.threadsDown)});
+const EDGE_METRES_PER_COVER = 0.2;
+const NO_BELT = 1.0;
 
 struct ShellOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
-  @location(2) cloth: vec2f,
+  @location(2) rest: vec3f,
   @location(3) cover: f32,
+  @location(4) front: f32,
 }
 
 @vertex
 fn shellVertex(in: VertexIn) -> ShellOut {
   let body = skinned(in);
-  var cover = 0.0;
-  for (var k = 0u; k < 4u; k++) {
-    cover += WORN[in.joints[k]] * in.weights[k];
-  }
+  let cover = wornCover(in.joints, in.weights);
   let world = body.world;
-  let cloth = vec2f(in.position.x + in.position.z, in.position.y) * CLOTH_PER_METRE;
-  return ShellOut(frame.viewProjection * vec4f(world, 1.0), world, body.normal, cloth, cover);
+  let front = smoothstep(${f(COAT_PARTS.frontFacing[0])}, ${f(COAT_PARTS.frontFacing[1])}, in.normal.z);
+  return ShellOut(frame.viewProjection * vec4f(world, 1.0), world, body.normal, in.position, cover, front);
 }
 
 @fragment
 fn shellFragment(in: ShellOut) -> @location(0) vec4f {
-  if (in.cover < ${f(ROBE.edge)} || dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (in.cover < ROBE_EDGE || dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
     discard;
   }
-  let edge = (in.cover - ${f(ROBE.edge)}) * 0.2;
-  return vec4f(cottonColor(in.world, in.normal, in.cloth, edge), 1.0);
+  let edge = (in.cover - ROBE_EDGE) * EDGE_METRES_PER_COVER;
+  let garment = Garment(in.rest.x, in.rest.y, in.front, edge, NO_BELT, 0.0, vec2f(in.rest.x + in.rest.z, in.rest.y));
+  return vec4f(coatColor(in.world, in.normal, garment), 1.0);
 }
 `;
 }

@@ -13,16 +13,16 @@ interface FeatShape {
   readonly low: number;
 }
 
-const HANDS_FREE: Vec3 = [0.15, -0.4, 0.1];
+const HANDS_FREE: Vec3 = [0.29, -0.77, 0.19];
 
 export const FEATS = {
   none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0, low: 0 },
-  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.06, 0.6, 0.05], pitch: 1, twists: 1, flips: 0, low: 0 },
-  flip: { seconds: 0.5, tuck: 1, hands: [0.2, -0.2, 0.25], pitch: 0, twists: 0, flips: 1, low: 0 },
-  roll: { seconds: 0.55, tuck: 1, hands: [0.15, -0.1, 0.3], pitch: 0, twists: 0, flips: 1, low: 0.55 },
-  step: { seconds: 0.3, tuck: 0.5, hands: [0.22, 0, 0.25], pitch: 0.15, twists: 0, flips: 0, low: 0 },
-  vault: { seconds: 0.5, tuck: 0.9, hands: [0.12, -0.25, 0.3], pitch: 0.45, twists: 0, flips: 0, low: 0 },
-  mantle: { seconds: 0.85, tuck: 0.6, hands: [0.14, 0.45, 0.3], pitch: 0.25, twists: 0, flips: 0, low: 0 },
+  bullet: { seconds: 0.6, tuck: 0.1, hands: [0.11, 1.15, 0.1], pitch: 1, twists: 1, flips: 0, low: 0 },
+  flip: { seconds: 0.5, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1, low: 0 },
+  roll: { seconds: 0.55, tuck: 1, hands: [0.29, -0.19, 0.57], pitch: 0, twists: 0, flips: 1, low: 0.55 },
+  step: { seconds: 0.3, tuck: 0.5, hands: [0.42, 0.0, 0.48], pitch: 0.15, twists: 0, flips: 0, low: 0 },
+  vault: { seconds: 0.5, tuck: 0.9, hands: [0.23, -0.48, 0.57], pitch: 0.45, twists: 0, flips: 0, low: 0 },
+  mantle: { seconds: 0.85, tuck: 0.6, hands: [0.27, 0.86, 0.57], pitch: 0.25, twists: 0, flips: 0, low: 0 },
 } as const satisfies Record<string, FeatShape>;
 
 export type Feat = keyof typeof FEATS;
@@ -31,7 +31,7 @@ export const AIRBORNE = {
   tuck: 0.45,
   trailingLegShare: 0.55,
   kneeLift: 0.3,
-  armsRiseWithLeap: 0.08,
+  armsRiseWithLeap: 0.15,
   settleSeconds: 0.14,
   shapeInShare: 0.25,
 } as const;
@@ -48,6 +48,7 @@ export const ON_THE_GROUND: Acrobatics = { air: 0, rising: 0, feat: 'none', prog
 const RIGHT: Vec3 = [1, 0, 0];
 const UP: Vec3 = [0, 1, 0];
 const LEG = LIMB.thigh + LIMB.shin;
+const ARM_REACH = LIMB.upperArm + LIMB.forearm;
 const TURN = 2 * Math.PI;
 
 const swellOf = (progress: number): number => Math.sin(Math.PI * Math.max(0, Math.min(1, progress)));
@@ -60,7 +61,7 @@ function tuckedLeg(pose: BodyPose, side: Side, tuck: number): Placed {
   const share = tuck * (side === 'L' ? 1 : AIRBORNE.trailingLegShare);
   const hanging = add(hip, [sign * 0.03, -LEG * (1 - 0.5 * share), LEG * AIRBORNE.kneeLift * share]);
   const leg = solveTwoBone(hip, hanging, LIMB.thigh, LIMB.shin, [sign * 0.2, 0, 1]);
-  const pointed: Vec3 = add(leg.end, [0, -0.6 * LIMB.footReach, 0.8 * LIMB.footReach]);
+  const pointed: Vec3 = add(leg.end, [0, -0.6 * LIMB.foot, 0.8 * LIMB.foot]);
   return [[`knee${side}`, leg.middle], [`ankle${side}`, leg.end], [`toe${side}`, pointed]];
 }
 
@@ -69,7 +70,7 @@ function reachingArm(pose: BodyPose, side: Side, move: Acrobatics): Placed {
   const shoulder = pose[`shoulder${side}`];
   const free: Vec3 = [sign * HANDS_FREE[0], HANDS_FREE[1] + AIRBORNE.armsRiseWithLeap * move.rising, HANDS_FREE[2]];
   const [across, rise, ahead] = FEATS[move.feat].hands;
-  const goal = add(shoulder, mix(free, [sign * across, rise, ahead], swellOf(move.progress)));
+  const goal = add(shoulder, scale(mix(free, [sign * across, rise, ahead], swellOf(move.progress)), ARM_REACH));
   const arm = solveTwoBone(shoulder, goal, LIMB.upperArm, LIMB.forearm, [sign, -0.4, -0.3]);
   return [[`elbow${side}`, arm.middle], [`wrist${side}`, arm.end], [`hand${side}`, add(arm.end, scale(normalize(sub(arm.end, arm.middle)), LIMB.hand))]];
 }
