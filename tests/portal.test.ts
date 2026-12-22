@@ -6,6 +6,9 @@ import { biomeOnGround } from '../src/engine/world/ground-kind.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import {
   clipPlaneOf,
+  eyeHasPassed,
+  eyeThroughOpening,
+  inDoorway,
   crossingOf,
   facesViewer,
   inPortal,
@@ -136,7 +139,15 @@ test('the being walks into the meadow portal and steps out of the snow one, stil
     const arrival = arrivalBeyond(pair, before, simulation.walker());
     if (!arrival) continue;
     passes += 1;
-    simulation.teleport(arrival.direction, arrival.heading);
+    const stride = simulation.walker();
+    const body = simulation.body();
+    const hem = Array.from(simulation.cape.positions().slice(-3)) as unknown as Vec3;
+    simulation.carry(arrival.passage);
+    assert.equal(simulation.walker().phase, stride.phase, 'the stride is not restarted');
+    assert.equal(simulation.walker().speed, stride.speed, 'the pace is kept');
+    assert.ok(Math.abs(distanceBetween(simulation.body().head, simulation.body().toeL) - distanceBetween(body.head, body.toeL)) < 1e-6, 'the body passes rigidly');
+    const hemAfter = Array.from(simulation.cape.positions().slice(-3)) as unknown as Vec3;
+    assert.ok(Math.abs(distanceBetween(hemAfter, simulation.body().chest) - distanceBetween(hem, body.chest)) < 1e-3, 'the cape keeps its shape instead of being hung again');
     assert.ok(dot(simulation.walker().forward, pair.far.normal) > 0.9, 'steps out along the far portal\'s front');
   }
   assert.equal(passes, 1);
@@ -156,4 +167,40 @@ test('the view beyond is drawn only where the arch covers the screen', () => {
   assert.ok(region.left < 0.5 && region.right > 0.5 && region.top < 0.5 && region.bottom > 0.5, 'centred on the portal');
   const close = eyeFrom(near, 0, 0.2, 0.5);
   assert.deepEqual(screenRegionOf(near, looking(close, add(close, near.right))), WHOLE_SCREEN, 'a corner behind the eye falls back to the whole screen');
+});
+
+test('the doorway is the space just in front of and behind the opening', () => {
+  assert.ok(inDoorway(near, eyeFrom(near, 0, 0, 1)));
+  assert.ok(inDoorway(near, eyeFrom(near, 0, 0, -1)));
+  assert.ok(!inDoorway(near, eyeFrom(near, 0, 0, 3)), 'too far ahead');
+  assert.ok(!inDoorway(near, eyeFrom(near, 3, 0, 0.5)), 'beside the arch');
+});
+
+test('a camera following the being is squeezed through the opening, not over the arch', () => {
+  const target = eyeFrom(near, 0, 0, -2);
+  const high = eyeFrom(near, 0.4, 3.5, 4);
+  const eye = eyeThroughOpening(near, target, high);
+  const [, aboveTarget, aheadTarget] = inPortal(near, target);
+  const [, aboveEye, aheadEye] = inPortal(near, eye);
+  const share = aheadTarget / (aheadTarget - aheadEye);
+  const crossingHeight = aboveTarget + (aboveEye - aboveTarget) * share;
+  assert.ok(crossingHeight <= PORTAL.height / 2 - PORTAL.width / 2 + PORTAL.eyeArchRise + 1e-6, `crosses at ${crossingHeight}`);
+  assert.ok(Math.abs(distanceBetween(eye, target) - distanceBetween(high, target)) < 1e-6, 'keeps its distance');
+  const through = eyeFrom(near, 0, 0.2, 4);
+  assert.deepEqual(eyeThroughOpening(near, target, through), through, 'an eye already lined up is left alone');
+  const notYet = eyeFrom(near, 0, 0, 0.5);
+  assert.deepEqual(eyeThroughOpening(near, notYet, high), high, 'nothing happens before the being has crossed');
+});
+
+test('the squeeze grows smoothly from nothing as the being moves past the portal', () => {
+  const high = eyeFrom(near, 0, 4, 3);
+  const justPast = eyeThroughOpening(near, eyeFrom(near, 1.1, 1.6, -0.01), high);
+  assert.ok(distanceBetween(justPast, high) < 0.1, `moved ${distanceBetween(justPast, high)}`);
+});
+
+test('the portal has thickness: the camera changes side before its near plane reaches the surface', () => {
+  assert.ok(!eyeHasPassed(near, eyeFrom(near, 0, 0, PORTAL.thickness + 0.1)));
+  assert.ok(eyeHasPassed(near, eyeFrom(near, 0, 0, PORTAL.thickness - 0.01)));
+  assert.ok(eyeHasPassed(near, eyeFrom(near, 0, 0, -2)), 'a camera already behind follows at once');
+  assert.ok(PORTAL.thickness > 0.05 * 3, 'thicker than the near plane');
 });

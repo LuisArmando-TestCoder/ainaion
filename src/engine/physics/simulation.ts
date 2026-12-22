@@ -21,6 +21,8 @@ import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, typ
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { createCape, type Cape } from './cape.ts';
+import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
+import type { Passage } from '../world/portal.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
 export interface Simulation {
@@ -33,6 +35,7 @@ export interface Simulation {
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
+  readonly carry: (passage: Passage) => void;
   readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
@@ -163,6 +166,14 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       target = worldTarget(walker, ground);
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
+    },
+    carry: (passage) => {
+      walker = carriedWalker(walker, passage);
+      target = carriedPose(target, passage);
+      turning = carriedTurn(turning, passage);
+      ragdoll = carriedRagdoll(ragdoll, passage);
+      cape.carry(passage.point);
+      sinceWaterSearch = Infinity;
     },
     skip: (seconds) => {
       elapsed += Math.max(0, seconds);

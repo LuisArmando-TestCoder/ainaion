@@ -9,12 +9,16 @@ export const VIEW_FOLLOW = {
 
 export interface ViewHeading {
   readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number) => Vec3;
+  readonly carry: (through: (direction: Vec3) => Vec3) => void;
 }
 
 export function createViewHeading(start: Vec3): ViewHeading {
   let heading = start;
   let sinceLook = 0;
   return {
+    carry: (through) => {
+      heading = through(heading);
+    },
     step: (walker, cameraForward, looking, seconds) => {
       const up = upOf(walker);
       heading = normalize(tangentPart(heading, up));

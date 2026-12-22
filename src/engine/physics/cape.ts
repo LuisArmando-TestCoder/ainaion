@@ -66,6 +66,7 @@ export interface Cape {
   readonly step: (pose: BodyPose, air: CapeAir, seconds: number) => void;
   readonly positions: () => Float32Array;
   readonly before: () => Float32Array;
+  readonly carry: (through: (point: Vec3) => Vec3) => void;
 }
 
 export function collarPoint(pose: BodyPose, across: number): Vec3 {
@@ -317,5 +318,10 @@ export function createCape(pose: BodyPose): Cape {
     },
     positions: () => shown,
     before: () => before,
+    carry: (through) => {
+      [now, last, shown, before].forEach((points) => {
+        for (let at = 0; at < points.length; at += 3) points.set(through([points[at]!, points[at + 1]!, points[at + 2]!]), at);
+      });
+    },
   };
 }

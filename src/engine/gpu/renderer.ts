@@ -9,7 +9,7 @@ import { createCreaturePass } from './creature-pass.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
-import { createGrassPass } from './grass-pass.ts';
+import { createGrassPass, type GrassPass } from './grass-pass.ts';
 import { createPortalPass } from './portal-pass.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import { createCapePass } from './cape-pass.ts';
@@ -17,7 +17,7 @@ import { GRASS_LAYERS } from '../world/grass-field.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
-import { confine, createSceneTargetCache } from './scene-targets.ts';
+import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
@@ -48,8 +48,17 @@ export interface FrameView {
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
   readonly clip: Plane;
+  readonly grass: Vec3 | undefined;
+  readonly figure: FigureShot | undefined;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
+}
+
+export interface FigureShot {
+  readonly viewProjection: Mat4;
+  readonly inverseViewProjection: Mat4;
+  readonly camera: Vec3;
+  readonly clip: Plane;
 }
 
 export interface PortalWindow {
@@ -81,6 +90,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = GRASS_LAYERS.map((layer) => createGrassPass(device, world, planet.seed, layer));
+  const grassBeyond = GRASS_LAYERS.map((layer) => createGrassPass(device, world, planet.seed, layer));
   const cape = createCapePass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const composite = createCompositePass(device, format, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
@@ -111,18 +121,51 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.frame, 0, frameData);
   };
 
+  type Runs = (name: PassName) => boolean;
+  type GrassSet = readonly GrassPass[];
+  const everything: Runs = () => true;
+  const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
+    colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+    depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+  });
+  const kept = (scene: SceneTargets): GPURenderPassDescriptor => ({
+    colorAttachments: [{ view: scene.color.createView(), loadOp: 'load', storeOp: 'store' }],
+    depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
+  });
+
+  const drawGround = (view: FrameView, scene: SceneTargets, blades: GrassSet, region: ScreenRegion | undefined, runs: Runs, before: (encoder: GPUCommandEncoder) => void): RenderStats => {
+    const centre = view.grass;
+    const encoder = device.createCommandEncoder();
+    before(encoder);
+    if (centre && runs('grass scatter')) blades.forEach((layer) => layer.scatter(encoder, centre, view.seconds));
+    const pass = encoder.beginRenderPass(cleared(scene));
+    confine(pass, region, scene.color);
+    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
+    if (runs('creatures')) creatures.draw(pass);
+    if (centre && runs('grass blades')) blades.forEach((layer) => layer.draw(pass, view.camera, centre));
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
+  };
+
+  const drawTraveller = (view: FrameView, shot: FigureShot, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined): void => {
+    describe({ ...view, ...shot }, output);
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass(kept(scene));
+    confine(pass, region, scene.color);
+    figure.draw(pass);
+    cape.draw(pass);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    describe(view, output);
+  };
+
   const drawBeyond = (view: FrameView, output: GPUTexture, region: ScreenRegion): void => {
     describe(view, output);
     const scene = windowTargets(output.width, output.height);
+    drawGround(view, scene, grassBeyond, region, everything, () => undefined);
+    if (view.figure) drawTraveller(view, view.figure, scene, output, region);
     const encoder = device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
-      depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
-    });
-    confine(pass, region, scene.color);
-    terrain.draw(pass, view.camera, view.viewProjection);
-    creatures.draw(pass);
-    pass.end();
     composite.drawSky(encoder, scene, region);
     glowTree.draw(encoder, scene, composite.glowFor(scene), region);
     composite.draw(encoder, scene, output, region);
@@ -132,7 +175,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   return {
     growTree: glowTree.settle,
     render: (view, output, skipped = new Set()) => {
-      const runs = (name: PassName): boolean => !skipped.has(name);
+      const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
       wind.write(view.wind);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
@@ -144,21 +187,11 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       describe(view, output);
 
       const scene = sceneTargets(output.width, output.height);
-      const encoder = device.createCommandEncoder();
-      if (runs('sand')) sand.step(encoder, view.sand);
-      if (runs('grass scatter')) grass.forEach((layer) => layer.scatter(encoder, view.walker, view.seconds));
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
-        depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      const stats = drawGround(view, scene, grass, undefined, runs, (encoder) => {
+        if (runs('sand')) sand.step(encoder, view.sand);
       });
-      const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
-      if (runs('figure')) {
-        figure.draw(pass);
-        cape.draw(pass);
-      }
-      if (runs('creatures')) creatures.draw(pass);
-      if (runs('grass blades')) grass.forEach((layer) => layer.draw(pass, view.camera, view.walker));
-      pass.end();
+      if (view.figure && runs('figure')) drawTraveller(view, view.figure, scene, output, undefined);
+      const encoder = device.createCommandEncoder();
       if (runs('sky')) composite.drawSky(encoder, scene);
       if (runs('glow tree')) {
         glowTree.grow(encoder, view.seconds, view.detail);
@@ -167,7 +200,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       if (runs('composite')) composite.draw(encoder, scene, output);
       if (runs('portal')) portal.draw(encoder, scene, output, view.portals, shown?.portal);
       device.queue.submit([encoder.finish()]);
-      return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
+      return stats;
     },
   };
 }

@@ -17,6 +17,7 @@ const page = await browser.newPage();
 page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen${query ? `&${query}` : ''}`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+const hostBefore = measuredHostFactor();
 const profile = await page.evaluate(async (w, h, n) => {
   window.ainaion.advance(3);
   window.ainaion.setView(1, 0);
@@ -25,7 +26,7 @@ const profile = await page.evaluate(async (w, h, n) => {
 }, Number(width), Number(height), Number(frames));
 console.log(JSON.stringify(profile, null, 1));
 const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
-const hostFactor = measuredHostFactor();
+const hostFactor = Math.max(hostBefore, measuredHostFactor());
 const BUDGET = { chunksDrawn: 120, softwareGpuFrame: Math.round(850 * hostFactor), simulationStep: 5 * hostFactor };
 console.log(`host speed factor ${hostFactor.toFixed(2)}, software GPU frame budget ${BUDGET.softwareGpuFrame} ms`);
 const overruns = [

@@ -19,6 +19,8 @@ export interface CameraIntent {
 export interface FollowCamera {
   readonly update: (walker: WalkerState, intent: CameraIntent, seconds: number) => void;
   readonly snap: () => void;
+  readonly carry: (through: (point: Vec3) => Vec3) => void;
+  readonly aim: (eye: Vec3) => void;
   readonly pose: () => CameraPose;
   readonly states: () => readonly string[];
 }
@@ -71,6 +73,13 @@ export function createFollowCamera(planet: Planet, startZoom: number): FollowCam
     },
     snap: () => {
       settleNext = true;
+    },
+    carry: (through) => {
+      rig.carry(through);
+      current = { ...current, eye: through(current.eye), target: through(current.target) };
+    },
+    aim: (eye) => {
+      current = { ...current, eye };
     },
     pose: () => current,
     states: stack.states,

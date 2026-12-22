@@ -53,6 +53,7 @@ export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: W
 
 export interface HeadingLatch {
   readonly reference: (command: MoveCommand, cameraForward: Vec3, up: Vec3) => Vec3;
+  readonly carry: (through: (direction: Vec3) => Vec3) => void;
 }
 
 export const LATCH = { stickRadians: 0.2 } as const;
@@ -60,6 +61,9 @@ export const LATCH = { stickRadians: 0.2 } as const;
 export function createHeadingLatch(): HeadingLatch {
   let held: { readonly stick: number; readonly forward: Vec3 } | null = null;
   return {
+    carry: (through) => {
+      held = held && { stick: held.stick, forward: through(held.forward) };
+    },
     reference: (command, cameraForward, up) => {
       const seen = normalize(tangentPart(cameraForward, up));
       if (command.ahead === 0 && command.aside === 0) {

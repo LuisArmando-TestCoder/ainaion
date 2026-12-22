@@ -54,6 +54,9 @@ fn weave(cloth: vec2f) -> vec3f {
 
 @fragment
 fn capeFragment(in: CapeOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
   let view = normalize(frame.camera.xyz - in.world);
   let sun = frame.sun.xyz;
   let up = normalize(in.world);

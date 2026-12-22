@@ -50,6 +50,7 @@ struct VertexIn {
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
 }
 
 @vertex
@@ -62,11 +63,14 @@ fn vertexMain(in: VertexIn) -> VertexOut {
     collapsing += (rotateBy(bone.real, in.position) + translationOf(bone)) * in.weights[k];
   }
   let world = mix(collapsing, bulging, DUAL_QUATERNION_SHARE);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world);
 }
 
 @fragment
-fn fragmentMain() -> @location(0) vec4f {
+fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
+  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
   return vec4f(0.0, 0.0, 0.0, VOID_MARK);
 }
 `;

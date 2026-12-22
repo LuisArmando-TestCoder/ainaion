@@ -18,6 +18,12 @@ export const PORTAL = {
   fromHome: 24,
   fromLandmark: 85,
   walkerMiddle: 1,
+  thickness: 0.3,
+  doorwayReach: 1.8,
+  doorwayMargin: 0.4,
+  eyeMargin: 0.4,
+  eyeArchRise: 0.5,
+  eyeSqueezeMetres: 1,
   searchRings: 60,
   searchRingMetres: 6,
 } as const;
@@ -71,6 +77,39 @@ export function steppedThrough(portal: Portal, before: Vec3, after: Vec3): boole
   if (from[2] <= 0 || to[2] > 0) return false;
   const share = from[2] / (from[2] - to[2]);
   return inOpening([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 0]);
+}
+
+export function flipped(plane: Plane): Plane {
+  return [-plane[0], -plane[1], -plane[2], -plane[3]];
+}
+
+export function inDoorway(portal: Portal, point: Vec3): boolean {
+  const [across, above, ahead] = inPortal(portal, point);
+  return Math.abs(ahead) < PORTAL.doorwayReach && Math.abs(across) < PORTAL.width / 2 + PORTAL.doorwayMargin && Math.abs(above) < PORTAL.height / 2 + PORTAL.doorwayMargin;
+}
+
+export function eyeHasPassed(portal: Portal, eye: Vec3): boolean {
+  return inPortal(portal, eye)[2] <= PORTAL.thickness;
+}
+
+const clamped = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
+
+export function eyeThroughOpening(portal: Portal, target: Vec3, eye: Vec3): Vec3 {
+  const near = inPortal(portal, target);
+  const far = inPortal(portal, eye);
+  if (near[2] >= 0 || far[2] <= 0) return eye;
+  const share = near[2] / (near[2] - far[2]);
+  const across = near[0] + (far[0] - near[0]) * share;
+  const above = near[1] + (far[1] - near[1]) * share;
+  const squeeze = clamped(-near[2] / PORTAL.eyeSqueezeMetres, 0, 1);
+  const widest = PORTAL.width / 2 - PORTAL.eyeMargin;
+  const lowest = -PORTAL.height / 2 + PORTAL.sunk + PORTAL.eyeMargin;
+  const highest = PORTAL.height / 2 - PORTAL.width / 2 + PORTAL.eyeArchRise;
+  const through: Vec3 = [clamped(across, -widest, widest), clamped(above, lowest, highest), 0];
+  const span = distanceBetween(target, eye);
+  const lined = add(target, scale(normalize(sub(add(portal.origin, fromPortal(portal, through)), target)), span));
+  const eased: Vec3 = [eye[0] + (lined[0] - eye[0]) * squeeze, eye[1] + (lined[1] - eye[1]) * squeeze, eye[2] + (lined[2] - eye[2]) * squeeze];
+  return add(target, scale(normalize(sub(eased, target)), span));
 }
 
 export function facesViewer(portal: Portal, eye: Vec3): boolean {

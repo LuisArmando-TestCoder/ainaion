@@ -1,15 +1,46 @@
+import type { BodyPose, Joint } from '../body/anatomy.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
-import { crossingOf, passageThrough, type PortalPair } from '../world/portal.ts';
+import { crossingOf, passageThrough, type Crossing, type Passage, type PortalPair } from '../world/portal.ts';
+import type { RagdollState } from './ragdoll.ts';
+import type { FootHold, Placement, TurnState } from './turning.ts';
 import type { WalkerState } from './walker.ts';
 
 export interface Arrival {
-  readonly direction: Vec3;
-  readonly heading: Vec3;
+  readonly crossing: Crossing;
+  readonly passage: Passage;
 }
 
 export function arrivalBeyond(pair: PortalPair | null, before: Vec3, walker: WalkerState): Arrival | null {
   const crossing = pair && crossingOf(pair, before, walker.position);
-  if (!crossing) return null;
-  const passage = passageThrough(crossing.entry, crossing.exit);
-  return { direction: normalize(passage.point(walker.position)), heading: passage.direction(walker.forward) };
+  return crossing ? { crossing, passage: passageThrough(crossing.entry, crossing.exit) } : null;
+}
+
+type Carry = (vector: Vec3) => Vec3;
+
+function carriedRecord<Key extends string>(record: Readonly<Record<Key, Vec3>>, carry: Carry): Record<Key, Vec3> {
+  return Object.fromEntries((Object.entries(record) as [Key, Vec3][]).map(([key, vector]) => [key, carry(vector)])) as Record<Key, Vec3>;
+}
+
+export function carriedPose(pose: BodyPose, passage: Passage): BodyPose {
+  return carriedRecord<Joint>(pose, passage.point);
+}
+
+export function carriedWalker(walker: WalkerState, passage: Passage): WalkerState {
+  return { ...walker, position: passage.point(walker.position), forward: normalize(passage.direction(walker.forward)) };
+}
+
+function carriedPlacement(placement: Placement, passage: Passage): Placement {
+  return { ankle: passage.point(placement.ankle), toe: passage.point(placement.toe), facing: passage.direction(placement.facing) };
+}
+
+function carriedFoot(foot: FootHold, passage: Passage): FootHold {
+  return { ...foot, planted: carriedPlacement(foot.planted, passage), shown: carriedPlacement(foot.shown, passage), from: carriedPlacement(foot.from, passage), releaseOffset: passage.direction(foot.releaseOffset) };
+}
+
+export function carriedTurn(turning: TurnState, passage: Passage): TurnState {
+  return { facing: carriedRecord(turning.facing, passage.direction), feet: { L: carriedFoot(turning.feet.L, passage), R: carriedFoot(turning.feet.R, passage) } };
+}
+
+export function carriedRagdoll(ragdoll: RagdollState, passage: Passage): RagdollState {
+  return { pose: carriedPose(ragdoll.pose, passage), velocity: carriedRecord<Joint>(ragdoll.velocity, passage.direction), touching: ragdoll.touching };
 }

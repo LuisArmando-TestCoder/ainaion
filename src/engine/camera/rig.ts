@@ -24,6 +24,7 @@ export interface CameraRig {
   readonly update: (input: RigInput, occluder: Occluder, seconds: number) => CameraPose;
   readonly kick: (amplitude: number) => void;
   readonly snap: () => void;
+  readonly carry: (through: (point: Vec3) => Vec3) => void;
 }
 
 export const DISTANCE_UNIT = 7;
@@ -59,6 +60,9 @@ export function createCameraRig(): CameraRig {
     kick: shake.kick,
     snap: () => {
       snapNext = true;
+    },
+    carry: (through) => {
+      focus = focus && through(focus);
     },
     update: (input, occluder, seconds) => {
       const { profile } = input;
