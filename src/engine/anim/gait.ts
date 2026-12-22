@@ -2,6 +2,7 @@ import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side 
 import { enforceLimits, hingeBend, JOINT_LIMITS, type HingeLimit, type MutablePose } from '../body/joint-limits.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { clipSwingAt } from './clip-legs.ts';
 import { clipArmDirection, towardClip, type ArmBone } from './clip-arms.ts';
 import { idleMotion, type IdleMotion } from './idle.ts';
 
@@ -14,6 +15,7 @@ export const MAX_FOOT_DROP = 0.4;
 
 export const GAIT = {
   armsFromTheClips: 0.85,
+  legsFromTheClips: 1,
   footLift: 0.12,
   uphillLift: 1.5,
   lean: 0.02,
@@ -127,13 +129,23 @@ export function reachAhead(speed: number): number {
   return speed < 0 ? GAIT.backwardReachAhead : GAIT.reachAhead;
 }
 
-export function footOffset(legPhase: number, stride: number, ahead = 0.5): { readonly forward: number; readonly lift: number } {
+export interface LegClip {
+  readonly running: number;
+  readonly share: number;
+}
+
+export const NO_LEG_CLIP: LegClip = { running: 0, share: 0 };
+
+export function footOffset(legPhase: number, stride: number, ahead = 0.5, clip: LegClip = NO_LEG_CLIP): { readonly forward: number; readonly lift: number } {
   const s = fraction(legPhase);
   if (s < STANCE_FRACTION) return { forward: stride * (ahead - s / STANCE_FRACTION), lift: 0 };
   const swing = (s - STANCE_FRACTION) / (1 - STANCE_FRACTION);
   const leaving = -(1 - STANCE_FRACTION) / STANCE_FRACTION * GAIT.swingKeepsGroundSpeed;
   const [h00, h10, h01, h11] = [2 * swing ** 3 - 3 * swing ** 2 + 1, swing ** 3 - 2 * swing ** 2 + swing, -2 * swing ** 3 + 3 * swing ** 2, swing ** 3 - swing ** 2];
-  return { forward: stride * (h00 * (ahead - 1) + h10 * leaving + h01 * ahead + h11 * leaving), lift: GAIT.footLift * Math.sin(Math.PI * (1 - (1 - swing) ** GAIT.swingRisesEarly)) };
+  const generated = { forward: stride * (h00 * (ahead - 1) + h10 * leaving + h01 * ahead + h11 * leaving), lift: GAIT.footLift * Math.sin(Math.PI * (1 - (1 - swing) ** GAIT.swingRisesEarly)) };
+  const fromClip = clipSwingAt(swing, clip.running);
+  const clipped = { forward: stride * (ahead - 1 + fromClip.along), lift: (fromClip.lift * LEG) / (1 + GAIT.runLift * clip.running) };
+  return { forward: generated.forward + (clipped.forward - generated.forward) * clip.share, lift: generated.lift + (clipped.lift - generated.lift) * clip.share };
 }
 
 export function footPitch(legPhase: number): number {
@@ -171,7 +183,7 @@ function footVector(side: Side, pitch: number): Vec3 {
 function placeFoot(side: Side, legPhase: number, stance: Stance, heelRaise: number): FootTarget {
   const { stride, weight, terrain } = stance;
   const x = sideSign(side) * LIMB.hipHalfWidth;
-  const offset = footOffset(legPhase, stride, stance.ahead);
+  const offset = footOffset(legPhase, stride, stance.ahead, { running: stance.effort, share: GAIT.legsFromTheClips * (1 - stance.dash) });
   const striding = 1 - stance.slide;
   const forward = offset.forward * weight * striding + (side === 'L' ? GAIT.slideLeadFoot : GAIT.slideRearFoot) * stance.slide;
   const lift = offset.lift * weight * striding * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0)) * (1 + GAIT.runLift * stance.effort);
