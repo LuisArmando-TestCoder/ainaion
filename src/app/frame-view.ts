@@ -34,6 +34,8 @@ export function buildFrameView(simulation: Simulation, camera: CameraPose, body:
     cloudCoverage: CLOUD_COVERAGE,
     figureBones: boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell()),
     sand,
+    wind: simulation.wind.cells(),
+    windAnchor: simulation.wind.anchor(),
     ripples,
     rippleCount: simulation.ripples.pack(seconds, ripples),
     creatureCapsules: capsules,

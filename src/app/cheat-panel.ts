@@ -5,6 +5,7 @@ export interface CheatActions {
   readonly goTo: (place: Place | 'tree') => boolean;
   readonly setHour: (hour: number) => void;
   readonly lockSprint: (locked: boolean) => void;
+  readonly blowHard: (hard: boolean) => void;
 }
 
 const NOT_FOUND = 'none within reach';
@@ -29,6 +30,8 @@ export function bindCheatPanel(panel: HTMLElement, actions: CheatActions): void 
     button.blur();
   });
   panel.addEventListener('change', (event) => {
-    if (event.target instanceof HTMLInputElement && event.target.dataset.cheat === 'sprint') actions.lockSprint(event.target.checked);
+    if (!(event.target instanceof HTMLInputElement)) return;
+    if (event.target.dataset.cheat === 'sprint') actions.lockSprint(event.target.checked);
+    if (event.target.dataset.cheat === 'wind') actions.blowHard(event.target.checked);
   });
 }

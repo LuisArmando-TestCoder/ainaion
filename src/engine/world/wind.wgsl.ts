@@ -1,0 +1,36 @@
+import { PLANET } from './terrain-params.ts';
+import { WIND, WIND_MIDDLE } from './wind-params.ts';
+
+export const WIND_WGSL = `
+const WIND_CELLS = ${WIND.cells};
+const WIND_MIDDLE = ${WIND_MIDDLE.toFixed(1)};
+const WIND_CELLS_PER_UNIT = ${(PLANET.radius / WIND.cellMetres).toFixed(1)};
+const WIND_FLATTENING = ${WIND.flatteningSpeed.toFixed(1)};
+
+fn windCellOf(direction: vec3f) -> vec2f {
+  let centre = frame.windCentre.xyz;
+  let east = frame.windEast.xyz;
+  let north = cross(centre, east);
+  let reach = WIND_CELLS_PER_UNIT / max(dot(direction, centre), 1e-6);
+  return vec2f(dot(direction, east), dot(direction, north)) * reach + WIND_MIDDLE;
+}
+
+fn windInCell(cell: vec2i) -> vec2f {
+  return textureLoad(windField, cell, 0).rg;
+}
+
+fn windOver(world: vec3f) -> vec3f {
+  let cell = clamp(windCellOf(normalize(world)), vec2f(0.0), vec2f(f32(WIND_CELLS - 1)));
+  let corner = min(vec2i(floor(cell)), vec2i(WIND_CELLS - 2));
+  let part = cell - vec2f(corner);
+  let low = mix(windInCell(corner), windInCell(corner + vec2i(1, 0)), part.x);
+  let high = mix(windInCell(corner + vec2i(0, 1)), windInCell(corner + vec2i(1, 1)), part.x);
+  let flow = mix(low, high, part.y);
+  let east = frame.windEast.xyz;
+  return east * flow.x + cross(frame.windCentre.xyz, east) * flow.y;
+}
+
+fn windBend(speed: f32) -> f32 {
+  return speed / (speed + WIND_FLATTENING);
+}
+`;

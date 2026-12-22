@@ -5,6 +5,7 @@ import { SKY, SKY_DOWNSCALE } from '../src/engine/gpu/shaders/composite.wgsl.ts'
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { hostFactor } from '../scripts/host-speed.mjs';
 
 const BUDGET = {
   meanStepMilliseconds: 4,
@@ -21,7 +22,8 @@ test('a simulation step on the real planet stays inside its time budget', () => 
   const started = process.hrtime.bigint();
   for (let i = 0; i < 600; i++) simulation.step({ forward: 1, turn: 0.1 }, STEP_SECONDS);
   const mean = Number(process.hrtime.bigint() - started) / 1e6 / 600;
-  assert.ok(mean < BUDGET.meanStepMilliseconds, `a step took ${mean.toFixed(2)} ms on average`);
+  const budget = BUDGET.meanStepMilliseconds * hostFactor();
+  assert.ok(mean < budget, `a step took ${mean.toFixed(2)} ms on average against ${budget.toFixed(2)} ms`);
   assert.ok(mean * MAX_STEPS_PER_FRAME < STEP_SECONDS * 1000 * MAX_STEPS_PER_FRAME * BUDGET.worstFrameSimulationShare, 'catch-up steps alone could eat the frame');
 });
 

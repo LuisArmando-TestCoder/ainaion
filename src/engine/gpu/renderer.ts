@@ -11,6 +11,8 @@ import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createSandPass } from './sand-pass.ts';
+import { createWindTexture } from './wind-texture.ts';
+import type { WindAnchor } from '../world/wind-params.ts';
 import { createSceneTargetCache } from './scene-targets.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
@@ -32,6 +34,8 @@ export interface FrameView {
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
   readonly sand: Float32Array;
+  readonly wind: Float32Array;
+  readonly windAnchor: WindAnchor;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
   readonly detail: number;
@@ -56,7 +60,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sand = createSandPass(device);
-  const world = createWorldResources(device, planet, frameData.byteLength, luts, sand);
+  const wind = createWindTexture(device);
+  const world = createWorldResources(device, planet, frameData.byteLength, luts, sand, wind);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const grass = createGrassPass(device, world, planet.seed);
@@ -84,6 +89,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       put('clouds', [...view.cloudDrift, view.cloudCoverage]);
       put('moon', [...view.moon, view.moonRadius]);
       put('tree', [...treeSite.base, view.detail]);
+      put('windCentre', [...view.windAnchor.centre, 0]);
+      put('windEast', [...view.windAnchor.east, 0]);
+      wind.write(view.wind);
       device.queue.writeBuffer(world.frame, 0, frameData);
       device.queue.writeBuffer(world.ripples, 0, view.ripples);
       figure.upload(view.figureBones);

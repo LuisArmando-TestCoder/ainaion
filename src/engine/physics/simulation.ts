@@ -19,12 +19,14 @@ import { createRagdoll, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
 import { createWalker, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
+import { createWindField, type WindField } from './wind.ts';
 
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
+  readonly wind: WindField;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
   readonly teleport: (direction: Vec3) => void;
   readonly skip: (seconds: number) => void;
@@ -45,6 +47,7 @@ export interface Simulation {
 
 const QUIETEST_STEP = 0.4;
 const HERD_SEED = 1;
+const WIND_SEED = 5;
 
 function footstepSound(position: Vec3, speed: number): Sound {
   return { position, loudness: QUIETEST_STEP + (1 - QUIETEST_STEP) * Math.min(1, Math.abs(speed) / WALK_SPEED) };
@@ -102,11 +105,13 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
+  const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
   let elapsed = 0;
   return {
     ground,
     footprints,
     ripples,
+    wind,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
@@ -121,6 +126,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       ragdoll = body.state;
       impacts = body.impacts;
       elapsed += seconds;
+      wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(ragdoll.pose, side, ground));

@@ -1,6 +1,7 @@
 import type { Planet } from '../world/planet.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { SandPass } from './sand-pass.ts';
+import type { WindTexture } from './wind-texture.ts';
 import { bakeTerrainHeights } from './height-bake.ts';
 import { bakeSurface } from './surface-bake.ts';
 import { RIPPLE_SLOTS } from './shaders/composite.wgsl.ts';
@@ -12,7 +13,7 @@ export interface WorldResources {
   readonly ripples: GPUBuffer;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sand: SandPass): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sand: SandPass, wind: WindTexture): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
@@ -29,6 +30,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 5, visibility, texture: { sampleType: 'float' } },
       { binding: 6, visibility, sampler: { type: 'filtering' } },
       { binding: 7, visibility, sampler: { type: 'filtering' } },
+      { binding: 8, visibility, texture: { sampleType: 'unfilterable-float' } },
     ],
   });
   const group = device.createBindGroup({
@@ -42,6 +44,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 5, resource: luts.multiScattering.createView() },
       { binding: 6, resource: luts.sampler },
       { binding: 7, resource: sand.sampler },
+      { binding: 8, resource: wind.view },
     ],
   });
   return { layout, group, frame, ripples };

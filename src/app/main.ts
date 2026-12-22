@@ -68,6 +68,7 @@ async function start(): Promise<void> {
   const treeSite = treeSiteNear(home, planetGround(planet));
   const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite));
   const simulation = createSimulation(planetGround(planet), startFrom(params, home));
+  simulation.wind.blowHard(params.has('gale'));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
   const view = createViewHeading(simulation.walker().forward);
@@ -109,6 +110,7 @@ async function start(): Promise<void> {
       },
       setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
       lockSprint: input.lockSprint,
+      blowHard: simulation.wind.blowHard,
     });
   }
 

@@ -1,7 +1,7 @@
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { hostMilliseconds } from './host-speed.mjs';
+import { hostFactor as measuredHostFactor } from './host-speed.mjs';
 
 const [width = '640', height = '360', frames = '5', query = ''] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -24,8 +24,7 @@ const profile = await page.evaluate(async (w, h, n) => {
   return { ...measured, chunksDrawn: window.ainaion.state().chunksDrawn };
 }, Number(width), Number(height), Number(frames));
 console.log(JSON.stringify(profile, null, 1));
-const REFERENCE_HOST_MILLISECONDS = 55;
-const hostFactor = Math.max(1, hostMilliseconds() / REFERENCE_HOST_MILLISECONDS);
+const hostFactor = measuredHostFactor();
 const BUDGET = { chunksDrawn: 120, softwareGpuFrame: Math.round(850 * hostFactor), simulationStep: 5 * hostFactor };
 console.log(`host speed factor ${hostFactor.toFixed(2)}, software GPU frame budget ${BUDGET.softwareGpuFrame} ms`);
 const overruns = [

@@ -1,5 +1,6 @@
 import { CELL_UV, GRASS, PATCH_SIDE, REACH_METRES } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
+import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -118,6 +119,7 @@ ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${BLADE_STRUCT}
 ${SAND_WGSL}
+${WIND_WGSL}
 @group(1) @binding(0) var<storage, read> blades: array<Blade, ${MAX_BLADES}>;
 
 const SEGMENTS = ${BLADE_SEGMENTS}.0;
@@ -125,6 +127,8 @@ const BLADE_WIDTH = 0.045;
 const FADE_START = ${GRASS.fadeStart.toFixed(2)};
 const FADE_END = ${GRASS.fadeEnd.toFixed(2)};
 const PUSH_RADIUS = 0.75;
+const LEAN_REACH = 1.9;
+const FLUTTER = 0.22;
 const CAMERA_FADE_START = 14.0;
 const CAMERA_FADE_END = 24.0;
 
@@ -143,16 +147,14 @@ fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
 }
 
 fn windAt(root: vec3f, up: vec3f, seconds: f32, seed: f32) -> vec3f {
-  var wind = tangentPart(WIND, up);
-  if (dot(wind, wind) < 1e-4) {
-    wind = cross(up, vec3f(0.0, 0.0, 1.0));
+  let flow = tangentPart(windOver(root), up);
+  let speed = length(flow);
+  if (speed < 1e-3) {
+    return vec3f(0.0);
   }
-  wind = normalize(wind);
-  let across = cross(up, wind);
-  let wave = dot(root, wind) * 0.35 - seconds * 1.9 + 0.8 * sin(dot(root, across) * 0.21 + seconds * 0.3);
-  let gust = 0.5 + 0.5 * sin(wave);
-  let flutter = 0.07 * sin(seconds * 6.5 + seed * 40.0);
-  return wind * (0.12 + 0.55 * gust * gust + flutter);
+  let lean = windBend(speed);
+  let flutter = FLUTTER * lean * sin(seconds * (5.0 + 9.0 * lean) + seed * 40.0);
+  return flow / speed * LEAN_REACH * (lean + flutter);
 }
 
 fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {

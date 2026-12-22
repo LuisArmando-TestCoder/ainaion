@@ -49,6 +49,7 @@ export const WORLD_BINDINGS_WGSL = `
 @group(0) @binding(5) var multiScatteringLut: texture_2d<f32>;
 @group(0) @binding(6) var lutSampler: sampler;
 @group(0) @binding(7) var sandSampler: sampler;
+@group(0) @binding(8) var windField: texture_2d<f32>;
 `;
 
 export function commonWgsl(seed: number): string {

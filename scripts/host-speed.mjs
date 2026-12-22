@@ -1,4 +1,5 @@
 const ROUNDS = 9;
+const REFERENCE_MILLISECONDS = 55;
 const STEPS = 40_000_000;
 
 function spin() {
@@ -10,4 +11,8 @@ function spin() {
 
 export function hostMilliseconds() {
   return Math.min(...Array.from({ length: ROUNDS }, spin));
+}
+
+export function hostFactor() {
+  return Math.max(1, hostMilliseconds() / REFERENCE_MILLISECONDS);
 }
