@@ -1,5 +1,5 @@
-import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../engine/math/vec3.ts';
-import { PACES, rightOf, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/walker.ts';
+import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../engine/math/index.ts';
+import { PACES, rightOf, upOf, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 
 export interface MoveCommand {
   readonly ahead: number;

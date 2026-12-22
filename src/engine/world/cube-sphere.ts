@@ -78,3 +78,16 @@ export function chunkAngularRadius(chunk: number): number {
 export function meanQuadWidth(): number {
   return (Math.PI / 2 / (PLANET.chunksPerFace * PLANET.chunkQuads)) * PLANET.radius;
 }
+
+export function dominantFace(direction: Direction): number {
+  let best = 0;
+  let facing = -Infinity;
+  FACES.forEach((face, index) => {
+    const cosine = face.normal[0] * direction[0] + face.normal[1] * direction[1] + face.normal[2] * direction[2];
+    if (cosine > facing) {
+      facing = cosine;
+      best = index;
+    }
+  });
+  return best;
+}

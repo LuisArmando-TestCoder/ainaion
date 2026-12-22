@@ -1,5 +1,5 @@
-import type { Creature } from '../engine/life/creature.ts';
-import { add, cross, normalize, scale } from '../engine/math/vec3.ts';
+import { type Creature } from '../engine/life/index.ts';
+import { add, cross, normalize, scale } from '../engine/math/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
 const BESIDE = 1.5;

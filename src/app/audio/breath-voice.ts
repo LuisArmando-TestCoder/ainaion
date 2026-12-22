@@ -1,4 +1,4 @@
-import { airflow, inhaling, type BreathState } from '../../engine/body/breath.ts';
+import { airflow, type BreathState, inhaling } from '../../engine/body/index.ts';
 
 export interface Voice {
   readonly loudness: number;

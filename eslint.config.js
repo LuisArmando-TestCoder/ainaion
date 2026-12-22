@@ -7,10 +7,20 @@ const RETIRED_TERRAIN = {
   message: 'The planet is a smooth height field on a cube-sphere; hex cells and voxel columns were retired. Query engine/world/planet instead.',
 };
 
+const OUTSIDE_THE_ENGINE = {
+  group: ['**/engine/index.ts', '**/config/**'],
+  message: 'Engine layers import each other module by module. The engine entry and the settings registry are for code outside the engine.',
+};
+
+const THROUGH_LAYER_ENTRIES = {
+  group: ['**/engine/*/*', '!**/engine/*/index.ts'],
+  message: 'Outside the engine, import a layer only through its entry, engine/<layer>/index.ts.',
+};
+
 const layer = (files, allowed, message) => ({
   files,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, RETIRED_TERRAIN] }],
+    'no-restricted-imports': ['error', { patterns: [{ group: allowed.map((folder) => `**/${folder}/**`), message }, OUTSIDE_THE_ENGINE, RETIRED_TERRAIN] }],
   },
 });
 
@@ -59,6 +69,7 @@ export default tseslint.config(
       ],
     },
   },
+  { files: ['src/app/**'], rules: { 'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }] } },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),

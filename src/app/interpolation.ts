@@ -1,6 +1,6 @@
-import { JOINTS, type BodyPose } from '../engine/body/anatomy.ts';
-import type { CameraPose } from '../engine/camera/rig.ts';
-import { mix, normalize } from '../engine/math/vec3.ts';
+import { type BodyPose, JOINTS } from '../engine/body/index.ts';
+import { type CameraPose } from '../engine/camera/index.ts';
+import { mix, normalize } from '../engine/math/index.ts';
 
 export interface Snapshot {
   readonly body: BodyPose;

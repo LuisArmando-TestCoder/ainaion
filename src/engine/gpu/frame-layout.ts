@@ -1,3 +1,4 @@
+/** @central The layout of the per-view frame uniform, shared by every shader. Fields are declared once here and both the WGSL struct and the CPU offsets are derived from the same list. */
 import { defineStruct } from './struct-layout.ts';
 
 export const FRAME = defineStruct('Frame', [

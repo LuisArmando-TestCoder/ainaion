@@ -1,0 +1,6 @@
+/** @central The public entry of engine/math: vectors, matrices and small numeric tools. Code outside the engine imports this layer only through here. */
+export * from './dual-quaternion.ts';
+export * from './frustum.ts';
+export * from './mat4.ts';
+export * from './min-heap.ts';
+export * from './vec3.ts';

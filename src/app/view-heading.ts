@@ -1,5 +1,5 @@
-import { dot, cross, normalize, rotateAround, tangentPart, type Vec3 } from '../engine/math/vec3.ts';
-import { upOf, type WalkerState } from '../engine/physics/walker.ts';
+import { cross, dot, normalize, rotateAround, tangentPart, type Vec3 } from '../engine/math/index.ts';
+import { upOf, type WalkerState } from '../engine/physics/index.ts';
 
 export const VIEW_FOLLOW = {
   radiansPerSecond: 0.45,

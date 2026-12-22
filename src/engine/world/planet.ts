@@ -1,7 +1,7 @@
+import type { Point } from './biome.ts';
 import { createHeightGrid, type HeightGrid } from './height-grid.ts';
 import { PLANET } from './terrain-params.ts';
 
-export type Point = readonly [number, number, number];
 
 export interface Planet {
   readonly seed: number;

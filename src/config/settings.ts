@@ -1,0 +1,55 @@
+/** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { GAIT, IDLE, SHIELD, SWIM } from '../engine/anim/index.ts';
+import { BREATH, CAPE, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, LIMB } from '../engine/body/index.ts';
+import { CAMERA_PROFILES } from '../engine/camera/index.ts';
+import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
+import { COTTON } from '../engine/gpu/shaders/cape.wgsl.ts';
+import { CLOUD_LAYER, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
+import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
+import { DUNE_SKINK, HERD, PATH_GRID, WADE } from '../engine/life/index.ts';
+import { BANK, BANK_MOTION, CLOTH, LEAN_MOTION, MUSCLE, PACES, RAGDOLL, SLIDE, SLOPE_EFFORT, SLOPE_MOTION, TURNING, WATER_SEARCH } from '../engine/physics/index.ts';
+import {
+  BIOME,
+  BLADES,
+  CLUMPS,
+  EARTH_MEDIA_PER_KM,
+  FOOTPRINT,
+  GLOW_TREE,
+  GRASS,
+  HOME,
+  MATTER,
+  MOON,
+  MOONLIGHT,
+  PLANET,
+  PORTAL,
+  RIPPLE,
+  SAND,
+  SEARCH,
+  TERRAIN,
+  TRAIL,
+  VOID_FIGURE,
+  WIND,
+} from '../engine/world/index.ts';
+import { BREATH_VOICE } from '../app/audio/breath-voice.ts';
+import { SPATIAL } from '../app/audio/falloff.ts';
+import { SIDECHAIN } from '../app/audio/sidechain.ts';
+import { FOOTSTEP_ON, WIND_OVER } from '../app/audio/voices.ts';
+import { WIND_VOICE } from '../app/audio/wind-voice.ts';
+import { CHEAT_HOURS } from '../app/cheats.ts';
+import { PORTAL_VIEW } from '../app/portal-views.ts';
+import { RENDER_SCALE } from '../app/render-scale.ts';
+import { LATCH, STEERING } from '../app/steering.ts';
+import { VIEW_FOLLOW } from '../app/view-heading.ts';
+
+export const SETTINGS = {
+  world: { PLANET, TERRAIN, BIOME, MATTER, HOME, SEARCH, SAND, FOOTPRINT, TRAIL, RIPPLE, WIND, GRASS, BLADES, CLUMPS, GLOW_TREE, PORTAL, MOON, MOONLIGHT, EARTH_MEDIA_PER_KM, VOID_FIGURE },
+  body: { LIMB, CONTACT_RADIUS, CAPE, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
+  motion: { PACES, SLIDE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MUSCLE, CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
+  life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
+  camera: { CAMERA_PROFILES, VIEW_FOLLOW },
+  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, COTTON, SKY, CLOUD_LAYER, CREATURE_GROUND_SHADE },
+  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
+  controls: { STEERING, LATCH, CHEAT_HOURS },
+} as const;
+
+export const NOT_SETTINGS: readonly string[] = ['STILL', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];

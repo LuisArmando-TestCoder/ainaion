@@ -1,0 +1,56 @@
+/** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { Mat4, Vec3 } from '../math/mat4.ts';
+import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
+import type { WindAnchor } from '../world/wind-params.ts';
+
+export interface FrameView {
+  readonly viewProjection: Mat4;
+  readonly inverseViewProjection: Mat4;
+  readonly camera: Vec3;
+  readonly seconds: number;
+  readonly sun: Vec3;
+  readonly sunIntensity: number;
+  readonly walker: Vec3;
+  readonly moon: Vec3;
+  readonly moonRadius: number;
+  readonly cloudDrift: Vec3;
+  readonly cloudCoverage: number;
+  readonly figureBones: Float32Array;
+  readonly cape: Float32Array;
+  readonly sand: Float32Array;
+  readonly wind: Float32Array;
+  readonly windAnchor: WindAnchor;
+  readonly windAloft: number;
+  readonly ripples: Float32Array;
+  readonly rippleCount: number;
+  readonly detail: number;
+  readonly creatureCapsules: Float32Array;
+  readonly creatureCapsuleCount: number;
+  readonly clip: Plane;
+  readonly grass: Vec3 | undefined;
+  readonly figure: FigureShot | undefined;
+  readonly portals: readonly Portal[];
+  readonly window: PortalWindow | undefined;
+}
+
+export interface FigureShot {
+  readonly viewProjection: Mat4;
+  readonly inverseViewProjection: Mat4;
+  readonly camera: Vec3;
+  readonly clip: Plane;
+}
+
+export interface PortalWindow {
+  readonly portal: number;
+  readonly share: number;
+  readonly region: ScreenRegion;
+  readonly beyond: FrameView;
+}
+
+export interface RenderStats {
+  readonly chunksDrawn: number;
+  readonly triangles: number;
+}
+
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'figure', 'creatures', 'grass blades', 'sky', 'glow tree', 'composite', 'portal'] as const;
+export type PassName = (typeof PASSES)[number];

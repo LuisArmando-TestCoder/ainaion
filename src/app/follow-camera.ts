@@ -1,10 +1,7 @@
-import { PLANET } from '../engine/world/terrain-params.ts';
-import { CAMERA_PROFILES } from '../engine/camera/profiles.ts';
-import { createCameraRig, type CameraPose } from '../engine/camera/rig.ts';
-import { createCameraStack } from '../engine/camera/state-stack.ts';
-import type { Vec3 } from '../engine/math/vec3.ts';
-import type { WalkerState } from '../engine/physics/walker.ts';
-import { clearFraction, type Planet } from '../engine/world/planet.ts';
+import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack } from '../engine/camera/index.ts';
+import { type Vec3 } from '../engine/math/index.ts';
+import { type WalkerState } from '../engine/physics/index.ts';
+import { clearFraction, PLANET, type Planet } from '../engine/world/index.ts';
 
 export type { CameraPose };
 

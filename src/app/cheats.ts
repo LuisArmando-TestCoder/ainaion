@@ -1,5 +1,4 @@
-import { DAY_SECONDS, type LocalClock } from '../engine/world/sky.ts';
-import { PLACES, type Place } from '../engine/world/places.ts';
+import { DAY_SECONDS, type LocalClock, type Place, PLACES } from '../engine/world/index.ts';
 
 const HOURS = 24;
 

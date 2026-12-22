@@ -1,3 +1,4 @@
+/** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, wind, cape, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';

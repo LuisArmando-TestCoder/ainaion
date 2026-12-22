@@ -1,0 +1,148 @@
+/** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. */
+import { GRASS_LAYERS } from '../world/grass-field.ts';
+import type { CapePass } from './cape-pass.ts';
+import type { CompositePass } from './composite-pass.ts';
+import type { CreaturePass } from './creature-pass.ts';
+import type { FigurePass } from './figure-pass.ts';
+import type { GlowTreePass } from './glow-tree-pass.ts';
+import type { GrassPass } from './grass-pass.ts';
+import type { PortalPass } from './portal-pass.ts';
+import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
+import type { TerrainPass } from './terrain-pass.ts';
+import type { ScreenRegion } from '../world/portal.ts';
+import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
+
+export const VIEW_PIPELINE = { deepestWindow: 1 } as const;
+
+export type Runs = (name: PassName) => boolean;
+
+export interface ScenePasses {
+  readonly terrain: TerrainPass;
+  readonly creatures: CreaturePass;
+  readonly figure: FigurePass;
+  readonly cape: CapePass;
+  readonly composite: CompositePass;
+  readonly glowTree: GlowTreePass;
+}
+
+export interface LevelParts {
+  readonly grass: (layer: (typeof GRASS_LAYERS)[number]) => GrassPass;
+  readonly portal: () => PortalPass;
+}
+
+export interface ViewPipeline {
+  readonly draw: (view: FrameView, output: GPUTexture, runs: Runs, oncePerFrame: Recording) => RenderStats;
+}
+
+export type Recording = (encoder: GPUCommandEncoder) => void;
+
+interface Level {
+  readonly targets: (width: number, height: number) => SceneTargets;
+  readonly blades: readonly GrassPass[];
+  readonly portal: PortalPass;
+}
+
+interface Shot {
+  readonly view: FrameView;
+  readonly level: Level;
+  readonly scene: SceneTargets;
+  readonly output: GPUTexture;
+  readonly region: ScreenRegion | undefined;
+  readonly runs: Runs;
+  readonly encoder: () => GPUCommandEncoder;
+}
+
+type Stage = (shot: Shot) => Partial<RenderStats>;
+
+const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
+
+export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
+  const { terrain, creatures, figure, cape, composite, glowTree } = passes;
+  const levels: Level[] = [];
+  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: GRASS_LAYERS.map(parts.grass), portal: parts.portal() });
+
+  const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
+    colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+    depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+  });
+  const kept = (scene: SceneTargets): GPURenderPassDescriptor => ({
+    colorAttachments: [{ view: scene.color.createView(), loadOp: 'load', storeOp: 'store' }],
+    depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
+  });
+  let open: GPUCommandEncoder | undefined;
+  const encoder = (): GPUCommandEncoder => (open ??= device.createCommandEncoder());
+  const submit = (): void => {
+    if (open) device.queue.submit([open.finish()]);
+    open = undefined;
+  };
+  let described: FrameView | undefined;
+  const describe = (view: FrameView, output: GPUTexture): void => {
+    if (view === described) return;
+    submit();
+    writeFrame(view, output);
+    described = view;
+  };
+
+  const ground: Stage = ({ view, level, scene, region, runs, encoder }) => {
+    const centre = view.grass;
+    if (centre && runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
+    const pass = encoder().beginRenderPass(cleared(scene));
+    confine(pass, region, scene.color);
+    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
+    if (runs('creatures')) creatures.draw(pass);
+    if (centre && runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
+    pass.end();
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles };
+  };
+
+  const sameLens = (view: FrameView, seen: FigureShot): boolean => seen.viewProjection === view.viewProjection && seen.clip === view.clip;
+
+  const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    const seen = view.figure;
+    if (!seen || !runs('figure')) return {};
+    const ownLens = sameLens(view, seen);
+    if (!ownLens) describe({ ...view, ...seen }, output);
+    const pass = encoder().beginRenderPass(kept(scene));
+    confine(pass, region, scene.color);
+    figure.draw(pass);
+    cape.draw(pass);
+    pass.end();
+    if (!ownLens) describe(view, output);
+    return {};
+  };
+
+  const atmosphere: Stage = ({ scene, output, region, runs, encoder }) => {
+    if (runs('sky')) composite.drawSky(encoder(), scene, region);
+    if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
+    if (runs('composite')) composite.draw(encoder(), scene, output, region);
+    return {};
+  };
+
+  const portals: Stage = ({ view, level, scene, output, runs, encoder }) => {
+    if (runs('portal')) level.portal.draw(encoder(), scene, output, view.portals, view.window?.portal);
+    return {};
+  };
+
+  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, portals];
+
+  const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
+    const level = levelAt(depth);
+    const window = depth < VIEW_PIPELINE.deepestWindow && runs('portal') ? view.window : undefined;
+    if (window) drawAt(window.beyond, level.portal.windowFor(output, window.share), window.region, runs, depth + 1);
+    const shown: FrameView = window === view.window ? view : { ...view, window };
+    describe(shown, output);
+    const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, runs, encoder };
+    return STAGES.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);
+  };
+
+  return {
+    draw: (view, output, runs, oncePerFrame) => {
+      described = undefined;
+      describe(view, output);
+      oncePerFrame(encoder());
+      const stats = drawAt(view, output, undefined, runs, 0);
+      submit();
+      return stats;
+    },
+  };
+}

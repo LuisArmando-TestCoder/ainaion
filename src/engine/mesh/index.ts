@@ -1,0 +1,2 @@
+/** @central The public entry of engine/mesh: turning world data into vertex bytes. Code outside the engine imports this layer only through here. */
+export * from './chunk-indices.ts';

@@ -1,4 +1,4 @@
-import { PLANET } from '../engine/world/terrain-params.ts';
+import { PLANET } from '../engine/world/index.ts';
 import { STILL, withoutDeadZone, type MoveCommand } from './steering.ts';
 
 export interface Controls {

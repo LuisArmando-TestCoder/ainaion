@@ -1,4 +1,4 @@
-import { CHUNK_COUNT, FACES, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction } from './cube-sphere.ts';
+import { CHUNK_COUNT, dominantFace, FACES, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction } from './cube-sphere.ts';
 import { surfaceHeight } from './terrain.ts';
 import { PLANET } from './terrain-params.ts';
 
@@ -9,19 +9,6 @@ export interface HeightGrid {
 
 const QUARTER_TURN = Math.PI / 4;
 const UNKNOWN = Number.NaN;
-
-export function dominantFace(direction: Direction): number {
-  let face = 0;
-  let best = -2;
-  FACES.forEach(({ normal }, index) => {
-    const facing = direction[0] * normal[0] + direction[1] * normal[1] + direction[2] * normal[2];
-    if (facing > best) {
-      best = facing;
-      face = index;
-    }
-  });
-  return face;
-}
 
 export function createHeightGrid(seed: number): HeightGrid {
   const chunks: (Float32Array | undefined)[] = new Array(CHUNK_COUNT);

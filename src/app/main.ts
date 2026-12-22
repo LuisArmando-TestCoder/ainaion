@@ -1,38 +1,26 @@
+/** @central The composition root. Every system is created and wired here once: planet, simulation, renderer, camera, input, sound, portal travel and the cheat panel. The fixed step runs in `advance`, the picture is built in `viewFor`. */
 import figureBytes from '../../assets/figure.bin';
-import { parseFigureMesh } from '../engine/body/figure-mesh.ts';
-import { FIGURE_BONES } from '../engine/body/figure-rig.ts';
-import { STEP_SECONDS, startFixedStepLoop } from '../engine/clock/fixed-step.ts';
+import { SWIM } from '../engine/anim/index.ts';
+import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
+import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
+import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
+import { headOf } from '../engine/life/index.ts';
+import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
+import { carriedPose, createSandFeed, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
+import { buildPlanet, groundKindAt, localClock, meadowHomeNear, nearestPlace, pastureOf, portalPair, ringAround, SAND_FLOATS, solidGround, sunDirection, treeSiteNear, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
-import { createGpuContext } from '../engine/gpu/context.ts';
-import { createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/renderer.ts';
 import { profileFrames } from './profiler.ts';
-import { createSimulation, planetGround, startDirection } from '../engine/physics/simulation.ts';
-import { sunDirection } from '../engine/world/sky.ts';
-import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/vec3.ts';
-import { headOf } from '../engine/life/creature.ts';
-import { buildPlanet } from '../engine/world/planet.ts';
-import { WORLD_SEED } from '../engine/world/terrain-params.ts';
-import { createSandFeed, packSand } from '../engine/physics/sand-feed.ts';
-import { localClock } from '../engine/world/sky.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
 import { secondsUntil } from './cheats.ts';
 import { clockText } from './clock-text.ts';
-import { treeSiteNear } from '../engine/world/glow-tree.ts';
-import { groundKindAt } from '../engine/world/ground-kind.ts';
-import { meadowHomeNear, pastureOf } from '../engine/world/home.ts';
-import { nearestPlace, ringAround } from '../engine/world/places.ts';
-import { SWIM } from '../engine/anim/swim.ts';
-import { SAND_FLOATS } from '../engine/world/sand-params.ts';
-import { RIPPLE_FLOATS } from '../engine/physics/ripples.ts';
-import { elapsedMilliseconds, measure } from '../engine/clock/stopwatch.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { creatureView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
-import { buildFrameView, cameraBeyond, carriedCamera, type Gateways } from './frame-view.ts';
-import { eyeHasPassed, eyeThroughOpening, passageThrough, portalPair, solidGround, type Crossing } from '../engine/world/portal.ts';
-import { arrivalBeyond, carriedPose, carriedWalker } from '../engine/physics/gateway.ts';
+import { buildFrameView } from './frame-view.ts';
+import { carriedCamera, type Gateways } from './portal-views.ts';
+import { createPortalTravel } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
 import { createViewHeading } from './view-heading.ts';
@@ -100,35 +88,31 @@ async function start(): Promise<void> {
   const pair = portalPair(planet, home, treeSite.up);
   const meadows = pastureOf(planet);
   const gateways: Gateways = { pair, solid: solidGround(planet), grassy: (point) => meadows.meadow(normalize(point)) > GRASSY_MEADOW };
-  let lag: Crossing | null = null;
+  const travel = createPortalTravel(pair, {
+    being: [
+      simulation.carry,
+      (passage) => view.carry(passage.direction),
+      (passage) => latch.carry(passage.direction),
+      (passage) => {
+        heading = passage.direction(heading);
+        previous = { ...previous, body: carriedPose(previous.body, passage) };
+      },
+    ],
+    camera: [
+      (passage) => camera.carry(passage.point),
+      (passage) => {
+        previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
+      },
+    ],
+  });
   const arriveAt = (direction: Vec3, facing?: Vec3): void => {
     simulation.teleport(direction, facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
-    lag = null;
+    travel.rejoin();
     camera.snap();
     previous = snapshot();
   };
-  const passThrough = (before: Vec3): void => {
-    const arrival = arrivalBeyond(pair, before, simulation.walker());
-    if (!arrival) return;
-    simulation.carry(arrival.passage);
-    view.carry(arrival.passage.direction);
-    latch.carry(arrival.passage.direction);
-    heading = arrival.passage.direction(heading);
-    previous = { ...previous, body: carriedPose(previous.body, arrival.passage) };
-    lag = lag ? null : arrival.crossing;
-  };
-  const followThrough = (crossing: Crossing): void => {
-    const seen = camera.pose();
-    camera.aim(eyeThroughOpening(crossing.entry, seen.target, seen.eye));
-    if (!eyeHasPassed(crossing.entry, camera.pose().eye)) return;
-    const passage = passageThrough(crossing.entry, crossing.exit);
-    camera.carry(passage.point);
-    previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
-    lag = null;
-  };
-  const cameraInWalkerSpace = (): CameraPose => (lag ? cameraBeyond(camera.pose(), lag.entry, lag.exit) : camera.pose());
   let previous = snapshot();
   let blend = 1;
   const cheatPanel = document.getElementById('cheats');
@@ -155,26 +139,27 @@ async function start(): Promise<void> {
   const advance = (seconds: number): void => {
     previous = snapshot();
     const controls = input.read(seconds);
-    const seen = cameraInWalkerSpace();
+    const seen = travel.inBeingSpace(camera.pose());
     const cameraForward = sub(seen.target, seen.eye);
     const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
     const before = simulation.walker().position;
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
-    passThrough(before);
+    travel.beingMoved(before, simulation.walker().position);
     const walker = simulation.walker();
-    const ears = cameraInWalkerSpace();
+    const ears = travel.inBeingSpace(camera.pose());
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
-    const back = lag && passageThrough(lag.exit, lag.entry);
-    camera.update(back ? carriedWalker(walker, back) : walker, { heading: back ? back.direction(heading) : heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
-    if (lag) followThrough(lag);
+    const followed = travel.followed(walker, heading);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
+    camera.aim(travel.squeezedEye(camera.pose()));
+    travel.cameraMoved(camera.pose().eye);
   };
 
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandFeed.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag }, sand, ripples, gateways);
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, sand, ripples, gateways);
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

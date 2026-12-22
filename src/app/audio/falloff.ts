@@ -1,4 +1,4 @@
-import { distanceBetween, type Vec3 } from '../../engine/math/vec3.ts';
+import { distanceBetween, type Vec3 } from '../../engine/math/index.ts';
 
 export const SPATIAL = {
   fullMetres: 2,

@@ -1,5 +1,5 @@
-import type { Noise } from '../../engine/physics/noises.ts';
-import type { GroundKind } from '../../engine/world/ground-kind.ts';
+import { type Noise } from '../../engine/physics/index.ts';
+import { type GroundKind } from '../../engine/world/index.ts';
 
 export interface Grains {
   readonly count: number;

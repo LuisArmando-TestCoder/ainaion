@@ -1,3 +1,4 @@
+/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain, and where a pair is placed. PORTAL holds every portal dimension. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { nearestWhere, ringAround } from './places.ts';

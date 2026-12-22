@@ -1,13 +1,13 @@
-import type { BreathState } from '../../engine/body/breath.ts';
-import { length, type Vec3 } from '../../engine/math/vec3.ts';
-import type { Noise } from '../../engine/physics/noises.ts';
-import { createRng, type Rng } from '../../engine/rng/rng.ts';
+import { type BreathState } from '../../engine/body/index.ts';
+import { length, type Vec3 } from '../../engine/math/index.ts';
+import { type Noise } from '../../engine/physics/index.ts';
+import { createRng, type Rng } from '../../engine/rng/index.ts';
+import { type GroundKind } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { burstFor, grainsOf, WIND_OVER } from './voices.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
-import type { GroundKind } from '../../engine/world/ground-kind.ts';
 
 export interface Ears {
   readonly position: Vec3;

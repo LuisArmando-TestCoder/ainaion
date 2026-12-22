@@ -1,7 +1,5 @@
-import { PLANET } from '../../engine/world/terrain-params.ts';
-import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../../engine/math/vec3.ts';
-import type { GroundKind } from '../../engine/world/ground-kind.ts';
-import { WIND } from '../../engine/world/wind-params.ts';
+import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../../engine/math/index.ts';
+import { type GroundKind, PLANET, WIND } from '../../engine/world/index.ts';
 import { WIND_OVER } from './voices.ts';
 
 export const SPEED_OF_SOUND = 343;

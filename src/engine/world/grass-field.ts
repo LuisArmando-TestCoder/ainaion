@@ -1,4 +1,4 @@
-import { FACES, faceDirection, unwarp, type Direction } from './cube-sphere.ts';
+import { dominantFace, FACES, faceDirection, unwarp, type Direction } from './cube-sphere.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const GRASS = {
@@ -115,19 +115,6 @@ export interface GrassPatch {
 export interface FacePoint {
   readonly s: number;
   readonly t: number;
-}
-
-export function dominantFace(direction: Direction): number {
-  let best = 0;
-  let facing = -Infinity;
-  FACES.forEach((face, index) => {
-    const cosine = face.normal[0] * direction[0] + face.normal[1] * direction[1] + face.normal[2] * direction[2];
-    if (cosine > facing) {
-      facing = cosine;
-      best = index;
-    }
-  });
-  return best;
 }
 
 function along(axis: Direction, direction: Direction): number {

@@ -1,4 +1,4 @@
-import type { LocalClock } from '../engine/world/sky.ts';
+import { type LocalClock } from '../engine/world/index.ts';
 
 const twoDigits = (value: number): string => String(value).padStart(2, '0');
 
