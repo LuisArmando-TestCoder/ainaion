@@ -2,13 +2,13 @@ import { FACES, faceDirection, unwarp, type Direction } from './cube-sphere.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const GRASS = {
-  spacing: 0.15,
+  spacing: 0.125,
   snapCells: 16,
   fadeStart: 9,
   fadeEnd: 13.5,
   maxPatches: 3,
   refreshSeconds: 2,
-  bladeMin: 0.18,
+  bladeMin: 0.2,
   bladeMax: 0.5,
   sparsestDetail: 0.1,
   trampleDepth: 0.012,
@@ -44,10 +44,10 @@ export const BLADES: GrassLayer = {
   grownBy: 0,
   fadeStart: GRASS.fadeStart,
   fadeEnd: GRASS.fadeEnd,
-  width: 0.045,
+  width: 0.075,
   tufts: 1,
   tallness: 1,
-  groundLight: 0.55,
+  groundLight: 0.8,
   cameraFadeStart: 14,
   cameraFadeEnd: 24,
   visibleFrom: 60,

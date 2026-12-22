@@ -261,7 +261,7 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.look.w;
   let base = in.look.rgb;
-  let shaded = mix(base * 0.42, base * 0.95 + vec3f(0.03, 0.025, 0.0) * rise, sqrt(rise));
+  let shaded = mix(base * 0.36, base * 0.8 + vec3f(0.05, 0.06, 0.0) * rise, rise);
   let albedo = mix(base * 0.8, shaded, smoothstep(0.0, 0.6, in.fade));
   let wrap = clamp((dot(n, sun) + 0.3) / 1.3, 0.0, 1.0);
   let translucency = pow(clamp(dot(-view, sun), 0.0, 1.0), 4.0) * 0.4 * rise;

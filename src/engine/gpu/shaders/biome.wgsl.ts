@@ -3,8 +3,8 @@ import { BIOME as B, TERRAIN } from '../../world/terrain-params.ts';
 const f = (value: number): string => value.toFixed(6);
 
 export const BIOME_WGSL = `
-const MEADOW = vec3f(0.25, 0.42, 0.12);
-const MEADOW_SUN = vec3f(0.42, 0.56, 0.17);
+const MEADOW = vec3f(0.2, 0.44, 0.1);
+const MEADOW_SUN = vec3f(0.36, 0.58, 0.13);
 const STRAW = vec3f(0.66, 0.58, 0.34);
 const SNOW_LATITUDE = ${f(TERRAIN.snowLatitude)};
 const SEA_LEVEL = ${f(TERRAIN.seaLevel)};
