@@ -1,4 +1,4 @@
-/** @central The coat skirt's coarse cloth grid: a few columns around the hips and rows down to the hem, opening at the front like the coat. The simulation moves these nodes, and the coat's vertices follow the nodes nearest to them by height and by angle around the pelvis. */
+/** @central The coat skirt's coarse cloth grid: a few columns around the hips and rows down to the hem, closed all the way round like the buttoned coat. The simulation moves these nodes, and the coat's vertices follow the nodes nearest to them by height and by angle around the pelvis. */
 import { FIGURE_REST } from './figure-rig.ts';
 import type { Vec3 } from '../math/vec3.ts';
 

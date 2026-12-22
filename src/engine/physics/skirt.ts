@@ -8,7 +8,7 @@ export const SKIRT_CLOTH = {
   keepsOfItsSpeed: 0.9,
   airDrag: 0.75,
   relaxations: 4,
-  driftAtHem: 0.28,
+  driftAtHem: 0.4,
   besideHolds: 0.5,
   thigh: 0.115,
   shin: 0.095,
@@ -71,8 +71,8 @@ export function createSkirt(pose: BodyPose): Skirt {
         const node = skirtNode(column, row);
         const above = skirtNode(column, row - 1);
         let point = heldAt(next[node]!, next[above]!, lengthBetween(node, above));
-        if (column > 0) {
-          const beside = skirtNode(column - 1, row);
+        {
+          const beside = skirtNode((column + SKIRT.columns - 1) % SKIRT.columns, row);
           const ideal = heldAt(point, next[beside]!, lengthBetween(node, beside));
           point = add(point, scale(sub(ideal, point), SKIRT_CLOTH.besideHolds));
         }

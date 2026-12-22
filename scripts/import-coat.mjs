@@ -24,6 +24,14 @@ const FIT = {
   shoulderFrom: 0.06,
   shoulderBy: 0.16,
   room: 0.014,
+  frontBands: 48,
+  sideSeam: 1.4,
+  armholeFrom: 0.8,
+  armholeBy: 1.05,
+  frontOverlap: 0.06,
+  overlapLift: 0.03,
+  collarOpensFrom: 1.3,
+  collarOpensBy: 1.42,
   roomSearch: 0.12,
   tailorSearch: 0.2,
   loosest: 0.03,
@@ -269,7 +277,41 @@ function tailored(points) {
   });
 }
 
-let fitted = tailored(worn);
+const isSleeve = (vertex) => SIDES.some((side) => sleeves[side].inside.has(weld[vertex]));
+const aroundTheHips = (point) => Math.atan2(point[0], point[2] - FIGURE_REST.pelvis[2]);
+const bandOf = (height) => Math.max(0, Math.min(FIT.frontBands - 1, Math.floor(((height - hemY) / FIT.scale) * FIT.frontBands)));
+
+function frontOpening(points) {
+  const open = SIDES.map(() => Array.from({ length: FIT.frontBands }, () => Math.PI / 2));
+  points.forEach((point, vertex) => {
+    if (isSleeve(vertex)) return;
+    const angle = aroundTheHips(point);
+    const side = angle < 0 ? 0 : 1;
+    open[side][bandOf(point[1])] = Math.min(open[side][bandOf(point[1])], Math.abs(angle));
+  });
+  return open;
+}
+
+function buttoned(points) {
+  const open = frontOpening(points);
+  return points.map((point, vertex) => {
+    if (isSleeve(vertex)) return point;
+    const angle = aroundTheHips(point);
+    const side = angle < 0 ? 0 : 1;
+    const gap = open[side][bandOf(point[1])];
+    const fixedFrom = FIT.sideSeam + (Math.PI - FIT.sideSeam) * (1 - smoothstep(FIT.armholeFrom, FIT.armholeBy, point[1]));
+    const reach = Math.max(fixedFrom, gap + FIT.sideSeam / 2);
+    if (Math.abs(angle) >= reach) return point;
+    const overlap = side === 0 ? FIT.frontOverlap : 0;
+    const closedTo = -overlap + ((Math.abs(angle) - gap) / (reach - gap)) * (reach + overlap);
+    const closing = 1 - smoothstep(FIT.collarOpensFrom, FIT.collarOpensBy, point[1]);
+    const turned = (Math.abs(angle) + (closedTo - Math.abs(angle)) * closing) * Math.sign(angle || 1);
+    const radius = Math.hypot(point[0], point[2] - FIGURE_REST.pelvis[2]) * (1 + (side === 0 ? FIT.overlapLift * closing * (1 - Math.abs(closedTo) / reach) : 0));
+    return [Math.sin(turned) * radius, point[1], Math.cos(turned) * radius + FIGURE_REST.pelvis[2]];
+  });
+}
+
+let fitted = tailored(buttoned(worn));
 const pushes = [];
 for (let pass = 0; pass < FIT.roomPasses; pass++) {
   const { cleared, pushed } = clearOfBody(fitted);
