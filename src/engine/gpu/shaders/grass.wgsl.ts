@@ -203,7 +203,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let blade = blades[instance];
   let root = blade.root.xyz;
   let up = normalize(root);
-  let fromWalker = distance(root, frame.walker.xyz);
+  let fromWalker = distance(root, frame.centre.xyz);
   let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker))${clumped ? ' * smoothstep(GROWS_FROM, GROWN_BY, fromWalker)' : ''};
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
@@ -241,6 +241,9 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
 
 @fragment
 fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  if (cutAway(in.world)) {
+    discard;
+  }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   ${clumped ? `let rise = tuftRise(in.card);

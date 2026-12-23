@@ -1,0 +1,69 @@
+/** @central The view through a portal is the view of someone standing on the other side: only its lens follows the camera, everything scattered grows around one point at the exit, and every shader that draws the world is cut at the exit's plane. A new shader must either cut or be named in COVERS_A_PICTURE. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { BodyPose } from '../src/engine/body/anatomy.ts';
+import type { FrameView } from '../src/engine/gpu/view.ts';
+import { cameraBeyond, lensOf, withPortals } from '../src/app/portal-views.ts';
+import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { backOf, clipPlaneOf, PORTAL, portalOn } from '../src/engine/world/portal.ts';
+import { PLANET } from '../src/engine/world/terrain-params.ts';
+import type { Sight } from '../src/engine/world/voxel-sight.ts';
+import { SHADERS } from '../verify/shader-sources.ts';
+
+const COVERS_A_PICTURE = ['portal', 'composite', 'sky', 'screen cover', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'whale nebula', 'sand bed'];
+const RAYS_FROM_THE_EXIT = ['composite', 'sky', 'whale nebula'];
+
+const near = portalOn([0, PLANET.radius, 0], [0, PLANET.radius, 10]);
+const far = portalOn([PLANET.radius, 0, 0], [PLANET.radius, 10, 0]);
+const sight = { clear: () => true } as unknown as Sight;
+const standing = add(add(near.origin, scale(near.normal, 9)), scale(near.right, 2));
+
+function seenWith(eye: Vec3, walker: Vec3 = standing): FrameView {
+  const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
+  const view = { ...lensOf(camera, 1.6), portals: [near, far], walker, centre: walker } as unknown as FrameView;
+  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null }, { pair: { near, far }, arches: [near, far], sight });
+}
+
+const eyeAt = (turn: number, metres: number): Vec3 => add(add(near.origin, scale(near.up, 1)), add(scale(near.normal, Math.cos(turn) * metres), scale(near.right, Math.sin(turn) * metres)));
+
+test('turning the camera moves only the lens of the view beyond: what grows there, where it is cut and who stands in it stay the same', () => {
+  const first = seenWith(eyeAt(0, 12)).window!.beyond;
+  for (const turn of [-1.1, -0.6, -0.2, 0.3, 0.8, 1.2]) {
+    const { beyond } = seenWith(eyeAt(turn, 12)).window!;
+    assert.deepEqual([beyond.centre, beyond.clip, beyond.walker, beyond.figure], [first.centre, first.clip, first.walker, first.figure], `changed at ${turn}`);
+    const camera = { eye: eyeAt(turn, 12), target: near.origin, up: near.up, fieldOfView: 1 };
+    assert.deepEqual(beyond.camera, cameraBeyond(camera, near, far).eye);
+  }
+});
+
+test('the world beyond grows around the foot of the exit, whatever ground that is', () => {
+  const { centre, clip } = seenWith(eyeAt(0.4, 30)).window!.beyond;
+  assert.ok(distanceBetween(centre, scale(normalize(far.origin), PLANET.radius)) < PORTAL.sunk + 1e-6);
+  assert.deepEqual(clip, clipPlaneOf(far));
+});
+
+test('a being halfway through is shown in the window from either face', () => {
+  for (const face of [near, backOf(near)]) {
+    const feet = add(near.origin, add(scale(near.up, PORTAL.sunk - PORTAL.height / 2), scale(face.normal, 0.3)));
+    const shown = seenWith(add(add(near.origin, scale(face.normal, 6)), scale(near.up, 0.5)), feet);
+    assert.ok(shown.window?.beyond.figure, `missing from the face looking ${dot(face.normal, near.normal)}`);
+  }
+});
+
+const isDrawing = (code: string): boolean => code.includes('@fragment');
+
+test('every shader that draws the world is cut at the exit plane', () => {
+  for (const [name, code] of Object.entries(SHADERS)) {
+    if (!isDrawing(code) || COVERS_A_PICTURE.includes(name)) continue;
+    const uses = code.split('cutAway(').length - 1;
+    assert.ok(uses >= 2, `${name} draws in front of the exit: call cutAway(world)`);
+  }
+});
+
+test('every ray into the sea, the air and the nebulae starts at the exit plane', () => {
+  for (const name of RAYS_FROM_THE_EXIT) assert.ok(SHADERS[name]!.split('entryMetres(').length > 2, `${name} starts its rays at the eye`);
+});
+
+test('nothing fades with distance from the being: scattered things grow and fade around the same centre', () => {
+  for (const [name, code] of Object.entries(SHADERS)) assert.doesNotMatch(code, /smoothstep\([^\n]*frame\.walker/, `${name} fades around frame.walker, use frame.centre`);
+});

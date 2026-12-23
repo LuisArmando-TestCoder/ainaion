@@ -172,7 +172,7 @@ const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let p = in.world;
-  if (dot(p, frame.clip.xyz) + frame.clip.w < 0.0 || openedAt(p)) {
+  if (cutAway(p) || openedAt(p)) {
     discard;
   }
   let up = normalize(p);

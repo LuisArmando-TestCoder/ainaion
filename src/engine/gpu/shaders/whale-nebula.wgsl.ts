@@ -113,7 +113,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   let two = (MOST - origin) / direction;
   let near = min(one, two);
   let far = max(one, two);
-  let start = max(max(near.x, max(near.y, near.z)), 0.0);
+  let start = max(max(near.x, max(near.y, near.z)), entryMetres(eye, ray) / size);
   var end = min(far.x, min(far.y, far.z));
   let ground = textureLoad(sceneDepth, pixel, 0);
   if (ground > 0.0) {

@@ -76,7 +76,7 @@ fn ruinVertex(@location(0) world: vec3f, @location(1) normal: vec3f, @location(2
 
 @fragment
 fn ruinFragment(in: RuinVertex) -> @location(0) vec4f {
-  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   let n = normalize(in.normal);

@@ -129,7 +129,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let north = normalize(cross(upright, facing));
   let east = cross(north, upright);
   let reach = REACHES[kind];
-  let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.walker.xyz));
+  let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz));
   var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
   var glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   if (kindOfMatter == POOL) {
@@ -176,7 +176,7 @@ fn flameLight(in: SolidOut) -> vec3f {
 @fragment
 fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
-  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   if (in.matter == POOL) {

@@ -32,7 +32,7 @@ export interface FrameView {
   readonly creatureCapsuleCount: number;
   readonly casting: readonly CastingBody[];
   readonly clip: Plane;
-  readonly grass: Vec3 | undefined;
+  readonly centre: Vec3;
   readonly figure: FigureShot | undefined;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;

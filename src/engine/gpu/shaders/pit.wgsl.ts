@@ -41,7 +41,7 @@ fn pitVertex(@location(0) world: vec3f, @location(1) normal: vec3f, @location(2)
 fn pitFragment(in: PitVertex) -> @location(0) vec4f {
   let up = normalize(in.world);
   let depth = max(in.earth.y, 0.0);
-  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   let damp = smoothstep(0.0, ${PIT.dampBy}, depth);

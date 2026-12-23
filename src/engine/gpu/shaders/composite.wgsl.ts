@@ -4,6 +4,7 @@ import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
+import { CUT_WGSL } from './cut.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
@@ -23,9 +24,12 @@ const LUT_BINDINGS_WGSL = `
 `;
 
 const SEA_WGSL = `
+${CUT_WGSL}
 fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
-  let sea = raySphere(origin, direction, SEA_RADIUS);
-  return select(limit, sea.x, length(origin) > SEA_RADIUS && sea.x > 0.0 && sea.x < min(limit, 1e8));
+  let start = entryMetres(origin, direction);
+  let entry = origin + direction * start;
+  let sea = raySphere(entry, direction, SEA_RADIUS);
+  return select(limit, start + sea.x, length(entry) > SEA_RADIUS && sea.x > 0.0 && start + sea.x < min(limit, 1e8));
 }
 `;
 
@@ -211,9 +215,12 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let sun = frame.sun.xyz;
   let cell = vec2i(clip.xy) & vec2i(1);
   let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
-  let air = marchAtmosphere(origin, direction, limit, sun, 0.5);
-  let clouds = marchClouds(origin, direction, limit, sun, jitter);
-  let mist = marchMist(origin, direction, limit, sun);
+  let start = entryMetres(origin, direction);
+  let entry = origin + direction * start;
+  let reach = max(limit - start, 0.0);
+  let air = marchAtmosphere(entry, direction, reach, sun, 0.5);
+  let clouds = marchClouds(entry, direction, reach, sun, jitter);
+  let mist = marchMist(entry, direction, reach, sun);
   let beyond = air.light * clouds.transmittance + clouds.light;
   return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));
 }
@@ -623,7 +630,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
     color = shadedByNeighbours(color, pixel, limit);
   } else {
-    let planetHit = raySphere(origin, direction, PLANET_RADIUS);
+    let planetHit = raySphere(origin + direction * entryMetres(origin, direction), direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
     if (!blocked) {
       let heavens = heavensAt(origin, direction, sun, frame.camera.w);

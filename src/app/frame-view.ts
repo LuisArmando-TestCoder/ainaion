@@ -41,7 +41,7 @@ function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, as
     detail,
     casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.filter(castsShadow)).filter((body) => body.length > 0)],
     clip: OPEN_SPACE,
-    grass: simulation.walker().position,
+    centre: simulation.walker().position,
     figure: undefined,
     portals,
     window: undefined,

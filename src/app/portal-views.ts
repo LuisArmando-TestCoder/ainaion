@@ -1,7 +1,7 @@
 /** @central How portals change what is drawn. Given the plain main view, this decides which portal shows a window, what the view beyond contains, where the being is clipped, and what the picture is while the camera still lags behind the being. All portal view rules live here; the renderer only draws the views it is handed. */
 import { type BodyPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow } from '../engine/gpu/index.ts';
-import { add, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
+import { add, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
 import { clipPlaneOf, type Crossing, doorwaysOf, flipped, inDoorway, inPortal, isOpen, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
@@ -12,7 +12,6 @@ export interface Gateways {
   readonly pair: PortalPair | null;
   readonly arches: readonly Portal[];
   readonly sight: Sight;
-  readonly grassy: (point: Vec3) => boolean;
 }
 
 export interface Shot {
@@ -53,6 +52,8 @@ export function doorwayOf(pair: PortalPair | null, walker: Vec3): Crossing | nul
   return doorwaysOf(pair).find((doorway) => entering(doorway.entry)) ?? null;
 }
 
+const sameFace = (one: Portal, other: Portal): boolean => one.origin === other.origin && dot(one.normal, other.normal) > 0;
+
 function shareOf(detail: number): number {
   return PORTAL_VIEW.coarsestShare + (PORTAL_VIEW.finestShare - PORTAL_VIEW.coarsestShare) * detail;
 }
@@ -63,7 +64,7 @@ function seenPortal(view: FrameView, eye: Vec3, gateways: Gateways): Crossing | 
   return doorwaysOf({ near, far }).find((doorway) => portalSeen(doorway.entry, eye, view.viewProjection, gateways.sight)) ?? null;
 }
 
-type Beyond = Pick<FrameView, 'walker' | 'grass' | 'figure'>;
+type Beyond = Pick<FrameView, 'walker' | 'centre' | 'figure'>;
 
 function windowThrough(view: FrameView, shot: Shot, seen: Crossing, beyond: Beyond): PortalWindow {
   const lens = lensOf(cameraBeyond(shot.camera, seen.entry, seen.exit), shot.aspect);
@@ -86,10 +87,11 @@ function togetherView(view: FrameView, shot: Shot, gateways: Gateways): FrameVie
   const figure = { ...lens, clip: doorway ? clipPlaneOf(doorway.entry) : OPEN_SPACE };
   if (!seen) return { ...view, figure };
   const foot = footOf(seen.exit);
+  const isPassing = doorway !== null && sameFace(doorway.entry, seen.entry);
   const window = windowThrough(view, shot, seen, {
-    walker: passageThrough(seen.entry, seen.exit).point(view.walker),
-    grass: gateways.grassy(foot) ? foot : undefined,
-    figure: doorway?.entry === seen.entry ? { ...lens, clip: flipped(clipPlaneOf(seen.entry)) } : undefined,
+    walker: isPassing ? passageThrough(seen.entry, seen.exit).point(view.walker) : view.walker,
+    centre: foot,
+    figure: isPassing ? { ...lens, clip: flipped(clipPlaneOf(seen.entry)) } : undefined,
   });
   return { ...view, figure, window };
 }
@@ -98,9 +100,9 @@ function laggingView(view: FrameView, shot: Shot, lag: Crossing, gateways: Gatew
   const real = view.walker;
   const seenFrom = passageThrough(lag.exit, lag.entry).point(real);
   const lens = lensOf(cameraBeyond(shot.camera, lag.entry, lag.exit), shot.aspect);
-  const behind: FrameView = { ...view, walker: seenFrom, grass: seenFrom, figure: { ...lens, clip: flipped(clipPlaneOf(lag.exit)) } };
+  const behind: FrameView = { ...view, walker: seenFrom, centre: seenFrom, figure: { ...lens, clip: flipped(clipPlaneOf(lag.exit)) } };
   if (!portalSeen(lag.entry, shot.camera.eye, view.viewProjection, gateways.sight)) return behind;
-  return { ...behind, window: windowThrough(behind, shot, lag, { walker: real, grass: gateways.grassy(real) ? real : undefined, figure: { ...lens, clip: clipPlaneOf(lag.exit) } }) };
+  return { ...behind, window: windowThrough(behind, shot, lag, { walker: real, centre: real, figure: { ...lens, clip: clipPlaneOf(lag.exit) } }) };
 }
 
 export function withPortals(view: FrameView, shot: Shot, gateways: Gateways): FrameView {

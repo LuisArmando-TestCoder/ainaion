@@ -1,3 +1,4 @@
+import { CUT_WGSL } from './cut.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
@@ -58,6 +59,7 @@ fn dugAt(p: vec3f) -> bool {
   return textureLoad(dugVolume, cell, 0).r > 0.5;
 }
 
+${CUT_WGSL}
 fn openedAt(surface: vec3f) -> bool {
   if (frame.dug.w == 0.0) {
     return false;

@@ -78,7 +78,7 @@ fn skinStars(local: vec3f, scale: f32, pixel: f32, salt: u32) -> vec3f {
 @fragment
 fn whaleFragment(in: WhaleOut) -> @location(0) vec4f {
   let pixel = length(fwidth(in.local));
-  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   let view = normalize(frame.camera.xyz - in.world);

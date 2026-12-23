@@ -256,7 +256,7 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
   let kind = KINDS[u32(flower.look.x)];
   let root = flower.root.xyz;
   let up = normalize(root);
-  let nearWalker = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.walker.xyz));
+  let nearWalker = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.centre.xyz));
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let grown = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
   let size = grown * (0.8 + 0.45 * flower.look.y);
@@ -341,6 +341,9 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
 
 @fragment
 fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  if (cutAway(in.world)) {
+    discard;
+  }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   let frozen = in.light.w * in.light.z;

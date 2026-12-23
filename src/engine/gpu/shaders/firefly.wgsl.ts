@@ -107,7 +107,7 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let centre = fly.root.xyz + wander + up * height;
   let night = 1.0 - smoothstep(${f(FIREFLIES.fullBelowSun)}, ${f(FIREFLIES.showsBelowSun)}, dot(frame.sun.xyz, up));
   let flash = pow(max(sin(frame.camera.w * ${f(TAU / FIREFLIES.blinkSeconds)} * (0.75 + 0.5 * own.y) + own.x * ${f(TAU)}), 0.0), ${f(FIREFLIES.blinkSharpness)});
-  let near = 1.0 - smoothstep(FADE_START, FADE_END, distance(fly.root.xyz, frame.walker.xyz));
+  let near = 1.0 - smoothstep(FADE_START, FADE_END, distance(fly.root.xyz, frame.centre.xyz));
   let bright = night * flash * near;
   let toEye = normalize(frame.camera.xyz - centre);
   let across = normalize(cross(up, toEye));
@@ -120,7 +120,7 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let world = centre + (across * corner.x + upward * corner.y) * widened;
   var out: FireflyOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (bright < 0.03 || dot(world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (bright < 0.03 || cutAway(world)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.local = corner;

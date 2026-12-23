@@ -100,14 +100,14 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   };
 
   const ground: Stage = ({ view, level, scene, region, runs, encoder }) => {
-    const centre = view.grass;
-    if (centre && runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
+    const { centre } = view;
+    if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
     const stone = (runs('ruins') ? ruins.draw(pass) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
-    if (centre && runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
+    if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();
     return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone };
   };

@@ -34,7 +34,6 @@ const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 60;
 const PORTAL_VIEW_METRES = 7;
 const MONSTER_VIEW_METRES = 10;
-const GRASSY_MEADOW = 0.05;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -107,10 +106,8 @@ async function start(): Promise<void> {
     const here = simulation.walker().position;
     return nearestPair(here, [gardenPairNear(doors, here), door && doorPair(door)]);
   };
-  const meadows = pastureOf(planet);
-  const grassy = (point: Vec3): boolean => meadows.meadow(normalize(point)) > GRASSY_MEADOW;
   let arches = archesNear(doors, home, pair);
-  const gateways = (): Gateways => ({ pair, arches, sight, grassy });
+  const gateways = (): Gateways => ({ pair, arches, sight });
   const travel = createPortalTravel(() => pair, {
     being: [
       simulation.carry,

@@ -83,7 +83,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
     put('walker', [...view.walker, 0]);
-    const bed = bedHolding(view.sandBeds, view.walker, view.sandBedPressed);
+    put('centre', [...view.centre, 0]);
+    const bed = bedHolding(view.sandBeds, view.centre, view.sandBedPressed);
     world.showSandBed(bed);
     put('sand', [...view.sandBeds[bed]!.centre, view.sandBeds[bed]!.face, 0]);
     put('screen', [output.width, output.height, frameIndex, view.rippleCount]);

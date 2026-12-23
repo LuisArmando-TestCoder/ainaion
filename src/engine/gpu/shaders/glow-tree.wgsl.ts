@@ -1,3 +1,4 @@
+import { CUT_WGSL } from './cut.wgsl.ts';
 import { GLOW_TREE as TREE, STRANDS_PER_FILAMENT } from '../../world/glow-tree.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
@@ -136,6 +137,7 @@ fn grow(@builtin(global_invocation_id) id: vec3u) {
 export function glowTreeDrawWgsl(): string {
   return `
 ${FRAME.wgsl}
+${CUT_WGSL}
 ${WORLD_WGSL}
 ${TREE_WGSL}
 
@@ -174,7 +176,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32) -> StrandOut {
   let place = head - along * f32(vertex % 2u);
   let thinned = min(1.0, STRAND_WIDTH / pixel);
   var out: StrandOut;
-  out.clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(place, 1.0), fade > 0.0);
+  out.clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(place, 1.0), fade > 0.0 && !cutAway(head));
   out.light = TINTS[filamentOf(index) % 3u] * BRIGHTNESS * tree.up.w * fade * thinned * (0.6 + 0.8 * unit(filamentOf(index), 4u));
   return out;
 }

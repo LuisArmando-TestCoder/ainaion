@@ -22,7 +22,7 @@ fn vertexMain(in: VertexIn) -> VertexOut {
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
-  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   return vec4f(0.0, 0.0, 0.0, VOID_MARK);

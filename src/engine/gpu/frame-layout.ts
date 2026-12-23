@@ -7,6 +7,7 @@ export const FRAME = defineStruct('Frame', [
   { name: 'camera', type: 'vec4f' },
   { name: 'sun', type: 'vec4f' },
   { name: 'walker', type: 'vec4f' },
+  { name: 'centre', type: 'vec4f' },
   { name: 'screen', type: 'vec4f' },
   { name: 'clouds', type: 'vec4f' },
   { name: 'moon', type: 'vec4f' },
