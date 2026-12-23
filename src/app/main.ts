@@ -9,7 +9,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -135,10 +135,15 @@ async function start(): Promise<void> {
       goTo: (place) => {
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
-        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'garden' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
+        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'garden' || place === 'pillars' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
         const garden = place === 'garden' ? nearestGardenGate(here, planet.seed) : undefined;
         if (garden) {
           arriveAt(garden.at, garden.facing);
+          return true;
+        }
+        const colonnade = place === 'pillars' ? nearestPillarField(here, planet.seed) : undefined;
+        if (colonnade) {
+          arriveAt(colonnade);
           return true;
         }
         if (!there) return false;

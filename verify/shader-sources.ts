@@ -19,6 +19,8 @@ import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/gl
 import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
+import { LANDMARK_LAYOUT } from '../src/engine/gpu/landmark-pass.ts';
+import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
@@ -52,6 +54,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   ])),
   'flower scatter': flowerScatterWgsl(SEED, FLOWER_LAYOUT),
   flowers: flowerDrawWgsl(SEED, FLOWER_LAYOUT),
+  'landmark scatter': landmarkScatterWgsl(SEED, LANDMARK_LAYOUT),
+  landmarks: landmarkDrawWgsl(SEED, LANDMARK_LAYOUT),
   'sand bed': SAND_STEP_WGSL,
   'tree growth': glowTreeStepWgsl(),
   'tree strands': glowTreeDrawWgsl(),

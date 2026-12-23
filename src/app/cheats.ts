@@ -5,8 +5,8 @@ const HOURS = 24;
 export const CHEAT_KEY = 'Backquote';
 export const CHEAT_HOURS = { dawn: 6, noon: 12, dusk: 18, midnight: 0 } as const;
 export type CheatHour = keyof typeof CHEAT_HOURS;
-export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden';
-export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden'];
+export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars';
+export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars'];
 
 export function secondsUntil(hour: number, clock: LocalClock): number {
   return ((((hour - clock.hour) % HOURS) + HOURS) % HOURS) * (DAY_SECONDS / HOURS);

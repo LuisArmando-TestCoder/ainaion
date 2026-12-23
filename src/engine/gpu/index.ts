@@ -14,6 +14,7 @@ export * from './fullscreen.ts';
 export * from './frame-layout.ts';
 export * from './glow-tree-pass.ts';
 export * from './flower-pass.ts';
+export * from './landmark-pass.ts';
 export * from './grass-pass.ts';
 export * from './scattered-pass.ts';
 export * from './height-bake.ts';

@@ -5,6 +5,7 @@ import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
@@ -34,6 +35,7 @@ ${STANDING_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
+${SCATTER_HELPERS_WGSL}
 ${BLADE_STRUCT}
 @group(1) @binding(0) var<uniform> params: GrassParams;
 @group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${layout.maxBlades}>;
@@ -46,18 +48,6 @@ const INNER = ${layout.innerMetres.toFixed(3)};
 const MAX_BLADES: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layer.salt}u;
 const PROBE = 0.3;
-
-fn unitOf(h: u32) -> f32 {
-  return f32(h & 0xffffu) / 65535.0;
-}
-
-fn faceDirection(face: u32, s: f32, t: f32) -> vec3f {
-  return normalize(FACE_NORMALS[face] + FACE_RIGHTS[face] * tan(s * QUARTER_TURN) + FACE_DOWNS[face] * tan(t * QUARTER_TURN));
-}
-
-fn groundPoint(direction: vec3f) -> vec3f {
-  return direction * (PLANET_RADIUS + terrainHeight(direction));
-}
 
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
@@ -111,15 +101,6 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let height = mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(unitOf(traits >> 16u), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow)) * ${layer.tallness.toFixed(2)};
   let facing = unitOf(hash3(vec3i(cell, tile.x), SEED + 42u + SALT)) * 2.0 * PI;
   blades[index] = Blade(vec4f(root, height), vec4f(ground, facing), vec4f(meadowColor(root, biome), shadow));
-}
-
-fn tangentBasis(up: vec3f) -> mat2x3f {
-  var helper = vec3f(0.0, 1.0, 0.0);
-  if (abs(up.y) > 0.9) {
-    helper = vec3f(1.0, 0.0, 0.0);
-  }
-  let east = normalize(cross(helper, up));
-  return mat2x3f(east, cross(up, east));
 }
 `;
 }
