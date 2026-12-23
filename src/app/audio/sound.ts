@@ -1,12 +1,14 @@
 import { type BreathState } from '../../engine/body/index.ts';
 import { length, type Vec3 } from '../../engine/math/index.ts';
-import { type Noise } from '../../engine/physics/index.ts';
+import { type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type GroundKind } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
-import { burstFor, grainsOf, WIND_OVER } from './voices.ts';
+import { renderWater } from './bubbles.ts';
+import { burstFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
+import { DRY_LIMB, limbSound, splash, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
 
 export interface Ears {
@@ -20,6 +22,7 @@ export interface Soundscape {
   readonly breath: BreathState;
   readonly mouth: Vec3;
   readonly noises: readonly Noise[];
+  readonly limbsInWater: readonly LimbInWater[];
   readonly water: Vec3 | null;
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
@@ -36,6 +39,7 @@ const GLIDE_SECONDS = 0.03;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
 const MASTER_LEVEL = 0.6;
+const SPLASH_DEPTH = 0.3;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
 
 function noiseBuffer(context: AudioContext, random: Rng): AudioBuffer {
@@ -147,9 +151,39 @@ export function createSound(): Sound {
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
 
+  const pour = (sound: Pick<WaterSound, 'bubbles' | 'slap'>, start: number, into: AudioNode): void => {
+    if (sound.bubbles.length === 0 && !sound.slap) return;
+    const samples = renderWater(context.sampleRate, sound.bubbles, sound.slap, random);
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = new AudioBufferSourceNode(context, { buffer });
+    const level = new GainNode(context, { gain: WATER_STEPS.level });
+    source.connect(level).connect(into);
+    source.start(start);
+  };
+
+  const wading = WET_LIMBS.map(() => {
+    const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: WATER_STEPS.swishHertz, Q: 0.7 });
+    const level = new GainNode(context, { gain: 0 });
+    const place = placed(context);
+    loopOf(context, noise, random() * NOISE_SECONDS).connect(tone).connect(level).connect(place).connect(master);
+    return { tone, level, place, wetness: DRY_LIMB };
+  });
+  const wade = (limbs: readonly LimbInWater[], ears: Vec3, seconds: number, now: number): void => {
+    limbs.forEach((limb, index) => {
+      const voice = wading[index]!;
+      const { sound, wetness } = limbSound(limb, voice.wetness, seconds, random);
+      voice.wetness = wetness;
+      moveTo(voice.place, limb.position, now);
+      follow(voice.level.gain, sound.swishLevel, now, GLIDE_SECONDS);
+      follow(voice.tone.frequency, sound.swishHertz, now, GLIDE_SECONDS);
+      pour(sound, now + travelSeconds(limb.position, ears), voice.place);
+    });
+  };
+
   const strike = (heard: Noise, ears: Vec3): void => {
-    const now = context.currentTime + travelSeconds(heard.position, ears);
     const burst = burstFor(heard);
+    const now = context.currentTime + travelSeconds(heard.position, ears);
     const source = context.createBufferSource();
     source.buffer = noise;
     const body = new BiquadFilterNode(context, { type: burst.filter, frequency: burst.hertz, Q: 0.8 });
@@ -162,6 +196,7 @@ export function createSound(): Sound {
     place.positionY.value = heard.position[1];
     place.positionZ.value = heard.position[2];
     source.connect(body).connect(envelope).connect(place).connect(master);
+    if (splashesAround(heard)) pour(splash(heard.strength, SPLASH_DEPTH, random), now, place);
     source.start(now, random() * (NOISE_SECONDS - burst.seconds), burst.seconds);
     grainsOf(burst, random).forEach((grain) => {
       const crackle = context.createBufferSource();
@@ -196,7 +231,11 @@ export function createSound(): Sound {
         waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
       }
       blow(scape, now);
-      scape.noises.filter((heard) => audible(heard.position, scape.ears.position, burstFor(heard).level)).forEach((heard) => strike(heard, scape.ears.position));
+      wade(scape.limbsInWater, scape.ears.position, seconds, now);
+      scape.noises.forEach((heard) => {
+        const loudness = Math.max(burstFor(heard).level, splashesAround(heard) ? heard.strength : 0);
+        if (audible(heard.position, scape.ears.position, loudness)) strike(heard, scape.ears.position);
+      });
     },
     toggleMute: () => {
       muted = !muted;

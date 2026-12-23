@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
-import { burstFor, FOOTSTEP_ON, grainsOf, WIND_OVER } from '../src/app/audio/voices.ts';
+import { burstFor, FOOTSTEP_ON, grainsOf, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
 import { aeolianHertz, LONGEST_TRAVEL_SECONDS, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
 import { WIND } from '../src/engine/world/wind-params.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
@@ -91,13 +91,15 @@ test('a sound fades with distance, never grows, and is dropped once too faint to
 
 const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6, ground: GroundKind = 'rock'): Noise => ({ kind, position: [0, 0, SEA], strength, wet, own: true, ground });
 
-test('steps and knocks in water sound brighter and ring longer than on sand', () => {
+test('a foot landing under water is only a dull thud: the water itself is heard as bubbles, not as a burst', () => {
   (['footstep', 'knock', 'patter'] as const).forEach((kind) => {
-    assert.ok(burstFor(noise(kind, true)).hertz > burstFor(noise(kind, false)).hertz * 2);
-    assert.ok(burstFor(noise(kind, true)).seconds > burstFor(noise(kind, false)).seconds * 2);
+    assert.ok(burstFor(noise(kind, true)).hertz < burstFor(noise(kind, false)).hertz);
+    assert.ok(burstFor(noise(kind, true)).level < burstFor(noise(kind, false)).level);
   });
+  assert.equal(burstFor(noise('stroke', true)).level, 0);
   assert.ok(burstFor(noise('footstep', false, 1)).level > burstFor(noise('footstep', false, 0.1)).level);
   assert.ok(burstFor(noise('patter', false)).level < burstFor(noise('footstep', false)).level);
+  assert.ok(splashesAround(noise('knock', true)) && !splashesAround(noise('footstep', true)) && !splashesAround(noise('knock', false)));
 });
 
 test('a noise knows whether it landed in water', () => {

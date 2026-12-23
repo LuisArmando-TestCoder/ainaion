@@ -108,6 +108,8 @@ import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { BREA_LOOK } from '../engine/gpu/shaders/brea.wgsl.ts';
 import { SIDECHAIN } from '../app/audio/sidechain.ts';
 import { FOOTSTEP_ON, WIND_OVER } from '../app/audio/voices.ts';
+import { BUBBLE } from '../app/audio/bubbles.ts';
+import { WATER_STEPS } from '../app/audio/water-voice.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
 import { CHEAT_SUN } from '../app/cheats.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
@@ -123,8 +125,8 @@ export const SETTINGS = {
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY },
-  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
+  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS },
   controls: { STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW },
 } as const;
 
-export const NOT_SETTINGS: readonly string[] = ['SOLID_LAYERS', 'SKY_FRAME', 'STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];
+export const NOT_SETTINGS: readonly string[] = ['DRY_LIMB', 'SOLID_LAYERS', 'SKY_FRAME', 'STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];

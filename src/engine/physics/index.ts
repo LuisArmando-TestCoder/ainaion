@@ -3,6 +3,7 @@ export * from './body-lean.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
 export * from './monster-door.ts';
+export * from './limbs-in-water.ts';
 export * from './noises.ts';
 export * from './parkour.ts';
 export * from './posture.ts';

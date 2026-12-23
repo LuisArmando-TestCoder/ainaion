@@ -17,6 +17,7 @@ import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintFie
 import { createMonster, stepMonster, type Monster } from '../life/monster.ts';
 import { throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
+import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
@@ -49,6 +50,7 @@ export interface Simulation {
   readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
   readonly noises: () => readonly Noise[];
+  readonly limbsInWater: () => readonly LimbInWater[];
   readonly nearestWater: () => Vec3 | null;
   readonly effort: () => EffortState;
   readonly breath: () => BreathState;
@@ -110,6 +112,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   let shownBefore: BodyPose = shown;
   let impacts: readonly Impact[] = [];
   let noises: readonly Noise[] = [];
+  let wetLimbs: readonly LimbInWater[] = [];
   let water: Vec3 | null = null;
   let sinceWaterSearch = Infinity;
   let shield = UNSHIELDED;
@@ -148,6 +151,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       target = nextTarget;
       ragdoll = body.state;
       [shownBefore, shown] = [shown, liftedClearOfGround(heldSteady(shownBefore, shown, ragdoll.pose, seconds), ground)];
+      wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
       impacts = body.impacts;
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
@@ -161,7 +165,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       monster = stepMonster(monster, { stranger: walker.position, terrain, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
-        ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('footstep', walker.position, STROKE_SPLASH, true, waters)] : []),
+        ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : []),
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
@@ -198,6 +202,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
     noises: () => noises,
+    limbsInWater: () => wetLimbs,
     nearestWater: () => water,
     effort: () => effort,
     breath: () => breath,

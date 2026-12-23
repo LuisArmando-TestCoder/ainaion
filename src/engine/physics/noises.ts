@@ -2,7 +2,7 @@ import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
 import type { Ground } from './walker.ts';
 
-export type NoiseKind = 'footstep' | 'knock' | 'patter';
+export type NoiseKind = 'footstep' | 'knock' | 'patter' | 'stroke';
 
 export interface Noise {
   readonly kind: NoiseKind;

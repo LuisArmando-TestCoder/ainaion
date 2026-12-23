@@ -1,3 +1,4 @@
+/** @central What each noise in the world sounds like. A dry one is a burst of filtered noise with grains that fit the ground. Under water only its dull thud is left, and the water itself speaks through water-voice.ts. */
 import { type Noise } from '../../engine/physics/index.ts';
 import { type GroundKind } from '../../engine/world/index.ts';
 
@@ -20,16 +21,20 @@ export interface Burst {
 
 const NO_GRAINS: Grains = { count: 0, hertz: 1000, spread: 0, seconds: 0.01, level: 0 };
 
+const SILENT: Burst = { filter: 'lowpass', hertz: 100, endHertz: 100, seconds: 0.01, level: 0, grains: NO_GRAINS };
+
 const DRY: Readonly<Record<Noise['kind'], Burst>> = {
+  stroke: SILENT,
   footstep: { filter: 'lowpass', hertz: 520, endHertz: 260, seconds: 0.09, level: 0.5, grains: NO_GRAINS },
   knock: { filter: 'lowpass', hertz: 240, endHertz: 110, seconds: 0.24, level: 0.8, grains: NO_GRAINS },
   patter: { filter: 'highpass', hertz: 1400, endHertz: 1400, seconds: 0.035, level: 0.4, grains: NO_GRAINS },
 };
 
-const WET: Readonly<Record<Noise['kind'], Burst>> = {
-  footstep: { filter: 'bandpass', hertz: 2600, endHertz: 900, seconds: 0.3, level: 0.55, grains: NO_GRAINS },
-  knock: { filter: 'bandpass', hertz: 3200, endHertz: 600, seconds: 0.65, level: 0.9, grains: NO_GRAINS },
-  patter: { filter: 'bandpass', hertz: 3400, endHertz: 1500, seconds: 0.12, level: 0.45, grains: NO_GRAINS },
+const UNDER_WATER: Readonly<Record<Noise['kind'], Burst>> = {
+  stroke: SILENT,
+  footstep: { filter: 'lowpass', hertz: 260, endHertz: 120, seconds: 0.1, level: 0.16, grains: NO_GRAINS },
+  knock: { filter: 'lowpass', hertz: 200, endHertz: 80, seconds: 0.26, level: 0.4, grains: NO_GRAINS },
+  patter: { filter: 'lowpass', hertz: 500, endHertz: 300, seconds: 0.03, level: 0.08, grains: NO_GRAINS },
 };
 
 export const FOOTSTEP_ON: Readonly<Record<GroundKind, Burst>> = {
@@ -58,8 +63,12 @@ const SOFTEST = 0.35;
 
 export function burstFor(noise: Noise): Burst {
   const dry = noise.kind === 'footstep' ? FOOTSTEP_ON[noise.ground] : DRY[noise.kind];
-  const voice = noise.wet ? WET[noise.kind] : dry;
+  const voice = noise.wet ? UNDER_WATER[noise.kind] : dry;
   return { ...voice, level: voice.level * (SOFTEST + (1 - SOFTEST) * noise.strength) };
+}
+
+export function splashesAround(noise: Noise): boolean {
+  return noise.wet && noise.kind !== 'stroke' && !(noise.own && noise.kind === 'footstep');
 }
 
 export interface Grain {
