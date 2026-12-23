@@ -1,5 +1,6 @@
 /** @central Draws the Wendigo: its mesh once, its bones once per copy, and two textures whose smaller sizes are made while they decode. Until they arrive it is drawn in plain black. */
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
+import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { WENDIGO_BONES, WENDIGO_COPIES, wendigoWgsl } from './shaders/wendigo.wgsl.ts';
 import type { WendigoCopy } from './view.ts';
@@ -24,26 +25,6 @@ const COPY_FLOATS = 8;
 const BONE_BYTES = WENDIGO_BONES * DUAL_QUATERNION_FLOATS * 4;
 const FLAT_RELIEF = [128, 128, 255, 255];
 const BLACK = [0, 0, 0, 255];
-
-function plainTexture(device: GPUDevice, format: GPUTextureFormat, colour: readonly number[]): GPUTexture {
-  const texture = device.createTexture({ label: 'wendigo plain', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-  device.queue.writeTexture({ texture }, new Uint8Array(colour), { bytesPerRow: 4 }, [1, 1]);
-  return texture;
-}
-
-async function decodedTexture(device: GPUDevice, format: GPUTextureFormat, image: Uint8Array): Promise<GPUTexture> {
-  const blob = new Blob([image as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' });
-  const whole = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
-  const side = whole.width;
-  const levels = Math.log2(side) + 1;
-  const texture = device.createTexture({ label: 'wendigo skin', size: [side, side], format, mipLevelCount: levels, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-  for (let mipLevel = 0; mipLevel < levels; mipLevel++) {
-    const size = side >> mipLevel;
-    const source = mipLevel === 0 ? whole : await createImageBitmap(whole, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' });
-    device.queue.copyExternalImageToTexture({ source }, { texture, mipLevel }, [size, size]);
-  }
-  return texture;
-}
 
 export function createWendigoPass(device: GPUDevice, world: WorldResources, seed: number, mesh: WendigoMesh): WendigoPass {
   const label = 'wendigo';

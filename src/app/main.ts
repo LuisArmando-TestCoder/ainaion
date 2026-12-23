@@ -1,6 +1,7 @@
 /** @central The composition root. Every system is created and wired here once: planet, simulation, renderer, camera, input, sound, portal travel and the cheat panel. The fixed step runs in `advance`, the picture is built in `viewFor`. */
 import figureBytes from '../../assets/figure.bin';
 import wendigoBytes from '../../assets/wendigo.bin';
+import whaleBytes from '../../assets/whale.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
 import { structuresMesh } from '../engine/mesh/index.ts';
@@ -9,7 +10,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, parseWhale, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -66,7 +67,7 @@ async function start(): Promise<void> {
   const lighthouse = lighthouseNear(home, radiusUnder);
   const ruins = [ruinNear(home, radiusUnder), ...(lighthouse ? [lighthouse] : [])];
   const wendigoAsset = parseWendigo(wendigoBytes);
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, treeSite, ruins[0]!, structuresMesh(ruins)));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, parseWhale(whaleBytes), treeSite, ruins[0]!, structuresMesh(ruins)));
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
@@ -248,6 +249,7 @@ async function start(): Promise<void> {
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     drawInto,
     growTree: renderer.growTree,
+    settleGas: () => renderer.settleGas(simulation.seconds()),
     profile: (output, frames) =>
       profileFrames(
         { device: gpu.device, step: () => step(STEP_SECONDS), buildView: () => viewFor(output, STRUGGLING_DETAIL), render: (target, skipped) => drawInto(target, skipped, STRUGGLING_DETAIL) },

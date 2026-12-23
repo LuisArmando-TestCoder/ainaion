@@ -3,6 +3,7 @@ import type { FigureMesh } from '../body/figure-mesh.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
 import type { Ruin } from '../world/ruins.ts';
 import type { Planet } from '../world/planet.ts';
+import type { WhaleAsset } from '../world/whale-rig.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { CASTER_FLOATS, packBodyCasters, packRuinCaster } from './casters.ts';
 import { createCloudNoise } from './cloud-noise.ts';
@@ -43,9 +44,10 @@ export { PASSES } from './view.ts';
 export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
   readonly growTree: (seconds: number) => void;
+  readonly settleGas: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, whale: WhaleAsset, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -57,7 +59,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const brea = createBreaPass(device, world, planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
-  const whales = createSpaceWhalePass(device, world, noise, planet.seed);
+  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
@@ -127,6 +129,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   return {
     growTree: glowTree.settle,
+    settleGas: whales.settle,
     render: (view, output, skipped = new Set()) => {
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
@@ -135,6 +138,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
+        if (runs('whales')) whales.stir(encoder, view.seconds);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail);
       });
     },

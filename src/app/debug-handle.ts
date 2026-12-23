@@ -18,6 +18,7 @@ export interface DebugState {
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
+  readonly settleGas: () => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null) => void;
@@ -48,6 +49,7 @@ export interface DebugHooks {
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
   readonly growTree: (seconds: number) => void;
+  readonly settleGas: () => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null) => void;
@@ -63,6 +65,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
     growTree: hooks.growTree,
+    settleGas: hooks.settleGas,
     setView: hooks.setView,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,

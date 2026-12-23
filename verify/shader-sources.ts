@@ -23,6 +23,7 @@ import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
+import { whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
@@ -42,6 +43,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   wendigo: wendigoWgsl(SEED),
   brea: breaWgsl(SEED, MOST_BLOTS),
   'space whales': spaceWhaleWgsl(SEED),
+  'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(SEED),
   ruins: ruinWgsl(SEED),
   pits: pitWgsl(SEED),

@@ -60,3 +60,5 @@ export * from './world.wgsl.ts';
 export * from './saturn.ts';
 export * from './black-hole.ts';
 export * from './space-whale.ts';
+export * from './whale-rig.ts';
+export * from './whale-swim.ts';
