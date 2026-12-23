@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bendAt, CALL_KINDS, CALL_LIFE, callCurves, type CallKind, type SungCall, WHALE_CALLS } from '../src/app/audio/whale-calls.ts';
-import { createChoir, naturalHertz, sitsWell, whaleVoice } from '../src/app/audio/whale-choir.ts';
+import { composeCall, createChoir, naturalHertz, sitsWell, whaleVoice } from '../src/app/audio/whale-choir.ts';
 import { echoTail, WHALE_ECHO } from '../src/app/audio/whale-echo.ts';
 import { ceilingCurve, hearWhales, metresFromBody, underCeiling, WHALE_LOUDNESS, whaleLoudness } from '../src/app/audio/whale-loudness.ts';
+import { registerAt } from '../src/app/audio/whale-registers.ts';
 import { type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { WHALES } from '../src/engine/world/space-whale.ts';
@@ -91,16 +92,56 @@ test('the same seed sings the same song', () => {
   assert.deepEqual(listen(7), listen(7));
 });
 
-test('a call swells from silence to silence without a step, and its pitch never jumps', () => {
-  for (const kind of CALL_KINDS as readonly CallKind[]) {
-    const { hertz, level } = callCurves({ whale: 0, kind, hertz: 220, seconds: 5, seed: 3 });
-    assert.ok(level[0]! < 1e-9 && level.at(-1)! < 1e-9);
-    assert.ok(Math.max(...level) > 0.98 && Math.max(...level) <= 1);
-    for (let point = 1; point < level.length; point++) {
-      assert.ok(Math.abs(level[point]! - level[point - 1]!) * CALL_LIFE.curvePointsPerSecond < 1, `${kind} swells too fast`);
-      assert.ok(Math.abs(12 * Math.log2(hertz[point]! / hertz[point - 1]!)) < 0.4, `${kind} jumps in pitch`);
+const semitones = (from: number, to: number): number => 12 * Math.log2(to / from);
+const MOANS = CALL_KINDS.filter((kind) => WHALE_CALLS[kind].opensHigh > 0);
+const takesOf = (kind: CallKind): readonly SungCall[] => LENGTHS.flatMap((metres, whale) => Array.from({ length: 40 }, (_, take) => composeCall(whale, whaleVoice(metres, whale), kind, [], createRng(take + 1))));
+
+test('a call swells from silence to silence without a step, and never passes full loudness by much', () => {
+  for (const kind of CALL_KINDS) {
+    for (const call of takesOf(kind)) {
+      const { level } = callCurves(call);
+      assert.ok(level[0]! < 1e-6 && level.at(-1)! < 1e-6);
+      assert.ok(Math.max(...level) > 0.95 && Math.max(...level) < 1.1, `${kind} peaks at ${Math.max(...level)}`);
+      level.slice(1).forEach((value, point) => assert.ok(Math.abs(value - level[point]!) * CALL_LIFE.curvePointsPerSecond < 5, `${kind} swells too fast`));
     }
   }
+});
+
+test('calls without an opening never jump in pitch', () => {
+  for (const kind of CALL_KINDS.filter((each) => !MOANS.includes(each))) {
+    for (const call of takesOf(kind)) {
+      assert.equal(call.opening, null);
+      const { hertz } = callCurves(call);
+      hertz.slice(1).forEach((value, point) => assert.ok(Math.abs(semitones(hertz[point]!, value)) < 0.2));
+    }
+  }
+});
+
+test('a moan sinks from a whispered whistle through head voice, and breaks once into the full voice', () => {
+  for (const kind of MOANS) {
+    for (const call of takesOf(kind)) {
+      const { whistleSeconds, seconds, leapSeconds } = call.opening!;
+      const [whistle, head, full] = [whistleSeconds * 0.5, seconds - leapSeconds / 2, seconds + 1.5].map((at) => registerAt(call.opening!, at)) as [ReturnType<typeof registerAt>, ReturnType<typeof registerAt>, ReturnType<typeof registerAt>];
+      assert.ok(whistle.semitonesAbove > head.semitonesAbove && head.semitonesAbove > full.semitonesAbove);
+      assert.ok(whistle.whisper > head.whisper && head.whisper > full.whisper);
+      assert.ok(whistle.fullness < head.fullness && head.fullness < full.fullness);
+      const { hertz } = callCurves(call);
+      const fast = Array.from(hertz.slice(1), (value, point) => (semitones(hertz[point]!, value) * CALL_LIFE.curvePointsPerSecond < -25 ? point / CALL_LIFE.curvePointsPerSecond : -1)).filter((at) => at >= 0);
+      assert.ok(fast.every((at) => Math.abs(at - seconds) < 0.2), `${kind} breaks more than once`);
+    }
+  }
+});
+
+test('breaks vary in place and size, stay within the leaps measured in people, and grow with the whale', () => {
+  const openings = MOANS.flatMap((kind) => takesOf(kind));
+  const places = openings.map((call) => call.opening!.seconds / call.seconds);
+  const leaps = openings.map((call) => call.opening!.leapSemitones);
+  assert.ok(Math.min(...places) > 0.24 && Math.max(...places) < 0.5 && Math.max(...places) - Math.min(...places) > 0.05);
+  assert.ok(Math.min(...leaps) > 2 && Math.max(...leaps) < 17 && Math.max(...leaps) - Math.min(...leaps) > 3);
+  const smooth = openings.filter((call) => call.opening!.leapSeconds > 0.5).length / openings.length;
+  assert.ok(smooth > 0.1 && smooth < 0.4, `${smooth} of the breaks are smoothed over`);
+  const bySize = LENGTHS.map((metres, index) => ({ metres, leap: whaleVoice(metres, index).leapSemitones })).sort((a, b) => a.metres - b.metres);
+  bySize.slice(1).forEach(({ leap }, index) => assert.ok(leap > bySize[index]!.leap));
 });
 
 test('a whale grows louder as it nears, along a smooth step that stops at a limit', () => {

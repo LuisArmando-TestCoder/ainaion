@@ -1,10 +1,11 @@
 /** @central A page to listen to the whales outside the world: they drift over a listener, and sliders bring them nearer or put walls around the ears. It plays the same sound code as the world. */
 import { hear } from '../src/app/audio/placing.ts';
-import { CALL_KINDS, type CallKind, type SungCall, swellAt } from '../src/app/audio/whale-calls.ts';
-import { naturalHertz, noteNear, whaleVoice } from '../src/app/audio/whale-choir.ts';
+import { CALL_KINDS, type CallKind, type SungCall } from '../src/app/audio/whale-calls.ts';
+import { composeCall, whaleVoice } from '../src/app/audio/whale-choir.ts';
 import { hearWhales, type HeardWhale } from '../src/app/audio/whale-loudness.ts';
 import { createWhaleSound, type WhaleSound } from '../src/app/audio/whale-sound.ts';
 import { type Vec3 } from '../src/engine/math/index.ts';
+import { createRng } from '../src/engine/rng/index.ts';
 import { WHALES } from '../src/engine/world/index.ts';
 
 const SPAN = 1500;
@@ -17,7 +18,6 @@ const COLOURS = ['#8fd6ff', '#ffc2a1', '#a9f0c4', '#e3b6ff'];
 const STARTS = [-260, 120, -640, 520];
 const HEIGHTS = [165, 205, 250, 300];
 const LENGTHS = WHALES.map((whale) => whale.lengthMetres);
-const CALL_SECONDS = 5.5;
 const RING_SECONDS = 3;
 const BODY = new Path2D('M50 1C40-9 22-12 4-10C-14-8-28-3-40-1C-44-6-50-9-56-8C-53-4-51-1-50 1C-52 3-54 6-57 9C-50 10-44 7-40 3C-26 8-4 11 14 10C30 10 44 8 50 1Z');
 const FIN = new Path2D('M20 7C14 14 6 22-6 26C-2 18 4 12 8 8Z');
@@ -82,7 +82,7 @@ function hearThrough(frameSeconds: number): void {
 function drawWhale(index: number, whale: HeardWhale, loudness: number, x: number, y: number, metre: number): void {
   const voice = singing.get(index);
   const share = voice ? (seconds - voice.since) / voice.call.seconds : 1;
-  const swell = voice && share < 1 ? swellAt(voice.call.kind, share) : 0;
+  const swell = voice && share < 1 ? Math.sin(Math.PI * share) : 0;
   const size = (whale.lengthMetres * metre) / 107;
   pen.save();
   pen.translate(x, y + Math.sin(seconds * 0.7 + index * 2) * 3);
@@ -190,7 +190,7 @@ async function singAlone(kind: CallKind): Promise<void> {
   const whales = whalesNow();
   const loudness = hearWhales(whales, EARS).map((heard) => heard.loudness);
   const whale = loudness.indexOf(Math.max(...loudness));
-  const call: SungCall = { whale, kind, hertz: noteNear(naturalHertz(kind) * whaleVoice(LENGTHS[whale]!, whale).pitch, []), seconds: kind === 'wave' ? CALL_SECONDS * 1.7 : CALL_SECONDS, seed: Math.floor(seconds * 1000) };
+  const call = composeCall(whale, whaleVoice(LENGTHS[whale]!, whale), kind, [], createRng(Math.floor(seconds * 1000)));
   audio!.sound.sing(call);
   singing.set(whale, { call, since: seconds });
 }

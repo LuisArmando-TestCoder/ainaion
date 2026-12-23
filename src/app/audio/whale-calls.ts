@@ -1,5 +1,6 @@
 /** @central The calls a space whale can sing. Each `hertz` row is the pitch of one real humpback call, read at even steps from a public domain recording by the US National Park Service (Glacier Bay, 13 November 2020). A call keeps that shape and is only sung lower, longer and smoother. */
 import { createRng } from '../../engine/rng/index.ts';
+import { type Opening, type Register, registerAt } from './whale-registers.ts';
 
 export interface CallShape {
   readonly hertz: readonly number[];
@@ -9,6 +10,7 @@ export interface CallShape {
   readonly stretch: number;
   readonly harmonics: readonly number[];
   readonly level: number;
+  readonly opensHigh: number;
 }
 
 const MEASURED = {
@@ -20,19 +22,19 @@ const MEASURED = {
 } as const;
 
 export const WHALE_CALLS = {
-  arch: { ...MEASURED.arch, bend: 1, stretch: 1.5, harmonics: [1, 0.2, 0.1, 0.04, 0.02], level: 1 },
-  valley: { ...MEASURED.valley, bend: 1, stretch: 1.35, harmonics: [1, 0.21, 0.2, 0.14, 0.03], level: 0.9 },
-  descent: { ...MEASURED.descent, bend: 1, stretch: 1, harmonics: [1, 0.16, 0.08, 0.03], level: 0.95 },
-  fall: { ...MEASURED.fall, bend: 1, stretch: 1.15, harmonics: [1, 0.12, 0.04], level: 0.5 },
-  plateau: { ...MEASURED.plateau, bend: 1, stretch: 1.2, harmonics: [1, 0.08, 0.02], level: 0.45 },
-  wave: { ...MEASURED.arch, bend: 0.4, stretch: 4.6, harmonics: [1, 0.05], level: 0.95 },
+  arch: { ...MEASURED.arch, bend: 1, stretch: 1.5, harmonics: [1, 0.2, 0.1, 0.04, 0.02], level: 1, opensHigh: 1 },
+  valley: { ...MEASURED.valley, bend: 1, stretch: 1.35, harmonics: [1, 0.21, 0.2, 0.14, 0.03], level: 0.9, opensHigh: 1 },
+  descent: { ...MEASURED.descent, bend: 1, stretch: 1, harmonics: [1, 0.16, 0.08, 0.03], level: 0.95, opensHigh: 0.45 },
+  fall: { ...MEASURED.fall, bend: 1, stretch: 1.15, harmonics: [1, 0.12, 0.04], level: 0.5, opensHigh: 0 },
+  plateau: { ...MEASURED.plateau, bend: 1, stretch: 1.2, harmonics: [1, 0.08, 0.02], level: 0.45, opensHigh: 0 },
+  wave: { ...MEASURED.arch, bend: 0.4, stretch: 4.6, harmonics: [1, 0.05], level: 0.95, opensHigh: 0 },
 } as const satisfies Record<string, CallShape>;
 
 export type CallKind = keyof typeof WHALE_CALLS;
 export const CALL_KINDS = Object.keys(WHALE_CALLS) as readonly CallKind[];
 
 export const CALL_LIFE = {
-  curvePointsPerSecond: 40,
+  curvePointsPerSecond: 80,
   smoothedOver: 0.07,
   driftCents: 12,
   driftHertz: [0.13, 0.37],
@@ -46,12 +48,17 @@ export interface SungCall {
   readonly hertz: number;
   readonly seconds: number;
   readonly seed: number;
+  readonly opening: Opening | null;
 }
 
 export interface CallCurves {
   readonly hertz: Float32Array<ArrayBuffer>;
   readonly level: Float32Array<ArrayBuffer>;
+  readonly fullness: Float32Array<ArrayBuffer>;
+  readonly whisper: Float32Array<ArrayBuffer>;
 }
+
+const FULL_VOICE: Register = { semitonesAbove: 0, level: 0, hush: 1, fullness: 1, whisper: 0 };
 
 const TAU = 2 * Math.PI;
 const octavesOver = (hertz: number, base: number): number => Math.log2(hertz / base);
@@ -86,15 +93,18 @@ export function callCurves(call: SungCall): CallCurves {
   const random = createRng(call.seed);
   const [slow, slower, tremble] = [random() * TAU, random() * TAU, random() * TAU] as [number, number, number];
   const points = Math.max(2, Math.ceil(call.seconds * CALL_LIFE.curvePointsPerSecond) + 1);
-  const hertz = new Float32Array(points);
-  const level = new Float32Array(points);
+  const [hertz, level, fullness, whisper] = [new Float32Array(points), new Float32Array(points), new Float32Array(points), new Float32Array(points)] as const;
+  const opensFor = call.opening?.seconds ?? 0;
   for (let point = 0; point < points; point++) {
-    const share = point / (points - 1);
-    const at = share * call.seconds;
+    const at = (point / (points - 1)) * call.seconds;
+    const share = Math.max(0, (at - opensFor) / (call.seconds - opensFor));
+    const register = call.opening ? registerAt(call.opening, at) : FULL_VOICE;
     const drift = 0.5 * (Math.sin(TAU * CALL_LIFE.driftHertz[0] * at + slower) + Math.sin(TAU * CALL_LIFE.driftHertz[1] * at + slow));
     const cents = CALL_LIFE.driftCents * drift + CALL_LIFE.trembleCents * Math.sin(TAU * CALL_LIFE.trembleHertz * at + tremble);
-    hertz[point] = call.hertz * 2 ** (bendAt(call.kind, share) + cents / 1200);
-    level[point] = swellAt(call.kind, share);
+    hertz[point] = call.hertz * 2 ** (bendAt(call.kind, share) + register.semitonesAbove / 12 + cents / 1200);
+    level[point] = Math.hypot(register.level, swellAt(call.kind, share)) * register.hush;
+    fullness[point] = register.fullness;
+    whisper[point] = register.whisper;
   }
-  return { hertz, level };
+  return { hertz, level, fullness, whisper };
 }

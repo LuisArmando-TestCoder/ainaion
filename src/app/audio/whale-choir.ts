@@ -1,6 +1,7 @@
 /** @central Who sings what and when. Every whale repeats its own phrase in its own register, as humpbacks do, and the choir only keeps them from starting together and from choosing notes that grate. */
-import { createRng } from '../../engine/rng/index.ts';
+import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type CallKind, type SungCall, WHALE_CALLS } from './whale-calls.ts';
+import { openingFor } from './whale-registers.ts';
 
 export const WHALE_CHOIR = {
   middleMetres: 96,
@@ -8,6 +9,9 @@ export const WHALE_CHOIR = {
   pitchBySize: 0.35,
   longerThanHumpbacks: 2,
   lengthBySize: 0.2,
+  leapSemitones: 6.5,
+  leapBySize: 0.4,
+  secondsVary: 0.1,
   secondsBetweenCalls: [2.5, 6],
   secondsBetweenPhrases: [9, 20],
   startsApartSeconds: 2.5,
@@ -28,6 +32,7 @@ export const WHALE_CHOIR = {
 export interface WhaleVoice {
   readonly pitch: number;
   readonly tempo: number;
+  readonly leapSemitones: number;
   readonly phrase: readonly CallKind[];
 }
 
@@ -44,6 +49,7 @@ export function whaleVoice(lengthMetres: number, index: number): WhaleVoice {
   return {
     pitch: WHALE_CHOIR.lowerThanHumpbacks * size ** -WHALE_CHOIR.pitchBySize,
     tempo: WHALE_CHOIR.longerThanHumpbacks * size ** WHALE_CHOIR.lengthBySize,
+    leapSemitones: WHALE_CHOIR.leapSemitones * size ** WHALE_CHOIR.leapBySize,
     phrase: WHALE_CHOIR.phrases[index % WHALE_CHOIR.phrases.length]!,
   };
 }
@@ -65,6 +71,15 @@ export function naturalHertz(kind: CallKind): number {
   return hertz[Math.round(loudestAt * (hertz.length - 1))]!;
 }
 
+export function composeCall(whale: number, voice: WhaleVoice, kind: CallKind, sounding: readonly number[], random: Rng): SungCall {
+  const shape = WHALE_CALLS[kind];
+  const wanders = WHALE_CHOIR.wandersSemitones * (2 * random() - 1);
+  const hertz = noteNear(naturalHertz(kind) * voice.pitch * 2 ** (wanders / 12), sounding);
+  const body = shape.seconds * shape.stretch * voice.tempo * (1 + WHALE_CHOIR.secondsVary * (2 * random() - 1));
+  const opening = shape.opensHigh > 0 ? openingFor(body, voice.leapSemitones, shape.opensHigh, random) : null;
+  return { whale, kind, hertz, seconds: body + (opening?.seconds ?? 0), seed: Math.floor(random() * 2 ** 32), opening };
+}
+
 export function createChoir(lengths: readonly number[], seed: number): Choir {
   const random = createRng(seed);
   const between = ([least, most]: readonly [number, number]): number => least + (most - least) * random();
@@ -80,18 +95,14 @@ export function createChoir(lengths: readonly number[], seed: number): Choir {
       const due = singers.filter((singer) => singer.nextAt <= now).sort((a, b) => a.nextAt - b.nextAt)[0];
       if (!due) return null;
       const { voice } = due;
-      const kind = voice.phrase[due.sung % voice.phrase.length]!;
-      const shape = WHALE_CALLS[kind];
-      const wanders = WHALE_CHOIR.wandersSemitones * (2 * random() - 1);
       sounding = sounding.filter((call) => call.endsAt > now);
-      const hertz = noteNear(naturalHertz(kind) * voice.pitch * 2 ** (wanders / 12), sounding.map((call) => call.hertz));
-      const lasts = shape.seconds * shape.stretch * voice.tempo * (0.9 + 0.2 * random());
+      const call = composeCall(singers.indexOf(due), voice, voice.phrase[due.sung % voice.phrase.length]!, sounding.map(({ hertz }) => hertz), random);
       due.sung += 1;
       const phraseEnds = due.sung % voice.phrase.length === 0;
-      due.nextAt = now + lasts + between(phraseEnds ? WHALE_CHOIR.secondsBetweenPhrases : WHALE_CHOIR.secondsBetweenCalls);
+      due.nextAt = now + call.seconds + between(phraseEnds ? WHALE_CHOIR.secondsBetweenPhrases : WHALE_CHOIR.secondsBetweenCalls);
       lastStart = now;
-      sounding.push({ hertz, endsAt: now + lasts });
-      return { whale: singers.indexOf(due), kind, hertz, seconds: lasts, seed: Math.floor(random() * 2 ** 32) };
+      sounding.push({ hertz: call.hertz, endsAt: now + call.seconds });
+      return call;
     },
   };
 }

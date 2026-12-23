@@ -13,8 +13,10 @@ export const WHALE_TIMBRE = {
   twinLevel: 0.18,
   wavesHertz: 0.12,
   underLevel: 0.16,
-  breathLevel: 0.035,
+  breathLevel: 0.25,
+  whisperLevel: 3,
   breathSharpness: 2,
+  whisperSharpness: 9,
   opensTo: 5,
   opensFrom: 1.6,
   throat: [{ hertz: 260, decibels: 3 }, { hertz: 620, decibels: 2 }],
@@ -83,7 +85,7 @@ export function createWhaleSound(context: BaseAudioContext, into: AudioNode, len
   });
 
   const sing = (call: SungCall): void => {
-    const { hertz, level } = callCurves(call);
+    const { hertz, level, fullness, whisper } = callCurves(call);
     const start = context.currentTime + WHALE_TIMBRE.soonSeconds;
     const shape = WHALE_CALLS[call.kind];
     const follow = (param: AudioParam, curve: Float32Array<ArrayBuffer>): void => void param.setValueCurveAtTime(curve, start, call.seconds);
@@ -94,22 +96,28 @@ export function createWhaleSound(context: BaseAudioContext, into: AudioNode, len
     mouth.connect(swell).connect(singers[call.whale]!.throat);
 
     const voices = [
-      { wave: waves[call.kind], curve: hertz, gain: 1 },
-      { wave: waves[call.kind], curve: hertz.map((value) => value + WHALE_TIMBRE.wavesHertz), gain: WHALE_TIMBRE.twinLevel },
-      { wave: waves.wave, curve: hertz.map((value) => value / 2), gain: WHALE_TIMBRE.underLevel },
+      { wave: waves.wave, curve: hertz, gain: fullness.map((full) => 1 - full) },
+      { wave: waves[call.kind], curve: hertz, gain: fullness },
+      { wave: waves[call.kind], curve: hertz.map((value) => value + WHALE_TIMBRE.wavesHertz), gain: fullness.map((full) => full * WHALE_TIMBRE.twinLevel) },
+      { wave: waves.wave, curve: hertz.map((value) => value / 2), gain: fullness.map((full) => full * full * WHALE_TIMBRE.underLevel) },
     ];
     voices.forEach(({ wave, curve, gain }) => {
       const voice = new OscillatorNode(context, { periodicWave: wave });
+      const loudness = new GainNode(context, { gain: 0 });
       follow(voice.frequency, curve);
-      voice.connect(new GainNode(context, { gain })).connect(mouth);
+      follow(loudness.gain, gain);
+      voice.connect(loudness).connect(mouth);
       voice.start(start);
       voice.stop(start + call.seconds);
     });
 
     const air = new AudioBufferSourceNode(context, { buffer: breath, loop: true });
-    const tone = new BiquadFilterNode(context, { type: 'bandpass', Q: WHALE_TIMBRE.breathSharpness });
-    follow(tone.frequency, hertz.map((value) => value * 2));
-    air.connect(tone).connect(new GainNode(context, { gain: WHALE_TIMBRE.breathLevel })).connect(mouth);
+    const tone = new BiquadFilterNode(context, { type: 'bandpass' });
+    const airflow = new GainNode(context, { gain: 0 });
+    follow(tone.frequency, hertz.map((value, index) => value * (1 + fullness[index]!)));
+    follow(tone.Q, whisper.map((share) => WHALE_TIMBRE.breathSharpness + (WHALE_TIMBRE.whisperSharpness - WHALE_TIMBRE.breathSharpness) * share));
+    follow(airflow.gain, whisper.map((share) => WHALE_TIMBRE.breathLevel + (WHALE_TIMBRE.whisperLevel - WHALE_TIMBRE.breathLevel) * share));
+    air.connect(tone).connect(airflow).connect(mouth);
     air.start(start);
     air.stop(start + call.seconds);
   };
