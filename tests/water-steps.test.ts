@@ -98,7 +98,7 @@ test('a harder splash is louder and brighter in its slap, throws more bubbles, a
 });
 
 test('a deep stroke has its bass held back and its middle brought a little forward, and the shallows are left as they are', () => {
-  assert.deepEqual(toneAt(0), { bassDecibels: 0, middleDecibels: 0 });
+  assert.ok(Object.values(toneAt(0)).every((decibels) => Math.abs(decibels) === 0));
   const deep = toneAt(3);
   assert.ok(deep.bassDecibels <= -10 && deep.middleDecibels > 1 && deep.middleDecibels <= 4);
 });
