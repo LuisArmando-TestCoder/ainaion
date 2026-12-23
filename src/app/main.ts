@@ -9,7 +9,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, whaleAt, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { hourOf, secondsUntil } from './cheats.ts';
@@ -227,7 +227,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales: WHALES.map((whale) => ({ at: whaleAt(whale, simulation.seconds()).at, lengthMetres: whale.lengthMetres })), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const quake = sanctuaries.quakeAt(walker.position);
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);

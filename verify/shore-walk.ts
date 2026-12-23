@@ -2,7 +2,7 @@
 import { createSound } from '../src/app/audio/sound.ts';
 import { add, normalize, scale, sub } from '../src/engine/math/index.ts';
 import { createSimulation, PACES, type Ground } from '../src/engine/physics/index.ts';
-import { PLANET, TERRAIN } from '../src/engine/world/index.ts';
+import { PLANET, TERRAIN, WHALES } from '../src/engine/world/index.ts';
 
 const RATE = 48000;
 const QUANTUM = 128;
@@ -39,7 +39,7 @@ export async function recordShoreWalk(seconds: number): Promise<{ readonly chann
     const up = normalize(position);
     const eye = add(position, add(scale(forward, -3), scale(up, 1.6)));
     stretches.push({ seconds: context.currentTime, waterDepth: SEA - shore.under(up).radius, swimming: swim > 0.5 });
-    sound.update({ ears: { position: eye, forward: normalize(sub(simulation.body().head, eye)), up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), limbsInWater: simulation.limbsInWater(), pouring: null, water: null, ground: 'sand', windAt: () => [0, 0, 0] }, STEP);
+    sound.update({ ears: { position: eye, forward: normalize(sub(simulation.body().head, eye)), up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), limbsInWater: simulation.limbsInWater(), pouring: null, water: null, whales: WHALES.map((whale) => ({ at: scale(up, -PLANET.radius), lengthMetres: whale.lengthMetres })), ground: 'sand', windAt: () => [0, 0, 0] }, STEP);
   };
   const ticks = Math.floor(seconds / STEP) - 1;
   for (let tick = 0; tick < ticks; tick++) {

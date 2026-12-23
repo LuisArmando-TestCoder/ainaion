@@ -2,7 +2,7 @@ import { type BreathState } from '../../engine/body/index.ts';
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type GroundKind } from '../../engine/world/index.ts';
+import { type GroundKind, WHALES } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
@@ -11,6 +11,8 @@ import { renderWater } from './bubbles.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
+import { type HeardWhale } from './whale-loudness.ts';
+import { createWhaleSound } from './whale-sound.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
 
 export interface Soundscape {
@@ -21,6 +23,7 @@ export interface Soundscape {
   readonly limbsInWater: readonly LimbInWater[];
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
+  readonly whales: readonly HeardWhale[];
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
 }
@@ -79,6 +82,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     loops.push(loop);
     return loop;
   };
+  const whaleSound = createWhaleSound(context, master, WHALES.map((whale) => whale.lengthMetres));
 
   const rumbleCut = new BiquadFilterNode(context, { type: 'highpass', frequency: BREATH_VOICE.rumbleHertz });
   const throat = new BiquadFilterNode(context, { type: 'lowpass' });
@@ -248,6 +252,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
         moveTo(waterPlace, scape.water, now);
         waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
       }
+      whaleSound.update(scape.whales, scape.ears.position, seconds);
       blow(scape, now);
       spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
