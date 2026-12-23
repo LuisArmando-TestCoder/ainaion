@@ -13,6 +13,9 @@ export const FINISH = {
   bloomBrightest: 12,
   bloomStrength: 0.055,
   bloomSpread: 0.8,
+  emberBloomStrength: 0.22,
+  emberVignette: 0.5,
+  emberGrain: 0.03,
   shaftDownscale: 4,
   shaftSteps: 28,
   shaftReach: 0.85,
@@ -100,13 +103,16 @@ fn historyAt(uv: vec2f) -> vec4f {
   let shifted = (centre + next / middle) / size;
   let first = (centre - 1.0) / size;
   let last = (centre + 2.0) / size;
-  let gathered = textureSampleLevel(history, smoothSampler, shifted, 0.0) * middle.x * middle.y
-    + textureSampleLevel(history, smoothSampler, vec2f(first.x, shifted.y), 0.0) * before.x * middle.y
-    + textureSampleLevel(history, smoothSampler, vec2f(last.x, shifted.y), 0.0) * after.x * middle.y
-    + textureSampleLevel(history, smoothSampler, vec2f(shifted.x, first.y), 0.0) * middle.x * before.y
-    + textureSampleLevel(history, smoothSampler, vec2f(shifted.x, last.y), 0.0) * middle.x * after.y;
+  let core = textureSampleLevel(history, smoothSampler, shifted, 0.0);
+  let left = textureSampleLevel(history, smoothSampler, vec2f(first.x, shifted.y), 0.0);
+  let right = textureSampleLevel(history, smoothSampler, vec2f(last.x, shifted.y), 0.0);
+  let above = textureSampleLevel(history, smoothSampler, vec2f(shifted.x, first.y), 0.0);
+  let below = textureSampleLevel(history, smoothSampler, vec2f(shifted.x, last.y), 0.0);
+  let gathered = core * middle.x * middle.y + left * before.x * middle.y + right * after.x * middle.y + above * middle.x * before.y + below * middle.x * after.y;
   let total = middle.x * middle.y + before.x * middle.y + after.x * middle.y + middle.x * before.y + middle.x * after.y;
-  return max(gathered / total, vec4f(0.0));
+  let darkest = min(core, min(min(left, right), min(above, below)));
+  let brightest = max(core, max(max(left, right), max(above, below)));
+  return clamp(gathered / total, darkest, brightest);
 }
 
 @fragment
@@ -313,15 +319,15 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy / size;
   let here = textureLoad(picture, vec2i(clip.xy), 0);
-  let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * ${f(FINISH.bloomStrength)} + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
+  let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let light = sharpened(vec2i(clip.xy), here.rgb) + glow * here.a;
   let mapped = toned(light * ${f(FINISH.exposure)} * textureLoad(eye, vec2i(0), 0).r);
   let level = luminance(mapped);
   let tint = mix(${rgb(FINISH.shadowTint)}, ${rgb(FINISH.lightTint)}, smoothstep(0.0, 0.7, level));
   let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;
   let corner = (uv - 0.5) * vec2f(1.0, 0.85);
-  let shaded = graded * (1.0 - ${f(FINISH.vignette)} * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));
-  let speck = (interleaved(clip.xy, lens.sun.w) - 0.5) * ${f(FINISH.grain)};
+  let shaded = graded * (1.0 - mix(${f(FINISH.vignette)}, ${f(FINISH.emberVignette)}, lens.eye.y) * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));
+  let speck = (interleaved(clip.xy, lens.sun.w) - 0.5) * mix(${f(FINISH.grain)}, ${f(FINISH.emberGrain)}, lens.eye.y);
   return vec4f(pow(clamp(shaded, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)) + speck, 1.0);
 }
 `;

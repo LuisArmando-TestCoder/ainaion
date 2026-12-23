@@ -1,3 +1,4 @@
+import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
@@ -649,6 +650,7 @@ fn isVoid(pixel: vec2i) -> bool {
 
 ${UNDERWATER_WGSL}
 ${MIDNIGHT_WGSL}
+${EMBER_DUSK_WGSL}
 fn underClouds() -> f32 {
   return 1.0 - smoothstep(PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0, PLANET_RADIUS + ${CLOUD_LAYER.top}.0, length(frame.camera.xyz));
 }
@@ -690,6 +692,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let surface = seaLimit(origin, direction, limit);
   let submerged = surface < limit;
+  let surfaceSeen = color;
   if (submerged) {
     color = shadeWater(pixel, origin + direction * surface, direction, color, limit, surface, sun);
     limit = surface;
@@ -709,6 +712,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let beforeAir = swimmer - behindAir;
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
   color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged, submerged);
+  color = atEmberDusk(color, surfaceSeen, direction, limit, depth <= 0.0 && !submerged, submerged);
   return vec4f(color * waterline(lens), select(1.0, 0.0, isVoid(pixel)));
 }
 `;
