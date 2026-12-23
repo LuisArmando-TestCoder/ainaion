@@ -42,6 +42,12 @@ export interface FrameView {
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
   readonly sanctuaries: readonly SanctuaryShown[];
+  readonly prism: PrismShown | undefined;
+}
+
+export interface PrismShown {
+  readonly openness: number;
+  readonly seconds: number;
 }
 
 export interface WendigoCopy {

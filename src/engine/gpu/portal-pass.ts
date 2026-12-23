@@ -10,8 +10,8 @@ export interface PortalPass {
 }
 
 const QUAD_VERTICES = 6;
-const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
-const LIGHT_OVER_WINDOW: GPUBlendState = { color: OVER, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
+const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
+const OPEN_AT = 3;
 
 export function packPortals(portals: readonly Portal[], open: number | undefined, eye: Vec3, out: Float32Array): Float32Array {
   const opened = open === undefined ? undefined : portals[open];
@@ -36,14 +36,15 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  const pipeline = device.createRenderPipeline({
-    label: 'portal',
+  const pipelineOf = (entryPoint: string, blend?: GPUBlendState): GPURenderPipeline => device.createRenderPipeline({
+    label: entryPoint,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'portalVertex' },
-    fragment: { module, entryPoint: 'portalFragment', targets: [{ format: SCENE_FORMAT, blend: LIGHT_OVER_WINDOW }] },
+    fragment: { module, entryPoint, targets: [{ format: SCENE_FORMAT, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
   });
+  const [lines, windowed] = [pipelineOf('lineFragment', ADDED_LIGHT), pipelineOf('windowFragment')];
   let window: GPUTexture | undefined;
   let group: GPUBindGroup | undefined;
   const windowOf = (width: number, height: number): GPUTexture => {
@@ -74,9 +75,14 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
         depthStencilAttachment: { view: scene.depth.createView(), depthReadOnly: true },
       });
-      pass.setPipeline(pipeline);
       pass.setBindGroup(0, groupOf(window ?? windowOf(1, 1)));
-      pass.draw(QUAD_VERTICES, Math.min(portals.length, PORTAL_SLOTS));
+      for (let slot = 0; slot < Math.min(portals.length, PORTAL_SLOTS); slot++) {
+        const isOpen = packed[slot * PORTAL_FLOATS + OPEN_AT] === 1;
+        for (const pipeline of isOpen ? [windowed, lines] : [lines]) {
+          pass.setPipeline(pipeline);
+          pass.draw(QUAD_VERTICES, 1, 0, slot);
+        }
+      }
       pass.end();
     },
   };

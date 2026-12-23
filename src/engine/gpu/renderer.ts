@@ -18,6 +18,7 @@ import { midnightOver } from '../world/midnight-look.ts';
 import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
+import { createHaloPass } from './halo-pass.ts';
 import { createFinishPass } from './finish-pass.ts';
 import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
@@ -111,7 +112,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
+    { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -141,7 +142,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex };
+      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);

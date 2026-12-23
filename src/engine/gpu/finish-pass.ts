@@ -1,10 +1,12 @@
-/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { createFullscreenPass } from './fullscreen.ts';
+import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
 import { type Lens, sameShot } from './temporal.ts';
+import type { PrismShown } from './view.ts';
 
 export interface FinishShot {
   readonly lens: Lens;
@@ -13,6 +15,7 @@ export interface FinishShot {
   readonly sun: Vec3;
   readonly seconds: number;
   readonly frameIndex: number;
+  readonly prism: PrismShown | undefined;
 }
 
 export interface FinishPass {
@@ -70,6 +73,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const eye = createFullscreenPass(device, 'eye', EYE_WGSL, SCENE_FORMAT, ['uniform', 'color', 'color']);
   const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler']);
 
+  const prism = createPrismPass(device);
+
   const target = (label: string, width: number, height: number): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   const eyes = HISTORIES.map(() => target('eye', 1, 1).createView());
@@ -103,6 +108,15 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return bound;
   };
 
+  const seenThroughMenu = (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, picture: GPUTextureView, bloom: GPUTextureView, shot: FinishShot): GPUTextureView => {
+    if (!shot.prism) {
+      prism.rest();
+      return picture;
+    }
+    const { inverseViewProjection } = shot.lens;
+    return prism.draw(encoder, { picture, depth: scene.depth.createView(), bloom }, output.width, output.height, { prism: shot.prism, inverseViewProjection, camera: shot.camera, sunOnScreen: sunOnScreen(shot.steady, shot.camera, shot.sun), frameIndex: shot.frameIndex });
+  };
+
   const describe = (shot: FinishShot, before: Past | undefined): void => {
     const put = (name: string, values: ArrayLike<number>): void => lensData.set(values, FINISH_LENS.offsets[name]);
     const passed = before ? Math.max(0, shot.seconds - before.seconds) : 0;
@@ -130,7 +144,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      grade.run(encoder, grade.bind(buffer, settled[now]!, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth), output.createView());
+      const seen = seenThroughMenu(encoder, scene, output, settled[now]!, levels[now]![0]!.view, shot);
+      grade.run(encoder, grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth), output.createView());
     },
   };
 }

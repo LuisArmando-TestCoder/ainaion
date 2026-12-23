@@ -1,8 +1,9 @@
-/** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The finish runs once, on the main picture. */
+/** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
+import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -34,6 +35,7 @@ export interface ScenePasses {
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
   readonly occlusion: OcclusionPass;
+  readonly halo: HaloPass;
   readonly finish: FinishPass;
 }
 
@@ -73,7 +75,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish } = passes;
+  const { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, halo, finish } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     whales.forget(scene);
@@ -170,6 +172,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
       describe(view, picture);
       oncePerFrame(encoder());
       const stats = drawAt(view, picture, undefined, runs, 0);
+      if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
       submit();
       return stats;

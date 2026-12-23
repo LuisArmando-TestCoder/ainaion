@@ -21,7 +21,5 @@ const HALO_EMBER = ${rgb(LOOK.ember)};
 const HALO_RIM_GAIN = ${f(LOOK.rimGain)};
 const HALO_GLOW_GAIN = ${f(LOOK.glowGain)};
 const HALO_FLOW_PER_PIXEL = ${f(LOOK.flowPerPixel)};
-const HALO_FIGURE_MIDDLE = ${f(LOOK.figureMiddle)};
-const HALO_FIGURE_REACH = ${f(LOOK.figureReach)};
 const HALO_FLOW_PER_SECOND = ${f(LOOK.flowPerSecond)};
 `;

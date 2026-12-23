@@ -3,7 +3,6 @@ import { DAY_SECONDS, hoursFromNoonAtSun, type LocalClock, type Place, PLACES } 
 
 const HOURS = 24;
 
-export const CHEAT_KEY = 'Backquote';
 export const CHEAT_SUN = { dawn: -0.06, dusk: 0.1 } as const;
 export const CHEAT_HOURS = ['dawn', 'noon', 'dusk', 'midnight'] as const;
 export type CheatHour = (typeof CHEAT_HOURS)[number];

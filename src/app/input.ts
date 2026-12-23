@@ -41,7 +41,7 @@ function connectedPad(): Gamepad | undefined {
   return [...navigator.getGamepads()].find((pad): pad is Gamepad => pad !== null && pad.mapping === 'standard');
 }
 
-export function createInput(target: HTMLElement, initialZoom: number, initialOrbit: number): Input {
+export function createInput(target: HTMLElement, initialZoom: number, initialOrbit: number, isListening: () => boolean, signal: AbortSignal): Input {
   const held = new Set<string>();
   let walking = false;
   let sprintLatched = false;
@@ -55,30 +55,32 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   const anyHeld = (keys: readonly string[]): boolean => keys.some((key) => held.has(key));
   const axis = (positive: readonly string[], negative: readonly string[]): number => (anyHeld(positive) ? 1 : 0) - (anyHeld(negative) ? 1 : 0);
 
+  const heard = { signal };
   window.addEventListener('keydown', (event) => {
+    if (!isListening()) return;
     if (PAGE_KEYS.has(event.code)) event.preventDefault();
     if (WALK_TOGGLE_KEYS.has(event.code) && !event.repeat) walking = !walking;
     held.add(event.code);
-  });
-  window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => held.clear());
+  }, heard);
+  window.addEventListener('keyup', (event) => held.delete(event.code), heard);
+  window.addEventListener('blur', () => held.clear(), heard);
   target.addEventListener('pointerdown', (event) => {
     drag = { x: event.clientX, y: event.clientY };
     target.setPointerCapture(event.pointerId);
-  });
+  }, heard);
   target.addEventListener('pointermove', (event) => {
     if (drag === undefined) return;
     orbit += (event.clientX - drag.x) * DRAG_RADIANS_PER_PIXEL;
     pitch = clampPitch(pitch + (event.clientY - drag.y) * DRAG_RADIANS_PER_PIXEL);
     drag = { x: event.clientX, y: event.clientY };
-  });
-  target.addEventListener('pointerup', () => (drag = undefined));
+  }, heard);
+  target.addEventListener('pointerup', () => (drag = undefined), heard);
   target.addEventListener(
     'wheel',
     (event) => {
       zoom = Math.min(FARTHEST_ZOOM, Math.max(NEAREST_ZOOM, zoom * Math.exp(event.deltaY * 0.0015)));
     },
-    { passive: true },
+    { passive: true, signal },
   );
 
   const readPad = (): { readonly move: readonly [number, number]; readonly look: readonly [number, number]; readonly sprinting: boolean; readonly sliding: boolean; readonly jumping: boolean } => {
@@ -96,6 +98,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
 
   return {
     read: (seconds) => {
+      if (!isListening()) held.clear();
       const pad = readPad();
       const keys: readonly [number, number] = [axis(RIGHT_KEYS, LEFT_KEYS), axis(AHEAD_KEYS, BACK_KEYS)];
       const usingKeys = keys[0] !== 0 || keys[1] !== 0;

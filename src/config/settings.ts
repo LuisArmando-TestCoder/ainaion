@@ -6,6 +6,7 @@ import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import { FINISH } from '../engine/gpu/shaders/finish.wgsl.ts';
+import { PRISM } from '../engine/gpu/shaders/prism.wgsl.ts';
 import { FLARE } from '../engine/gpu/shaders/flare.wgsl.ts';
 import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
 import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
@@ -121,6 +122,7 @@ import { UNDERWATER } from '../engine/gpu/shaders/underwater.wgsl.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { BREA_LOOK } from '../engine/gpu/shaders/brea.wgsl.ts';
+import { SLOWED } from '../app/audio/sound.ts';
 import { SIDECHAIN } from '../app/audio/sidechain.ts';
 import { FOOTSTEP_ON, SHORE, WIND_OVER } from '../app/audio/voices.ts';
 import { BUBBLE } from '../app/audio/bubbles.ts';
@@ -129,6 +131,7 @@ import { POURING } from '../app/audio/pouring-voice.ts';
 import { SANCTUARY_PLAY } from '../app/sanctuaries.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
 import { CHEAT_SUN } from '../app/cheats.ts';
+import { MENU_MOTION } from '../app/menu-motion.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
 import { PORTAL_VIEW } from '../app/portal-views.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
@@ -141,9 +144,9 @@ export const SETTINGS = {
   motion: { AWAKENING, PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SWIM_LEG, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK },
-  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING },
-  controls: { SANCTUARY_PLAY, STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW },
+  picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK },
+  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED },
+  controls: { SANCTUARY_PLAY, STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION },
 } as const;
 
 export const NOT_SETTINGS: readonly string[] = ['ASLEEP', 'SANCTUARY_VERTEX', 'DRY_LIMB', 'SOLID_LAYERS', 'SKY_FRAME', 'STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];

@@ -1,7 +1,15 @@
 /** @central The one way to build and run a full-screen pass: a covering triangle, a bind group of what it reads and the textures it fills. */
+import type { ScreenRegion } from '../world/portal.ts';
+import { confine } from './scene-targets.ts';
+
+export interface Part {
+  readonly target: GPUTexture;
+  readonly region: ScreenRegion;
+}
+
 export interface FullscreenPass {
   readonly bind: (...resources: readonly GPUBindingResource[]) => GPUBindGroup;
-  readonly run: (encoder: GPUCommandEncoder, group: GPUBindGroup, target: GPUTextureView, load?: GPULoadOp) => void;
+  readonly run: (encoder: GPUCommandEncoder, group: GPUBindGroup, target: GPUTextureView, load?: GPULoadOp, part?: Part) => void;
 }
 
 export type FullscreenReads = readonly ('uniform' | 'depth' | 'color' | 'sampler')[];
@@ -25,10 +33,11 @@ export function createFullscreenPass(device: GPUDevice, label: string, code: str
   });
   return {
     bind: (...resources) => device.createBindGroup({ label, layout, entries: resources.map((resource, binding) => ({ binding, resource })) }),
-    run: (encoder, group, target, load = 'clear') => {
+    run: (encoder, group, target, load = 'clear', part) => {
       const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: target, loadOp: load, storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
+      if (part) confine(pass, part.region, part.target);
       pass.draw(3);
       pass.end();
     },

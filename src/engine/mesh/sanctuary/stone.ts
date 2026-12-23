@@ -20,6 +20,13 @@ const BEDDING_BELOW = 0.03;
 
 const stoneCoat = (dice: Dice, paints: readonly Colour[] = STONE_PAINT.pale): Coat => ({ colour: pick(paints, dice()), stuff: 'stone', own: dice() });
 
+const SAGITTA = 0.003;
+
+function arcBand(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat): void {
+  const parts = Math.ceil((to - from) / (2 * Math.acos(1 - SAGITTA / Math.max(outer, SAGITTA))));
+  for (let part = 0; part < parts; part++) band(brush, from + ((to - from) * part) / parts, from + ((to - from) * (part + 1)) / parts, inner, outer, height, coat);
+}
+
 function band(brush: Brush, from: number, to: number, inner: number, outer: number, height: number, coat: Coat): void {
   brush.face([at(inner, from, height), at(outer, from, height), at(outer, to, height), at(inner, to, height)], UP, coat);
 }
@@ -34,7 +41,7 @@ function paveRing(brush: Brush, plan: SanctuaryPlan, [start, end]: readonly [num
     for (let index = 0; index < count; index++) {
       const [from, to] = [((index + shift) / count) * FULL_TURN, ((index + 1 + shift) / count) * FULL_TURN];
       const isBed = growsAt(plan, middle, (from + to) / 2, 0);
-      band(brush, from, to, inner, outer, floorAt(plan, middle) - (isBed ? 0.02 : 0.018 * dice()), stoneCoat(dice, isBed ? STONE_PAINT.soil : STONE_PAINT.paver));
+      arcBand(brush, from, to, inner, outer, floorAt(plan, middle) - (isBed ? 0.02 : 0.018 * dice()), stoneCoat(dice, isBed ? STONE_PAINT.soil : STONE_PAINT.paver));
     }
   }
 }

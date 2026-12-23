@@ -4,6 +4,8 @@ import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
+import { PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from '../src/engine/gpu/shaders/finish.wgsl.ts';
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
@@ -65,6 +67,9 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'sun shafts pool': SHAFT_POOL_WGSL,
   eye: EYE_WGSL,
   grade: GRADE_WGSL,
+  prism: PRISM_WGSL,
+  'void mask': VOID_MASK_WGSL,
+  halo: HALO_LINE_WGSL,
   ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
     [`grass scatter ${layer.name}`, grassScatterWgsl(SEED, layoutOf(layer))],
     [`grass ${layer.name}`, grassDrawWgsl(SEED, layoutOf(layer))],

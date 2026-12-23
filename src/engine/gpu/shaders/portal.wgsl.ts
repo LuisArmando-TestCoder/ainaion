@@ -1,3 +1,4 @@
+/** @central A portal's arch: its lines of light, and the window onto the view beyond. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. */
 import { PORTAL } from '../../world/portal.ts';
 import { FRAME } from '../frame-layout.ts';
 
@@ -31,6 +32,11 @@ struct PortalOut {
   @location(1) @interpolate(flat) which: u32,
 }
 
+struct ArchLight {
+  light: vec3f,
+  isWindow: bool,
+}
+
 @vertex
 fn portalVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) which: u32) -> PortalOut {
   let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
@@ -61,8 +67,7 @@ fn lightLine(away: f32, at: f32, width: f32, pixel: f32) -> f32 {
   return (1.0 - smoothstep(drawn * 0.5, drawn * 0.5 + pixel, abs(away - at))) * sqrt(width / drawn);
 }
 
-@fragment
-fn portalFragment(in: PortalOut) -> @location(0) vec4f {
+fn archLight(in: PortalOut) -> ArchLight {
   let portal = portals[in.which];
   let openness = portal.right.w;
   let spread = vec2f(smoothstep(0.15, 1.0, openness), smoothstep(0.0, 0.6, openness)) + vec2f(0.004);
@@ -70,18 +75,29 @@ fn portalFragment(in: PortalOut) -> @location(0) vec4f {
   let pixel = length(fwidth(in.local));
   let grandness = grandnessOf(portal);
   let reach = RIM * 1.5 * grandness;
-  if (away > reach) {
-    discard;
-  }
   let shimmer = (0.88 + 0.12 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0)) * smoothstep(0.0, 0.2, openness);
   let core = lightLine(away, 0.0, ${f(PORTAL.line)} * grandness, pixel) + 0.45 * lightLine(away, ${f(PORTAL.outerLineAt)} * grandness, ${f(PORTAL.outerLine)} * grandness, pixel);
   let faded = max(1.0 - abs(away) / reach, 0.0);
   let light = (LINE_CORE * core + LINE_GLOW * faded * faded * faded * 0.55) * shimmer;
-  let isWindow = away < 0.0 && portal.origin.w > 0.5;
-  if (!isWindow) {
-    return vec4f(light, 0.0);
+  return ArchLight(light, away < 0.0 && portal.origin.w > 0.5);
+}
+
+@fragment
+fn lineFragment(in: PortalOut) -> @location(0) vec4f {
+  let arch = archLight(in);
+  if (arch.isWindow) {
+    discard;
   }
-  let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0).rgb;
-  return vec4f(seen + light, 1.0);
+  return vec4f(arch.light, 0.0);
+}
+
+@fragment
+fn windowFragment(in: PortalOut) -> @location(0) vec4f {
+  let arch = archLight(in);
+  if (!arch.isWindow) {
+    discard;
+  }
+  let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0);
+  return vec4f(seen.rgb + arch.light, seen.a);
 }
 `;

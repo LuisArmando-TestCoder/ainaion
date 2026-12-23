@@ -1,3 +1,4 @@
+/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. */
 import { add, cross, mix, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { PITCH_DISTANCE_CURVE, sampleCurve, type CameraProfile } from './profiles.ts';
 import { createShake } from './shake.ts';
@@ -29,7 +30,9 @@ export interface CameraRig {
 
 export const DISTANCE_UNIT = 7;
 const COLLISION_MARGIN = 0.35;
-const MIN_DISTANCE = 0.6;
+const MIN_DISTANCE = 0.05;
+const LENS_ROOM = 0.2;
+const LIFT = { none: 2.2, full: 0.7, radians: 0.85, rate: 5, leastPitch: 0.14 } as const;
 const PULL_IN_RATE = 25;
 const RECOVER_RATE = 1.8;
 const WHISKER_ANGLE = 0.45;
@@ -55,6 +58,7 @@ export function createCameraRig(): CameraRig {
   const shake = createShake();
   let focus: Vec3 | undefined;
   let distance: number | undefined;
+  let lift = 0;
   let snapNext = true;
 
   return {
@@ -72,14 +76,28 @@ export function createCameraRig(): CameraRig {
       const goal = add(add(input.anchor, scale(up, profile.targetHeight)), scale(right, profile.shoulder));
       const follow = snapNext ? 1 : 1 - Math.exp(-profile.focusRate * seconds);
       focus = focus ? mix(focus, goal, follow) : goal;
-      const target = focus;
+      const chest = add(input.anchor, scale(up, profile.targetHeight));
+      const target = mix(chest, focus, occluder(chest, focus));
 
-      const pitch = clampPitch(profile.pitch + input.pitchOffset, profile);
+      const level = clampPitch(profile.pitch + input.pitchOffset, profile);
       const back = scale(rotateAround(input.forward, up, input.yaw), -1);
-      const offset = normalize(add(scale(back, Math.cos(pitch)), scale(up, Math.sin(pitch))));
-      const wanted = desiredDistance(input.zoom, pitch, profile);
+      const boomAt = (angle: number): Vec3 => normalize(add(scale(back, Math.cos(angle)), scale(up, Math.sin(angle))));
+      const wanted = desiredDistance(input.zoom, level, profile);
+      const roomAlong = (ray: Vec3): number => {
+        const beside = normalize(cross(ray, up));
+        const above = cross(beside, ray);
+        const reach = wanted * occluder(target, add(target, scale(ray, wanted)));
+        const end = add(target, scale(ray, reach));
+        const corners = [-LENS_ROOM, LENS_ROOM].flatMap((aside) => [add(end, scale(beside, aside)), add(end, scale(above, aside))]);
+        return reach * Math.min(...corners.map((corner) => occluder(target, corner))) - COLLISION_MARGIN;
+      };
+      const behind = wanted * occluder(target, add(target, scale(boomAt(Math.max(level, LIFT.leastPitch)), wanted))) - COLLISION_MARGIN;
+      const cramped = 1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind);
+      lift += (cramped - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
+      const pitch = clampPitch(level + lift * LIFT.radians, profile);
+      const offset = boomAt(pitch);
 
-      const direct = wanted * occluder(target, add(target, scale(offset, wanted))) - COLLISION_MARGIN;
+      const direct = roomAlong(offset);
       const whiskers = [-WHISKER_ANGLE, WHISKER_ANGLE].map((angle) => {
         const ray = rotateAround(offset, up, angle);
         return wanted * occluder(target, add(target, scale(ray, wanted)));
@@ -100,7 +118,9 @@ export function createCameraRig(): CameraRig {
 
       const [shakeX, shakeY] = shake.update(seconds);
       const side = normalize(cross(offset, up));
-      const eye = add(add(add(target, scale(offset, distance)), scale(side, shakeX)), scale(up, shakeY));
+      const still = add(target, scale(offset, distance));
+      const shaken = add(add(still, scale(side, shakeX)), scale(up, shakeY));
+      const eye = occluder(still, shaken) === 1 ? shaken : still;
       return { eye, target, up, fieldOfView: profile.fieldOfView };
     },
   };

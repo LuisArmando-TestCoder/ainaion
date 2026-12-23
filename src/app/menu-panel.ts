@@ -1,0 +1,84 @@
+/** @central The menu on the page. It shows every option at once, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
+import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
+
+export const MENU_KEYS = ['Escape', 'Backquote'] as const;
+export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed'] as const;
+export type Switch = (typeof SWITCHES)[number];
+const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sound', KeyP: 'speed' };
+const NOT_FOUND = 'None within reach';
+
+export interface MenuActions {
+  readonly goTo: (place: CheatPlace) => boolean;
+  readonly setHour: (hour: CheatHour) => void;
+  readonly restart: () => void;
+  readonly turn: Readonly<Record<Switch, (isOn: boolean) => void>>;
+}
+
+export interface MenuPanel {
+  readonly isOpen: () => boolean;
+  readonly press: (name: Switch, isOn: boolean) => void;
+}
+
+const isSwitch = (name: string | undefined): name is Switch => SWITCHES.some((each) => each === name);
+
+export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortSignal): MenuPanel {
+  const part = <Found extends HTMLElement>(selector: string): Found => {
+    const found = page.querySelector<Found>(selector);
+    if (!found) throw new Error(`The page has no ${selector}.`);
+    return found;
+  };
+  const menu = part('#menu');
+  const opener = part('#open');
+  const status = part('[data-status]');
+  const verse = status.textContent;
+
+  const isOpen = (): boolean => page.dataset.menu === 'open';
+  const show = (open: boolean): void => {
+    page.dataset.menu = open ? 'open' : 'closed';
+    menu.inert = !open;
+    opener.textContent = open ? 'Close' : 'Menu';
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) menu.focus({ preventScroll: true });
+    else {
+      status.textContent = verse;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+  };
+  const press = (name: Switch, isOn: boolean): void => {
+    part(`[data-cheat=${name}]`).setAttribute('aria-pressed', String(isOn));
+    actions.turn[name](isOn);
+  };
+  const flip = (name: Switch): void => press(name, part(`[data-cheat=${name}]`).getAttribute('aria-pressed') !== 'true');
+  const go = (place: CheatPlace): void => {
+    if (actions.goTo(place)) show(false);
+    else status.textContent = NOT_FOUND;
+  };
+
+  opener.addEventListener('click', () => show(!isOpen()), { signal });
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.repeat) return;
+      if (MENU_KEYS.some((key) => key === event.code)) show(!isOpen());
+      const name = SWITCH_KEYS[event.code];
+      if (name) flip(name);
+    },
+    { signal },
+  );
+  menu.addEventListener(
+    'click',
+    (event) => {
+      const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('button') : null;
+      if (!button) return;
+      const { place, hour, cheat, act } = button.dataset;
+      if (isCheatPlace(place)) go(place);
+      if (isCheatHour(hour)) actions.setHour(hour);
+      if (isSwitch(cheat)) flip(cheat);
+      if (act === 'resume') show(false);
+      if (act === 'restart') actions.restart();
+    },
+    { signal },
+  );
+  show(false);
+  return { isOpen, press };
+}

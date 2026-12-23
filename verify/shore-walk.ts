@@ -29,7 +29,7 @@ const shore: Ground = { under: (direction) => ({ radius: SEA + heightAt(Math.ata
 
 export async function recordShoreWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly stretches: readonly Stretch[] }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const sound = createSound(context, () => true);
+  const sound = createSound(new AbortController().signal, context, () => true);
   const simulation = createSimulation(shore, [0, 0, 1], [1, 0, 0]);
   for (let settled = 0; settled < SETTLES; settled += STEP) simulation.step({ forward: 0, turn: 0 }, STEP);
   const stretches: Stretch[] = [];

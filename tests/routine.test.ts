@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clockText } from '../src/app/clock-text.ts';
+import { clockLines } from '../src/app/readout.ts';
 import { createCreature, headOf, stepCreature, type Creature } from '../src/engine/life/creature.ts';
 import type { Stranger } from '../src/engine/life/mind.ts';
 import type { Terrain } from '../src/engine/life/pathfinding.ts';
@@ -39,7 +39,7 @@ test('the day number is global but turns over at each place\u2019s own midnight'
   assert.ok(localClock(first, midnightAt(first) + 1).hour < 0.05);
   assert.ok(Math.abs(midnightAt(first) - midnightAt(second)) > HOUR_SECONDS);
   assert.equal(localClock(first, midnightAt(first) + 1 + DAY_SECONDS).day, localClock(first, midnightAt(first) + 1).day + 1);
-  assert.equal(clockText({ day: 0, hour: 14.5 }), 'day 1 \u00b7 14:30');
+  assert.deepEqual(clockLines({ day: 0, hour: 14.5 }), ['14:30', 'Day 1']);
 });
 
 test('the daily list offers each chore in its hours, once a day', () => {

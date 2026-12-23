@@ -20,10 +20,11 @@ export function advanceClock(pending: number, elapsedSeconds: number, timeScale 
   return { steps, pending: remaining, blend: remaining / STEP_SECONDS };
 }
 
-export function startFixedStepLoop(handlers: LoopHandlers): void {
+export function startFixedStepLoop(handlers: LoopHandlers, signal?: AbortSignal): void {
   let previous = performance.now();
   let pending = 0;
   const frame = (now: number): void => {
+    if (signal?.aborted) return;
     const frameSeconds = (now - previous) / 1000;
     const advance = advanceClock(pending, frameSeconds, handlers.timeScale?.() ?? 1);
     previous = now;

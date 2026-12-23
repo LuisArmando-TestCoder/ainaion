@@ -1,0 +1,57 @@
+/** @central Smooths what only moves once a step. It remembers the numbers of the step before and shows a mix of the two, so animals and the Wendigo glide in slow motion and on fast screens. It shows the newest numbers as they are when steps were skipped or something jumped. */
+import { STEP_SECONDS } from '../engine/clock/index.ts';
+
+export interface InBetween {
+  readonly mix: (fresh: Float32Array, used: number, seconds: number, blend: number) => Float32Array;
+}
+
+export interface Layout {
+  readonly stride: number;
+  readonly turnsAt?: number;
+  readonly farthestMove: number;
+}
+
+const QUATERNION = 4;
+
+function signBetween(before: Float32Array, after: Float32Array, at: number): number {
+  let along = 0;
+  for (let index = at; index < at + QUATERNION; index++) along += before[index]! * after[index]!;
+  return along < 0 ? -1 : 1;
+}
+
+export function createInBetween(size: number, { stride, turnsAt, farthestMove }: Layout): InBetween {
+  let before = new Float32Array(size);
+  let after = new Float32Array(size);
+  const shown = new Float32Array(size);
+  let steppedAt = -Infinity;
+  let isJoined = false;
+  let usedBefore = 0;
+
+  const remember = (fresh: Float32Array, used: number, seconds: number): void => {
+    [before, after] = [after, before];
+    after.set(fresh);
+    isJoined = seconds - steppedAt < STEP_SECONDS * 1.5 && used === usedBefore;
+    steppedAt = seconds;
+    usedBefore = used;
+  };
+  const mixPart = (from: number, blend: number): void => {
+    const sign = turnsAt === undefined ? 1 : signBetween(before, after, from + turnsAt);
+    let farthest = 0;
+    for (let index = from; index < from + stride; index++) {
+      const step = after[index]! - before[index]! * sign;
+      farthest = Math.max(farthest, Math.abs(step));
+      shown[index] = after[index]! - step * (1 - blend);
+    }
+    if (farthest > farthestMove) shown.set(after.subarray(from, from + stride), from);
+  };
+
+  return {
+    mix: (fresh, used, seconds, blend) => {
+      if (seconds !== steppedAt) remember(fresh, used, seconds);
+      if (!isJoined || blend >= 1) return fresh;
+      shown.set(after);
+      for (let from = 0; from < used * stride; from += stride) mixPart(from, blend);
+      return shown;
+    },
+  };
+}

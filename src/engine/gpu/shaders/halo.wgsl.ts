@@ -1,0 +1,47 @@
+/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal; then one line is laid around everything marked. A being that is halfway through a portal is one shape with one outline. */
+import { FRAME } from '../frame-layout.ts';
+import { COVER_WGSL } from './screen.wgsl.ts';
+import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
+
+export const VOID_MASK_WGSL = `
+${VOID_MARK_WGSL}
+@group(0) @binding(0) var picture: texture_2d<f32>;
+${COVER_WGSL}
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return vec4f(step(textureLoad(picture, vec2i(clip.xy), 0).a, VOID_MARK_BELOW));
+}
+`;
+
+export const HALO_LINE_WGSL = `
+${FRAME.wgsl}
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var mask: texture_2d<f32>;
+${COVER_WGSL}
+${HALO_WGSL}
+fn isVoid(pixel: vec2i) -> bool {
+  return textureLoad(mask, clamp(pixel, vec2i(0), vec2i(textureDimensions(mask)) - vec2i(1)), 0).r > 0.5;
+}
+
+fn voidAround(pixel: vec2i, pixels: f32) -> f32 {
+  var covered = 0.0;
+  for (var bearing = 0; bearing < HALO_BEARINGS; bearing++) {
+    covered += select(0.0, 1.0, isVoid(pixel + vec2i(round(HALO_OFFSETS[bearing] * pixels))));
+  }
+  return min(1.0, 2.0 * covered / f32(HALO_BEARINGS));
+}
+
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let pixel = vec2i(clip.xy);
+  if (isVoid(pixel)) {
+    return vec4f(0.0);
+  }
+  let scale = frame.screen.y / HALO_REFERENCE_HEIGHT;
+  let rim = voidAround(pixel, max(1.0, HALO_RIM_PIXELS * scale));
+  let glow = voidAround(pixel, max(1.0, HALO_GLOW_PIXELS * scale));
+  let flow = 0.5 + 0.5 * sin((clip.y + 3.0 * sin(clip.x * HALO_FLOW_PER_PIXEL / scale)) * HALO_FLOW_PER_PIXEL / scale - frame.camera.w * HALO_FLOW_PER_SECOND);
+  let lava = mix(HALO_EMBER, HALO_GOLD, 0.35 + 0.65 * flow);
+  return vec4f(lava * (HALO_RIM_GAIN * rim + glow * HALO_GLOW_GAIN * (1.0 - rim)), rim);
+}
+`;

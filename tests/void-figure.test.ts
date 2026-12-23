@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
+import { beingOnScreen } from '../src/engine/gpu/halo-pass.ts';
+import { SHADERS } from '../verify/shader-sources.ts';
+import { lensOf } from '../src/app/portal-views.ts';
 import { haloBearings, haloStrength, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
 
 test('the being is drawn as pure black with its mark and never asks for light', () => {
@@ -30,4 +33,23 @@ test('the rim stays a thin line at any resolution and never thinner than a pixel
   assert.equal(pixelsAt(VOID_FIGURE.rimPixels, 2 * VOID_FIGURE.referenceHeight), 2 * VOID_FIGURE.rimPixels);
   assert.equal(pixelsAt(VOID_FIGURE.rimPixels, 90), 1);
   assert.ok(VOID_FIGURE.rimPixels < VOID_FIGURE.glowPixels && VOID_FIGURE.rimPixels <= 2);
+});
+
+test('one outline is laid over the finished picture, around the being here and the part of it seen through a portal', () => {
+  assert.match(SHADERS.portal!, /return vec4f\(seen\.rgb \+ arch\.light, seen\.a\);/, 'the window forgets where the being is black');
+  assert.match(SHADERS['void mask']!, /textureLoad\(picture/);
+  assert.doesNotMatch(SHADERS.composite!, /HALO_/, 'an outline drawn before the portals is covered by them');
+});
+
+test('the outline is looked for everywhere on the screen the being can reach, and nowhere when it is behind the camera', () => {
+  const being = [0, 420, 0] as const;
+  const seenFrom = (metres: number) => ({ eye: [0, 421.3, -metres] as const, target: [0, 421.3, 0] as const, up: [0, 1, 0] as const, fieldOfView: 0.9 });
+  const close = lensOf(seenFrom(3), 1.6);
+  const region = beingOnScreen(close.viewProjection, close.camera, being)!;
+  assert.ok(region.left < 0.2 && region.right > 0.8 && region.top === 0 && region.bottom === 1);
+  const far = lensOf(seenFrom(60), 1.6);
+  const spot = beingOnScreen(far.viewProjection, far.camera, being)!;
+  assert.ok(spot.right - spot.left < 0.1 && spot.left < 0.5 && spot.right > 0.5);
+  const away = lensOf({ ...seenFrom(3), target: [0, 421.3, -9] }, 1.6);
+  assert.equal(beingOnScreen(away.viewProjection, away.camera, being), null);
 });

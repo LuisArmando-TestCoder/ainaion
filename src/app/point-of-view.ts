@@ -1,9 +1,8 @@
-/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes, looking where the body faces. A key toggles between them, and the camera eases over, passing beside the head and never through it. */
+/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes, looking where the body faces. The menu or V toggles between them, and the camera eases over, passing beside the head and never through it. */
 import type { CameraPose } from '../engine/camera/index.ts';
 import { add, cross, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 
 export const POINT_OF_VIEW = {
-  toggleKey: 'KeyV',
   switchSeconds: 0.7,
   eyeHeight: 1.62,
   eyeAhead: 0.18,

@@ -6,49 +6,80 @@
 <title>Ainaion</title>
 <meta name="claude:search" content="A contemplative 3D desert walk rendered with a hand-written WebGPU engine. A lone dark figure crosses endless noise-generated sand dunes under a black sky, leaving footprints that the wind slowly fills while a low sun turns. Walk with W A S D or let the figure journey on its own; drag to look around. Similar to Journey-style sand walking scenes.">
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #cbbfae; overflow: hidden; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  @font-face { font-family: Archivo; src: url(data:font/woff2;base64,__FONT__) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+  :root { --edge: clamp(14px, 2.6vmin, 30px); --label: clamp(14px, 2.5vmin, 22px); --title: clamp(28px, 6vmin, 54px); --small: clamp(11px, 1.65vmin, 13.5px); }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font: 400 var(--label)/1.2 Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 125%; letter-spacing: -0.01em; }
   #world { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
   #world:active { cursor: grabbing; }
-  .veil { position: fixed; left: 0; right: 0; top: 9vh; text-align: center; pointer-events: none; animation: fade 14s ease-in forwards; }
-  .veil h1 { margin: 0; font-weight: 400; font-size: clamp(28px, 4vw, 46px); letter-spacing: 0.5em; padding-left: 0.5em; }
-  .veil p { margin: 14px 0 0; font-style: italic; font-size: 15px; opacity: 0.8; }
-  .hint { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 12px; letter-spacing: 0.12em; opacity: 0.45; pointer-events: none; animation: fade 22s ease-in forwards; }
-  #clock { position: fixed; right: 14px; top: 12px; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 0.1em; opacity: 0.55; pointer-events: none; }
-  #stats { position: fixed; left: 10px; top: 10px; font: 12px ui-monospace, Menlo, monospace; padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none; }
-  #cheats { position: fixed; left: 12px; bottom: 12px; width: 250px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); color: #eee; font: 12px ui-monospace, Menlo, monospace; }
-  #cheats h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }
-  #cheats p { margin: 8px 0 4px; opacity: 0.7; }
-  #cheats .row { display: flex; flex-wrap: wrap; gap: 4px; }
-  #cheats button { font: inherit; color: inherit; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 4px; padding: 4px 7px; cursor: pointer; }
-  #cheats button:hover { background: rgba(255, 255, 255, 0.25); }
-  #cheats label { display: block; margin-top: 8px; }
+  button { all: unset; cursor: pointer; transition: opacity 0.2s; }
+  button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.28em; }
+  button:focus-visible { outline: 1.5px solid #fff; outline-offset: 5px; }
+  .corner { position: fixed; z-index: 2; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); }
+  .top { top: var(--edge); }
+  .left { left: var(--edge); }
+  .right { right: var(--edge); text-align: right; }
+  .middle { left: 50%; transform: translateX(-50%); text-align: center; }
+  .lines small { display: block; font-size: var(--small); line-height: 1.45; }
+  #open { opacity: 0.75; }
+  #open:hover, #open:focus-visible { opacity: 1; }
+  #stats { visibility: hidden; pointer-events: none; font-variant-numeric: tabular-nums; }
+  body[data-menu="open"] #stats, #stats[data-pinned] { visibility: visible; }
+  #menu { outline: none; position: fixed; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.45s, visibility 0s 0.45s; }
+  body[data-menu="open"] #menu { visibility: visible; opacity: 1; transition: opacity 0.7s 0.15s, visibility 0s; }
+  #menu button, #menu a { pointer-events: auto; }
+  .side { position: fixed; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .upper { top: 17vh; }
+  .lower { bottom: 13vh; }
+  .block { position: fixed; left: clamp(52px, 9vw, 150px); right: clamp(52px, 9vw, 150px); bottom: 12vh; }
+  .title { display: flex; flex-direction: column; align-items: flex-start; font-size: var(--title); line-height: 1.04; letter-spacing: -0.025em; }
+  .title h1 { margin: 0; font-size: inherit; font-weight: 700; }
+  .columns { display: flex; flex-wrap: wrap; gap: 2.2em clamp(22px, 3.4vw, 56px); margin-top: 2.6em; font-size: var(--small); line-height: 1.5; letter-spacing: 0; }
+  .columns section { display: flex; flex-direction: column; align-items: flex-start; }
+  .columns h2 { margin: 0 0 0.45em; font-size: inherit; font-weight: 700; }
+  .columns dl { display: grid; grid-template-columns: auto auto; gap: 0 1.6em; margin: 0; }
+  .columns dd { margin: 0; }
+  [data-cheat]::after { content: "off"; margin-left: 0.7em; opacity: 0.75; }
+  [data-cheat][aria-pressed="true"]::after { content: "on"; font-weight: 700; opacity: 1; }
+  .foot { position: fixed; bottom: var(--edge); left: 0; right: 0; text-align: center; font-size: var(--small); }
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
-  body[data-state="failed"] .veil, body[data-state="failed"] .hint { display: none; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-style: italic; opacity: 0.7; }
-  body:not([data-state="loading"]) #loading { display: none; }
-  @keyframes fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  body[data-state="failed"] .corner { display: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
+  body[data-state="loading"] #loading { opacity: 1; transition: none; }
+  body[data-state="loading"] .corner { visibility: hidden; }
+  @media (pointer: coarse) { .columns button { padding: 0.35em 0; } }
+  @media (max-width: 640px), (max-height: 520px) { .block { bottom: 9vh; } .columns { margin-top: 1.4em; gap: 1.2em 22px; } .keys { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu, #loading { transition: none; } }
 </style>
 </head>
 <body data-state="loading">
 <canvas id="world"></canvas>
-<div id="loading">Gathering the dunes</div>
-<div class="veil"><h1>AINAION</h1><p>Vrikshavalliyam ha, soya re vanachare</p></div>
-<div class="hint">W A S D to move &middot; Shift to sprint &middot; C to slide &middot; X to walk or jog &middot; V for first or third person &middot; drag or arrow keys to look &middot; scroll to rise into space &middot; gamepad ready &middot; M to mute &middot; P for stats</div>
-<div id="stats" hidden></div>
-<div id="clock"></div>
-<div id="cheats" hidden>
-  <h2>Cheats</h2>
-  <p>Go to</p>
-  <div class="row"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="garden">Garden</button><button data-place="pillars">Pillars</button><button data-place="ruins">Sanctuary</button><button data-place="monster">Monster</button><button data-place="whale-rays">Whale before the sun</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="snow">Snow</button><button data-place="water">Deep water</button><button data-place="tree">Tree</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></div>
-  <p>Time of day</p>
-  <div class="row"><button data-hour="dawn">Dawn</button><button data-hour="noon">Noon</button><button data-hour="dusk">Dusk</button><button data-hour="midnight">Midnight</button></div>
-  <div class="row"><button data-place="sand" data-hour="midnight">Midnight sand</button><button data-place="water" data-hour="midnight">Midnight water</button><button data-place="snow" data-hour="midnight">Midnight snow</button><button data-place="grass" data-hour="midnight">Midnight meadow</button></div>
-  <label><input type="checkbox" data-cheat="sprint"> Always sprint</label>
-  <label><input type="checkbox" data-cheat="wind"> Strong wind</label>
-  <label><input type="checkbox" data-cheat="rays" checked> Sun rays around whales</label>
-  <p data-status></p>
+<button id="open" class="corner top left" aria-controls="menu" aria-expanded="false">Menu</button>
+<div id="stats" class="corner top right lines"></div>
+<div id="menu" role="dialog" aria-label="Menu" tabindex="-1" inert>
+  <div id="clock" class="corner top middle lines"></div>
+  <button class="side left upper" data-hour="dawn">Dawn</button>
+  <button class="side left lower" data-hour="midnight">Midnight</button>
+  <button class="side right upper" data-hour="noon">Noon</button>
+  <button class="side right lower" data-hour="dusk">Dusk</button>
+  <div class="block">
+    <div class="title">
+      <h1>Ainaion</h1>
+      <button data-act="resume">Resume</button>
+      <button data-act="restart">Restart</button>
+    </div>
+    <div class="columns">
+      <section><h2>Land</h2><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button></section>
+      <section><h2>Built</h2><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></section>
+      <section><h2>Living</h2><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="whale-rays">Whale before the sun</button></section>
+      <section><h2>Midnight</h2><button data-place="sand" data-hour="midnight">Sand</button><button data-place="water" data-hour="midnight">Water</button><button data-place="snow" data-hour="midnight">Snow</button><button data-place="grass" data-hour="midnight">Meadow</button></section>
+      <section><h2>World</h2><button data-cheat="sprint" aria-pressed="false">Always sprint</button><button data-cheat="wind" aria-pressed="false">Strong wind</button><button data-cheat="rays" aria-pressed="true">Sun rays around whales</button><button data-cheat="eyes" aria-pressed="false">First person (V)</button><button data-cheat="sound" aria-pressed="true">Sound (M)</button><button data-cheat="speed" aria-pressed="false">Keep speed on screen (P)</button></section>
+      <section class="keys"><h2>Keys</h2><dl><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></section>
+    </div>
+  </div>
+  <div class="foot" data-status role="status">Vrikshavalliyam ha, soya re vanachare</div>
 </div>
+<div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>
