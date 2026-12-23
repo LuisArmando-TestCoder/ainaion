@@ -1,4 +1,4 @@
-import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack } from '../engine/camera/index.ts';
+import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT } from '../engine/camera/index.ts';
 import { type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
 import { PLANET, type Sight } from '../engine/world/index.ts';
@@ -23,7 +23,10 @@ export interface FollowCamera {
   readonly states: () => readonly string[];
 }
 
-export const SPACE_ZOOM = PLANET.radius / 2;
+const zoomAbovePlanet = (radiiAboveGround: number): number => (PLANET.radius * radiiAboveGround) / DISTANCE_UNIT;
+export const SPACE_ZOOM = zoomAbovePlanet(2.5);
+export const FARTHEST_ZOOM = zoomAbovePlanet(3.2);
+export const NEAREST_ZOOM = 0.5;
 const SPACE_ENTER_ZOOM = 12;
 const AIRBORNE_SECONDS = 0.25;
 const LANDING_SECONDS = 0.7;

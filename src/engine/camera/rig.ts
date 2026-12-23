@@ -35,6 +35,7 @@ const RECOVER_RATE = 1.8;
 const WHISKER_ANGLE = 0.45;
 const WHISKER_WEIGHT = 0.5;
 const ORBIT_FREEDOM = 0.2;
+const CLEAR_OF_THE_HORIZON = 0.2;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
@@ -47,7 +48,7 @@ export function clampPitch(pitch: number, profile: CameraProfile): number {
 
 export function desiredDistance(zoom: number, pitch: number, profile: CameraProfile): number {
   const groundCurve = sampleCurve(PITCH_DISTANCE_CURVE, pitch);
-  return DISTANCE_UNIT * zoom * profile.distance * (groundCurve + (1 - groundCurve) * profile.core);
+  return DISTANCE_UNIT * zoom * profile.distance * (groundCurve + (1 - groundCurve) * profile.overview);
 }
 
 export function createCameraRig(): CameraRig {
@@ -71,7 +72,7 @@ export function createCameraRig(): CameraRig {
       const goal = add(add(input.anchor, scale(up, profile.targetHeight)), scale(right, profile.shoulder));
       const follow = snapNext ? 1 : 1 - Math.exp(-profile.focusRate * seconds);
       focus = focus ? mix(focus, goal, follow) : goal;
-      const target = mix(focus, [0, 0, 0], profile.core);
+      const target = focus;
 
       const pitch = clampPitch(profile.pitch + input.pitchOffset, profile);
       const back = scale(rotateAround(input.forward, up, input.yaw), -1);
@@ -84,7 +85,7 @@ export function createCameraRig(): CameraRig {
         return wanted * occluder(target, add(target, scale(ray, wanted)));
       });
       const anticipated = wanted + (Math.min(...whiskers) - wanted) * WHISKER_WEIGHT;
-      const freedom = smoothstep(0, ORBIT_FREEDOM, profile.core);
+      const freedom = smoothstep(0, ORBIT_FREEDOM, profile.overview) * smoothstep(0, CLEAR_OF_THE_HORIZON, pitch);
       const limit = Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom);
       const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
       const allowed = collided + (wanted - collided) * freedom;
@@ -100,8 +101,7 @@ export function createCameraRig(): CameraRig {
       const [shakeX, shakeY] = shake.update(seconds);
       const side = normalize(cross(offset, up));
       const eye = add(add(add(target, scale(offset, distance)), scale(side, shakeX)), scale(up, shakeY));
-      const spaceUp = normalize(cross(up, normalize(cross(input.forward, up))));
-      return { eye, target, up: normalize(mix(up, spaceUp, profile.core)), fieldOfView: profile.fieldOfView };
+      return { eye, target, up, fieldOfView: profile.fieldOfView };
     },
   };
 }

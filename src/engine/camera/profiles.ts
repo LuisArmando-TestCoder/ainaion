@@ -11,7 +11,7 @@ export interface CameraProfile {
   readonly pitchMin: number;
   readonly pitchMax: number;
   readonly focusRate: number;
-  readonly core: number;
+  readonly overview: number;
   readonly blendRate: number;
 }
 
@@ -26,7 +26,7 @@ const WALK: CameraProfile = {
   pitchMin: -GROUND_PITCH_LIMIT,
   pitchMax: GROUND_PITCH_LIMIT,
   focusRate: 6.6,
-  core: 0,
+  overview: 0,
   blendRate: 1.6,
 };
 
@@ -36,7 +36,7 @@ export const CAMERA_PROFILES: Readonly<Record<CameraState, CameraProfile>> = {
   dig: { ...WALK, fieldOfView: 0.85, distance: 0.6, targetHeight: 0.7, shoulder: 0.5, pitch: 0.55, blendRate: 2.5 },
   flight: { ...WALK, fieldOfView: 1.0, distance: 1.25, pitch: 0.3, focusRate: 9, blendRate: 3 },
   landing: { ...WALK, fieldOfView: 0.95, distance: 1.1, pitch: 0.22, focusRate: 8, blendRate: 2 },
-  space: { ...WALK, fieldOfView: 0.9, shoulder: 0, pitch: 1.39, pitchMin: 0.2, pitchMax: 1.45, focusRate: 2, core: 1, blendRate: 0.9 },
+  space: { ...WALK, shoulder: 0, pitch: 1.39, pitchMin: 0.2, pitchMax: 1.45, overview: 1, blendRate: 0.9 },
 };
 
 export const PITCH_DISTANCE_CURVE: readonly (readonly [number, number])[] = [
@@ -69,7 +69,7 @@ export function mixProfiles(a: CameraProfile, b: CameraProfile, t: number): Came
     pitchMin: lerp(a.pitchMin, b.pitchMin),
     pitchMax: lerp(a.pitchMax, b.pitchMax),
     focusRate: lerp(a.focusRate, b.focusRate),
-    core: lerp(a.core, b.core),
+    overview: lerp(a.overview, b.overview),
     blendRate: lerp(a.blendRate, b.blendRate),
   };
 }

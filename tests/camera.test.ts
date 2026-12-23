@@ -16,7 +16,7 @@ const fields = Object.keys(CAMERA_PROFILES.walk) as (keyof CameraProfile)[];
 
 test('every ground profile keeps pitch within ±70° of local up', () => {
   const random = createRng(8);
-  for (const state of CAMERA_STATES.filter((name) => CAMERA_PROFILES[name].core === 0)) {
+  for (const state of CAMERA_STATES.filter((name) => CAMERA_PROFILES[name].overview === 0)) {
     for (let i = 0; i < 200; i++) {
       const pitch = clampPitch((random() - 0.5) * 10, CAMERA_PROFILES[state]);
       assert.ok(Math.abs(pitch) <= GROUND_PITCH_LIMIT + 1e-12, `${state} pitch ${pitch}`);

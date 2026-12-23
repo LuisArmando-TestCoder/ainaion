@@ -1,4 +1,4 @@
-import { PLANET } from '../engine/world/index.ts';
+import { FARTHEST_ZOOM, NEAREST_ZOOM } from './follow-camera.ts';
 import { STILL, withoutDeadZone, type MoveCommand } from './steering.ts';
 
 export interface Controls {
@@ -31,8 +31,6 @@ const LOOK_UP_KEYS = ['ArrowUp'];
 const LOOK_DOWN_KEYS = ['ArrowDown'];
 const PAGE_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11 } as const;
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = PLANET.radius * 0.6;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const LOOK_RADIANS_PER_SECOND = 2.2;
 const PITCH_INPUT_LIMIT = 1.4;
@@ -78,7 +76,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   target.addEventListener(
     'wheel',
     (event) => {
-      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(event.deltaY * 0.0015)));
+      zoom = Math.min(FARTHEST_ZOOM, Math.max(NEAREST_ZOOM, zoom * Math.exp(event.deltaY * 0.0015)));
     },
     { passive: true },
   );
