@@ -167,11 +167,11 @@ export interface GreeneryRecipe {
 }
 
 export const GREENERY = {
-  crown: { sprigs: [1350, 1700], leafLong: [0.22, 0.3], leafSlim: [0.4, 0.52], droops: [0, 0.3], streamers: [0, 0], strands: [0, 9], tufts: [120, 320], ferns: [1, 4], rosettes: [1, 4], creepers: [0, 90], mossy: [0.18, 0.34] },
-  umbrella: { sprigs: [1100, 1450], leafLong: [0.2, 0.28], leafSlim: [0.34, 0.46], droops: [0, 0.2], streamers: [0, 0], strands: [4, 20], tufts: [80, 240], ferns: [1, 4], rosettes: [2, 6], creepers: [0, 260], mossy: [0.14, 0.32] },
-  weeper: { sprigs: [420, 560], leafLong: [0.2, 0.26], leafSlim: [0.26, 0.34], droops: [0.7, 1.1], streamers: [150, 210], strands: [0, 6], tufts: [180, 420], ferns: [2, 6], rosettes: [0, 3], creepers: [0, 160], mossy: [0.34, 0.52] },
+  crown: { sprigs: [1350, 1700], leafLong: [0.22, 0.3], leafSlim: [0.4, 0.52], droops: [0, 0.3], streamers: [0, 0], strands: [4, 16], tufts: [120, 320], ferns: [1, 4], rosettes: [1, 4], creepers: [0, 90], mossy: [0.3, 0.55] },
+  umbrella: { sprigs: [1100, 1450], leafLong: [0.2, 0.28], leafSlim: [0.34, 0.46], droops: [0, 0.2], streamers: [0, 0], strands: [4, 20], tufts: [80, 240], ferns: [1, 4], rosettes: [2, 6], creepers: [0, 260], mossy: [0.26, 0.5] },
+  weeper: { sprigs: [420, 560], leafLong: [0.2, 0.26], leafSlim: [0.26, 0.34], droops: [0.7, 1.1], streamers: [150, 210], strands: [0, 6], tufts: [180, 420], ferns: [2, 6], rosettes: [0, 3], creepers: [0, 160], mossy: [0.45, 0.68] },
   sapling: { sprigs: [260, 380], leafLong: [0.19, 0.26], leafSlim: [0.4, 0.55], droops: [0, 0.35], streamers: [0, 0], strands: [0, 0], tufts: [0, 40], ferns: [0, 0], rosettes: [0, 0], creepers: [0, 0], mossy: [0.05, 0.3] },
-  leaner: { sprigs: [420, 720], leafLong: [0.22, 0.3], leafSlim: [0.4, 0.55], droops: [0.1, 0.6], streamers: [0, 0], strands: [44, 74], tufts: [1500, 2300], ferns: [8, 15], rosettes: [3, 8], creepers: [300, 560], mossy: [0.62, 0.85] },
+  leaner: { sprigs: [420, 720], leafLong: [0.22, 0.3], leafSlim: [0.4, 0.55], droops: [0.1, 0.6], streamers: [0, 0], strands: [60, 95], tufts: [1500, 2300], ferns: [8, 15], rosettes: [3, 8], creepers: [300, 560], mossy: [0.62, 0.85] },
 } as const satisfies Record<TreeKind, GreeneryRecipe>;
 
 const isRange = (value: unknown): value is Range => Array.isArray(value);

@@ -23,7 +23,7 @@ export const FOREST_PAINT = {
 } as const satisfies Record<TreeKind, TreePaint>;
 
 export const GREENERY_PAINT = {
-  strand: [linearOf('#d3d78a'), linearOf('#b9c86c'), linearOf('#e6e4b0')],
+  strand: [linearOf('#a9b37c'), linearOf('#8d9c60'), linearOf('#c2c59c')],
   tuft: [toward('#93ae34', 0.85), toward('#6f8f2b', 0.85), toward('#b3bd4d', 0.85)],
   fern: [toward('#4f9136', 0.85), toward('#6ea83c', 0.85)],
   rosette: [toward('#5d9a48', 0.85), linearOf('#b5535c'), linearOf('#e08a6d')],

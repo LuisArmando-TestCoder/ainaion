@@ -1,6 +1,6 @@
-/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. */
+/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. */
 import { sphereTouches, type Plane } from '../math/frustum.ts';
-import { add, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
@@ -8,6 +8,7 @@ import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 export interface TreeLens {
   readonly eye: Vec3;
   readonly planes: readonly Plane[];
+  readonly being?: Vec3;
   readonly bandOf?: (metres: number, band: Band) => number;
 }
 
@@ -16,6 +17,7 @@ export interface TreeRun {
   readonly band: Band;
   readonly first: number;
   readonly count: number;
+  readonly isVeiling: boolean;
 }
 
 export const MODEL_COUNT = TREE_KINDS.length * FOREST.variants;
@@ -32,6 +34,13 @@ function overHorizon(plot: Plot, eye: Vec3, eyeUp: Vec3): boolean {
 function isSeen({ foot, up, kind, size }: PlantedTree, planes: readonly Plane[]): boolean {
   const middle = (KINDS[kind].tall * size) / 2;
   return sphereTouches(planes, add(foot, scale(up, middle)), (KINDS[kind].reach + KINDS[kind].tall / 2) * size);
+}
+
+function standsBetween({ foot, kind, size }: PlantedTree, eye: Vec3, being: Vec3 | undefined): boolean {
+  if (!being) return false;
+  const way = sub(being, eye);
+  const share = Math.min(1, Math.max(0, dot(sub(foot, eye), way) / Math.max(1e-3, dot(way, way))));
+  return distanceBetween(foot, add(eye, scale(way, share))) < (KINDS[kind].reach + 1) * size;
 }
 
 export interface TreeLists {
@@ -55,7 +64,7 @@ export function createTreeLists(): TreeLists {
     count += 1;
   };
   return {
-    sort: (plots, { eye, planes, bandOf = (metres, band) => bandShare(band, metres) }) => {
+    sort: (plots, { eye, planes, being, bandOf = (metres, band) => bandShare(band, metres) }) => {
       const eyeUp = normalize(eye);
       for (const { models } of lists) for (const list of models) list.trees.length = list.shares.length = 0;
       for (const plot of plots) {
@@ -75,9 +84,13 @@ export function createTreeLists(): TreeLists {
       count = 0;
       return lists.flatMap(({ band, models }) => models.flatMap(({ trees, shares }, model): readonly TreeRun[] => {
         if (trees.length === 0) return [];
-        const first = count;
-        trees.forEach((tree, index) => write(tree, shares[index]!));
-        return [{ model, band, first, count: trees.length }];
+        return [false, true].flatMap((isVeiling): readonly TreeRun[] => {
+          const first = count;
+          trees.forEach((tree, index) => {
+            if (standsBetween(tree, eye, being) === isVeiling) write(tree, shares[index]!);
+          });
+          return count > first ? [{ model, band, first, count: count - first, isVeiling }] : [];
+        });
       }));
     },
     data: () => data,

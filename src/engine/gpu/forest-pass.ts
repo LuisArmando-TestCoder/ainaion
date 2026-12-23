@@ -43,14 +43,15 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
     compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(seed) }), entryPoint: 'stateOfTrees' },
   });
   const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(seed) });
-  const paint = device.createRenderPipeline({
+  const paintWith = (entryPoint: string): GPURenderPipeline => device.createRenderPipeline({
     label: 'forest',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),
     vertex: { module, entryPoint: 'treeVertex', buffers: [TREE_VERTEX_BUFFER] },
-    fragment: { module, entryPoint: 'treeFragment', targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint, targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const paints = [{ isVeiling: false, pipeline: paintWith('treeFragment') }, { isVeiling: true, pipeline: paintWith('veilFragment') }];
 
   return {
     passFor: (shelf) => {
@@ -63,7 +64,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
       return {
         sort: (encoder, view) => {
           const nearer = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
-          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], bandOf: (metres, band) => bandShare(band, metres / nearer) });
+          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], being: view.walker, bandOf: (metres, band) => bandShare(band, metres / nearer) });
           const count = lists.count();
           if (count === 0) return;
           const trees = { buffer: instances.atLeast(count * INSTANCE_FLOATS * 4) };
@@ -80,10 +81,12 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
         },
         draw: (pass) => {
           if (runs.length === 0 || !drawn) return 0;
-          pass.setPipeline(paint);
           pass.setBindGroup(0, world.group);
           pass.setBindGroup(1, drawn);
-          return shelf.draw(pass, runs);
+          return paints.reduce((triangles, { isVeiling, pipeline }) => {
+            pass.setPipeline(pipeline);
+            return triangles + shelf.draw(pass, runs.filter((run) => run.isVeiling === isVeiling));
+          }, 0);
         },
       };
     },

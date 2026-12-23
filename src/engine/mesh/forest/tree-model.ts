@@ -33,16 +33,16 @@ export interface BandDetail {
 }
 
 export const DETAIL = {
-  near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 1], [0.12, 9, 1], [0.04, 5, 2], [0.018, 3, 3]], hanging: 1, ribbonsEach: 3, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
-  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 2], [0.12, 5, 3], [0.05, 3, 5]], hanging: 0.8, ribbonsEach: 1, ribbonLevels: 4, ribbonScale: 2.4, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
-  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 5], [0.09, 3, 8]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 4.4, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
+  near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 1], [0.12, 9, 1], [0.04, 5, 2], [0.018, 3, 3]], hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
+  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 2], [0.12, 5, 3], [0.05, 3, 5]], hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
+  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 5], [0.09, 3, 8]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
   speck: { sprigs: 0.035, leavesEach: 1, leafScale: 10, sides: [[0.26, 3, 20]], hanging: 0, ribbonsEach: 0, ribbonLevels: 0, ribbonScale: 0, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
 } as const satisfies Record<Band, BandDetail>;
 
 export const TREE_GREEN = {
   headroom: 2.3,
   strandLong: [0.7, 3.4],
-  strandWide: 0.13,
+  strandWide: 0.055,
   streamerLong: [1.6, 4.4],
   streamerWide: 0.24,
   streamerLeaf: 0.17,
@@ -192,8 +192,8 @@ function laySprig(brush: TreeBrush, sprig: Sprig, { greenery, openAt }: GrownTre
 
 function layRibbons(brush: TreeBrush, { from, long, turn, own, paint }: Hanging, matter: 'strand' | 'leaf', wide: number, detail: BandDetail, openAt: Openness): void {
   listOf(detail.ribbonsEach, (index) => {
-    const share = 1 - 0.28 * index;
-    const aside = at(index * wide * 0.35, turn * 3 + index * 2.1, 0);
+    const share = 1 - 0.17 * index;
+    const aside = at(index * wide * 0.9, turn * 3 + index * 2.1, 0);
     ribbon(brush, { root: plus(from, aside), long: long * share, wide: wide * detail.ribbonScale * (0.8 + 0.4 * own), turn: turn + index * 1.05, levels: detail.ribbonLevels, drifts: 0.05 }, { matter, paint, own: (own + index * 0.3) % 1, open: openAt(plus(from, UP, -long * 0.4)) });
   });
 }

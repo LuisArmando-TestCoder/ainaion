@@ -1,4 +1,4 @@
-/** @central The sun's flare in the lens: a streak and a soft ring around the sun and a row of ghosts mirrored through the middle of the screen. It is drawn with the sun shafts, only while the sun's own disc is in view and not hidden. */
+/** @central The sun's flare in the lens: a streak and a soft ring around the sun and a row of ghosts mirrored through the middle of the screen. It is drawn with the sun shafts, only while the sun's own disc is in view. Several points of that disc are looked at, so leaves passing over the sun make the flare glimmer instead of blinking. */
 export const FLARE = {
   strength: 0.5,
   streakLength: 0.34,
@@ -16,6 +16,8 @@ export const FLARE = {
   ],
   hiddenBelow: 0.6,
   shownAbove: 4,
+  discPoints: 16,
+  discRadius: 0.007,
 } as const;
 
 const f = (value: number): string => value.toFixed(4);

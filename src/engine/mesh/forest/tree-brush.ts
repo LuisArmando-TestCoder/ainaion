@@ -1,11 +1,11 @@
-/** @central The brush that builds a forest tree. A vertex holds the point its piece hangs from and its offset from that point, so a shader can shrink, turn or swing a leaf, a frond or a whole twig about its own root without cutting any pixel away. It also holds its normal, its paint or, for wood, the way the grain runs, how freely it swings, how open to the sky it is, how far along its piece it sits, and how mossy it is. */
+/** @central The brush that builds a forest tree. A vertex holds the point its piece hangs from and its offset from that point, so a shader can shrink, turn or swing a leaf, a frond or a whole twig about its own root without cutting any pixel away. It also holds its normal, its paint, how freely it swings, how open to the sky it is, how far along its piece it sits, and how mossy it is. Wood has no paint of its own, so it holds its place on the bark there instead: the turn around the limb and its width, with the metres along the limb in place of the swing. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 
 export const TREE_MATTERS = ['wood', 'leaf', 'moss', 'strand', 'frond', 'bloom'] as const;
 export type TreeMatter = (typeof TREE_MATTERS)[number];
 
-export const TREE_VERTEX = { bytes: 32, offset: 12, normal: 20, paint: 24, traits: 28, offsetSpan: 5 } as const;
+export const TREE_VERTEX = { bytes: 32, offset: 12, normal: 20, paint: 24, traits: 28, offsetSpan: 5, barkSpan: 24 } as const;
 
 export interface TreeCoat {
   readonly matter: TreeMatter;
@@ -21,6 +21,8 @@ export interface TreePoint {
   readonly normal: Vec3;
   readonly swing: number;
   readonly along: number;
+  readonly paint?: Vec3;
+  readonly open?: number;
 }
 
 export interface TreeMesh {
@@ -43,7 +45,7 @@ const byte = (value: number): number => Math.round(within(value, 0, 1) * 255);
 const signed = (value: number, most: number): number => Math.round(within(value, -1, 1) * most);
 
 export const paintOfColour = (colour: Colour): Vec3 => [Math.sqrt(colour[0]), Math.sqrt(colour[1]), Math.sqrt(colour[2])];
-export const paintOfGrain = (grain: Vec3): Vec3 => [grain[0] * 0.5 + 0.5, grain[1] * 0.5 + 0.5, grain[2] * 0.5 + 0.5];
+export const paintOfBark = (angle: number, wide: number): Vec3 => [Math.cos(angle) * 0.5 + 0.5, Math.sin(angle) * 0.5 + 0.5, wide];
 
 export function createTreeBrush(): TreeBrush {
   let bytes = new ArrayBuffer(FIRST_VERTICES * TREE_VERTEX.bytes);
@@ -58,7 +60,8 @@ export function createTreeBrush(): TreeBrush {
       view = new DataView(larger);
     }
   };
-  const vertex = ({ root, offset, normal, swing, along }: TreePoint, { matter, paint, own, open, mossy = 0 }: TreeCoat): void => {
+  const vertex = ({ root, offset, normal, swing, along, paint: ownPaint, open: ownOpen }: TreePoint, { matter, paint: sharedPaint, own, open: sharedOpen, mossy = 0 }: TreeCoat): void => {
+    const [paint, open] = [ownPaint ?? sharedPaint, ownOpen ?? sharedOpen];
     const from = count * TREE_VERTEX.bytes;
     for (let axis = 0; axis < 3; axis++) {
       view.setFloat32(from + axis * 4, root[axis]!, true);

@@ -4,9 +4,9 @@ import { FULL_TURN } from '../../world/turns.ts';
 import { crossOf, unitOf } from '../sanctuary/brush.ts';
 import type { Node } from '../sanctuary/growth-rules.ts';
 import { mixed, plus } from '../sanctuary/polar.ts';
-import { paintOfGrain, type TreeBrush, type TreePoint } from './tree-brush.ts';
+import { paintOfBark, TREE_VERTEX, type TreeBrush, type TreePoint } from './tree-brush.ts';
 
-export const GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02 } as const;
+export const GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02, closesWiderThan: 0.03, tipLong: 1.2 } as const;
 
 interface TubeRing {
   readonly at: Vec3;
@@ -73,19 +73,29 @@ export function skinAt(tube: Tube, share: number, angle: number): Skin {
 
 export function layTube(brush: TreeBrush, tube: Tube, sides: number, stride: number, own: number, mossy: number, openAt: (at: Vec3) => number): void {
   const last = tube.rings.length - 1;
+  const coat = { matter: 'wood', paint: paintOfBark(0, 0), own, mossy, open: 1 } as const;
   const kept = tube.rings.map((_, index) => index).filter((index) => index % stride === 0 || index === last);
   kept.slice(1).forEach((to, step) => {
     const from = kept[step]!;
     const points = [from, to].flatMap((ring) =>
       Array.from({ length: sides }, (_, side): TreePoint => {
-        const { at, normal, heart } = skinAt(tube, ring / last, (side / sides) * FULL_TURN);
-        return { root: heart, offset: between(heart, at), normal, swing: 0, along: ring / last };
+        const angle = (side / sides) * FULL_TURN;
+        const { at, normal, heart, wide } = skinAt(tube, ring / last, angle);
+        return { root: heart, offset: between(heart, at), normal, swing: tube.rings[ring]!.metres / TREE_VERTEX.barkSpan, along: ring / last, paint: paintOfBark(angle, wide), open: openAt(at) };
       }));
     const corners = Array.from({ length: sides }, (_, side) => {
       const next = (side + 1) % sides;
       return [side, next, sides + next, side, sides + next, sides + side];
     }).flat();
-    const { at, heading } = tube.rings[from]!;
-    brush.piece(points, corners, { matter: 'wood', paint: paintOfGrain(heading), own, mossy, open: openAt(at) });
+    brush.piece(points, corners, coat);
   });
+  const { at: end, heading, wide, metres } = tube.rings[last]!;
+  if (wide < GNARL.closesWiderThan) return;
+  const tip: TreePoint = { root: end, offset: plus([0, 0, 0], heading, wide * GNARL.tipLong), normal: heading, swing: metres / TREE_VERTEX.barkSpan, along: 1, paint: paintOfBark(0, 0) };
+  const rim = Array.from({ length: sides }, (_, side): TreePoint => {
+    const angle = (side / sides) * FULL_TURN;
+    const { at, normal, heart } = skinAt(tube, 1, angle);
+    return { ...tip, root: heart, offset: between(heart, at), normal, paint: paintOfBark(angle, wide) };
+  });
+  brush.piece([...rim, tip], rim.flatMap((_, side) => [side, (side + 1) % sides, sides]), { ...coat, open: openAt(end) });
 }

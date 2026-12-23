@@ -9,7 +9,8 @@ import { at, outward, plus, spread, UP } from '../sanctuary/polar.ts';
 import { inRange, RECIPES, rolled, TREE_ROOTS, type CrownRecipe, type LeaningRecipe, type Rolled } from './tree-recipes.ts';
 
 export const SKELETON = {
-  fineTwig: 0.011,
+  fineTwig: 0.014,
+  tapersBy: 0.75,
   sunk: 0.35,
   collar: 0.28,
   collarFalls: 5,
@@ -74,10 +75,16 @@ const middleOf = (clumps: readonly Clump[]): Vec3 => clumps.reduce((sum: Vec3, c
 
 const withCollar = (nodes: readonly Node[]): readonly Node[] => nodes.map((node, index) => ({ ...node, wide: node.wide * (1 + SKELETON.collar * Math.exp(-index / nodes.length * SKELETON.collarFalls)) }));
 
+function tapered(limbs: readonly (readonly Node[])[], stout: number): readonly (readonly Node[])[] {
+  const thinnest = Math.min(...limbs.flatMap((nodes) => nodes.map(({ wide }) => wide)));
+  const { fineTwig, tapersBy } = SKELETON;
+  return limbs.map((nodes) => nodes.map((node) => ({ ...node, wide: fineTwig + (stout - fineTwig) * ((node.wide - thinnest) / Math.max(1e-3, stout - thinnest)) ** tapersBy })));
+}
+
 function boughsTo(points: readonly Vec3[], stem: readonly Vec3[], stout: number, strays: number, dice: Dice): readonly Limb[] {
   const { step, spentWithin, seenWithin, longest, keepsWay } = SKELETON;
   const rules: ColonyRules = { step, spentWithin, seenWithin, longest, keepsWay, strays };
-  return colonised(stem, points, { stout, fine: SKELETON.fineTwig }, dice, rules).map((nodes) => ({ nodes: withCollar(nodes), gnarl: Math.min(1, nodes[0]!.wide / 0.12) }));
+  return tapered(colonised(stem, points, { stout, fine: SKELETON.fineTwig }, dice, rules), stout).map((nodes) => ({ nodes: withCollar(nodes), gnarl: Math.min(1, nodes[0]!.wide / 0.12) }));
 }
 
 function crownClumps(tree: Rolled<CrownRecipe>, lee: Vec3, dice: Dice): readonly Clump[] {
