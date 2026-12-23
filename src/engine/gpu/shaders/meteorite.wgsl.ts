@@ -2,6 +2,7 @@
 import { METEORITES as M, STRAND_WGSL } from '../../world/meteorites.ts';
 import { SATURN_WGSL } from '../../world/saturn.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -12,6 +13,7 @@ ${WORLD_BINDINGS_WGSL}
 ${SATURN_WGSL}
 ${STRAND_WGSL}
 ${spaceLightWgsl()}
+${PIXEL_ANGLE_WGSL}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
 
 struct RockOut {
@@ -79,12 +81,6 @@ fn rockVertex(@location(0) way: vec3f, @builtin(instance_index) number: u32) -> 
   out.cover = thinned * thinned;
   out.salt = own.z + build.w;
   return out;
-}
-
-fn pixelAngle() -> f32 {
-  let right = frame.viewProjection;
-  let zoom = length(vec3f(right[0].y, right[1].y, right[2].y));
-  return 2.0 / (zoom * frame.screen.y);
 }
 
 @fragment

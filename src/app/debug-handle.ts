@@ -12,6 +12,7 @@ export interface DebugState {
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
   readonly ruins: readonly number[];
+  readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
@@ -24,6 +25,7 @@ export interface DebugHandle {
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
+  readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
@@ -56,6 +58,7 @@ export interface DebugHooks {
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
+  readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
@@ -73,6 +76,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     setView: hooks.setView,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
+    watchShip: hooks.watchShip,
     watchMonster: hooks.watchMonster,
     state: hooks.state,
     settings: SETTINGS,

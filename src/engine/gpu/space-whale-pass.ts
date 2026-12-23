@@ -22,6 +22,7 @@ export interface SpaceWhalePass {
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
+  readonly depthFor: (scene: SceneTargets) => GPUTexture;
   readonly forget: (scene: SceneTargets) => void;
 }
 
@@ -185,6 +186,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       drawSkin(encoder, skin, region);
       drawGas(encoder, skin, layer, region);
     },
+    depthFor: (scene) => skinFor(scene).depth,
     forget: (scene) => {
       const skin = skins.get(scene);
       if (!skin) return;

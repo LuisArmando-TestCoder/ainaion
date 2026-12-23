@@ -12,6 +12,7 @@ import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
+import type { ShipPass } from './ship-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
@@ -33,6 +34,7 @@ export interface ScenePasses {
   readonly brea: BreaPass;
   readonly embers: EmberPass;
   readonly whales: SpaceWhalePass;
+  readonly ships: ShipPass;
   readonly figure: FigurePass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
@@ -77,9 +79,10 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish } = passes;
+  const { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
+    ships.forget(scene);
     whales.forget(scene);
   };
   const levels: Level[] = [];
@@ -136,11 +139,12 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const atmosphere: Stage = ({ scene, output, region, runs, encoder }) => {
+  const atmosphere: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
     if (runs('whales')) whales.draw(encoder(), scene, composite.spaceFor(scene), region);
+    if (runs('ships')) ships.draw(encoder(), view, scene, { layer: composite.spaceFor(scene), depth: whales.depthFor(scene) }, region);
     if (runs('composite')) composite.draw(encoder(), scene, output, region);
     return {};
   };

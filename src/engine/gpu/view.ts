@@ -32,6 +32,9 @@ export interface FrameView {
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
   readonly wendigo: readonly WendigoCopy[];
+  readonly ships: Float32Array;
+  readonly shipTrails: Float32Array;
+  readonly shipCount: number;
   readonly blots: Float32Array;
   readonly blotCount: number;
   readonly casting: readonly CastingBody[];
@@ -83,5 +86,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'embers', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'embers', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships'] as const;
 export type PassName = (typeof PASSES)[number];
