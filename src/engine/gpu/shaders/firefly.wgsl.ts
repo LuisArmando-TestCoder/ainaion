@@ -113,14 +113,18 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let across = normalize(cross(up, toEye));
   let upward = cross(toEye, across);
   let corner = CORNERS[vertex];
-  let world = centre + (across * corner.x + upward * corner.y) * max(${f(FIREFLIES.size)}, distance(centre, frame.camera.xyz) * ${f(FIREFLIES.leastAngle)});
+  let away = distance(centre, frame.camera.xyz);
+  let widened = max(${f(FIREFLIES.size)}, away * ${f(FIREFLIES.leastAngle)});
+  let spread = ${f(FIREFLIES.size)} / widened;
+  let reach = pow(1.0 - smoothstep(${f(FIREFLIES.dimsFromMetres)}, FADE_END, away), ${f(FIREFLIES.dimsSharpness)});
+  let world = centre + (across * corner.x + upward * corner.y) * widened;
   var out: FireflyOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (bright < 0.03 || dot(world, frame.clip.xyz) + frame.clip.w < 0.0) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.local = corner;
-  out.bright = bright;
+  out.bright = bright * reach * spread * spread;
   return out;
 }
 

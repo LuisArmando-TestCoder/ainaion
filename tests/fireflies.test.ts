@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLIES, fireflyStrength } from '../src/engine/world/fireflies.ts';
+import { FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLIES, fireflyLightAt, fireflyStrength } from '../src/engine/world/fireflies.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
@@ -28,4 +28,17 @@ test('the scatter writes exactly the floats the draw reads for each firefly', ()
   const fields = /struct Firefly \{([^}]*)\}/.exec(fireflyScatterWgsl(WORLD_SEED, layout))![1]!.match(/vec4f/g)!;
   assert.equal(fields.length * 4, FIREFLY_FLOATS);
   assert.ok(fireflyDrawWgsl(WORLD_SEED, layout).includes('struct Firefly {'));
+});
+
+test('a firefly dims steadily the farther it is, and is gone at the edge with no jump', () => {
+  assert.equal(fireflyLightAt(1), 1);
+  let last = fireflyLightAt(0);
+  for (let metres = 1; metres <= FIREFLY_LAYER.fadeEnd; metres++) {
+    const light = fireflyLightAt(metres);
+    assert.ok(light <= last, `brighter at ${metres} m than nearer`);
+    assert.ok(last - light < 0.2, `jumps at ${metres} m`);
+    last = light;
+  }
+  assert.equal(fireflyLightAt(FIREFLY_LAYER.fadeEnd), 0);
+  assert.ok(fireflyLightAt(FIREFLY_LAYER.fadeEnd / 2) < 0.1, 'half way out it is already faint');
 });
