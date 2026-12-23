@@ -125,3 +125,17 @@ test('a step dampens the breath a little, never silences it, and lets it back sm
   [0.2, 1, 5, 50].forEach((strength) => assert.ok(gainUnder(stepSidechain(OPEN, [strength, strength], STEP)) >= QUIETEST_UNDER_A_HIT - 1e-12, `a hit of ${strength} silenced the breath`));
   assert.ok(gainUnder(stepSidechain(struck, [0.2], STEP)) < gainUnder(stepSidechain(OPEN, [0.2], STEP)), 'a softer hit cut the duck short');
 });
+
+const SUBTLE = { loudestBreath: 0.05, deepestSwellMetres: 0.003, faintestSwellMetres: 0.001 } as const;
+
+test('breathing stays subtle: even the hardest breath is quiet and the chest swells by a millimetre or two', () => {
+  assert.ok(BREATH_VOICE.loudest <= SUBTLE.loudestBreath, `the loudest breath is ${BREATH_VOICE.loudest}`);
+  const simulation = createSimulation({ under: () => ({ radius: 420 }) }, [0, 0, 1], [1, 0, 0]);
+  let deepest = 0;
+  for (let frame = 0; frame < 600; frame++) {
+    simulation.step({ forward: PACES.sprint, turn: 0 }, 1 / 60);
+    deepest = Math.max(deepest, simulation.chestSwell());
+  }
+  assert.ok(deepest > SUBTLE.faintestSwellMetres, `the chest barely moved: ${deepest} m`);
+  assert.ok(deepest <= SUBTLE.deepestSwellMetres, `the chest swelled ${deepest} m`);
+});

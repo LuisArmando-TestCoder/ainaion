@@ -7,14 +7,14 @@ export interface Voice {
 }
 
 export const BREATH_VOICE = {
-  quietest: 0.006,
-  loudest: 0.1,
+  quietest: 0.003,
+  loudest: 0.045,
   inhaleHertz: 1500,
   exhaleHertz: 1050,
   effortHertz: 900,
   rumbleHertz: 160,
   mouthHertz: 1900,
-  mouthDecibels: 5,
+  mouthDecibels: 3,
   softSharpness: 0.5,
   hardSharpness: 0.9,
   closeMetres: 6,

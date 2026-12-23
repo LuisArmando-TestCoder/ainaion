@@ -70,7 +70,7 @@ function footstepSound(position: Vec3, speed: number): Sound {
   return { position, loudness: QUIETEST_STEP + (1 - QUIETEST_STEP) * Math.min(1, Math.abs(speed) / WALK_SPEED) };
 }
 
-const CHEST_SWELL = { resting: 0.006, labouring: 0.014 } as const;
+const CHEST_SWELL = { resting: 0.004, labouring: 0.007 } as const;
 const EXERTION = { paceCurve: 1.3, climbing: 3, joltSpeed: 4, gentlestJolt: 1.2, swimming: 0.45 } as const;
 
 const STROKE_SPLASH = 0.4;

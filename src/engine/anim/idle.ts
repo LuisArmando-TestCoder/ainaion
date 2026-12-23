@@ -14,7 +14,7 @@ export const IDLE = {
   swayMetres: 0.028,
   swayPeriod: 7.3,
   rollRadians: 0.03,
-  breathMetres: 0.007,
+  breathMetres: 0.004,
   breathPeriod: 4.2,
   glanceEvery: 3.7,
   glanceTakes: 1.1,
