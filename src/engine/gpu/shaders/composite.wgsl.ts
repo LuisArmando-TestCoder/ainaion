@@ -1,3 +1,4 @@
+import { AURORA_WGSL } from '../../world/aurora.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
@@ -223,6 +224,7 @@ struct Ripple {
 @group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
+${AURORA_WGSL}
 fn stars(direction: vec3f) -> vec3f {
   let cell = vec3i(floor(direction * 260.0));
   let h = hash3(cell, 99u);
@@ -582,6 +584,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     let moon = moonColor(origin, direction, sun);
     if (moon.w > 0.0 && !blocked) {
       color = moon.rgb;
+    }
+    if (frame.auroraLow.a > 0.0 && !blocked) {
+      color += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.camera.w) * frame.auroraLow.a;
     }
   }
   let surface = seaLimit(origin, direction, limit);

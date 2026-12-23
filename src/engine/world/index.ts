@@ -10,6 +10,7 @@ export * from './palette-harmony.ts';
 export * from './palettes.ts';
 export * from './palette-blend.ts';
 export * from './day-state.ts';
+export * from './aurora.ts';
 export * from './garden.ts';
 export * from './garden.wgsl.ts';
 export * from './glow-tree.ts';

@@ -10,6 +10,7 @@ import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
+import { auroraOver } from '../world/aurora.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
 import { createFinishPass } from './finish-pass.ts';
@@ -69,6 +70,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('inverseViewProjection', lens.inverseViewProjection);
     put('camera', [...view.camera, view.seconds]);
     put('sun', [...view.sun, view.sunIntensity]);
+    const aurora = auroraOver(view.camera, view.sun, planet.seed);
+    put('auroraLow', [...aurora.low, aurora.strength]);
+    put('auroraHigh', [...aurora.high, 0]);
     put('walker', [...view.walker, 0]);
     const bed = bedHolding(view.sandBeds, view.walker, view.sandBedPressed);
     world.showSandBed(bed);
