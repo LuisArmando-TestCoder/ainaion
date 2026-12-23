@@ -6,8 +6,8 @@ import type { Stranger } from '../src/engine/life/mind.ts';
 import type { Terrain } from '../src/engine/life/pathfinding.ts';
 import { DAILY, dueTask, NOTHING_PLANNED, ticked, today, type Clock } from '../src/engine/life/routine.ts';
 import { DUNE_SKINK } from '../src/engine/life/species.ts';
-import { dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
-import { DAY_SECONDS, localClock, sunDirection } from '../src/engine/world/sky.ts';
+import { scale, dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
+import { DAY_SECONDS, localClock, sunDirection, SKY_FRAME } from '../src/engine/world/sky.ts';
 import { EAST, FLAT, pointAt, shapedTerrain, SPHERE_RADIUS } from './support/terrains.ts';
 
 const STEP = 1 / 60;
@@ -27,8 +27,8 @@ test('local noon is when the sun stands highest over a place, wherever it is on 
 });
 
 test('time zones follow the planet: a quarter turn east is six hours ahead, and time runs forward', () => {
-  const here: Vec3 = [1, 0, 0];
-  const quarterTurnEast: Vec3 = [0, 0, -1];
+  const here = SKY_FRAME.home;
+  const quarterTurnEast = scale(SKY_FRAME.west, -1);
   assert.ok(Math.abs(hourAfter(localClock(quarterTurnEast, 100).hour, localClock(here, 100).hour) - 6) < 1e-9);
   assert.ok(Math.abs(hourAfter(localClock(here, 100 + HOUR_SECONDS).hour, localClock(here, 100).hour) - 1) < 1e-9);
 });

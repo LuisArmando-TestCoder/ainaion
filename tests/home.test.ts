@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dot, type Vec3 } from '../src/engine/math/vec3.ts';
-import { startDirection } from '../src/engine/physics/simulation.ts';
 import { HOME, meadowHomeNear, pastureOf, type Pasture } from '../src/engine/world/home.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
-import { sunDirection } from '../src/engine/world/sky.ts';
+import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const ORIGIN: Vec3 = [0, 1, 0];
@@ -28,7 +27,7 @@ test('with no reachable dry grass the start is left alone', () => {
 
 test('the real world starts the being in a dry meadow a short walk from the old desert start', () => {
   const pasture = pastureOf(buildPlanet(WORLD_SEED));
-  const desert = startDirection(sunDirection(0));
+  const desert = FIRST_HOME;
   const home = meadowHomeNear(desert, pasture);
   assert.ok(pasture.meadow(home) >= HOME.greenest);
   assert.ok(pasture.dry(home));

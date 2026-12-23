@@ -1,4 +1,6 @@
 import { AURORA_WGSL } from '../../world/aurora.ts';
+import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
@@ -225,6 +227,9 @@ struct Ripple {
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${AURORA_WGSL}
+${SATURN_WGSL}
+${SATURN_SKY_WGSL}
+${BLACK_HOLE_WGSL}
 fn stars(direction: vec3f) -> vec3f {
   let cell = vec3i(floor(direction * 260.0));
   let h = hash3(cell, 99u);
@@ -246,6 +251,29 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   let craters = 0.75 + 0.25 * fbm3(n * 6.0, 77u, 4u);
   let lit = max(dot(n, sun), 0.0) * frame.sun.w * 0.9;
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
+}
+
+struct Heavens {
+  light: vec3f,
+  faint: vec3f,
+}
+
+fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32) -> Heavens {
+  let sunLight = SUN_COLOR * frame.sun.w;
+  let pixel = 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
+  let saturn = saturnHit(origin, direction);
+  var beyond = vec3f(0.0);
+  var faint = vec3f(0.0);
+  if (saturn.x > 0.0) {
+    beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
+  } else {
+    let hole = holeSky(direction, seconds);
+    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w;
+    beyond = hole.light + SUN_COLOR * disk;
+    faint = stars(hole.direction) * STAR_GAIN * hole.passes;
+  }
+  let rings = ringsAt(origin, direction, sun, sunLight, seconds, pixel, saturn.x);
+  return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
 }
 
 struct Sky {
@@ -569,21 +597,25 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let depth = textureLoad(sceneDepth, pixel, 0);
   let sun = frame.sun.xyz;
 
-  var color: vec3f;
+  var color = vec3f(0.0);
+  var faint = vec3f(0.0);
   var limit = ${SKY.farthest.toFixed(1)};
   if (depth > 0.0) {
     color = textureLoad(sceneColor, pixel, 0).rgb;
     limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
     color = shadedByNeighbours(color, pixel, limit);
   } else {
-    let toSun = dot(direction, sun);
     let planetHit = raySphere(origin, direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
-    let disk = select(smoothstep(0.99955, 0.9998, toSun) * 60.0 * frame.sun.w, 0.0, blocked);
-    color = select(stars(direction) * STAR_GAIN, vec3f(0.0), blocked) + SUN_COLOR * disk;
+    if (!blocked) {
+      let heavens = heavensAt(origin, direction, sun, frame.camera.w);
+      color = heavens.light;
+      faint = heavens.faint;
+    }
     let moon = moonColor(origin, direction, sun);
     if (moon.w > 0.0 && !blocked) {
       color = moon.rgb;
+      faint = vec3f(0.0);
     }
     if (frame.auroraLow.a > 0.0 && !blocked) {
       let auroraCell = vec2i(clip.xy) & vec2i(1);
@@ -602,7 +634,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let sky = skyAt(pixel, limit);
   if (depth <= 0.0) {
-    color *= 1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722)));
+    color += faint * (1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722))));
   }
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   color = lavaHalo(clip.xy, color);

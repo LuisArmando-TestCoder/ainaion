@@ -7,8 +7,7 @@ import { DEEPEST_PRINT, GROUND_KINDS, groundKindAt, groundKindOf, MATTER, printR
 import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import { SAND, SAND_FLOATS } from '../src/engine/world/sand-params.ts';
-import { startDirection } from '../src/engine/physics/simulation.ts';
-import { sunDirection } from '../src/engine/world/sky.ts';
+import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const NOTHING: Biome = { rock: 0, snow: 0, meadow: 0, sand: 0, dry: 0, scree: 0, straw: 0 };
@@ -66,5 +65,5 @@ test('the bed is told how fast the ground under the walker flows', () => {
 
 test('the real world starts the being on grass', () => {
   const planet = buildPlanet(WORLD_SEED);
-  assert.equal(groundKindAt(planet, meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet))), 'grass');
+  assert.equal(groundKindAt(planet, meadowHomeNear(FIRST_HOME, pastureOf(planet))), 'grass');
 });

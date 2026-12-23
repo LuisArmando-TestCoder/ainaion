@@ -28,9 +28,9 @@ import { PORTAL_SLOTS } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { createSight, type Sight } from '../src/engine/world/voxel-sight.ts';
 import { createVolume, type Solid } from '../src/engine/world/voxel-volume.ts';
 import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
-import { createSimulation, planetGround, startDirection } from '../src/engine/physics/simulation.ts';
+import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { arrivalBeyond } from '../src/engine/physics/gateway.ts';
-import { sunDirection } from '../src/engine/world/sky.ts';
+import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const R = PLANET.radius;
@@ -157,7 +157,7 @@ test('the portal in play is the one in the garden nearest the being, paired with
 
 test('the being walks into a garden portal and steps out of its partner garden, still walking the same way', () => {
   const planet = buildPlanet(WORLD_SEED);
-  const home = meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet));
+  const home = meadowHomeNear(FIRST_HOME, pastureOf(planet));
   const pair = gardenPairNear(gardenDoors(WORLD_SEED), home)!;
   const simulation = createSimulation(planetGround(planet), home);
   simulation.teleport(normalize(add(pair.near.origin, scale(pair.near.normal, 3))), scale(pair.near.normal, -1));

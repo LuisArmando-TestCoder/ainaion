@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import { CHEAT_HOURS, CHEAT_PLACES, CHEAT_SUN, hourOf, isCheatHour, isCheatPlace, secondsUntil } from '../src/app/cheats.ts';
 import { SWIM } from '../src/engine/anim/swim.ts';
 import { dot, type Vec3 } from '../src/engine/math/vec3.ts';
-import { createSimulation, planetGround, startDirection } from '../src/engine/physics/simulation.ts';
+import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { groundKindAt } from '../src/engine/world/ground-kind.ts';
 import { isPlace, nearestPlace, nearestWhere, PLACES, SEARCH, waterDepthAt } from '../src/engine/world/places.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
-import { DAY_SECONDS, localClock, sunDirection } from '../src/engine/world/sky.ts';
+import { DAY_SECONDS, FIRST_HOME, localClock, sunDirection } from '../src/engine/world/sky.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const planet = buildPlanet(WORLD_SEED);
-const start = startDirection(sunDirection(0));
+const start = FIRST_HOME;
 const metresApart = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, dot(a, b))) * PLANET.radius;
 
 test('every kind of ground and deep water can be reached from the start', () => {

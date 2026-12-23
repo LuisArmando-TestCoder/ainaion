@@ -9,7 +9,7 @@ const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const SEEDS = [7, 1, 2024];
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/saturn-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer((_, response) => response.end(page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -20,12 +20,16 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureSaturnAgreement === 'function');
 let failed = false;
 for (const { shader, errors } of await tab.evaluate(() => window.compileShaders())) {
   failed ||= errors.length > 0;
   console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 }
+const saturn = await tab.evaluate(() => window.measureSaturnAgreement());
+const saturnOk = saturn.ringsApart < 2e-3 && saturn.raysApart < 2e-3;
+failed ||= !saturnOk;
+console.log(`${saturnOk ? 'ok' : 'FAIL'} ${saturn.samples} points of Saturn's rings, ${saturn.ringsApart.toExponential(2)} apart, and rays past the black hole, ${saturn.raysApart.toExponential(2)} apart`);
 const lamps = await tab.evaluate(() => window.measureFloatingLanternAgreement());
 const lampsOk = lamps.metresApart <= LAMP_TOLERANCE && lamps.liftApart <= LAMP_TOLERANCE;
 failed ||= !lampsOk;

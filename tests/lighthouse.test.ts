@@ -7,8 +7,7 @@ import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
 import { ringAround } from '../src/engine/world/places.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { fromRuinFrame, ruinTopUnder, stoneAt, type Ruin } from '../src/engine/world/ruins.ts';
-import { startDirection } from '../src/engine/physics/simulation.ts';
-import { sunDirection } from '../src/engine/world/sky.ts';
+import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const R = PLANET.radius;
@@ -57,7 +56,7 @@ test('the top of the wall is a gallery, and the lantern stands above it on the m
 
 test('in the real world the lighthouse stands on level shore and its door faces home', () => {
   const planet = buildPlanet(WORLD_SEED);
-  const home = meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet));
+  const home = meadowHomeNear(FIRST_HOME, pastureOf(planet));
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const lighthouse = lighthouseNear(home, radiusUnder)!;
   assert.ok(lighthouse, 'no shore was found for the lighthouse');

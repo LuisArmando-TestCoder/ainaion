@@ -7,8 +7,8 @@ import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
-import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -59,7 +59,7 @@ async function start(): Promise<void> {
   await nextFrame();
   const timings: Record<string, number> = {};
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
-  const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
+  const home = measure(timings, 'home', () => meadowHomeNear(FIRST_HOME, pastureOf(planet)));
   const treeSite = treeSiteNear(home, planetGround(planet));
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const lighthouse = lighthouseNear(home, radiusUnder);
