@@ -9,7 +9,7 @@ import { PLANET, TERRAIN } from './terrain-params.ts';
 import type { Sight } from './voxel-sight.ts';
 
 export const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
-const OUTERMOST = SANCTUARY.floorRadius + SANCTUARY.stairs * SANCTUARY.stairWide;
+export const OUTERMOST = SANCTUARY.floorRadius + SANCTUARY.stairs * SANCTUARY.stairWide;
 const HIGHEST = SANCTUARY.hoopHeight + 1;
 const SIGHT_STEP = 0.2;
 

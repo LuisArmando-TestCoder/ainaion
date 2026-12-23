@@ -2,7 +2,7 @@
 import { floraPaintOf } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, stoneFills, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
 import type { Sanctuary } from '../../world/sanctuary-site.ts';
-import { bedChores } from './beds.ts';
+import { bedChores, emberChore } from './beds.ts';
 import { createBrush, type SanctuaryMesh } from './brush.ts';
 import { seedlingChore } from './seedling.ts';
 import { pourFalls, stoneChores, type Chore } from './stone.ts';
@@ -36,6 +36,7 @@ export function sanctuaryWork({ plan, biome }: Pick<Sanctuary, 'plan' | 'biome'>
       seedlingChore(brush, plan, flora),
       ...vineChores(brush, plan, flora),
       ...bedChores(brush, plan, flora),
+      emberChore(brush, plan),
       () => pourFalls(brush, plan),
       ...shadeChores(shade, plan),
     ],

@@ -120,7 +120,7 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let world = centre + (across * corner.x + upward * corner.y) * widened;
   var out: FireflyOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (bright < 0.03 || cutAway(world)) {
+  if (bright < 0.03 || cutAway(centre)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.local = corner;

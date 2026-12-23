@@ -19,6 +19,7 @@ export interface SanctuaryShown {
   readonly wet: number;
   readonly growth: number;
   readonly still: number;
+  readonly embers: number;
   readonly isStirring: boolean;
 }
 
@@ -119,9 +120,9 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
         if (each) shadeSlot(slot, each.sanctuary, standing.get(each.sanctuary)!.shade);
         packShade(slot, each && { up: each.sanctuary.up, east: each.sanctuary.site.east, north: each.sanctuary.site.north, lift: each.lift, gone: 1 - (1 - each.gone) * crownShadeAt(each.growth) }, casters);
       }
-      drawn.forEach(({ sanctuary, lift, gone, pour, wet, growth, still }) => {
+      drawn.forEach(({ sanctuary, lift, gone, pour, wet, growth, still, embers }) => {
         const { up, site, biome } = sanctuary;
-        device.queue.writeBuffer(standing.get(sanctuary)!.uniform, 0, new Float32Array([...up, lift, ...site.east, gone, ...site.north, pour, ...floraPaintOf(biome).greens[0]!, wet, growth, still, thresholdHeight(sanctuary), 0]));
+        device.queue.writeBuffer(standing.get(sanctuary)!.uniform, 0, new Float32Array([...up, lift, ...site.east, gone, ...site.north, pour, ...floraPaintOf(biome).greens[0]!, wet, growth, still, thresholdHeight(sanctuary), embers]));
       });
     },
     draw: (pass, eye) => {

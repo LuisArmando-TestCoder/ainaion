@@ -10,18 +10,27 @@ import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 export const SANCTUARY_LIFE = {
   swayMetres: 0.55,
   swaySeconds: 5.2,
-  leavesOver: 0.68,
-  flightShare: 0.32,
-  rises: 5.5,
-  swirls: 2.6,
-  widens: 0.7,
-  motes: 0.13,
-  moteTurnsPerSecond: 0.16,
+  crownTop: 12.5,
+  unevenness: 0.3,
+  flightShare: 0.45,
+  rises: 26,
+  swirls: 1.5,
+  gathers: 0.45,
+  shrinksFrom: 0.45,
+  turnsToEyeBy: 0.12,
+  leastAngle: 0.0035,
+  petalSlim: 0.58,
+  tumbles: 14,
+  embersSpread: 0.6,
+  emberSeconds: 7,
+  emberDrifts: 0.35,
+  emberMetres: 0.09,
+  goneByLens: 0.7,
   fallMetresPerSecond: 5,
   sprayPerSecond: 1.5,
   sprayUp: 2.4,
   sprayOut: 1.3,
-  clearOfLens: 1.15,
+  clearOfLens: 1.9,
 } as const;
 
 export const SANCTUARY_LOOK = {
@@ -37,7 +46,8 @@ export const SANCTUARY_LOOK = {
   wetDarkens: 0.5,
   tideWet: 0.8,
   leafGlow: 0.75,
-  flightGlow: 0.55,
+  flightGlow: 0.35,
+  emberLight: [5.2, 1.1, 2.6],
   inlayGlow: 1.5,
   inlayNight: 0.6,
 } as const;
@@ -74,6 +84,8 @@ const FALL = ${stuff('fall')};
 const SPRAY = ${stuff('spray')};
 const SHOOT = ${stuff('shoot')};
 const SPROUT = ${stuff('sprout')};
+const EMBER = ${stuff('ember')};
+const EMBER_LIGHT = ${rgb(SANCTUARY_LOOK.emberLight)};
 
 struct StrokeIn {
   @location(0) at: vec3f,
@@ -93,6 +105,7 @@ struct StrokeOut {
   @location(5) light: vec2f,
   @location(6) @interpolate(flat) own: f32,
   @location(7) @interpolate(flat) stuff: u32,
+  @location(8) loose: f32,
 }
 
 fn lift() -> f32 {
@@ -162,19 +175,45 @@ struct Flight {
 }
 
 fn flightOf(middle: vec3f, own: f32) -> Flight {
-  let first = ownRoll(own, 1.0);
-  let second = ownRoll(own + middle.x * 0.13, 2.0);
-  let leaves = (first * 0.8 + 0.2 * clamp(1.0 - middle.y / 12.0, 0.0, 1.0)) * ${f(SANCTUARY_LIFE.leavesOver)};
+  let first = ownRoll(own + dot(middle.xz, vec2f(0.013, 0.017)), 1.0);
+  let second = ownRoll(own + dot(middle.xz, vec2f(0.019, 0.011)), 2.0);
+  let waits = 1.0 - clamp(middle.y / ${f(SANCTUARY_LIFE.crownTop)}, 0.0, 1.0);
+  let leaves = (waits * ${f(1 - SANCTUARY_LIFE.unevenness)} + first * ${f(SANCTUARY_LIFE.unevenness)}) * ${f(1 - SANCTUARY_LIFE.flightShare)};
   let share = clamp((gone() - leaves) / ${f(SANCTUARY_LIFE.flightShare)}, 0.0, 1.0);
   let eased = share * share * (3.0 - 2.0 * share);
-  let isMote = second < ${f(SANCTUARY_LIFE.motes)};
-  let turning = eased * ${f(SANCTUARY_LIFE.swirls)} * (0.5 + first) + select(0.0, frame.camera.w * ${f(SANCTUARY_LIFE.moteTurnsPerSecond)} * eased * (0.6 + first), isMote);
+  let turning = eased * ${f(SANCTUARY_LIFE.swirls)} * (0.8 + 0.4 * second);
   let away = length(middle.xz);
-  let widened = mix(away, select(away + 1.2, 2.2 + 5.5 * first, isMote), eased) + ${f(SANCTUARY_LIFE.widens)} * eased * sin(share * 9.0 + first * 20.0);
+  let gathered = mix(away, away * ${f(SANCTUARY_LIFE.gathers)} + 1.4 * second, eased);
   let angle = atan2(middle.z, middle.x) + turning;
-  let height = mix(middle.y + eased * ${f(SANCTUARY_LIFE.rises)} * (0.4 + first), 1.0 + 7.0 * fract(first * 7.0) + 0.5 * sin(frame.camera.w * 0.6 + first * 30.0), select(0.0, eased, isMote));
-  let size = select(1.0 - eased, mix(1.0, 0.42, eased), isMote);
-  return Flight(vec3f(widened * cos(angle), height, widened * sin(angle)), size, turning, share);
+  let height = middle.y + share * share * ${f(SANCTUARY_LIFE.rises)} * (0.75 + 0.5 * second);
+  let size = 1.0 - smoothstep(${f(SANCTUARY_LIFE.shrinksFrom)}, 1.0, share);
+  return Flight(vec3f(gathered * cos(angle), height, gathered * sin(angle)), size, turning, share);
+}
+
+struct Ember {
+  middle: vec3f,
+  bright: f32,
+}
+
+fn emberOf(rest: vec3f, own: f32) -> Ember {
+  let share = clamp((sanctuary.tree.w * (1.0 + ${f(SANCTUARY_LIFE.embersSpread)}) - own * ${f(SANCTUARY_LIFE.embersSpread)}), 0.0, 1.0);
+  let falls = share * share * (3.0 - 2.0 * share);
+  let beat = frame.camera.w * ${f((2 * Math.PI) / SANCTUARY_LIFE.emberSeconds)} * (0.7 + 0.6 * own) + own * 50.0;
+  let crown = vec3f(rest.x * 0.18, ${f(SANCTUARY_LIFE.crownTop)} + 5.0 * own, rest.z * 0.18);
+  let drift = ${f(SANCTUARY_LIFE.emberDrifts)} * vec3f(sin(beat), 0.5 * sin(beat * 1.7), cos(beat * 0.8));
+  let place = vec3f(mix(crown.x, rest.x, sqrt(falls)), mix(crown.y, rest.y, falls), mix(crown.z, rest.z, sqrt(falls)));
+  return Ember(place + drift, smoothstep(0.0, 0.15, share) * (0.7 + 0.3 * sin(beat * 2.1)));
+}
+
+struct Facing {
+  right: vec3f,
+  upward: vec3f,
+}
+
+fn facingEye(world: vec3f) -> Facing {
+  let toEye = normalize(frame.camera.xyz - world);
+  let right = normalize(cross(normalize(world), toEye));
+  return Facing(right, cross(toEye, right));
 }
 
 fn turned(v: vec3f, angle: f32) -> vec3f {
@@ -203,32 +242,36 @@ fn sprayed(in: StrokeIn) -> vec3f {
 @vertex
 fn strokeVertex(in: StrokeIn) -> StrokeOut {
   let kind = in.stroke.z;
+  let raised = vec3f(0.0, lift(), 0.0);
+  let corner = vec2f(in.stroke.xy) / 255.0;
   var out: StrokeOut;
   out.own = in.paint.a;
   out.stuff = kind;
-  out.stroke = vec2f(in.stroke.xy) / 255.0;
+  out.stroke = corner;
   out.color = in.paint.rgb * in.paint.rgb;
   out.local = in.at;
   out.light = vec2f(1.0, 0.0);
+  out.loose = 0.0;
   var normal = in.normal.xyz;
   var offset = in.at - in.middle;
-  var local = in.at + vec3f(0.0, lift(), 0.0);
+  var local = in.at + raised;
   var standsAt = in.middle;
   if (kind == BARK || kind == SHOOT || kind == CANOPY || kind == SPROUT) {
     let grown = grownPart(in.middle, kind, f32(in.stroke.w) / 255.0);
-    if (grown.size <= 0.0) {
-      out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
-      return out;
-    }
     standsAt = grown.middle;
-    offset = (in.at - in.middle) * grown.size;
-    local = standsAt + offset + vec3f(0.0, lift(), 0.0);
+    offset = offset * grown.size;
+    local = standsAt + offset + raised;
   }
+  var turnsToEye = 0.0;
   if (kind == CANOPY || kind == SPROUT) {
     let flight = flightOf(standsAt, in.paint.a);
-    local = flight.middle + turned(offset, flight.spin) * flight.size * still() + swayAt(in.middle, in.normal.w) * (1.0 - flight.share) + vec3f(0.0, lift(), 0.0);
+    local = flight.middle + turned(offset, flight.spin) * flight.size + swayAt(in.middle, in.normal.w) * (1.0 - flight.share) + raised;
     normal = turned(normal, flight.spin);
-    out.light.y = 4.0 * flight.share * (1.0 - flight.share) + select(0.0, 0.7, flight.share >= 1.0);
+    offset *= flight.size;
+    standsAt = flight.middle;
+    turnsToEye = smoothstep(0.0, ${f(SANCTUARY_LIFE.turnsToEyeBy)}, flight.share);
+    out.loose = turnsToEye;
+    out.light.y = turnsToEye;
   } else if (kind == PLANT) {
     local += swayAt(in.middle, in.normal.w);
   } else if (kind == FALL) {
@@ -238,20 +281,35 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   } else if (kind == SPRAY) {
     local = sprayed(in);
   }
-  let world = worldOf(local);
+  var world = worldOf(local);
+  let middle = worldOf(standsAt + raised);
+  if (turnsToEye > 0.0) {
+    let facing = facingEye(middle);
+    let half = length(offset);
+    let least = select(0.0, distance(middle, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}, half > 1e-4);
+    let tumbles = in.paint.a * 40.0 + turnsToEye * gone() * ${f(SANCTUARY_LIFE.tumbles)} * (in.paint.a - 0.5);
+    let petal = (corner - 0.5) * vec2f(${f(SANCTUARY_LIFE.petalSlim)}, 1.0);
+    let spun = vec2f(petal.x * cos(tumbles) - petal.y * sin(tumbles), petal.x * sin(tumbles) + petal.y * cos(tumbles));
+    let faced = middle + (facing.right * spun.x + facing.upward * spun.y) * max(half * 1.7, least);
+    world = mix(world, faced, turnsToEye);
+  }
+  if (kind == EMBER) {
+    let ember = emberOf(in.middle, in.paint.a);
+    let place = worldOf(ember.middle + raised);
+    let facing = facingEye(place);
+    let wide = max(${f(SANCTUARY_LIFE.emberMetres)}, distance(place, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}) * smoothstep(0.0, 0.2, ember.bright);
+    world = place + (facing.right * (corner.x - 0.5) + facing.upward * (corner.y - 0.5)) * wide;
+    out.light.y = ember.bright;
+  } else if (isStroke(kind)) {
+    world = mix(middle, world, smoothstep(${f(SANCTUARY_LIFE.goneByLens)}, ${f(SANCTUARY_LIFE.clearOfLens)}, distance(middle, frame.camera.xyz)));
+    out.light.x = mix(standingVisibility(worldOf(in.middle + raised), frame.sun.xyz, SHADOW_STEPS_FAR), 1.0, turnsToEye);
+  }
   out.world = world;
   out.normal = worldDirection(normal);
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
   let isWater = kind == FALL || kind == SPRAY;
   let isDry = isWater && (pour() < 0.02 || in.middle.y + lift() < 0.05 - 1.1 * f32(kind == SPRAY));
-  let isOnLens = isStroke(kind) && distance(world, frame.camera.xyz) < ${f(SANCTUARY_LIFE.clearOfLens)};
-  if (isDry || isOnLens || ((kind == BARK || kind == SHOOT) && gone() >= 0.5)) {
-    out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
-    return out;
-  }
-  if (isStroke(kind)) {
-    out.light.x = standingVisibility(worldOf(standsAt + vec3f(0.0, lift(), 0.0)), frame.sun.xyz, SHADOW_STEPS_FAR);
-  }
+  let isGone = (kind == BARK || kind == SHOOT) && gone() >= 0.5;
+  out.clip = select(frame.viewProjection * vec4f(world, 1.0), vec4f(0.0, 0.0, -1.0, 1.0), isDry || isGone);
   return out;
 }
 
@@ -259,7 +317,7 @@ fn bristles(in: StrokeOut) -> f32 {
   let across = in.stroke.x * 2.0 - 1.0;
   let ahead = in.stroke.y * 2.0 - 1.0;
   let hair = ownRoll(in.own + floor(in.stroke.x * 7.0) * 0.137, 3.0);
-  let ragged = 1.0 - 0.38 * hair;
+  let ragged = 1.0 - 0.38 * hair * (1.0 - 0.6 * in.loose);
   let body = across * across + pow(abs(ahead) / ragged, 3.0);
   if (body > 1.0) {
     discard;
@@ -350,6 +408,13 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     discard;
   }
   let up = normalize(in.world);
+  if (in.stuff == EMBER) {
+    let away = length(in.stroke * 2.0 - 1.0);
+    if (away > 1.0) {
+      discard;
+    }
+    return vec4f(EMBER_LIGHT * in.light.y * (1.25 - away), 1.0);
+  }
   if (isStroke(in.stuff)) {
     let color = in.color * bristles(in);
     return vec4f(strokeLight(in, color) + color * in.light.y * ${f(SANCTUARY_LOOK.flightGlow)}, 1.0);

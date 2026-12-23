@@ -1,22 +1,25 @@
-/** @central How sanctuaries wake, join and regrow. Coming near one makes it climb out of the sea, and the one farthest from it on the planet with it. Walking up to a mature tree opens a passage between those two: both trees let go of their paint and both portals open together, early enough to stand open before the fastest possible being could reach them. A passage is for one use. It shuts at both ends once the being that crossed is past the circle of no return, or walks away without crossing. Where each tree stood a tiny plant is left, which ages only while it is watched, and once it is mature again it is the very tree it was. */
+/** @central How sanctuaries wake, join and regrow. Coming near one makes it climb out of the sea, and the one farthest from it on the planet with it. Touching a mature tree opens a passage between those two: both trees let go of their paint into the sky, and only when most of it is gone do both portals open together. Until they stand open the trunk still holds the being back, so nobody falls through by touching. The paint leaves embers over the open floor, which stay until the tree is back. A passage is for one use. It shuts at both ends once the being that crossed is past the circle of no return, or walks away without crossing. Where each tree stood a tiny plant is left, which ages only while it is watched, and once it is mature again it is the very tree it was. */
 import { dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
-import { SEA_RADIUS, type Sanctuary, type Standing } from '../world/sanctuary-site.ts';
+import { OUTERMOST, SEA_RADIUS, type Sanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { growthAt, TREE_GROWTH, trunkShareAt } from '../world/tree-growth.ts';
 import { TOP_SPEED } from './walker.ts';
 
-const OPENS_SECONDS = 1.9;
-const OPENING_MARGIN = 1.5;
+const TOUCH_METRES = 1.35;
 
 export const AWAKENING = {
   stirsWithin: 60,
   forgetsBeyond: 95,
   riseSeconds: 11,
   hastiestRiseSeconds: 2.5,
-  opensSeconds: OPENS_SECONDS,
-  opensWithin: TOP_SPEED * OPENS_SECONDS + OPENING_MARGIN,
+  opensAfterSeconds: 5.6,
+  opensSeconds: 1.9,
+  opensWithin: SANCTUARY.trunkRadius + TOUCH_METRES,
+  hasRisenAt: OUTERMOST + 2,
   rearmsBeyond: 3,
-  dissolveSeconds: 5,
+  dissolveSeconds: 9.5,
+  embersFrom: 0.35,
+  embersReturnFrom: 0.5,
   noReturnMetres: 7,
   unusedBeyond: 40,
   shutsSeconds: 2.4,
@@ -71,11 +74,16 @@ export function isMature({ age }: Pick<Waking, 'age'>): boolean {
 }
 
 export function opennessOf(joined: JoinedRuins | null): number {
-  return joined ? clamped(joined.openFor / AWAKENING.opensSeconds) * (1 - joined.shut) : 0;
+  return joined ? clamped((joined.openFor - AWAKENING.opensAfterSeconds) / AWAKENING.opensSeconds) * (1 - joined.shut) : 0;
 }
 
 export function goneOf(joined: JoinedRuins | null): number {
   return joined ? clamped(joined.openFor / AWAKENING.dissolveSeconds) : 0;
+}
+
+export function embersOf(gone: number, age: number): number {
+  if (gone > 0) return clamped((gone - AWAKENING.embersFrom) / (1 - AWAKENING.embersFrom));
+  return isMature({ age }) ? 0 : 1 - clamped((growthAt(age) - AWAKENING.embersReturnFrom) / (1 - AWAKENING.embersReturnFrom));
 }
 
 const joins = (joined: JoinedRuins | null, index: number): joined is JoinedRuins => joined !== null && (joined.from === index || joined.to === index);
@@ -83,8 +91,8 @@ const joins = (joined: JoinedRuins | null, index: number): joined is JoinedRuins
 function climbed(waking: Waking, metres: number, before: number, seconds: number): Waking {
   const isAwake = metres < (waking.isAwake ? AWAKENING.forgetsBeyond : AWAKENING.stirsWithin);
   const speed = Math.min(TOP_SPEED, Math.max(0, before - metres) / seconds);
-  const hurried = speed / Math.max(1e-3, metres - AWAKENING.opensWithin);
-  const climb = Math.min(1 / AWAKENING.hastiestRiseSeconds, Math.max(1 / AWAKENING.riseSeconds, metres > AWAKENING.opensWithin ? hurried : Infinity));
+  const hurried = speed / Math.max(1e-3, metres - AWAKENING.hasRisenAt);
+  const climb = Math.min(1 / AWAKENING.hastiestRiseSeconds, Math.max(1 / AWAKENING.riseSeconds, metres > AWAKENING.hasRisenAt ? hurried : Infinity));
   const risen = clamped(waking.risen + (isAwake ? climb : -1 / AWAKENING.riseSeconds) * seconds);
   const isMoving = risen !== waking.risen;
   const pour = isMoving ? waking.pour + (1 - waking.pour) * (1 - Math.exp(-seconds / AWAKENING.pourGathersSeconds)) : waking.pour * Math.exp(-seconds / AWAKENING.pourDrainsSeconds);
@@ -138,6 +146,7 @@ export interface RuinShown {
   readonly growth: number;
   readonly gone: number;
   readonly still: number;
+  readonly embers: number;
 }
 
 export interface Awakenings {
@@ -154,7 +163,7 @@ export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: re
   let hasCrossed = false;
   const metresTo = (being: Vec3, { up }: Sanctuary): number => Math.acos(Math.min(1, dot(normalize(being), up))) * SEA_RADIUS;
   const standingNow = (): readonly Standing[] =>
-    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) ? 0 : trunkShareAt(growthAt(ruins.wakings[index]!.age)) }));
+    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) && opennessOf(ruins.joined) >= 1 ? 0 : trunkShareAt(growthAt(ruins.wakings[index]!.age)) }));
   let standing = standingNow();
   return {
     step: (being, watches, mayShut, seconds) => {
@@ -169,7 +178,8 @@ export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: re
     shown: (index) => {
       const waking = ruins.wakings[index]!;
       const joined = joins(ruins.joined, index) ? ruins.joined : null;
-      return { lift: liftOf(waking), pour: waking.pour, wet: waking.wet, growth: growthAt(waking.age), gone: goneOf(joined), still: 1 - (joined?.shut ?? 0) };
+      const gone = goneOf(joined);
+      return { lift: liftOf(waking), pour: waking.pour, wet: waking.wet, growth: growthAt(waking.age), gone, still: 1 - (joined?.shut ?? 0), embers: embersOf(gone, waking.age) };
     },
     joined: () => ruins.joined,
     standing: () => standing,

@@ -313,12 +313,16 @@ export function stoneFills(plan: SanctuaryPlan, radius: number, angle: number, h
   return stoneSpans(plan, radius, angle).some(([bottom, top]) => above >= bottom && above < top);
 }
 
+export function isOpenFloor(plan: SanctuaryPlan, radius: number, angle: number, margin: number): boolean {
+  const reach = [-margin, 0, margin];
+  return radius < SANCTUARY.rampartRadius && reach.every((out) => reach.every((aside) => stoneSpans(plan, radius + out, angle + aside / Math.max(radius, margin)).every(([bottom]) => bottom > 0)));
+}
+
 export function growsAt(plan: SanctuaryPlan, radius: number, angle: number, margin: number): boolean {
   if (radius < SANCTUARY.plazaRadius || radius > SANCTUARY.rampartRadius - 0.9 || seatHeight(plan, radius, angle) > 0) return false;
   if (metresFromPath(plan, radius, angle) < SANCTUARY.pathHalfWidth + margin) return false;
   if (plan.walks.some(([from, to]) => radius > from - margin && radius < to + margin)) return false;
-  const reach = [-margin, 0, margin];
-  return reach.every((out) => reach.every((aside) => stoneSpans(plan, radius + out, angle + aside / radius).every(([bottom]) => bottom > 0)));
+  return isOpenFloor(plan, radius, angle, margin);
 }
 
 export interface Along {

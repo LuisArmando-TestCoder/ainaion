@@ -1,15 +1,18 @@
-/** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes. */
+/** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes; and the resting places of the embers that the tree leaves over the open floor. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, FULL_TURN, growsAt, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { diceOf, floorAt, FULL_TURN, growsAt, isOpenFloor, levelAt, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
 import { unitOf, type Brush } from './brush.ts';
-import { at, pick, plus, spread } from './polar.ts';
+import { at, outward, pick, plus, spread, UP } from './polar.ts';
 import type { Chore } from './stone.ts';
 import { blossom } from './vines.ts';
 
 export const BEDS = {
   plantsPerSquareMetre: 3.6,
   triesEachChore: 250,
+  embersPerSquareMetre: 0.4,
+  embersAbove: [0.25, 1.9],
+  embersClear: 0.35,
   shares: [['grass', 0.52], ['flowers', 0.27], ['fern', 0.12], ['bush', 0.09]],
 } as const;
 
@@ -77,6 +80,18 @@ function plantAt(roll: number): Plant {
     if (roll < passed) return plant;
   }
   return 'grass';
+}
+
+export function emberChore(brush: Brush, plan: SanctuaryPlan): Chore {
+  return () => {
+    const dice = diceOf(plan.seed, 150);
+    const tries = Math.round(Math.PI * SANCTUARY.rampartRadius ** 2 * BEDS.embersPerSquareMetre);
+    for (let index = 0; index < tries; index++) {
+      const [radius, angle] = [SANCTUARY.rampartRadius * Math.sqrt(dice()), dice() * FULL_TURN];
+      const spot = at(radius, angle, levelAt(plan, radius, angle) + BEDS.embersAbove[0] + dice() * (BEDS.embersAbove[1] - BEDS.embersAbove[0]));
+      if (isOpenFloor(plan, radius, angle, BEDS.embersClear)) brush.dab({ at: spot, normal: UP, along: outward(angle), wide: 0.1, tall: 0.1 }, { colour: [1, 1, 1], stuff: 'ember', own: dice() });
+    }
+  };
 }
 
 export function bedChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] {

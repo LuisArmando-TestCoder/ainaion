@@ -4,7 +4,7 @@ import type { Colour } from '../../world/colour.ts';
 import { along as alongStrips, type Loft, type Strip } from '../../world/loft.ts';
 import { loftSurface, stitchedRings } from '../solid-mesh.ts';
 
-export const STUFFS = ['stone', 'inlay', 'plant', 'bark', 'canopy', 'fall', 'spray', 'shoot', 'sprout'] as const;
+export const STUFFS = ['stone', 'inlay', 'plant', 'bark', 'canopy', 'fall', 'spray', 'shoot', 'sprout', 'ember'] as const;
 export type Stuff = (typeof STUFFS)[number];
 
 export const SANCTUARY_VERTEX = { bytes: 36, middle: 12, normal: 24, paint: 28, stroke: 32 } as const;
