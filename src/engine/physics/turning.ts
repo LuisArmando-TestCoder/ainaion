@@ -13,6 +13,7 @@ export const TURNING = {
   neckTwist: 1,
   spineTwist: 0.55,
   pelvisTurnRate: 2.4,
+  pelvisCatchesUp: 5,
   footTwist: 0.33,
   kneeTwistShare: 0.28,
   stepYaw: 0.3,
@@ -30,6 +31,7 @@ export const TURNING = {
   trailingBend: 0.06,
   steepestHeel: 1.05,
   trailLimit: 0.4,
+  legStraightens: 1.2,
   gazeLeadStart: 1.1,
   gazeLeadEnd: 1.7,
 } as const;
@@ -54,6 +56,7 @@ export interface FootHold {
   readonly progress: number;
   readonly releaseOffset: Vec3;
   readonly releaseYaw: number;
+  readonly stretch: number;
 }
 
 export interface TurnState {
@@ -120,8 +123,10 @@ function pressedIn(placement: Placement, up: Vec3, depth: number): Placement {
   return { ...placement, ankle: add(placement.ankle, sink), toe: add(placement.toe, sink) };
 }
 
+const UNMEASURED = Infinity;
+
 function held(planted: Placement): FootHold {
-  return { mode: 'held', planted, shown: planted, from: planted, progress: 1, releaseOffset: [0, 0, 0], releaseYaw: 0 };
+  return { mode: 'held', planted, shown: planted, from: planted, progress: 1, releaseOffset: [0, 0, 0], releaseYaw: 0, stretch: UNMEASURED };
 }
 
 export function createTurnState(pose: BodyPose, walker: WalkerState, ground: Ground): TurnState {
@@ -153,7 +158,8 @@ function nextFacing(state: TurnState, walker: WalkerState, toeOut: Readonly<Reco
   const { facing } = state;
   const boost = 1 + TURNING.walkingBoost * gaitWeight(walker.speed);
   const eager = follow(facing.pelvis, walker.forward, up, RATE.pelvis * boost, seconds, TURNING.pelvisTurnRate);
-  const pelvis = SIDES.filter((side) => state.feet[side].mode === 'held').reduce((turned, side) => within(turned, flat(rotateAround(state.feet[side].planted.facing, up, -toeOut[side]), up), up, TURNING.footTwist), eager);
+  const overTheFeet = SIDES.filter((side) => state.feet[side].mode === 'held').reduce((turned, side) => within(turned, flat(rotateAround(state.feet[side].planted.facing, up, -toeOut[side]), up), up, TURNING.footTwist), eager);
+  const pelvis = flat(rotateAround(flat(facing.pelvis, up), up, clamp(signedAngle(flat(facing.pelvis, up), overTheFeet, up), TURNING.pelvisCatchesUp * seconds)), up);
   const chest = within(follow(facing.chest, walker.forward, up, RATE.chest * boost, seconds), pelvis, up, TURNING.spineTwist);
   const head = within(follow(facing.head, walker.forward, up, RATE.head * boost, seconds), chest, up, TURNING.neckTwist);
   return { head, chest, pelvis };
@@ -187,13 +193,19 @@ export function discomfort(planted: Placement, context: Pick<FootContext, 'comfo
   return Math.max(yaw, drift, stretch);
 }
 
+function noStraighterThan(hip: Vec3, ankle: Vec3, farthest: number): Vec3 {
+  const reach = sub(ankle, hip);
+  const far = length(reach);
+  return far <= farthest ? ankle : add(hip, scale(reach, farthest / far));
+}
+
 function released(hold: FootHold, context: FootContext, mode: FootMode): FootHold {
   const { gait, up } = context;
   const fresh = hold.mode === 'held' || hold.mode === 'stepping';
   const releaseOffset = fresh ? sub(hold.shown.ankle, gait.ankle) : hold.releaseOffset;
   const releaseYaw = fresh ? signedAngle(gait.facing, hold.shown.facing, up) : hold.releaseYaw;
   const fade = 1 - smooth(context.swing);
-  const ankle = add(gait.ankle, scale(releaseOffset, fade));
+  const ankle = noStraighterThan(context.hip, add(gait.ankle, scale(releaseOffset, fade)), hold.stretch + TURNING.legStraightens * context.seconds);
   const reach = rotateAround(sub(gait.toe, gait.ankle), up, releaseYaw * fade);
   return { ...hold, mode, shown: { ankle, toe: add(ankle, reach), facing: flat(reach, up) }, progress: 1, releaseOffset, releaseYaw };
 }
@@ -337,6 +349,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     pose[`ankle${side}`] = leg.end;
     pose[`toe${side}`] = add(leg.end, sub(shown.toe, shown.ankle));
   });
+  const measured = Object.fromEntries(SIDES.map((side) => [side, { ...shownFeet[side], stretch: distanceBetween(pose[`hip${side}`], pose[`ankle${side}`]) }])) as Record<Side, FootHold>;
   const landed = SIDES.filter((side) => feet[side].mode === 'held' && state.feet[side].mode !== 'held');
-  return { state: { facing, feet: shownFeet }, pose, headTurn: signedAngle(facing.chest, facing.head, up), landed };
+  return { state: { facing, feet: measured }, pose, headTurn: signedAngle(facing.chest, facing.head, up), landed };
 }

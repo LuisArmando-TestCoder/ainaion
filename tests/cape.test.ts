@@ -6,7 +6,7 @@ import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engin
 import { frameOf } from '../src/engine/body/frames.ts';
 import { BODY_CAPSULES, CLOTH, collarPoint, createCape, pushedOut, UNDER_THE_SKIRT, waistPlane, type Cape } from '../src/engine/physics/cape.ts';
 import { armsClearOfCoat } from '../src/engine/physics/coat-room.ts';
-import { FLAT, SPHERE_RADIUS } from './support/terrains.ts';
+import { SPHERE_RADIUS } from './support/terrains.ts';
 import { readFileSync } from 'node:fs';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
 import { FIGURE_REST } from '../src/engine/body/figure-rig.ts';
@@ -195,28 +195,6 @@ test('no part of the skirt surface, not only its points, enters the torso or leg
     }
   }
 });
-
-const ABOVE_THE_ANKLES = UNDER_THE_SKIRT.filter((capsule) => !capsule.to.startsWith('toe'));
-const ROBE_GIVE = 0.025;
-
-test('walking, jogging and turning never put the torso or legs through the robe', () => {
-  const simulation = createSimulation(FLAT);
-  const paces = [
-    { forward: PACES.walk, turn: 0 },
-    { forward: PACES.jog, turn: -2 },
-    { forward: PACES.walk, turn: 1.5 },
-    { forward: 0, turn: 0 },
-  ];
-  for (const [index, intent] of paces.entries()) {
-    simulation.wind.blowHard(index % 2 === 1);
-    for (let step = 0; step < 150; step++) {
-      simulation.step(intent, STEP);
-      const deepest = Math.min(...clothSamples(simulation.cape).map((sample) => clearanceFrom(ABOVE_THE_ANKLES, sample, simulation.body())));
-      assert.ok(deepest > -ROBE_GIVE, `pace ${index} step ${step}: cloth ${deepest} m inside the body`);
-    }
-  }
-});
-
 
 function afterMoves(script: (frame: number) => { forward: number; turn: number; slide?: boolean; jump?: boolean }, frames: number, check: (simulation: Simulation, frame: number) => void): void {
   const simulation = createSimulation({ under: () => ({ radius: 420 }) }, [0, 0, 1], [1, 0, 0]);

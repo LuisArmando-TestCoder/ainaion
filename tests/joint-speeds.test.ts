@@ -5,6 +5,7 @@ import { REST_POSE } from '../src/engine/body/anatomy.ts';
 import { JOINT_LIMITS, worstExcess } from '../src/engine/body/joint-limits.ts';
 import { fastestJoint, flickeringJoints, heldSteady, JOINT_TOP_SPEED, topSpeedOf } from '../src/engine/body/joint-speeds.ts';
 import { length, sub } from '../src/engine/math/vec3.ts';
+import { clipBodyAt } from '../src/engine/anim/clip-body.ts';
 import { targetPose } from '../src/engine/anim/gait.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { boneTransforms } from '../src/engine/body/skinning.ts';
@@ -114,27 +115,42 @@ test('the walk and sprint themselves have no flicker in the upper body', () => {
 });
 
 const ARM_BONES = ['elbowL', 'wristL', 'handL', 'elbowR', 'wristR', 'handR'] as const;
-const ARM_BONE_TOP_TURN = 1500;
+const RUN_CLIP_CYCLES_A_SECOND = 1.6;
+const PHYSICS_MAY_ADD = 1.3;
+
+function armBoneTurn(before: BodyPose, now: BodyPose): number {
+  const [from, to] = [boneTransforms(before), boneTransforms(now)];
+  return Math.max(
+    ...ARM_BONES.map((bone) => {
+      const index = FIGURE_BONES.indexOf(bone);
+      const trace = to[index]!.rotation.reduce((sum, value, cell) => sum + value * from[index]!.rotation[cell]!, 0);
+      return (Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * 180) / Math.PI;
+    }),
+  );
+}
+
+function fastestArmBoneTurnInTheRunClip(): number {
+  const phases = Array.from({ length: 60 }, (_, frame) => (frame * RUN_CLIP_CYCLES_A_SECOND) / 60);
+  return Math.max(...phases.map((phase) => armBoneTurn(clipBodyAt(phase, 1), clipBodyAt(phase + RUN_CLIP_CYCLES_A_SECOND / 60, 1)) * 60));
+}
+
+const ARM_BONE_TOP_TURN = fastestArmBoneTurnInTheRunClip() * PHYSICS_MAY_ADD;
 
 function fastestArmBoneTurn(pace: number): number {
   const simulation = createSimulation({ under: () => ({ radius: 420 }) }, [0, 1, 0], [0, 0, 1]);
   let fastest = 0;
-  let before = boneTransforms(simulation.body());
+  let before = simulation.body();
   for (let frame = 0; frame < 600; frame++) {
     simulation.step({ forward: pace, turn: 0 }, 1 / 60);
-    const now = boneTransforms(simulation.body());
-    for (const bone of ARM_BONES) {
-      const index = FIGURE_BONES.indexOf(bone);
-      const trace = now[index]!.rotation.reduce((sum, value, cell) => sum + value * before[index]!.rotation[cell]!, 0);
-      const turned = (Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * 180) / Math.PI;
-      if (frame > 120) fastest = Math.max(fastest, turned * 60);
-    }
+    const now = simulation.body();
+    if (frame > 120) fastest = Math.max(fastest, armBoneTurn(before, now) * 60);
     before = now;
   }
   return fastest;
 }
 
-test('the drawn arm and hand never flip over: through a whole swing no arm bone turns faster than a wrist can', () => {
+test('the drawn arm and hand never flip over: no arm bone turns much faster than the fastest moment of the model\'s own run clip', () => {
+  assert.ok(ARM_BONE_TOP_TURN > 1200 && ARM_BONE_TOP_TURN < 2000, `the run clip sets a limit of ${ARM_BONE_TOP_TURN.toFixed(0)} degrees a second`);
   for (const [name, pace] of Object.entries(PACES)) {
     const fastest = fastestArmBoneTurn(pace);
     assert.ok(fastest < ARM_BONE_TOP_TURN, `${name}: an arm bone turned at ${fastest.toFixed(0)} degrees a second`);

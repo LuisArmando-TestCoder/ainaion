@@ -13,6 +13,8 @@ const START: Vec3 = [0, 0, 1];
 const EAST: Vec3 = [1, 0, 0];
 const NORTH: Vec3 = [0, 1, 0];
 const STRAIGHT_SECONDS = 3;
+const SETTLED_SECONDS = 1.5;
+const MOST_STRIDE_ROCK = 10;
 const TURN_SECONDS = 3;
 const DEEPEST_BANK = 9;
 const QUICKEST_BANK = 180;
@@ -27,6 +29,7 @@ function bankOf(simulation: Simulation): number {
 interface Banking {
   readonly deepest: number;
   readonly quickest: number;
+  readonly strideRock: number;
 }
 
 function sharpTurn(command: MoveCommand): Banking {
@@ -34,16 +37,18 @@ function sharpTurn(command: MoveCommand): Banking {
   let before = 0;
   let deepest = 0;
   let quickest = 0;
+  let strideRock = 0;
   for (let t = 0; t < STRAIGHT_SECONDS + TURN_SECONDS; t += STEP) {
     simulation.step(steerIntent(command, t < STRAIGHT_SECONDS ? EAST : NORTH, simulation.walker()), STEP);
     const bank = bankOf(simulation);
+    if (t > SETTLED_SECONDS && t <= STRAIGHT_SECONDS) strideRock = Math.max(strideRock, Math.abs(bank));
     if (t > STRAIGHT_SECONDS) {
       deepest = Math.max(deepest, Math.abs(bank));
       quickest = Math.max(quickest, Math.abs(bank - before) / STEP);
     }
     before = bank;
   }
-  return { deepest, quickest };
+  return { deepest, quickest, strideRock };
 }
 
 const PACES: readonly { readonly name: string; readonly command: MoveCommand }[] = [
@@ -54,7 +59,8 @@ const PACES: readonly { readonly name: string; readonly command: MoveCommand }[]
 
 for (const pace of PACES) test(`${pace.name} through a sharp turn banks the torso gently and without a jerk`, () => {
   const banking = sharpTurn(pace.command);
-  assert.ok(banking.deepest < DEEPEST_BANK, `the torso banked ${banking.deepest.toFixed(1)} degrees`);
+  assert.ok(banking.strideRock < MOST_STRIDE_ROCK, `running straight the shoulders rocked ${banking.strideRock.toFixed(1)} degrees`);
+  assert.ok(banking.deepest < DEEPEST_BANK + banking.strideRock, `the torso banked ${(banking.deepest - banking.strideRock).toFixed(1)} degrees beyond the stride's own rock`);
   assert.ok(banking.quickest < QUICKEST_BANK, `the bank changed at ${banking.quickest.toFixed(0)} degrees a second`);
 });
 

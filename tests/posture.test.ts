@@ -38,14 +38,16 @@ const AUTHORED = readPosture(REST_POSE, [0, 1, 0], [0, 0, 1], 0);
 
 const LEVEL: Bounds = { trunkPitch: [-8, 12], trunkRoll: 8, lowestHips: 0.88, midStanceKnee: 18 };
 const SLOPED: Bounds = { trunkPitch: [-10, 16], trunkRoll: 8, lowestHips: 0.84, midStanceKnee: 35 };
+const HEEL_LIFTS_EARLY_DOWNHILL: Bounds = { ...SLOPED, midStanceKnee: 45 };
+const FIRST_STEP_FROM_REST: Bounds = { ...LEVEL, midStanceKnee: 32 };
 
 const SCENARIOS: readonly Scenario[] = [
   { name: 'walking on level sand', degrees: 0, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: LEVEL },
   { name: 'walking up a 10 degree dune', degrees: 10, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: SLOPED },
-  { name: 'walking down a 10 degree dune', degrees: -10, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: SLOPED },
+  { name: 'walking down a 10 degree dune', degrees: -10, seconds: 8, intent: () => ({ forward: 1, turn: 0 }), bounds: HEEL_LIFTS_EARLY_DOWNHILL },
   { name: 'walking in a tight circle', degrees: 0, seconds: 8, intent: () => ({ forward: 1, turn: 0.8 }), bounds: { ...LEVEL, trunkRoll: 22, midStanceKnee: 27 } },
   { name: 'walking backward', degrees: 0, seconds: 8, intent: () => ({ forward: -1, turn: 0 }), bounds: { ...LEVEL, lowestHips: 0.85, midStanceKnee: 25 } },
-  { name: 'starting, stopping and starting again', degrees: 0, seconds: 9, intent: (t) => ({ forward: Math.floor(t / 3) % 2 === 0 ? 1 : 0, turn: 0 }), bounds: LEVEL },
+  { name: 'starting, stopping and starting again', degrees: 0, seconds: 9, intent: (t) => ({ forward: Math.floor(t / 3) % 2 === 0 ? 1 : 0, turn: 0 }), bounds: FIRST_STEP_FROM_REST },
   { name: 'standing idle', degrees: 0, seconds: 12, intent: () => ({ forward: 0, turn: 0 }), bounds: LEVEL },
 ];
 

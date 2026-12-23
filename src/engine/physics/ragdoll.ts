@@ -16,8 +16,16 @@ export const MUSCLE: Readonly<Record<Joint, number>> = {
   pelvis: 260, belly: 200, chest: 150, neck: 110, head: 70,
   hipL: 220, kneeL: 90, ankleL: 140, toeL: 140,
   hipR: 220, kneeR: 90, ankleR: 140, toeR: 140,
-  shoulderL: 120, elbowL: 45, wristL: 28, handL: 20,
-  shoulderR: 120, elbowR: 45, wristR: 28, handR: 20,
+  shoulderL: 120, elbowL: 45, wristL: 50, handL: 50,
+  shoulderR: 120, elbowR: 45, wristR: 50, handR: 50,
+};
+
+export const MASS: Readonly<Record<Joint, number>> = {
+  pelvis: 24, belly: 14, chest: 14, neck: 3, head: 5,
+  hipL: 24, kneeL: 4, ankleL: 7, toeL: 7,
+  hipR: 24, kneeR: 4, ankleR: 7, toeR: 7,
+  shoulderL: 4, elbowL: 2, wristL: 1, handL: 0.6,
+  shoulderR: 4, elbowR: 2, wristR: 1, handR: 0.6,
 };
 
 export interface RagdollState {
@@ -53,9 +61,10 @@ function solveBones(pose: MutablePose): void {
     const delta = sub(pose[b], pose[a]);
     const current = length(delta);
     if (current < 1e-9) return;
-    const correction = scale(delta, (0.5 * (current - BONE_LENGTHS[index]!)) / current);
-    pose[a] = add(pose[a], correction);
-    pose[b] = sub(pose[b], correction);
+    const stretch = scale(delta, (current - BONE_LENGTHS[index]!) / current);
+    const givenByA = MASS[b] / (MASS[a] + MASS[b]);
+    pose[a] = add(pose[a], scale(stretch, givenByA));
+    pose[b] = sub(pose[b], scale(stretch, 1 - givenByA));
   });
 }
 

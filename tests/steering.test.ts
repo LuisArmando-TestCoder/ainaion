@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHeadingLatch, STILL, STEERING, paceOf, steerIntent, withoutDeadZone, type MoveCommand } from '../src/app/steering.ts';
 import { createViewHeading, VIEW_FOLLOW } from '../src/app/view-heading.ts';
-import { dashEffort, stanceFractionAt, STANCE_FRACTION, targetPose } from '../src/engine/anim/gait.ts';
+import { stanceFractionAt, STANCE_FRACTION, targetPose } from '../src/engine/anim/gait.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { distanceBetween, dot, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
@@ -165,24 +165,24 @@ test('a sprint bursts to full speed in well under a second, like a dash', () => 
   assert.ok(simulation.walker().speed > WALK_SPEED * PACES.sprint * 0.9, `only ${simulation.walker().speed} m/s after half a second`);
 });
 
-test('the sprint is a ninja run: torso thrown forward, head up, both arms trailing behind', () => {
+const SPRINT_LEAN = { least: 25, most: 40 } as const;
+const ARM_PUMP_REACH = 0.2;
+
+test('the sprint plays the run clip: torso leaning forward and the arms pumping in turn, ahead of the shoulder then behind it', () => {
   const sprint = WALK_SPEED * PACES.sprint;
-  assert.equal(dashEffort(WALK_SPEED * PACES.jog), 0);
-  assert.equal(dashEffort(sprint), 1);
-  for (let phase = 0; phase < 1; phase += 0.05) {
-    const pose = targetPose(phase, sprint);
+  const stride = Array.from({ length: 20 }, (_, index) => targetPose(index / 20, sprint));
+  stride.forEach((pose, index) => {
     const spine = sub(pose.neck, pose.pelvis);
     const leanDegrees = (Math.atan2(spine[2], spine[1]) * 180) / Math.PI;
-    assert.ok(leanDegrees > 25 && leanDegrees < 50, `lean ${leanDegrees} at phase ${phase}`);
-    const gaze = sub(pose.head, pose.neck);
-    assert.ok(Math.atan2(gaze[2], gaze[1]) * 180 / Math.PI < leanDegrees * 0.6, 'the head drops with the torso');
-    (['L', 'R'] as const).forEach((side) => {
-      assert.ok(pose[`wrist${side}`][2] < pose[`shoulder${side}`][2] - 0.2, `wrist ${side} is not behind its shoulder at phase ${phase}`);
-      assert.ok(pose[`wrist${side}`][2] < pose.pelvis[2] + 0.05, `wrist ${side} is ahead of the hips at phase ${phase}`);
-    });
-  }
-  const jogging = Array.from({ length: 20 }, (_, index) => targetPose(index / 20, WALK_SPEED * PACES.jog));
-  assert.ok(jogging.some((pose) => pose.wristR[2] > pose.shoulderR[2]), 'a jog still pumps the arms forward');
+    assert.ok(leanDegrees > SPRINT_LEAN.least && leanDegrees < SPRINT_LEAN.most, `lean ${leanDegrees} at sample ${index}`);
+  });
+  const ahead = (side: 'L' | 'R'): number[] => stride.map((pose) => pose[`wrist${side}`][2] - pose[`shoulder${side}`][2]);
+  (['L', 'R'] as const).forEach((side) => {
+    assert.ok(Math.max(...ahead(side)) > ARM_PUMP_REACH, `wrist ${side} never swings ahead of its shoulder`);
+    assert.ok(Math.min(...ahead(side)) < -ARM_PUMP_REACH, `wrist ${side} never swings behind its shoulder`);
+  });
+  const together = ahead('L').reduce((sum, left, index) => sum + left * ahead('R')[index]!, 0);
+  assert.ok(together < 0, 'the arms swing together instead of in turn');
 });
 
 function slideOn(grade: number, seconds: number): Simulation {

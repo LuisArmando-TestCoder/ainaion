@@ -62,6 +62,7 @@ export interface Simulation {
 }
 
 const QUIETEST_STEP = 0.4;
+const POSE_PACE_CHANGE = 22;
 const HERD_SEED = 1;
 const WIND_SEED = 5;
 
@@ -130,6 +131,8 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const cape = createCape(ragdoll.pose);
   const skirt = createSkirt(ragdoll.pose);
   let elapsed = 0;
+  let posedSpeed = walker.speed;
+  const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
   return {
     ground,
     footprints,
@@ -143,8 +146,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
       const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
       walker = result.state;
+      posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
       const footing = footingAround(ground, walker);
-      const turned = stepTurning(turning, worldTarget(walker, footing, leaning, elapsed + seconds), walker, seconds, footing);
+      const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
       const gust = wind.at(walker.position);
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
       const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
@@ -182,6 +186,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     },
     teleport: (direction, heading = walker.forward) => {
       walker = createWalker(normalize(direction), heading, ground);
+      posedSpeed = walker.speed;
       target = armsClearOfCoat(worldTarget(walker, ground));
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
