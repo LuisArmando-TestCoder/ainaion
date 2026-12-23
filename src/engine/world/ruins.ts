@@ -13,12 +13,16 @@ export interface Block {
   readonly max: Vec3;
 }
 
+export const STONE_LOOKS = ['weathered', 'banded'] as const;
+export type StoneLook = (typeof STONE_LOOKS)[number];
+
 export interface Ruin {
   readonly origin: Vec3;
   readonly right: Vec3;
   readonly up: Vec3;
   readonly forward: Vec3;
   readonly blocks: readonly Block[];
+  readonly look: StoneLook;
 }
 
 const standing = (fromX: number, toX: number, top: number, depth = 1): Block => ({ min: [fromX, -RUINS.buried, 0], max: [toX, top, depth] });
@@ -40,7 +44,7 @@ export const RUIN_BLOCKS: readonly Block[] = [
 export function ruinOn(ground: Vec3, toward: Vec3): Ruin {
   const up = normalize(ground);
   const forward = normalize(tangentPart(sub(toward, ground), up));
-  return { origin: ground, right: cross(up, forward), up, forward, blocks: RUIN_BLOCKS };
+  return { origin: ground, right: cross(up, forward), up, forward, blocks: RUIN_BLOCKS, look: 'weathered' };
 }
 
 export function ruinNear(home: Vec3, radiusUnder: (direction: Vec3) => number): Ruin {

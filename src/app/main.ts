@@ -2,13 +2,13 @@
 import figureBytes from '../../assets/figure.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
-import { ruinMesh } from '../engine/mesh/index.ts';
+import { structuresMesh } from '../engine/mesh/index.ts';
 import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -61,8 +61,10 @@ async function start(): Promise<void> {
   const planet = measure(timings, 'planet', () => buildPlanet(seed));
   const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
   const treeSite = treeSiteNear(home, planetGround(planet));
-  const ruins = [ruinNear(home, (direction) => surfaceRadius(planet, direction))];
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruins[0]!, ruinMesh(ruins[0]!)));
+  const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
+  const lighthouse = lighthouseNear(home, radiusUnder);
+  const ruins = [ruinNear(home, radiusUnder), ...(lighthouse ? [lighthouse] : [])];
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruins[0]!, structuresMesh(ruins)));
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
   simulation.wind.blowHard(params.has('gale'));
@@ -136,10 +138,14 @@ async function start(): Promise<void> {
       goTo: (place) => {
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
-        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'garden' || place === 'pillars' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
+        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'lighthouse' || place === 'garden' || place === 'pillars' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
         const garden = place === 'garden' ? nearestGardenGate(here, planet.seed) : undefined;
         if (garden) {
           arriveAt(garden.at, garden.facing);
+          return true;
+        }
+        if (place === 'lighthouse' && lighthouse) {
+          arriveAt(normalize(fromRuinFrame(lighthouse, [0, 0, LIGHTHOUSE.viewMetres])), scaled(lighthouse.forward, -1));
           return true;
         }
         const colonnade = place === 'pillars' ? nearestPillarField(here, planet.seed) : undefined;

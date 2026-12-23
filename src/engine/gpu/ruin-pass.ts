@@ -13,7 +13,7 @@ export interface RuinPass {
 }
 
 const FLOAT_BYTES = 4;
-const VERTEX_BYTES = 9 * FLOAT_BYTES;
+const VERTEX_BYTES = 10 * FLOAT_BYTES;
 
 export function createRuinPass(device: GPUDevice, world: WorldResources, seed: number, mesh: RuinVertices): RuinPass {
   const module = device.createShaderModule({ label: 'ruins', code: ruinWgsl(seed) });
@@ -32,6 +32,7 @@ export function createRuinPass(device: GPUDevice, world: WorldResources, seed: n
             { shaderLocation: 0, offset: 0, format: 'float32x3' },
             { shaderLocation: 1, offset: 3 * FLOAT_BYTES, format: 'float32x3' },
             { shaderLocation: 2, offset: 6 * FLOAT_BYTES, format: 'float32x3' },
+            { shaderLocation: 3, offset: 9 * FLOAT_BYTES, format: 'float32' },
           ],
         },
       ],
