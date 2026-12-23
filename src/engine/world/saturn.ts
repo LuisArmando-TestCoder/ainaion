@@ -74,7 +74,7 @@ export function driftSpeed(offsetMetres: number): number {
   return ((radius * TAU) / SECONDS_PER_ORBIT) * ((ORBIT_METRES / radius) ** 1.5 - 1);
 }
 
-const f = (value: number): string => value.toFixed(5);
+const f = (value: number): string => value.toFixed(8);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 const KM = SATURN.metresPerKilometre;
 const GAP = SATURN.gapHalfKilometres * KM;
@@ -107,8 +107,8 @@ fn ringLight(depth: f32, sunSlope: f32, eyeSlope: f32, sameSide: bool) -> f32 {
 }
 
 fn driftSpeed(offset: f32) -> f32 {
-  let radius = ORBIT_METRES + offset;
-  return radius * ${f(TAU / SECONDS_PER_ORBIT)} * (pow(ORBIT_METRES / radius, 1.5) - 1.0);
+  let root = sqrt(1.0 + offset / ORBIT_METRES);
+  return -offset * ${f(TAU / SECONDS_PER_ORBIT)} * (root * root + root + 1.0) / (root * (root + 1.0));
 }
 `;
 
@@ -177,7 +177,7 @@ fn ringThickness(spot: RingSpot, across: f32, grain: f32) -> f32 {
   let edge = ${f(GAP)} + wake;
   let soft = max(across, 6.0);
   let open = smoothstep(edge - soft, edge + soft, abs(spot.offset));
-  return bands * open * exp(${f(RING_GRAIN.strength)} * grain);
+  return max(bands * open * exp(${f(RING_GRAIN.strength)} * grain), rubbleThickness(spot.along, grain) * (1.0 - open));
 }
 
 fn saturnHit(origin: vec3f, direction: vec3f) -> vec2f {

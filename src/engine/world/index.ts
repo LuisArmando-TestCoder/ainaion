@@ -58,6 +58,7 @@ export * from './wind-params.ts';
 export * from './wind.wgsl.ts';
 export * from './world.wgsl.ts';
 export * from './saturn.ts';
+export * from './meteorites.ts';
 export * from './black-hole.ts';
 export * from './space-whale.ts';
 export * from './whale-rig.ts';

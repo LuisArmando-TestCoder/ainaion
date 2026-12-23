@@ -27,9 +27,9 @@ for (const { shader, errors } of await tab.evaluate(() => window.compileShaders(
   console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 }
 const saturn = await tab.evaluate(() => window.measureSaturnAgreement());
-const saturnOk = saturn.ringsApart < 2e-3 && saturn.raysApart < 2e-3;
+const saturnOk = saturn.ringsApart < 2e-3 && saturn.raysApart < 2e-3 && saturn.rocksMetresApart < 0.5;
 failed ||= !saturnOk;
-console.log(`${saturnOk ? 'ok' : 'FAIL'} ${saturn.samples} points of Saturn's rings, ${saturn.ringsApart.toExponential(2)} apart, and rays past the black hole, ${saturn.raysApart.toExponential(2)} apart`);
+console.log(`${saturnOk ? 'ok' : 'FAIL'} ${saturn.samples} points of Saturn's rings, ${saturn.ringsApart.toExponential(2)} apart, and rays past the black hole, ${saturn.raysApart.toExponential(2)} apart, and meteorites, ${saturn.rocksMetresApart.toFixed(3)} m apart`);
 const lamps = await tab.evaluate(() => window.measureFloatingLanternAgreement());
 const lampsOk = lamps.metresApart <= LAMP_TOLERANCE && lamps.liftApart <= LAMP_TOLERANCE;
 failed ||= !lampsOk;

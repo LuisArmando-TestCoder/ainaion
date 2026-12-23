@@ -92,6 +92,39 @@ test('a swimming whale keeps its length and never snaps', () => {
   }
 });
 
+test('every fin and fluke stays joined to the body through the whole swim', () => {
+  const rootOf = (bone: number): number => (bone < SPINE_BONES || MODEL.bones[bone]!.parent < SPINE_BONES ? bone : rootOf(MODEL.bones[bone]!.parent));
+  const limbOf = Array.from({ length: VERTICES }, (_, vertex) => rootOf(Math.max(...holdsOf(vertex).map(([bone]) => bone))));
+  const vertices = limbOf.map((_, vertex) => vertex);
+  const body = vertices.filter((vertex) => limbOf[vertex]! < SPINE_BONES);
+  const joints = [...new Set(limbOf)].filter((limb) => limb >= SPINE_BONES).map((limb) => {
+    const own = vertices.filter((vertex) => limbOf[vertex] === limb);
+    const pairs = own.map((vertex) => {
+      const at = restOf(vertex);
+      const closest = body.reduce((best, other) => {
+        const place = restOf(other);
+        const apart = (place[0] - at[0]) ** 2 + (place[1] - at[1]) ** 2 + (place[2] - at[2]) ** 2;
+        return apart < best.apart ? { apart, other } : best;
+      }, { apart: Infinity, other: 0 });
+      return { vertex, other: closest.other, apart: Math.sqrt(closest.apart) };
+    });
+    return { name: MODEL.bones[limb]!.name, pairs: pairs.sort((a, b) => a.apart - b.apart).slice(0, 5) };
+  });
+  assert.equal(joints.length, 15);
+  for (let seconds = 0; seconds < 90; seconds += 1.3) {
+    const swum = swumBones(WHALES[0]!, MODEL.bones, seconds);
+    for (const { name, pairs } of joints) {
+      const gap = Math.min(...pairs.map(({ vertex, other }) => distanceBetween(swumPlace(swum, vertex), swumPlace(swum, other))));
+      assert.ok(gap < 0.009, `${name} is ${gap.toFixed(4)} of a whale away from the body at ${seconds.toFixed(1)} s`);
+    }
+  }
+});
+
+test('the two flukes are each other in a mirror', () => {
+  const reach = [1, -1].map((side) => Math.max(...Array.from({ length: VERTICES }, (_, vertex) => (restOf(vertex)[2] < -0.46 ? restOf(vertex)[0] * side : 0))));
+  assert.ok(Math.abs(reach[0]! - reach[1]!) < 2e-3 && reach[0]! > 0.1);
+});
+
 test('flukes beat up and down, widest at the tail and least at the shoulders, later than the body before them', () => {
   const swing = (behind: number): number => Math.max(...Array.from({ length: 200 }, (_, step) => heaveAt(behind, 0.2 + step / 200)));
   assert.ok(swing(1) > 0.09 && swing(1) < 0.13, `${swing(1)}`);

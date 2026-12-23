@@ -107,18 +107,19 @@ fn whaleFragment(in: WhaleOut) -> @location(0) vec4f {
   let ragged = (billow.r * 0.6 + billow.g * 0.4 - 0.5) * 0.3 + (mottle.g - 0.5) * 0.08;
   let isRidge = select(0.0, 1.0, in.limb == ${limb('ridge')});
   let intoGas = smoothstep(0.03, 0.14, p.y + ragged) * smoothstep(0.3, 0.05, p.z + ragged) * isBody;
-  let intoTail = smoothstep(-0.3, -0.62, p.z + ragged);
+  let isFluke = select(0.0, 1.0, in.limb == ${limb('fluke')});
+  let intoTail = smoothstep(0.1, 0.17, abs(p.x) + ragged * 0.3) * isFluke;
   let tipped = smoothstep(0.2, 0.42, length(p.xy) + ragged * 0.6) * isFin;
-  let cover = 0.96 * (1.0 - 0.55 * intoGas) * (1.0 - 0.6 * intoTail) * (1.0 - 0.45 * tipped) * (1.0 - 0.2 * isRidge);
+  let cover = 0.96 * (1.0 - 0.55 * intoGas) * (1.0 - 0.45 * intoTail) * (1.0 - 0.45 * tipped) * (1.0 - 0.2 * isRidge);
 
   let painted = textureSample(skinPicture, skinSampler, in.uv).rgb;
   let shine = smoothstep(${f(W.shineFrom)}, ${f(W.shineFull)}, min(painted.g, painted.b) - painted.r * 0.8);
   let light = spaceLightAt(in.world);
   let skin = painted * mix(vec3f(1.0), hues.main * 2.4, 0.18) * (0.75 + 0.5 * mottle.r);
-  let lit = skin * (light.sun * towardLight(n, frame.sun.xyz) + light.saturn * towardLight(n, WHALE_TO_SATURN) + light.hole * towardLight(n, WHALE_TO_HOLE) + STARLIGHT * 2.0 + hues.main * 0.16 + ${f(W.ownLight)});
+  let lit = skin * (light.sun * towardLight(n, frame.sun.xyz) + light.saturn * towardLight(n, SPACE_TO_SATURN) + light.hole * towardLight(n, SPACE_TO_HOLE) + STARLIGHT * 2.0 + hues.main * 0.16 + ${f(W.ownLight)});
   let edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
   let through = pow(max(dot(-view, frame.sun.xyz), 0.0), 6.0) * light.sun * 0.12;
-  let rim = edge * (hues.main * 0.35 + through + light.saturn * 0.3 * towardLight(-view, WHALE_TO_SATURN) + light.hole * 0.4 * towardLight(-view, WHALE_TO_HOLE));
+  let rim = edge * (hues.main * 0.35 + through + light.saturn * 0.3 * towardLight(-view, SPACE_TO_SATURN) + light.hole * 0.4 * towardLight(-view, SPACE_TO_HOLE));
   let points = skinStars(p, ${f(W.starsPerLength)}, pixel, 251u) + 0.6 * skinStars(p, ${f(W.starsPerLength * 2.3)}, pixel, 252u);
   let travelled = fract(frame.camera.w / ${f(W.pulseSeconds)} + in.phase) * 1.7 - 0.2;
   let apart = 0.6 - p.z - travelled;

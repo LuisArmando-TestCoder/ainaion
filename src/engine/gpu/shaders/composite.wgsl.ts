@@ -1,5 +1,6 @@
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
@@ -41,6 +42,7 @@ const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
 const CLOUD_DENSITY = 1.1;
 const SKY_GAIN = 3.2;
 const STAR_GAIN = 1.0;
+const STAR_CELLS = 260.0;
 
 ${LUT_BINDINGS_WGSL}
 @group(0) @binding(5) var cloudShape: texture_3d<f32>;
@@ -231,6 +233,7 @@ export function compositeWgsl(seed: number): string {
   return `
 ${commonWgsl(seed)}
 const STAR_GAIN = 1.0;
+const STAR_CELLS = 260.0;
 ${VOID_MARK_WGSL}
 ${HALO_WGSL}
 ${LUT_BINDINGS_WGSL}
@@ -249,17 +252,26 @@ ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${AURORA_WGSL}
 ${SATURN_WGSL}
+${RUBBLE_WGSL}
 ${SATURN_SKY_WGSL}
 ${BLACK_HOLE_WGSL}
 fn stars(direction: vec3f) -> vec3f {
-  let cell = vec3i(floor(direction * 260.0));
+  let cell = vec3i(floor(direction * STAR_CELLS));
   let h = hash3(cell, 99u);
   if ((h & 0xffu) > 3u) {
     return vec3f(0.0);
   }
+  let place = normalize(vec3f(cell) + 0.5) * STAR_CELLS;
+  let edges = min(fract(place), 1.0 - fract(place));
+  let room = min(edges.x, min(edges.y, edges.z));
+  let away = distance(direction * STAR_CELLS, place);
+  if (any(vec3i(floor(place)) != cell) || room < 0.12) {
+    return vec3f(0.0);
+  }
+  let point = 2.4 * smoothstep(min(room, 0.42), 0.0, away);
   let brightness = f32((h >> 8u) & 0xffu) / 255.0;
   let tint = mix(vec3f(0.8, 0.85, 1.0), vec3f(1.0, 0.9, 0.75), f32((h >> 16u) & 0xffu) / 255.0);
-  return tint * brightness * brightness * 0.9;
+  return tint * brightness * brightness * point;
 }
 
 fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {

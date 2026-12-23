@@ -4,3 +4,4 @@ export * from './solid-mesh.ts';
 export * from './greedy-mesh.ts';
 export * from './pit-mesh.ts';
 export * from './ruin-mesh.ts';
+export * from './rock-mesh.ts';

@@ -139,6 +139,9 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
     skinAt = length(unproject(ndc, skinZ) - eye) / size;
   }
   var skin = textureLoad(skinLight, pixel, 0);
+  if (skinAt < start && skin.a > 0.5) {
+    discard;
+  }
   if (skinAt < start || skinAt > end) {
     skin = vec4f(0.0);
   }
@@ -148,8 +151,8 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   let light = spaceLightAt(whale.place.xyz);
   let toSun = toLocal * frame.sun.xyz;
   let sunPhase = mix(henyeyGreenstein(dot(ray, frame.sun.xyz), ${f(N.forward)}), 0.08, 0.35) * 6.0;
-  let saturnPhase = henyeyGreenstein(dot(ray, WHALE_TO_SATURN), 0.4) * 6.0;
-  let holePhase = henyeyGreenstein(dot(ray, WHALE_TO_HOLE), 0.5) * 6.0;
+  let saturnPhase = henyeyGreenstein(dot(ray, SPACE_TO_SATURN), 0.4) * 6.0;
+  let holePhase = henyeyGreenstein(dot(ray, SPACE_TO_HOLE), 0.5) * 6.0;
   let stepLength = (end - start) / f32(STEPS);
   let jitter = interleaved(in.clip.xy, frame.screen.z % 64.0);
   var gathered = vec3f(0.0);

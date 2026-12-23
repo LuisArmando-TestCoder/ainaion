@@ -71,7 +71,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       device.createTexture({ label, size: [skySize(scene.color.width), skySize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const sky = { light: target('sky light'), transmittance: target('sky transmittance') };
     const glow = device.createTexture({ label: 'glow', size: [glowSize(scene.color.width), glowSize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    const space = device.createTexture({ label: 'space layer', size: [scene.color.width, scene.color.height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    const space = device.createTexture({ label: 'space layer', size: [scene.color.width, scene.color.height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     const bound: Bound = {
       scene,
       sky,

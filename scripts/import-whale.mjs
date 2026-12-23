@@ -1,4 +1,4 @@
-/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin, spike and fluke is a chain of its own that grows from the spine joint nearest its root. Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
+/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin and spike is a chain of its own that grows from the spine joint nearest its root. One of the model's two flukes met the tail by a thread, so the sound one is mirrored to make both, and they turn about the end of the tail. Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
 import { readFile, writeFile } from 'node:fs/promises';
 import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -22,7 +22,7 @@ const PARTS = [
   { name: 'cheek fin left', limb: 'fin', joints: 1, tile: [128, 1280, 128] },
   { name: 'spike 4', limb: 'ridge', joints: 1, tile: [256, 1280, 128] },
   { name: 'spike 5', limb: 'ridge', joints: 1, tile: [384, 1280, 128] },
-  { name: 'keel tip', limb: 'ridge', joints: 1, tile: [512, 1280, 128] },
+  { name: 'keel tip', limb: 'ridge', heldWith: 'keel fin', tile: [512, 1280, 128] },
   { name: 'fin left', limb: 'fin', joints: 4, tile: [1536, 0, 512] },
   { name: 'belly fin', limb: 'fin', joints: 3, tile: [1024, 512, 512] },
   { name: 'fluke', limb: 'fluke', tile: [1536, 512, 512] },
@@ -219,7 +219,7 @@ function rootOf(part) {
 }
 
 function setRigid(part) {
-  const { metres, point } = rootOf(part);
+  const { metres, point } = rootOf(part.heldWith ? partNamed(part.heldWith) : part);
   const frame = frameAt(metres);
   return { points: part.points.map((at) => straightened(frame, at)), normals: part.normals.map((normal) => intoFrame(frame, normal)), root: straightened(frame, point) };
 }
@@ -251,17 +251,31 @@ function chained(part, placed) {
   });
 }
 
-function fluked(placed) {
-  const root = Math.max(...placed.points.map((point) => point[2]));
+const FLUKE_JOINT = SPINE_JOINTS - 2;
+
+function fluked({ points }) {
   const first = bones.length;
-  const reach = [1, -1].map((side) => Math.max(...placed.points.map((point) => point[0] * side)));
-  bones.push({ name: 'fluke', limb: 'fluke', parent: SPINE_JOINTS - 2, at: [0, 0, root] });
-  [1, -1].forEach((side, index) => bones.push({ name: `fluke tip ${side > 0 ? 'left' : 'right'}`, limb: 'fluke', parent: first, at: [side * reach[index] * 0.4, 0, root - 0.03] }));
-  return placed.points.map((point) => {
-    const index = point[0] > 0 ? 0 : 1;
-    const bend = 0.8 * smooth((Math.abs(point[0]) / reach[index] - 0.2) / 0.6);
-    return bend > 0 ? [[first, 1 - bend], [first + 1 + index, bend]] : [[first, 1]];
+  const pivot = spineAt(FLUKE_JOINT);
+  const reach = Math.max(...points.map((point) => point[0]));
+  bones.push({ name: 'fluke', limb: 'fluke', parent: FLUKE_JOINT, at: pivot });
+  [1, -1].forEach((side) => bones.push({ name: `fluke tip ${side > 0 ? 'left' : 'right'}`, limb: 'fluke', parent: first, at: [side * reach * 0.4, 0, pivot[2] - 0.03] }));
+  return points.map((point) => {
+    const free = smooth(size(sub(point, pivot)) / 0.075 - 0.35);
+    const bend = 0.8 * smooth((Math.abs(point[0]) / reach - 0.25) / 0.6) * free;
+    return [[FLUKE_JOINT, 1 - free], [first, free - bend], [first + (point[0] > 0 ? 1 : 2), bend]].filter(([, weight]) => weight > 0);
   });
+}
+
+function mirrored({ points, normals }, { indices, uvs }) {
+  const corners = Array.from({ length: indices.length / 3 }, (_, face) => [...indices.subarray(face * 3, face * 3 + 3)]);
+  const sound = corners.filter((face) => face.some((vertex) => points[vertex][0] < 0));
+  const flip = ([x, y, z]) => [-x, y, z];
+  const halved = points.map(([x, y, z]) => [Math.min(x, 0), y, z]);
+  const count = points.length;
+  return {
+    placed: { points: [...halved, ...halved.map(flip)], normals: [...normals, ...normals.map(flip)] },
+    surface: { indices: Uint32Array.from(sound.flatMap(([a, b, c]) => [a, b, c, a + count, c + count, b + count])), uvs: Float32Array.from([...uvs, ...uvs]) },
+  };
 }
 
 function levelled(placed) {
@@ -285,8 +299,12 @@ const built = parts.map((part) => {
   }
   const placed = setRigid(part);
   if (part.limb === 'fluke') {
-    const flat = levelled(placed);
-    return { part, ...flat, weights: fluked(flat) };
+    const { placed: pair, surface } = mirrored(levelled(placed), part);
+    return { part: { ...part, ...surface }, ...pair, weights: fluked(pair) };
+  }
+  if (part.heldWith) {
+    const holder = bones.findIndex(({ name }) => name === `${part.heldWith} 0`);
+    return { part, ...placed, weights: placed.points.map(() => [[holder, 1]]) };
   }
   return { part, ...placed, weights: chained(part, placed) };
 });

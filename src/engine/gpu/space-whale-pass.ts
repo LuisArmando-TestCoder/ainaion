@@ -1,4 +1,4 @@
-/** @central Draws the space whales in two steps. First the skin alone, hung on this moment's bones and see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
+/** @central Draws what swims and drifts above the air. The meteorites come first and are laid straight into the space layer. Then the space whales, in two steps: first the skin alone, hung on this moment's bones and see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -10,6 +10,7 @@ import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
 import { whaleNebulaWgsl } from './shaders/whale-nebula.wgsl.ts';
+import { createMeteoritePass } from './meteorite-pass.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -37,11 +38,11 @@ const WHALE_VERTEX: GPUVertexAttribute[] = [
   { shaderLocation: 3, offset: 16, format: 'uint8x4' },
   { shaderLocation: 4, offset: 20, format: 'unorm8x4' },
 ];
-const NOTHING = { r: 0, g: 0, b: 0, a: 0 };
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 
 export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, whale: WhaleAsset): SpaceWhalePass {
   const fluid = createWhaleFluid(device, whale.bones);
+  const meteorites = createMeteoritePass(device, world, seed);
   const label = 'space whales';
   const filled = (data: Float32Array | Uint16Array | Uint8Array, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage: usage | GPUBufferUsage.COPY_DST });
@@ -117,7 +118,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const skinFor = (scene: SceneTargets): Skin => {
     const kept = skins.get(scene);
     if (kept) return kept;
-    const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'whale skin', size: [scene.color.width, scene.color.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'whale skin', size: [scene.color.width, scene.color.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
     const [color, depth] = [target(SCENE_FORMAT), target(DEPTH_FORMAT)];
     const group = device.createBindGroup({ label: 'whale nebula', layout: seenLayout, entries: [scene.depth, color, depth].map((texture, binding) => ({ binding, resource: texture.createView() })) });
     const skin = { color, depth, group };
@@ -127,8 +128,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const drawSkin = (encoder: GPUCommandEncoder, skin: Skin, region?: ScreenRegion): void => {
     const pass = encoder.beginRenderPass({
       label,
-      colorAttachments: [{ view: skin.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: NOTHING }],
-      depthStencilAttachment: { view: skin.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      colorAttachments: [{ view: skin.color.createView(), loadOp: 'load', storeOp: 'store' }],
+      depthStencilAttachment: { view: skin.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
     });
     confine(pass, region, skin.color);
     pass.setPipeline(skinPipeline);
@@ -140,7 +141,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     pass.end();
   };
   const drawGas = (encoder: GPUCommandEncoder, skin: Skin, layer: GPUTexture, region?: ScreenRegion): void => {
-    const pass = encoder.beginRenderPass({ label: 'whale nebula', colorAttachments: [{ view: layer.createView(), loadOp: 'clear', storeOp: 'store', clearValue: NOTHING }] });
+    const pass = encoder.beginRenderPass({ label: 'whale nebula', colorAttachments: [{ view: layer.createView(), loadOp: 'load', storeOp: 'store' }] });
     confine(pass, region, layer);
     pass.setPipeline(gasPipeline);
     pass.setBindGroup(0, world.group);
@@ -166,6 +167,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     settle: fluid.settle,
     draw: (encoder, scene, layer, region) => {
       const skin = skinFor(scene);
+      meteorites.draw(encoder, scene, skin, region);
+      encoder.copyTextureToTexture({ texture: skin.color }, { texture: layer }, [layer.width, layer.height]);
       drawSkin(encoder, skin, region);
       drawGas(encoder, skin, layer, region);
     },
