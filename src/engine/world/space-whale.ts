@@ -1,5 +1,5 @@
 /** @central Space whales: shining giants that swim slow rings around the planet, above the clouds and below the moon. WHALES lists each one's path and size; `whaleAt` gives where it is, which way it heads and which way its back points. SPACE_WHALE_PARTS is the stand-in body, built from lofts one whale long with its nose towards +z; a modelled whale in the same frame can take its place without touching the paths or the light. */
-import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { along, type Loft, type Ring } from './loft.ts';
 import { FIRST_HOME, SKY_FRAME } from './sky.ts';
 
@@ -13,11 +13,37 @@ export const SPACE_WHALE = {
   banks: 0.35,
   pulseSeconds: 13,
   starsPerLength: 46,
-  starShare: 0.55,
-  rimLight: 2.6,
+  starShare: 0.5,
   starLight: 9,
-  grooveLight: 2.2,
 } as const;
+
+export const NEBULA = {
+  steps: 26,
+  lightSteps: 3,
+  density: 26,
+  glow: 3.7,
+  starGlow: 0.0042,
+  sunScatter: 0.5,
+  forward: 0.55,
+  saturnShine: 0.16,
+  holeShine: 0.5,
+  drift: 0.012,
+  least: [-0.4, -0.26, -1.26],
+  most: [0.4, 0.46, 0.66],
+} as const;
+
+export interface EmbeddedStar {
+  readonly at: Vec3;
+  readonly bright: number;
+  readonly warm: number;
+}
+
+export const NEBULA_STARS: readonly EmbeddedStar[] = [
+  { at: [0.02, 0.1, -0.3], bright: 1, warm: 1 },
+  { at: [-0.05, 0.2, -0.02], bright: 0.4, warm: 0.6 },
+  { at: [0.06, 0.13, 0.2], bright: 0.3, warm: 0.2 },
+  { at: [-0.04, 0.04, -0.72], bright: 0.4, warm: 0.9 },
+];
 
 export interface Whale {
   readonly lengthMetres: number;
@@ -68,10 +94,10 @@ export function whaleAt(whale: Whale, seconds: number): WhalePose {
   return { at, heading, back: normalize(sub(back, scale(heading, dot(back, heading)))) };
 }
 
-export function packWhales(seconds: number, target: Float32Array): number {
-  WHALES.forEach((whale, index) => {
-    const { at, heading, back } = whaleAt(whale, seconds);
-    target.set([...at, whale.lengthMetres, ...heading, index * 0.37, ...back, whale.tint], index * WHALE_FLOATS);
+export function packWhales(seconds: number, eye: Vec3, target: Float32Array): number {
+  const shown = WHALES.map((whale, index) => ({ whale, index, pose: whaleAt(whale, seconds) })).sort((a, b) => distanceBetween(b.pose.at, eye) - distanceBetween(a.pose.at, eye));
+  shown.forEach(({ whale, index, pose: { at, heading, back } }, slot) => {
+    target.set([...at, whale.lengthMetres, ...heading, index * 0.37, ...back, whale.tint], slot * WHALE_FLOATS);
   });
   return WHALES.length;
 }

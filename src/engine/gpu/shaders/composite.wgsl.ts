@@ -236,6 +236,7 @@ struct Ripple {
 }
 @group(0) @binding(9) var glow: texture_2d<f32>;
 @group(0) @binding(10) var occlusion: texture_2d<f32>;
+@group(0) @binding(11) var spaceLayer: texture_2d<f32>;
 @group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
@@ -587,6 +588,10 @@ fn nearFigure(clip: vec2f) -> bool {
   return distance(clip, spot) < distance(pixelOf(edge), spot);
 }
 
+fn underClouds() -> f32 {
+  return 1.0 - smoothstep(PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0, PLANET_RADIUS + ${CLOUD_LAYER.top}.0, length(frame.camera.xyz));
+}
+
 fn lavaHalo(clip: vec2f, behind: vec3f) -> vec3f {
   let pixel = vec2i(clip);
   if (!nearFigure(clip) || isVoid(pixel)) {
@@ -646,10 +651,16 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let sky = skyAt(pixel, limit);
+  let swimmer = textureLoad(spaceLayer, pixel, 0);
+  let behindAir = swimmer * underClouds();
+  color = color * (1.0 - behindAir.a) + behindAir.rgb;
+  faint *= 1.0 - swimmer.a;
   if (depth <= 0.0) {
     color += faint * (1.0 - smoothstep(0.01, 0.12, dot(sky.light, vec3f(0.2126, 0.7152, 0.0722))));
   }
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
+  let beforeAir = swimmer - behindAir;
+  color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
   color = lavaHalo(clip.xy, color);
   return vec4f(color, 1.0);
 }

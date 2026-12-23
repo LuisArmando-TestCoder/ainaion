@@ -1,0 +1,192 @@
+/** @central The nebula a space whale swims in and dissolves into. Each whale has a box in its own space, one whale long to a unit; a ray marches through the box, gathering gas that glows in the whale's hues, is lit by the stars embedded in it, and scatters sunlight, Saturn's light and the black hole's fire, shadowing itself. The skin is laid in where the ray meets it. The output is light with cover in alpha. */
+import { NEBULA, NEBULA_STARS } from '../../world/space-whale.ts';
+import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
+import { f, vec3, whaleLightWgsl } from './whale-light.wgsl.ts';
+
+const N = NEBULA;
+
+export function whaleNebulaWgsl(seed: number): string {
+  return `
+${whaleLightWgsl(seed)}
+@group(2) @binding(0) var sceneDepth: texture_depth_2d;
+@group(2) @binding(1) var skinLight: texture_2d<f32>;
+@group(2) @binding(2) var skinDepth: texture_depth_2d;
+${SCREEN_WGSL}
+${INTERLEAVED_WGSL}
+const LEAST = ${vec3(N.least)};
+const MOST = ${vec3(N.most)};
+const STEPS = ${N.steps};
+const DUST = vec3f(0.5, 0.2, 0.09);
+const GOLD = vec3f(1.0, 0.72, 0.28);
+const PALE_BLUE = vec3f(0.55, 0.85, 1.0);
+const EMBEDDED = array<vec4f, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ at, bright }) => `vec4f(${[...at, bright].map(f).join(', ')})`).join(', ')});
+const EMBEDDED_WARMTH = array<f32, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ warm }) => f(warm)).join(', ')});
+
+struct GasOut {
+  @builtin(position) clip: vec4f,
+  @location(0) @interpolate(flat) which: u32,
+}
+
+@vertex
+fn gasVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) which: u32) -> GasOut {
+  let corners = array<u32, 36>(0u, 2u, 1u, 1u, 2u, 3u, 4u, 5u, 6u, 5u, 7u, 6u, 0u, 1u, 4u, 1u, 5u, 4u, 2u, 6u, 3u, 3u, 6u, 7u, 0u, 4u, 2u, 2u, 4u, 6u, 1u, 3u, 5u, 3u, 7u, 5u);
+  let corner = corners[vertex];
+  let share = vec3f(f32(corner & 1u), f32((corner >> 1u) & 1u), f32(corner >> 2u));
+  let at = mix(LEAST, MOST, share);
+  let whale = whales[which];
+  let side = cross(whale.back.xyz, whale.heading.xyz);
+  let world = whale.place.xyz + (side * at.x + whale.back.xyz * at.y + whale.heading.xyz * at.z) * whale.place.w;
+  return GasOut(frame.viewProjection * vec4f(world, 1.0), which);
+}
+
+fn within(p: vec3f, centre: vec3f, reach: vec3f) -> f32 {
+  return 1.0 - length((p - centre) / reach);
+}
+
+struct Gas {
+  density: f32,
+  heat: f32,
+  dust: f32,
+}
+
+fn envelope(p: vec3f) -> f32 {
+  let plume = within(p, vec3f(0.0, 0.15, -0.14), vec3f(0.21, 0.25, 0.54));
+  let trail = within(p, vec3f(0.0, 0.03, -0.68), vec3f(0.2, 0.15, 0.56));
+  let veil = within(p, vec3f(0.0, 0.06, -0.1), vec3f(0.36, 0.3, 0.76)) * 0.34;
+  return max(max(plume, trail * 0.85), veil);
+}
+
+fn gasAt(at: vec3f, beat: f32, phase: f32) -> Gas {
+  let p = vec3f(at.x, at.y - spineLift(at.z, beat), at.z);
+  let shape = envelope(p);
+  if (shape <= 0.0) {
+    return Gas(0.0, 0.0, 0.0);
+  }
+  let flow = vec3f(phase * 1.7, phase, frame.camera.w * ${f(N.drift)});
+  let broad = textureSampleLevel(billows, gasSampler, p * vec3f(0.95, 0.95, 0.62) + flow * 0.5, 0.0);
+  let bent = p + (broad.rgb - vec3f(0.5)) * vec3f(0.2, 0.2, 0.3);
+  let fine = textureSampleLevel(wisps, gasSampler, bent * vec3f(1.5, 1.5, 0.8) + flow, 0.0);
+  let threads = pow(1.0 - abs(2.0 * fine.r - 1.0), 3.0) * 0.6 + pow(1.0 - abs(2.0 * fine.g - 1.0), 4.0) * 0.4;
+  let edge = smoothstep(0.0, 0.3, shape);
+  let body = smoothstep(0.12, 0.85, shape + (broad.r * 0.5 + broad.g * 0.3 + fine.g * 0.2 - 0.52) * 1.7) * edge;
+  let clumps = smoothstep(0.35, 0.8, fine.r * 0.5 + fine.g * 0.3 + fine.b * 0.2);
+  let density = body * (0.08 + 1.3 * threads * clumps + 0.5 * clumps * clumps) + 0.03 * edge;
+  return Gas(density, threads * clumps, smoothstep(0.42, 0.7, broad.g) * body);
+}
+
+fn shadowed(at: vec3f, toLight: vec3f, beat: f32, phase: f32) -> f32 {
+  var depth = 0.0;
+  for (var i = 0; i < ${N.lightSteps}; i++) {
+    let reach = 0.05 * f32(i * i + 1);
+    depth += gasAt(at + toLight * reach, beat, phase).density * (0.05 + 0.05 * f32(i));
+  }
+  return exp(-depth * ${f(N.density)} * 0.35);
+}
+
+fn starFlare(origin: vec3f, direction: vec3f, limit: f32, pixel: f32) -> vec3f {
+  var light = vec3f(0.0);
+  for (var i = 0; i < ${NEBULA_STARS.length}; i++) {
+    let star = EMBEDDED[i];
+    let along = dot(star.xyz - origin, direction);
+    if (along <= 0.0 || along > limit) {
+      continue;
+    }
+    let away = length(star.xyz - origin - direction * along);
+    let core = 0.0035 * star.w;
+    light += mix(PALE_BLUE, GOLD, EMBEDDED_WARMTH[i]) * star.w * (9.0 * smoothstep(core + pixel, 0.0, away) + 0.5 * exp(-away * 75.0));
+  }
+  return light;
+}
+
+@fragment
+fn gasFragment(in: GasOut) -> @location(0) vec4f {
+  let whale = whales[in.which];
+  let size = whale.place.w;
+  let toLocal = transpose(mat3x3f(cross(whale.back.xyz, whale.heading.xyz), whale.back.xyz, whale.heading.xyz));
+  let pixel = vec2i(in.clip.xy);
+  let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);
+  let eye = frame.camera.xyz;
+  let ray = normalize(unproject(ndc, 0.0001) - eye);
+  let origin = toLocal * (eye - whale.place.xyz) / size;
+  let direction = toLocal * ray;
+  let one = (LEAST - origin) / direction;
+  let two = (MOST - origin) / direction;
+  let near = min(one, two);
+  let far = max(one, two);
+  let start = max(max(near.x, max(near.y, near.z)), 0.0);
+  var end = min(far.x, min(far.y, far.z));
+  let ground = textureLoad(sceneDepth, pixel, 0);
+  if (ground > 0.0) {
+    end = min(end, length(unproject(ndc, ground) - eye) / size);
+  }
+  if (end <= start) {
+    discard;
+  }
+  var skinAt = 1e9;
+  let skinZ = textureLoad(skinDepth, pixel, 0);
+  if (skinZ > 0.0) {
+    skinAt = length(unproject(ndc, skinZ) - eye) / size;
+  }
+  var skin = textureLoad(skinLight, pixel, 0);
+  if (skinAt < start || skinAt > end) {
+    skin = vec4f(0.0);
+  }
+
+  let phase = whale.heading.w;
+  let beat = beatOf(whale);
+  let hues = huesOf(whale.back.w);
+  let light = spaceLightAt(whale.place.xyz);
+  let toSun = toLocal * frame.sun.xyz;
+  let sunPhase = mix(henyeyGreenstein(dot(ray, frame.sun.xyz), ${f(N.forward)}), 0.08, 0.35) * 6.0;
+  let saturnPhase = henyeyGreenstein(dot(ray, WHALE_TO_SATURN), 0.4) * 6.0;
+  let holePhase = henyeyGreenstein(dot(ray, WHALE_TO_HOLE), 0.5) * 6.0;
+  let stepLength = (end - start) / f32(STEPS);
+  let jitter = interleaved(in.clip.xy, frame.screen.z % 64.0);
+  var gathered = vec3f(0.0);
+  var passes = 1.0;
+  var isPlaced = false;
+  for (var i = 0; i < STEPS; i++) {
+    let t = start + (f32(i) + jitter) * stepLength;
+    if (!isPlaced && t > skinAt) {
+      gathered += skin.rgb * passes;
+      passes *= 1.0 - skin.a;
+      isPlaced = true;
+    }
+    if (passes < 0.02) {
+      break;
+    }
+    let p = origin + direction * t;
+    var gas = gasAt(p, beat, phase);
+    if (gas.density <= 0.001) {
+      continue;
+    }
+    let curl = textureSampleLevel(billows, gasSampler, p * vec3f(1.3, 1.5, 0.8) + vec3f(phase), 0.0);
+    let drawnOut = p + (curl.gbr - vec3f(0.45)) * vec3f(0.13, 0.16, 0.2);
+    let grain = textureSampleLevel(wisps, gasSampler, drawnOut * vec3f(2.3, 2.5, 1.15) + vec3f(gas.heat * 0.12, gas.dust * 0.1, frame.camera.w * ${f(N.drift * 1.5)}), 0.0);
+    let vein = pow(1.0 - abs(2.0 * mix(grain.r, grain.b, 0.4) - 1.0), 4.0);
+    let hollow = smoothstep(0.3, 0.72, grain.r * 0.5 + grain.g * 0.35 + grain.b * 0.15);
+    gas.density *= 0.12 + 2.0 * hollow * hollow + 1.1 * vein;
+    gas.heat = clamp(gas.heat * 0.6 + (0.35 * vein + 0.4 * hollow) * smoothstep(0.02, 0.35, gas.density), 0.0, 1.0);
+    var embedded = vec3f(0.0);
+    for (var s = 0; s < ${NEBULA_STARS.length}; s++) {
+      let apart = p - EMBEDDED[s].xyz;
+      embedded += mix(PALE_BLUE, GOLD, EMBEDDED_WARMTH[s]) * EMBEDDED[s].w * ${f(N.starGlow)} / (dot(apart, apart) + 0.0012);
+    }
+    let own = mix(hues.main, hues.bright, smoothstep(0.12, 0.6, gas.heat)) * (0.12 + 1.6 * gas.heat);
+    let albedo = mix(mix(hues.main, vec3f(0.8), 0.35), DUST, gas.dust * 0.85);
+    let scattered = albedo * (light.sun * sunPhase * shadowed(p, toSun, beat, phase) * ${f(N.sunScatter)} + light.saturn * saturnPhase + light.hole * holePhase + STARLIGHT * 2.0 + embedded * 3.0);
+    let source = own * (1.0 - 0.75 * gas.dust) * ${f(N.glow)} * 0.2 + scattered * 0.35;
+    let absorbed = 1.0 - exp(-gas.density * ${f(N.density)} * stepLength);
+    gathered += source * absorbed * passes;
+    passes *= 1.0 - absorbed;
+  }
+  if (!isPlaced) {
+    gathered += skin.rgb * passes;
+    passes *= 1.0 - skin.a;
+  }
+  let across = start * 2.0 / (frame.screen.y * 1.4);
+  gathered += starFlare(origin, direction, min(end, select(1e9, skinAt, skin.a > 0.5)), across);
+  return vec4f(gathered, 1.0 - passes);
+}
+`;
+}

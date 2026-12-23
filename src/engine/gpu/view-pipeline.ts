@@ -70,8 +70,12 @@ const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
   const { terrain, ruins, pits, creatures, whales, figure, composite, glowTree, occlusion, finish } = passes;
+  const forget = (scene: SceneTargets): void => {
+    composite.forget(scene);
+    whales.forget(scene);
+  };
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], portal: parts.portal() });
+  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], portal: parts.portal() });
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -103,7 +107,6 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
     const stone = (runs('ruins') ? ruins.draw(pass) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
-    if (runs('whales')) whales.draw(pass);
     if (centre && runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();
     return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone };
@@ -128,6 +131,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
+    if (runs('whales')) whales.draw(encoder(), scene, composite.spaceFor(scene), region);
     if (runs('composite')) composite.draw(encoder(), scene, output, region);
     return {};
   };

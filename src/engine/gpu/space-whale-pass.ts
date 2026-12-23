@@ -1,20 +1,34 @@
-/** @central Draws every space whale in one instanced draw. Where they are comes from space-whale.ts for the moment shown, so every view of a frame agrees. */
+/** @central Draws the space whales in two steps, for any whale mesh one length long with its nose towards +z. First the skin alone, see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
 import { whaleMesh } from '../mesh/whale-mesh.ts';
 import { SOLID_VERTEX_FLOATS } from '../mesh/solid-mesh.ts';
+import type { Vec3 } from '../math/vec3.ts';
+import type { ScreenRegion } from '../world/portal.ts';
 import { packWhales, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
-import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
+import { whaleNebulaWgsl } from './shaders/whale-nebula.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface SpaceWhalePass {
-  readonly upload: (seconds: number) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly upload: (seconds: number, eye: Vec3) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
+  readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, seed: number): SpaceWhalePass {
+interface Skin {
+  readonly color: GPUTexture;
+  readonly depth: GPUTexture;
+  readonly group: GPUBindGroup;
+}
+
+const BOX_VERTICES = 36;
+const NOTHING = { r: 0, g: 0, b: 0, a: 0 };
+const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+
+export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number): SpaceWhalePass {
   const mesh = whaleMesh();
   const label = 'space whales';
-  const module = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
   const filled = (data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data as Float32Array<ArrayBuffer>);
@@ -24,28 +38,99 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, s
   const vertices = filled(mesh.vertices, GPUBufferUsage.VERTEX);
   const indices = filled(mesh.indices, GPUBufferUsage.INDEX);
   const uniform = filled(poses, GPUBufferUsage.UNIFORM);
-  const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
-  const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] });
-  const pipeline = device.createRenderPipeline({
+  const visibility = GPUShaderStage.FRAGMENT;
+  const whaleLayout = device.createBindGroupLayout({
     label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: { module, entryPoint: 'whaleVertex', buffers: [{ arrayStride: SOLID_VERTEX_FLOATS * 4, attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) }] },
-    fragment: { module, entryPoint: 'whaleFragment', targets: [{ format: SCENE_FORMAT }] },
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX | visibility, buffer: { type: 'uniform' } },
+      { binding: 1, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 2, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 3, visibility, sampler: { type: 'filtering' } },
+    ],
+  });
+  const seenLayout = device.createBindGroupLayout({
+    label: 'whale nebula',
+    entries: [
+      { binding: 0, visibility, texture: { sampleType: 'depth' } },
+      { binding: 1, visibility, texture: { sampleType: 'float' } },
+      { binding: 2, visibility, texture: { sampleType: 'depth' } },
+    ],
+  });
+  const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const whales = device.createBindGroup({
+    label,
+    layout: whaleLayout,
+    entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }],
+  });
+  const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
+  const skinPipeline = device.createRenderPipeline({
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
+    vertex: { module: skinModule, entryPoint: 'whaleVertex', buffers: [{ arrayStride: SOLID_VERTEX_FLOATS * 4, attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) }] },
+    fragment: { module: skinModule, entryPoint: 'whaleFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
+  const gasModule = device.createShaderModule({ label: 'whale nebula', code: whaleNebulaWgsl(seed) });
+  const gasPipeline = device.createRenderPipeline({
+    label: 'whale nebula',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout, seenLayout] }),
+    vertex: { module: gasModule, entryPoint: 'gasVertex' },
+    fragment: { module: gasModule, entryPoint: 'gasFragment', targets: [{ format: SCENE_FORMAT, blend: { color: OVER, alpha: OVER } }] },
+    primitive: { topology: 'triangle-list', cullMode: 'front' },
+  });
+  const skins = new Map<SceneTargets, Skin>();
+  const skinFor = (scene: SceneTargets): Skin => {
+    const kept = skins.get(scene);
+    if (kept) return kept;
+    const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'whale skin', size: [scene.color.width, scene.color.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    const [color, depth] = [target(SCENE_FORMAT), target(DEPTH_FORMAT)];
+    const group = device.createBindGroup({ label: 'whale nebula', layout: seenLayout, entries: [scene.depth, color, depth].map((texture, binding) => ({ binding, resource: texture.createView() })) });
+    const skin = { color, depth, group };
+    skins.set(scene, skin);
+    return skin;
+  };
+  const drawSkin = (encoder: GPUCommandEncoder, skin: Skin, region?: ScreenRegion): void => {
+    const pass = encoder.beginRenderPass({
+      label,
+      colorAttachments: [{ view: skin.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: NOTHING }],
+      depthStencilAttachment: { view: skin.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+    });
+    confine(pass, region, skin.color);
+    pass.setPipeline(skinPipeline);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, whales);
+    pass.setVertexBuffer(0, vertices);
+    pass.setIndexBuffer(indices, 'uint32');
+    pass.drawIndexed(mesh.indices.length, WHALES.length);
+    pass.end();
+  };
+  const drawGas = (encoder: GPUCommandEncoder, skin: Skin, layer: GPUTexture, region?: ScreenRegion): void => {
+    const pass = encoder.beginRenderPass({ label: 'whale nebula', colorAttachments: [{ view: layer.createView(), loadOp: 'clear', storeOp: 'store', clearValue: NOTHING }] });
+    confine(pass, region, layer);
+    pass.setPipeline(gasPipeline);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, whales);
+    pass.setBindGroup(2, skin.group);
+    pass.draw(BOX_VERTICES, WHALES.length);
+    pass.end();
+  };
   return {
-    upload: (seconds) => {
-      packWhales(seconds, poses);
+    upload: (seconds, eye) => {
+      packWhales(seconds, eye, poses);
       device.queue.writeBuffer(uniform, 0, poses);
     },
-    draw: (pass) => {
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, group);
-      pass.setVertexBuffer(0, vertices);
-      pass.setIndexBuffer(indices, 'uint32');
-      pass.drawIndexed(mesh.indices.length, WHALES.length);
+    draw: (encoder, scene, layer, region) => {
+      const skin = skinFor(scene);
+      drawSkin(encoder, skin, region);
+      drawGas(encoder, skin, layer, region);
+    },
+    forget: (scene) => {
+      const skin = skins.get(scene);
+      if (!skin) return;
+      skin.color.destroy();
+      skin.depth.destroy();
+      skins.delete(scene);
     },
   };
 }

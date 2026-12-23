@@ -52,12 +52,13 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const creatures = createCreaturePass(device, world, planet.seed);
-  const whales = createSpaceWhalePass(device, world, planet.seed);
+  const noise = createCloudNoise(device, planet.seed);
+  const whales = createSpaceWhalePass(device, world, noise, planet.seed);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
   const occlusion = createOcclusionPass(device, world.frame);
-  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, createCloudNoise(device, planet.seed), luts, planet.seed);
+  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const casters = new Float32Array(CASTER_FLOATS);
   packRuinCaster(ruin, casters);
@@ -109,7 +110,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     figure.upload(view.figureBones);
     packBodyCasters(view.casting, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
-    whales.upload(view.seconds);
+    whales.upload(view.seconds, view.camera);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;

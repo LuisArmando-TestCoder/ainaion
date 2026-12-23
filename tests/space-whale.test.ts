@@ -5,7 +5,7 @@ import { cross, distanceBetween, dot, length, normalize, sub } from '../src/engi
 import { whaleMesh } from '../src/engine/mesh/whale-mesh.ts';
 import { SOLID_VERTEX_FLOATS } from '../src/engine/mesh/solid-mesh.ts';
 import { FIRST_HOME, MOON } from '../src/engine/world/sky.ts';
-import { whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
+import { NEBULA, NEBULA_STARS, packWhales, WHALE_FLOATS, whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const HIGHEST_CLOUD = PLANET.radius + 92;
@@ -59,4 +59,19 @@ test('the stand-in whale is one length long with sound triangles', () => {
   const long = Math.max(...along) - Math.min(...along);
   assert.ok(long > 1 && long < 1.15, `${long}`);
   assert.ok(length(cross([1, 0, 0], [0, 1, 0])) === 1);
+});
+
+test('the box of gas holds the whole whale and its embedded stars', () => {
+  const { vertices } = whaleMesh();
+  const isInside = (point: ArrayLike<number>, room: number): boolean => [0, 1, 2].every((axis) => point[axis]! > NEBULA.least[axis]! + room && point[axis]! < NEBULA.most[axis]! - room);
+  for (let index = 0; index < vertices.length; index += SOLID_VERTEX_FLOATS) assert.ok(isInside(vertices.subarray(index, index + 3), 0.05));
+  assert.ok(NEBULA_STARS.every(({ at }) => isInside(at, 0.1)));
+});
+
+test('whales are laid down farthest first, so nearer gas covers farther gas', () => {
+  const packed = new Float32Array(WHALES.length * WHALE_FLOATS);
+  const eye = whaleAt(WHALES[1]!, 40).at;
+  packWhales(40, eye, packed);
+  const away = WHALES.map((_, slot) => distanceBetween([packed[slot * WHALE_FLOATS]!, packed[slot * WHALE_FLOATS + 1]!, packed[slot * WHALE_FLOATS + 2]!], eye));
+  assert.deepEqual(away, [...away].sort((a, b) => b - a));
 });
