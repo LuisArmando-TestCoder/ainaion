@@ -23,7 +23,6 @@ import { createFlowerPass } from './flower-pass.ts';
 import { createLandmarkPass } from './landmark-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createPortalPass } from './portal-pass.ts';
-import { createCapePass } from './cape-pass.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipeline, type Runs } from './view-pipeline.ts';
@@ -40,15 +39,14 @@ export interface Renderer {
   readonly growTree: (seconds: number) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, coatMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
   const wind = createWindTexture(device);
   const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind);
   const terrain = createTerrainPass(device, world, planet);
-  const figure = createFigurePass(device, world, planet.seed, figureMesh, coatMesh, boneCount);
-  const cape = createCapePass(device, world, planet.seed);
+  const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const creatures = createCreaturePass(device, world, planet.seed);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const pits = createPitPass(device, world, planet.seed);
@@ -92,7 +90,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, ruins, pits, creatures, figure, cape, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
+    { terrain, ruins, pits, creatures, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -100,8 +98,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const upload = (view: FrameView): void => {
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
-    figure.upload(view.figureBones, view.skirtDrift);
-    cape.upload(view.cape);
+    figure.upload(view.figureBones);
     packBodyCasters(view.casting, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);

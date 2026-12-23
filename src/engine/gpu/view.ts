@@ -19,8 +19,6 @@ export interface FrameView {
   readonly cloudDrift: Vec3;
   readonly cloudCoverage: number;
   readonly figureBones: Float32Array;
-  readonly cape: Float32Array;
-  readonly skirtDrift: Float32Array;
   readonly sand: Float32Array;
   readonly sandBeds: readonly SandBed[];
   readonly sandBedPressed: number;
@@ -30,7 +28,6 @@ export interface FrameView {
   readonly ripples: Float32Array;
   readonly rippleCount: number;
   readonly detail: number;
-  readonly wearsCoat: boolean;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
   readonly casting: readonly CastingBody[];

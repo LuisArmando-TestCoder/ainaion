@@ -3,6 +3,7 @@ import { add, cross, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } 
 import { PARENT, type BodyPose, type Joint } from './anatomy.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
+import { withShoulderGirdle } from './shoulder-girdle.ts';
 
 const PELVIS_BONES: ReadonlySet<Joint> = new Set(['belly', 'hipL', 'kneeL', 'ankleL', 'toeL', 'hipR', 'kneeR', 'ankleR', 'toeR']);
 const PARALLEL = 0.8;
@@ -43,17 +44,17 @@ function swungWith(from: Vec3, to: Vec3, carried: Vec3): Vec3 {
   return rotateAround(carried, scale(hinge, 1 / sine), Math.atan2(sine, dot(from, to)));
 }
 
-function limbBasis(pose: BodyPose, child: Joint): Basis {
-  const [parentAlong, parentSide] = boneBasis(pose, parentOf(child));
+function limbBasis(pose: BodyPose, child: Joint, frames: BodyPose): Basis {
+  const [parentAlong, parentSide] = boneBasis(pose, parentOf(child), 0, frames);
   const along = normalize(sub(pose[child], pose[parentOf(child)]));
   const side = normalize(orthogonalTo(swungWith(parentAlong, along, parentSide), along));
   return [along, side, cross(along, side)];
 }
 
-function boneBasis(pose: BodyPose, child: Joint, headTurn = 0): Basis {
-  if (CARRIES_ITS_PARENTS_TWIST.has(child)) return limbBasis(pose, child);
+function boneBasis(pose: BodyPose, child: Joint, headTurn = 0, frames: BodyPose = pose): Basis {
+  if (CARRIES_ITS_PARENTS_TWIST.has(child)) return limbBasis(pose, child, frames);
   const along = normalize(sub(pose[child], pose[parentOf(child)]));
-  const reference = normalize(orthogonalTo(referenceAxis(pose, child, USES_UP.get(child)!), along));
+  const reference = normalize(orthogonalTo(referenceAxis(frames, child, USES_UP.get(child)!), along));
   const side = rotateAround(reference, along, headTurn * (HEAD_TURN_SHARE[child] ?? 0));
   return [along, side, cross(along, side)];
 }
@@ -83,11 +84,12 @@ export interface BoneTransform {
   readonly translation: Vec3;
 }
 
-export function boneTransforms(pose: BodyPose, headTurn = 0, chestSwell = 0): BoneTransform[] {
-  const chest = frameOf(pose, 'chest');
+export function boneTransforms(posed: BodyPose, headTurn = 0, chestSwell = 0): BoneTransform[] {
+  const chest = frameOf(posed, 'chest');
+  const pose = withShoulderGirdle(posed);
   const swelling = add(scale(chest.forward, chestSwell), scale(chest.up, chestSwell * SWELL_LIFT));
   return FIGURE_BONES.map((child) => {
-    const rotation = rotationBetween(REST_BASES.get(child)!, boneBasis(pose, child, headTurn));
+    const rotation = rotationBetween(REST_BASES.get(child)!, boneBasis(pose, child, headTurn, posed));
     const placed = sub(pose[parentOf(child)], apply(rotation, FIGURE_REST[parentOf(child)]));
     return { rotation, translation: add(placed, scale(swelling, CHEST_SWELL_SHARE[child] ?? 0)) };
   });

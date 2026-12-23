@@ -1,6 +1,5 @@
 /** @central The public entry of engine/gpu: everything that talks to the GPU: passes, the view pipeline and the renderer. Code outside the engine imports this layer only through here. */
 export * from './atmosphere-luts.ts';
-export * from './cape-pass.ts';
 export * from './casters.ts';
 export * from './capsule-mesh.ts';
 export * from './capture.ts';

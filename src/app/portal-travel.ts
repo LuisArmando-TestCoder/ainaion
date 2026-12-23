@@ -27,7 +27,7 @@ export interface PortalTravel {
   readonly inBeingSpace: (pose: CameraPose) => CameraPose;
 }
 
-export function createPortalTravel(pair: PortalPair | null, travellers: Travellers): PortalTravel {
+export function createPortalTravel(pairNow: () => PortalPair | null, travellers: Travellers): PortalTravel {
   let lag: Crossing | null = null;
   const send = (carriers: readonly Carrier[], passage: Passage): void => carriers.forEach((carry) => carry(passage));
   return {
@@ -36,6 +36,7 @@ export function createPortalTravel(pair: PortalPair | null, travellers: Travelle
       lag = null;
     },
     beingMoved: (before, after) => {
+      const pair = pairNow();
       const crossing = pair && crossingOf(pair, before, after);
       if (!crossing) return;
       send(travellers.being, passageThrough(crossing.entry, crossing.exit));

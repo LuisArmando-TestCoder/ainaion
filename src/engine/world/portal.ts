@@ -1,9 +1,6 @@
-/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain, and where a pair is placed. PORTAL holds every portal dimension. */
+/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { biomeOnGround } from './ground-kind.ts';
-import { nearestWhere, ringAround } from './places.ts';
-import { solidAt, surfaceRadius, type Planet } from './planet.ts';
-import { PLANET, TERRAIN } from './terrain-params.ts';
+import { solidAt, type Planet } from './planet.ts';
 import type { Sight } from './voxel-sight.ts';
 import type { Solid } from './voxel-volume.ts';
 
@@ -15,10 +12,6 @@ export const PORTAL = {
   farthestSeen: 320,
   sightClearance: 0.3,
   screenMargin: 0.02,
-  flatWithin: 0.45,
-  flatSpan: 1.8,
-  fromHome: 24,
-  fromLandmark: 85,
   walkerMiddle: 1,
   thickness: 0.3,
   doorwayReach: 1.8,
@@ -26,8 +19,6 @@ export const PORTAL = {
   eyeMargin: 0.4,
   eyeArchRise: 0.5,
   eyeSqueezeMetres: 1,
-  searchRings: 60,
-  searchRingMetres: 6,
 } as const;
 
 export interface Portal {
@@ -181,29 +172,6 @@ export function solidGround(planet: Planet): Solid {
 export interface PortalPair {
   readonly near: Portal;
   readonly far: Portal;
-}
-
-function levelGround(planet: Planet, fits: (direction: Vec3) => boolean): (direction: Vec3) => boolean {
-  const dry = (direction: Vec3): boolean => surfaceRadius(planet, direction) > PLANET.radius + TERRAIN.seaLevel + 1;
-  return (direction) => {
-    if (!dry(direction) || !fits(direction)) return false;
-    const here = surfaceRadius(planet, direction);
-    return ringAround(direction, PORTAL.flatSpan, 8).every((around) => Math.abs(surfaceRadius(planet, around) - here) < PORTAL.flatWithin);
-  };
-}
-
-function groundPoint(planet: Planet, direction: Vec3): Vec3 {
-  return scale(direction, surfaceRadius(planet, direction));
-}
-
-export function portalPair(planet: Planet, home: Vec3, landmark: Vec3): PortalPair | null {
-  const meadow = levelGround(planet, (direction) => biomeOnGround(planet, direction).meadow > 0.8);
-  const snow = levelGround(planet, (direction) => biomeOnGround(planet, direction).snow > 0.8);
-  const start = normalize(home);
-  const beside = ringAround(start, PORTAL.fromHome).find(meadow) ?? nearestWhere(start, (direction) => direction !== start && meadow(direction), PORTAL.searchRings, PORTAL.searchRingMetres);
-  const away = nearestWhere(ringAround(normalize(landmark), PORTAL.fromLandmark)[0]!, snow, PORTAL.searchRings, PORTAL.searchRingMetres) ?? nearestWhere(start, snow, PORTAL.searchRings * 4, PORTAL.searchRingMetres);
-  if (!beside || !away) return null;
-  return { near: portalOn(groundPoint(planet, beside), groundPoint(planet, start)), far: portalOn(groundPoint(planet, away), scale(normalize(landmark), PLANET.radius)) };
 }
 
 export interface Crossing {

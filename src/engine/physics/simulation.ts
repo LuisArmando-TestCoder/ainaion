@@ -1,4 +1,4 @@
-/** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, wind, cape, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
+/** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
@@ -24,9 +24,6 @@ import { createTurnState, steered, stepTurning } from './turning.ts';
 import { aloft, createWalker, footingAround, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
-import { createCape, type Cape } from './cape.ts';
-import { createSkirt, type Skirt } from './skirt.ts';
-import { armsClearOfCoat } from './coat-room.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
 import { gaitWeight } from '../anim/gait.ts';
@@ -39,11 +36,8 @@ export interface Simulation {
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly wind: WindField;
-  readonly cape: Cape;
-  readonly skirt: Skirt;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
-  readonly wearCoat: (worn: boolean) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
   readonly skip: (seconds: number) => void;
@@ -111,9 +105,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
-  let wearsCoat = true;
-  const dressed = (pose: BodyPose): BodyPose => (wearsCoat ? armsClearOfCoat(pose) : pose);
-  let target = dressed(worldTarget(walker, ground));
+  let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
@@ -131,8 +123,6 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
-  const cape = createCape(ragdoll.pose);
-  const skirt = createSkirt(ragdoll.pose);
   let elapsed = 0;
   let posedSpeed = walker.speed;
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
@@ -141,8 +131,6 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
     footprints,
     ripples,
     wind,
-    cape,
-    skirt,
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
@@ -154,7 +142,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
       const gust = wind.at(walker.position);
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
-      const nextTarget = dressed(shieldedPose(turned.pose, shield, gust));
+      const nextTarget = shieldedPose(turned.pose, shield, gust);
       turning = turned.state;
       headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
       const offTheGround = aloft(walker) || walker.feat !== 'none';
@@ -165,8 +153,6 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       impacts = body.impacts;
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
-      cape.step(shown, { wind: wind.at(shown.chest), floor: Math.max(ground.under(normalize(shown.pelvis)).radius, ground.sea ?? 0) }, seconds);
-      skirt.step(shown, seconds);
       effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
       const plants = turned.landed.map((side) => plantOf(shown, side, footing));
@@ -187,13 +173,10 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
         sinceWaterSearch = 0;
       }
     },
-    wearCoat: (worn) => {
-      wearsCoat = worn;
-    },
     teleport: (direction, heading = walker.forward) => {
       walker = createWalker(normalize(direction), heading, ground);
       posedSpeed = walker.speed;
-      target = dressed(worldTarget(walker, ground));
+      target = worldTarget(walker, ground);
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
@@ -204,8 +187,6 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       turning = carriedTurn(turning, passage);
       ragdoll = carriedRagdoll(ragdoll, passage);
       [shownBefore, shown] = [carriedPose(shownBefore, passage), carriedPose(shown, passage)];
-      cape.carry(passage.point);
-      skirt.carry(passage.point);
       sinceWaterSearch = Infinity;
     },
     skip: (seconds) => {

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
-import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
-import { biomeOnGround } from '../src/engine/world/ground-kind.ts';
-import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
+import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { buildPlanet } from '../src/engine/world/planet.ts';
 import {
   clipPlaneOf,
   eyeHasPassed,
@@ -16,11 +17,9 @@ import {
   passageThrough,
   PORTAL,
   portalOn,
-  portalPair,
   portalSeen,
   screenRegionOf,
   WHOLE_SCREEN,
-  solidGround,
   steppedThrough,
   type Portal,
 } from '../src/engine/world/portal.ts';
@@ -111,28 +110,38 @@ test('a hill between the viewer and the portal hides it', () => {
   assert.ok(!portalSeen(near, eye, looking(eye, near.origin), hill));
 });
 
-test('the real world has a pair: one in the meadow near home, one in snow, both on level dry ground', () => {
-  const planet = buildPlanet(WORLD_SEED);
-  const home = meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet));
-  const pair = portalPair(planet, home, [0.378, 0.875, -0.301])!;
-  assert.ok(pair);
-  const metresFromHome = Math.acos(dot(normalize(pair.near.origin), home)) * R;
-  assert.ok(metresFromHome > 10 && metresFromHome < 80, `${metresFromHome} m from home`);
-  assert.ok(biomeOnGround(planet, normalize(pair.near.origin)).meadow > 0.8);
-  assert.ok(biomeOnGround(planet, normalize(pair.far.origin)).snow > 0.8);
-  for (const portal of [pair.near, pair.far]) {
-    const foot = length(portal.origin) - (PORTAL.height / 2 - PORTAL.sunk);
-    assert.ok(Math.abs(foot - surfaceRadius(planet, normalize(portal.origin))) < 1e-6);
+test('every dry garden of the real world holds a portal standing on its centre and facing its north gate', () => {
+  const doors = gardenDoors(WORLD_SEED);
+  assert.ok(doors.length >= 2, `${doors.length} garden portals`);
+  for (const door of doors) {
+    const up = normalize(door.site.centre);
+    assert.ok(dot(normalize(door.portal.origin), up) > 1 - 1e-9, 'the portal stands on the centre of its garden');
+    const foot = length(door.portal.origin) - (PORTAL.height / 2 - PORTAL.sunk);
+    assert.ok(Math.abs(foot - (R + surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED))) < 1e-6, 'its foot is on the ground');
+    assert.ok(dot(door.portal.normal, door.site.north) > 0.99, 'it faces the north gate');
   }
-  assert.ok(dot(pair.near.normal, sub(scale(home, R), pair.near.origin)) > 0, 'the meadow portal faces home');
-  const eye = add(scale(home, surfaceRadius(planet, home) + 1.7), [0, 0, 0]);
-  assert.ok(sightThrough(solidGround(planet)).clear(eye, add(pair.near.origin, scale(pair.near.up, 1))), 'it can be seen from home');
 });
 
-test('the being walks into the meadow portal and steps out of the snow one, still walking the same way', () => {
+test('a garden portal leads to another garden, and all but at most one lead straight back', () => {
+  const doors = gardenDoors(WORLD_SEED);
+  const oneWay = doors.filter((door, index) => doors[door.leadsTo]!.leadsTo !== index);
+  doors.forEach((door, index) => assert.notEqual(door.leadsTo, index, 'a portal never leads to its own garden'));
+  assert.ok(oneWay.length <= 1, `${oneWay.length} portals do not lead back`);
+});
+
+test('the portal in play is the one in the garden nearest the being, paired with its partner garden', () => {
+  const doors = gardenDoors(WORLD_SEED);
+  doors.forEach((door) => {
+    const pair = gardenPairNear(doors, door.site.centre)!;
+    assert.equal(pair.near, door.portal);
+    assert.equal(pair.far, doors[door.leadsTo]!.portal);
+  });
+});
+
+test('the being walks into a garden portal and steps out of its partner garden, still walking the same way', () => {
   const planet = buildPlanet(WORLD_SEED);
   const home = meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet));
-  const pair = portalPair(planet, home, [0.378, 0.875, -0.301])!;
+  const pair = gardenPairNear(gardenDoors(WORLD_SEED), home)!;
   const simulation = createSimulation(planetGround(planet), home);
   simulation.teleport(normalize(add(pair.near.origin, scale(pair.near.normal, 3))), scale(pair.near.normal, -1));
   let passes = 0;
@@ -144,20 +153,15 @@ test('the being walks into the meadow portal and steps out of the snow one, stil
     passes += 1;
     const stride = simulation.walker();
     const body = simulation.body();
-    const hem = Array.from(simulation.cape.positions().slice(-3)) as unknown as Vec3;
     simulation.carry(arrival.passage);
     assert.equal(simulation.walker().phase, stride.phase, 'the stride is not restarted');
     assert.equal(simulation.walker().speed, stride.speed, 'the pace is kept');
     assert.ok(Math.abs(distanceBetween(simulation.body().head, simulation.body().toeL) - distanceBetween(body.head, body.toeL)) < 1e-6, 'the body passes rigidly');
-    const hemAfter = Array.from(simulation.cape.positions().slice(-3)) as unknown as Vec3;
-    assert.ok(Math.abs(distanceBetween(hemAfter, simulation.body().chest) - distanceBetween(hem, body.chest)) < 1e-3, 'the cape keeps its shape instead of being hung again');
     assert.ok(dot(simulation.walker().forward, pair.far.normal) > 0.9, 'steps out along the far portal\'s front');
   }
   assert.equal(passes, 1);
   const local = inPortal(pair.far, simulation.walker().position);
   assert.ok(local[2] > 1 && Math.abs(local[0]) < 2, `ended ${local} from the far portal`);
-  assert.equal(biomeOnGround(planet, normalize(simulation.walker().position)).snow > 0.5, true);
-  assert.ok(simulation.cape.positions().every(Number.isFinite));
 });
 
 test('the view beyond is drawn only where the arch covers the screen', () => {

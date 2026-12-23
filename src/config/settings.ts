@@ -1,9 +1,8 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { AIRBORNE, FEATS, GAIT, IDLE, SHIELD, SWIM } from '../engine/anim/index.ts';
-import { ARM_HANG, BREATH, CAPE, SKIRT, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB, ROBE } from '../engine/body/index.ts';
+import { ARM_HANG, SHOULDER_GIRDLE, BREATH, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB } from '../engine/body/index.ts';
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
 import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
-import { COAT_METAL, COAT_PARTS, LEATHER } from '../engine/gpu/shaders/leather.wgsl.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import { FINISH } from '../engine/gpu/shaders/finish.wgsl.ts';
@@ -11,12 +10,11 @@ import { FLARE } from '../engine/gpu/shaders/flare.wgsl.ts';
 import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
 import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
 import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
-import { COAT_SKIRT } from '../engine/gpu/shaders/coat-shell.wgsl.ts';
 import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { STONE } from '../engine/gpu/shaders/ruin.wgsl.ts';
 import { GREEDY, PIT_SHEET } from '../engine/mesh/index.ts';
 import { DUNE_SKINK, HERD, PATH_GRID, WADE } from '../engine/life/index.ts';
-import { BANK, BANK_MOTION, CLOTH, SKIRT_CLOTH, LEAN_MOTION, MASS, MUSCLE, PACES, PARKOUR, RAGDOLL, WALLS, WALL_ROOM, SLIDE, SLOPE_EFFORT, SLOPE_MOTION, TURNING, WATER_SEARCH } from '../engine/physics/index.ts';
+import { BANK, BANK_MOTION, LEAN_MOTION, MASS, MUSCLE, PACES, PARKOUR, RAGDOLL, WALLS, WALL_ROOM, SLIDE, SLOPE_EFFORT, SLOPE_MOTION, TURNING, WATER_SEARCH } from '../engine/physics/index.ts';
 import {
   BIOME,
   BLADES,
@@ -81,11 +79,11 @@ import { VIEW_FOLLOW } from '../app/view-heading.ts';
 
 export const SETTINGS = {
   world: { PLANET, TERRAIN, BIOME, MATTER, HOME, SEARCH, SAND, FOOTPRINT, TRAIL, RIPPLE, WIND, WIND_WEATHER, GRASS, BLADES, CLUMPS, PALETTES, BIOME_STATES, HARMONIES, HARMONY_RULES, DAY_TURNS, DAY_PHASES, PALETTE_BLEND, GARDENS, GROUND_PALETTE, NIGHT_SKY, AURORA, AURORA_LINES, AURORA_STORM, EMISSION_SECONDS, LANDMARKS, LANDMARK_TUBES, LANDMARK_GROUND, LANDMARK_LIGHT, CACTI, PILLARS, PILLAR_SEARCH, FLOWER_DENSITY, FLOWERS, FLOWER_DRIFTS, GLOW_TREE, PORTAL, MOON, MOONLIGHT, EARTH_MEDIA_PER_KM, VOID_FIGURE, VOXEL, RUINS, DIG },
-  body: { LIMB, ARM_HANG, JOINT_TOP_SPEED, JOINT_TOP_QUICKENING, JOINT_FLICKER, CONTACT_RADIUS, CAPE, SKIRT, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
-  motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, CLOTH, SKIRT_CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
+  body: { LIMB, ARM_HANG, SHOULDER_GIRDLE, JOINT_TOP_SPEED, JOINT_TOP_QUICKENING, JOINT_FLICKER, CONTACT_RADIUS, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
+  motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
+  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
   controls: { STEERING, LATCH, CHEAT_HOURS, POINT_OF_VIEW },
 } as const;

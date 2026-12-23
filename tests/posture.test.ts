@@ -137,14 +137,3 @@ test('standing idle sways the weight from one foot to the other', () => {
   const range = Math.max(...sway) - Math.min(...sway);
   assert.ok(range > 0.02 && range < 0.09, `hips swayed ${(range * 100).toFixed(1)} cm side to side`);
 });
-
-test('with the coat off, the arms hang beside the legs instead of being held out for a coat that is not there', () => {
-  const handsApart = (wearsCoat: boolean): number => {
-    const simulation = createSimulation(incline(0), START, EAST);
-    simulation.wearCoat(wearsCoat);
-    for (let t = 0; t < SETTLE_SECONDS * 2; t += STEP) simulation.step(SCENARIOS[0]!.intent(t), STEP);
-    const body = simulation.body();
-    return Math.hypot(body.wristL[0] - body.wristR[0], body.wristL[1] - body.wristR[1], body.wristL[2] - body.wristR[2]);
-  };
-  assert.ok(handsApart(false) < handsApart(true) - 0.02, `bare ${handsApart(false).toFixed(3)} m, coated ${handsApart(true).toFixed(3)} m`);
-});

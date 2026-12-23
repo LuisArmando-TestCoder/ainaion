@@ -1,5 +1,4 @@
 /** @central The composition root. Every system is created and wired here once: planet, simulation, renderer, camera, input, sound, portal travel and the cheat panel. The fixed step runs in `advance`, the picture is built in `viewFor`. */
-import coatBytes from '../../assets/coat.bin';
 import figureBytes from '../../assets/figure.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
@@ -9,7 +8,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, portalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -63,7 +62,7 @@ async function start(): Promise<void> {
   const home = measure(timings, 'home', () => meadowHomeNear(startDirection(sunDirection(0)), pastureOf(planet)));
   const treeSite = treeSiteNear(home, planetGround(planet));
   const ruins = [ruinNear(home, (direction) => surfaceRadius(planet, direction))];
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), parseFigureMesh(coatBytes), FIGURE_BONES.length, treeSite, ruins[0]!, ruinMesh(ruins[0]!)));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruins[0]!, ruinMesh(ruins[0]!)));
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
   simulation.wind.blowHard(params.has('gale'));
@@ -83,7 +82,6 @@ async function start(): Promise<void> {
   const digging = createDigging(planet, dug, volume);
   const camera = createFollowCamera(sight, startZoom);
   const pointOfView = createPointOfView();
-  let wearsCoat = true;
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
   const ripples = new Float32Array(RIPPLE_FLOATS);
@@ -98,10 +96,12 @@ async function start(): Promise<void> {
     return creature ? creatureView(creature, camera.pose().fieldOfView) : camera.pose();
   };
   const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
-  const pair = portalPair(planet, home, treeSite.up);
+  const doors = gardenDoors(planet.seed);
+  let pair: PortalPair | null = gardenPairNear(doors, home);
   const meadows = pastureOf(planet);
-  const gateways: Gateways = { pair, sight, grassy: (point) => meadows.meadow(normalize(point)) > GRASSY_MEADOW };
-  const travel = createPortalTravel(pair, {
+  const grassy = (point: Vec3): boolean => meadows.meadow(normalize(point)) > GRASSY_MEADOW;
+  const gateways = (): Gateways => ({ pair, sight, grassy });
+  const travel = createPortalTravel(() => pair, {
     being: [
       simulation.carry,
       (passage) => view.carry(passage.direction),
@@ -153,10 +153,6 @@ async function start(): Promise<void> {
       setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
       lockSprint: input.lockSprint,
       blowHard: simulation.wind.blowHard,
-      wearCoat: (worn) => {
-        wearsCoat = worn;
-        simulation.wearCoat(worn);
-      },
     });
   }
 
@@ -174,6 +170,7 @@ async function start(): Promise<void> {
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     travel.beingMoved(before, simulation.walker().position);
+    if (!travel.lag()) pair = gardenPairNear(doors, simulation.walker().position);
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
@@ -189,7 +186,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), wearsCoat }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways, digging.view());
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

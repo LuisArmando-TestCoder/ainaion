@@ -11,6 +11,7 @@ export * from './palettes.ts';
 export * from './palette-blend.ts';
 export * from './day-state.ts';
 export * from './aurora.ts';
+export * from './garden-portals.ts';
 export * from './ground-palette.ts';
 export * from './aurora-storm.ts';
 export * from './garden.ts';

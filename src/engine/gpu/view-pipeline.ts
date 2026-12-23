@@ -1,6 +1,5 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The finish runs once, on the main picture. */
 import { GRASS_LAYERS } from '../world/grass-field.ts';
-import type { CapePass } from './cape-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
@@ -26,7 +25,6 @@ export interface ScenePasses {
   readonly pits: PitPass;
   readonly creatures: CreaturePass;
   readonly figure: FigurePass;
-  readonly cape: CapePass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
   readonly occlusion: OcclusionPass;
@@ -115,7 +113,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (!ownLens) describe({ ...view, ...seen }, output);
     const pass = encoder().beginRenderPass(kept(scene));
     confine(pass, region, scene.color);
-    figure.draw(pass, view.wearsCoat);
+    figure.draw(pass);
     pass.end();
     if (!ownLens) describe(view, output);
     return {};

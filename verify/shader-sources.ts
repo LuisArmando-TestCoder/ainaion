@@ -8,8 +8,6 @@ import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, 
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
-import { capeWgsl } from '../src/engine/gpu/shaders/cape.wgsl.ts';
-import { coatShellWgsl } from '../src/engine/gpu/shaders/coat-shell.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
 import { ruinWgsl } from '../src/engine/gpu/shaders/ruin.wgsl.ts';
@@ -32,8 +30,6 @@ export const SHADERS: Readonly<Record<string, string>> = {
   creatures: creatureWgsl(SEED),
   ruins: ruinWgsl(SEED),
   pits: pitWgsl(SEED),
-  cape: capeWgsl(SEED),
-  'coat shell': coatShellWgsl(SEED, FIGURE_BONES.length),
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),

@@ -21,7 +21,6 @@ export interface Shot {
   readonly blend: number;
   readonly detail: number;
   readonly lag: Crossing | null;
-  readonly wearsCoat: boolean;
 }
 
 interface Lens {

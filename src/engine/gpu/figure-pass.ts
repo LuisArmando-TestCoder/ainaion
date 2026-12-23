@@ -1,8 +1,6 @@
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
-import { SKIRT_NODES, SKIRT_NODE_FLOATS } from '../body/coat-skirt.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { coatShellWgsl } from './shaders/coat-shell.wgsl.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -14,8 +12,8 @@ interface Drawn {
 }
 
 export interface FigurePass {
-  readonly upload: (bones: Float32Array, skirtDrift: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder, wearsCoat: boolean) => void;
+  readonly upload: (bones: Float32Array) => void;
+  readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
 function vertexBuffer(device: GPUDevice, data: ArrayBufferView, label: string): GPUBuffer {
@@ -24,7 +22,7 @@ function vertexBuffer(device: GPUDevice, data: ArrayBufferView, label: string): 
   return buffer;
 }
 
-export function createFigurePass(device: GPUDevice, world: WorldResources, seed: number, mesh: FigureMesh, coat: FigureMesh, boneCount: number): FigurePass {
+export function createFigurePass(device: GPUDevice, world: WorldResources, seed: number, mesh: FigureMesh, boneCount: number): FigurePass {
   const module = device.createShaderModule({ label: 'figure', code: figureWgsl(seed, boneCount) });
   const drawn = (shape: FigureMesh, label: string): Drawn => {
     const indices = device.createBuffer({ label: `${label} indices`, size: Math.ceil(shape.indices.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -37,9 +35,8 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
     };
   };
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const skirt = device.createBuffer({ label: 'coat skirt drift', size: SKIRT_NODES * SKIRT_NODE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const carried = { visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } } as const;
-  const boneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, ...carried }, { binding: 1, ...carried }] });
+  const boneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, ...carried }] });
   const pipelineFor = (label: string, shader: GPUShaderModule, vertex: string, fragment: string): GPURenderPipeline =>
     device.createRenderPipeline({
       label,
@@ -64,28 +61,21 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
-  const body = pipelineFor('figure', module, 'vertexMain', 'fragmentMain');
-  const garment = pipelineFor('coat', device.createShaderModule({ label: 'coat shell', code: coatShellWgsl(seed, boneCount) }), 'shellVertex', 'shellFragment');
-  const figureShape = drawn(mesh, 'figure');
-  const skin = { pipeline: body, shape: figureShape };
-  const bareSkin = { pipeline: pipelineFor('bare figure', module, 'vertexMain', 'bareFragment'), shape: figureShape };
-  const worn = { pipeline: garment, shape: drawn(coat, 'coat') };
-  const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: skirt } }] });
+  const pipeline = pipelineFor('figure', module, 'vertexMain', 'fragmentMain');
+  const shape = drawn(mesh, 'figure');
+  const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] });
 
   return {
-    upload: (frames, skirtDrift) => {
+    upload: (frames) => {
       device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength);
-      device.queue.writeBuffer(skirt, 0, skirtDrift.buffer, skirtDrift.byteOffset, skirtDrift.byteLength);
     },
-    draw: (pass, wearsCoat) => {
+    draw: (pass) => {
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, boneGroup);
-      for (const layer of wearsCoat ? [skin, worn] : [bareSkin]) {
-        pass.setPipeline(layer.pipeline);
-        layer.shape.buffers.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
-        pass.setIndexBuffer(layer.shape.indices, layer.shape.indexFormat);
-        pass.drawIndexed(layer.shape.indexCount);
-      }
+      pass.setPipeline(pipeline);
+      shape.buffers.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
+      pass.setIndexBuffer(shape.indices, shape.indexFormat);
+      pass.drawIndexed(shape.indexCount);
     },
   };
 }
