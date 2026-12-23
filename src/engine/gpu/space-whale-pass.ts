@@ -11,11 +11,14 @@ import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
 import { whaleNebulaWgsl } from './shaders/whale-nebula.wgsl.ts';
 import { createMeteoritePass } from './meteorite-pass.ts';
+import { createSunRaysPass, type SunRays } from './sun-rays-pass.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface SpaceWhalePass {
-  readonly upload: (seconds: number, eye: Vec3) => void;
+  readonly rays: SunRays;
+  readonly showRays: (isShown: boolean) => void;
+  readonly upload: (seconds: number, eye: Vec3, sun: Vec3) => void;
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
@@ -98,11 +101,13 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   void decodedTexture(device, 'rgba8unorm-srgb', whale.colour, PICTURE_SIZES).then((picture) => {
     whales = whalesWith(picture);
   });
+  const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
+  const rays = createSunRaysPass(device, world, seed, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
   const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
   const skinPipeline = device.createRenderPipeline({
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
-    vertex: { module: skinModule, entryPoint: 'whaleVertex', buffers: [{ arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX }] },
+    vertex: { module: skinModule, entryPoint: 'whaleVertex', buffers: [vertexLayout] },
     fragment: { module: skinModule, entryPoint: 'whaleFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
@@ -156,7 +161,9 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     pass.end();
   };
   return {
-    upload: (seconds, eye) => {
+    rays,
+    showRays: rays.show,
+    upload: (seconds, eye, sun) => {
       order = farthestFirst(seconds, eye);
       order.forEach((index, slot) => {
         packWhale(index, seconds, poses, slot);
@@ -164,8 +171,12 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       });
       device.queue.writeBuffer(uniform, 0, poses);
       device.queue.writeBuffer(bones, 0, swum);
+      rays.upload(order, seconds, sun, eye);
     },
-    stir: fluid.step,
+    stir: (encoder, seconds) => {
+      fluid.step(encoder, seconds);
+      rays.shade(encoder);
+    },
     settle: fluid.settle,
     draw: (encoder, scene, layer, region) => {
       const skin = skinFor(scene);

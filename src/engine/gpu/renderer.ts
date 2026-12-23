@@ -45,6 +45,7 @@ export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: (seconds: number) => void;
+  readonly showRays: (isShown: boolean) => void;
 }
 
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, whale: WhaleAsset, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
@@ -64,7 +65,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
   const occlusion = createOcclusionPass(device, world.frame);
-  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, planet.seed);
+  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const casters = new Float32Array(CASTER_FLOATS);
   packRuinCaster(ruin, casters);
@@ -119,7 +120,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
     brea.upload(view.blots, view.blotCount);
-    whales.upload(view.seconds, view.camera);
+    whales.upload(view.seconds, view.camera, view.sun);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
@@ -130,6 +131,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   return {
     growTree: glowTree.settle,
     settleGas: whales.settle,
+    showRays: whales.showRays,
     render: (view, output, skipped = new Set()) => {
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;

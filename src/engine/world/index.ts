@@ -61,5 +61,6 @@ export * from './saturn.ts';
 export * from './meteorites.ts';
 export * from './black-hole.ts';
 export * from './space-whale.ts';
+export * from './sun-rays.ts';
 export * from './whale-rig.ts';
 export * from './whale-swim.ts';

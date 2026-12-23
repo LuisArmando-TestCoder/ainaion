@@ -5,6 +5,7 @@ export interface CheatActions {
   readonly setHour: (hour: CheatHour) => void;
   readonly lockSprint: (locked: boolean) => void;
   readonly blowHard: (hard: boolean) => void;
+  readonly showRays: (isShown: boolean) => void;
 }
 
 const NOT_FOUND = 'none within reach';
@@ -32,5 +33,6 @@ export function bindCheatPanel(panel: HTMLElement, actions: CheatActions): void 
     if (!(event.target instanceof HTMLInputElement)) return;
     if (event.target.dataset.cheat === 'sprint') actions.lockSprint(event.target.checked);
     if (event.target.dataset.cheat === 'wind') actions.blowHard(event.target.checked);
+    if (event.target.dataset.cheat === 'rays') actions.showRays(event.target.checked);
   });
 }

@@ -12,6 +12,7 @@ export interface Controls {
 export interface Input {
   readonly read: (seconds: number) => Controls;
   readonly setZoom: (zoom: number) => void;
+  readonly lookTo: (around: number, up: number) => void;
   readonly lockSprint: (locked: boolean) => void;
 }
 
@@ -118,6 +119,10 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     },
     setZoom: (value) => {
       zoom = value;
+    },
+    lookTo: (around, up) => {
+      orbit = around;
+      pitch = clampPitch(-up);
     },
     lockSprint: (locked) => {
       sprintLocked = locked;

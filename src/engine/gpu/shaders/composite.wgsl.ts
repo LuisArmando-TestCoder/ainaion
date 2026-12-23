@@ -8,6 +8,7 @@ import { commonWgsl } from './common.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
+import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
@@ -195,6 +196,7 @@ fn marchMist(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f) -> Layer {
   return layer;
 }
 
+${SUN_RAYS_WGSL}
 struct SkyOut {
   @location(0) light: vec4f,
   @location(1) transmittance: vec4f,
@@ -223,7 +225,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let air = marchAtmosphere(entry, direction, reach, sun, 0.5);
   let clouds = marchClouds(entry, direction, reach, sun, jitter);
   let mist = marchMist(entry, direction, reach, sun);
-  let beyond = air.light * clouds.transmittance + clouds.light;
+  let rays = sunRays(entry, direction, reach, sun, jitter);
+  let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
   return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));
 }
 `;
@@ -286,12 +289,14 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
 }
 
+const SUN_HIDES_BEHIND_WHALES = 5.0;
+
 struct Heavens {
   light: vec3f,
   faint: vec3f,
 }
 
-fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32) -> Heavens {
+fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, uncovered: f32) -> Heavens {
   let sunLight = SUN_COLOR * frame.sun.w;
   let pixel = 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
   let saturn = saturnHit(origin, direction);
@@ -301,7 +306,7 @@ fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32) -> Heave
     beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
   } else {
     let hole = holeSky(direction, seconds);
-    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w;
+    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(uncovered, SUN_HIDES_BEHIND_WHALES);
     beyond = hole.light + SUN_COLOR * disk;
     faint = stars(hole.direction) * STAR_GAIN * hole.passes;
   }
@@ -645,7 +650,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     let planetHit = raySphere(origin + direction * entryMetres(origin, direction), direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
     if (!blocked) {
-      let heavens = heavensAt(origin, direction, sun, frame.camera.w);
+      let heavens = heavensAt(origin, direction, sun, frame.camera.w, 1.0 - textureLoad(spaceLayer, pixel, 0).a);
       color = heavens.light;
       faint = heavens.faint;
     }

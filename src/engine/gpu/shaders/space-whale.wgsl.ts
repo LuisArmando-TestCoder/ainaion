@@ -1,6 +1,6 @@
 /** @central The skin of a space whale. The vertex stage hangs the modelled body on its swimming bones. The fragment stage gives light in rgb and cover in alpha: the model's own picture lit by the lights of space, its cyan marks shining in a pulse that runs from snout to tail, small stars under the skin, and noisy edges on the back, the tail and the fin tips where it dissolves into the gas of whale-nebula.wgsl.ts. */
 import { SPACE_WHALE as W } from '../../world/space-whale.ts';
-import { WHALE_BONES, WHALE_LIMBS, type WhaleLimb } from '../../world/whale-rig.ts';
+import { WHALE_LIMBS, type WhaleLimb } from '../../world/whale-rig.ts';
 import { f } from './wgsl-values.ts';
 import { whaleLightWgsl } from './whale-light.wgsl.ts';
 
@@ -32,21 +32,6 @@ struct WhaleOut {
   @location(4) @interpolate(flat) limb: f32,
   @location(5) @interpolate(flat) phase: f32,
   @location(6) @interpolate(flat) tint: f32,
-}
-
-fn heldBy(which: u32, joints: vec4u, weights: vec4f) -> DualQuaternion {
-  let first = which * ${WHALE_BONES}u;
-  let pivot = whaleBones[first + joints.x].real;
-  var real = vec4f(0.0);
-  var dual = vec4f(0.0);
-  for (var k = 0u; k < 4u; k++) {
-    let bone = whaleBones[first + joints[k]];
-    let share = weights[k] * select(1.0, -1.0, dot(bone.real, pivot) < 0.0);
-    real += bone.real * share;
-    dual += bone.dual * share;
-  }
-  let size = length(real);
-  return DualQuaternion(real / size, dual / size);
 }
 
 @vertex

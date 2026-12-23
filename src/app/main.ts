@@ -8,9 +8,9 @@ import { structuresMesh } from '../engine/mesh/index.ts';
 import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf, parseWendigo } from '../engine/life/index.ts';
-import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
+import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, parseWhale, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -140,10 +140,19 @@ async function start(): Promise<void> {
   };
   let previous = snapshot();
   let blend = 1;
+  const watchCrossing = (): boolean => {
+    const crossing = nextCrossing(planet, simulation.seconds());
+    if (!crossing) return false;
+    simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
+    arriveAt(crossing.direction, crossing.sun);
+    input.lookTo(CROSSING.lookAside, Math.asin(dot(crossing.direction, crossing.sun)));
+    return true;
+  };
   const cheatPanel = document.getElementById('cheats');
   if (cheatPanel) {
     bindCheatPanel(cheatPanel, {
       goTo: (place) => {
+        if (place === 'whale-rays') return watchCrossing();
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
         const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'lighthouse' || place === 'garden' || place === 'pillars' || place === 'monster' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
@@ -173,6 +182,7 @@ async function start(): Promise<void> {
       setHour: (hour) => simulation.skip(secondsUntil(hourOf(hour, simulation.walker().position), localClock(simulation.walker().position, simulation.seconds()))),
       lockSprint: input.lockSprint,
       blowHard: simulation.wind.blowHard,
+      showRays: renderer.showRays,
     });
   }
 

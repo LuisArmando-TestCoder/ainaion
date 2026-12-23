@@ -3,6 +3,7 @@ import type { CloudNoise } from './cloud-noise.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import type { SunRays } from './sun-rays-pass.ts';
 import { compositeWgsl, SKY_DOWNSCALE, skyWgsl } from './shaders/composite.wgsl.ts';
 import { GLOW_DOWNSCALE } from './shaders/glow-tree.wgsl.ts';
 
@@ -36,7 +37,7 @@ export function skySize(sceneSide: number): number {
   return Math.ceil(sceneSide / SKY_DOWNSCALE);
 }
 
-export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, seed: number): CompositePass {
+export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, rays: SunRays, seed: number): CompositePass {
   const visibility = GPUShaderStage.FRAGMENT;
   const sharedLayout: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility, buffer: { type: 'uniform' } },
@@ -48,12 +49,12 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }] });
   const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11)] });
-  const fullscreen = (label: string, code: string, layout: GPUBindGroupLayout, targets: GPUColorTargetState[]): GPURenderPipeline => {
+  const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): GPURenderPipeline => {
     const module = device.createShaderModule({ label, code });
-    return device.createRenderPipeline({ label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
+    return device.createRenderPipeline({ label, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
-  const skyPipeline = fullscreen('sky', skyWgsl(seed), skyLayout, [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
-  const compositePipeline = fullscreen('composite', compositeWgsl(seed), compositeLayout, [{ format: SCENE_FORMAT }]);
+  const skyPipeline = fullscreen('sky', skyWgsl(seed), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
+  const compositePipeline = fullscreen('composite', compositeWgsl(seed), [compositeLayout], [{ format: SCENE_FORMAT }]);
   const cloudSampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const bounds = new Map<SceneTargets, Bound>();
 
@@ -90,11 +91,11 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
     return bound;
   };
   const cleared = (texture: GPUTexture): GPURenderPassColorAttachment => ({ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } });
-  const fill = (encoder: GPUCommandEncoder, targets: GPUTexture[], pipeline: GPURenderPipeline, group: GPUBindGroup, region: ScreenRegion | undefined): void => {
+  const fill = (encoder: GPUCommandEncoder, targets: GPUTexture[], pipeline: GPURenderPipeline, groups: readonly GPUBindGroup[], region: ScreenRegion | undefined): void => {
     const pass = encoder.beginRenderPass({ colorAttachments: targets.map(cleared) });
     confine(pass, region, targets[0]!);
     pass.setPipeline(pipeline);
-    pass.setBindGroup(0, group);
+    groups.forEach((group, slot) => pass.setBindGroup(slot, group));
     pass.draw(3);
     pass.end();
   };
@@ -102,7 +103,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   return {
     drawSky: (encoder, scene, region) => {
       const { sky, skyGroup } = bind(scene);
-      fill(encoder, [sky.light, sky.transmittance], skyPipeline, skyGroup, region);
+      fill(encoder, [sky.light, sky.transmittance], skyPipeline, [skyGroup, rays.group], region);
     },
     glowFor: (scene) => bind(scene).glow,
     spaceFor: (scene) => bind(scene).space,
@@ -116,6 +117,6 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       bound.space.destroy();
       bounds.delete(scene);
     },
-    draw: (encoder, scene, output, region) => fill(encoder, [output], compositePipeline, bind(scene).compositeGroup, region),
+    draw: (encoder, scene, output, region) => fill(encoder, [output], compositePipeline, [bind(scene).compositeGroup], region),
   };
 }

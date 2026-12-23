@@ -40,6 +40,21 @@ fn huesOf(tint: f32) -> Hues {
   );
 }
 
+fn heldBy(which: u32, joints: vec4u, weights: vec4f) -> DualQuaternion {
+  let first = which * ${WHALE_BONES}u;
+  let pivot = whaleBones[first + joints.x].real;
+  var real = vec4f(0.0);
+  var dual = vec4f(0.0);
+  for (var k = 0u; k < 4u; k++) {
+    let bone = whaleBones[first + joints[k]];
+    let share = weights[k] * select(1.0, -1.0, dot(bone.real, pivot) < 0.0);
+    real += bone.real * share;
+    dual += bone.dual * share;
+  }
+  let size = length(real);
+  return DualQuaternion(real / size, dual / size);
+}
+
 fn spineOffset(which: u32, z: f32) -> vec2f {
   let along = clamp((0.5 - z) * ${f(SPINE_BONES - 1)}, 0.0, ${f(SPINE_BONES - 1.001)});
   let joint = u32(along);
