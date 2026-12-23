@@ -12,10 +12,14 @@ const spots = emberSites(SEED).filter((_, index) => index % 22 === 0).map(({ up 
 const [DUSK, DAWN] = [-0.5, 0.5];
 
 test('embers burn at dusk only, never at dawn, noon or midnight', () => {
-  assert.equal(emberHour(0, DUSK), 1);
-  assert.equal(emberHour(0, DAWN), 0);
+  assert.equal(emberHour(-0.1, DUSK), 1);
+  assert.equal(emberHour(-0.1, DAWN), 0);
   assert.equal(emberHour(1, DUSK), 0);
   assert.equal(emberHour(-1, DUSK), 0);
+});
+
+test('the whole setting sun is seen before any fog or ember appears', () => {
+  for (let elevation = 0.02; elevation <= 1; elevation += 0.01) assert.equal(emberHour(elevation, DUSK), 0);
 });
 
 test('ember dusk comes and goes through a day without a jump, and hands over to the midnight look without the two piling up', () => {

@@ -1,4 +1,4 @@
-/** @central The ember dusk of the meadows. As the sun sets over grass, murky fog closes in, the ground falls dark, warm petals keep glowing and clouds of embers hang burning in the air, thickest towards the sunset. The clouds have fixed places on the planet, so the being can walk among them. EMBER_DUSK holds every knob; the WGSL twin regrades the picture and shaders/ember.wgsl.ts draws the embers. */
+/** @central The ember dusk of the meadows. Once the sun has set over grass, so that nothing veils what crosses it, murky fog closes in, the ground falls dark, warm petals keep glowing and clouds of embers hang burning in the air, thickest towards the sunset. The clouds have fixed places on the planet, so the being can walk among them. EMBER_DUSK holds every knob; the WGSL twin regrades the picture and shaders/ember.wgsl.ts draws the embers. */
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { dayStateShares, sunOver } from './day-state.ts';
@@ -7,8 +7,8 @@ import { hash3, smoothstep } from './noise.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const EMBER_DUSK = {
-  comesBelowSun: 0.2,
-  fullBelowSun: 0.11,
+  comesBelowSun: 0.02,
+  fullBelowSun: -0.06,
   fadesBelowSun: -0.22,
   goneBelowSun: -0.45,
   meadowFrom: 0.35,
