@@ -4,6 +4,7 @@ export * from './biome.ts';
 export * from './cube-sphere.ts';
 export * from './dug-volume.ts';
 export * from './footprint.ts';
+export * from './flora.ts';
 export * from './glow-tree.ts';
 export * from './grass-field.ts';
 export * from './ground-kind.ts';

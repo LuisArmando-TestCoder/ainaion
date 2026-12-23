@@ -18,6 +18,7 @@ import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
+import { createFlowerPass } from './flower-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createPortalPass } from './portal-pass.ts';
 import { createCapePass } from './cape-pass.ts';
@@ -86,7 +87,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const pipeline = createViewPipeline(
     device,
     { terrain, ruins, pits, creatures, figure, cape, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), portal: () => createPortalPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
 
