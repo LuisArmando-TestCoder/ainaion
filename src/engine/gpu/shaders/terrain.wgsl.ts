@@ -1,4 +1,5 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
+import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -15,6 +16,7 @@ ${TERRAIN_FIELD_WGSL}
 ${CASTER_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
+${GARDEN_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -243,8 +245,9 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let albedo = sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow;
-  let ambient = (SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * TURF_SHADE * meadow + SNOW_SHADOW * snow) * skyAmbient(n, sun) * hollow;
+  let tended = gardenTint(normalize(p) * PLANET_RADIUS);
+  let albedo = mix(sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow, tended.rgb, tended.a);
+  let ambient = mix(SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * TURF_SHADE * meadow + SNOW_SHADOW * snow, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 

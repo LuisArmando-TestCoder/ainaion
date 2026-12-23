@@ -1,3 +1,4 @@
+import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -32,6 +33,7 @@ ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
+${GARDEN_WGSL}
 ${BLADE_STRUCT}
 @group(1) @binding(0) var<uniform> params: GrassParams;
 @group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${layout.maxBlades}>;
@@ -73,6 +75,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let t = (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0;
   let direction = faceDirection(face, s, t);
   if (dominantFace(direction) != face) {
+    return;
+  }
+  let tended = gardenAt(direction * PLANET_RADIUS).x;
+  if (tended != GARDEN_OUTSIDE && tended != GARDEN_LAWN) {
     return;
   }
   let reference = params.reference.xyz;

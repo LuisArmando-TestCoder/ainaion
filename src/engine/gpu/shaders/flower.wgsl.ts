@@ -3,6 +3,8 @@ import { toOklab, type Colour } from '../../world/colour.ts';
 import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type FlowerKind } from '../../world/flora.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
+import { GARDENS } from '../../world/garden.ts';
+import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -75,6 +77,7 @@ ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
+${GARDEN_WGSL}
 ${FLOWER_STRUCT}
 @group(1) @binding(0) var<uniform> params: FlowerParams;
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${layout.maxBlades}>;
@@ -155,7 +158,13 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let flat = direction * PLANET_RADIUS;
   let drift = smoothstep(${f(FLOWER_DRIFTS.driftFrom)}, ${f(FLOWER_DRIFTS.driftFull)}, gradientNoise3(flat * DRIFT_SCALE, SEED + 62u));
   let detail = max(${f(FLOWER_DRIFTS.sparsest)}, frame.tree.w);
-  if (chance > drift * DENSEST * detail) {
+  let garden = gardenAt(flat);
+  let bedded = garden.x == GARDEN_BED;
+  if (garden.x != GARDEN_OUTSIDE && !bedded) {
+    return;
+  }
+  let bedShare = ${f(GARDENS.bedDensity)} * detail;
+  if (chance > select(drift * DENSEST * detail, bedShare, bedded)) {
     return;
   }
   let root = groundPoint(direction);
@@ -164,7 +173,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   let rulers = rulingBiomes(biomeAt(root, broadNormal(root)));
   let biomeIndex = rulers.first;
-  if (chance > drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, rulers.firstShare)) {
+  if (chance > select(drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, rulers.firstShare), bedShare, bedded)) {
     return;
   }
   let basis = tangentBasis(direction);
@@ -184,7 +193,8 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let looks = hash3(vec3i(cell, tile.x), SEED + 63u + SALT);
-  let species = fract(gradientNoise3(flat * SPECIES_SCALE, SEED + 64u) * 1.7 + 0.5 + 0.3 * unitOf(looks));
+  let wildSpecies = fract(gradientNoise3(flat * SPECIES_SCALE, SEED + 64u) * 1.7 + 0.5 + 0.3 * unitOf(looks));
+  let species = select(wildSpecies, garden.y, bedded);
   let kindIndex = BIOME_FIRST[biomeIndex] + min(u32(species * f32(BIOME_KINDS[biomeIndex])), BIOME_KINDS[biomeIndex] - 1u);
   let kind = KINDS[kindIndex];
   let height = mix(kind.form.z, kind.form.w, unitOf(traits >> 16u)) * ${f(FLOWER_DRIFTS.stemScale)};
