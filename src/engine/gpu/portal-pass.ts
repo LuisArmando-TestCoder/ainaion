@@ -8,6 +8,8 @@ export interface PortalPass {
 }
 
 const QUAD_VERTICES = 6;
+const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+const LIGHT_OVER_WINDOW: GPUBlendState = { color: OVER, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
 
 export function packPortals(portals: readonly Portal[], open: number | undefined, out: Float32Array): Float32Array {
   portals.slice(0, PORTAL_SLOTS).forEach((portal, index) => {
@@ -34,7 +36,7 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
     label: 'portal',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'portalVertex' },
-    fragment: { module, entryPoint: 'portalFragment', targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint: 'portalFragment', targets: [{ format: SCENE_FORMAT, blend: LIGHT_OVER_WINDOW }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
   });

@@ -23,8 +23,8 @@ struct PortalFrame {
 
 const HALF = vec2f(${f(PORTAL.width / 2)}, ${f(PORTAL.height / 2)});
 const RIM = ${f(PORTAL.rim)};
-const RIM_HOT = vec3f(6.0, 4.6, 2.1);
-const RIM_WARM = vec3f(3.0, 1.0, 0.09);
+const LINE_CORE = vec3f(0.7, 3.4, 11.0);
+const LINE_GLOW = vec3f(0.05, 0.32, 1.0);
 
 struct PortalOut {
   @builtin(position) clip: vec4f,
@@ -49,29 +49,31 @@ fn archDistance(p: vec2f) -> f32 {
   return max(abs(p.x) - HALF.x, -HALF.y - p.y);
 }
 
+fn lightLine(away: f32, at: f32, width: f32, pixel: f32) -> f32 {
+  let drawn = max(width, pixel);
+  return (1.0 - smoothstep(drawn * 0.5, drawn * 0.5 + pixel, abs(away - at))) * sqrt(width / drawn);
+}
+
 @fragment
 fn portalFragment(in: PortalOut) -> @location(0) vec4f {
   let portal = portals[in.which];
   let openness = portal.right.w;
   let spread = vec2f(smoothstep(0.15, 1.0, openness), smoothstep(0.0, 0.6, openness)) + vec2f(0.004);
-  let rim = RIM * (0.02 + 0.98 * smoothstep(0.0, 0.3, openness));
   let away = archDistance(in.local / spread) * min(spread.x, spread.y);
-  if (away > rim * 1.5) {
+  let pixel = length(fwidth(in.local));
+  let reach = RIM * 1.5;
+  if (away > reach) {
     discard;
+  }
+  let shimmer = (0.88 + 0.12 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0)) * smoothstep(0.0, 0.2, openness);
+  let core = lightLine(away, 0.0, ${f(PORTAL.line)}, pixel) + 0.45 * lightLine(away, ${f(PORTAL.outerLineAt)}, ${f(PORTAL.outerLine)}, pixel);
+  let faded = max(1.0 - abs(away) / reach, 0.0);
+  let light = (LINE_CORE * core + LINE_GLOW * faded * faded * faded * 0.55) * shimmer;
+  let isWindow = away < 0.0 && portal.origin.w > 0.5;
+  if (!isWindow) {
+    return vec4f(light, 0.0);
   }
   let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0).rgb;
-  let shimmer = 0.85 + 0.15 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0);
-  if (away < 0.0) {
-    if (portal.origin.w < 0.5) {
-      discard;
-    }
-    let edge = smoothstep(-0.22, 0.0, away);
-    return vec4f(mix(seen, RIM_WARM, edge * edge * 0.75), 1.0);
-  }
-  let band = 1.0 - smoothstep(0.0, rim * 1.5, away);
-  if (band < 0.08) {
-    discard;
-  }
-  return vec4f(mix(RIM_WARM * 0.8, RIM_HOT, band * band) * shimmer, 1.0);
+  return vec4f(seen + light, 1.0);
 }
 `;
