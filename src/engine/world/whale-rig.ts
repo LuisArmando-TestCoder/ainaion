@@ -4,7 +4,7 @@ import type { Vec3 } from '../math/vec3.ts';
 export const WHALE_LIMBS = ['body', 'fin', 'fluke', 'ridge'] as const;
 export type WhaleLimb = (typeof WHALE_LIMBS)[number];
 export const SPINE_BONES = 18;
-export const WHALE_BONES = 45;
+export const WHALE_BONES = 46;
 export const WHALE_VERTEX_BYTES = 24;
 
 export interface WhaleBone {

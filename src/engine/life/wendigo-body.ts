@@ -1,8 +1,8 @@
-/** @central Moves the Wendigo's skeleton. Its own clips lead: `gaits` melt into one another and their cycle advances with the ground covered, so a stride never slides. Inverse kinematics then holds each planted toe where it landed and fits both legs to the slope; a damped spring lets the spine, head and arms trail behind turns, starts and footfalls. While it rises or sinks the body moves through the ground. The result is one rigid turn and place per bone in model space, plus the frame that sets it on the planet. */
+/** @central Moves the Wendigo's skeleton. Its own clips lead: `gaits` melt into one another and their cycle advances with the ground covered, so a stride never slides. Inverse kinematics then holds each planted foot where it landed, toe and heel, and fits both legs to the slope. The body never spins on its feet: when it wants to face elsewhere its head looks there first and its chest follows, one foot after the other steps around in the rhythm of the walk, its weight goes over the foot that stands, and the hips are pulled round by the feet, as heavy as they are; a damped spring lets the spine, head and arms trail behind turns, starts and footfalls. While it rises or sinks the body moves through the ground. The result is one rigid turn and place per bone in model space, plus the frame that sets it on the planet. */
 import { solveTwoBone } from '../body/two-bone.ts';
 import { DUAL_QUATERNION_FLOATS, dualQuaternionFromTurn, rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { joined, turnAbout, turnBetween, turnToBasis, undone } from '../math/quaternion.ts';
-import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Capsule } from './creature-shape.ts';
 import { riseShare, turnedToward, type Carriage, type Door, type Monster } from './monster.ts';
 import { onSurface, type Surface } from './surface.ts';
@@ -13,11 +13,24 @@ export const WENDIGO = {
   sneakyAhead: 0.09,
   settlesPerSecond: 0.16,
   strayMetres: 0.3,
-  stepSeconds: 0.55,
-  stepLift: 0.16,
+  stepSeconds: 0.72,
+  stepLift: 0.13,
   catchUp: 6,
   sagRate: 6,
-  headTurnRate: 1,
+  crouchRate: 16,
+  deepestCrouch: 0.24,
+  straightestLeg: 0.995,
+  headTurnRate: 1.3,
+  chestTwist: 0.5,
+  stepYaw: 0.42,
+  settleYaw: 0.16,
+  hipsHertz: 0.62,
+  hipsDamping: 0.85,
+  walksAt: 0.28,
+  stillBelow: 0.06,
+  weightShift: 0.45,
+  weightRate: 5,
+  kneeTwist: 0.5,
   headTurnLimit: 1.2,
   springHertz: 0.9,
   springDamping: 0.32,
@@ -44,9 +57,10 @@ type Weights = Readonly<Record<WendigoMotion, number>>;
 
 interface Foot {
   readonly toe: Vec3;
+  readonly ahead: Vec3;
   readonly isDown: boolean;
   readonly offset: Vec3;
-  readonly step: { readonly from: Vec3; readonly share: number } | null;
+  readonly step: { readonly from: Vec3; readonly ahead: Vec3; readonly share: number } | null;
 }
 
 export interface Seat {
@@ -56,20 +70,29 @@ export interface Seat {
   readonly ahead: Vec3;
 }
 
+export interface Sole {
+  readonly toe: Vec3;
+  readonly ankle: Vec3;
+  readonly isPlanted: boolean;
+}
+
 export interface WendigoBody {
   readonly step: (before: Monster, now: Monster, ground: Surface, through: (door: Door) => Carriage, seconds: number) => readonly Vec3[];
   readonly seat: () => Seat;
   readonly bonesOn: (seat: Seat, out: Float32Array) => Float32Array;
   readonly capsules: () => readonly Capsule[];
   readonly toes: () => readonly [Vec3, Vec3];
+  readonly soles: () => readonly Sole[];
   readonly head: () => Vec3;
 }
 
 const ZERO: Vec3 = [0, 0, 0];
 const BLACK: Vec3 = [0, 0, 0];
+const UP: Vec3 = [0, 1, 0];
 const SIDES = ['Left', 'Right'] as const;
 const clamped = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 const eased = (share: number): number => share * share * (3 - 2 * share);
+const yawFrom = (from: Vec3, to: Vec3, up: Vec3): number => Math.atan2(dot(cross(from, to), up), dot(from, to));
 const wrapped = (share: number): number => share - Math.round(share);
 
 export function seatOf(at: Vec3, heading: Vec3): Seat {
@@ -108,6 +131,11 @@ function legsOf(skeleton: Skeleton): readonly Leg[] {
   });
 }
 
+interface Stance {
+  readonly toe: Vec3;
+  readonly ahead: Vec3;
+}
+
 interface Leg {
   readonly hip: number;
   readonly knee: number;
@@ -118,18 +146,23 @@ interface Leg {
   readonly shin: number;
 }
 
-function setLeg(skeleton: Skeleton, bones: PlacedBones, turns: readonly Quaternion[], leg: Leg, ankleGoal: Vec3, tilt: Quaternion): void {
+function setLeg(skeleton: Skeleton, bones: PlacedBones, turns: readonly Quaternion[], leg: Leg, ankleGoal: Vec3, tilt: Quaternion, yaw: number): void {
   const { hip, knee, ankle, toe, tip } = leg;
   const [root, oldKnee, oldAnkle] = [bones.places[hip]!, bones.places[knee]!, bones.places[ankle]!];
-  const pole = sub(oldKnee, mix(root, oldAnkle, 0.5));
+  const pole = rotateAround(sub(oldKnee, mix(root, oldAnkle, 0.5)), UP, yaw * WENDIGO.kneeTwist);
   const { middle, end } = solveTwoBone(root, ankleGoal, leg.thigh, leg.shin, pole);
   bones.turns[hip] = joined(turnBetween(sub(oldKnee, root), sub(middle, root)), bones.turns[hip]!);
   bones.turns[knee] = joined(turnBetween(sub(oldAnkle, oldKnee), sub(end, middle)), bones.turns[knee]!);
-  bones.turns[ankle] = joined(tilt, bones.turns[ankle]!);
+  bones.turns[ankle] = joined(tilt, joined(turnAbout(UP, yaw), bones.turns[ankle]!));
   bones.places[knee] = middle;
   bones.places[ankle] = end;
   placedFrom(skeleton, bones, turns, toe);
   placedFrom(skeleton, bones, turns, tip);
+}
+
+function overreach(hip: Vec3, ankle: Vec3, reach: number): number {
+  const aside = Math.hypot(hip[0] - ankle[0], hip[2] - ankle[2]);
+  return hip[1] - ankle[1] - Math.sqrt(Math.max(0, (reach * WENDIGO.straightestLeg) ** 2 - aside ** 2));
 }
 
 function slopeAt(ground: Surface, seat: Seat, world: Vec3): Quaternion {
@@ -146,6 +179,11 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
   const sprung = SPRUNG.map(([name, gain]) => [boneNamed(skeleton, name), gain] as const);
   const limbs = LIMBS.map(([from, to, fromRadius, toRadius]) => ({ from: boneNamed(skeleton, from), to: boneNamed(skeleton, to), fromRadius, toRadius }));
   const [neck, head] = [boneNamed(skeleton, 'Neck'), boneNamed(skeleton, 'Head')];
+  const back = ['Spine', 'Spine1', 'Spine2'].map((name) => boneNamed(skeleton, name));
+  const standingToes = legs.map(({ toe }): Vec3 => {
+    const moments = STANDING_AT.sad.map((share) => placedBones(skeleton, poseAt(motions.sad, share)).places[toe]!);
+    return scale(moments.reduce(add), 1 / moments.length);
+  });
   let weights = goalWeights(start);
   let phase = STANDING_AT.sad[0]!;
   let feet: readonly Foot[] = [];
@@ -153,6 +191,11 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
   let face = start.heading;
   let lean: Vec3 = ZERO;
   let leaning: Vec3 = ZERO;
+  let hips = start.heading;
+  let hipsRate = 0;
+  let crouch = 0;
+  let striding = 0;
+  let weight: Vec3 = ZERO;
   let seat = seatOf(start.at, start.heading);
   let bones = placedBones(skeleton, poseAt(motions.rise, 0));
 
@@ -164,9 +207,13 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
   const isDownNow = (side: 0 | 1): boolean => weights.rise + weights.sad * contactAt(motions.sad, phase, side) + weights.sneaky * contactAt(motions.sneaky, phase + WENDIGO.sneakyAhead, side) > 0.5;
 
   const advancePhase = (monster: Monster, seconds: number): void => {
+    if (feet.some((foot) => foot.step)) {
+      phase += (0.5 * seconds) / WENDIGO.stepSeconds;
+      return;
+    }
     const stride = (weights.sad * motions.sad.travelled + weights.sneaky * motions.sneaky.travelled) / Math.max(1e-3, weights.sad + weights.sneaky) || motions.sad.travelled;
     phase += (monster.speed * seconds) / stride;
-    if (monster.speed > 0.06) return;
+    if (monster.speed > WENDIGO.stillBelow) return;
     const wanted = STANDING_AT[weights.sneaky > weights.sad ? 'sneaky' : 'sad'].map((share) => wrapped(share - phase)).reduce((best, away) => (Math.abs(away) < Math.abs(best) ? away : best));
     phase += clamped(wanted, -WENDIGO.settlesPerSecond * seconds, WENDIGO.settlesPerSecond * seconds);
   };
@@ -191,26 +238,61 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
       turns[bone] = joined(turns[bone]!, joined(undone(own), joined(turn, own)));
     };
     sprung.forEach(([bone, gain]) => added(bone, joined(turnAbout([1, 0, 0], lean[0] * gain), turnAbout([0, 0, 1], lean[2] * gain))));
-    added(neck, turnAbout([0, 1, 0], yaw * 0.45));
-    added(head, turnAbout([0, 1, 0], yaw * 0.55));
+    const chest = yaw * WENDIGO.chestTwist;
+    back.forEach((bone) => added(bone, turnAbout(UP, chest / back.length)));
+    added(neck, turnAbout(UP, (yaw - chest) * 0.45));
+    added(head, turnAbout(UP, (yaw - chest) * 0.55));
     return { hips: pose.hips, turns };
   };
 
-  const steppedFoot = (foot: Foot | undefined, side: 0 | 1, wanted: Vec3, isOtherBusy: boolean, ground: Surface, seconds: number): Foot => {
-    const isDown = isDownNow(side);
-    if (!foot) return { toe: onSurface(ground, wanted), isDown: true, offset: ZERO, step: null };
+  const steppedFoot = (foot: Foot | undefined, side: 0 | 1, wanted: Stance, isOtherStepping: boolean, ground: Surface, seconds: number): Foot => {
+    const landedAt = (toe: Vec3, ahead: Vec3): Foot => ({ toe: onSurface(ground, toe), ahead, isDown: true, offset: ZERO, step: null });
+    if (!foot) return landedAt(wanted.toe, wanted.ahead);
     if (foot.step) {
+      const { from, ahead } = foot.step;
       const share = Math.min(1, foot.step.share + seconds / WENDIGO.stepSeconds);
-      const flat = onSurface(ground, mix(foot.step.from, wanted, eased(share)), WENDIGO.stepLift * Math.sin(Math.PI * share));
-      return share >= 1 ? { toe: onSurface(ground, wanted), isDown: true, offset: ZERO, step: null } : { ...foot, toe: flat, step: { from: foot.step.from, share } };
+      const up = normalize(wanted.toe);
+      const turned = turnedToward(ahead, wanted.ahead, up, Math.abs(yawFrom(ahead, wanted.ahead, up)) * eased(share));
+      if (share >= 1) return landedAt(wanted.toe, wanted.ahead);
+      return { ...foot, toe: onSurface(ground, mix(from, wanted.toe, eased(share)), WENDIGO.stepLift * Math.sin(Math.PI * share)), ahead: turned, step: { from, ahead, share } };
     }
-    if (!isDown) {
-      const offset = scale(foot.isDown ? sub(foot.toe, wanted) : foot.offset, Math.exp(-WENDIGO.catchUp * seconds));
-      return { toe: add(wanted, offset), isDown: false, offset, step: null };
+    if (isOtherStepping) return foot.isDown ? foot : landedAt(foot.toe, foot.ahead);
+    if (!isDownNow(side)) {
+      const keeps = Math.exp(-WENDIGO.catchUp * seconds);
+      const offset = scale(foot.isDown ? sub(foot.toe, wanted.toe) : foot.offset, keeps);
+      const up = normalize(wanted.toe);
+      return { toe: add(wanted.toe, offset), ahead: turnedToward(foot.ahead, wanted.ahead, up, Math.abs(yawFrom(foot.ahead, wanted.ahead, up)) * (1 - keeps)), isDown: false, offset, step: null };
     }
-    if (!foot.isDown) return { toe: onSurface(ground, foot.toe), isDown: true, offset: ZERO, step: null };
-    const strayed = distanceBetween(foot.toe, wanted) > WENDIGO.strayMetres;
-    return strayed && !isOtherBusy ? { ...foot, step: { from: foot.toe, share: 0 } } : foot;
+    return foot.isDown ? foot : landedAt(foot.toe, foot.ahead);
+  };
+
+  const swingsNext = (): 0 | 1 => {
+    const mid = phase + 0.25;
+    const down = ([0, 1] as const).map((side) => weights.sad * contactAt(motions.sad, mid, side) + weights.sneaky * contactAt(motions.sneaky, mid + WENDIGO.sneakyAhead, side));
+    return down[0]! < down[1]! ? 0 : 1;
+  };
+
+  const begunStep = (stances: readonly Stance[], isTurning: boolean): readonly Foot[] => {
+    if (feet.length < 2 || feet.some((foot) => foot.step || !foot.isDown)) return feet;
+    const misplaced = feet.map((foot, side) => {
+      const { toe, ahead } = stances[side]!;
+      return Math.max(Math.abs(yawFrom(foot.ahead, ahead, normalize(toe))) / (isTurning ? WENDIGO.stepYaw : WENDIGO.settleYaw), distanceBetween(foot.toe, toe) / WENDIGO.strayMetres);
+    });
+    if (Math.max(...misplaced) < 1) return feet;
+    const natural = swingsNext();
+    const chosen = misplaced[natural]! > 0.6 * Math.max(...misplaced) ? natural : 1 - natural;
+    return feet.map((foot, side) => (side === chosen ? { ...foot, step: { from: foot.toe, ahead: foot.ahead, share: 0 } } : foot));
+  };
+
+  const turnedHips = (now: Monster, seconds: number): void => {
+    const up = normalize(now.at);
+    const byFeet = feet.length < 2 ? now.heading : normalize(tangentPart(add(feet[0]!.ahead, feet[1]!.ahead), up));
+    const walking = clamped(now.speed / WENDIGO.walksAt, 0, 1);
+    const goal = yawFrom(hips, byFeet, up) * (1 - walking) + yawFrom(hips, now.heading, up) * walking;
+    const pace = 2 * Math.PI * WENDIGO.hipsHertz * (1 + walking);
+    const torque = pace * pace * goal - 2 * WENDIGO.hipsDamping * pace * hipsRate;
+    hipsRate += torque * seconds;
+    hips = normalize(tangentPart(rotateAround(hips, up, hipsRate * seconds), up));
   };
 
   const step: WendigoBody['step'] = (before, now, ground, through, seconds) => {
@@ -218,22 +300,26 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
     let was = before;
     if (hasCrossed && before.door) {
       const { point, direction } = through(before.door);
-      feet = feet.map((foot) => ({ ...foot, toe: point(foot.toe), offset: direction(foot.offset), step: foot.step && { ...foot.step, from: point(foot.step.from) } }));
+      feet = feet.map((foot) => ({ ...foot, toe: point(foot.toe), ahead: direction(foot.ahead), offset: direction(foot.offset), step: foot.step && { ...foot.step, from: point(foot.step.from), ahead: direction(foot.step.ahead) } }));
       face = direction(face);
+      hips = direction(hips);
       was = { ...before, heading: direction(before.heading) };
     } else if (distanceBetween(before.at, now.at) > 1) {
       feet = [];
       face = now.heading;
+      hips = now.heading;
+      hipsRate = 0;
       weights = goalWeights(now);
       was = now;
     }
-    seat = seatOf(now.at, now.heading);
+    turnedHips(now, seconds);
+    seat = seatOf(now.at, hips);
     weights = melted(weights, goalWeights(now), seconds);
     advancePhase(now, seconds);
     const { up } = seat;
     const looksAt = now.gaze ? turnedToward(now.heading, sub(now.gaze, now.at), up, WENDIGO.headTurnLimit) : now.heading;
     face = turnedToward(face, looksAt, up, WENDIGO.headTurnRate * seconds);
-    const yaw = Math.atan2(dot(cross(seat.ahead, face), up), dot(seat.ahead, face));
+    const yaw = clamped(yawFrom(seat.ahead, face, up), -WENDIGO.headTurnLimit, WENDIGO.headTurnLimit);
     const pose = trailed(poseNow(now), yaw);
     const surfaced = eased(clamped(riseShare(now) / WENDIGO.surfacesBy, 0, 1));
     const buried = (1 - surfaced) * WENDIGO.buriedMetres;
@@ -246,23 +332,31 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
     }
     const clipToes = legs.map((leg) => placed.places[leg.toe]!);
     const wasDown = feet.map((foot) => foot.isDown && !foot.step);
-    const next: Foot[] = [];
-    ([0, 1] as const).forEach((side) => {
-      const flat = onSurface(ground, toWorld(seat, [clipToes[side]![0], 0, clipToes[side]![2]]));
-      const other = next[0] ?? feet[1];
-      const isOtherBusy = other !== undefined && (other.step !== null || !other.isDown);
-      next.push(steppedFoot(feet[side], side, flat, isOtherBusy, ground, seconds));
-    });
+    const mostChange = seconds / WENDIGO.stepSeconds;
+    striding = clamped(striding + clamped(now.speed > WENDIGO.stillBelow ? 1 : -1, -mostChange, mostChange), 0, 1);
+    const goalSeat = seatOf(now.at, now.heading);
+    const stances = clipToes.map((clipToe, side) => mix(standingToes[side]!, clipToe, eased(striding))).map((toe): Stance => ({ toe: onSurface(ground, toWorld(goalSeat, [toe[0], 0, toe[2]])), ahead: goalSeat.ahead }));
+    feet = begunStep(stances, Math.abs(yawFrom(before.heading, now.heading, up)) > 1e-5);
+    const next = ([0, 1] as const).map((side) => steppedFoot(feet[side], side, stances[side]!, feet[1 - side]?.step != null, ground, seconds));
     feet = next;
     const landed = feet.flatMap((foot, side) => (foot.isDown && !foot.step && wasDown[side] === false ? [foot.toe] : []));
+    const yaws = feet.map((foot) => yawFrom(seat.ahead, foot.ahead, up));
+    const tilts = feet.map((foot) => slopeAt(ground, seat, foot.toe));
     const goals = legs.map((leg, side) => {
-      const clipAnkle = placed.places[leg.ankle]!;
-      return add(toModel(seat, feet[side]!.toe), sub(clipAnkle, [clipToes[side]![0], 0, clipToes[side]![2]]));
+      const sole = rotateByQuaternion(tilts[side]!, rotateAround(sub(clipToes[side]!, placed.places[leg.ankle]!), UP, yaws[side]!));
+      return sub(add(toModel(seat, feet[side]!.toe), [0, clipToes[side]![1], 0]), sole);
     });
+    const lifted = feet.findIndex((foot) => foot.step);
+    const standing = lifted < 0 ? ZERO : toModel(seat, feet[1 - lifted]!.toe);
+    weight = mix(weight, [standing[0] * WENDIGO.weightShift, 0, standing[2] * WENDIGO.weightShift], 1 - Math.exp(-WENDIGO.weightRate * seconds));
     const lowest = Math.min(0, ...feet.map((foot) => toModel(seat, foot.toe)[1]));
     sag += (lowest - sag) * (1 - Math.exp(-WENDIGO.sagRate * seconds));
-    bones = placedBones(skeleton, { ...pose, hips: [pose.hips[0], pose.hips[1] + sag, pose.hips[2]] });
-    legs.forEach((leg, side) => setLeg(skeleton, bones, pose.turns, leg, goals[side]!, slopeAt(ground, seat, feet[side]!.toe)));
+    const lowered = (by: number): PlacedBones => placedBones(skeleton, { ...pose, hips: [pose.hips[0] + weight[0], pose.hips[1] + sag - by, pose.hips[2] + weight[2]] });
+    const upright = lowered(0);
+    const wantedCrouch = Math.max(0, ...legs.map((leg, side) => (feet[side]!.isDown && !feet[side]!.step ? overreach(upright.places[leg.hip]!, goals[side]!, leg.thigh + leg.shin) : 0)));
+    crouch += (Math.min(wantedCrouch, WENDIGO.deepestCrouch) - crouch) * (1 - Math.exp(-WENDIGO.crouchRate * seconds));
+    bones = crouch > 1e-4 ? lowered(crouch) : upright;
+    legs.forEach((leg, side) => setLeg(skeleton, bones, pose.turns, leg, goals[side]!, tilts[side]!, yaws[side]!));
     spring(was, now, landed.length, seconds);
     return landed;
   };
@@ -283,6 +377,7 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
     },
     capsules: () => limbs.map(({ from, to, fromRadius, toRadius }) => ({ from: toWorld(seat, bones.places[from]!), to: toWorld(seat, bones.places[to]!), fromRadius, toRadius, fromColor: BLACK, toColor: BLACK })),
     toes: () => [toWorld(seat, bones.places[legs[0]!.toe]!), toWorld(seat, bones.places[legs[1]!.toe]!)],
+    soles: () => legs.map((leg, side) => ({ toe: toWorld(seat, bones.places[leg.toe]!), ankle: toWorld(seat, bones.places[leg.ankle]!), isPlanted: feet[side] !== undefined && feet[side].isDown && !feet[side].step })),
     head: () => toWorld(seat, bones.places[head]!),
   };
 }

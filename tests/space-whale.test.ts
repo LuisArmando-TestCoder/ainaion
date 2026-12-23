@@ -110,7 +110,7 @@ test('every fin and fluke stays joined to the body through the whole swim', () =
     });
     return { name: MODEL.bones[limb]!.name, pairs: pairs.sort((a, b) => a.apart - b.apart).slice(0, 5) };
   });
-  assert.equal(joints.length, 15);
+  assert.equal(joints.length, 16);
   for (let seconds = 0; seconds < 90; seconds += 1.3) {
     const swum = swumBones(WHALES[0]!, MODEL.bones, seconds);
     for (const { name, pairs } of joints) {
@@ -118,6 +118,18 @@ test('every fin and fluke stays joined to the body through the whole swim', () =
       assert.ok(gap < 0.009, `${name} is ${gap.toFixed(4)} of a whale away from the body at ${seconds.toFixed(1)} s`);
     }
   }
+});
+
+test('every fin that grows on one side has its twin on the other', () => {
+  const heldBy = (bone: number): number => Array.from({ length: VERTICES }, (_, vertex) => Number(holdsOf(vertex).some(([held]) => held === bone))).reduce((sum, one) => sum + one, 0);
+  const sided = MODEL.bones.filter(({ name, limb }) => limb !== 'body' && /left|right/.test(name));
+  assert.equal(sided.length, 18);
+  for (const { name, middle } of sided) {
+    const twin = MODEL.bones.findIndex((bone) => bone.name === name.replace(/left|right/, (side) => (side === 'left' ? 'right' : 'left')));
+    assert.ok(twin >= 0 && MODEL.bones[twin]!.middle[0] * middle[0] < 0, `${name} has no twin`);
+    assert.ok(heldBy(twin) > 20, `the twin of ${name} has no flesh`);
+  }
+  assert.ok(MODEL.bones.filter(({ middle }) => Math.abs(middle[0]) > 0.04).every(({ name }) => /left|right/.test(name)));
 });
 
 test('the two flukes are each other in a mirror', () => {

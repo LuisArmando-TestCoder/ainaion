@@ -19,7 +19,7 @@ import { clockText } from './clock-text.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
-import { creatureView, monsterView, whaleView } from './creature-camera.ts';
+import { BESIDE_WHALE, creatureView, monsterView, whaleView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
 import { buildFrameView } from './frame-view.ts';
@@ -245,7 +245,7 @@ async function start(): Promise<void> {
       camera.update(simulation.walker(), { heading, yaw: CAMERA_SIDE_ANGLE + orbit, pitch, zoom, resting: false }, 0);
     },
     watchCreature: (index) => watch(index === null ? null : () => creatureView(simulation.creatures()[index]!, camera.pose().fieldOfView)),
-    watchWhale: (index) => watch(index === null ? null : () => whaleView(WHALES[index]!, simulation.seconds(), camera.pose().fieldOfView)),
+    watchWhale: (index, standpoint = BESIDE_WHALE) => watch(index === null ? null : () => whaleView(WHALES[index]!, simulation.seconds(), standpoint, camera.pose().fieldOfView)),
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     drawInto,
     growTree: renderer.growTree,

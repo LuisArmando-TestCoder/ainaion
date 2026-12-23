@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { add, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { WENDIGO_BONES } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { type Blot, BREA } from '../src/engine/life/brea.ts';
-import { createMonster, MONSTER, riseShare, stepMonster, type Errand, type Monster } from '../src/engine/life/monster.ts';
+import { createMonster, MONSTER, riseShare, stepMonster, turnedToward, type Errand, type Monster } from '../src/engine/life/monster.ts';
 import { createWendigoBody } from '../src/engine/life/wendigo-body.ts';
 import { parseWendigo, placedBones, poseAt } from '../src/engine/life/wendigo-rig.ts';
 import { createWendigo } from '../src/engine/physics/wendigo.ts';
@@ -83,11 +83,20 @@ test('its body never jumps, a planted foot stays where it landed, and it fits it
   const body = createWendigoBody(asset, life[0]!);
   let toes = body.toes();
   let head = body.head();
+  let soles = body.soles();
+  const held = [...soles];
   life.slice(1).forEach((now, index) => {
     const before = life[index]!;
     body.step(before, now, terrain, throughDoor, STEP);
     const [toesBefore, headBefore] = [toes, head];
     [toes, head] = [body.toes(), body.head()];
+    const solesBefore = soles;
+    soles = body.soles();
+    soles.forEach((sole, side) => {
+      if (!sole.isPlanted || !solesBefore[side]!.isPlanted || riseShare(now) < 1 || before.errand !== now.errand) held[side] = sole;
+      const slid = length(tangentPart(sub(held[side]!.toe, sole.toe), normalize(sole.toe)));
+      assert.ok(slid < 0.045, `a planted foot slid ${slid.toFixed(3)} m in ${now.errand}`);
+    });
     if (riseShare(now) < 1 || before.errand !== now.errand) return;
     const moves = toes.map((toe, side) => distanceBetween(toe, toesBefore[side]!));
     assert.ok(distanceBetween(head, headBefore) < 0.06, `its head jumped ${distanceBetween(head, headBefore).toFixed(3)} m in ${now.errand}`);
@@ -129,4 +138,42 @@ test('its door is the portal in play when it is the nearest one, and lets nobody
   const beside = (metres: number): Vec3 => [ground[0] + facing[0] * metres, ground[1] + facing[1] * metres, ground[2] + facing[2] * metres];
   assert.equal(crossingOf(pair, beside(0.2), beside(-0.2)), null);
   assert.ok(crossingOf(doorPair({ ...monster.door!, openness: 1 }), beside(0.2), beside(-0.2)));
+});
+
+test('it turns by stepping: planted feet neither slide nor swivel, the hips wait for the feet, and the head leads them', () => {
+  const rest = life.find(({ errand, spent, speed }) => errand === 'regard' && spent > 0 && speed === 0)!;
+  const up = normalize(rest.at);
+  const yawBetween = (from: Vec3, to: Vec3): number => Math.atan2(dot(cross(from, to), up), dot(from, to));
+  const flat = (from: Vec3, to: Vec3): Vec3 => normalize(tangentPart(sub(to, from), up));
+  for (const degrees of [80, -80, 170]) {
+    const goal = rotateAround(rest.heading, up, (degrees * Math.PI) / 180);
+    const body = createWendigoBody(asset, rest);
+    for (let step = 0; step < 240; step++) body.step(rest, rest, terrain, throughDoor, STEP);
+    let now = rest;
+    let landings = 0;
+    let soles = body.soles();
+    const landed = soles.map((sole) => sole);
+    const started = body.seat().ahead;
+    let hipsAtFirstLanding = Infinity;
+    for (let step = 0; step < 60 * 14; step++) {
+      const next = { ...now, heading: turnedToward(now.heading, goal, up, MONSTER.turnRate * STEP), gaze: add(rest.at, scale(goal, 6)) };
+      const fallen = body.step(now, next, terrain, throughDoor, STEP);
+      now = next;
+      landings += fallen.length;
+      if (fallen.length > 0) hipsAtFirstLanding = Math.min(hipsAtFirstLanding, Math.abs(yawBetween(started, body.seat().ahead)));
+      const before = soles;
+      soles = body.soles();
+      soles.forEach((sole, side) => {
+        if (!before[side]!.isPlanted || !sole.isPlanted) landed[side] = sole;
+        const [held, swivelled] = [landed[side]!, yawBetween(flat(landed[side]!.ankle, landed[side]!.toe), flat(sole.ankle, sole.toe))];
+        const slid = length(tangentPart(sub(held.toe, sole.toe), up));
+        assert.ok(slid < 0.015, `a planted toe slid ${slid.toFixed(3)} m`);
+        assert.ok(Math.abs(swivelled) < 0.14, `a planted foot swivelled ${((swivelled * 180) / Math.PI).toFixed(1)} degrees`);
+        assert.ok(Math.abs(yawBetween(flat(sole.ankle, sole.toe), body.seat().ahead)) < 1.35, 'its legs wound up');
+      });
+    }
+    assert.ok(landings >= 2 * Math.round(Math.abs(degrees) / 60) && landings <= 14, `${landings} steps for ${degrees} degrees`);
+    assert.ok(hipsAtFirstLanding < 0.3, 'its hips turned before its feet');
+    assert.ok(dot(body.seat().ahead, goal) > 0.99, `it stopped ${((Math.acos(dot(body.seat().ahead, goal)) * 180) / Math.PI).toFixed(0)} degrees short`);
+  }
 });

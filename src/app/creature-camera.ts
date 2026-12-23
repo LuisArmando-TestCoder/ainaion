@@ -18,19 +18,17 @@ export function creatureView(creature: Creature, fieldOfView: number): CameraPos
   return { eye, target: middle, up, fieldOfView };
 }
 
-const WHALE_SIDE = 0.95;
-const WHALE_BELOW = 0.28;
-const WHALE_AHEAD = 0.35;
+export type Standpoint = readonly [right: number, up: number, ahead: number];
+export const BESIDE_WHALE: Standpoint = [0.95, -0.28, 0.35];
 
-export function whaleView(whale: Whale, seconds: number, fieldOfView: number): CameraPose {
+export function whaleView(whale: Whale, seconds: number, [aside, above, onward]: Standpoint, fieldOfView: number): CameraPose {
   const { at, heading } = whaleAt(whale, seconds);
   const up = normalize(at);
   const right = normalize(cross(heading, up));
-  const offset = add(add(scale(right, WHALE_SIDE), scale(up, -WHALE_BELOW)), scale(heading, WHALE_AHEAD));
+  const offset = add(add(scale(right, aside), scale(up, above)), scale(heading, onward));
   return { eye: add(at, scale(offset, whale.lengthMetres)), target: at, up, fieldOfView };
 }
 
-export type Standpoint = readonly [right: number, up: number, ahead: number];
 const MONSTER_MIDDLE = 1.6;
 
 export function monsterView({ at, heading }: Monster, [aside, above, onward]: Standpoint, fieldOfView: number): CameraPose {

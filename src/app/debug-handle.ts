@@ -21,7 +21,7 @@ export interface DebugHandle {
   readonly settleGas: () => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
-  readonly watchWhale: (index: number | null) => void;
+  readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
@@ -52,7 +52,7 @@ export interface DebugHooks {
   readonly settleGas: () => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
-  readonly watchWhale: (index: number | null) => void;
+  readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;

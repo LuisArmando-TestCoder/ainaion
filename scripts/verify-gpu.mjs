@@ -1,5 +1,6 @@
 import puppeteer from 'puppeteer-core';
 import { build } from 'esbuild';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 const HEIGHT_TOLERANCE = 2e-3;
@@ -11,7 +12,7 @@ const SEEDS = [7, 1, 2024];
 
 const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/saturn-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
-const server = createServer((_, response) => response.end(page));
+const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
@@ -48,6 +49,18 @@ for (const seed of SEEDS) {
   failed ||= !gardensOk;
   console.log(`${gardensOk ? 'ok' : 'FAIL'} seed ${seed}: ${gardens.samples} garden points, ${gardens.inGardens} inside a garden, ${gardens.disagreeing} laid out differently on the GPU`);
 }
+const world = await browser.newPage();
+await world.goto(`http://127.0.0.1:${server.address().port}/world?frozen`);
+await world.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+const stopped = await world.evaluate(async () => {
+  for (let frame = 0; frame < 3 && document.body.dataset.state !== 'failed'; frame++) {
+    window.ainaion.advance(0.1);
+    await window.ainaion.capture(64, 36);
+  }
+  return document.body.dataset.state === 'failed' ? document.getElementById('notice').textContent : '';
+});
+failed ||= stopped !== '';
+console.log(stopped ? `FAIL the built world stops: ${stopped}` : 'ok the built world starts and draws without a GPU error');
 await browser.close();
 server.close();
 process.exit(failed ? 1 : 0);

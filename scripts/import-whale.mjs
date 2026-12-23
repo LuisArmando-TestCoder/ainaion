@@ -1,4 +1,4 @@
-/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin and spike is a chain of its own that grows from the spine joint nearest its root. One of the model's two flukes met the tail by a thread, so the sound one is mirrored to make both, and they turn about the end of the tail. Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
+/** @central Turns the space whale model into assets/whale.bin and gives it the skeleton it should have had. The model's own head bone hangs from a point under the belly and its spine starts mid-body, so none of its rig is used. A centre line is fitted through the body from snout to tail, the arched body is unrolled along it, the flukes are levelled, and one spine of evenly spaced joints runs the whole length. Each fin and spike is a chain of its own that grows from the spine joint nearest its root. One of the model's two flukes met the tail by a thread, so the sound one is mirrored to make both, and they turn about the end of the tail. The fin beside the tail grew on the right alone, so it gets a twin on the left. Space is one whale long, nose towards +z, back towards +y. The file is a length, a JSON header that lists every block, then the blocks. */
 import { readFile, writeFile } from 'node:fs/promises';
 import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -16,13 +16,13 @@ const ATLAS = { width: 2048, height: 1408, quality: 84 };
 const PARTS = [
   { name: 'body', limb: 'body', tile: [0, 0, 1024] },
   { name: 'fin right', limb: 'fin', joints: 4, tile: [1024, 0, 512] },
-  { name: 'keel fin', limb: 'ridge', joints: 1, tile: [0, 1024, 256] },
+  { name: 'tail fin right', limb: 'ridge', joints: 1, tile: [0, 1024, 256] },
   { name: 'spike 3', limb: 'ridge', joints: 1, tile: [256, 1024, 256] },
   { name: 'cheek fin right', limb: 'fin', joints: 1, tile: [0, 1280, 128] },
   { name: 'cheek fin left', limb: 'fin', joints: 1, tile: [128, 1280, 128] },
   { name: 'spike 4', limb: 'ridge', joints: 1, tile: [256, 1280, 128] },
   { name: 'spike 5', limb: 'ridge', joints: 1, tile: [384, 1280, 128] },
-  { name: 'keel tip', limb: 'ridge', heldWith: 'keel fin', tile: [512, 1280, 128] },
+  { name: 'tail finlet right', limb: 'ridge', heldWith: 'tail fin right', tile: [512, 1280, 128] },
   { name: 'fin left', limb: 'fin', joints: 4, tile: [1536, 0, 512] },
   { name: 'belly fin', limb: 'fin', joints: 3, tile: [1024, 512, 512] },
   { name: 'fluke', limb: 'fluke', tile: [1536, 512, 512] },
@@ -308,6 +308,19 @@ const built = parts.map((part) => {
   }
   return { part, ...placed, weights: chained(part, placed) };
 });
+
+const flipped = ([x, y, z]) => [-x, y, z];
+
+function twinOf({ part, points, normals, weights }) {
+  const held = weights[0][0][0];
+  const name = bones[held].name.replace('right', 'left');
+  if (!bones.some((bone) => bone.name === name)) bones.push({ ...bones[held], name, at: flipped(bones[held].at) });
+  const twin = bones.findIndex((bone) => bone.name === name);
+  const indices = Uint32Array.from({ length: part.indices.length }, (_, corner) => part.indices[corner - (corner % 3) + ((3 - (corner % 3)) % 3)]);
+  return { part: { ...part, indices }, points: points.map(flipped), normals: normals.map(flipped), weights: weights.map(() => [[twin, 1]]) };
+}
+
+built.push(...built.filter(({ part }) => part.name.startsWith('tail fin')).map(twinOf));
 
 await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true;

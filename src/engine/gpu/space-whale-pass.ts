@@ -45,8 +45,10 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const meteorites = createMeteoritePass(device, world, seed);
   const label = 'space whales';
   const filled = (data: Float32Array | Uint16Array | Uint8Array, usage: GPUBufferUsageFlags): GPUBuffer => {
-    const buffer = device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage: usage | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(buffer, 0, data as Float32Array<ArrayBuffer>);
+    const padded = new Uint8Array(Math.ceil(data.byteLength / 4) * 4);
+    padded.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    const buffer = device.createBuffer({ label, size: padded.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, padded);
     return buffer;
   };
   const poses = new Float32Array(WHALES.length * WHALE_FLOATS);
