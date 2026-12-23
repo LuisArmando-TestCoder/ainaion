@@ -1,26 +1,19 @@
-/** @central The monster's mind and steps. It roams, stops to regard the character, opens a door to the other side of the planet, walks through and closes it behind itself, and takes its time over each. ERRANDS says what follows what. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its looks are in monster-shape.ts. */
-import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+/** @central The Wendigo's mind. It rises from brea, walks sadly, stops to regard the character, and leaves through a door it opens in front of itself, sooner if the character comes close. Left alone on the far side it sinks into brea again, sleeps, and rises near the character. ERRANDS says what follows what. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its body is wendigo-body.ts, its brea is brea.ts. */
+import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { findPath, type Path, type Terrain } from './pathfinding.ts';
 import { onSurface } from './surface.ts';
 
 export const MONSTER = {
-  pace: 1.15,
-  acceleration: 0.9,
-  turnRate: 0.8,
-  headTurnRate: 1.1,
-  headTurnLimit: 1.25,
-  hipHalfWidth: 0.19,
-  stepSeconds: 0.6,
-  stepLift: 0.2,
-  stepLead: 0.36,
-  stepTrigger: 0.58,
-  settleTrigger: 0.12,
-  settleRate: 5,
+  sadPace: 0.5,
+  sneakyPace: 0.72,
+  acceleration: 0.5,
+  turnRate: 0.6,
   roamSeconds: [35, 70],
   retrySeconds: 12,
   mostRoams: 2.5,
   regardsWithin: 24,
+  startlesWithin: 9,
   keepsAway: 13,
   followsWithin: 130,
   goalMetres: 16,
@@ -33,10 +26,16 @@ export const MONSTER = {
   doorAhead: 5,
   leavesMetres: 5,
   levelEnough: 0.35,
-  nearestStart: 32,
+  spreadSeconds: 5,
+  emergesAfter: 3.5,
+  emergeSeconds: 6,
+  standsSeconds: 1.5,
+  sleepSeconds: 9,
+  firstSleepSeconds: 5,
+  wakesAround: [26, 34, 44, 60],
 } as const;
 
-export type Errand = 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close';
+export type Errand = 'rise' | 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close' | 'sink';
 
 export interface DoorSpot {
   readonly ground: Vec3;
@@ -49,21 +48,17 @@ export interface Door {
   readonly openness: number;
 }
 
-export interface MonsterFoot {
-  readonly side: 1 | -1;
-  readonly at: Vec3;
-  readonly from: Vec3;
-  readonly swing: number;
+export interface Well {
+  readonly ground: Vec3;
+  readonly age: number;
 }
 
 export interface Monster {
   readonly at: Vec3;
   readonly heading: Vec3;
-  readonly face: Vec3;
   readonly speed: number;
-  readonly standing: number;
-  readonly feet: readonly [MonsterFoot, MonsterFoot];
-  readonly reach: number;
+  readonly gaze: Vec3 | null;
+  readonly well: Well | null;
   readonly errand: Errand;
   readonly spent: number;
   readonly patience: number;
@@ -136,7 +131,7 @@ function* spotsAhead(monster: Monster, terrain: Terrain): Iterable<DoorSpot> {
   }
 }
 
-const RINGS = { antipode: [0, 14, 30, 50, 75, 105, 140], beside: [34, 44, 56, 70, 90] } as const;
+const RINGS = [0, 14, 30, 50, 75, 105, 140];
 const SPOKES = 9;
 const FACINGS = 4;
 
@@ -153,10 +148,7 @@ function* spotsAround(centre: Vec3, rings: readonly number[], terrain: Terrain, 
 }
 
 function farSpot(from: Vec3, world: MonsterWorld, turn: number): Candidate | null {
-  const strangerIsAcross = distanceBetween(from, world.stranger) > length(from);
-  return strangerIsAcross
-    ? mostLevel(world.terrain, spotsAround(world.stranger, RINGS.beside, world.terrain, turn))
-    : mostLevel(world.terrain, spotsAround(scale(from, -1), RINGS.antipode, world.terrain, turn));
+  return mostLevel(world.terrain, spotsAround(scale(from, -1), RINGS, world.terrain, turn));
 }
 
 function openedDoor(monster: Monster, world: MonsterWorld): Door | null {
@@ -169,23 +161,25 @@ interface Plan {
   readonly toward: Vec3 | null;
   readonly speed: number;
   readonly gaze: Vec3 | null;
-  readonly reach: number;
 }
 
 const headHeight = (ground: Vec3): Vec3 => add(ground, scale(normalize(ground), 1.6));
 const intoDoor = (door: Door, metres: number): Vec3 => add(door.here.ground, scale(door.here.facing, metres));
 
+const STILL_PLAN: Plan = { toward: null, speed: 0, gaze: null };
+
 function planOf(monster: Monster, world: MonsterWorld): Plan {
   const { errand, door, path, waypoint, at } = monster;
+  if (errand === 'rise' || errand === 'sink') return STILL_PLAN;
   if (errand === 'roam') {
     const goal = path?.waypoints[waypoint];
-    return { toward: goal ? sub(goal, at) : null, speed: goal ? MONSTER.pace : 0, gaze: null, reach: 0 };
+    return { toward: goal ? sub(goal, at) : null, speed: goal ? MONSTER.sadPace : 0, gaze: null };
   }
-  if (errand === 'regard') return { toward: sub(world.stranger, at), speed: 0, gaze: headHeight(world.stranger), reach: 0 };
-  if (!door) return { toward: null, speed: 0, gaze: null, reach: 0 };
-  if (errand === 'enter') return { toward: sub(intoDoor(door, -2), at), speed: MONSTER.pace, gaze: null, reach: 0.25 };
-  if (errand === 'leave') return { toward: sub(intoDoor(door, MONSTER.leavesMetres + 2), at), speed: MONSTER.pace, gaze: null, reach: 0 };
-  return { toward: sub(door.here.ground, at), speed: 0, gaze: headHeight(door.here.ground), reach: 1 };
+  if (errand === 'regard') return { toward: sub(world.stranger, at), speed: 0, gaze: headHeight(world.stranger) };
+  if (!door) return STILL_PLAN;
+  if (errand === 'enter') return { toward: sub(intoDoor(door, -2), at), speed: MONSTER.sneakyPace, gaze: null };
+  if (errand === 'leave') return { toward: sub(intoDoor(door, MONSTER.leavesMetres + 2), at), speed: MONSTER.sneakyPace, gaze: null };
+  return { toward: sub(door.here.ground, at), speed: 0, gaze: headHeight(door.here.ground) };
 }
 
 function roamed(monster: Monster, world: MonsterWorld): Monster {
@@ -207,8 +201,7 @@ const begun = (monster: Monster, errand: Errand): Monster => ({ ...monster, ...N
 const settledIn = (monster: Monster): Monster => ({ ...begun(monster, 'roam'), door: null, patience: between(MONSTER.roamSeconds, monster.rng()) });
 
 function carried(monster: Monster, door: Door, { point, direction }: Carriage): Monster {
-  const feet = monster.feet.map((foot) => ({ ...foot, at: point(foot.at), from: point(foot.from) })) as unknown as Monster['feet'];
-  return { ...monster, at: point(monster.at), heading: direction(monster.heading), face: direction(monster.face), feet, door: { here: door.there, there: door.here, openness: door.openness } };
+  return { ...monster, at: point(monster.at), heading: direction(monster.heading), door: { here: door.there, there: door.here, openness: door.openness } };
 }
 
 const summoned = (monster: Monster, world: MonsterWorld): Monster => {
@@ -216,17 +209,38 @@ const summoned = (monster: Monster, world: MonsterWorld): Monster => {
   return door ? { ...begun(monster, 'summon'), door } : { ...settledIn(monster), patience: MONSTER.retrySeconds };
 };
 
+const RISEN_SECONDS = MONSTER.emergesAfter + MONSTER.emergeSeconds;
+const newWell = (monster: Monster): Monster => ({ ...monster, well: { ground: monster.at, age: 0 } });
+
+function awakened(monster: Monster, world: MonsterWorld): Monster {
+  const found = mostLevel(world.terrain, spotsAround(world.stranger, MONSTER.wakesAround, world.terrain, monster.rng() * TAU));
+  if (!found) return { ...monster, spent: RISEN_SECONDS };
+  const { ground } = found.spot;
+  return newWell({ ...begun(monster, 'rise'), at: ground, heading: level(sub(world.stranger, ground), normalize(ground)) });
+}
+
+export function riseShare({ errand, spent }: Monster): number {
+  const emerged = clamped((spent - MONSTER.emergesAfter) / MONSTER.emergeSeconds, 0, 1);
+  return errand === 'rise' ? emerged : errand === 'sink' ? 1 - emerged : 1;
+}
+
 type Turn = (monster: Monster, world: MonsterWorld) => Monster;
 
 const ERRANDS: Readonly<Record<Errand, Turn>> = {
+  rise: (monster) => (monster.spent > RISEN_SECONDS + MONSTER.standsSeconds ? settledIn(monster) : monster),
   roam: (monster, world) => {
-    const near = distanceBetween(monster.at, world.stranger) < MONSTER.regardsWithin;
-    if (near && monster.spent > monster.patience) return begun(monster, 'regard');
-    const lonely = distanceBetween(monster.at, world.stranger) > MONSTER.followsWithin;
-    if (monster.spent > monster.patience * (lonely ? 1 : MONSTER.mostRoams)) return summoned(monster, world);
-    return roamed(monster, world);
+    const away = distanceBetween(monster.at, world.stranger);
+    if (away < MONSTER.startlesWithin) return summoned(monster, world);
+    const isRestless = monster.spent > monster.patience;
+    if (isRestless && away < MONSTER.regardsWithin) return begun(monster, 'regard');
+    if (isRestless && away > MONSTER.followsWithin) return monster.speed > 0 ? { ...monster, ...NO_PATH, spent: monster.patience } : newWell(begun(monster, 'sink'));
+    return monster.spent > monster.patience * MONSTER.mostRoams ? summoned(monster, world) : roamed(monster, world);
   },
-  regard: (monster, world) => (monster.spent > MONSTER.regardSeconds ? summoned(monster, world) : monster),
+  regard: (monster, world) => {
+    const isStartled = distanceBetween(monster.at, world.stranger) < MONSTER.startlesWithin;
+    return isStartled || monster.spent > MONSTER.regardSeconds ? summoned(monster, world) : monster;
+  },
+  sink: (monster, world) => (monster.spent > RISEN_SECONDS + MONSTER.sleepSeconds ? awakened(monster, world) : monster),
   summon: (monster) => {
     const door = monster.door;
     if (!door) return settledIn(monster);
@@ -252,63 +266,21 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
   },
 };
 
-function neutral(at: Vec3, heading: Vec3, side: number, lead: number, terrain: Terrain): Vec3 {
-  const right = cross(heading, normalize(at));
-  return onSurface(terrain, add(at, add(scale(right, side * MONSTER.hipHalfWidth), scale(heading, lead))));
-}
-
-function steppedFeet(monster: Monster, seconds: number, terrain: Terrain): Monster['feet'] {
-  const pace = monster.speed / MONSTER.pace;
-  const landing = (foot: MonsterFoot): Vec3 => neutral(monster.at, monster.heading, foot.side, MONSTER.stepLead * pace, terrain);
-  const strayed = monster.feet.map((foot) => distanceBetween(foot.at, landing(foot)));
-  const trigger = MONSTER.settleTrigger + (MONSTER.stepTrigger - MONSTER.settleTrigger) * pace;
-  const next = strayed[0]! > strayed[1]! ? 0 : 1;
-  const bothDown = monster.feet.every((foot) => foot.swing >= 1);
-  return monster.feet.map((foot, index) => {
-    if (foot.swing >= 1) return bothDown && index === next && strayed[index]! > trigger ? { ...foot, from: foot.at, swing: 0 } : foot;
-    const swing = Math.min(1, foot.swing + seconds / MONSTER.stepSeconds);
-    const eased = swing * swing * (3 - 2 * swing);
-    const flat = mix(foot.from, landing(foot), eased);
-    const lifted = scale(normalize(flat), MONSTER.stepLift * Math.sin(Math.PI * swing));
-    return { ...foot, swing, at: swing >= 1 ? onSurface(terrain, flat) : add(flat, lifted) };
-  }) as unknown as Monster['feet'];
-}
-
-function faced(monster: Monster, gaze: Vec3 | null, seconds: number): Vec3 {
-  const up = normalize(monster.at);
-  const wanted = gaze ? turnedToward(monster.heading, sub(gaze, monster.at), up, MONSTER.headTurnLimit) : monster.heading;
-  return turnedToward(monster.face, wanted, up, MONSTER.headTurnRate * seconds);
-}
-
 export function createMonster(around: Vec3, terrain: Terrain, seed: number): Monster {
-  const rng = createRng(seed);
-  const rings = [MONSTER.nearestStart, 42, 55, 75];
-  const start = mostLevel(terrain, spotsAround(around, rings, terrain, rng() * TAU))?.spot ?? { ground: onSurface(terrain, around), facing: anyPerpendicular(normalize(around)) };
-  const { ground: at, facing: heading } = start;
-  const foot = (side: 1 | -1): MonsterFoot => {
-    const down = neutral(at, heading, side, 0, terrain);
-    return { side, at: down, from: down, swing: 1 };
-  };
-  return { at, heading, face: heading, speed: 0, standing: length(at), feet: [foot(-1), foot(1)], reach: 0, errand: 'roam', spent: 0, patience: MONSTER.roamSeconds[0], ...NO_PATH, door: null, rng };
+  const at = onSurface(terrain, around);
+  const heading = anyPerpendicular(normalize(at));
+  return { at, heading, speed: 0, gaze: null, well: null, errand: 'sink', spent: RISEN_SECONDS + MONSTER.sleepSeconds - MONSTER.firstSleepSeconds, patience: MONSTER.roamSeconds[0], ...NO_PATH, door: null, rng: createRng(seed) };
 }
 
 const FULL_AHEAD = 0.85;
+const aged = (well: Well | null, seconds: number): Well | null => well && { ...well, age: well.age + seconds };
 
 export function stepMonster(before: Monster, world: MonsterWorld, seconds: number): Monster {
-  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds }, world);
-  const { toward, speed: wanted, gaze, reach } = planOf(monster, world);
+  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds, well: aged(before.well, seconds) }, world);
+  const { toward, speed: wanted, gaze } = planOf(monster, world);
   const up = normalize(monster.at);
   const heading = toward ? turnedToward(monster.heading, toward, up, MONSTER.turnRate * seconds) : level(monster.heading, up);
   const aligned = toward ? clamped(dot(heading, level(toward, up)) / FULL_AHEAD, 0, 1) ** 2 : 0;
   const speed = nearing(monster.speed, wanted * aligned, MONSTER.acceleration * seconds);
-  const at = onSurface(world.terrain, add(monster.at, scale(heading, speed * seconds)));
-  const moved = { ...monster, at, heading, speed };
-  const feet = steppedFeet(moved, seconds, world.terrain);
-  const lowest = Math.min(length(at), ...feet.map((foot) => length(foot.swing < 1 ? foot.from : foot.at)));
-  const standing = before.errand === 'enter' && monster.errand === 'leave' ? lowest : monster.standing + (lowest - monster.standing) * (1 - Math.exp(-MONSTER.settleRate * seconds));
-  return { ...moved, feet, standing, reach: nearing(monster.reach, reach, seconds * 0.6), face: faced(moved, gaze, seconds) };
-}
-
-export function monsterFootfalls(before: Monster, after: Monster): readonly Vec3[] {
-  return after.feet.flatMap((foot, index) => (before.feet[index]!.swing < 1 && foot.swing >= 1 ? [foot.at] : []));
+  return { ...monster, at: onSurface(world.terrain, add(monster.at, scale(heading, speed * seconds))), heading, speed, gaze };
 }

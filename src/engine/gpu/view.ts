@@ -30,6 +30,9 @@ export interface FrameView {
   readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
+  readonly wendigo: readonly WendigoCopy[];
+  readonly blots: Float32Array;
+  readonly blotCount: number;
   readonly casting: readonly CastingBody[];
   readonly clip: Plane;
   readonly centre: Vec3;
@@ -37,6 +40,12 @@ export interface FrameView {
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
+}
+
+export interface WendigoCopy {
+  readonly bones: Float32Array;
+  readonly clip: Plane;
+  readonly coated: number;
 }
 
 export interface DugView {
@@ -66,5 +75,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

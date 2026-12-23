@@ -28,6 +28,9 @@ import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
+import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
+import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
+import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
@@ -36,6 +39,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
+  wendigo: wendigoWgsl(SEED),
+  brea: breaWgsl(SEED, MOST_BLOTS),
   'space whales': spaceWhaleWgsl(SEED),
   'whale nebula': whaleNebulaWgsl(SEED),
   ruins: ruinWgsl(SEED),

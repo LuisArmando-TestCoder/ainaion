@@ -1,14 +1,28 @@
 import { DUAL_QUATERNION_SHARE } from '../../body/skinning.ts';
 
-export function figureSkinWgsl(boneCount: number): string {
-  return `
-const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
-@group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
-
+export const DUAL_QUATERNION_WGSL = `
 struct DualQuaternion {
   real: vec4f,
   dual: vec4f,
 }
+
+fn rotateBy(q: vec4f, v: vec3f) -> vec3f {
+  let t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
+
+fn translationOf(dq: DualQuaternion) -> vec3f {
+  let r = dq.real;
+  let d = dq.dual;
+  return 2.0 * (d.xyz * r.w - r.xyz * d.w + cross(r.xyz, d.xyz));
+}
+`;
+
+export function figureSkinWgsl(boneCount: number): string {
+  return `
+const DUAL_QUATERNION_SHARE = ${DUAL_QUATERNION_SHARE};
+${DUAL_QUATERNION_WGSL}
+@group(1) @binding(0) var<storage, read> bones: array<vec4f, ${boneCount * 2}>;
 
 fn blendBones(joints: vec4u, weights: vec4f) -> DualQuaternion {
   let pivot = bones[joints.x * 2u];
@@ -22,17 +36,6 @@ fn blendBones(joints: vec4u, weights: vec4f) -> DualQuaternion {
   }
   let norm = length(real);
   return DualQuaternion(real / norm, dual / norm);
-}
-
-fn rotateBy(q: vec4f, v: vec3f) -> vec3f {
-  let t = 2.0 * cross(q.xyz, v);
-  return v + q.w * t + cross(q.xyz, t);
-}
-
-fn translationOf(dq: DualQuaternion) -> vec3f {
-  let r = dq.real;
-  let d = dq.dual;
-  return 2.0 * (d.xyz * r.w - r.xyz * d.w + cross(r.xyz, d.xyz));
 }
 
 struct VertexIn {

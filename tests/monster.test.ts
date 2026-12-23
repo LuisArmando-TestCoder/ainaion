@@ -1,10 +1,16 @@
-/** @central The monster keeps its errands in order and unhurried, its door leads to the other side of the planet, it passes through whole, and its feet stay planted on dry ground. */
+/** @central The Wendigo keeps its errands in order and unhurried: it rises from brea, walks, leaves through a door to the other side of the planet, sinks and rises again. Coming close makes it open a door in front of itself. Its clips melt together without a jump, its planted feet stay put, it passes through whole, and its brea dries up. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { monsterCapsules } from '../src/engine/life/monster-shape.ts';
-import { createMonster, stepMonster, type Errand, type Monster } from '../src/engine/life/monster.ts';
-import { castsShadow, doorPair, monsterShown, throughDoor } from '../src/engine/physics/monster-door.ts';
+import { readFileSync } from 'node:fs';
+import { add, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
+import { WENDIGO_BONES } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
+import { type Blot, BREA } from '../src/engine/life/brea.ts';
+import { createMonster, MONSTER, riseShare, stepMonster, type Errand, type Monster } from '../src/engine/life/monster.ts';
+import { createWendigoBody } from '../src/engine/life/wendigo-body.ts';
+import { parseWendigo, placedBones, poseAt } from '../src/engine/life/wendigo-rig.ts';
+import { createWendigo } from '../src/engine/physics/wendigo.ts';
+import { bodiesShown, doorPair, throughDoor } from '../src/engine/physics/monster-door.ts';
 import { planetGround } from '../src/engine/physics/simulation.ts';
 import { archesNear, gardenDoors, gardenPairNear, nearestPair } from '../src/engine/world/garden-portals.ts';
 import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
@@ -18,12 +24,15 @@ const terrain = { under: planetGround(planet).under, waterRadius: PLANET.radius 
 const stranger: Vec3 = scale(FIRST_HOME, groundUnder(planet, FIRST_HOME).radius);
 const world = { stranger, terrain, through: throughDoor };
 
+const asset = parseWendigo(new Uint8Array(readFileSync('assets/wendigo.bin')));
 const life: Monster[] = [createMonster(stranger, terrain, 3)];
 for (let step = 0; step < 60 * 420; step++) life.push(stepMonster(life[life.length - 1]!, world, STEP));
+const orderOf = (moments: readonly Monster[]): Errand[] => moments.map(({ errand }) => errand).filter((errand, index, all) => errand !== all[index - 1]);
 
-test('it roams, regards the character, opens a door, enters, leaves on the far side and closes it, over and over', () => {
-  const order: Errand[] = life.map(({ errand }) => errand).filter((errand, index, all) => errand !== all[index - 1]);
-  assert.deepEqual(order.slice(0, 7), ['roam', 'regard', 'summon', 'enter', 'leave', 'close', 'roam']);
+test('it wakes, rises, roams, regards the character, opens a door, enters, leaves, closes it, walks on and sinks, over and over', () => {
+  const order = orderOf(life);
+  const round: Errand[] = ['rise', 'roam', 'regard', 'summon', 'enter', 'leave', 'close', 'roam', 'sink'];
+  assert.deepEqual(order.slice(0, 1 + round.length), ['sink', ...round]);
   assert.ok(order.lastIndexOf('close') > order.indexOf('close'), `it only crossed once: ${order.join(' ')}`);
 });
 
@@ -31,12 +40,22 @@ test('it takes its time: every errand lasts seconds and nothing about it jumps o
   life.forEach((after, index) => {
     const before = life[index - 1];
     if (!before) return;
-    const crossed = before.errand === 'enter' && after.errand === 'leave';
-    if (!crossed) assert.ok(distanceBetween(before.at, after.at) < 0.05, `moved ${distanceBetween(before.at, after.at)} m in a step of ${after.errand}`);
-    if (!crossed) assert.ok(dot(before.heading, after.heading) > 0.999 && dot(before.face, after.face) > 0.999);
+    const isMovedUnseen = (before.errand === 'enter' && after.errand === 'leave') || (before.errand === 'sink' && after.errand === 'rise');
+    if (!isMovedUnseen) assert.ok(distanceBetween(before.at, after.at) < 0.05 && dot(before.heading, after.heading) > 0.999, `jumped in ${after.errand}`);
     if (before.door && after.door) assert.ok(Math.abs(before.door.openness - after.door.openness) < 0.01);
     if (before.errand !== after.errand) assert.ok(before.spent > 2, `${before.errand} lasted ${before.spent.toFixed(1)} s`);
+    if (before.errand === 'sink' && after.errand === 'rise') assert.equal(riseShare(before), 0, 'it vanished before it had sunk');
   });
+});
+
+test('coming close makes it open a door in front of itself and leave', () => {
+  const roaming = life.find(({ errand, spent }) => errand === 'roam' && spent > 3)!;
+  const close = add(roaming.at, scale(roaming.heading, -(MONSTER.startlesWithin - 1)));
+  const moments: Monster[] = [roaming];
+  for (let step = 0; step < 60 * 30; step++) moments.push(stepMonster(moments[moments.length - 1]!, { ...world, stranger: close }, STEP));
+  assert.deepEqual(orderOf(moments).slice(0, 4), ['roam', 'summon', 'enter', 'leave']);
+  const { door } = moments.find(({ errand }) => errand === 'summon')!;
+  assert.ok(dot(normalize(add(door!.here.ground, scale(roaming.at, -1))), roaming.heading) > 0, 'the door opened behind it');
 });
 
 test('the door leads to the other side of the planet, on dry ground, and is shut before it vanishes', () => {
@@ -46,31 +65,57 @@ test('the door leads to the other side of the planet, on dry ground, and is shut
   life.forEach((after, index) => {
     const before = life[index - 1];
     if (before?.door && !after.door) assert.ok(before.door.openness < 0.01);
-    assert.ok(length(after.at) > terrain.waterRadius - 0.2, 'it walked into the sea');
+    if (after.errand !== 'sink') assert.ok(length(after.at) > terrain.waterRadius - 0.2, 'it walked into the sea');
   });
 });
 
-test('its feet stay put while they carry it and never leave the reach of its legs', () => {
-  life.forEach((after, index) => {
-    const before = life[index - 1];
-    after.feet.forEach((foot, side) => {
-      const was = before?.feet[side];
-      if (was && was.swing >= 1 && foot.swing >= 1 && after.errand === before.errand) assert.equal(distanceBetween(foot.at, was.at), 0);
-      assert.ok(distanceBetween(foot.at, after.at) < 1.1, `a foot trails ${distanceBetween(foot.at, after.at).toFixed(2)} m in ${after.errand}`);
-    });
-  });
-});
-
-test('it fits its door and shows on both sides while it passes', () => {
-  const passing = life.filter(({ door, at }) => door && distanceBetween(at, door.here.ground) < 0.6);
-  assert.ok(passing.length > 0);
-  for (const monster of passing.filter((_, index) => index % 10 === 0)) {
-    const tallest = Math.max(...monsterCapsules(monster).flatMap(({ from, to }) => [length(from), length(to)])) - length(monster.at);
-    assert.ok(tallest < PORTAL.height - PORTAL.sunk, `${tallest.toFixed(2)} m tall`);
-    const [near, far] = monsterShown(monster);
-    assert.ok(near && far, `${monster.errand} shows one body`);
-    assert.ok(near.some(castsShadow), `nothing on its own side in ${monster.errand}`);
+test('its walks close on themselves: the last moment of a cycle runs into the first', () => {
+  assert.equal(asset.skeleton.names.length, WENDIGO_BONES);
+  for (const motion of [asset.motions.sad, asset.motions.sneaky]) {
+    const places = Array.from({ length: 200 }, (_, index) => placedBones(asset.skeleton, poseAt(motion, index / 200)).places);
+    const moves = places.map((now, index) => Math.max(...now.map((place, bone) => distanceBetween(place, places[(index + 199) % 200]![bone]!))));
+    const typical = [...moves].sort((a, b) => a - b)[180]!;
+    assert.ok(Math.max(...moves) < typical * 3, `a jump of ${Math.max(...moves).toFixed(3)} m against ${typical.toFixed(3)}`);
   }
+});
+
+test('its body never jumps, a planted foot stays where it landed, and it fits its door', () => {
+  const body = createWendigoBody(asset, life[0]!);
+  let toes = body.toes();
+  let head = body.head();
+  life.slice(1).forEach((now, index) => {
+    const before = life[index]!;
+    body.step(before, now, terrain, throughDoor, STEP);
+    const [toesBefore, headBefore] = [toes, head];
+    [toes, head] = [body.toes(), body.head()];
+    if (riseShare(now) < 1 || before.errand !== now.errand) return;
+    const moves = toes.map((toe, side) => distanceBetween(toe, toesBefore[side]!));
+    assert.ok(distanceBetween(head, headBefore) < 0.06, `its head jumped ${distanceBetween(head, headBefore).toFixed(3)} m in ${now.errand}`);
+    assert.ok(Math.max(...moves) < 0.11, `a foot jumped ${Math.max(...moves).toFixed(3)} m in ${now.errand}`);
+    assert.ok(Math.min(...moves) < 0.035, `both feet slid ${Math.min(...moves).toFixed(3)} m in ${now.errand}`);
+    if (now.door && distanceBetween(now.at, now.door.here.ground) < 0.6 && index % 10 === 0) {
+      const capsules = body.capsules();
+      const tallest = Math.max(...capsules.flatMap(({ from, to }) => [length(from), length(to)])) - length(now.at);
+      assert.ok(tallest < PORTAL.height - PORTAL.sunk, `${tallest.toFixed(2)} m tall`);
+      assert.equal(bodiesShown(now, body.seat(), capsules).length, 2, `${now.errand} shows one body`);
+    }
+  });
+});
+
+test('its brea spreads and dries: a trail follows it, nothing outlives its time, and the drawing has room for all of it', () => {
+  const wendigo = createWendigo(asset, life[0]!, planetGround(planet));
+  let most = 0;
+  let last: readonly Blot[] = [];
+  const pools: number[] = [];
+  life.slice(1, 60 * 150).forEach((now) => {
+    wendigo.step(now, STEP);
+    last = wendigo.blots();
+    most = Math.max(most, last.length);
+    last.forEach(({ wet, smoke }) => assert.ok(wet >= 0 && wet <= 1 && smoke >= 0 && smoke <= 1));
+    if (now.errand === 'rise') pools.push(last[0]?.fromRadius ?? 0);
+  });
+  assert.ok(most > 20 && most <= MOST_BLOTS, `${most} blots`);
+  assert.ok(pools.every((radius, index) => index === 0 || radius >= pools[index - 1]!) && pools[pools.length - 1]! > BREA.wellRadius * 0.95);
 });
 
 test('its door is the portal in play when it is the nearest one, and lets nobody through until it is open', () => {

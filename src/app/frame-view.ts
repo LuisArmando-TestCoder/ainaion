@@ -1,9 +1,9 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, sky and wind. Portal rules are added afterwards by portal-views.ts. */
 import { type BodyPose, boneDualQuaternions, capsulesOf } from '../engine/body/index.ts';
-import { CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
+import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
-import { length } from '../engine/math/index.ts';
-import { castsShadow, monsterShown, type Simulation } from '../engine/physics/index.ts';
+import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
+import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
@@ -11,6 +11,8 @@ import type { CameraPose } from './follow-camera.ts';
 const SUN_INTENSITY = 5.5;
 const CLOUD_COVERAGE = 0.6;
 const CLOUD_DRIFT = 0.0012;
+const blots = new Float32Array(MOST_BLOTS * BLOT_FLOATS);
+const wendigoBones = Array.from({ length: WENDIGO_COPIES }, () => new Float32Array(WENDIGO_BONES * DUAL_QUATERNION_FLOATS));
 const capsules = new Float32Array(MOST_CAPSULES * CAPSULE_FLOATS);
 
 function shadowCasters(body: BodyPose): CastingBody {
@@ -23,23 +25,26 @@ export interface SandShown {
   readonly pressed: number;
 }
 
-export function buildFrameView(simulation: Simulation, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
   const { camera, body, aspect } = shot;
-  const view = mainView(simulation, camera, body, aspect, sand, ripples, shot.detail, gateways.arches);
+  const view = mainView(simulation, wendigo, camera, body, aspect, sand, ripples, shot.detail, gateways.arches);
   return withPortals({ ...view, dug }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
+function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);
-  const monster = monsterShown(simulation.monster());
-  const creatureCapsuleCount = packCapsules([...animals, ...monster].flat(), capsules);
+  const monster = wendigo.shown();
+  const creatureCapsuleCount = packCapsules(animals.flat(), capsules);
   return {
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.filter(castsShadow)).filter((body) => body.length > 0)],
+    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0)],
+    wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigo.bonesOn(seat, wendigoBones[copy]!), clip, coated: wendigo.coated() })),
+    blots,
+    blotCount: packBlots(wendigo.blots(), blots),
     clip: OPEN_SPACE,
     centre: simulation.walker().position,
     figure: undefined,

@@ -1,13 +1,14 @@
 /** @central The composition root. Every system is created and wired here once: planet, simulation, renderer, camera, input, sound, portal travel and the cheat panel. The fixed step runs in `advance`, the picture is built in `viewFor`. */
 import figureBytes from '../../assets/figure.bin';
+import wendigoBytes from '../../assets/wendigo.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
 import { structuresMesh } from '../engine/mesh/index.ts';
 import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
-import { headOf } from '../engine/life/index.ts';
+import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
-import { carriedPose, doorPair, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
+import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
 import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -64,9 +65,11 @@ async function start(): Promise<void> {
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const lighthouse = lighthouseNear(home, radiusUnder);
   const ruins = [ruinNear(home, radiusUnder), ...(lighthouse ? [lighthouse] : [])];
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, treeSite, ruins[0]!, structuresMesh(ruins)));
+  const wendigoAsset = parseWendigo(wendigoBytes);
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, treeSite, ruins[0]!, structuresMesh(ruins)));
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, ruins, dug), startFrom(params, home));
+  const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
   simulation.wind.blowHard(params.has('gale'));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE);
@@ -184,6 +187,7 @@ async function start(): Promise<void> {
     const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
     const before = simulation.walker().position;
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
+    wendigo.step(simulation.monster(), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     travel.beingMoved(before, simulation.walker().position);
     if (!travel.lag()) {
@@ -193,7 +197,7 @@ async function start(): Promise<void> {
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const followed = travel.followed(walker, heading);
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
     camera.look(pointOfView.view(camera.pose(), followed.walker.position, followed.walker.forward, seconds));
@@ -205,7 +209,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view());
+    return buildFrameView(simulation, wendigo, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

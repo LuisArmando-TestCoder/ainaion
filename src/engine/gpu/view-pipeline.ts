@@ -4,6 +4,8 @@ import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
+import type { WendigoPass } from './wendigo-pass.ts';
+import type { BreaPass } from './brea-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
@@ -25,6 +27,8 @@ export interface ScenePasses {
   readonly ruins: RuinPass;
   readonly pits: PitPass;
   readonly creatures: CreaturePass;
+  readonly wendigo: WendigoPass;
+  readonly brea: BreaPass;
   readonly whales: SpaceWhalePass;
   readonly figure: FigurePass;
   readonly composite: CompositePass;
@@ -69,7 +73,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, ruins, pits, creatures, whales, figure, composite, glowTree, occlusion, finish } = passes;
+  const { terrain, ruins, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     whales.forget(scene);
@@ -107,6 +111,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
     const stone = (runs('ruins') ? ruins.draw(pass) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
+    if (runs('wendigo')) wendigo.draw(pass);
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();
     return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone };
@@ -136,12 +141,17 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
+  const blackness: Stage = ({ scene, output, region, runs, encoder }) => {
+    if (runs('brea')) brea.draw(encoder(), scene, output, region);
+    return {};
+  };
+
   const portals: Stage = ({ view, level, scene, output, runs, encoder }) => {
     if (runs('portal')) level.portal.draw(encoder(), scene, output, view.portals, view.window?.portal);
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, portals];
+  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, blackness, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);

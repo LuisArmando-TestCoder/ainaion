@@ -3,4 +3,5 @@ export * from './dual-quaternion.ts';
 export * from './frustum.ts';
 export * from './mat4.ts';
 export * from './min-heap.ts';
+export * from './quaternion.ts';
 export * from './vec3.ts';

@@ -12,4 +12,5 @@ export * from './sand-feed.ts';
 export * from './simulation.ts';
 export * from './turning.ts';
 export * from './walker.ts';
+export * from './wendigo.ts';
 export * from './wind.ts';

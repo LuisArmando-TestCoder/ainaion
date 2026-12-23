@@ -1,16 +1,17 @@
-/** @central Turns the monster's door into a real pair of portals, and shows its body on both sides while it walks through: each copy is cut at the plane of its own portal. */
+/** @central Turns the monster's door into a real pair of portals, and sets its body on both sides while it walks through: each copy is cut at the plane of its own portal. */
 import type { Capsule } from '../life/creature-shape.ts';
-import { monsterCapsules } from '../life/monster-shape.ts';
 import type { Door, DoorSpot, Monster } from '../life/monster.ts';
-import { add, distanceBetween, dot, mix, type Vec3 } from '../math/vec3.ts';
-import { clipPlaneOf, type Passage, passageThrough, type Plane, portalOn, type Portal, type PortalPair } from '../world/portal.ts';
+import { carriedSeat, type Seat } from '../life/wendigo-body.ts';
+import { add, distanceBetween, dot, mix } from '../math/vec3.ts';
+import { clipPlaneOf, OPEN_SPACE, type Passage, passageThrough, type Plane, portalOn, type Portal, type PortalPair } from '../world/portal.ts';
 
-export interface CutCapsule extends Capsule {
+export interface ShownBody {
+  readonly seat: Seat;
   readonly clip: Plane;
+  readonly capsules: readonly Capsule[];
 }
 
 const STRADDLES_WITHIN = 2.6;
-const UNCUT: Plane = [0, 0, 0, 1];
 const standing = new WeakMap<DoorSpot, Portal>();
 
 function portalAt(spot: DoorSpot): Portal {
@@ -29,20 +30,12 @@ export function throughDoor(door: Door): Passage {
   return passageThrough(portalAt(door.here), portalAt(door.there));
 }
 
-const inFront = (plane: Plane, { from, to }: Capsule): boolean => {
-  const middle: Vec3 = mix(from, to, 0.5);
-  return dot([plane[0], plane[1], plane[2]], middle) + plane[3] > 0;
-};
+const isInFront = (plane: Plane, { from, to }: Capsule): boolean => dot([plane[0], plane[1], plane[2]], mix(from, to, 0.5)) + plane[3] > 0;
+const cut = (seat: Seat, clip: Plane, capsules: readonly Capsule[]): ShownBody => ({ seat, clip, capsules: capsules.filter((capsule) => isInFront(clip, capsule)) });
 
-export function monsterShown(monster: Monster): readonly (readonly CutCapsule[])[] {
-  const body = monsterCapsules(monster);
-  const { door, at } = monster;
-  if (!door || distanceBetween(at, door.here.ground) > STRADDLES_WITHIN) return [body.map((capsule) => ({ ...capsule, clip: UNCUT }))];
-  const { point } = throughDoor(door);
-  const [near, far] = [clipPlaneOf(portalAt(door.here)), clipPlaneOf(portalAt(door.there))];
-  return [body.map((capsule) => ({ ...capsule, clip: near })), body.map((capsule) => ({ ...capsule, from: point(capsule.from), to: point(capsule.to), clip: far }))];
-}
-
-export function castsShadow(capsule: CutCapsule): boolean {
-  return inFront(capsule.clip, capsule);
+export function bodiesShown({ door, at }: Monster, seat: Seat, capsules: readonly Capsule[]): readonly ShownBody[] {
+  if (!door || distanceBetween(at, door.here.ground) > STRADDLES_WITHIN) return [cut(seat, OPEN_SPACE, capsules)];
+  const passage = throughDoor(door);
+  const beyond = capsules.map((capsule) => ({ ...capsule, from: passage.point(capsule.from), to: passage.point(capsule.to) }));
+  return [cut(seat, clipPlaneOf(portalAt(door.here)), capsules), cut(carriedSeat(seat, passage), clipPlaneOf(portalAt(door.there)), beyond)];
 }

@@ -38,7 +38,10 @@ function multiply(a: Quaternion, b: Quaternion): Quaternion {
 }
 
 export function dualQuaternionFromRigid(rotation: ArrayLike<number>, translation: Vec3): DualQuaternion {
-  const real = quaternionFromMatrix(rotation);
+  return dualQuaternionFromTurn(quaternionFromMatrix(rotation), translation);
+}
+
+export function dualQuaternionFromTurn(real: Quaternion, translation: Vec3): DualQuaternion {
   const half = multiply([translation[0], translation[1], translation[2], 0], real);
   return { real, dual: [half[0] / 2, half[1] / 2, half[2] / 2, half[3] / 2] };
 }
