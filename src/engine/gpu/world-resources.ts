@@ -8,7 +8,7 @@ import { CASTER_FLOATS } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 import { bakeTerrainHeights } from './height-bake.ts';
 import { bakeSurface } from './surface-bake.ts';
-import { RIPPLE_SLOTS } from './shaders/composite.wgsl.ts';
+import { RIPPLE_SLOTS } from '../world/ripple-params.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 
 export interface WorldResources {

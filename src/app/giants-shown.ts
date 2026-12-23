@@ -1,0 +1,40 @@
+/** @central What of the giants a picture needs: their bones, gliding between steps, which level of detail each is drawn at from where the camera stands, and the shadow of the nearest one. */
+import { type CastingBody, GIANT_BONES, GIANT_COUNT, type GiantShown } from '../engine/gpu/index.ts';
+import { createLevelChoice, GIANT, type GiantAsset } from '../engine/life/index.ts';
+import { distanceBetween, DUAL_QUATERNION_FLOATS, type Vec3 } from '../engine/math/index.ts';
+import type { Giants } from '../engine/physics/index.ts';
+import { createInBetween } from './in-between.ts';
+
+const REFERENCE_PIXELS = 1080;
+const FARTHEST_MOVE = 60;
+const SHADOW_WITHIN = 420;
+
+export interface ShownGiants {
+  readonly shown: (stepped: number, blend: number) => readonly GiantShown[];
+  readonly casting: (from: Vec3) => readonly CastingBody[];
+  readonly look: (eye: Vec3, fieldOfView: number, seconds: number) => void;
+}
+
+export function createShownGiants(giants: Giants, asset: GiantAsset): ShownGiants {
+  const size = GIANT_BONES * DUAL_QUATERNION_FLOATS;
+  const parts = giants.each.slice(0, GIANT_COUNT).map((giant) => ({
+    giant,
+    fresh: new Float32Array(size),
+    glide: createInBetween(size, { stride: DUAL_QUATERNION_FLOATS, turnsAt: 0, farthestMove: FARTHEST_MOVE }),
+    choice: createLevelChoice(asset.levels, GIANT.height),
+  }));
+  return {
+    look: (eye, fieldOfView, seconds) => {
+      const pixelsAtOneMetre = REFERENCE_PIXELS / (2 * Math.tan(fieldOfView / 2));
+      parts.forEach(({ giant, choice }) => {
+        if (!giant.isAwake()) choice.forget();
+        else choice.step(pixelsAtOneMetre / Math.max(1, distanceBetween(eye, giant.middle()) - GIANT.height / 2), seconds);
+      });
+    },
+    shown: (stepped, blend) => parts.map(({ giant, fresh, glide, choice }) => {
+      const levels = choice.shown();
+      return { levels, bones: levels.length > 0 ? glide.mix(giant.bonesInto(fresh), GIANT_BONES, stepped, blend) : fresh };
+    }),
+    casting: (from) => parts.filter(({ giant }) => giant.isAwake() && distanceBetween(giant.middle(), from) < SHADOW_WITHIN).map(({ giant }) => giant.capsules()),
+  };
+}

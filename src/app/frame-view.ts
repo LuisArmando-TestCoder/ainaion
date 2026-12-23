@@ -8,6 +8,7 @@ import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import type { ShipsShown } from './sky-flock.ts';
+import type { ShownGiants } from './giants-shown.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
 
@@ -30,13 +31,13 @@ export interface SandShown {
   readonly pressed: number;
 }
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
-  const view = mainView(simulation, wendigo, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
+  const view = mainView(simulation, wendigo, giants, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
   return withPortals({ ...view, ...ships, dug, sanctuaries, prism, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'prism' | 'trees' | keyof ShipsShown> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'prism' | 'trees' | keyof ShipsShown> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
@@ -47,8 +48,9 @@ function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, 
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0)],
+    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(camera.eye)],
     wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigoGlides[copy]!.mix(wendigo.bonesOn(seat, wendigoBones[copy]!), WENDIGO_BONES, stepped, blend), clip, coated: wendigo.coated() })),
+    giants: giants.shown(stepped, blend),
     blots,
     blotCount: packBlots(wendigo.blots(), blots),
     clip: OPEN_SPACE,

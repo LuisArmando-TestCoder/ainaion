@@ -35,6 +35,8 @@ import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/f
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
+import { GIANT } from '../src/engine/life/giant/plan.ts';
+import { giantWgsl } from '../src/engine/gpu/shaders/giant.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
@@ -51,6 +53,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   creatures: creatureWgsl(SEED),
   wendigo: wendigoWgsl(SEED),
   embers: emberWgsl(SEED, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
+  giants: giantWgsl(SEED, GIANT.height),
   brea: breaWgsl(SEED, MOST_BLOTS),
   'space whales': spaceWhaleWgsl(SEED),
   meteorites: meteoriteWgsl(SEED),

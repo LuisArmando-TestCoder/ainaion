@@ -1,0 +1,33 @@
+/** @central Every knob of the two giants. `height` is the one number that says how big they are, in metres from the soles to the highest feather; the tallest mountain stands about 35 m above the sea. Lengths marked "of height" grow with it, and the walk slows down as it grows, the way a long pendulum does. */
+export const GIANT = {
+  height: 80,
+  gravity: 9.8,
+  briskness: 0.06,
+  stride: 0.37,
+  onGround: 0.63,
+  phases: { 'hind left': 0, 'fore left': 0.25, 'hind right': 0.5, 'fore right': 0.75 },
+  lift: 0.055,
+  heelRises: 0.65,
+  heelRisesFrom: 0.74,
+  landsToesUp: 0.12,
+  crouch: 0.038,
+  fullStretch: 0.985,
+  bob: 0.0055,
+  sway: 0.011,
+  hipRoll: 0.032,
+  hipYaw: 0.04,
+  chestYaw: 0.03,
+  slopeFollow: 0.55,
+  nod: 0.03,
+  looksAheadMetres: 45,
+  mostLook: 0.5,
+  gazeRadians: 0.16,
+  gazeSeconds: 41,
+} as const;
+
+export const LEG_NAMES = ['hind left', 'fore left', 'hind right', 'fore right'] as const;
+export type LegName = (typeof LEG_NAMES)[number];
+
+export const strideMetres = GIANT.stride * GIANT.height;
+export const giantSpeed = Math.sqrt(GIANT.briskness * GIANT.gravity * 0.55 * GIANT.height);
+export const strideSeconds = strideMetres / giantSpeed;

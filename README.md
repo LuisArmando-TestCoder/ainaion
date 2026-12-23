@@ -14,6 +14,7 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - The camera is a push/pop state stack over a typed profile table (walk, rest, dig, flight, landing, space) whose fields blend continuously. Pitch is clamped to ±70° of local up, distance follows a pitch curve, a voxel ray plus two whisker rays pull it in before it hits a dune and it recovers slowly, and footsteps and landings add a small shake. Scrolling from space down to the walker is one continuous blend.
 - Sand follows the Journey recipe: contrast diffuse, grain normals, Fresnel rim, ocean specular, glitter, and shallow and steep ripples that follow the slope.
 - Footprints are volume-conserving stamps in the walker's tangent frame and slowly fill back in.
+- Two white giants walk around the planet, always on opposite sides, so only one is ever near enough to be drawn in full. `scripts/import-giant.mjs` rebuilds the skeleton of the source model and writes `assets/giant.bin`; `GIANT` in `src/engine/life/giant/plan.ts` sets how tall they are; `scripts/film-giant.mjs` films the walk and names every frame that flashes.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
 ## Layout

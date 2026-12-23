@@ -1,11 +1,13 @@
 import { type BreathState } from '../../engine/body/index.ts';
 import { length, type Vec3 } from '../../engine/math/index.ts';
-import { type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
+import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type GroundKind, WHALES } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
+import { placeFarSound } from './far-sound.ts';
+import { createGiantVoice } from './giant-voice.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
@@ -21,6 +23,7 @@ export interface Soundscape {
   readonly mouth: Vec3;
   readonly noises: readonly Noise[];
   readonly limbsInWater: readonly LimbInWater[];
+  readonly giants: readonly GiantHeard[];
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
   readonly whales: readonly HeardWhale[];
@@ -37,6 +40,7 @@ export interface Sound {
 
 const NOISE_SECONDS = 2;
 const NOISE_SEED = 11;
+const GIANT_VOICES = 2;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
 const MASTER_LEVEL = 0.6;
@@ -196,6 +200,16 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     if (splashed) pour(splashed, now, pouringPlace);
   };
 
+  const giants = Array.from({ length: GIANT_VOICES }, () => {
+    const voice = createGiantVoice(context, noise, random);
+    return { voice, place: placeFarSound(context, voice, master) };
+  });
+  const tread = (heard: readonly GiantHeard[], ears: Vec3, now: number): void =>
+    heard.forEach((giant, index) => {
+      giants[index]?.place.move(giant.position, ears, now);
+      giants[index]?.voice.hear(giant);
+    });
+
   const strike = (burst: Burst, now: number, place: AudioNode): void => {
     const source = context.createBufferSource();
     source.buffer = noise;
@@ -256,6 +270,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       blow(scape, now);
       spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
+      tread(scape.giants, scape.ears.position, now);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
     setMuted: (isMuted) => void master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS),

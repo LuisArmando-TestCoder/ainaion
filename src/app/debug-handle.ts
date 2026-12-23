@@ -1,5 +1,5 @@
 import { type Capture, createCaptureTexture, readTexture } from '../engine/gpu/index.ts';
-import type { Standpoint } from './creature-camera.ts';
+import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import { SETTINGS } from '../config/settings.ts';
 
@@ -14,6 +14,7 @@ export interface DebugState {
   readonly ruins: readonly number[];
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
+  readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 
@@ -27,6 +28,7 @@ export interface DebugHandle {
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
+  readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
   readonly capture: (width: number, height: number) => Promise<string>;
@@ -60,6 +62,7 @@ export interface DebugHooks {
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
+  readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
@@ -78,6 +81,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,
     watchMonster: hooks.watchMonster,
+    watchGiant: hooks.watchGiant,
     state: hooks.state,
     settings: SETTINGS,
     capture: async (width, height) => {
