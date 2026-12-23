@@ -22,4 +22,8 @@ export const FRAME = defineStruct('Frame', [
   { name: 'auroraStorm', type: 'vec4f' },
   { name: 'lightTint', type: 'vec4f' },
   { name: 'shadeTint', type: 'vec4f' },
+  { name: 'midnightDark', type: 'vec4f' },
+  { name: 'midnightMiddle', type: 'vec4f' },
+  { name: 'midnightPale', type: 'vec4f' },
+  { name: 'midnightToward', type: 'vec4f' },
 ]);

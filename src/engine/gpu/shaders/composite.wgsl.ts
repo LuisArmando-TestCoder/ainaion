@@ -1,3 +1,4 @@
+import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { RUBBLE_WGSL } from '../../world/meteorites.ts';
@@ -672,6 +673,7 @@ fn nearFigure(clip: vec2f) -> bool {
 }
 
 ${UNDERWATER_WGSL}
+${MIDNIGHT_WGSL}
 fn underClouds() -> f32 {
   return 1.0 - smoothstep(PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0, PLANET_RADIUS + ${CLOUD_LAYER.top}.0, length(frame.camera.xyz));
 }
@@ -744,6 +746,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   let beforeAir = swimmer - behindAir;
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
+  color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged, submerged);
   color = lavaHalo(clip.xy, color * waterline(lens));
   return vec4f(color, 1.0);
 }

@@ -24,6 +24,8 @@ export const STONE_PAINT = {
   paver: [linearOf('#b5a896'), linearOf('#a3988c'), linearOf('#c4b49f'), linearOf('#968e8c')],
   soil: [linearOf('#3f4a2a'), linearOf('#4c5a2e'), linearOf('#36442b')],
   inlay: linearOf('#e6cf9a'),
+  rust: linearOf('#a5623a'),
+  verdigris: linearOf('#5b9088'),
 } as const;
 
 const LEAF_OF: Readonly<Record<FloraBiome, Colour>> = {

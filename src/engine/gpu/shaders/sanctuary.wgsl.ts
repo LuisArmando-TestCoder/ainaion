@@ -1,5 +1,6 @@
-/** @central How a sanctuary is drawn: laid stone with moss and running wet, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
+/** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
+import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
 import { TREE_GROWTH } from '../../world/tree-growth.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -27,8 +28,14 @@ export const SANCTUARY_LOOK = {
   course: SANCTUARY.course,
   blockLong: 0.92,
   joint: 0.022,
-  moss: 0.75,
+  moss: 0.94,
+  mossJoint: 0.09,
+  dampMetres: 2.2,
+  oxideRegion: 3.4,
+  oxideWash: 0.36,
+  oxideStain: 0.72,
   wetDarkens: 0.5,
+  tideWet: 0.8,
   leafGlow: 0.75,
   flightGlow: 0.55,
   inlayGlow: 1.5,
@@ -36,6 +43,7 @@ export const SANCTUARY_LOOK = {
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
+const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
 const stuff = (name: (typeof STUFFS)[number]): string => `${STUFFS.indexOf(name)}u`;
 
 export function sanctuaryWgsl(seed: number): string {
@@ -55,6 +63,8 @@ struct Sanctuary {
 
 @group(1) @binding(0) var<uniform> sanctuary: Sanctuary;
 
+const RUST = ${rgb(STONE_PAINT.rust)};
+const VERDIGRIS = ${rgb(STONE_PAINT.verdigris)};
 const STONE = ${stuff('stone')};
 const INLAY = ${stuff('inlay')};
 const PLANT = ${stuff('plant')};
@@ -282,10 +292,44 @@ fn laidStone(in: StrokeOut, n: vec3f, up: vec3f) -> vec3f {
   let joint = 1.0 - smoothstep(0.0, ${f(SANCTUARY_LOOK.joint)}, gap);
   let own = ownRoll(in.own + select(0.0, floor(along) * 0.31 + row * 0.17, isWall), 5.0);
   let brushed = 0.5 + 0.5 * gradientNoise3(in.local * vec3f(3.0, 11.0, 3.0), 61u);
-  let broad = 0.5 + 0.5 * gradientNoise3(in.local * 0.55, 62u);
   let paint = in.color * (0.72 + 0.36 * own + 0.26 * (brushed - 0.5)) * (1.0 - 0.5 * joint);
-  let mossy = smoothstep(0.42, 0.72, broad + 0.22 * max(dot(n, up), 0.0) + 0.12 * joint - 0.03 * max(in.local.y - 1.0, 0.0)) * ${f(SANCTUARY_LOOK.moss)};
-  return mix(paint, sanctuary.moss.rgb * (0.55 + 0.7 * brushed), mossy * step(0.2, in.local.y + 0.4));
+  let underJoint = select(0.0, fract(in.local.y / ${f(SANCTUARY_LOOK.course)}), isWall);
+  return mossed(oxidized(paint, in.local, own, underJoint, isWall), in.local, dot(n, up), smoothstep(${f(SANCTUARY_LOOK.mossJoint)}, 0.0, gap), brushed);
+}
+
+fn grainAt(p: vec3f, salt: u32) -> f32 {
+  return 0.5 + 0.5 * gradientNoise3(p, salt);
+}
+
+fn oxidized(paint: vec3f, p: vec3f, own: f32, underJoint: f32, isWall: bool) -> vec3f {
+  let region = grainAt(p * ${f(1 / SANCTUARY_LOOK.oxideRegion)}, 68u);
+  let isCopper = smoothstep(0.42, 0.58, region + 0.16 * (own - 0.5));
+  let oxide = mix(RUST, VERDIGRIS, isCopper) * (0.65 + 0.7 * grainAt(p * 4.3, 69u));
+  let weathered = smoothstep(0.35, 0.95, own) * ${f(SANCTUARY_LOOK.oxideWash)};
+  let torn = grainAt(p * vec3f(1.9, 1.3, 1.9), 70u) * 0.65 + grainAt(p * vec3f(6.1, 4.0, 6.1), 71u) * 0.35;
+  let patches = smoothstep(0.56, 0.64, torn) * 0.7;
+  let threads = grainAt(p * vec3f(7.0, 0.32, 7.0), 72u) * 0.7 + grainAt(p * vec3f(17.0, 0.6, 17.0), 73u) * 0.3;
+  let runs = select(0.0, smoothstep(0.55, 0.68, threads) * (0.45 + 0.55 * underJoint), isWall);
+  let stained = clamp(weathered + max(patches, runs) * ${f(SANCTUARY_LOOK.oxideStain)}, 0.0, 0.92);
+  return mix(paint, oxide * (0.55 + 0.9 * luminanceOf(paint)), stained);
+}
+
+fn luminanceOf(color: vec3f) -> f32 {
+  return dot(color, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> vec3f {
+  let broad = grainAt(p * 0.55, 62u);
+  let clumps = grainAt(p * 5.2, 74u) * 0.6 + grainAt(p * 13.0, 75u) * 0.4;
+  let damp = 1.0 - smoothstep(0.2, ${f(SANCTUARY_LOOK.dampMetres)}, p.y);
+  let settles = max(facingUp, 0.0);
+  let held = broad + 0.2 * settles + 0.42 * crack * smoothstep(0.35, 0.65, broad) + 0.24 * damp + 0.5 * (clumps - 0.5) - 0.02 * max(p.y - 1.0, 0.0);
+  let cover = smoothstep(0.66, 0.74, held) * step(-0.2, p.y);
+  let rim = 1.0 - smoothstep(0.7, 0.86, held);
+  let cushion = sanctuary.moss.rgb * vec3f(0.82, 0.86, 0.9) * (0.4 + 0.8 * clumps + 0.25 * brushed);
+  let mossy = mix(cushion, sanctuary.moss.rgb * vec3f(1.2, 1.12, 0.7), rim * 0.6);
+  let shade = 1.0 - 0.3 * smoothstep(0.58, 0.66, held) * (1.0 - cover);
+  return mix(stone * shade, mossy, cover * ${f(SANCTUARY_LOOK.moss)});
 }
 
 fn fallingWater(in: StrokeOut) -> vec3f {
@@ -336,7 +380,8 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     let glow = ${f(SANCTUARY_LOOK.inlayNight)} * night + ${f(SANCTUARY_LOOK.inlayGlow)} * (front + 0.22 * reached) * still();
     return vec4f(litSurface(in.world, n, in.color * 0.8, 1.0) + in.color * glow, 1.0);
   }
-  let soaked = wet() * (0.55 + 0.45 * smoothstep(0.3, 0.7, 0.5 + 0.5 * gradientNoise3(in.local * vec3f(1.6, 0.25, 1.6), 67u)));
+  let tide = ${f(SANCTUARY_LOOK.tideWet)} * (1.0 - smoothstep(0.1, 1.3, in.local.y + 0.4 * gradientNoise3(in.local * 1.3, 76u)));
+  let soaked = max(wet(), tide) * (0.55 + 0.45 * smoothstep(0.3, 0.7, 0.5 + 0.5 * gradientNoise3(in.local * vec3f(1.6, 0.25, 1.6), 67u)));
   let albedo = laidStone(in, n, up) * (1.0 - ${f(SANCTUARY_LOOK.wetDarkens)} * soaked);
   let foot = mix(0.55, 1.0, smoothstep(0.0, 0.5, in.local.y - ${f(SANCTUARY.floor)} + max(dot(n, up), 0.0)));
   let view = normalize(frame.camera.xyz - in.world);
