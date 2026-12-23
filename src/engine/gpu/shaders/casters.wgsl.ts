@@ -1,14 +1,21 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; the ruin is a union of boxes and its distance field is ray marched. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
+
 export const CASTERS = {
   mostGroups: 16,
   mostCapsules: 256,
-  mostBlocks: 12,
+  sanctuaries: 2,
   sunSoftness: 0.035,
   contactSoftness: 0.012,
   farthest: 40,
   seenWithin: 90,
-  marchSteps: 28,
-  shortestStride: 0.04,
+  shadeSteps: 26,
+  shadeStride: 0.32,
+  shadeStrideGrows: 1.1,
+  shadeStartsAt: 0.7,
+  shadeBounds: 27,
+  stonePerMetre: 3.4,
+  leavesPerMetre: 0.75,
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
@@ -24,19 +31,15 @@ struct CasterGroup {
   span: vec4f,
 }
 
-struct CasterBlock {
-  centre: vec4f,
-  half: vec4f,
+struct Shade {
+  up: vec4f,
+  east: vec4f,
+  north: vec4f,
 }
 
 struct Casters {
   counts: vec4f,
-  ruinBounds: vec4f,
-  ruinOrigin: vec4f,
-  ruinRight: vec4f,
-  ruinUp: vec4f,
-  ruinForward: vec4f,
-  blocks: array<CasterBlock, ${CASTERS.mostBlocks}>,
+  shades: array<Shade, ${CASTERS.sanctuaries}>,
   groups: array<CasterGroup, ${CASTERS.mostGroups}>,
   capsules: array<CasterCapsule, ${CASTERS.mostCapsules}>,
 }
@@ -100,34 +103,45 @@ fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
 }
 `;
 
+const V = SHADE_VOLUME;
 const STANDING_WGSL = `
-fn ruinDistance(local: vec3f) -> f32 {
-  var nearest = 1e6;
-  for (var b = 0; b < i32(casters.counts.y); b++) {
-    let outside = abs(local - casters.blocks[b].centre.xyz) - casters.blocks[b].half.xyz;
-    nearest = min(nearest, length(max(outside, vec3f(0.0))) + min(max(outside.x, max(outside.y, outside.z)), 0.0));
-  }
-  return nearest;
+fn inSanctuary(shade: Shade, p: vec3f) -> vec3f {
+  let spread = SEA_RADIUS / dot(p, shade.up.xyz);
+  return vec3f(dot(p, shade.east.xyz) * spread, length(p) - SEA_RADIUS - shade.up.w, dot(p, shade.north.xyz) * spread);
 }
 
-fn ruinShadow(origin: vec3f, direction: vec3f) -> f32 {
-  if (!castersSeen(origin) || !rayNears(origin, direction, casters.ruinBounds)) {
+fn shadeThrough(slot: i32, origin: vec3f, direction: vec3f) -> f32 {
+  let shade = casters.shades[slot];
+  let middle = shade.up.xyz * (SEA_RADIUS + ${f(V.high * V.cell / 2)});
+  if (shade.north.w == 0.0 || !rayNears(origin, direction, vec4f(middle, ${f(CASTERS.shadeBounds)}))) {
     return 1.0;
   }
-  let frame3 = transpose(mat3x3f(casters.ruinRight.xyz, casters.ruinUp.xyz, casters.ruinForward.xyz));
-  let start = frame3 * (origin - casters.ruinOrigin.xyz);
-  let heading = frame3 * direction;
-  var lit = 1.0;
-  var travelled = ${f(CASTERS.shortestStride)};
-  for (var i = 0; i < ${CASTERS.marchSteps}; i++) {
-    let gap = ruinDistance(start + heading * travelled);
-    lit = min(lit, softened(gap, travelled));
-    if (lit <= 0.0 || travelled > ${f(CASTERS.farthest)}) {
+  let start = inSanctuary(shade, origin);
+  let heading = inSanctuary(shade, origin + direction * 4.0) * 0.25 - start * 0.25;
+  var travelled = ${f(CASTERS.shadeStartsAt)};
+  var stride = ${f(CASTERS.shadeStride)};
+  var thickness = 0.0;
+  for (var i = 0; i < ${CASTERS.shadeSteps}; i++) {
+    let p = start + heading * travelled;
+    let at = vec3f(p.x / ${f(V.across * V.cell)} + 0.5, (p.y - ${f(V.lowest)}) / ${f(V.high * V.cell)}, p.z / ${f(V.across * V.cell)} + 0.5);
+    if (at.y > 1.0 || thickness > 5.0) {
       break;
     }
-    travelled += max(gap, ${f(CASTERS.shortestStride)});
+    if (all(at > vec3f(0.0)) && all(at < vec3f(1.0))) {
+      let held = textureSampleLevel(shadeVolume, lutSampler, vec3f(at.xy, (at.z + f32(slot)) / ${f(CASTERS.sanctuaries)}), 0.0).rg;
+      thickness += stride * (held.r * ${f(CASTERS.stonePerMetre)} + held.g * ${f(CASTERS.leavesPerMetre)} * (1.0 - shade.east.w));
+    }
+    travelled += stride;
+    stride *= ${f(CASTERS.shadeStrideGrows)};
   }
-  return lit;
+  return exp(-thickness);
+}
+
+fn sanctuaryShadow(origin: vec3f, direction: vec3f) -> f32 {
+  if (!castersSeen(origin)) {
+    return 1.0;
+  }
+  return shadeThrough(0, origin, direction) * shadeThrough(1, origin, direction);
 }
 
 fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
@@ -135,7 +149,7 @@ fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   if (open <= 0.0) {
     return 0.0;
   }
-  return open * ruinShadow(origin, sun);
+  return open * sanctuaryShadow(origin, sun);
 }
 `;
 

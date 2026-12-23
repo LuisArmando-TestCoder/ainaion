@@ -1,6 +1,7 @@
-/** @central Portals live in gardens and nowhere else. Every garden holds one portal standing at its centre, facing the garden's north gate; where the garden lies under the sea the portal stands on the water. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
+/** @central The portals of gardens. Every garden on dry land holds one portal standing at its centre, facing the garden's north gate, and leads to another garden on dry land; a garden under the sea has a sanctuary instead, whose portals are in ruin-portals.ts. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
 import { distanceBetween, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, type GardenSite } from './garden.ts';
+import { liesInWater } from './sanctuary-site.ts';
 import { portalOn, type Portal, type PortalPair } from './portal.ts';
 import { surfaceHeight } from './terrain.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
@@ -29,7 +30,7 @@ function partnerOf(index: number, count: number): number {
 }
 
 export function gardenDoors(seed: number): readonly GardenDoor[] {
-  const sites = [...gardenSites(seed)].sort((a, b) => a.id - b.id);
+  const sites = gardenSites(seed).filter((site) => !liesInWater(site, seed)).sort((a, b) => a.id - b.id);
   if (sites.length < 2) return [];
   return sites.map((site, index) => ({ site, portal: portalIn(site, seed), leadsTo: partnerOf(index, sites.length) }));
 }
@@ -38,11 +39,12 @@ export const GARDEN_PORTALS = {
   archesDrawn: 14,
 } as const;
 
-export function archesNear(doors: readonly GardenDoor[], position: Vec3, pair: PortalPair | null): readonly Portal[] {
+export function archesNear(doors: readonly GardenDoor[], position: Vec3, pair: PortalPair | null, passage: PortalPair | null = null): readonly Portal[] {
   if (!pair) return [];
-  const others = doors.filter((door) => door.portal.origin !== pair.near.origin && door.portal.origin !== pair.far.origin);
-  const nearestFirst = others.sort((a, b) => dot(b.site.centre, position) - dot(a.site.centre, position));
-  return [pair.near, pair.far, ...nearestFirst.slice(0, GARDEN_PORTALS.archesDrawn).map((door) => door.portal)];
+  const others = passage && passage.near.origin !== pair.near.origin ? [passage.near, passage.far] : [];
+  const gardens = doors.filter((door) => door.portal.origin !== pair.near.origin && door.portal.origin !== pair.far.origin);
+  const nearestFirst = gardens.sort((a, b) => dot(b.site.centre, position) - dot(a.site.centre, position));
+  return [pair.near, pair.far, ...others, ...nearestFirst.slice(0, GARDEN_PORTALS.archesDrawn - others.length).map((door) => door.portal)];
 }
 
 export function gardenPairNear(doors: readonly GardenDoor[], position: Vec3): PortalPair | null {

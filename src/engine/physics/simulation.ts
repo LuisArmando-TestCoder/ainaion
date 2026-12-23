@@ -6,7 +6,7 @@ import { heldSteady } from '../body/joint-speeds.ts';
 import { normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
-import { highestUnder, type Ruin } from '../world/ruins.ts';
+import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { FIRST_HOME, sunDirection, localClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { Creature } from '../life/creature.ts';
@@ -96,8 +96,8 @@ const PATTER_STRENGTH = 0.35;
 const WATER_SEARCH_SECONDS = 0.5;
 const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => groundRadius };
 
-export function planetGround(planet: Planet, ruins: readonly Ruin[] = [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG): Ground {
-  return { under: (direction) => ({ radius: highestUnder(ruins, direction, dug.floorUnder(direction, groundUnder(planet, direction).radius)) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG): Ground {
+  return { under: (direction) => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius)) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0)): Simulation {

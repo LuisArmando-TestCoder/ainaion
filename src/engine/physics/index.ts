@@ -1,4 +1,5 @@
 /** @central The public entry of engine/physics: the CPU simulation: walker, parkour, ragdoll, wind and portal passage. Code outside the engine imports this layer only through here. */
+export * from './awakening.ts';
 export * from './body-lean.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';

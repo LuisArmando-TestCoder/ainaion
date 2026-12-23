@@ -11,6 +11,7 @@ export interface DebugState {
   readonly chunksDrawn: number;
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
+  readonly ruins: readonly number[];
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }

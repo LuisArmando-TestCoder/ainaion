@@ -1,11 +1,10 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
 import type { FigureMesh } from '../body/figure-mesh.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
-import type { Ruin } from '../world/ruins.ts';
 import type { Planet } from '../world/planet.ts';
 import type { WhaleAsset } from '../world/whale-rig.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
-import { CASTER_FLOATS, packBodyCasters, packRuinCaster } from './casters.ts';
+import { CASTER_FLOATS, packBodyCasters } from './casters.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createFireflyPass } from './firefly-pass.ts';
 import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
@@ -13,7 +12,7 @@ import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
-import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
+import { createSanctuaryPass } from './sanctuary-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
 import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
@@ -48,7 +47,7 @@ export interface Renderer {
   readonly showRays: (isShown: boolean) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, whale: WhaleAsset, treeSite: TreeSite, ruin: Ruin, ruinMesh: RuinVertices): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, whale: WhaleAsset, treeSite: TreeSite): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -61,14 +60,13 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
   const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale);
-  const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
+  const sanctuaries = createSanctuaryPass(device, world, planet.seed);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
   const occlusion = createOcclusionPass(device, world.frame);
   const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const casters = new Float32Array(CASTER_FLOATS);
-  packRuinCaster(ruin, casters);
   let frameIndex = 0;
   let offset: Offset = [0, 0];
 
@@ -107,7 +105,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, ruins, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
+    { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -117,6 +115,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     figure.upload(view.figureBones);
     packBodyCasters(view.casting, casters);
+    sanctuaries.upload(view.sanctuaries, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
     brea.upload(view.blots, view.blotCount);

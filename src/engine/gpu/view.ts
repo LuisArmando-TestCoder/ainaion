@@ -5,6 +5,7 @@ import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
 import type { CastingBody } from './casters.ts';
 import type { PitVertices } from './pit-pass.ts';
+import type { SanctuaryShown } from './sanctuary-pass.ts';
 
 export interface FrameView {
   readonly viewProjection: Mat4;
@@ -40,6 +41,7 @@ export interface FrameView {
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
+  readonly sanctuaries: readonly SanctuaryShown[];
 }
 
 export interface WendigoCopy {
@@ -75,5 +77,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

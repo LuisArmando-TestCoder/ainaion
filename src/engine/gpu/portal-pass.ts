@@ -17,7 +17,7 @@ export function packPortals(portals: readonly Portal[], open: number | undefined
   const opened = open === undefined ? undefined : portals[open];
   const farthestFirst = [...portals].sort((a, b) => distanceBetween(b.origin, eye) - distanceBetween(a.origin, eye));
   farthestFirst.slice(-PORTAL_SLOTS).forEach((portal, index) => {
-    out.set([...portal.origin, portal === opened ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, 0, ...portal.normal, 0], index * PORTAL_FLOATS);
+    out.set([...portal.origin, portal === opened ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, portal.height / 2, ...portal.normal, portal.width / 2], index * PORTAL_FLOATS);
   });
   return out;
 }

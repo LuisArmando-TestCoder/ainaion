@@ -7,6 +7,7 @@ import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
+import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
@@ -24,6 +25,7 @@ export interface Soundscape {
   readonly noises: readonly Noise[];
   readonly limbsInWater: readonly LimbInWater[];
   readonly water: Vec3 | null;
+  readonly pouring: Pouring | null;
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
 }
@@ -185,6 +187,26 @@ export function createSound(context: BaseAudioContext = new AudioContext(), isHe
     });
   };
 
+  const pouringPlace = placed(context, POURING.fullMetres);
+  pouringPlace.connect(master);
+  const pouringBand = (type: BiquadFilterType, frequency: number, Q: number): GainNode => {
+    const level = new GainNode(context, { gain: 0 });
+    loopOf(context, noise, random() * NOISE_SECONDS).connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(level).connect(pouringPlace);
+    return level;
+  };
+  const rush = pouringBand('bandpass', POURING.rushHertz, POURING.rushSharpness);
+  const hiss = pouringBand('bandpass', POURING.hissHertz, POURING.hissSharpness);
+  const grind = pouringBand('lowpass', POURING.grindHertz, 0.7);
+  const spill = (pouring: Pouring | null, seconds: number, now: number): void => {
+    const levels = pouringLevels(pouring);
+    follow(rush.gain, levels.rush, now, POURING.followSeconds);
+    follow(hiss.gain, levels.hiss, now, POURING.followSeconds);
+    follow(grind.gain, levels.grind, now, POURING.followSeconds);
+    if (pouring) moveTo(pouringPlace, pouring.at, now);
+    const splashed = pouringSplash(pouring, seconds, random);
+    if (splashed) pour(splashed, now, pouringPlace);
+  };
+
   const strike = (burst: Burst, now: number, place: AudioNode): void => {
     const source = context.createBufferSource();
     source.buffer = noise;
@@ -242,6 +264,7 @@ export function createSound(context: BaseAudioContext = new AudioContext(), isHe
         waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
       }
       blow(scape, now);
+      spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },

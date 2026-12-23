@@ -21,6 +21,7 @@ export * from './occlusion-pass.ts';
 export * from './portal-pass.ts';
 export * from './renderer.ts';
 export * from './sand-pass.ts';
+export * from './sanctuary-pass.ts';
 export * from './scene-targets.ts';
 export * from './struct-layout.ts';
 export * from './surface-bake.ts';

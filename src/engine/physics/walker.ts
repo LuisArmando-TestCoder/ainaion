@@ -72,6 +72,7 @@ const PACE_CHANGE = 0.4;
 export const WALL_ROOM = { ahead: 0.4, behind: 0.2, keepsBlockedWithin: 0.15 } as const;
 const GROUND_SNAP = 0.05;
 export const SLIDE = { entrySpeed: 2, slowest: 0.9, fastest: 9, friction: 1.6, settleSeconds: 0.22 } as const;
+export const TOP_SPEED = PARKOUR.bullet.launch + PARKOUR.bullet.perSpeed * SLIDE.fastest;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
 
 export function paceOnSlope(grade: number): number {

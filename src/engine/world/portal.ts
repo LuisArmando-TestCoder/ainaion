@@ -24,7 +24,12 @@ export const PORTAL = {
   eyeSqueezeMetres: 1,
 } as const;
 
-export interface Portal {
+export interface PortalSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface Portal extends PortalSize {
   readonly origin: Vec3;
   readonly right: Vec3;
   readonly up: Vec3;
@@ -42,11 +47,11 @@ export interface Passage {
 
 export const OPEN_SPACE: Plane = [0, 0, 0, 1];
 
-export function portalOn(ground: Vec3, toward: Vec3): Portal {
+export function portalOn(ground: Vec3, toward: Vec3, { width, height }: PortalSize = PORTAL): Portal {
   const up = normalize(ground);
   const normal = normalize(tangentPart(sub(toward, ground), up));
-  const origin = add(ground, scale(up, PORTAL.height / 2 - PORTAL.sunk));
-  return { origin, right: cross(up, normal), up, normal };
+  const origin = add(ground, scale(up, height / 2 - PORTAL.sunk));
+  return { origin, right: cross(up, normal), up, normal, width, height };
 }
 
 export function inPortal(portal: Portal, world: Vec3): Vec3 {
@@ -64,8 +69,12 @@ export function passageThrough(entry: Portal, exit: Portal): Passage {
   return { point: (world) => add(exit.origin, fromPortal(exit, turned(inPortal(entry, world)))), direction };
 }
 
-export function inOpening(local: Vec3): boolean {
-  return Math.abs(local[0]) <= PORTAL.width / 2 && Math.abs(local[1]) <= PORTAL.height / 2;
+export function footOf({ origin, up, height }: Portal): Vec3 {
+  return add(origin, scale(up, PORTAL.sunk - height / 2));
+}
+
+export function inOpening({ width, height }: PortalSize, local: Vec3): boolean {
+  return Math.abs(local[0]) <= width / 2 && Math.abs(local[1]) <= height / 2;
 }
 
 export function steppedThrough(portal: Portal, before: Vec3, after: Vec3): boolean {
@@ -73,7 +82,7 @@ export function steppedThrough(portal: Portal, before: Vec3, after: Vec3): boole
   const to = inPortal(portal, after);
   if (from[2] <= 0 || to[2] > 0) return false;
   const share = from[2] / (from[2] - to[2]);
-  return inOpening([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 0]);
+  return inOpening(portal, [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 0]);
 }
 
 export function flipped(plane: Plane): Plane {
@@ -82,7 +91,7 @@ export function flipped(plane: Plane): Plane {
 
 export function inDoorway(portal: Portal, point: Vec3): boolean {
   const [across, above, ahead] = inPortal(portal, point);
-  return Math.abs(ahead) < PORTAL.doorwayReach && Math.abs(across) < PORTAL.width / 2 + PORTAL.doorwayMargin && Math.abs(above) < PORTAL.height / 2 + PORTAL.doorwayMargin;
+  return Math.abs(ahead) < PORTAL.doorwayReach && Math.abs(across) < portal.width / 2 + PORTAL.doorwayMargin && Math.abs(above) < portal.height / 2 + PORTAL.doorwayMargin;
 }
 
 export function eyeHasPassed(portal: Portal, eye: Vec3): boolean {
@@ -99,9 +108,9 @@ export function eyeThroughOpening(portal: Portal, target: Vec3, eye: Vec3): Vec3
   const across = near[0] + (far[0] - near[0]) * share;
   const above = near[1] + (far[1] - near[1]) * share;
   const squeeze = clamped(-near[2] / PORTAL.eyeSqueezeMetres, 0, 1);
-  const widest = PORTAL.width / 2 - PORTAL.eyeMargin;
-  const lowest = -PORTAL.height / 2 + PORTAL.sunk + PORTAL.eyeMargin;
-  const highest = PORTAL.height / 2 - PORTAL.width / 2 + PORTAL.eyeArchRise;
+  const widest = portal.width / 2 - PORTAL.eyeMargin;
+  const lowest = -portal.height / 2 + PORTAL.sunk + PORTAL.eyeMargin;
+  const highest = portal.height / 2 - portal.width / 2 + PORTAL.eyeArchRise;
   const through: Vec3 = [clamped(across, -widest, widest), clamped(above, lowest, highest), 0];
   const span = distanceBetween(target, eye);
   const lined = add(target, scale(normalize(sub(add(portal.origin, fromPortal(portal, through)), target)), span));
@@ -119,7 +128,7 @@ export function clipPlaneOf(portal: Portal): Plane {
 
 export function portalProbes(portal: Portal): Vec3[] {
   const reach = [-0.9, 0, 0.9];
-  return reach.flatMap((y) => reach.map((x) => add(portal.origin, fromPortal(portal, [(x * PORTAL.width) / 2, (y * PORTAL.height) / 2, 0]))));
+  return reach.flatMap((y) => reach.map((x) => add(portal.origin, fromPortal(portal, [(x * portal.width) / 2, (y * portal.height) / 2, 0]))));
 }
 
 export function projected(viewProjection: ArrayLike<number>, point: Vec3): Projected {
@@ -143,8 +152,8 @@ export interface ScreenRegion {
 export const WHOLE_SCREEN: ScreenRegion = { left: 0, top: 0, right: 1, bottom: 1 };
 
 function portalCorners(portal: Portal): Vec3[] {
-  const halfWidth = PORTAL.width / 2 + PORTAL.rim;
-  const halfHeight = PORTAL.height / 2 + PORTAL.rim;
+  const halfWidth = portal.width / 2 + PORTAL.rim;
+  const halfHeight = portal.height / 2 + PORTAL.rim;
   return [-1, 1].flatMap((y) => [-1, 1].map((x) => add(portal.origin, fromPortal(portal, [x * halfWidth, y * halfHeight, 0]))));
 }
 

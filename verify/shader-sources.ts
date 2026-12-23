@@ -10,7 +10,7 @@ import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
-import { ruinWgsl } from '../src/engine/gpu/shaders/ruin.wgsl.ts';
+import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
@@ -49,7 +49,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'whale shade': whaleShadeWgsl(SEED),
   'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(SEED),
-  ruins: ruinWgsl(SEED),
+  sanctuary: sanctuaryWgsl(SEED),
   pits: pitWgsl(SEED),
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),

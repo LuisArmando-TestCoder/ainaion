@@ -1,0 +1,129 @@
+/** @central The three recursive rules a tree of a sanctuary grows by, one for each part of its life. A sprout unfolds leaves by phyllotaxis: each leaf is the last one turned by the golden angle and lifted a little. A sapling forks as an L-system: every shoot ends in smaller shoots like itself. The limbs of the tree colonise space: twigs reach for free points of the crown, and a point is spent once a twig is near it, so the limbs run where the leaves will be. Every node knows when it is born, as a share of its rule's own time. */
+import type { Vec3 } from '../../math/vec3.ts';
+import { FULL_TURN, type Dice } from '../../world/sanctuary-plan.ts';
+import { crossOf, unitOf } from './brush.ts';
+import { mixed, plus, spread } from './polar.ts';
+
+export const GROWTH_RULES = {
+  goldenAngle: 2.399963,
+  forkShrinks: 0.74,
+  forkOpens: 0.62,
+  forkBends: 0.12,
+  forkRings: 4,
+  colonyStep: 0.42,
+  colonySpentWithin: 0.75,
+  colonySeenWithin: 7,
+  colonyLongest: 60,
+  colonyKeepsWay: 0.45,
+  pipePower: 2.3,
+} as const;
+
+export interface Leaf {
+  readonly angle: number;
+  readonly lifted: number;
+  readonly born: number;
+}
+
+export function phyllotaxis(left: number, leaf: Leaf, liftEach: number, bornEach: number): readonly Leaf[] {
+  if (left === 0) return [];
+  return [leaf, ...phyllotaxis(left - 1, { angle: leaf.angle + GROWTH_RULES.goldenAngle, lifted: leaf.lifted + liftEach, born: leaf.born + bornEach }, liftEach, bornEach)];
+}
+
+export interface Node {
+  readonly at: Vec3;
+  readonly wide: number;
+  readonly born: number;
+}
+
+export interface Shoot {
+  readonly nodes: readonly Node[];
+  readonly depth: number;
+}
+
+function aside(heading: Vec3, turn: number): Vec3 {
+  const across = unitOf(crossOf(heading, Math.abs(heading[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const over = crossOf(heading, across);
+  return unitOf([0, 1, 2].map((axis) => across[axis]! * Math.cos(turn) + over[axis]! * Math.sin(turn)) as unknown as Vec3);
+}
+
+export function forked(from: Node, heading: Vec3, length: number, levels: number, depth: number, dice: Dice): readonly Shoot[] {
+  const bend = aside(heading, dice() * FULL_TURN);
+  const bornEach = 1 / levels;
+  const thinner = from.wide * GROWTH_RULES.forkShrinks;
+  const nodes = Array.from({ length: GROWTH_RULES.forkRings }, (_, ring): Node => {
+    const share = ring / (GROWTH_RULES.forkRings - 1);
+    return { at: plus(plus(from.at, heading, length * share), bend, length * GROWTH_RULES.forkBends * Math.sin(share * Math.PI)), wide: from.wide + (thinner - from.wide) * share, born: (depth + share) * bornEach };
+  });
+  const tip = nodes[nodes.length - 1]!;
+  if (depth + 1 >= levels) return [{ nodes, depth }];
+  const turn = dice() * FULL_TURN;
+  const children = depth % 2 === 0 ? 3 : 2;
+  const shoots = Array.from({ length: children }, (_, child) => {
+    const opened = unitOf(plus(heading, aside(heading, turn + (child / children) * FULL_TURN), GROWTH_RULES.forkOpens * (0.8 + 0.4 * dice())));
+    return forked(tip, opened, length * GROWTH_RULES.forkShrinks * (0.9 + 0.2 * dice()), levels, depth + 1, dice);
+  });
+  return [{ nodes, depth }, ...shoots.flat()];
+}
+
+interface Twig {
+  readonly at: Vec3;
+  readonly parent: number;
+  readonly heading: Vec3;
+  readonly reached: number;
+}
+
+const apart = (a: Vec3, b: Vec3): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+
+function spreadThrough(twigs: readonly Twig[], points: readonly Vec3[], left: number, dice: Dice): readonly Twig[] {
+  if (left === 0 || points.length === 0) return twigs;
+  const pulls = new Map<number, Vec3>();
+  for (const point of points) {
+    let nearest = -1;
+    let closest: number = GROWTH_RULES.colonySeenWithin;
+    twigs.forEach((twig, index) => {
+      const away = apart(twig.at, point);
+      if (away < closest) [nearest, closest] = [index, away];
+    });
+    if (nearest < 0) continue;
+    const { at } = twigs[nearest]!;
+    pulls.set(nearest, plus(pulls.get(nearest) ?? [0, 0, 0], [point[0] - at[0], point[1] - at[1], point[2] - at[2]], 1 / Math.max(1e-6, closest)));
+  }
+  if (pulls.size === 0) return twigs;
+  const grown = [...pulls].map(([parent, pull]): Twig => {
+    const twig = twigs[parent]!;
+    const heading = unitOf(plus(mixed(unitOf(pull), twig.heading, GROWTH_RULES.colonyKeepsWay), [spread(dice, 1), spread(dice, 1), spread(dice, 1)], 0.12));
+    return { parent, heading, at: plus(twig.at, heading, GROWTH_RULES.colonyStep), reached: twig.reached + GROWTH_RULES.colonyStep };
+  });
+  const free = points.filter((point) => grown.every((twig) => apart(twig.at, point) > GROWTH_RULES.colonySpentWithin));
+  return spreadThrough([...twigs, ...grown], free, left - 1, dice);
+}
+
+function limbsFrom(start: number, twigs: readonly Twig[], children: readonly (readonly number[])[], loads: readonly number[], nodeOf: (index: number) => Node): readonly (readonly Node[])[] {
+  const run: number[] = [start];
+  const offshoots: number[] = [];
+  for (let next = children[start]!; next.length > 0; next = children[run[run.length - 1]!]!) {
+    const stoutest = next.reduce((best, child) => (loads[child]! > loads[best]! ? child : best));
+    offshoots.push(...next.filter((child) => child !== stoutest));
+    run.push(stoutest);
+  }
+  const from = twigs[start]!.parent;
+  const limb = [...(from < 0 ? [] : [{ ...nodeOf(from), wide: nodeOf(start).wide }]), ...run.map(nodeOf)];
+  return [...(limb.length > 1 ? [limb] : []), ...offshoots.flatMap((child) => limbsFrom(child, twigs, children, loads, nodeOf))];
+}
+
+export function colonised(stem: readonly Vec3[], points: readonly Vec3[], girths: { readonly stout: number; readonly fine: number }, dice: Dice): readonly (readonly Node[])[] {
+  const seeds = stem.map((at, index): Twig => ({ at, parent: index - 1, heading: [0, 1, 0], reached: index === 0 ? 0 : apart(at, stem[0]!) }));
+  const twigs = spreadThrough(seeds, points, GROWTH_RULES.colonyLongest, dice);
+  const children: number[][] = twigs.map(() => []);
+  twigs.forEach((twig, index) => twig.parent >= 0 && children[twig.parent]!.push(index));
+  const loads = twigs.map(() => 0);
+  for (let index = twigs.length - 1; index >= 0; index--) {
+    loads[index] = Math.max(1, loads[index]!);
+    const { parent } = twigs[index]!;
+    if (parent >= 0) loads[parent]! += loads[index]!;
+  }
+  const farthest = twigs.reduce((most, { reached }) => Math.max(most, reached), 0);
+  const heaviest = loads[0]!;
+  const nodeOf = (index: number): Node => ({ at: twigs[index]!.at, wide: girths.fine + (girths.stout - girths.fine) * (loads[index]! / heaviest) ** (1 / GROWTH_RULES.pipePower), born: twigs[index]!.reached / farthest });
+  return limbsFrom(0, twigs, children, loads, nodeOf);
+}

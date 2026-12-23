@@ -12,7 +12,7 @@ import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
-import type { RuinPass } from './ruin-pass.ts';
+import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -24,7 +24,7 @@ export type Runs = (name: PassName) => boolean;
 
 export interface ScenePasses {
   readonly terrain: TerrainPass;
-  readonly ruins: RuinPass;
+  readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
   readonly creatures: CreaturePass;
   readonly wendigo: WendigoPass;
@@ -73,7 +73,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, ruins, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish } = passes;
+  const { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, finish } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     whales.forget(scene);
@@ -109,7 +109,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
-    const stone = (runs('ruins') ? ruins.draw(pass) : 0) + (runs('pits') ? pits.draw(pass) : 0);
+    const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));

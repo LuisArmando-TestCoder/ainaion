@@ -18,6 +18,7 @@ export interface FollowCamera {
   readonly snap: () => void;
   readonly carry: (through: (point: Vec3) => Vec3) => void;
   readonly aim: (eye: Vec3) => void;
+  readonly quake: (amplitude: number) => void;
   readonly look: (pose: CameraPose) => void;
   readonly pose: () => CameraPose;
   readonly states: () => readonly string[];
@@ -90,6 +91,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
     look: (pose) => {
       current = pose;
     },
+    quake: rig.kick,
     pose: () => current,
     states: stack.states,
   };

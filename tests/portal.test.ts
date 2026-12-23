@@ -6,6 +6,7 @@ import type { BodyPose } from '../src/engine/body/anatomy.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { lensOf, withPortals } from '../src/app/portal-views.ts';
 import { gardenSites } from '../src/engine/world/garden.ts';
+import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
 import { surfaceHeight } from '../src/engine/world/terrain.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
@@ -34,7 +35,7 @@ import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { arrivalBeyond } from '../src/engine/physics/gateway.ts';
 import { FIRST_HOME } from '../src/engine/world/sky.ts';
-import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const R = PLANET.radius;
 const solidBall: Solid = (point) => length(point) < R;
@@ -115,14 +116,14 @@ test('a hill between the viewer and the portal hides it', () => {
   assert.ok(!portalSeen(near, eye, looking(eye, near.origin), hill));
 });
 
-test('every garden of the real world holds a portal standing on its centre and facing its north gate', () => {
+test('every garden on dry land holds a portal standing on its centre and facing its north gate', () => {
   const doors = gardenDoors(WORLD_SEED);
-  assert.equal(doors.length, gardenSites(WORLD_SEED).length);
+  assert.equal(doors.length + sanctuariesOf(WORLD_SEED).length, gardenSites(WORLD_SEED).length, 'a garden under the sea has a sanctuary instead');
   for (const door of doors) {
     const up = normalize(door.site.centre);
     assert.ok(dot(normalize(door.portal.origin), up) > 1 - 1e-9, 'the portal stands on the centre of its garden');
     const foot = length(door.portal.origin) - (PORTAL.height / 2 - PORTAL.sunk);
-    assert.ok(Math.abs(foot - (R + Math.max(surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED), TERRAIN.seaLevel))) < 1e-6, 'its foot is on the ground, or on the water over a sunken garden');
+    assert.ok(Math.abs(foot - (R + surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED))) < 1e-6, 'its foot is on the ground');
     assert.ok(dot(door.portal.normal, door.site.north) > 0.99, 'it faces the north gate');
   }
 });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { PACES, type Ground, type WalkerIntent } from '../src/engine/physics/walker.ts';
-import { fromRuinFrame, highestUnder, inRuin, inRuinFrame, ruinOn, ruinTopUnder, withRuins } from '../src/engine/world/ruins.ts';
+import { fromRuinFrame, highestUnder, inRuin, inRuinFrame, ruinOn, ruinTopUnder, withRuins } from './support/stone-blocks.ts';
 import { createSight } from '../src/engine/world/voxel-sight.ts';
 import { CELL_KINDS, createVolume, VOXEL, type Solid } from '../src/engine/world/voxel-volume.ts';
 import { voxelCellOf, walkCells, type VoxelCell } from '../src/engine/world/voxel-walk.ts';

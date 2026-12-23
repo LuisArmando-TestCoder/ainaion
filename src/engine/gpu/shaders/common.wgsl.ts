@@ -47,6 +47,7 @@ ${CASTER_STRUCT_WGSL}
 @group(0) @binding(8) var windField: texture_2d<f32>;
 @group(0) @binding(9) var dugVolume: texture_3d<f32>;
 @group(0) @binding(10) var<uniform> casters: Casters;
+@group(0) @binding(11) var shadeVolume: texture_3d<f32>;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {
