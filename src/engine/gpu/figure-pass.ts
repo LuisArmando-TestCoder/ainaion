@@ -15,7 +15,7 @@ interface Drawn {
 
 export interface FigurePass {
   readonly upload: (bones: Float32Array, skirtDrift: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => void;
+  readonly draw: (pass: GPURenderPassEncoder, wearsCoat: boolean) => void;
 }
 
 function vertexBuffer(device: GPUDevice, data: ArrayBufferView, label: string): GPUBuffer {
@@ -66,10 +66,8 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
     });
   const body = pipelineFor('figure', module, 'vertexMain', 'fragmentMain');
   const garment = pipelineFor('coat', device.createShaderModule({ label: 'coat shell', code: coatShellWgsl(seed, boneCount) }), 'shellVertex', 'shellFragment');
-  const layers = [
-    { pipeline: body, shape: drawn(mesh, 'figure') },
-    { pipeline: garment, shape: drawn(coat, 'coat') },
-  ];
+  const skin = { pipeline: body, shape: drawn(mesh, 'figure') };
+  const worn = { pipeline: garment, shape: drawn(coat, 'coat') };
   const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: skirt } }] });
 
   return {
@@ -77,10 +75,10 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
       device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength);
       device.queue.writeBuffer(skirt, 0, skirtDrift.buffer, skirtDrift.byteOffset, skirtDrift.byteLength);
     },
-    draw: (pass) => {
+    draw: (pass, wearsCoat) => {
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, boneGroup);
-      for (const layer of layers) {
+      for (const layer of wearsCoat ? [skin, worn] : [skin]) {
         pass.setPipeline(layer.pipeline);
         layer.shape.buffers.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
         pass.setIndexBuffer(layer.shape.indices, layer.shape.indexFormat);

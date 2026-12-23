@@ -1,5 +1,6 @@
 /** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. FINISH holds every number that decides the look. */
 import { defineStruct } from '../struct-layout.ts';
+import { FLARE_WGSL } from './flare.wgsl.ts';
 import { COVER_WGSL, INTERLEAVED_WGSL } from './screen.wgsl.ts';
 
 export const FINISH = {
@@ -212,6 +213,7 @@ ${LENS_WGSL}
 ${COVER_WGSL}
 ${LUMINANCE_WGSL}
 ${INTERLEAVED_WGSL}
+${FLARE_WGSL}
 fn openSky(uv: vec2f) -> vec3f {
   let size = vec2f(textureDimensions(picture));
   if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) {
@@ -240,7 +242,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     gathered += openSky(uv + toSun * share) * (0.4 + 0.6 * share);
   }
   let aside = length((lens.sun.xy - uv) * vec2f(size.x / size.y, 1.0)) / ${f(FINISH.shaftWidth)};
-  return vec4f(gathered / ${FINISH.shaftSteps}.0 * exp(-aside * aside) * lens.sun.z * ${f(FINISH.shaftStrength)}, 1.0);
+  let flare = flareLight(uv, lens.sun.xy, size.x / size.y) * flareShown(luminance(openSky(lens.sun.xy)));
+  return vec4f((gathered / ${FINISH.shaftSteps}.0 * exp(-aside * aside) * ${f(FINISH.shaftStrength)} + flare) * lens.sun.z, 1.0);
 }
 `;
 

@@ -23,7 +23,7 @@ import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera
 import { createDigging } from './digging.ts';
 import { buildFrameView } from './frame-view.ts';
 import { carriedCamera, type Gateways } from './portal-views.ts';
-import { createPortalApproach, firstPersonShare } from './portal-nearness.ts';
+import { createPointOfView, POINT_OF_VIEW } from './point-of-view.ts';
 import { createPortalTravel } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
@@ -74,6 +74,7 @@ async function start(): Promise<void> {
   const latch = createHeadingLatch();
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyM' && !event.repeat) sound.toggleMute();
+    if (event.code === POINT_OF_VIEW.toggleKey && !event.repeat) pointOfView.toggle();
   });
   let heading = simulation.walker().forward;
   const standing = withRuins(solidGround(planet), ruins);
@@ -81,7 +82,8 @@ async function start(): Promise<void> {
   const sight = createSight(volume);
   const digging = createDigging(planet, dug, volume);
   const camera = createFollowCamera(sight, startZoom);
-  const approach = createPortalApproach();
+  const pointOfView = createPointOfView();
+  let wearsCoat = true;
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
   const ripples = new Float32Array(RIPPLE_FLOATS);
@@ -111,7 +113,7 @@ async function start(): Promise<void> {
     ],
     camera: [
       (passage) => camera.carry(passage.point),
-      (passage) => approach.carry(passage.direction),
+      (passage) => pointOfView.carry(passage.direction),
       (passage) => {
         previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
       },
@@ -146,6 +148,9 @@ async function start(): Promise<void> {
       setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
       lockSprint: input.lockSprint,
       blowHard: simulation.wind.blowHard,
+      wearCoat: (worn) => {
+        wearsCoat = worn;
+      },
     });
   }
 
@@ -169,7 +174,7 @@ async function start(): Promise<void> {
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: simulation.noises(), water: simulation.nearestWater(), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const followed = travel.followed(walker, heading);
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
-    camera.look(approach.view(camera.pose(), followed.walker.position, followed.walker.forward, firstPersonShare(gateways.pair, followed.walker.position), seconds));
+    camera.look(pointOfView.view(camera.pose(), followed.walker.position, followed.walker.forward, seconds));
     camera.aim(travel.squeezedEye(camera.pose()));
     travel.cameraMoved(camera.pose().eye);
   };
@@ -178,7 +183,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways, digging.view());
+    return buildFrameView(simulation, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), wearsCoat }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways, digging.view());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);

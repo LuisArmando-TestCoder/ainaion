@@ -114,7 +114,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (!ownLens) describe({ ...view, ...seen }, output);
     const pass = encoder().beginRenderPass(kept(scene));
     confine(pass, region, scene.color);
-    figure.draw(pass);
+    figure.draw(pass, view.wearsCoat);
     pass.end();
     if (!ownLens) describe(view, output);
     return {};

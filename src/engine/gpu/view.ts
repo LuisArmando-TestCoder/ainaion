@@ -30,6 +30,7 @@ export interface FrameView {
   readonly ripples: Float32Array;
   readonly rippleCount: number;
   readonly detail: number;
+  readonly wearsCoat: boolean;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
   readonly casting: readonly CastingBody[];

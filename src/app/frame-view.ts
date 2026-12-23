@@ -34,11 +34,11 @@ function capeBetween(simulation: Simulation, blend: number): Float32Array {
 
 const COAT_SHADOW = { hem: 0.45, waist: 0.17, flare: 0.27 };
 
-function clothedBody(body: BodyPose): CastingBody {
+function shadowCasters(body: BodyPose, wearsCoat: boolean): CastingBody {
   const limbs = capsulesOf(body).map(({ from, to, radiusFrom, radiusTo }) => ({ from, to, fromRadius: radiusFrom, toRadius: radiusTo }));
   const knees = mix(body.kneeL, body.kneeR, 0.5);
   const coat = { from: body.chest, to: mix(knees, mix(body.ankleL, body.ankleR, 0.5), COAT_SHADOW.hem), fromRadius: COAT_SHADOW.waist, toRadius: COAT_SHADOW.flare };
-  return [...limbs, coat];
+  return wearsCoat ? [...limbs, coat] : limbs;
 }
 
 export interface SandShown {
@@ -49,11 +49,11 @@ export interface SandShown {
 
 export function buildFrameView(simulation: Simulation, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
   const { camera, body, aspect, blend } = shot;
-  const view = mainView(simulation, camera, body, aspect, sand, ripples, blend, shot.detail, gateways.pair ? [gateways.pair.near, gateways.pair.far] : []);
+  const view = mainView(simulation, camera, body, aspect, sand, ripples, blend, shot.detail, shot.wearsCoat, gateways.pair ? [gateways.pair.near, gateways.pair.far] : []);
   return withPortals({ ...view, dug }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, blend: number, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
+function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, blend: number, detail: number, wearsCoat: boolean, portals: readonly Portal[]): Omit<FrameView, 'dug'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);
@@ -62,7 +62,8 @@ function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, as
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [clothedBody(body), ...animals],
+    casting: [shadowCasters(body, wearsCoat), ...animals],
+    wearsCoat,
     clip: OPEN_SPACE,
     grass: simulation.walker().position,
     figure: undefined,

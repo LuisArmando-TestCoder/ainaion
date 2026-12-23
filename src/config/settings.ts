@@ -7,6 +7,7 @@ import { COAT_METAL, COAT_PARTS, LEATHER } from '../engine/gpu/shaders/leather.w
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import { FINISH } from '../engine/gpu/shaders/finish.wgsl.ts';
+import { FLARE } from '../engine/gpu/shaders/flare.wgsl.ts';
 import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
 import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
 import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
@@ -60,7 +61,7 @@ import { SIDECHAIN } from '../app/audio/sidechain.ts';
 import { FOOTSTEP_ON, WIND_OVER } from '../app/audio/voices.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
 import { CHEAT_HOURS } from '../app/cheats.ts';
-import { PORTAL_APPROACH } from '../app/portal-nearness.ts';
+import { POINT_OF_VIEW } from '../app/point-of-view.ts';
 import { PORTAL_VIEW } from '../app/portal-views.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import { LATCH, STEERING } from '../app/steering.ts';
@@ -72,9 +73,9 @@ export const SETTINGS = {
   motion: { PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, CLOTH, SKIRT_CLOTH, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
+  picture: { VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, LEATHER, COAT_METAL, COAT_PARTS, ROBE, SKY, CLOUD_LAYER, MIST, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY, COAT_SKIRT },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE },
-  controls: { STEERING, LATCH, CHEAT_HOURS, PORTAL_APPROACH },
+  controls: { STEERING, LATCH, CHEAT_HOURS, POINT_OF_VIEW },
 } as const;
 
 export const NOT_SETTINGS: readonly string[] = ['STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS'];
