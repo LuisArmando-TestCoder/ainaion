@@ -111,6 +111,15 @@ export const PALETTES = {
     teal: ['#5990b9', '#2a4e61'],
     orchid: ['#c37eda', '#654c6d'],
   },
+  redLanternNight: {
+    vermilion: ['#c55c38', '#6f3b34'],
+    ember: ['#d37748', '#754630'],
+    teal: ['#183440', '#091e2b'],
+    rosewood: ['#7b4d51', '#4f2e33'],
+    goldleaf: ['#d1ad4c', '#8d7736'],
+    apricot: ['#d3984e', '#7a5d37'],
+    lagoon: ['#214a52', '#15363d'],
+  },
 } as const satisfies Record<string, PaintTable>;
 
 export type PaletteName = keyof typeof PALETTES;
@@ -126,7 +135,7 @@ export type Ruling = PaletteName | typeof DERIVED;
 
 export const BIOME_STATES: Readonly<Record<FloraBiome, Readonly<Record<DayState, Ruling>>>> = {
   meadow: { dawn: DERIVED, day: 'provence', dusk: 'flamingoSunset', midnight: 'violetNight' },
-  sand: { dawn: DERIVED, day: 'stormlight', dusk: DERIVED, midnight: 'tealStormNight' },
+  sand: { dawn: DERIVED, day: 'stormlight', dusk: 'redLanternNight', midnight: 'tealStormNight' },
   snow: { dawn: 'porcelainSnow', day: 'winter', dusk: 'crimsonWinter', midnight: 'moonlitSnow' },
   rock: { dawn: DERIVED, day: 'polarDay', dusk: DERIVED, midnight: 'abyss' },
 };

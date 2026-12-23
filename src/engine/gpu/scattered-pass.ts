@@ -1,6 +1,7 @@
-/** @central One pass for anything scattered around the walker by a compute shader and drawn as instances: grass blades, grass clumps and flowers all give it their layout and shaders. */
+/** @central One pass for anything scattered around the walker by a compute shader and drawn as instances: grass blades, grass clumps and flowers all give it their layout and shaders. A shape with solids is drawn from indexed meshes instead of bare vertex numbers: the scatter shader sorts its instances into one equal stretch of the buffer, and one row of draw arguments, for each solid. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import { GRASS, grassPatches, patchKey, type GrassLayout } from '../world/grass-field.ts';
+import type { SolidMesh } from '../mesh/garden-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -19,21 +20,87 @@ export interface ScatteredShape {
   readonly vertexEntry: string;
   readonly fragmentEntry: string;
   readonly addsLight?: boolean;
+  readonly solids?: ScatteredSolids;
 }
+
+export interface ScatteredSolids {
+  readonly meshes: readonly SolidMesh[];
+  readonly vertexLayout: GPUVertexBufferLayout;
+  readonly instancesEach: number;
+  readonly table: Float32Array;
+}
+
+export const SOLID_ARGS = 5;
 
 export interface GrassPass {
   readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
 
+interface Drawing {
+  readonly startArgs: Uint32Array<ArrayBuffer>;
+  readonly instanceBytes: number;
+  readonly tableEntry: readonly GPUBindGroupLayoutEntry[];
+  readonly vertexLayouts: GPUVertexBufferLayout[];
+  readonly draw: (pass: GPURenderPassEncoder, args: GPUBuffer) => void;
+  readonly bind: (layout: GPUBindGroupLayout, instances: GPUBuffer) => void;
+}
+
+function filled(device: GPUDevice, label: string, data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags): GPUBuffer {
+  const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, data as Float32Array<ArrayBuffer>);
+  return buffer;
+}
+
+function bareDrawing(device: GPUDevice, shape: ScatteredShape): Drawing {
+  let group: GPUBindGroup;
+  return {
+    startArgs: new Uint32Array([shape.vertices, 0, 0, 0]),
+    instanceBytes: shape.layout.maxBlades * shape.instanceFloats * 4,
+    tableEntry: [],
+    vertexLayouts: [],
+    bind: (layout, instances) => {
+      group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances } }] });
+    },
+    draw: (pass, args) => {
+      pass.setBindGroup(1, group);
+      pass.drawIndirect(args, 0);
+    },
+  };
+}
+
+function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: ScatteredSolids): Drawing {
+  const stretch = solids.instancesEach * shape.instanceFloats * 4;
+  const table = filled(device, 'solid table', solids.table, GPUBufferUsage.STORAGE);
+  const buffers = solids.meshes.map((mesh) => ({ vertices: filled(device, 'solid vertices', mesh.vertices, GPUBufferUsage.VERTEX), indices: filled(device, 'solid indices', mesh.indices, GPUBufferUsage.INDEX) }));
+  let groups: readonly GPUBindGroup[] = [];
+  return {
+    startArgs: new Uint32Array(solids.meshes.flatMap((mesh) => [mesh.indices.length, 0, 0, 0, 0])),
+    instanceBytes: stretch * solids.meshes.length,
+    tableEntry: [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }],
+    vertexLayouts: [solids.vertexLayout],
+    bind: (layout, instances) => {
+      groups = solids.meshes.map((_, index) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances, offset: index * stretch, size: stretch } }, { binding: 1, resource: { buffer: table } }] }));
+    },
+    draw: (pass, args) =>
+      buffers.forEach(({ vertices, indices }, index) => {
+        pass.setBindGroup(1, groups[index]!);
+        pass.setVertexBuffer(0, vertices);
+        pass.setIndexBuffer(indices, 'uint32');
+        pass.drawIndexedIndirect(args, index * SOLID_ARGS * 4);
+      }),
+  };
+}
+
 export function createScatteredPass(device: GPUDevice, world: WorldResources, shape: ScatteredShape): GrassPass {
   const { layout } = shape;
   const { layer } = layout;
+  const drawing = shape.solids ? solidDrawing(device, shape, shape.solids) : bareDrawing(device, shape);
   const scatterLabel = `grass scatter ${layer.name}`;
   const drawLabel = `grass ${layer.name}`;
   const params = device.createBuffer({ label: 'grass params', size: PARAM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const blades = device.createBuffer({ label: 'grass blades', size: layout.maxBlades * shape.instanceFloats * 4, usage: GPUBufferUsage.STORAGE });
-  const drawArgs = device.createBuffer({ label: 'grass draw args', size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+  const blades = device.createBuffer({ label: 'grass blades', size: drawing.instanceBytes, usage: GPUBufferUsage.STORAGE });
+  const drawArgs = device.createBuffer({ label: 'grass draw args', size: drawing.startArgs.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
 
   const scatterLayout = device.createBindGroupLayout({
     entries: [
@@ -56,17 +123,17 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     ],
   });
 
-  const drawLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const drawLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...drawing.tableEntry] });
   const drawModule = device.createShaderModule({ label: drawLabel, code: shape.drawWgsl });
   const drawPipeline = device.createRenderPipeline({
     label: drawLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
-    vertex: { module: drawModule, entryPoint: shape.vertexEntry },
+    vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts },
     fragment: { module: drawModule, entryPoint: shape.fragmentEntry, targets: [{ format: SCENE_FORMAT, ...(shape.addsLight ? { blend: ADDED_LIGHT } : {}) }] },
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !shape.addsLight, depthCompare: 'greater' },
   });
-  const drawGroup = device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: { buffer: blades } }] });
+  drawing.bind(drawLayout, blades);
 
   let scatteredKey = '';
   let scatteredAt = -Infinity;
@@ -83,7 +150,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       const reference = new Float32Array(data.buffer, GRASS.maxPatches * 16, 4);
       reference.set([...walker, patches.length]);
       device.queue.writeBuffer(params, 0, data);
-      device.queue.writeBuffer(drawArgs, 0, new Uint32Array([shape.vertices, 0, 0, 0]));
+      device.queue.writeBuffer(drawArgs, 0, drawing.startArgs);
       const compute = encoder.beginComputePass({ label: scatterLabel });
       compute.setPipeline(scatterPipeline);
       compute.setBindGroup(0, world.group);
@@ -95,8 +162,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       if (Math.hypot(camera[0] - walker[0], camera[1] - walker[1], camera[2] - walker[2]) > layer.visibleFrom) return;
       pass.setPipeline(drawPipeline);
       pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, drawGroup);
-      pass.drawIndirect(drawArgs, 0);
+      drawing.draw(pass, drawArgs);
     },
   };
 }
