@@ -14,6 +14,8 @@ import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintField } from './footprints.ts';
+import { createMonster, monsterFootfalls, stepMonster, type Monster } from '../life/monster.ts';
+import { throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { nearestWater, noiseAt, type Noise } from './noises.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
@@ -54,11 +56,14 @@ export interface Simulation {
   readonly seconds: () => number;
   readonly sun: () => Vec3;
   readonly creatures: () => readonly Creature[];
+  readonly monster: () => Monster;
 }
 
 const QUIETEST_STEP = 0.4;
 const POSE_PACE_CHANGE = 22;
 const HERD_SEED = 1;
+const MONSTER_SEED = 3;
+const MONSTER_TREAD = 0.8;
 const WIND_SEED = 5;
 
 function footstepSound(position: Vec3, speed: number): Sound {
@@ -115,6 +120,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
+  let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
   let elapsed = 0;
   let posedSpeed = walker.speed;
@@ -153,11 +159,14 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
+      const monsterBefore = monster;
+      monster = stepMonster(monster, { stranger: walker.position, terrain, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('footstep', walker.position, STROKE_SPLASH, true, waters)] : []),
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
+        ...monsterFootfalls(monsterBefore, monster).map((foot) => noiseAt('footstep', foot, MONSTER_TREAD, false, waters)),
       ];
       noises.filter((heard) => heard.wet).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
       sinceWaterSearch += seconds;
@@ -199,5 +208,6 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     seconds: () => elapsed,
     sun: () => sunDirection(elapsed),
     creatures: herd.creatures,
+    monster: () => monster,
   };
 }

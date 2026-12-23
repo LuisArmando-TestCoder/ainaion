@@ -26,6 +26,7 @@ export interface Portal {
   readonly right: Vec3;
   readonly up: Vec3;
   readonly normal: Vec3;
+  readonly openness?: number;
 }
 
 export type Plane = readonly [number, number, number, number];
@@ -174,13 +175,17 @@ export interface PortalPair {
   readonly far: Portal;
 }
 
+export function isOpen({ near }: PortalPair): boolean {
+  return (near.openness ?? 1) >= 1;
+}
+
 export interface Crossing {
   readonly entry: Portal;
   readonly exit: Portal;
 }
 
 export function backOf(portal: Portal): Portal {
-  return { origin: portal.origin, right: scale(portal.right, -1), up: portal.up, normal: scale(portal.normal, -1) };
+  return { ...portal, right: scale(portal.right, -1), normal: scale(portal.normal, -1) };
 }
 
 export function doorwaysOf(pair: PortalPair): readonly Crossing[] {
@@ -194,6 +199,7 @@ export function doorwaysOf(pair: PortalPair): readonly Crossing[] {
 }
 
 export function crossingOf(pair: PortalPair, before: Vec3, after: Vec3): Crossing | null {
+  if (!isOpen(pair)) return null;
   const middle = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
   return doorwaysOf(pair).find((doorway) => steppedThrough(doorway.entry, middle(before), middle(after))) ?? null;
 }

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import type { BodyPose } from '../src/engine/body/anatomy.ts';
+import type { FrameView } from '../src/engine/gpu/view.ts';
+import { lensOf, withPortals } from '../src/app/portal-views.ts';
 import { gardenSites } from '../src/engine/world/garden.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
 import { surfaceHeight } from '../src/engine/world/terrain.ts';
@@ -248,4 +251,15 @@ test('all four faces of the pair are doorways, each paired with the same face of
   assert.equal(doorways.length, 4);
   doorways.forEach((doorway) => assert.ok(dot(doorway.entry.normal, doorway.entry.normal) > 0.999 && doorway.entry.origin !== doorway.exit.origin));
   assert.ok(dot(doorways[2]!.entry.normal, near.normal) < -0.999 && dot(doorways[2]!.exit.normal, far.normal) < -0.999);
+});
+
+test('a portal shows its window from behind as well as from the front', () => {
+  const pair = { near, far };
+  for (const ahead of [6, -6]) {
+    const eye = eyeFrom(near, 0, 0.2, ahead);
+    const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
+    const view = { ...lensOf(camera, 1.6), portals: [near, far], walker: eyeFrom(near, 0, 0, ahead) } as unknown as FrameView;
+    const shown = withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null }, { pair, arches: [near, far], sight: { clear: () => true } as unknown as Sight, grassy: () => false });
+    assert.equal(shown.window?.portal, 0, `no window seen from ${ahead} m`);
+  }
 });

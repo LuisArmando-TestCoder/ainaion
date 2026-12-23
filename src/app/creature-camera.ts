@@ -1,5 +1,5 @@
 /** @central Cameras that stand beside a creature or fly beside a space whale, for looking at one closely while testing. */
-import { type Creature } from '../engine/life/index.ts';
+import { type Creature, type Monster } from '../engine/life/index.ts';
 import { add, cross, normalize, scale } from '../engine/math/index.ts';
 import { type Whale, whaleAt } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
@@ -28,4 +28,14 @@ export function whaleView(whale: Whale, seconds: number, fieldOfView: number): C
   const right = normalize(cross(heading, up));
   const offset = add(add(scale(right, WHALE_SIDE), scale(up, -WHALE_BELOW)), scale(heading, WHALE_AHEAD));
   return { eye: add(at, scale(offset, whale.lengthMetres)), target: at, up, fieldOfView };
+}
+
+export type Standpoint = readonly [right: number, up: number, ahead: number];
+const MONSTER_MIDDLE = 1.6;
+
+export function monsterView({ at, heading }: Monster, [aside, above, onward]: Standpoint, fieldOfView: number): CameraPose {
+  const up = normalize(at);
+  const right = normalize(cross(heading, up));
+  const offset = add(add(scale(right, aside), scale(up, above)), scale(heading, onward));
+  return { eye: add(at, offset), target: add(at, scale(up, MONSTER_MIDDLE)), up, fieldOfView };
 }

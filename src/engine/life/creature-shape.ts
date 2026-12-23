@@ -9,6 +9,7 @@ export interface Capsule {
   readonly toRadius: number;
   readonly fromColor: Vec3;
   readonly toColor: Vec3;
+  readonly glow?: number;
 }
 
 const LOOK_SHARE = 0.6;

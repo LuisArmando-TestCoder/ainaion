@@ -1,4 +1,5 @@
 import { type Capture, createCaptureTexture, readTexture } from '../engine/gpu/index.ts';
+import type { Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import { SETTINGS } from '../config/settings.ts';
 
@@ -10,6 +11,7 @@ export interface DebugState {
   readonly chunksDrawn: number;
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
+  readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 
@@ -19,6 +21,7 @@ export interface DebugHandle {
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null) => void;
+  readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
   readonly capture: (width: number, height: number) => Promise<string>;
@@ -48,6 +51,7 @@ export interface DebugHooks {
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null) => void;
+  readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
@@ -62,6 +66,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     setView: hooks.setView,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
+    watchMonster: hooks.watchMonster,
     state: hooks.state,
     settings: SETTINGS,
     capture: async (width, height) => {

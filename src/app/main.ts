@@ -7,8 +7,8 @@ import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
-import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { carriedPose, doorPair, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, fromRuinFrame, lighthouseNear, LIGHTHOUSE, gardenDoors, gardenPairNear, nearestPair, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, surfaceRadius, treeSiteNear, withRuins, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -17,7 +17,7 @@ import { clockText } from './clock-text.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createStatsOverlay } from './stats-overlay.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
-import { creatureView, whaleView } from './creature-camera.ts';
+import { creatureView, monsterView, whaleView } from './creature-camera.ts';
 import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
 import { buildFrameView } from './frame-view.ts';
@@ -33,6 +33,7 @@ const CAMERA_SIDE_ANGLE = -0.75;
 const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 60;
 const PORTAL_VIEW_METRES = 7;
+const MONSTER_VIEW_METRES = 10;
 const GRASSY_MEADOW = 0.05;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
@@ -101,6 +102,11 @@ async function start(): Promise<void> {
   const snapshot = (): Snapshot => ({ body: simulation.body(), camera: cameraPose() });
   const doors = gardenDoors(planet.seed);
   let pair: PortalPair | null = gardenPairNear(doors, home);
+  const pairInPlay = (): PortalPair | null => {
+    const { door } = simulation.monster();
+    const here = simulation.walker().position;
+    return nearestPair(here, [gardenPairNear(doors, here), door && doorPair(door)]);
+  };
   const meadows = pastureOf(planet);
   const grassy = (point: Vec3): boolean => meadows.meadow(normalize(point)) > GRASSY_MEADOW;
   let arches = archesNear(doors, home, pair);
@@ -139,7 +145,7 @@ async function start(): Promise<void> {
       goTo: (place) => {
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
-        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'lighthouse' || place === 'garden' || place === 'pillars' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
+        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'lighthouse' || place === 'garden' || place === 'pillars' || place === 'monster' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
         const garden = place === 'garden' ? nearestGardenGate(here, planet.seed) : undefined;
         if (garden) {
           arriveAt(garden.at, garden.facing);
@@ -147,6 +153,11 @@ async function start(): Promise<void> {
         }
         if (place === 'lighthouse' && lighthouse) {
           arriveAt(normalize(fromRuinFrame(lighthouse, [0, 0, LIGHTHOUSE.viewMetres])), scaled(lighthouse.forward, -1));
+          return true;
+        }
+        if (place === 'monster') {
+          const { at, heading: ahead } = simulation.monster();
+          arriveAt(normalize(add(at, scaled(ahead, MONSTER_VIEW_METRES))), scaled(ahead, -1));
           return true;
         }
         const colonnade = place === 'pillars' ? nearestPillarField(here, planet.seed) : undefined;
@@ -179,7 +190,7 @@ async function start(): Promise<void> {
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     travel.beingMoved(before, simulation.walker().position);
     if (!travel.lag()) {
-      pair = gardenPairNear(doors, simulation.walker().position);
+      pair = pairInPlay();
       arches = archesNear(doors, simulation.walker().position, pair);
     }
     digging.step(simulation.walker(), controls.move.digging, seconds);
@@ -233,6 +244,7 @@ async function start(): Promise<void> {
     },
     watchCreature: (index) => watch(index === null ? null : () => creatureView(simulation.creatures()[index]!, camera.pose().fieldOfView)),
     watchWhale: (index) => watch(index === null ? null : () => whaleView(WHALES[index]!, simulation.seconds(), camera.pose().fieldOfView)),
+    watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     drawInto,
     growTree: renderer.growTree,
     profile: (output, frames) =>
@@ -251,6 +263,7 @@ async function start(): Promise<void> {
         chunksDrawn: stats.chunksDrawn,
         triangles: stats.triangles,
         buildMilliseconds: timings,
+        monster: { errand: simulation.monster().errand, metres: Number(distanceBetween(simulation.monster().at, walker.position).toFixed(1)), openness: simulation.monster().door?.openness ?? 0 },
         creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };
     },

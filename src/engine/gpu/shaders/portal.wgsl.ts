@@ -36,7 +36,7 @@ struct PortalOut {
 fn portalVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) which: u32) -> PortalOut {
   let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
   let portal = portals[which];
-  let local = corners[vertex] * (HALF + vec2f(RIM * 1.5));
+  let local = corners[vertex] * (HALF + vec2f(RIM * 1.5)) * (1.5 - 0.5 * portal.right.w);
   let world = portal.origin.xyz + portal.right.xyz * local.x + portal.up.xyz * local.y;
   return PortalOut(frame.viewProjection * vec4f(world, 1.0), local, which);
 }
@@ -52,21 +52,23 @@ fn archDistance(p: vec2f) -> f32 {
 @fragment
 fn portalFragment(in: PortalOut) -> @location(0) vec4f {
   let portal = portals[in.which];
-  let away = archDistance(in.local);
-  if (away > RIM * 1.5) {
+  let openness = portal.right.w;
+  let spread = vec2f(smoothstep(0.15, 1.0, openness), smoothstep(0.0, 0.6, openness)) + vec2f(0.004);
+  let rim = RIM * (0.02 + 0.98 * smoothstep(0.0, 0.3, openness));
+  let away = archDistance(in.local / spread) * min(spread.x, spread.y);
+  if (away > rim * 1.5) {
     discard;
   }
   let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0).rgb;
-  let inFront = dot(frame.camera.xyz - portal.origin.xyz, portal.normal.xyz) > 0.0;
   let shimmer = 0.85 + 0.15 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0);
   if (away < 0.0) {
-    if (portal.origin.w < 0.5 || !inFront) {
+    if (portal.origin.w < 0.5) {
       discard;
     }
     let edge = smoothstep(-0.22, 0.0, away);
     return vec4f(mix(seen, RIM_WARM, edge * edge * 0.75), 1.0);
   }
-  let band = 1.0 - smoothstep(0.0, RIM * 1.5, away);
+  let band = 1.0 - smoothstep(0.0, rim * 1.5, away);
   if (band < 0.08) {
     discard;
   }

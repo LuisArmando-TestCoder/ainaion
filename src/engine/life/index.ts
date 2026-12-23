@@ -6,6 +6,8 @@ export * from './footfalls.ts';
 export * from './hearing.ts';
 export * from './limb-motor.ts';
 export * from './mind.ts';
+export * from './monster-shape.ts';
+export * from './monster.ts';
 export * from './pathfinding.ts';
 export * from './population.ts';
 export * from './routine.ts';

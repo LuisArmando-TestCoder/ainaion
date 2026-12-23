@@ -1,5 +1,5 @@
 /** @central Portals live in gardens and nowhere else. Every garden holds one portal standing at its centre, facing the garden's north gate; where the garden lies under the sea the portal stands on the water. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
-import { dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, type GardenSite } from './garden.ts';
 import { portalOn, type Portal, type PortalPair } from './portal.ts';
 import { surfaceHeight } from './terrain.ts';
@@ -40,7 +40,7 @@ export const GARDEN_PORTALS = {
 
 export function archesNear(doors: readonly GardenDoor[], position: Vec3, pair: PortalPair | null): readonly Portal[] {
   if (!pair) return [];
-  const others = doors.filter((door) => door.portal !== pair.near && door.portal !== pair.far);
+  const others = doors.filter((door) => door.portal.origin !== pair.near.origin && door.portal.origin !== pair.far.origin);
   const nearestFirst = others.sort((a, b) => dot(b.site.centre, position) - dot(a.site.centre, position));
   return [pair.near, pair.far, ...nearestFirst.slice(0, GARDEN_PORTALS.archesDrawn).map((door) => door.portal)];
 }
@@ -49,4 +49,9 @@ export function gardenPairNear(doors: readonly GardenDoor[], position: Vec3): Po
   if (doors.length === 0) return null;
   const nearest = doors.reduce((best, door) => (dot(door.site.centre, position) > dot(best.site.centre, position) ? door : best));
   return { near: nearest.portal, far: doors[nearest.leadsTo]!.portal };
+}
+
+export function nearestPair(position: Vec3, pairs: readonly (PortalPair | null)[]): PortalPair | null {
+  const away = ({ near, far }: PortalPair): number => Math.min(distanceBetween(near.origin, position), distanceBetween(far.origin, position));
+  return pairs.reduce((nearest, pair) => (pair && (!nearest || away(pair) < away(nearest)) ? pair : nearest), null);
 }

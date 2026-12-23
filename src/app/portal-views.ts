@@ -2,7 +2,7 @@
 import { type BodyPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow } from '../engine/gpu/index.ts';
 import { add, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clipPlaneOf, type Crossing, doorwaysOf, flipped, inDoorway, inPortal, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, flipped, inDoorway, inPortal, isOpen, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
 export const NEAR = 0.05;
@@ -47,7 +47,7 @@ const middleOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.w
 const footOf = (portal: Portal): Vec3 => add(portal.origin, scale(portal.up, PORTAL.sunk - PORTAL.height / 2));
 
 export function doorwayOf(pair: PortalPair | null, walker: Vec3): Crossing | null {
-  if (!pair) return null;
+  if (!pair || !isOpen(pair)) return null;
   const waist = middleOf(walker);
   const entering = (portal: Portal): boolean => inDoorway(portal, waist) && inPortal(portal, waist)[2] > 0;
   return doorwaysOf(pair).find((doorway) => entering(doorway.entry)) ?? null;
@@ -68,7 +68,7 @@ type Beyond = Pick<FrameView, 'walker' | 'grass' | 'figure'>;
 function windowThrough(view: FrameView, shot: Shot, seen: Crossing, beyond: Beyond): PortalWindow {
   const lens = lensOf(cameraBeyond(shot.camera, seen.entry, seen.exit), shot.aspect);
   return {
-    portal: view.portals.indexOf(seen.entry),
+    portal: view.portals.findIndex(({ origin }) => origin === seen.entry.origin),
     share: shareOf(shot.detail),
     region: screenRegionOf(seen.entry, view.viewProjection),
     beyond: { ...view, ...lens, clip: clipPlaneOf(seen.exit), portals: [], window: undefined, ...beyond },

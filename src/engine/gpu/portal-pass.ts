@@ -11,7 +11,7 @@ const QUAD_VERTICES = 6;
 
 export function packPortals(portals: readonly Portal[], open: number | undefined, out: Float32Array): Float32Array {
   portals.slice(0, PORTAL_SLOTS).forEach((portal, index) => {
-    out.set([...portal.origin, index === open ? 1 : 0, ...portal.right, 0, ...portal.up, 0, ...portal.normal, 0], index * PORTAL_FLOATS);
+    out.set([...portal.origin, index === open ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, 0, ...portal.normal, 0], index * PORTAL_FLOATS);
   });
   return out;
 }

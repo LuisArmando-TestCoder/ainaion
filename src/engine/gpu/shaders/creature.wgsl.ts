@@ -16,6 +16,7 @@ struct Capsule {
   tip: vec4f,
   tailColor: vec4f,
   tipColor: vec4f,
+  cut: vec4f,
 }
 
 @group(1) @binding(0) var<storage, read> capsules: array<Capsule>;
@@ -25,6 +26,8 @@ struct VertexOut {
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
   @location(2) albedo: vec3f,
+  @location(3) @interpolate(flat) glow: f32,
+  @location(4) @interpolate(flat) cut: vec4f,
 }
 
 fn capsuleBasis(axis: vec3f) -> mat3x3f {
@@ -42,14 +45,21 @@ fn vertexMain(@location(0) sphere: vec4f, @builtin(instance_index) index: u32) -
   let radius = select(capsule.tail.w, capsule.tip.w, upper);
   let normal = capsuleBasis(capsule.tip.xyz - capsule.tail.xyz) * sphere.xyz;
   let world = centre + normal * radius;
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, pow(select(capsule.tailColor.rgb, capsule.tipColor.rgb, upper), vec3f(2.2)));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, pow(select(capsule.tailColor.rgb, capsule.tipColor.rgb, upper), vec3f(2.2)), capsule.tailColor.w, capsule.cut);
+}
+
+fn groundShade(world: vec3f) -> f32 {
+  let height = length(world) - PLANET_RADIUS - terrainHeight(normalize(world));
+  return mix(${CREATURE_GROUND_SHADE.darkest}, 1.0, smoothstep(0.0, ${CREATURE_GROUND_SHADE.depth}, height));
 }
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
-  let height = length(in.world) - PLANET_RADIUS - terrainHeight(normalize(in.world));
-  let occlusion = mix(${CREATURE_GROUND_SHADE.darkest}, 1.0, smoothstep(0.0, ${CREATURE_GROUND_SHADE.depth}, height));
-  return vec4f(litSurface(in.world, normalize(in.normal), in.albedo * occlusion, occlusion), 1.0);
+  let occlusion = groundShade(in.world);
+  if (dot(in.world, in.cut.xyz) + in.cut.w < 0.0 || dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
+  return vec4f(litSurface(in.world, normalize(in.normal), in.albedo * occlusion, occlusion) + in.albedo * in.glow, 1.0);
 }
 `;
 }

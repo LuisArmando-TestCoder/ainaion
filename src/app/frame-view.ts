@@ -3,7 +3,7 @@ import { type BodyPose, boneDualQuaternions, capsulesOf } from '../engine/body/i
 import { CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_CAPSULES, packCapsules } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { length } from '../engine/math/index.ts';
-import { type Simulation } from '../engine/physics/index.ts';
+import { castsShadow, monsterShown, type Simulation } from '../engine/physics/index.ts';
 import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
@@ -33,12 +33,13 @@ function mainView(simulation: Simulation, camera: CameraPose, body: BodyPose, as
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);
-  const creatureCapsuleCount = packCapsules(animals.flat(), capsules);
+  const monster = monsterShown(simulation.monster());
+  const creatureCapsuleCount = packCapsules([...animals, ...monster].flat(), capsules);
   return {
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...animals],
+    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.filter(castsShadow)).filter((body) => body.length > 0)],
     clip: OPEN_SPACE,
     grass: simulation.walker().position,
     figure: undefined,

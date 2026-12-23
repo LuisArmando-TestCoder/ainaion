@@ -1,3 +1,4 @@
+import { OPEN_SPACE, type Plane } from '../world/portal.ts';
 import { createCapsuleMesh } from './capsule-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { creatureWgsl } from './shaders/creature.wgsl.ts';
@@ -12,6 +13,8 @@ export interface CapsuleInstance {
   readonly toRadius: number;
   readonly fromColor: Point;
   readonly toColor: Point;
+  readonly glow?: number;
+  readonly clip?: Plane;
 }
 
 export interface CreaturePass {
@@ -19,13 +22,13 @@ export interface CreaturePass {
   readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
-export const CAPSULE_FLOATS = 16;
+export const CAPSULE_FLOATS = 20;
 export const MOST_CAPSULES = 512;
 
 export function packCapsules(capsules: readonly CapsuleInstance[], target: Float32Array): number {
   const count = Math.min(capsules.length, Math.floor(target.length / CAPSULE_FLOATS));
   capsules.slice(0, count).forEach((capsule, index) =>
-    target.set([...capsule.from, capsule.fromRadius, ...capsule.to, capsule.toRadius, ...capsule.fromColor, 0, ...capsule.toColor, 0], index * CAPSULE_FLOATS),
+    target.set([...capsule.from, capsule.fromRadius, ...capsule.to, capsule.toRadius, ...capsule.fromColor, capsule.glow ?? 0, ...capsule.toColor, capsule.glow ?? 0, ...(capsule.clip ?? OPEN_SPACE)], index * CAPSULE_FLOATS),
   );
   return count;
 }
