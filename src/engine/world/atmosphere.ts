@@ -49,6 +49,10 @@ export function scaleMedia(media: AtmosphereMedia, unitsPerKm: number): Atmosphe
 
 export const ATMOSPHERE = scaleMedia(EARTH_MEDIA_PER_KM, PLANET.atmosphereHeight / EARTH_ATMOSPHERE_KM);
 
+export const NIGHT_SKY = {
+  ambient: [0.1, 0.12, 0.3] as Rgb,
+} as const;
+
 export const MOONLIGHT = {
   fullMoonFraction: 0.012,
   tint: [0.82, 0.88, 1.0] as Rgb,

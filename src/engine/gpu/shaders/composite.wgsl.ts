@@ -586,7 +586,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       color = moon.rgb;
     }
     if (frame.auroraLow.a > 0.0 && !blocked) {
-      color += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.camera.w) * frame.auroraLow.a;
+      let auroraCell = vec2i(clip.xy) & vec2i(1);
+      let auroraJitter = f32(auroraCell.x * 2 + (auroraCell.x ^ auroraCell.y)) * 0.25 + 0.125;
+      color += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, auroraJitter) * frame.auroraLow.a;
     }
   }
   let surface = seaLimit(origin, direction, limit);

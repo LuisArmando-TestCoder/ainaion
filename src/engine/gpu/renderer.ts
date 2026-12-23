@@ -71,9 +71,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('inverseViewProjection', lens.inverseViewProjection);
     put('camera', [...view.camera, view.seconds]);
     put('sun', [...view.sun, view.sunIntensity]);
-    const aurora = auroraOver(view.camera, view.sun, planet.seed);
+    const aurora = auroraOver(view.camera, view.sun, planet.seed, view.seconds);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
+    put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
     put('walker', [...view.walker, 0]);
     const bed = bedHolding(view.sandBeds, view.walker, view.sandBedPressed);
     world.showSandBed(bed);

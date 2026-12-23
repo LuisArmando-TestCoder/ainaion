@@ -1,3 +1,5 @@
+import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
+import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
 import { GARDENS } from '../../world/garden.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
@@ -7,6 +9,8 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+
+const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
 export function terrainWgsl(seed: number): string {
   return `
@@ -18,6 +22,7 @@ ${CASTER_SHADOW_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
+${GROUND_PALETTE_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -249,7 +254,9 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);
   let albedo = mix(sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow, tended.rgb, tended.a);
-  let ambient = mix(SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * TURF_SHADE * meadow + SNOW_SHADOW * snow, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow;
+  let states = dayStateShares(sun, up);
+  let shaded = ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ruledShadow(grassColor * TURF_SHADE, ${biomeIndex('meadow')}u, states) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow;
+  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
   var color = mix(ambient, lit + ambient, contrast);
 

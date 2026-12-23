@@ -1,3 +1,4 @@
+import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
@@ -7,7 +8,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 
 export const SKY_WGSL = `
 const SUN_COLOR = vec3f(1.0, 0.96, 0.9);
-const NIGHT_LIGHT = vec3f(0.010, 0.013, 0.022);
+const NIGHT_LIGHT = vec3f(${NIGHT_SKY.ambient.map((channel) => channel.toFixed(4)).join(', ')});
 const PI = 3.14159265;
 
 fn raySphere(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
