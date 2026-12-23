@@ -2,7 +2,9 @@
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
-import { angleApart, crownOf, diceOf, floorAt, FULL_TURN, ribAt, SANCTUARY, wallSpans, wallTop, type Dice, type Lintel, type SanctuaryPlan, type WallRing } from '../../world/sanctuary-plan.ts';
+import type { Hall } from '../../world/sanctuary-maze.ts';
+import { archPoint, crownOf, diceOf, floorAt, hallHalfWidth, HALLS, rampartOf, vaultCells, vaultHeight, vaultStands, ribAt, SANCTUARY, wallSpans, wallTop, type Dice, type Lintel, type SanctuaryPlan, type WallRing } from '../../world/sanctuary-plan.ts';
+import { FULL_TURN, angleApart } from '../../world/turns.ts';
 import { unitOf, type Brush, type Stuff } from './brush.ts';
 import { at, inward, outward, pick, plus, spread, UP } from './polar.ts';
 import { hoopArcs, type Chore } from './stone.ts';
@@ -20,6 +22,8 @@ export const VINES = {
   branches: 0.05,
   clearOfHeads: 2.4,
   climbersPerMetre: 0.4,
+  climbersPerHallMetre: 0.2,
+  strandsPerVaultEdge: 0.16,
   climbersEachChore: 8,
   strandsPerRib: 7,
 } as const;
@@ -108,14 +112,14 @@ function climb(brush: Brush, plan: SanctuaryPlan, wall: WallRing, side: 1 | -1, 
 
 function arcOfFlowers(brush: Brush, centre: number, radius: number, base: number, halfWidth: number, spring: number, foot: number, depth: number, dice: Dice, paint: StrandPaint): void {
   const jamb = spring - foot;
-  const round = Math.PI * halfWidth;
+  const round = halfWidth * 4 * (Math.PI / 3);
   const whole = 2 * jamb + round;
   const spots = Math.round(whole / 0.1);
   for (let index = 0; index < spots; index++) {
     const way = (index / spots) * whole;
-    const turn = Math.min(Math.PI, Math.max(0, (way - jamb) / halfWidth));
-    const height = way < jamb ? foot + way : way > jamb + round ? foot + whole - way : spring + Math.sin(turn) * halfWidth;
-    const aside = Math.cos(turn) * halfWidth;
+    const arch = archPoint(halfWidth, Math.min(1, Math.max(0, (way - jamb) / round)));
+    const height = way < jamb ? foot + way : way > jamb + round ? foot + whole - way : spring + arch.height;
+    const { aside } = arch;
     const angle = centre + (aside + spread(dice, 0.24)) / radius;
     const out = spread(dice, depth);
     const spot = at(radius + out, angle, base + height + spread(dice, 0.24));
@@ -130,8 +134,9 @@ function arcOfFlowers(brush: Brush, centre: number, radius: number, base: number
 }
 
 function flowerArcs(brush: Brush, plan: SanctuaryPlan, gate: number, dice: Dice, paint: StrandPaint): void {
-  const wall = plan.walls[0]!;
-  arcOfFlowers(brush, gate, wall.radius, floorAt(plan, wall.radius), SANCTUARY.gateHalfWidth + 0.22, SANCTUARY.gateSpring, 0.4, wall.thick / 2 + 0.12, dice, paint);
+  for (const wall of [plan.walls[0]!, rampartOf(plan)]) {
+    if (wallSpans(plan, wall, gate).length > 0) arcOfFlowers(brush, gate, wall.radius, floorAt(plan, wall.radius), SANCTUARY.gateHalfWidth + 0.22, SANCTUARY.gateSpring, 0.4, wall.thick / 2 + 0.12, dice, paint);
+  }
   const inner = plan.walks[0]![0] - 1.4;
   arcOfFlowers(brush, gate, inner, floorAt(plan, inner), SANCTUARY.pathHalfWidth + 0.28, 2.3, 0, 0.16, dice, paint);
 }
@@ -179,16 +184,30 @@ function drapeDome(brush: Brush, plan: SanctuaryPlan, dice: Dice, paint: StrandP
   }
 }
 
+function drapeVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice, paint: StrandPaint): void {
+  const [cells, half] = [vaultCells(hall), hallHalfWidth(hall)];
+  for (let cell = 0; cell < cells; cell++) {
+    for (let part = 0; part < HALLS.vaultParts; part++) {
+      const isEdge = vaultStands(plan, hall, cell, part) && !vaultStands(plan, hall, (cell + 1) % cells, part);
+      if (!isEdge || dice() > VINES.strandsPerVaultEdge) continue;
+      const radius = hall.middle - half + ((part + dice()) / HALLS.vaultParts) * 2 * half;
+      const height = vaultHeight(hall, radius);
+      hangStrand(brush, at(radius, ((cell + 1) / cells) * FULL_TURN, SANCTUARY.floor + height), overheadLength(height, dice), dice, paint);
+    }
+  }
+}
+
 export function vineChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] {
   const dice = diceOf(plan.seed, 80);
   const paint: StrandPaint = { leaves: flora.greens, blossoms: flora.flowers, stuff: 'plant' };
-  const climbers = (wall: WallRing): number => Math.ceil((FULL_TURN * wall.radius * VINES.climbersPerMetre) / VINES.climbersEachChore);
+  const climbers = (wall: WallRing): number => Math.ceil((FULL_TURN * wall.radius * (wall.radius > SANCTUARY.heartRadius ? VINES.climbersPerHallMetre : VINES.climbersPerMetre)) / VINES.climbersEachChore);
   return [
     ...plan.walls.flatMap((wall) => Array.from({ length: climbers(wall) }, () => () => {
       for (let climber = 0; climber < VINES.climbersEachChore; climber++) climbWall(brush, plan, wall, dice, paint);
     })),
     ...plan.walls.map((wall) => () => curtainOpenings(brush, plan, wall, dice, paint)),
     () => plan.lintels.forEach((lintel) => drapeLintel(brush, plan, lintel, dice, paint)),
+    ...plan.halls.map((hall) => () => drapeVault(brush, plan, hall, dice, paint)),
     () => drapeDome(brush, plan, dice, paint),
     ...plan.gates.map((gate) => () => flowerArcs(brush, plan, gate, dice, paint)),
   ];

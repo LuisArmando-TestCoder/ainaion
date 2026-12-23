@@ -201,7 +201,7 @@ fn hills(p: vec3f, seed: u32) -> f32 {
   return ${f32(T.hillAmplitude)} * (fbm3(p * ${f32(T.hillFrequency)}, seed + 70u, ${T.hillOctaves}u) * 0.5 + 0.5);
 }
 
-fn surfaceHeight(p: vec3f, seed: u32) -> f32 {
+fn wildHeight(p: vec3f, seed: u32) -> f32 {
   let mask = mountainMask(p, seed);
   let dry = dryness(p, seed);
   return ${f32(T.baseHeight)}

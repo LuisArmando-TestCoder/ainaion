@@ -1,9 +1,9 @@
 /** @central The portals of gardens. Every garden on dry land holds one portal standing at its centre, facing the garden's north gate, and leads to another garden on dry land; a garden under the sea has a sanctuary instead, whose portals are in ruin-portals.ts. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
 import { distanceBetween, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { gardenSites, type GardenSite } from './garden.ts';
-import { liesInWater } from './sanctuary-site.ts';
+import { gardenSites, type GardenSite } from './garden-sites.ts';
+import { liesInWater } from './ground.ts';
 import { portalOn, type Portal, type PortalPair } from './portal.ts';
-import { surfaceHeight } from './terrain.ts';
+import { surfaceHeight } from './ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export interface GardenDoor {

@@ -381,7 +381,7 @@ fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> ve
   let clumps = grainAt(p * 5.2, 74u) * 0.6 + grainAt(p * 13.0, 75u) * 0.4;
   let damp = 1.0 - smoothstep(0.2, ${f(SANCTUARY_LOOK.dampMetres)}, p.y);
   let settles = max(facingUp, 0.0);
-  let held = broad + 0.2 * settles + 0.42 * crack * smoothstep(0.35, 0.65, broad) + 0.24 * damp + 0.5 * (clumps - 0.5) - 0.02 * max(p.y - 1.0, 0.0);
+  let held = broad + 0.05 * settles + 0.42 * crack * smoothstep(0.35, 0.65, broad) + 0.24 * damp * (1.0 - 0.6 * settles) + 0.5 * (clumps - 0.5) - 0.02 * max(p.y - 1.0, 0.0);
   let cover = smoothstep(0.66, 0.74, held) * step(-0.2, p.y);
   let rim = 1.0 - smoothstep(0.7, 0.86, held);
   let cushion = sanctuary.moss.rgb * vec3f(0.82, 0.86, 0.9) * (0.4 + 0.8 * clumps + 0.25 * brushed);

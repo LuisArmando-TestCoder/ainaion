@@ -1,5 +1,6 @@
 /** @central The garden layout of garden.ts written again for the GPU, from the same GARDENS table, so the shaders find the same paths, beds and ponds the CPU does. verify/garden-agreement.ts holds the two to each other. */
-import { GARDEN_GROUNDS, GARDENS, ROOM_PLANTINGS } from './garden.ts';
+import { GARDENS } from './garden-sites.ts';
+import { GARDEN_GROUNDS, ROOM_PLANTINGS } from './garden.ts';
 import { PLANET } from './terrain-params.ts';
 
 const f = (value: number): string => value.toFixed(4);

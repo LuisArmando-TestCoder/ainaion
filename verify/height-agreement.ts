@@ -1,6 +1,6 @@
 import { createRng } from '../src/engine/rng/rng.ts';
 import { gradientNoise3 } from '../src/engine/world/noise.ts';
-import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { groundWgsl, surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
 
@@ -16,13 +16,14 @@ export interface AgreementReport {
 async function gpuEvaluate(device: GPUDevice, points: Float32Array, seed: number): Promise<Float32Array> {
   const module = device.createShaderModule({
     code: `${WORLD_WGSL}
+${groundWgsl(seed)}
 @group(0) @binding(0) var<storage, read> points: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> results: array<vec2f>;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x < arrayLength(&results)) {
     let p = points[id.x];
-    results[id.x] = vec2f(surfaceHeight(p.xyz, ${seed >>> 0}u), gradientNoise3(p.xyz * p.w, ${seed >>> 0}u));
+    results[id.x] = vec2f(surfaceHeight(p.xyz), gradientNoise3(p.xyz * p.w, ${seed >>> 0}u));
   }
 }`,
   });

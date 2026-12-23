@@ -6,7 +6,7 @@ import { AURORA_STORM, auroraStorm, flickerKept, type AuroraStorm } from './auro
 import { smoothstep } from './noise.ts';
 import { DAY_STATES, FLORA_BIOMES, rulingRoles } from './palettes.ts';
 import type { BiomeShares } from './palette-blend.ts';
-import { surfaceHeight } from './terrain.ts';
+import { surfaceHeight } from './ground.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const AURORA = {

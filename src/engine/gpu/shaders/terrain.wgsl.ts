@@ -3,7 +3,7 @@ import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
-import { GARDENS } from '../../world/garden.ts';
+import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';

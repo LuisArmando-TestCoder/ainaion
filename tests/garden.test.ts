@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gardenAt, gardenFolds, gardenGround, gardenIsAligned, GARDENS, gardenSiteNear, gardenSites, type GardenGround, type GardenSite } from '../src/engine/world/garden.ts';
+import { GARDENS, gardenSiteNear, gardenSites, type GardenSite } from '../src/engine/world/garden-sites.ts';
+import { gardenAt, gardenFolds, gardenGround, gardenIsAligned, type GardenGround } from '../src/engine/world/garden.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 0.25;

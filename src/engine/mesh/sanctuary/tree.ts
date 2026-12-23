@@ -2,7 +2,8 @@
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { TREE_PAINT } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, FULL_TURN, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { diceOf, floorAt, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { FULL_TURN } from '../../world/turns.ts';
 import { colonised } from './growth-rules.ts';
 import { unitOf, type Brush, type Coat } from './brush.ts';
 import { at, onward, outward, pick, plus, spread, UP } from './polar.ts';

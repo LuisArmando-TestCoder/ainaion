@@ -2,36 +2,37 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanctuaryModel } from '../src/engine/mesh/sanctuary/model.ts';
 import { STEP_UP } from '../src/engine/physics/walker.ts';
-import { FAMILIES, metresFromPath, SANCTUARY, topOfStone } from '../src/engine/world/sanctuary-plan.ts';
-import { fromSanctuary, liesInWater, radiusOnSanctuary, sanctuariesOf, SEA_RADIUS, sightAmong, toSanctuary } from '../src/engine/world/sanctuary-site.ts';
-import { gardenSites } from '../src/engine/world/garden.ts';
-import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { FAMILIES, SANCTUARY, topOfStone, vaultSpan, wallTop, type SanctuaryPlan } from '../src/engine/world/sanctuary-plan.ts';
+import { fromSanctuary, radiusOnSanctuary, sanctuariesOf, SEA_RADIUS, sightAmong, toSanctuary } from '../src/engine/world/sanctuary-site.ts';
+import { GARDENS, gardenSites } from '../src/engine/world/garden-sites.ts';
+import { liesInWater, SANCTUARY_ROOM, sanctuaryRooms, surfaceHeight } from '../src/engine/world/ground.ts';
+import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { FULL_TURN } from '../src/engine/world/turns.ts';
+import { add, dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { pouringLevels, pouringSplash } from '../src/app/audio/pouring-voice.ts';
 
 const ruins = sanctuariesOf(WORLD_SEED);
-const OUTSIDE = 23.5;
-const CELL = 0.25;
-const MOST_TRIANGLES = 200_000;
+const CELL = 0.4;
+const MOST_TRIANGLES = 560_000;
 
-function reachesTree(index: number, gate: number): boolean {
-  const { plan } = ruins[index]!;
+function reachableFromTree(plan: SanctuaryPlan): (radius: number, angle: number) => boolean {
+  const edge = plan.floorRadius + SANCTUARY.stairs * SANCTUARY.stairWide + 1;
   const heightAt = (x: number, z: number): number => Math.max(-1.2, topOfStone(plan, Math.sqrt(x * x + z * z), Math.atan2(z, x)));
-  const start = [Math.round((Math.cos(gate) * OUTSIDE) / CELL), Math.round((Math.sin(gate) * OUTSIDE) / CELL)] as const;
-  const seen = new Set([start.join()]);
+  const start = [Math.ceil((SANCTUARY.trunkRadius + 0.5) / CELL), 0] as const;
+  const seen = new Map([[start.join(), heightAt(start[0] * CELL, 0)]]);
   const front: (readonly [number, number])[] = [start];
   for (let cell = front.pop(); cell; cell = front.pop()) {
     const [i, j] = cell;
-    const [x, z] = [i * CELL, j * CELL];
-    if (Math.sqrt(x * x + z * z) < SANCTUARY.trunkRadius + 1) return true;
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
-      const isAhead = Math.abs(Math.atan2(Math.sin(Math.atan2(b, a) - gate), Math.cos(Math.atan2(b, a) - gate))) < 0.5 || Math.sqrt(a * a + b * b) * CELL < SANCTUARY.plazaRadius;
-      if (!isAhead || seen.has(`${a},${b}`) || Math.sqrt(a * a + b * b) * CELL > OUTSIDE + 1) continue;
-      if (heightAt(a * CELL, b * CELL) > heightAt(x, z) + STEP_UP) continue;
-      seen.add(`${a},${b}`);
-      front.push([a, b]);
+    const height = seen.get(cell.join())!;
+    for (const next of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
+      if (seen.has(next.join()) || Math.sqrt(next[0] ** 2 + next[1] ** 2) * CELL > edge) continue;
+      const there = heightAt(next[0] * CELL, next[1] * CELL);
+      if (Math.abs(there - height) > STEP_UP) continue;
+      seen.set(next.join(), there);
+      front.push(next);
     }
   }
-  return false;
+  return (radius, angle) => seen.has([Math.round((Math.cos(angle) * radius) / CELL), Math.round((Math.sin(angle) * radius) / CELL)].join());
 }
 
 test('there is a sanctuary around every garden under the sea and no other, in all four kinds', () => {
@@ -39,18 +40,57 @@ test('there is a sanctuary around every garden under the sea and no other, in al
   assert.deepEqual(new Set(ruins.map(({ plan }) => plan.family)), new Set(FAMILIES));
 });
 
-test('from every gate of every sanctuary the being can walk up to the tree', () => {
-  ruins.forEach(({ plan }, index) => plan.gates.forEach((gate) => assert.ok(reachesTree(index, gate), `${plan.family} ${index}, gate at ${gate.toFixed(2)}`)));
+test('from every gate, and from every hall of the maze, there is a way to the tree', () => {
+  for (const { plan } of ruins) {
+    const isReached = reachableFromTree(plan);
+    plan.gates.forEach((gate) => assert.ok(isReached(plan.floorRadius + 1, gate), `${plan.family}, gate at ${gate.toFixed(2)}`));
+    plan.halls.forEach((hall, ring) =>
+      Array.from({ length: hall.sectors }, (_, sector) => plan.gates[0]! + ((sector + 0.25) / hall.sectors) * FULL_TURN).forEach((angle, sector) => assert.ok(isReached(hall.middle, angle), `${plan.family}, hall ${ring}, room ${sector}`)),
+    );
+  }
 });
 
-test('a sanctuary is one mesh within its budget, and nothing solid stands on a path', () => {
+test('a sanctuary is one mesh within its budget, and the way from the north gate runs straight to the tree', () => {
   for (const sanctuary of ruins) assert.ok(sanctuaryModel(sanctuary).mesh.indices.length / 3 < MOST_TRIANGLES);
   for (const { plan } of ruins) {
-    for (const gate of plan.gates) {
-      for (let radius = SANCTUARY.trunkRadius + 0.5; radius < SANCTUARY.floorRadius; radius += 0.2) {
-        assert.ok(metresFromPath(plan, radius, gate) < SANCTUARY.pathHalfWidth);
-        assert.ok(topOfStone(plan, radius, gate) < 1.2, `${plan.family} blocks its path ${radius.toFixed(1)} m from the tree`);
-      }
+    for (let radius = SANCTUARY.trunkRadius + 0.5; radius < plan.floorRadius; radius += 0.2) {
+      assert.ok(topOfStone(plan, radius, plan.gates[0]!) < 1.2, `${plan.family} blocks its way in ${radius.toFixed(1)} m from the tree`);
+    }
+  }
+});
+
+test('halls are roofed in some places and open to the sun in others, and walls stand tall in some and have crumbled in others', () => {
+  for (const { plan } of ruins) {
+    const spots = plan.halls.flatMap((hall) => Array.from({ length: 200 }, (_, index) => [hall, (index / 200) * FULL_TURN] as const));
+    const roofed = spots.filter(([hall, angle]) => vaultSpan(plan, hall.middle, angle)).length / spots.length;
+    assert.ok(roofed > 0.2 && roofed < 0.75, `${plan.family}: ${roofed.toFixed(2)} of the halls is roofed`);
+    const tops = plan.walls.slice(1).flatMap((wall) => Array.from({ length: 200 }, (_, index) => wallTop(plan, wall, (index / 200) * FULL_TURN) / wall.height));
+    assert.ok(Math.min(...tops) < 0.25 && Math.max(...tops) > 0.95, plan.family);
+  }
+});
+
+test('sanctuaries and gardens never stand in each other, and most sanctuaries have three times their old width', () => {
+  const rooms = sanctuaryRooms(WORLD_SEED);
+  for (const room of rooms) {
+    const reach = room.floorRadius + SANCTUARY_ROOM.stairs;
+    const metresTo = (other: Vec3): number => Math.acos(dot(room.up, normalize(other))) * SEA_RADIUS;
+    gardenSites(WORLD_SEED).filter((site) => !rooms.some((other) => other.site.id === site.id)).forEach((site) => assert.ok(metresTo(site.centre) > reach + GARDENS.radius));
+    rooms.filter((other) => other !== room).forEach((other) => assert.ok(metresTo(other.up) > reach + other.floorRadius + SANCTUARY_ROOM.stairs));
+  }
+  assert.ok(rooms.filter(({ floorRadius }) => floorRadius >= SANCTUARY_ROOM.narrowest).length >= 5);
+});
+
+test('the ground gives way to a sanctuary in a slope with no cliff', () => {
+  for (const { up, floorRadius, site } of sanctuaryRooms(WORLD_SEED)) {
+    for (let turn = 0; turn < 24; turn++) {
+      const aside = add(scale(site.east, Math.cos((turn / 24) * FULL_TURN)), scale(site.north, Math.sin((turn / 24) * FULL_TURN)));
+      const heightAt = (metres: number): number => {
+        const flat = scale(normalize(add(scale(up, Math.cos(metres / SEA_RADIUS)), scale(aside, Math.sin(metres / SEA_RADIUS)))), PLANET.radius);
+        return surfaceHeight(flat[0], flat[1], flat[2], WORLD_SEED);
+      };
+      const reach = floorRadius + SANCTUARY_ROOM.stairs;
+      for (let metres = 0; metres < reach; metres += 3) assert.ok(heightAt(metres) <= TERRAIN.seaLevel - SANCTUARY_ROOM.shoreBelowSea + 1e-6, 'no hill stands in it');
+      for (let metres = reach; metres < reach + 40; metres += 1) assert.ok(heightAt(metres + 1) - heightAt(metres) < 1.4, `a cliff ${metres - reach} m out`);
     }
   }
 });
@@ -74,9 +114,9 @@ test('a wall hides what is behind it, and a gate does not', () => {
     const sight = sightAmong(open, () => [{ sanctuary, lift: 0, trunk: 1 }]);
     const along = (angle: number, radius: number) => fromSanctuary(sanctuary, [Math.cos(angle) * radius, SANCTUARY.floor + 1.5, Math.sin(angle) * radius]);
     const gate = sanctuary.plan.gates[0]!;
-    assert.ok(sight.clear(along(gate, 25), along(gate, 17.5)), 'through the gate');
-    const hidden = Array.from({ length: 60 }, (_, index) => (index / 60) * 2 * Math.PI).filter((angle) => !sight.clear(along(angle, 25), along(angle, 17.5)));
-    assert.ok(hidden.length > 30, `${hidden.length} of 60 bearings are walled`);
+    assert.ok(sight.clear(along(gate, 21), along(gate, 17.5)), 'through the gate');
+    const hidden = Array.from({ length: 60 }, (_, index) => (index / 60) * 2 * Math.PI).filter((angle) => !sight.clear(along(angle, 21), along(angle, 17.5)));
+    assert.ok(hidden.length > 20, `${hidden.length} of 60 bearings are walled`);
   }
 });
 

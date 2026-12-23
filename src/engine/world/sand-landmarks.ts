@@ -3,7 +3,7 @@ import { dot, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { gradientNoise3 } from './noise.ts';
-import { surfaceHeight } from './terrain.ts';
+import { surfaceHeight } from './ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const LANDMARKS: GrassLayer = {

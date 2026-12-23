@@ -1,6 +1,7 @@
 /** @central The three recursive rules a tree of a sanctuary grows by, one for each part of its life. A sprout unfolds leaves by phyllotaxis: each leaf is the last one turned by the golden angle and lifted a little. A sapling forks as an L-system: every shoot ends in smaller shoots like itself. The limbs of the tree colonise space: twigs reach for free points of the crown, and a point is spent once a twig is near it, so the limbs run where the leaves will be. Every node knows when it is born, as a share of its rule's own time. */
 import type { Vec3 } from '../../math/vec3.ts';
-import { FULL_TURN, type Dice } from '../../world/sanctuary-plan.ts';
+import { type Dice } from '../../world/sanctuary-plan.ts';
+import { FULL_TURN } from '../../world/turns.ts';
 import { crossOf, unitOf } from './brush.ts';
 import { mixed, plus, spread } from './polar.ts';
 

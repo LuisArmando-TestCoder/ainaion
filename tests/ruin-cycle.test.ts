@@ -7,13 +7,14 @@ import { gardenDoors } from '../src/engine/world/garden-portals.ts';
 import { SANCTUARY_VERTEX, sanctuaryModel, STUFFS } from '../src/engine/mesh/sanctuary/model.ts';
 import { farthestRuins, RUIN_PORTAL, ruinPortal } from '../src/engine/world/ruin-portals.ts';
 import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
-import { OUTERMOST, sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
+import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { growthAt, TREE_GROWTH } from '../src/engine/world/tree-growth.ts';
 
 const STEP = 1 / 60;
 const FARTHEST = [1, 2, 1];
 const FAR = 900;
+const OUTERMOST = 60;
 
 interface Told {
   readonly at?: number;
@@ -27,14 +28,15 @@ function lived(ruins: Ruins, seconds: number, metresOf: (time: number) => number
   let now = ruins;
   for (let step = 0; step < Math.round(seconds / STEP); step++) {
     const metres = FARTHEST.map((_, index) => (index === at ? metresOf(step * STEP) : FAR));
-    now = stepRuins(now, FARTHEST, { metres, watches: () => watches, hasCrossed: hasCrossed && step === 0, mayShut }, STEP);
+    now = stepRuins(now, FARTHEST, { metres, edges: metres.map((away) => away - OUTERMOST), watches: () => watches, hasCrossed: hasCrossed && step === 0, mayShut }, STEP);
   }
   return now;
 }
 
+const NEAR = OUTERMOST + 25;
 const TOUCHING = AWAKENING.opensWithin - 0.2;
-const opened = (): Ruins => lived(lived(ruinsAsleep(3), 20, () => 50), 10, () => TOUCHING);
-const shutAfterCrossing = (): Ruins => lived(lived(opened(), 1, () => 1, { at: 1, hasCrossed: true }), 4, () => 9, { at: 1 });
+const opened = (): Ruins => lived(lived(ruinsAsleep(3), 20, () => NEAR), 10, () => TOUCHING);
+const shutAfterCrossing = (): Ruins => lived(lived(opened(), 1, () => 1, { at: 1, hasCrossed: true }), 4, () => 12, { at: 1 });
 
 test('a passage joins a ruin to the ruin farthest from it, and no garden portal stands in a ruin', () => {
   const ruins = sanctuariesOf(WORLD_SEED);
@@ -55,13 +57,13 @@ test('a ruin portal is the size of the tree it replaces', () => {
 test('however fast the being comes, the ruin has risen before it is reached', () => {
   for (const speed of [1.2, 4, 7, TOP_SPEED]) {
     let ruins = ruinsAsleep(3);
-    for (let metres = AWAKENING.stirsWithin + 20; metres > OUTERMOST; metres -= speed * STEP) ruins = lived(ruins, STEP, () => metres);
+    for (let metres = OUTERMOST + AWAKENING.stirsWithin + 20; metres > OUTERMOST; metres -= speed * STEP) ruins = lived(ruins, STEP, () => metres);
     assert.equal(ruins.wakings[0]!.risen, 1, `at ${speed.toFixed(1)} m/s`);
   }
 });
 
 test('only touching the tree opens the passage, and the paint flies before the portal stands open', () => {
-  const beside = lived(lived(ruinsAsleep(3), 20, () => 50), 20, () => AWAKENING.opensWithin + 0.5);
+  const beside = lived(lived(ruinsAsleep(3), 20, () => NEAR), 20, () => AWAKENING.opensWithin + 0.5);
   assert.equal(beside.joined, null, 'standing near is not touching');
   const touched = lived(beside, AWAKENING.opensAfterSeconds, () => TOUCHING);
   assert.ok(goneOf(touched.joined) > 0.5 && opennessOf(touched.joined) === 0, 'most of the paint has left while nothing is open');
@@ -95,17 +97,17 @@ test('the passage waits for a camera that has not come through yet', () => {
 });
 
 test('a plant ages only while it is watched, and no portal opens before it is mature', () => {
-  const sprout = lived(shutAfterCrossing(), 3, () => 9, { at: 1 });
-  const unwatched = lived(sprout, 200, () => 9, { at: 1 });
+  const sprout = lived(shutAfterCrossing(), 3, () => 12, { at: 1 });
+  const unwatched = lived(sprout, 200, () => 12, { at: 1 });
   assert.equal(growthAt(unwatched.wakings[1]!.age), growthAt(sprout.wakings[1]!.age), 'nobody looked');
   assert.ok(growthAt(unwatched.wakings[1]!.age) > 0, 'but the sprout is there');
-  const halfway = lived(unwatched, TREE_GROWTH.matureAge / 2, () => 9, { at: 1, watches: true });
+  const halfway = lived(unwatched, TREE_GROWTH.matureAge / 2, () => 12, { at: 1, watches: true });
   assert.ok(growthAt(halfway.wakings[1]!.age) > 0.3 && growthAt(halfway.wakings[1]!.age) < 0.8);
   assert.equal(lived(lived(halfway, 5, () => 50, { at: 1 }), 5, () => TOUCHING, { at: 1 }).joined, null);
 });
 
 test('a tree that matures beside the being waits for it to walk up again before it opens', () => {
-  const grown = lived(shutAfterCrossing(), 100, () => 9, { at: 1, watches: true });
+  const grown = lived(shutAfterCrossing(), 100, () => 12, { at: 1, watches: true });
   assert.ok(isMature(grown.wakings[1]!) && !grown.joined);
   const returned = lived(lived(grown, 20, () => 40, { at: 1 }), 5, () => TOUCHING, { at: 1 });
   assert.deepEqual([returned.joined?.from, returned.joined?.to], [1, 2], 'it opens to its own farthest ruin');

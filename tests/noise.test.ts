@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { gradientNoise3, gradientNoiseDerivative3, hash3 } from '../src/engine/world/noise.ts';
-import { craters, surfaceHeight } from '../src/engine/world/terrain.ts';
+import { surfaceHeight } from '../src/engine/world/ground.ts';
+import { craters } from '../src/engine/world/terrain.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 test('hash3 is a pure 32-bit function of its inputs', () => {

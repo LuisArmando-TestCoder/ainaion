@@ -5,7 +5,7 @@ import { fromOklab, linearOf, toOklab, type Colour } from './colour.ts';
 import { smoothstep } from './noise.ts';
 import { TO_SATURN } from './saturn.ts';
 import { SKY_FRAME } from './sky.ts';
-import { surfaceHeight } from './terrain.ts';
+import { surfaceHeight } from './ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const MIDNIGHT_LOOK = {

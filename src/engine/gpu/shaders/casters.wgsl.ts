@@ -9,11 +9,13 @@ export const CASTERS = {
   contactSoftness: 0.012,
   farthest: 40,
   seenWithin: 90,
-  shadeSteps: 26,
+  shadeSteps: 30,
   shadeStride: 0.32,
-  shadeStrideGrows: 1.1,
+  shadeStrideGrows: 1.085,
   shadeStartsAt: 0.7,
-  shadeBounds: 27,
+  shadeBounds: 72,
+  shadeReaches: 24,
+  shadeSeenWithin: 170,
   stonePerMetre: 3.4,
   leavesPerMetre: 0.75,
 } as const;
@@ -113,7 +115,7 @@ fn inSanctuary(shade: Shade, p: vec3f) -> vec3f {
 fn shadeThrough(slot: i32, origin: vec3f, direction: vec3f) -> f32 {
   let shade = casters.shades[slot];
   let middle = shade.up.xyz * (SEA_RADIUS + ${f(V.high * V.cell / 2)});
-  if (shade.north.w == 0.0 || !rayNears(origin, direction, vec4f(middle, ${f(CASTERS.shadeBounds)}))) {
+  if (shade.north.w == 0.0 || distance(origin, middle) > ${f(CASTERS.shadeBounds + CASTERS.shadeReaches)}) {
     return 1.0;
   }
   let start = inSanctuary(shade, origin);
@@ -138,7 +140,7 @@ fn shadeThrough(slot: i32, origin: vec3f, direction: vec3f) -> f32 {
 }
 
 fn sanctuaryShadow(origin: vec3f, direction: vec3f) -> f32 {
-  if (!castersSeen(origin)) {
+  if (distance(origin, frame.camera.xyz) > ${f(CASTERS.shadeSeenWithin)}) {
     return 1.0;
   }
   return shadeThrough(0, origin, direction) * shadeThrough(1, origin, direction);

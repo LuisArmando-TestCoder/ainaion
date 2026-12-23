@@ -1,5 +1,5 @@
 import { CHUNK_COUNT, dominantFace, FACES, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction } from './cube-sphere.ts';
-import { surfaceHeight } from './terrain.ts';
+import { surfaceHeight } from './ground.ts';
 import { PLANET } from './terrain-params.ts';
 
 export interface HeightGrid {

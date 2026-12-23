@@ -5,10 +5,10 @@ import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 }
 import type { BodyPose } from '../src/engine/body/anatomy.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { lensOf, withPortals } from '../src/app/portal-views.ts';
-import { gardenSites } from '../src/engine/world/garden.ts';
+import { gardenSites } from '../src/engine/world/garden-sites.ts';
 import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
-import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import {
   clipPlaneOf,

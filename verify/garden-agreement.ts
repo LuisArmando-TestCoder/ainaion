@@ -1,5 +1,6 @@
 import { createRng } from '../src/engine/rng/rng.ts';
-import { GARDEN_GROUNDS, gardenAt, GARDENS, gardenSites } from '../src/engine/world/garden.ts';
+import { GARDENS, gardenSites } from '../src/engine/world/garden-sites.ts';
+import { GARDEN_GROUNDS, gardenAt } from '../src/engine/world/garden.ts';
 import { GARDEN_WGSL } from '../src/engine/world/garden.wgsl.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';

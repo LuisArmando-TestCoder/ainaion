@@ -6,7 +6,7 @@ import { loftBounds } from '../src/engine/world/loft.ts';
 import { SOLIDS } from '../src/engine/world/solid-set.ts';
 import { STREET_LAMP } from '../src/engine/world/street-lamp.ts';
 import { TORII } from '../src/engine/world/torii.ts';
-import { GARDENS } from '../src/engine/world/garden.ts';
+import { GARDENS } from '../src/engine/world/garden-sites.ts';
 
 const partsOf = (kind: (typeof GARDEN_OBJECT_KINDS)[number]) => GARDEN_FURNITURE[kind].parts.map((part) => loftBounds(part.shape));
 

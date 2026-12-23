@@ -1,6 +1,6 @@
 /** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern and its pool of light, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. */
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
-import { GARDENS } from '../../world/garden.ts';
+import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import type { GrassLayout } from '../../world/grass-field.ts';
 import { BIOME_WGSL } from './biome.wgsl.ts';

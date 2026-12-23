@@ -1,7 +1,8 @@
 /** @central What grows in the beds of a sanctuary, thicker and greener than outside: tall grass, ferns, round bushes and flowers, all laid as strokes; and the resting places of the embers that the tree leaves over the open floor. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, FULL_TURN, growsAt, isOpenFloor, levelAt, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { diceOf, floorAt, growsAt, isOpenFloor, levelAt, rampartOf, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { FULL_TURN } from '../../world/turns.ts';
 import { unitOf, type Brush } from './brush.ts';
 import { at, outward, pick, plus, spread, UP } from './polar.ts';
 import type { Chore } from './stone.ts';
@@ -9,8 +10,9 @@ import { blossom } from './vines.ts';
 
 export const BEDS = {
   plantsPerSquareMetre: 3.6,
+  hallPlantsPerSquareMetre: 1.1,
   triesEachChore: 250,
-  embersPerSquareMetre: 0.4,
+  embersPerSquareMetre: 0.2,
   embersAbove: [0.25, 1.9],
   embersClear: 0.35,
   shares: [['grass', 0.52], ['flowers', 0.27], ['fern', 0.12], ['bush', 0.09]],
@@ -85,9 +87,10 @@ function plantAt(roll: number): Plant {
 export function emberChore(brush: Brush, plan: SanctuaryPlan): Chore {
   return () => {
     const dice = diceOf(plan.seed, 150);
-    const tries = Math.round(Math.PI * SANCTUARY.rampartRadius ** 2 * BEDS.embersPerSquareMetre);
+    const reach = rampartOf(plan).radius;
+    const tries = Math.round(Math.PI * reach ** 2 * BEDS.embersPerSquareMetre);
     for (let index = 0; index < tries; index++) {
-      const [radius, angle] = [SANCTUARY.rampartRadius * Math.sqrt(dice()), dice() * FULL_TURN];
+      const [radius, angle] = [reach * Math.sqrt(dice()), dice() * FULL_TURN];
       const spot = at(radius, angle, levelAt(plan, radius, angle) + BEDS.embersAbove[0] + dice() * (BEDS.embersAbove[1] - BEDS.embersAbove[0]));
       if (isOpenFloor(plan, radius, angle, BEDS.embersClear)) brush.dab({ at: spot, normal: UP, along: outward(angle), wide: 0.1, tall: 0.1 }, { colour: [1, 1, 1], stuff: 'ember', own: dice() });
     }
@@ -96,14 +99,18 @@ export function emberChore(brush: Brush, plan: SanctuaryPlan): Chore {
 
 export function bedChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] {
   const dice = diceOf(plan.seed, 120);
-  const tries = Math.round(Math.PI * SANCTUARY.rampartRadius ** 2 * BEDS.plantsPerSquareMetre);
-  const plantOne = (): void => {
-    const radius = SANCTUARY.rampartRadius * Math.sqrt(dice());
+  const heart = SANCTUARY.heartRadius ** 2;
+  const heartTries = Math.round(Math.PI * heart * BEDS.plantsPerSquareMetre);
+  const hallTries = Math.round(Math.PI * (rampartOf(plan).radius ** 2 - heart) * BEDS.hallPlantsPerSquareMetre);
+  const plantOne = (from: number, to: number): void => {
+    const radius = Math.sqrt(from + (to - from) * dice());
     const angle = dice() * FULL_TURN;
     const plant = plantAt(dice());
     if (growsAt(plan, radius, angle, plant === 'bush' ? 0.6 : 0.14)) GROW[plant](brush, at(radius, angle, floorAt(plan, radius)), dice, flora);
   };
-  return Array.from({ length: Math.ceil(tries / BEDS.triesEachChore) }, () => () => {
-    for (let index = 0; index < BEDS.triesEachChore; index++) plantOne();
-  });
+  const sown = (tries: number, from: number, to: number): readonly Chore[] =>
+    Array.from({ length: Math.ceil(tries / BEDS.triesEachChore) }, () => () => {
+      for (let index = 0; index < BEDS.triesEachChore; index++) plantOne(from, to);
+    });
+  return [...sown(heartTries, 0, heart), ...sown(hallTries, heart, rampartOf(plan).radius ** 2)];
 }

@@ -1,4 +1,5 @@
 import { CHUNK_COUNT, HEIGHTS_PER_CHUNK } from '../world/cube-sphere.ts';
+import { groundWgsl } from '../world/ground.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { WORLD_WGSL } from '../world/world.wgsl.ts';
 import { CUBE_SPHERE_WGSL } from './shaders/terrain-field.wgsl.ts';
@@ -8,6 +9,7 @@ const WORKGROUP = 64;
 export function bakeWgsl(seed: number): string {
   return `
 ${WORLD_WGSL}
+${groundWgsl(seed)}
 ${CUBE_SPHERE_WGSL}
 @group(0) @binding(0) var<storage, read_write> heights: array<f32>;
 
@@ -21,7 +23,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let local = index - chunk * HEIGHTS_PER_CHUNK;
   let i = f32(local % HEIGHT_SIDE) - 1.0;
   let j = f32(local / HEIGHT_SIDE) - 1.0;
-  heights[index] = surfaceHeight(gridDirection(chunk, i, j) * ${PLANET.radius}.0, ${seed >>> 0}u);
+  heights[index] = surfaceHeight(gridDirection(chunk, i, j) * ${PLANET.radius}.0);
 }
 `;
 }

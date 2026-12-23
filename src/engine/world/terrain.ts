@@ -86,7 +86,7 @@ function hills(x: number, y: number, z: number, seed: number): number {
   return T.hillAmplitude * (fbm3(x * f, y * f, z * f, seed + 70, T.hillOctaves) * 0.5 + 0.5);
 }
 
-export function surfaceHeight(x: number, y: number, z: number, seed: number): number {
+export function wildHeight(x: number, y: number, z: number, seed: number): number {
   const mask = mountainMask(x, y, z, seed);
   const lowland = 1 - mask;
   const dry = dryness(x, y, z, seed);

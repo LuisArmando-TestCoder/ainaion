@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { biomeAt } from '../src/engine/world/biome.ts';
 import { CACTI, inPillarField, LANDMARK_TUBES, LANDMARK_VERTICES, nearestPillarField, PILLARS } from '../src/engine/world/sand-landmarks.ts';
 import { paintOf } from '../src/engine/world/palettes.ts';
-import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const SEEDS = [WORLD_SEED, 11, 1234];

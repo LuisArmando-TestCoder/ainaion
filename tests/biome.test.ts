@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { biomeAt, type Biome, type Point } from '../src/engine/world/biome.ts';
-import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { BIOME, PLANET } from '../src/engine/world/terrain-params.ts';
 
 const SEED = 7;

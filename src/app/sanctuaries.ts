@@ -2,17 +2,17 @@
 import { type SanctuaryShown } from '../engine/gpu/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { AWAKENING, createAwakenings, opennessOf } from '../engine/physics/index.ts';
-import { diceOf, farthestRuins, FULL_TURN, fromSanctuary, inFrustum, type PortalPair, ruinPortal, SANCTUARY, type Sanctuary, sanctuariesOf, SEA_RADIUS, type Sight, type Standing, thresholdHeight, toSanctuary } from '../engine/world/index.ts';
+import { diceOf, farthestRuins, FULL_TURN, fromSanctuary, inFrustum, outermostOf, type PortalPair, ruinPortal, rampartOf, type Sanctuary, sanctuariesOf, SEA_RADIUS, type Sight, type Standing, thresholdHeight, toSanctuary } from '../engine/world/index.ts';
 import type { Pouring } from './audio/pouring-voice.ts';
 
 export const SANCTUARY_PLAY = {
   buildsWithin: 240,
-  arrivesFrom: 40,
-  ripplesPerSecond: 3.2,
-  ripplesPast: 23.4,
+  arrivesFrom: 17,
+  ripplesPerSecond: 5,
+  ripplesPast: 2.6,
   rippleStrength: 0.8,
   quake: 0.006,
-  quakeFadesBy: 70,
+  quakeFadesBy: 45,
   lookUp: 0.12,
   watchedWithin: 45,
   leastSeen: 0.3,
@@ -90,14 +90,14 @@ export function createSanctuaries(seed: number): Sanctuaries {
       if (!waking || waking.pour < 0.01) return null;
       const [x, , z] = toSanctuary(all[nearest]!, ears);
       const away = Math.max(1e-3, Math.sqrt(x * x + z * z));
-      const { rampartRadius } = SANCTUARY;
-      return { at: fromSanctuary(all[nearest]!, [(x / away) * rampartRadius, 1.5, (z / away) * rampartRadius]), flow: waking.pour, isMoving: waking.risen > 0 && waking.risen < 1 };
+      const { radius } = rampartOf(all[nearest]!.plan);
+      return { at: fromSanctuary(all[nearest]!, [(x / away) * radius, 1.5, (z / away) * radius]), flow: waking.pour, isMoving: waking.risen > 0 && waking.risen < 1 };
     },
     newRipples: () => {
       const spots: Vec3[] = [];
       for (; owedRipples >= 1; owedRipples -= 1) {
         const angle = dice() * FULL_TURN;
-        const reach = SANCTUARY_PLAY.ripplesPast + 3 * dice();
+        const reach = outermostOf(all[nearest]!) + SANCTUARY_PLAY.ripplesPast * (0.2 + dice());
         spots.push(fromSanctuary(all[nearest]!, [Math.cos(angle) * reach, 0, Math.sin(angle) * reach]));
       }
       return spots;
@@ -105,13 +105,13 @@ export function createSanctuaries(seed: number): Sanctuaries {
     quakeAt: (being) => {
       if (all.length === 0) return 0;
       const { risen } = wakingHere();
-      const nearness = Math.max(0, 1 - metresBetween(being, all[nearest]!.up) / SANCTUARY_PLAY.quakeFadesBy);
+      const nearness = Math.max(0, 1 - Math.max(0, metresBetween(being, all[nearest]!.up) - outermostOf(all[nearest]!)) / SANCTUARY_PLAY.quakeFadesBy);
       return risen > 0 && risen < 1 ? SANCTUARY_PLAY.quake * nearness : 0;
     },
     wayIn: (from, radiusUnder) => {
       if (all.length === 0) return undefined;
       const target = all.reduce((best, next) => (dot(next.up, normalize(from)) > dot(best.up, normalize(from)) ? next : best));
-      const reach = Math.min(SANCTUARY_PLAY.arrivesFrom, AWAKENING.stirsWithin - 2);
+      const reach = outermostOf(target) + Math.min(SANCTUARY_PLAY.arrivesFrom, AWAKENING.stirsWithin - 2);
       const spots = target.plan.gates.map((angle) => normalize(fromSanctuary(target, [Math.cos(angle) * reach, 0, Math.sin(angle) * reach])));
       const driest = spots.reduce((best, next) => (Math.min(radiusUnder(next), SEA_RADIUS + 1) > Math.min(radiusUnder(best), SEA_RADIUS + 1) ? next : best));
       return { at: driest, facing: add(target.up, scale(driest, -1)) };

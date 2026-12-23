@@ -1,7 +1,7 @@
 import { BIOME_WGSL } from '../src/engine/gpu/shaders/biome.wgsl.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { biomeAt, type Point } from '../src/engine/world/biome.ts';
-import { surfaceHeight } from '../src/engine/world/terrain.ts';
+import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
 

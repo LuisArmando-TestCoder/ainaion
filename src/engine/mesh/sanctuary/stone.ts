@@ -1,18 +1,21 @@
-/** @central The stone of a sanctuary, drawn from the same plan functions the being and the camera bump into: paved floor laid in rings, stairs into the sea, curved walls with arches and windows, columns, standing stones, lintels, room walls, tiers of seats, and the dome of ribs and hoops overhead. */
+/** @central The stone of a sanctuary, drawn from the same plan functions the being and the camera bump into: paved floor laid in rings, stairs into the sea, curved walls with arches and windows, columns, standing stones, lintels, cross walls, tiers of seats, the dome of ribs and hoops over the heart, and the pointed vaults and ribs over the halls. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { Colour } from '../../world/colour.ts';
 import { along, lathe, type Turned } from '../../world/loft.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, FULL_TURN, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing } from '../../world/sanctuary-plan.ts';
-import type { Brush, Coat } from './brush.ts';
-import { at, backward, DOWN, inward, onward, outward, pick, UP } from './polar.ts';
+import { diceOf, floorAt, growsAt, levelAt, ribAt, ribShareAt, SANCTUARY, seatHeight, wallSpans, type Column, type Dice, type Lintel, type SanctuaryPlan, type Spoke, type WallRing, archPoint, HALLS, hallHalfWidth, rampartOf, slicesOf, soundnessAt, spokeSpans, vaultCells, vaultHeight, vaultStands, type Span } from '../../world/sanctuary-plan.ts';
+import type { Hall } from '../../world/sanctuary-maze.ts';
+import { angleApart, FULL_TURN } from '../../world/turns.ts';
+import { unitOf, type Brush, type Coat } from './brush.ts';
+import { at, backward, DOWN, inward, onward, outward, pick, plus, UP } from './polar.ts';
 
-const WALL_STEPS = SANCTUARY.slices * 4;
-const PAVER = { deep: 0.56, long: 0.86, bedShare: 0.12 } as const;
+const STEPS_EACH_SLICE = 3;
+const PAVER = { heart: { deep: 0.56, long: 0.86 }, halls: { deep: 1.05, long: 1.6 } } as const;
 const INLAID_RINGS = [4.4, 9.2, 11.6, 14, 17.9] as const;
 const INLAY_WIDTH = 0.13;
-const SPOKE_STEPS = 24;
-const ROUNDS = 96;
+const SPOKE_STEP = 0.2;
+const ROUNDS = 288;
+const RIB = { steps: 7, slim: 0.17, deep: 0.2 } as const;
 const BEDDING_BELOW = 0.03;
 
 const stoneCoat = (dice: Dice, paints: readonly Colour[] = STONE_PAINT.pale): Coat => ({ colour: pick(paints, dice()), stuff: 'stone', own: dice() });
@@ -21,17 +24,15 @@ function band(brush: Brush, from: number, to: number, inner: number, outer: numb
   brush.face([at(inner, from, height), at(outer, from, height), at(outer, to, height), at(inner, to, height)], UP, coat);
 }
 
-function paveFloor(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
-  const rows = Math.round(SANCTUARY.floorRadius / PAVER.deep);
+function paveRing(brush: Brush, plan: SanctuaryPlan, [start, end]: readonly [number, number], paver: { readonly deep: number; readonly long: number }, dice: Dice): void {
+  const rows = Math.round((end - start) / paver.deep);
   for (let row = 0; row < rows; row++) {
-    const inner = (row / rows) * SANCTUARY.floorRadius;
-    const outer = ((row + 1) / rows) * SANCTUARY.floorRadius;
+    const [inner, outer] = [start + (row / rows) * (end - start), start + ((row + 1) / rows) * (end - start)];
     const middle = (inner + outer) / 2;
-    const count = Math.max(6, Math.round((FULL_TURN * middle) / PAVER.long));
+    const count = Math.max(6, Math.round((FULL_TURN * middle) / paver.long));
     const shift = dice();
     for (let index = 0; index < count; index++) {
-      const from = ((index + shift) / count) * FULL_TURN;
-      const to = ((index + 1 + shift) / count) * FULL_TURN;
+      const [from, to] = [((index + shift) / count) * FULL_TURN, ((index + 1 + shift) / count) * FULL_TURN];
       const isBed = growsAt(plan, middle, (from + to) / 2, 0);
       band(brush, from, to, inner, outer, floorAt(plan, middle) - (isBed ? 0.02 : 0.018 * dice()), stoneCoat(dice, isBed ? STONE_PAINT.soil : STONE_PAINT.paver));
     }
@@ -45,31 +46,31 @@ function layBedding(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
       brush.face([at(0, 0, top - BEDDING_BELOW), at(radius, (index / ROUNDS) * FULL_TURN, top - BEDDING_BELOW), at(radius, ((index + 1) / ROUNDS) * FULL_TURN, top - BEDDING_BELOW)], UP, coat);
     }
   };
-  disc(SANCTUARY.floorRadius, SANCTUARY.floor);
+  disc(plan.floorRadius, SANCTUARY.floor);
   if (plan.isRaised) disc(SANCTUARY.platformRadius, floorAt(plan, 0));
 }
 
 function layInlay(brush: Brush, plan: SanctuaryPlan): void {
   const coat = (share: number): Coat => ({ colour: STONE_PAINT.inlay, stuff: 'inlay', own: share });
-  for (const radius of INLAID_RINGS) {
+  for (const radius of [...INLAID_RINGS, ...plan.halls.map(({ middle }) => middle)]) {
     const height = floorAt(plan, radius) + 0.012;
     const steps = Math.round(radius * 14);
     for (let step = 0; step < steps; step++) {
       const [from, to] = [(step / steps) * FULL_TURN, ((step + 1) / steps) * FULL_TURN];
       if (seatHeight(plan, radius, from) > 0) continue;
-      band(brush, from, to, radius - INLAY_WIDTH / 2, radius + INLAY_WIDTH / 2, height, coat(radius / SANCTUARY.floorRadius));
-      if (step % 7 === 0) band(brush, from, from + 0.07 / radius, radius + INLAY_WIDTH, radius + (step % 35 === 0 ? 0.6 : 0.34), height, coat(radius / SANCTUARY.floorRadius));
+      band(brush, from, to, radius - INLAY_WIDTH / 2, radius + INLAY_WIDTH / 2, height, coat(radius / plan.floorRadius));
+      if (step % 7 === 0) band(brush, from, from + 0.07 / radius, radius + INLAY_WIDTH, radius + (step % 35 === 0 ? 0.6 : 0.34), height, coat(radius / plan.floorRadius));
     }
   }
   for (const gate of plan.gates) {
     for (const side of [-1, 1]) {
       const reach = SANCTUARY.pathHalfWidth * side;
-      const [near, far] = [SANCTUARY.plazaRadius, SANCTUARY.rampartRadius + 1.4];
+      const [near, far] = [SANCTUARY.plazaRadius, SANCTUARY.heartRadius + 1.4];
       const [a, b] = [gate + Math.asin(reach / near), gate + Math.asin(reach / far)];
       const wide = 0.05;
       const height = floorAt(plan, near) + 0.014;
       const corners: readonly Vec3[] = [at(near, a - wide / near, height), at(far, b - wide / far, height), at(far, b + wide / far, height), at(near, a + wide / near, height)];
-      if (!plan.isRaised) brush.face(corners, UP, coat(0.6));
+      if (!plan.isRaised) brush.face(corners, UP, coat(0.3));
     }
   }
 }
@@ -83,7 +84,7 @@ function buildStairs(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
   };
   if (plan.isRaised) skirt(SANCTUARY.platformRadius, floorAt(plan, 0), SANCTUARY.floor);
   for (let stair = 0; stair <= SANCTUARY.stairs; stair++) {
-    const radius = SANCTUARY.floorRadius + stair * SANCTUARY.stairWide;
+    const radius = plan.floorRadius + stair * SANCTUARY.stairWide;
     const top = SANCTUARY.floor - stair * SANCTUARY.stairTall;
     if (stair > 0) for (let index = 0; index < ROUNDS; index++) band(brush, (index / ROUNDS) * FULL_TURN, ((index + 1) / ROUNDS) * FULL_TURN, radius - SANCTUARY.stairWide, radius, top, stoneCoat(dice));
     skirt(radius, top, stair === SANCTUARY.stairs ? top - 3 : top - SANCTUARY.stairTall);
@@ -95,7 +96,7 @@ function buildSeats(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
   const ROUNDS = 168;
   for (let tier = 0; tier < plan.seats.tiers; tier++) {
     const inner = plan.seats.from + tier * SANCTUARY.seatWide;
-    const outer = tier === plan.seats.tiers - 1 ? SANCTUARY.rampartRadius : inner + SANCTUARY.seatWide;
+    const outer = tier === plan.seats.tiers - 1 ? SANCTUARY.heartRadius : inner + SANCTUARY.seatWide;
     for (let index = 0; index < ROUNDS; index++) {
       const [from, to] = [(index / ROUNDS) * FULL_TURN, ((index + 1) / ROUNDS) * FULL_TURN];
       const middle = (from + to) / 2;
@@ -114,16 +115,17 @@ function buildSeats(brush: Brush, plan: SanctuaryPlan, dice: Dice): void {
 function buildWall(brush: Brush, plan: SanctuaryPlan, wall: WallRing, dice: Dice): void {
   const [inner, outer] = [wall.radius - wall.thick / 2, wall.radius + wall.thick / 2];
   const base = floorAt(plan, wall.radius);
-  const spansAt = (step: number): ReturnType<typeof wallSpans> => wallSpans(plan, wall, ((step + 0.5) / WALL_STEPS) * FULL_TURN);
+  const steps = slicesOf(wall.radius) * STEPS_EACH_SLICE;
+  const spansAt = (step: number): ReturnType<typeof wallSpans> => wallSpans(plan, wall, ((step + 0.5) / steps) * FULL_TURN);
   const heightNear = (step: number, own: number): number => {
     const spans = spansAt(step);
     const beside = spans.map(([bottom]) => bottom).filter((value) => Math.abs(value - own) < 0.35 && value > 0);
     return beside.length === 0 ? own : (own + beside[0]!) / 2;
   };
   let coat = stoneCoat(dice);
-  for (let step = 0; step < WALL_STEPS; step++) {
-    if (step % 4 === 0) coat = stoneCoat(dice);
-    const [from, to] = [(step / WALL_STEPS) * FULL_TURN, ((step + 1) / WALL_STEPS) * FULL_TURN];
+  for (let step = 0; step < steps; step++) {
+    if (step % STEPS_EACH_SLICE === 0) coat = stoneCoat(dice);
+    const [from, to] = [(step / steps) * FULL_TURN, ((step + 1) / steps) * FULL_TURN];
     const middle = (from + to) / 2;
     const beside = [spansAt(step - 1), spansAt(step + 1)] as const;
     for (const [bottom, top] of spansAt(step)) {
@@ -141,7 +143,7 @@ function buildWall(brush: Brush, plan: SanctuaryPlan, wall: WallRing, dice: Dice
       });
     }
   }
-  wall.openings.forEach((opening) => archivolt(brush, plan, wall, opening, dice));
+  wall.openings.filter(({ sill }) => sill === 0 || wall === plan.walls[0]).forEach((opening) => archivolt(brush, plan, wall, opening, dice));
 }
 
 function archivolt(brush: Brush, plan: SanctuaryPlan, wall: WallRing, opening: WallRing['openings'][number], dice: Dice): void {
@@ -151,8 +153,8 @@ function archivolt(brush: Brush, plan: SanctuaryPlan, wall: WallRing, opening: W
   for (const side of [-1, 1]) {
     const radius = wall.radius + side * (wall.thick / 2 + 0.02);
     const strips = Array.from({ length: 13 }, (_, index) => {
-      const turn = (index / 12) * Math.PI;
-      return { at: at(radius, opening.at + (Math.cos(turn) * (opening.halfWidth + 0.13)) / wall.radius, base + opening.spring + Math.sin(turn) * (opening.halfWidth + 0.13)), wide: 0.14, tall: 0.1, square: 0.85 };
+      const { aside, height } = archPoint(opening.halfWidth + 0.13, index / 12);
+      return { at: at(radius, opening.at + aside / wall.radius, base + opening.spring + height), wide: 0.14, tall: 0.1, square: 0.85 };
     });
     brush.solid(along(strips, 8, outward(opening.at)), stoneCoat(dice));
   }
@@ -200,27 +202,71 @@ function buildLintel(brush: Brush, plan: SanctuaryPlan, lintel: Lintel, dice: Di
   brush.solid(along(strips, 8), stoneCoat(dice));
 }
 
-function buildSpoke(brush: Brush, spoke: Spoke, dice: Dice): void {
+function buildSpoke(brush: Brush, plan: SanctuaryPlan, spoke: Spoke, dice: Dice): void {
   const base = SANCTUARY.floor;
   const [a, side] = [outward(spoke.angle), onward(spoke.angle)];
   const point = (radius: number, height: number, face: number): Vec3 => [a[0] * radius + side[0] * face * (spoke.thick / 2), base + height, a[2] * radius + side[2] * face * (spoke.thick / 2)];
-  const doorBottom = (radius: number): number => {
-    const aside = Math.abs(radius - spoke.doorAt);
-    return aside >= spoke.doorHalfWidth - 1e-6 ? 0 : spoke.doorSpring + Math.sqrt(spoke.doorHalfWidth ** 2 - aside ** 2);
-  };
-  const [doorFrom, doorTo] = [spoke.doorAt - spoke.doorHalfWidth, spoke.doorAt + spoke.doorHalfWidth];
-  const cuts = [spoke.from, (spoke.from + doorFrom) / 2, ...Array.from({ length: SPOKE_STEPS + 1 }, (_, index) => doorFrom + ((doorTo - doorFrom) * index) / SPOKE_STEPS), (spoke.to + doorTo) / 2, spoke.to];
-  cuts.slice(1).forEach((to, index) => {
-    const from = cuts[index]!;
-    const inDoor = (from + to) / 2 > doorFrom && (from + to) / 2 < doorTo;
-    const [low, high] = inDoor ? [Math.max(spoke.doorSpring, doorBottom(from)), Math.max(spoke.doorSpring, doorBottom(to))] : [0, 0];
+  const steps = Math.round((spoke.to - spoke.from) / SPOKE_STEP);
+  const edgeOf = (index: number): number => spoke.from + ((spoke.to - spoke.from) * index) / steps;
+  const spansOf = (index: number): readonly Span[] => (index < 0 || index >= steps ? [] : spokeSpans(plan, spoke, (edgeOf(index) + edgeOf(index + 1)) / 2));
+  for (let index = 0; index < steps; index++) {
+    const [from, to] = [edgeOf(index), edgeOf(index + 1)];
     const coat = stoneCoat(dice);
-    for (const face of [-1, 1]) brush.face([point(from, low, face), point(to, high, face), point(to, spoke.height, face), point(from, spoke.height, face)], scaledBy(side, face), coat);
-    brush.face([point(from, spoke.height, -1), point(to, spoke.height, -1), point(to, spoke.height, 1), point(from, spoke.height, 1)], UP, coat);
-    if (inDoor) brush.face([point(from, low, -1), point(to, high, -1), point(to, high, 1), point(from, low, 1)], DOWN, coat);
-  });
-  for (const [radius, way] of [[doorFrom, 1], [doorTo, -1]] as const) brush.face([point(radius, 0, -1), point(radius, 0, 1), point(radius, spoke.doorSpring, 1), point(radius, spoke.doorSpring, -1)], scaledBy(a, way), stoneCoat(dice));
-  brush.face([point(spoke.from, 0, -1), point(spoke.from, 0, 1), point(spoke.from, spoke.height, 1), point(spoke.from, spoke.height, -1)], scaledBy(a, -1), stoneCoat(dice));
+    for (const [bottom, top] of spansOf(index)) {
+      for (const face of [-1, 1]) brush.face([point(from, bottom, face), point(to, bottom, face), point(to, top, face), point(from, top, face)], scaledBy(side, face), coat);
+      brush.face([point(from, top, -1), point(to, top, -1), point(to, top, 1), point(from, top, 1)], UP, coat);
+      if (bottom > 0) brush.face([point(from, bottom, -1), point(to, bottom, -1), point(to, bottom, 1), point(from, bottom, 1)], DOWN, coat);
+      for (const [beside, edge, way] of [[index - 1, from, -1], [index + 1, to, 1]] as const) {
+        const isCovered = spansOf(beside).some(([low, high]) => low <= bottom && high >= top);
+        if (!isCovered) brush.face([point(edge, bottom, -1), point(edge, bottom, 1), point(edge, top, 1), point(edge, top, -1)], scaledBy(a, way), coat);
+      }
+    }
+  }
+}
+
+function buildVault(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): void {
+  const [cells, half] = [vaultCells(hall), hallHalfWidth(hall)];
+  const stands = (cell: number, part: number): boolean => part >= 0 && part < HALLS.vaultParts && vaultStands(plan, hall, (cell + cells) % cells, part);
+  const radiusOf = (part: number): number => hall.middle - half + (part / HALLS.vaultParts) * 2 * half;
+  const under = (part: number): number => SANCTUARY.floor + vaultHeight(hall, radiusOf(part));
+  const over = (part: number): number => under(part) + HALLS.vaultThick;
+  for (let cell = 0; cell < cells; cell++) {
+    const [from, to] = [(cell / cells) * FULL_TURN, ((cell + 1) / cells) * FULL_TURN];
+    const middle = (from + to) / 2;
+    for (let part = 0; part < HALLS.vaultParts; part++) {
+      if (!stands(cell, part)) continue;
+      const coat = stoneCoat(dice);
+      const [inner, outer] = [radiusOf(part), radiusOf(part + 1)];
+      const slope = (under(part + 1) - under(part)) / (outer - inner);
+      const above = unitOf(plus(UP, outward(middle), -slope));
+      brush.face([at(inner, from, under(part)), at(outer, from, under(part + 1)), at(outer, to, under(part + 1)), at(inner, to, under(part))], scaledBy(above, -1), coat);
+      brush.face([at(inner, from, over(part)), at(outer, from, over(part + 1)), at(outer, to, over(part + 1)), at(inner, to, over(part))], above, coat);
+      for (const [beside, edge, normal] of [[cell - 1, from, backward(from)], [cell + 1, to, onward(to)]] as const) {
+        if (!stands(beside, part)) brush.face([at(inner, edge, under(part)), at(outer, edge, under(part + 1)), at(outer, edge, over(part + 1)), at(inner, edge, over(part))], normal, coat);
+      }
+      for (const [beside, edge, normal] of [[part - 1, part, inward(middle)], [part + 1, part + 1, outward(middle)]] as const) {
+        if (beside >= 0 && beside < HALLS.vaultParts && !stands(cell, beside)) brush.face([at(radiusOf(edge), from, under(edge)), at(radiusOf(edge), to, under(edge)), at(radiusOf(edge), to, over(edge)), at(radiusOf(edge), from, over(edge))], normal, coat);
+      }
+    }
+  }
+}
+
+function buildRibs(brush: Brush, plan: SanctuaryPlan, hall: Hall, dice: Dice): void {
+  const count = Math.round((FULL_TURN * hall.middle) / HALLS.ribEveryMetres);
+  const half = hallHalfWidth(hall);
+  const doors = plan.walls.filter(({ radius }) => Math.abs(radius - hall.middle) < half + SANCTUARY.ringThick).flatMap(({ openings }) => openings.filter(({ sill }) => sill === 0));
+  for (let rib = 0; rib < count; rib++) {
+    const angle = ((rib + 0.5) / count) * FULL_TURN;
+    const isByDoor = doors.some((door) => Math.abs(angleApart(angle, door.at)) * hall.middle < door.halfWidth + 0.5);
+    for (const side of [-1, 1]) {
+      const soundness = soundnessAt(plan, hall.middle + side * half * 0.6, angle);
+      if (soundness < HALLS.ribStandsFrom) continue;
+      const reach = soundness > HALLS.vaultNeedsWallsFrom ? 0.5 : 0.12 + 0.3 * dice();
+      const arc = Array.from({ length: RIB.steps + 1 }, (_, index) => archPoint(half - RIB.slim / 2, (index / RIB.steps) * reach)).map(({ aside, height }) => [aside, HALLS.vaultSpring + height - RIB.deep / 2] as const);
+      const pier = isByDoor ? [] : [[half - RIB.slim / 2, 0] as const];
+      brush.solid(along([...pier, ...arc].map(([aside, height]) => ({ at: at(hall.middle + side * aside, angle, SANCTUARY.floor + height), wide: RIB.slim, tall: RIB.deep, square: 0.9 })), 8, onward(angle)), stoneCoat(dice));
+    }
+  }
 }
 
 export function hoopArcs(plan: SanctuaryPlan): readonly { readonly from: number; readonly sweep: number; readonly share: number }[] {
@@ -258,33 +304,35 @@ export function stoneChores(brush: Brush, plan: SanctuaryPlan): readonly Chore[]
   const dice = diceOf(plan.seed, 20);
   return [
     () => layBedding(brush, plan, dice),
-    () => paveFloor(brush, plan, dice),
+    () => paveRing(brush, plan, [0, SANCTUARY.heartRadius], PAVER.heart, dice),
+    ...plan.halls.map((hall, index) => () => paveRing(brush, plan, [hall.inner, index === plan.halls.length - 1 ? plan.floorRadius : hall.outer], PAVER.halls, dice)),
     () => layInlay(brush, plan),
     () => buildStairs(brush, plan, dice),
     () => buildSeats(brush, plan, dice),
     ...plan.walls.map((wall) => () => buildWall(brush, plan, wall, dice)),
     () => plan.columns.forEach((column) => buildColumn(brush, plan, column, dice)),
     () => plan.lintels.forEach((lintel) => buildLintel(brush, plan, lintel, dice)),
-    () => plan.spokes.forEach((spoke) => buildSpoke(brush, spoke, dice)),
+    () => plan.spokes.forEach((spoke) => buildSpoke(brush, plan, spoke, dice)),
+    ...plan.halls.flatMap((hall) => [() => buildVault(brush, plan, hall, dice), () => buildRibs(brush, plan, hall, dice)]),
     () => buildDome(brush, plan, dice),
   ];
 }
 
 export const FALLS = { stripMetres: 0.5, share: 0.5, sprays: 7 } as const;
 
-export function pourFalls(brush: Brush, plan: SanctuaryPlan): void {
-  const dice = diceOf(plan.seed, 60);
-  const wall = plan.walls[0]!;
-  const coat = (): Coat => ({ colour: [0.75, 0.88, 0.95], stuff: 'fall', own: dice() });
+const fallCoat = (dice: Dice): Coat => ({ colour: [0.75, 0.88, 0.95], stuff: 'fall', own: dice() });
+
+function pourOver(brush: Brush, plan: SanctuaryPlan, wall: WallRing, dice: Dice): void {
   const strips = Math.round((FULL_TURN * wall.radius) / FALLS.stripMetres);
   for (let index = 0; index < strips; index++) {
     const [from, to] = [(index / strips) * FULL_TURN, ((index + 1) / strips) * FULL_TURN];
     const middle = (from + to) / 2;
-    const spans = wallSpans(plan, wall, middle);
-    const top = SANCTUARY.floor + spans[spans.length - 1]![1];
-    for (const [radius, normal, foot] of [[wall.radius + wall.thick / 2 + 0.12, outward(middle), -1], [wall.radius - wall.thick / 2 - 0.12, inward(middle), levelAt(plan, wall.radius - 1, middle)]] as const) {
+    const highest = wallSpans(plan, wall, middle).at(-1);
+    if (!highest) continue;
+    const top = SANCTUARY.floor + highest[1];
+    for (const [radius, normal, foot] of [[wall.radius + wall.thick / 2 + 0.12, outward(middle), wall === rampartOf(plan) ? -1 : SANCTUARY.floor], [wall.radius - wall.thick / 2 - 0.12, inward(middle), levelAt(plan, wall.radius - 1, middle)]] as const) {
       if (dice() > FALLS.share) continue;
-      const fall = coat();
+      const fall = fallCoat(dice);
       brush.curtain([at(radius, from, top), at(radius, to, top)], [at(radius, from, foot), at(radius, to, foot)], normal, fall);
       for (let spray = 0; spray < FALLS.sprays; spray++) {
         const size = 0.05 + dice() * 0.09;
@@ -292,11 +340,17 @@ export function pourFalls(brush: Brush, plan: SanctuaryPlan): void {
       }
     }
   }
+}
+
+export function pourFalls(brush: Brush, plan: SanctuaryPlan): void {
+  const dice = diceOf(plan.seed, 60);
+  for (const wall of [plan.walls[0]!, rampartOf(plan)]) pourOver(brush, plan, wall, dice);
+  const strips = Math.round((FULL_TURN * plan.floorRadius) / FALLS.stripMetres);
   for (let index = 0; index < strips; index++) {
     if (dice() > FALLS.share) continue;
     const [from, to] = [(index / strips) * FULL_TURN, ((index + 1) / strips) * FULL_TURN];
-    const radius = SANCTUARY.floorRadius + 0.1;
-    brush.curtain([at(radius, from, SANCTUARY.floor), at(radius, to, SANCTUARY.floor)], [at(radius + 0.25, from, -1), at(radius + 0.25, to, -1)], outward((from + to) / 2), coat());
+    const radius = plan.floorRadius + 0.1;
+    brush.curtain([at(radius, from, SANCTUARY.floor), at(radius, to, SANCTUARY.floor)], [at(radius + 0.25, from, -1), at(radius + 0.25, to, -1)], outward((from + to) / 2), fallCoat(dice));
   }
 }
 
