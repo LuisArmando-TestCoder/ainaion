@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shieldedPose, shieldGoal, shieldNeed, SHIELD, stepShield, UNSHIELDED, windwardSide, type ShieldState } from '../src/engine/anim/shield.ts';
-import { LIMB, REST_POSE } from '../src/engine/body/anatomy.ts';
+import { LIMB, REST_POSE, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
-import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { JOINT_LIMITS, limitExcess } from '../src/engine/body/joint-limits.ts';
+import { add, dot, length, normalize, rotateAround, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
 const STEP = 1 / 60;
 const pose = REST_POSE;
@@ -61,4 +62,75 @@ test('the hand does not swap sides while it is up, and comes down when the wind 
 test('wind from behind or a swimming body raises no hand', () => {
   assert.equal(shieldNeed(from(-1, 0.2, 17), frame), 0);
   assert.ok(held(from(1, 0, 17), 3, UNSHIELDED, false).raise < 1e-6);
+});
+
+const degrees = (value: number): number => (value * Math.PI) / 180;
+const windFrom = (angle: number, speed: number): Vec3 => from(Math.cos(degrees(angle)), Math.sin(degrees(angle)), speed);
+const WIND_ANGLES = [-110, -90, -60, -30, 0, 30, 60, 90, 110];
+const RAISES = Array.from({ length: 20 }, (_, index) => (index + 1) / 20);
+
+test('halfway up or down the forearm and the hand keep their length, in any wind', () => {
+  for (const angle of WIND_ANGLES) {
+    for (const raise of RAISES) {
+      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R' }, windFrom(angle, 17));
+      const forearm = length(sub(shielded.wristR, shielded.elbowR));
+      const hand = length(sub(shielded.handR, shielded.wristR));
+      assert.ok(Math.abs(forearm - LIMB.forearm) < 0.02, `forearm ${forearm.toFixed(3)} m at ${raise} in wind from ${angle}`);
+      assert.ok(Math.abs(hand - LIMB.hand) < 0.02, `hand ${hand.toFixed(3)} m at ${raise} in wind from ${angle}`);
+    }
+  }
+});
+
+test('the shielding arm asks for no angle its joints cannot reach, so nothing fights it', () => {
+  const arm = JOINT_LIMITS.filter((limit) => /^(shoulder|elbow|wrist)R$/.test(limit.pivot));
+  for (const angle of WIND_ANGLES) {
+    for (const raise of RAISES) {
+      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R' }, windFrom(angle, 17));
+      arm.forEach((limit) => assert.ok(limitExcess(shielded, limit) < 0.01, `${limit.pivot} past its limit at ${raise} in wind from ${angle}`));
+    }
+  }
+});
+
+test('the hand never jumps between frames on the way up, held, or on the way down', () => {
+  for (const angle of WIND_ANGLES) {
+    let state = UNSHIELDED;
+    const path: BodyPose[] = [];
+    for (let frameIndex = 0; frameIndex < 420; frameIndex++) {
+      const wind = windFrom(angle, frameIndex < 180 ? 17 : 4);
+      state = stepShield(state, wind, pose, true, STEP);
+      path.push(shieldedPose(pose, state, wind));
+    }
+    const hand = `hand${state.side}` as const;
+    path.slice(1).forEach((now, index) => {
+      const moved = length(sub(now[hand], path[index]![hand]));
+      assert.ok(moved < 0.09, `the hand jumped ${(moved * 1000).toFixed(0)} mm in frame ${index + 1} of a wind from ${angle}`);
+    });
+  }
+});
+
+test('a wind that gusts around its threshold does not leave the hand hovering halfway', () => {
+  let state = UNSHIELDED;
+  let halfway = 0;
+  for (let elapsed = 0; elapsed < 60; elapsed += STEP) {
+    state = stepShield(state, windFrom(0, 11.5 + 1.2 * Math.sin(elapsed * 2)), pose, true, STEP);
+    halfway += state.raise > 0.2 && state.raise < 0.8 ? STEP : 0;
+  }
+  assert.ok(halfway < 2, `${halfway.toFixed(1)} s halfway`);
+});
+
+function armSwung(angle: number): BodyPose {
+  const turned = (joint: 'elbowR' | 'wristR' | 'handR'): Vec3 => add(pose.shoulderR, rotateAround(sub(pose[joint], pose.shoulderR), frame.right, degrees(angle)));
+  return { ...pose, elbowR: turned('elbowR'), wristR: turned('wristR'), handR: turned('handR') };
+}
+
+test('wherever a walking arm hangs, the hand is raised along one unbroken path', () => {
+  for (const swing of [-40, -20, 0, 20, 40]) {
+    for (const angle of WIND_ANGLES) {
+      const handAt = (raise: number): Vec3 => shieldedPose(armSwung(swing), { raise, braced: true, side: 'R' }, windFrom(angle, 17)).handR;
+      for (let raise = 0.01; raise < 0.99; raise += 0.01) {
+        const moved = length(sub(handAt(raise + 0.01), handAt(raise)));
+        assert.ok(moved < 0.03, `${(moved * 1000).toFixed(0)} mm at ${raise.toFixed(2)}, arm swung ${swing}, wind from ${angle}`);
+      }
+    }
+  }
 });

@@ -1,10 +1,11 @@
-/** @central Garden objects as triangles: each kind's lofts become one indexed mesh, and all their paints one table. A vertex holds its place, the paint it takes and its normal. */
+/** @central Solid things as triangles: each kind's lofts become one indexed mesh, and the paints of a whole set one table. A vertex holds its place, the paint it takes, its normal and how far along its loft it sits, which flames and leaves are coloured by. */
 import type { Vec3 } from '../math/vec3.ts';
-import { GARDEN_FURNITURE, GARDEN_OBJECT_KINDS, type GardenObjectKind } from '../world/garden-objects.ts';
+import { MATTERS } from '../world/garden-part.ts';
 import { ringPoint, type Loft } from '../world/loft.ts';
 import { ROLE_NAMES } from '../world/palette-harmony.ts';
+import type { SolidKind, SolidSet } from '../world/solid-set.ts';
 
-export const GARDEN_VERTEX_FLOATS = 8;
+export const SOLID_VERTEX_FLOATS = 8;
 
 export interface SolidMesh {
   readonly vertices: Float32Array;
@@ -54,16 +55,14 @@ function unitOr(v: Vec3): Vec3 {
   return size < 1e-9 ? [0, 1, 0] : [v[0] / size, v[1] / size, v[2] / size];
 }
 
-const firstPartOf = (kind: GardenObjectKind): number => GARDEN_OBJECT_KINDS.slice(0, GARDEN_OBJECT_KINDS.indexOf(kind)).reduce((sum, name) => sum + GARDEN_FURNITURE[name].length, 0);
-
-export function gardenMesh(kind: GardenObjectKind): SolidMesh {
+export function solidMesh(kind: SolidKind, firstPaint: number): SolidMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
-  GARDEN_FURNITURE[kind].forEach((part, index) => {
+  kind.parts.forEach((part, index) => {
     const { rings, sides } = part.shape;
     const { points, normals } = loftSurface(part.shape);
-    const first = vertices.length / GARDEN_VERTEX_FLOATS;
-    points.forEach((point, vertex) => vertices.push(...point, firstPartOf(kind) + index, ...normals[vertex]!, 0));
+    const first = vertices.length / SOLID_VERTEX_FLOATS;
+    points.forEach((point, vertex) => vertices.push(...point, firstPaint + index, ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1)));
     for (let ring = 0; ring + 1 < rings.length; ring++) {
       for (let side = 0; side < sides; side++) {
         const next = (side + 1) % sides;
@@ -75,7 +74,16 @@ export function gardenMesh(kind: GardenObjectKind): SolidMesh {
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }
 
-export function gardenPaints(): Float32Array {
-  const parts = GARDEN_OBJECT_KINDS.flatMap((kind) => GARDEN_FURNITURE[kind]);
-  return new Float32Array(parts.flatMap(({ paint, faceted, glows }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, glows ? 1 : 0]));
+export function solidMeshes(set: SolidSet): readonly SolidMesh[] {
+  let firstPaint = 0;
+  return Object.values(set).map((kind) => {
+    const mesh = solidMesh(kind, firstPaint);
+    firstPaint += kind.parts.length;
+    return mesh;
+  });
+}
+
+export function solidPaints(set: SolidSet): Float32Array {
+  const parts = Object.values(set).flatMap((kind) => kind.parts);
+  return new Float32Array(parts.flatMap(({ paint, faceted, matter }) => [...paint.own, paint.ownShare, ROLE_NAMES.indexOf(paint.role), paint.shade, faceted ? 1 : 0, MATTERS.indexOf(matter)]));
 }

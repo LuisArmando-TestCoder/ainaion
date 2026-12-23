@@ -1,0 +1,211 @@
+/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, and pools of light laid over the ground. */
+import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
+import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
+import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
+import { MATTERS, type Matter } from '../../world/garden-part.ts';
+import { LEAF_SNOW } from '../../world/leaf-snow.ts';
+import { LIGHT_POOL } from '../../world/light-pool.ts';
+import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
+import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
+import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
+import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
+import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+
+const f = (value: number): string => value.toFixed(4);
+const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
+const TAU = 2 * Math.PI;
+const matter = (name: Matter): string => `${MATTERS.indexOf(name)}.0`;
+const motion = (name: Motion): string => `${MOTIONS.indexOf(name)}u`;
+
+export function solidDrawWgsl(seed: number, set: SolidSet): string {
+  const kinds = Object.values(set);
+  const paints = kinds.reduce((sum, kind) => sum + kind.parts.length, 0);
+  return `
+${commonWgsl(seed)}
+${WORLD_BINDINGS_WGSL}
+${TERRAIN_FIELD_WGSL}
+${SCATTER_HELPERS_WGSL}
+${SOLID_STRUCT_WGSL}
+${PALETTE_BLEND_WGSL}
+${BROKEN_COLOUR_WGSL}
+${FLOATING_LANTERN_WGSL}
+struct Paint {
+  own: vec4f,
+  look: vec4f,
+}
+
+@group(1) @binding(0) var<storage, read> solids: array<Solid, ${SOLIDS_EACH}>;
+@group(1) @binding(1) var<storage, read> paints: array<Paint, ${paints}>;
+
+const MOTION = array<u32, ${kinds.length}>(${kinds.map((kind) => motion(kind.motion)).join(', ')});
+const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMetres)).join(', ')});
+const LAMP = ${matter('lamp')};
+const FLAME = ${matter('flame')};
+const LEAF = ${matter('leaf')};
+const POOL = ${matter('pool')};
+const GLOW = ${vec3(SOLIDS.glow)};
+
+struct SolidIn {
+  @location(0) at: vec4f,
+  @location(1) normal: vec4f,
+}
+
+struct SolidOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) color: vec3f,
+  @location(2) glow: vec3f,
+  @location(3) normal: vec3f,
+  @location(4) @interpolate(flat) faceted: f32,
+  @location(5) @interpolate(flat) matter: f32,
+  @location(6) rise: f32,
+  @location(7) local: vec3f,
+  @location(8) @interpolate(flat) snowPaint: vec3f,
+  @location(9) @interpolate(flat) own: f32,
+}
+
+fn painted(paint: Paint, biome: u32, states: vec4f) -> vec3f {
+  let ruling = linearOfOklab(ruledThroughDay(biome, u32(paint.look.x), states)) * paint.look.y;
+  return mix(ruling, paint.own.rgb, paint.own.a);
+}
+
+fn flameBend(rise: f32, own: f32, tongue: f32) -> vec2f {
+  let climb = frame.camera.w * ${f(FIRE.risesPerSecond * FIRE.wavesPerMetre)};
+  let wave = rise * ${f(FIRE.wavesPerMetre)};
+  let phase = own * 40.0 + tongue * 1.9;
+  let loose = ${f(FIRE.bendMetres)} * rise * sqrt(rise);
+  return loose * vec2f(sin(wave - climb + phase) + 0.45 * sin(wave * 2.1 - climb * 1.7 + phase * 2.3), cos(wave * 0.9 - climb * 1.1 + phase * 1.4) + 0.45 * sin(wave * 1.9 - climb * 2.1 - phase));
+}
+
+fn swaying(height: f32, root: vec3f, own: f32) -> vec2f {
+  let beat = frame.camera.w * ${f(TAU / SOLIDS.swaySeconds)};
+  let reach = ${f(SOLIDS.swayPerMetre)} * height * height;
+  return reach * vec2f(sin(beat + dot(root, vec3f(0.21, 0.13, 0.17))), 0.6 * sin(beat * 1.31 + own * ${f(TAU)}));
+}
+
+@vertex
+fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut {
+  let solid = solids[instance];
+  let up = solid.up.xyz;
+  let own = solid.up.w;
+  let part = u32(in.at.w);
+  let paint = paints[part];
+  let kindOfMatter = paint.look.w;
+  let kind = u32(solid.root.w);
+  let biome = u32(solid.look.x);
+  let size = solid.look.z;
+  let states = dayStateShares(frame.sun.xyz, up);
+  let basis = tangentBasis(up);
+  let color = painted(paint, biome, states);
+  let sunHeight = dot(frame.sun.xyz, up);
+  var at = in.at.xyz * size;
+  var turn = solid.look.y;
+  var root = solid.root.xyz;
+  var upright = up;
+  var lit = 1.0 - smoothstep(${f(SOLIDS.fullGlowBelowSun)}, ${f(SOLIDS.glowsBelowSun)}, sunHeight);
+  if (MOTION[kind] == ${motion('bob')}) {
+    at.y += ${f(SOLIDS.bobMetres)} * sin(frame.camera.w * ${f(TAU / SOLIDS.bobSeconds)} + own * ${f(TAU)});
+  } else if (MOTION[kind] == ${motion('float')}) {
+    let pose = floatingLanternPose(sunHeight, frame.camera.w, own);
+    lit = pose.lit;
+    if (kindOfMatter != POOL) {
+      upright = normalize(up + basis[0] * pose.sway.x + basis[1] * pose.sway.y);
+      root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
+      turn += pose.turn;
+    }
+  } else if (MOTION[kind] == ${motion('sway')}) {
+    let bend = swaying(at.y, root, own);
+    at.x += bend.x;
+    at.z += bend.y;
+  }
+  if (kindOfMatter == FLAME) {
+    let bend = flameBend(in.normal.w, own, f32(part % ${FIRE.tongues}u));
+    at.x += bend.x;
+    at.z += bend.y;
+    at.y += 0.06 * in.normal.w * sin(frame.camera.w * 9.0 + own * 30.0 + f32(part));
+  }
+  let facing = basis[0] * cos(turn) + basis[1] * sin(turn);
+  let north = normalize(cross(upright, facing));
+  let east = cross(north, upright);
+  let reach = REACHES[kind];
+  let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.walker.xyz));
+  var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
+  var glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
+  if (kindOfMatter == POOL) {
+    let ground = groundPoint(normalize(world));
+    world = ground + normalize(ground) * ${f(LIGHT_POOL.liftMetres)};
+    let flicker = 1.0 + ${f(LIGHT_POOL.flicker)} * (sin(frame.camera.w * 11.0 + own * 30.0) * 0.6 + sin(frame.camera.w * 17.3 + own * 50.0) * 0.4);
+    glow = color * grown * select(lit, flicker * mix(0.25, 1.0, lit), MOTION[kind] == ${motion('still')});
+  }
+  var out: SolidOut;
+  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  if (grown < 0.02) {
+    out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
+  }
+  out.world = world;
+  out.normal = east * in.normal.x + north * in.normal.z + upright * in.normal.y;
+  out.faceted = paint.look.z;
+  out.matter = kindOfMatter;
+  out.color = select(color, brokenInstance(color, own, f32(part)), kindOfMatter == LEAF);
+  out.glow = glow;
+  out.rise = in.normal.w;
+  out.local = in.at.xyz;
+  out.snowPaint = linearOfOklab(ruledThroughDay(biome, 3u, states));
+  out.own = own;
+  return out;
+}
+
+fn grainFacing(cell: vec3i) -> vec3f {
+  let first = hash3(cell, 47u);
+  return normalize(vec3f(unitOf(first), unitOf(first >> 16u), unitOf(hash3(cell, 53u))) - 0.5);
+}
+
+fn flameLight(in: SolidOut) -> vec3f {
+  let climbing = vec3f(in.local.x, in.local.y - frame.camera.w * ${f(FIRE.risesPerSecond)}, in.local.z) * ${f(FIRE.tearsPerMetre)} + vec3f(in.own * 50.0);
+  let torn = 0.5 + 0.5 * gradientNoise3(climbing, 41u);
+  let burnt = smoothstep(${f(FIRE.tornFrom)}, 1.0, in.rise);
+  if (torn < burnt * 0.8) {
+    discard;
+  }
+  let heat = in.rise + 0.35 * (0.5 - torn);
+  let color = mix(mix(${vec3(FIRE_COLOURS.core)}, ${vec3(FIRE_COLOURS.body)}, smoothstep(0.05, 0.5, heat)), ${vec3(FIRE_COLOURS.tip)}, smoothstep(0.5, 1.0, heat));
+  return color * ${f(FIRE.brightness)} * mix(1.0, 0.45, smoothstep(0.4, 1.0, heat));
+}
+
+@fragment
+fn solidFragment(in: SolidOut) -> @location(0) vec4f {
+  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
+  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
+  if (in.matter == POOL) {
+    let near = 1.0 - in.rise;
+    return vec4f(in.glow * near * near * near, 0.0);
+  }
+  if (in.matter == FLAME) {
+    return vec4f(flameLight(in), 1.0);
+  }
+  let sun = frame.sun.xyz;
+  let up = normalize(in.world);
+  let toCamera = frame.camera.xyz - in.world;
+  let view = normalize(toCamera);
+  let faced = facet * sign(dot(facet, view) + 1e-5);
+  let n = normalize(mix(in.normal + faced * 1e-3, faced, in.faceted));
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w);
+  let halfway = normalize(sun + view);
+  var color = in.color;
+  var sparkle = 0.0;
+  if (in.matter == LEAF) {
+    let crusted = 0.5 + 0.5 * gradientNoise3(in.world * ${f(LEAF_SNOW.clumpsPerMetre)}, 43u);
+    let snow = smoothstep(${f(LEAF_SNOW.bareBelow)}, ${f(LEAF_SNOW.whiteAbove)}, dot(n, up) + ${f(LEAF_SNOW.raggedness)} * (crusted - 0.5));
+    color = mix(color, in.snowPaint, snow);
+    let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
+    sparkle = smoothstep(${f(LEAF_SNOW.sparkleFrom)}, 1.0, dot(grain, halfway)) * snow * (1.0 - smoothstep(${f(LEAF_SNOW.sparkleNear)}, ${f(LEAF_SNOW.sparkleFar)}, length(toCamera)));
+  }
+  let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun);
+  let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * ${f(SOLIDS.shine)};
+  return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
+}
+`;
+}

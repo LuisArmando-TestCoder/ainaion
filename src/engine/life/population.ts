@@ -1,4 +1,4 @@
-/** @central Where the animals live: one herd per place the being has been, each bound to its place, so leaving through a portal or by flight leaves that herd where it was and coming back finds it again. Only the herd around the being follows it and brings strays back. */
+/** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays. */
 import { createRng, type Rng } from '../rng/rng.ts';
 import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { createCreature, headOf, stepCreature, type Creature, type World } from './creature.ts';
@@ -11,7 +11,7 @@ export interface Population {
   readonly creatures: () => readonly Creature[];
 }
 
-export const HERD = { count: 6, nearest: 9, farthest: 26, strayDistance: 70, placementTries: 8, places: 3 };
+export const HERD = { count: 1, nearest: 45, farthest: 140, strayDistance: 170, placementTries: 8, places: 3 };
 
 interface Herd {
   readonly home: Vec3;

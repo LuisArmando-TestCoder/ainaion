@@ -9,7 +9,7 @@ const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const SEEDS = [7, 1, 2024];
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lamp-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer((_, response) => response.end(page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -20,16 +20,16 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLampAgreement === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function');
 let failed = false;
 for (const { shader, errors } of await tab.evaluate(() => window.compileShaders())) {
   failed ||= errors.length > 0;
   console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 }
-const lamps = await tab.evaluate(() => window.measureFloatingLampAgreement());
+const lamps = await tab.evaluate(() => window.measureFloatingLanternAgreement());
 const lampsOk = lamps.metresApart <= LAMP_TOLERANCE && lamps.liftApart <= LAMP_TOLERANCE;
 failed ||= !lampsOk;
-console.log(`${lampsOk ? 'ok' : 'FAIL'} ${lamps.samples} moments of a floating lamp, ${lamps.metresApart.toExponential(2)} m and ${lamps.liftApart.toExponential(2)} of a lift apart`);
+console.log(`${lampsOk ? 'ok' : 'FAIL'} ${lamps.samples} moments of a floating lantern, ${lamps.metresApart.toExponential(2)} m and ${lamps.liftApart.toExponential(2)} of a lift apart`);
 for (const seed of SEEDS) {
   const report = await tab.evaluate((s) => window.measureAgreement(s), seed);
   const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;

@@ -1,4 +1,4 @@
-/** @central The garden lamp post, a cast iron gas lamp of the old London kind: a moulded base, a fluted tapering column, a ladder bar, four scrolled brackets, and a glass lantern wider at the top than the foot, under a cresting of iron leaves, a hipped roof, a vent and a finial. */
+/** @central The garden lamp post, a cast iron gas lamp of the old London kind: a moulded base, a fluted tapering column, a ladder bar, four scrolled brackets, and a glass lantern wider at the top than the foot, under a cresting of iron leaves, a hipped roof, a vent and a finial. The post and the lantern are two things, because by day the lantern leaves its post. */
 import type { Vec3 } from '../math/index.ts';
 import { gardenPart, ownPaint, palettePaint, type GardenPart } from './garden-part.ts';
 import { along, lathe, type Loft, type Strip, type Turned } from './loft.ts';
@@ -67,13 +67,14 @@ const leaf = (index: number): Loft => {
   return along(LEAF.map(([rise, wide]): Strip => ({ at: at(rise), wide, tall: 0.005 })), 4, [place[0], 0, place[1]]);
 };
 
-export const STREET_LAMP_PARTS: readonly GardenPart[] = [
-  gardenPart(lathe(COLUMN, 16), iron, { faceted: true }),
-  gardenPart(ladderBar(), iron),
-  gardenPart(glass(), palettePaint('light'), { faceted: true, glows: true }),
+export const STREET_LAMP_POST_PARTS: readonly GardenPart[] = [gardenPart(lathe(COLUMN, 16), iron, { faceted: true }), gardenPart(ladderBar(), iron), ...corners.map((corner) => gardenPart(bracket(corner), iron))];
+
+export const STREET_LANTERN_PARTS: readonly GardenPart[] = [
+  gardenPart(lathe([[L.lanternFoot - 0.03, 0.05], [L.lanternFoot - 0.01, 0.13, { square: 1 }], [L.lanternFoot + 0.01, 0.14, { square: 1 }]], 8), iron, { faceted: true }),
+  gardenPart(glass(), palettePaint('light'), { faceted: true, matter: 'lamp' }),
   gardenPart(roof(), iron, { faceted: true }),
   gardenPart(finial(), iron),
-  ...corners.flatMap((corner) => [gardenPart(cornerBar(corner), iron), gardenPart(bracket(corner), iron)]),
+  ...corners.map((corner) => gardenPart(cornerBar(corner), iron)),
   ...([[-1, 'z'], [1, 'z'], [-1, 'x'], [1, 'x']] as const).map(([side, axis]) => gardenPart(eaves(side, axis), iron, { faceted: true })),
   ...Array.from({ length: LEAVES_EACH_SIDE * 4 }, (_, index) => gardenPart(leaf(index), iron, { faceted: true })),
 ];

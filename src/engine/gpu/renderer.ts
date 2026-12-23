@@ -7,7 +7,7 @@ import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { CASTER_FLOATS, packBodyCasters, packRuinCaster } from './casters.ts';
 import { createCloudNoise } from './cloud-noise.ts';
 import { createFireflyPass } from './firefly-pass.ts';
-import { createGardenObjectPass } from './garden-object-pass.ts';
+import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createPitPass } from './pit-pass.ts';
@@ -93,7 +93,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const pipeline = createViewPipeline(
     device,
     { terrain, ruins, pits, creatures, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), gardenObjects: () => createGardenObjectPass(device, world, planet.seed), portal: () => createPortalPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
 

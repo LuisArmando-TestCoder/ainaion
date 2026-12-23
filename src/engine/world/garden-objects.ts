@@ -1,9 +1,10 @@
-/** @central The objects that furnish a garden, each placed by the garden's own plan and painted from the palette that rules the biome it stands in. Lamp posts and benches stand on the lawn or a bed right beside a path, so they line the walks; rail fences run along the pond banks; a flower arch spans every gate in the hedge; paper lanterns float on the ponds. Lanterns glow once the sun is low; lamps glow until dawn, when they lift off to float through the day (floating-lamps.ts). Each object is a list of painted lofts in its own frame: x towards what it faces, y up, z along its length. */
-import { gardenPart, ownPaint, palettePaint, type GardenPart } from './garden-part.ts';
+/** @central The objects that furnish a garden, each placed by the garden's own plan and painted from the palette that rules the biome it stands in. Lamp posts and benches stand on the lawn or a bed right beside a path, so they line the walks; rail fences run along the pond banks; a torii spans every gate in the hedge; paper lanterns float on the ponds. Lanterns glow once the sun is low; lamps glow until dawn, when their lanterns lift off the posts to float through the day (floating-lanterns.ts). Each object is a list of painted lofts in its own frame: x towards what it faces, y up, z along its length. */
+import { gardenPart, ownPaint, palettePaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
-import { lampLight } from './lamp-light.ts';
 import { along, lathe, moved, type Loft, type Turned } from './loft.ts';
-import { STREET_LAMP_PARTS } from './street-lamp.ts';
+import { LAMP_LIGHT_PARTS } from './light-pool.ts';
+import type { SolidSet } from './solid-set.ts';
+import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
 import { TORII_PARTS } from './torii.ts';
 
 export const GARDEN_OBJECT_LAYER: GrassLayer = {
@@ -24,7 +25,7 @@ export const GARDEN_OBJECT_LAYER: GrassLayer = {
   salt: 59,
 };
 
-export const GARDEN_OBJECT_KINDS = ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench'] as const;
+export const GARDEN_OBJECT_KINDS = ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern', 'lamp light'] as const;
 export type GardenObjectKind = (typeof GARDEN_OBJECT_KINDS)[number];
 
 const BAMBOO = ownPaint([0.36, 0.33, 0.12], 0.55, 'support');
@@ -45,16 +46,18 @@ const rail = (height: number): Loft => moved(lying(cane(2.24, 0.03), height), [0
 const plank = (x: number, height: number, half: number, wide: number, thick: number): Loft => along([-1, -0.96, 0, 0.96, 1].map((share) => ({ at: [x, height, share * half] as const, wide: wide * (Math.abs(share) === 1 ? 0.8 : 1), tall: thick, square: 0.7 })), 16);
 const benchLeg = (x: number, z: number): Loft => lathe([[-0.2, 0.035], [0.2, 0.026], [0.43, 0.034]], 10, [x, 0, z]);
 
-export const GARDEN_FURNITURE: Readonly<Record<GardenObjectKind, readonly GardenPart[]>> = {
-  'lamp post': STREET_LAMP_PARTS,
-  'pond lantern': [
-    gardenPart(lathe([[0.03, 0.15], [0.08, 0.185], [0.17, 0.2], [0.26, 0.185], [0.31, 0.15]], 16), palettePaint('light'), { glows: true }),
+export const GARDEN_FURNITURE: SolidSet<GardenObjectKind> = {
+  'lamp post': { parts: STREET_LAMP_POST_PARTS, motion: 'still', reachMetres: 140 },
+  lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 140 },
+  'lamp light': { parts: LAMP_LIGHT_PARTS, motion: 'float', reachMetres: 90 },
+  'pond lantern': { motion: 'bob', reachMetres: 140, parts: [
+    gardenPart(lathe([[0.03, 0.15], [0.08, 0.185], [0.17, 0.2], [0.26, 0.185], [0.31, 0.15]], 16), palettePaint('light'), { matter: 'lamp' }),
     gardenPart(lathe([[-0.04, 0.2], [0.03, 0.21], [0.04, 0.16]], 16), WOOD),
     gardenPart(lathe([[0.3, 0.155], [0.33, 0.155], [0.34, 0.11]], 16), WOOD),
-  ],
-  fence: [gardenPart(moved(cane(1.2, 0.05), [0, -0.3, -1]), BAMBOO), gardenPart(moved(cane(1.2, 0.05), [0, -0.3, 1]), BAMBOO), gardenPart(rail(0.72), BAMBOO), gardenPart(rail(0.4), BAMBOO)],
-  'garden gate': TORII_PARTS,
-  bench: [...[-0.17, 0, 0.17].map((x) => gardenPart(plank(x, 0.46, 0.75, 0.075, 0.025), WOOD)), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD)))],
+  ] },
+  fence: { motion: 'still', reachMetres: 140, parts: [gardenPart(moved(cane(1.2, 0.05), [0, -0.3, -1]), BAMBOO), gardenPart(moved(cane(1.2, 0.05), [0, -0.3, 1]), BAMBOO), gardenPart(rail(0.72), BAMBOO), gardenPart(rail(0.4), BAMBOO)] },
+  'garden gate': { parts: TORII_PARTS, motion: 'still', reachMetres: 140 },
+  bench: { motion: 'still', reachMetres: 140, parts: [...[-0.17, 0, 0.17].map((x) => gardenPart(plank(x, 0.46, 0.75, 0.075, 0.025), WOOD)), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD)))] },
 };
 
 export const GARDEN_OBJECTS = {
@@ -65,16 +68,6 @@ export const GARDEN_OBJECTS = {
   fenceFromBankMetres: 1.5,
   gateFromRimMetres: 0.5,
   gateSearchMetres: 3,
-  floatBobMetres: 0.03,
-  floatBobSeconds: 3.4,
-  glow: lampLight(9),
-  glowFollowsPalette: 0.35,
-  glowsBelowSun: 0.16,
-  fullGlowBelowSun: -0.02,
   aboveSea: 0.2,
-  shine: 0.05,
-  shineSharpness: 28,
 } as const;
 
-export const GARDEN_OBJECT_FLOATS = 12;
-export const GARDEN_OBJECTS_EACH = 1024;

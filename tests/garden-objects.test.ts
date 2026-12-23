@@ -1,25 +1,38 @@
 /** @central Garden lamp posts and pond lanterns keep the proportions and the light schedule that make them read as lamps. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GARDEN_FURNITURE, GARDEN_OBJECT_KINDS, GARDEN_OBJECT_FLOATS, GARDEN_OBJECT_LAYER, GARDEN_OBJECTS } from '../src/engine/world/garden-objects.ts';
+import { GARDEN_FURNITURE, GARDEN_OBJECT_KINDS, GARDEN_OBJECT_LAYER, GARDEN_OBJECTS } from '../src/engine/world/garden-objects.ts';
 import { loftBounds } from '../src/engine/world/loft.ts';
+import { SOLIDS } from '../src/engine/world/solid-set.ts';
 import { STREET_LAMP } from '../src/engine/world/street-lamp.ts';
 import { TORII } from '../src/engine/world/torii.ts';
 import { GARDENS } from '../src/engine/world/garden.ts';
 
-const partsOf = (kind: (typeof GARDEN_OBJECT_KINDS)[number]) => GARDEN_FURNITURE[kind].map((part) => loftBounds(part.shape));
+const partsOf = (kind: (typeof GARDEN_OBJECT_KINDS)[number]) => GARDEN_FURNITURE[kind].parts.map((part) => loftBounds(part.shape));
 
-test('every kind stands on the ground with no gap under it, and only lamps and lanterns glow', () => {
-  for (const kind of GARDEN_OBJECT_KINDS) {
+const STANDING = GARDEN_OBJECT_KINDS.filter((kind) => kind !== 'lantern' && kind !== 'lamp light');
+
+test('every kind stands on the ground with no gap under it, and only lanterns glow', () => {
+  for (const kind of STANDING) {
     assert.ok(Math.min(...partsOf(kind).map((part) => part.low[1])) < 0.001, `${kind} floats`);
-    assert.equal(GARDEN_FURNITURE[kind].some((part) => part.glows), kind === 'lamp post' || kind === 'pond lantern');
   }
+  const glowing = GARDEN_OBJECT_KINDS.filter((kind) => GARDEN_FURNITURE[kind].parts.some((part) => part.matter === 'lamp'));
+  assert.deepEqual(glowing, ['pond lantern', 'lantern']);
 });
 
 test('the street lamp hangs its light above the being, in a lantern wider at the eaves than at the foot', () => {
-  const light = GARDEN_FURNITURE['lamp post'].find((part) => part.glows)!;
+  const light = GARDEN_FURNITURE.lantern.parts.find((part) => part.matter === 'lamp')!;
   assert.ok(loftBounds(light.shape).low[1] > 2.2);
   assert.ok(STREET_LAMP.eavesHalf > 1.5 * STREET_LAMP.footHalf);
+});
+
+test('only the lantern flies: its iron post stays planted, and at night the lantern rests on it with no gap', () => {
+  assert.equal(GARDEN_FURNITURE.lantern.motion, 'float');
+  assert.equal(GARDEN_FURNITURE['lamp post'].motion, 'still');
+  const top = Math.max(...partsOf('lamp post').map((part) => part.high[1]));
+  const foot = Math.min(...partsOf('lantern').map((part) => part.low[1]));
+  assert.ok(Math.abs(top - STREET_LAMP.lanternFoot) < 0.05, `the post ends at ${top}`);
+  assert.ok(foot <= top && foot > STREET_LAMP.ladderBarHeight, `the lantern starts at ${foot}, the post ends at ${top}`);
 });
 
 test('the being walks through the torii: pillars clear the gate, and the rope and streamers hang above its head', () => {
@@ -52,15 +65,11 @@ test('a fence rail reaches the next post and a bench seats at knee height', () =
 });
 
 test('lamps light up as the sun sinks, and are fully lit before it is dark', () => {
-  assert.ok(GARDEN_OBJECTS.fullGlowBelowSun < GARDEN_OBJECTS.glowsBelowSun);
-  assert.ok(GARDEN_OBJECTS.glow[0] > GARDEN_OBJECTS.glow[1] && GARDEN_OBJECTS.glow[1] > GARDEN_OBJECTS.glow[2], 'the light is warm');
+  assert.ok(SOLIDS.fullGlowBelowSun < SOLIDS.glowsBelowSun);
+  assert.ok(SOLIDS.glow[0] > SOLIDS.glow[1] && SOLIDS.glow[1] > SOLIDS.glow[2], 'the light is warm');
 });
 
 test('the lattice is fine enough to find the cells beside a path', () => {
   assert.ok(GARDEN_OBJECT_LAYER.spacing <= GARDENS.latticeMetres);
   assert.ok(GARDEN_OBJECTS.besidePathMetres <= GARDENS.latticeMetres);
-});
-
-test('an instance fits three vec4s', () => {
-  assert.equal(GARDEN_OBJECT_FLOATS, 12);
 });
