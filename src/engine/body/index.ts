@@ -7,6 +7,7 @@ export * from './figure-rig.ts';
 export * from './frames.ts';
 export * from './joint-limits.ts';
 export * from './joint-speeds.ts';
+export * from './pose-blend.ts';
 export * from './posture-reading.ts';
 export * from './shapes.ts';
 export * from './shoulder-girdle.ts';

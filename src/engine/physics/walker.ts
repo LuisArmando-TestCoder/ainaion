@@ -130,8 +130,10 @@ function fraction(value: number): number {
 
 export const WADING_DRAG = 0.5;
 
+export const SWIM_TAKES_OVER = 0.5;
+
 export function swimming(state: WalkerState): boolean {
-  return state.swim > 0.5;
+  return state.swim > SWIM_TAKES_OVER;
 }
 
 function footingIn(ground: Ground, sea: number): Ground {

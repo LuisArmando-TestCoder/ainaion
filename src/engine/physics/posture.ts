@@ -1,7 +1,8 @@
 import { acrobatic, type Acrobatics } from '../anim/acrobatics.ts';
-import { afloat, swimPose } from '../anim/swim.ts';
+import { swimPose } from '../anim/swim.ts';
 import { targetPose, UPRIGHT, type FootGround, type Lean } from '../anim/gait.ts';
 import { JOINTS, LIMB, type BodyPose } from '../body/anatomy.ts';
+import { blendedPose } from '../body/pose-blend.ts';
 import { add, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { PARKOUR } from './parkour.ts';
 import { upOf, type Ground, type WalkerState } from './walker.ts';
@@ -25,7 +26,7 @@ export function acrobaticsOf(walker: WalkerState): Acrobatics {
 
 export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
   const walking = targetPose(walker.phase, walker.speed, footGround(walker, ground), lean, seconds, walker.slide);
-  const local = acrobatic(afloat(walking, swimPose(walker.phase), walker.swim), acrobaticsOf(walker));
+  const local = acrobatic(blendedPose(walking, swimPose(walker.phase), walker.swim), acrobaticsOf(walker));
   const toWorld = bodyToWorld(walker);
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

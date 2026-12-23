@@ -1,8 +1,9 @@
 import { GAIT, gaitWeight, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { blendedPose } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { aloft, sliding, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, sliding, SWIM_TAKES_OVER, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export const TURNING = {
   headRate: 9,
@@ -73,6 +74,7 @@ export interface TurnStep {
 
 const PELVIS_GROUP: readonly Joint[] = ['pelvis', 'belly', 'hipL', 'hipR'];
 const CHEST_GROUP: readonly Joint[] = ['chest', 'neck', 'head', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
+const LEG_GROUP = ['kneeL', 'ankleL', 'toeL', 'kneeR', 'ankleR', 'toeR'] as const satisfies readonly Joint[];
 const LEG = LIMB.thigh + LIMB.shin;
 const restToeOut = (side: Side): number => signedAngle([0, 0, 1], sub(REST_POSE[`toe${side}`], REST_POSE[`ankle${side}`]), [0, 1, 0]);
 export const REST_TOE_OUT: Readonly<Record<Side, number>> = { L: restToeOut('L'), R: restToeOut('R') };
@@ -160,7 +162,7 @@ function nextFacing(state: TurnState, walker: WalkerState, toeOut: Readonly<Reco
   const eager = follow(facing.pelvis, walker.forward, up, RATE.pelvis * boost, seconds, TURNING.pelvisTurnRate);
   const overTheFeet = SIDES.filter((side) => state.feet[side].mode === 'held').reduce((turned, side) => within(turned, flat(rotateAround(state.feet[side].planted.facing, up, -toeOut[side]), up), up, TURNING.footTwist), eager);
   const pelvis = flat(rotateAround(flat(facing.pelvis, up), up, clamp(signedAngle(flat(facing.pelvis, up), overTheFeet, up), TURNING.pelvisCatchesUp * seconds)), up);
-  const chest = within(follow(facing.chest, walker.forward, up, RATE.chest * boost, seconds), pelvis, up, TURNING.spineTwist);
+  const chest = within(follow(facing.chest, walker.forward, up, RATE.chest * boost, seconds), pelvis, up, TURNING.spineTwist * (1 - smooth(walker.swim / SWIM_TAKES_OVER)));
   const head = within(follow(facing.head, walker.forward, up, RATE.head * boost, seconds), chest, up, TURNING.neckTwist);
   return { head, chest, pelvis };
 }
@@ -349,7 +351,9 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     pose[`ankle${side}`] = leg.end;
     pose[`toe${side}`] = add(leg.end, sub(shown.toe, shown.ankle));
   });
-  const measured = Object.fromEntries(SIDES.map((side) => [side, { ...shownFeet[side], stretch: distanceBetween(pose[`hip${side}`], pose[`ankle${side}`]) }])) as Record<Side, FootHold>;
+  const stroke = Object.fromEntries(LEG_GROUP.map((joint) => [joint, sub(aboutAxis(target[joint], pivot, up, lag('pelvis')), scale(up, crouch))])) as Pick<BodyPose, (typeof LEG_GROUP)[number]>;
+  const settled = blendedPose(pose, { ...pose, ...stroke }, smooth(walker.swim / SWIM_TAKES_OVER));
+  const measured = Object.fromEntries(SIDES.map((side) => [side, { ...shownFeet[side], stretch: distanceBetween(settled[`hip${side}`], settled[`ankle${side}`]) }])) as Record<Side, FootHold>;
   const landed = SIDES.filter((side) => feet[side].mode === 'held' && state.feet[side].mode !== 'held');
-  return { state: { facing, feet: measured }, pose, headTurn: signedAngle(facing.chest, facing.head, up), landed };
+  return { state: { facing, feet: measured }, pose: settled, headTurn: signedAngle(facing.chest, facing.head, up), landed };
 }

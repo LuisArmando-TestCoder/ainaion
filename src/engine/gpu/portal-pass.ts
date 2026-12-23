@@ -1,19 +1,23 @@
+/** @central Draws every portal's lines of light, and the view beyond in the one that is open. Portals are drawn farthest first, so an open portal's window hides the lines of the portals standing behind it. */
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { Portal } from '../world/portal.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
 
 export interface PortalPass {
   readonly windowFor: (output: GPUTexture, share: number) => GPUTexture;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, portals: readonly Portal[], open: number | undefined) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, portals: readonly Portal[], open: number | undefined, eye: Vec3) => void;
 }
 
 const QUAD_VERTICES = 6;
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 const LIGHT_OVER_WINDOW: GPUBlendState = { color: OVER, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
 
-export function packPortals(portals: readonly Portal[], open: number | undefined, out: Float32Array): Float32Array {
-  portals.slice(0, PORTAL_SLOTS).forEach((portal, index) => {
-    out.set([...portal.origin, index === open ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, 0, ...portal.normal, 0], index * PORTAL_FLOATS);
+export function packPortals(portals: readonly Portal[], open: number | undefined, eye: Vec3, out: Float32Array): Float32Array {
+  const opened = open === undefined ? undefined : portals[open];
+  const farthestFirst = [...portals].sort((a, b) => distanceBetween(b.origin, eye) - distanceBetween(a.origin, eye));
+  farthestFirst.slice(-PORTAL_SLOTS).forEach((portal, index) => {
+    out.set([...portal.origin, portal === opened ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, 0, ...portal.normal, 0], index * PORTAL_FLOATS);
   });
   return out;
 }
@@ -62,9 +66,9 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
 
   return {
     windowFor: (output, share) => windowOf(Math.max(1, Math.ceil(output.width * share)), Math.max(1, Math.ceil(output.height * share))),
-    draw: (encoder, scene, output, portals, open) => {
+    draw: (encoder, scene, output, portals, open, eye) => {
       if (portals.length === 0) return;
-      device.queue.writeBuffer(frames, 0, packPortals(portals, open, packed) as Float32Array<ArrayBuffer>);
+      device.queue.writeBuffer(frames, 0, packPortals(portals, open, eye, packed) as Float32Array<ArrayBuffer>);
       const pass = encoder.beginRenderPass({
         label: 'portal',
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],

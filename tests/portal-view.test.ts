@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { BodyPose } from '../src/engine/body/anatomy.ts';
+import { packPortals } from '../src/engine/gpu/portal-pass.ts';
+import { PORTAL_FLOATS, PORTAL_SLOTS } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { cameraBeyond, lensOf, withPortals } from '../src/app/portal-views.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -66,4 +68,11 @@ test('every ray into the sea, the air and the nebulae starts at the exit plane',
 
 test('nothing fades with distance from the being: scattered things grow and fade around the same centre', () => {
   for (const [name, code] of Object.entries(SHADERS)) assert.doesNotMatch(code, /smoothstep\([^\n]*frame\.walker/, `${name} fades around frame.walker, use frame.centre`);
+});
+
+test('an open portal hides the lines of the portals behind it: portals are drawn farthest first, and the window stays with its own portal', () => {
+  const standing = [6, 60, 20].map((metres) => ({ ...near, origin: add(near.origin, [0, 0, metres]) }));
+  const packed = packPortals(standing, 0, near.origin, new Float32Array(PORTAL_SLOTS * PORTAL_FLOATS));
+  const drawn = standing.map((_, slot) => ({ metres: Math.round(packed[slot * PORTAL_FLOATS + 2]! - near.origin[2]), isOpen: packed[slot * PORTAL_FLOATS + 3] === 1 }));
+  assert.deepEqual(drawn, [{ metres: 60, isOpen: false }, { metres: 20, isOpen: false }, { metres: 6, isOpen: true }]);
 });

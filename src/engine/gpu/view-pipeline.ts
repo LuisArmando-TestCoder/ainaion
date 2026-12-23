@@ -147,7 +147,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   };
 
   const portals: Stage = ({ view, level, scene, output, runs, encoder }) => {
-    if (runs('portal')) level.portal.draw(encoder(), scene, output, view.portals, view.window?.portal);
+    if (runs('portal')) level.portal.draw(encoder(), scene, output, view.portals, view.window?.portal, view.camera);
     return {};
   };
 

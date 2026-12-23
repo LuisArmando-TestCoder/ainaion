@@ -8,6 +8,8 @@ import { commonWgsl } from './common.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
+import { f } from './wgsl-values.ts';
+import { UNDERWATER, UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
@@ -27,8 +29,20 @@ const LUT_BINDINGS_WGSL = `
 
 const SEA_WGSL = `
 ${CUT_WGSL}
+const LENS_METRES = 0.12;
+const WATER_TO_AIR = ${f(UNDERWATER.waterToAir)};
+const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
+
+fn seaCeiling(lens: vec3f, direction: vec3f) -> vec3f {
+  return lens + direction * max(raySphere(lens, direction, SEA_RADIUS).y, 0.01);
+}
+
+fn lensMetres(origin: vec3f, direction: vec3f) -> f32 {
+  return max(entryMetres(origin, direction), LENS_METRES);
+}
+
 fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
-  let start = entryMetres(origin, direction);
+  let start = lensMetres(origin, direction);
   let entry = origin + direction * start;
   let sea = raySphere(entry, direction, SEA_RADIUS);
   return select(limit, start + sea.x, length(entry) > SEA_RADIUS && sea.x > 0.0 && start + sea.x < min(limit, 1e8));
@@ -215,17 +229,29 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   if (depth > 0.0) {
     limit = min(length(unproject(ndc, depth) - origin), ${SKY.farthest.toFixed(1)});
   }
-  limit = seaLimit(origin, direction, limit);
   let sun = frame.sun.xyz;
   let cell = vec2i(clip.xy) & vec2i(1);
   let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
-  let start = entryMetres(origin, direction);
-  let entry = origin + direction * start;
+  var start = entryMetres(origin, direction);
+  var entry = origin + direction * start;
+  var toward = direction;
+  let lens = origin + direction * lensMetres(origin, direction);
+  if (length(lens) < SEA_RADIUS) {
+    entry = seaCeiling(lens, direction);
+    toward = refract(direction, -normalize(entry), WATER_TO_AIR);
+    if (dot(toward, toward) < 0.5) {
+      return SkyOut(vec4f(0.0, 0.0, 0.0, SKY_FARTHEST), vec4f(0.0, 0.0, 0.0, 1.0));
+    }
+    start = 0.0;
+    limit = SKY_FARTHEST;
+  } else {
+    limit = seaLimit(origin, direction, limit);
+  }
   let reach = max(limit - start, 0.0);
-  let air = marchAtmosphere(entry, direction, reach, sun, 0.5);
-  let clouds = marchClouds(entry, direction, reach, sun, jitter);
-  let mist = marchMist(entry, direction, reach, sun);
-  let rays = sunRays(entry, direction, reach, sun, jitter);
+  let air = marchAtmosphere(entry, toward, reach, sun, 0.5);
+  let clouds = marchClouds(entry, toward, reach, sun, jitter);
+  let mist = marchMist(entry, toward, reach, sun);
+  let rays = sunRays(entry, toward, reach, sun, jitter);
   let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
   return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));
 }
@@ -312,6 +338,20 @@ fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, uncovere
   }
   let rings = ringsAt(origin, direction, sun, sunLight, seconds, pixel, saturn.x);
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
+}
+
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, uncovered: f32, clip: vec2f) -> Heavens {
+  var far = heavensAt(origin, direction, sun, frame.camera.w, uncovered);
+  let moon = moonColor(origin, direction, sun);
+  if (moon.w > 0.0) {
+    far = Heavens(moon.rgb, vec3f(0.0));
+  }
+  if (frame.auroraLow.a > 0.0) {
+    let cell = vec2i(clip) & vec2i(1);
+    let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
+    far.light += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, jitter) * frame.auroraLow.a;
+  }
+  return far;
 }
 
 struct Sky {
@@ -470,15 +510,20 @@ fn gapBehind(probe: vec3f, spot: ScreenPoint) -> f32 {
   return length(probe - origin) - length(unproject(spot.ndc, depth) - origin);
 }
 
-fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
-  let fallback = skyAmbient(mirrored, sun) * mix(2.6, 1.3, clamp(dot(mirrored, normalize(p)), 0.0, 1.0));
+struct Traced {
+  light: vec3f,
+  found: f32,
+  metres: f32,
+}
+
+fn tracedScene(p: vec3f, toward: vec3f) -> Traced {
   var reach = REFLECTION_FIRST_STEP;
   var travelled = 0.0;
   for (var i = 0; i < REFLECTION_STEPS; i++) {
-    let probe = p + mirrored * (travelled + reach);
+    let probe = p + toward * (travelled + reach);
     let spot = onScreen(probe);
     if (spot.inside <= 0.0) {
-      return fallback;
+      return Traced(vec3f(0.0), 0.0, 0.0);
     }
     let gap = gapBehind(probe, spot);
     if (gap > 0.0 && gap < reach + 0.3) {
@@ -486,25 +531,39 @@ fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
       var beyond = travelled + reach;
       for (var j = 0; j < REFLECTION_REFINEMENTS; j++) {
         let middle = 0.5 * (near + beyond);
-        let between = p + mirrored * middle;
+        let between = p + toward * middle;
         if (gapBehind(between, onScreen(between)) > 0.0) {
           beyond = middle;
         } else {
           near = middle;
         }
       }
-      let hit = onScreen(p + mirrored * beyond);
-      return mix(fallback, textureLoad(sceneColor, hit.pixel, 0).rgb, hit.inside);
+      let hit = onScreen(p + toward * beyond);
+      return Traced(textureLoad(sceneColor, hit.pixel, 0).rgb, hit.inside, beyond);
     }
     travelled += reach;
     reach *= REFLECTION_GROWTH;
   }
-  let far = onScreen(p + mirrored * 4000.0);
+  return Traced(vec3f(0.0), 0.0, 0.0);
+}
+
+fn skyToward(p: vec3f, toward: vec3f) -> vec4f {
+  let far = onScreen(p + toward * 4000.0);
   if (far.inside <= 0.0 || textureLoad(sceneDepth, far.pixel, 0) > 0.0) {
-    return fallback;
+    return vec4f(0.0);
   }
-  let sky = skyAt(far.pixel, ${SKY.farthest.toFixed(1)});
-  return mix(fallback, sky.light, far.inside);
+  return vec4f(skyAt(far.pixel, ${SKY.farthest.toFixed(1)}).light, far.inside);
+}
+
+fn unseenSky(p: vec3f, toward: vec3f, sun: vec3f) -> vec3f {
+  return skyAmbient(toward, sun) * mix(2.6, 1.3, clamp(dot(toward, normalize(p)), 0.0, 1.0));
+}
+
+fn reflectedScene(p: vec3f, mirrored: vec3f, sun: vec3f) -> vec3f {
+  let hit = tracedScene(p, mirrored);
+  let sky = skyToward(p, mirrored);
+  let seen = select(sky, vec4f(hit.light, hit.found), hit.found > 0.0);
+  return mix(unseenSky(p, mirrored, sun), seen.rgb, seen.a);
 }
 
 fn bedAt(pixel: vec2i) -> vec3f {
@@ -612,6 +671,7 @@ fn nearFigure(clip: vec2f) -> bool {
   return distance(clip, spot) < distance(pixelOf(edge), spot);
 }
 
+${UNDERWATER_WGSL}
 fn underClouds() -> f32 {
   return 1.0 - smoothstep(PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0, PLANET_RADIUS + ${CLOUD_LAYER.top}.0, length(frame.camera.xyz));
 }
@@ -638,6 +698,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let direction = normalize(unproject(ndc, 0.0001) - origin);
   let depth = textureLoad(sceneDepth, pixel, 0);
   let sun = frame.sun.xyz;
+  let lens = origin + direction * lensMetres(origin, direction);
+  let inWater = length(lens) < SEA_RADIUS;
 
   var color = vec3f(0.0);
   var faint = vec3f(0.0);
@@ -649,21 +711,18 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   } else {
     let planetHit = raySphere(origin + direction * entryMetres(origin, direction), direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
-    if (!blocked) {
-      let heavens = heavensAt(origin, direction, sun, frame.camera.w, 1.0 - textureLoad(spaceLayer, pixel, 0).a);
-      color = heavens.light;
-      faint = heavens.faint;
+    if (!blocked && !inWater) {
+      let far = farthestLight(origin, direction, sun, 1.0 - textureLoad(spaceLayer, pixel, 0).a, clip.xy);
+      color = far.light;
+      faint = far.faint;
     }
-    let moon = moonColor(origin, direction, sun);
-    if (moon.w > 0.0 && !blocked) {
-      color = moon.rgb;
-      faint = vec3f(0.0);
+  }
+  if (inWater) {
+    if (isVoid(pixel)) {
+      return vec4f(0.0);
     }
-    if (frame.auroraLow.a > 0.0 && !blocked) {
-      let auroraCell = vec2i(clip.xy) & vec2i(1);
-      let auroraJitter = f32(auroraCell.x * 2 + (auroraCell.x ^ auroraCell.y)) * 0.25 + 0.125;
-      color += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, auroraJitter) * frame.auroraLow.a;
-    }
+    color = shadeFromBelow(pixel, lens, direction, color, limit - lensMetres(origin, direction), sun);
+    return vec4f(lavaHalo(clip.xy, color * waterline(lens)), 1.0);
   }
   let surface = seaLimit(origin, direction, limit);
   let submerged = surface < limit;
@@ -685,7 +744,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   color = color * sky.transmittance + sky.light + glowAt(vec2f(clip.xy) / size) * select(1.0, GLOW_UNDER_WATER, surface < ${SKY.farthest.toFixed(1)} && limit == surface);
   let beforeAir = swimmer - behindAir;
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
-  color = lavaHalo(clip.xy, color);
+  color = lavaHalo(clip.xy, color * waterline(lens));
   return vec4f(color, 1.0);
 }
 `;
