@@ -18,6 +18,7 @@ import { midnightOver } from '../world/midnight-look.ts';
 import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
+import { SAND_RIPPLE } from '../world/sand-params.ts';
 import { createHaloPass } from './halo-pass.ts';
 import { createFinishPass } from './finish-pass.ts';
 import { createOcclusionPass } from './occlusion-pass.ts';
@@ -98,7 +99,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('centre', [...view.centre, 0]);
     const bed = bedHolding(view.sandBeds, view.centre, view.sandBedPressed);
     world.showSandBed(bed);
-    put('sand', [...view.sandBeds[bed]!.centre, view.sandBeds[bed]!.face, 0]);
+    put('sand', [...view.sandBeds[bed]!.centre, view.sandBeds[bed]!.face, view.seconds * SAND_RIPPLE.driftMetresPerSecond]);
     put('screen', [output.width, output.height, frameIndex, view.rippleCount]);
     put('clouds', [...view.cloudDrift, view.cloudCoverage]);
     put('moon', [...view.moon, view.moonRadius]);

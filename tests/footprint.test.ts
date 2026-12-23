@@ -156,21 +156,21 @@ test('the trail is place independent: leaving for somewhere far starts another b
   const elsewhere = scale(normalize([1, 0.1, 0]), 420);
   const places = createSandPlaces();
   const first = places.next(standing(here), [], 0, 0);
-  assert.equal(first.keep, 0, 'a new bed starts clean');
+  assert.equal(first.weather.keep, 0, 'a new bed starts clean');
   const home = places.active();
-  assert.ok(places.next(standing(nearby), [], 0, 1).keep > 0, 'walking on keeps the bed');
+  assert.ok(places.next(standing(nearby), [], 0, 1).weather.keep > 0, 'walking on keeps the bed');
   assert.equal(places.active(), home);
 
   const crossed = places.next(standing(beyondThePortal), [], 0, 2);
   const away = places.active();
   assert.notEqual(away, home, 'the far side presses into another bed');
-  assert.equal(crossed.keep, 0);
+  assert.equal(crossed.weather.keep, 0);
   assert.equal(bedHolding(places.beds(), nearby, away), home, 'a view of the ground left behind still draws its bed');
   assert.equal(bedHolding(places.beds(), beyondThePortal, home), away);
 
   const back = places.next(standing(nearby), [], 0, 3);
   assert.equal(places.active(), home, 'coming back resumes the first bed');
-  assert.ok(back.keep > 0, 'and the trail left there is still in it');
+  assert.ok(back.weather.keep > 0, 'and the trail left there is still in it');
   assert.deepEqual(back.previousCentre, places.beds()[home]!.centre);
 
   places.next(standing(elsewhere), [], 0, 4);

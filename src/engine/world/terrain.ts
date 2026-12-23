@@ -1,4 +1,4 @@
-import { erodedFbm3, fbm3, gradientNoise3, hash3, smoothMax, smoothMin, smoothstep } from './noise.ts';
+import { erodedFbm3, fbm3, gradientNoise3, gradientNoiseDerivative3, hash3, smoothMax, smoothMin, smoothstep } from './noise.ts';
 import { TERRAIN } from './terrain-params.ts';
 
 const T = TERRAIN;
@@ -7,6 +7,14 @@ const UNIT = 2 ** 32;
 function ridge(x: number, y: number, z: number, seed: number): number {
   const crest = Math.max(1 - Math.abs(gradientNoise3(x, y, z, seed)) * T.ridgeSharpness, 0);
   return crest ** T.ridgeExponent;
+}
+
+function slipFaceCrest(x: number, y: number, z: number, seed: number): number {
+  const [value, dx, dy, dz] = gradientNoiseDerivative3(x, y, z, seed);
+  const downwind = (dx * T.windX + dy * T.windY + dz * T.windZ) / (Math.hypot(dx, dy, dz) + 1e-6);
+  const lee = smoothstep(-T.duneSideSoftness, T.duneSideSoftness, Math.sign(value) * downwind);
+  const sharpness = T.duneWindwardSharpness + (T.duneLeeSharpness - T.duneWindwardSharpness) * lee;
+  return Math.max(1 - Math.abs(value) * sharpness, 0) ** T.ridgeExponent;
 }
 
 export function continentShape(x: number, y: number, z: number, seed: number): number {
@@ -56,7 +64,7 @@ export function craters(x: number, y: number, z: number, seed: number): number {
   return sum;
 }
 
-function dunes(x: number, y: number, z: number, seed: number): number {
+export function dunes(x: number, y: number, z: number, seed: number): number {
   const wf = T.warpFrequency;
   const px = x + T.warpAmplitude * gradientNoise3(x * wf + 5.2, y * wf + 1.3, z * wf + 7.7, seed);
   const py = y + T.warpAmplitude * gradientNoise3(x * wf + 1.7, y * wf + 9.2, z * wf + 3.1, seed + 1);
@@ -65,7 +73,7 @@ function dunes(x: number, y: number, z: number, seed: number): number {
   const qx = (px * T.duneFrequency) / T.duneStretch + T.windX * along;
   const qy = (py * T.duneFrequency) / T.duneStretch + T.windY * along;
   const qz = (pz * T.duneFrequency) / T.duneStretch + T.windZ * along;
-  const crests = ridge(qx, qy, qz, seed + 3) + T.duneDetailWeight * ridge(qx * 2.1 + 3.1, qy * 2.1 - 1.7, qz * 2.1 + 0.4, seed + 4);
+  const crests = slipFaceCrest(qx, qy, qz, seed + 3) + T.duneDetailWeight * ridge(qx * 2.1 + 3.1, qy * 2.1 - 1.7, qz * 2.1 + 0.4, seed + 4);
   const swells = fbm3(x * T.swellFrequency, y * T.swellFrequency, z * T.swellFrequency, seed + 5, T.swellOctaves);
   return T.duneAmplitude * crests + T.swellAmplitude * swells;
 }

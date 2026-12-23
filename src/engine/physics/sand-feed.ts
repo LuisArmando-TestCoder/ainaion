@@ -4,8 +4,9 @@ import { distanceBetween, normalize, type Vec3 } from '../math/vec3.ts';
 import { ploughFor, type Plough } from '../world/footprint.ts';
 import { bedHolds, SAND_BEDS, sandCellOf, type SandBed } from '../world/sand-bed.ts';
 import { SAND } from '../world/sand-params.ts';
+import { CALM, weatherFor, weatherTicks, windAcrossBed, type SandWeather } from '../world/sand-weather.ts';
 import { printResponse, type GroundKind, type PrintResponse } from '../world/ground-kind.ts';
-import { FOOTPRINT, TRAIL } from '../world/terrain-params.ts';
+import { TRAIL } from '../world/terrain-params.ts';
 import type { FootDrag, Footprint } from './footprints.ts';
 
 export interface Furrow {
@@ -30,7 +31,7 @@ export interface SandFrame {
   readonly previousCentre: readonly [number, number];
   readonly previousFace: number;
   readonly radius: number;
-  readonly keep: number;
+  readonly weather: SandWeather;
   readonly creep: number;
   readonly prints: readonly PressedPrint[];
   readonly furrows: readonly Furrow[];
@@ -50,6 +51,7 @@ export interface SandFeed {
 
 const NOWHERE = [-1e6, -1e6] as const;
 const WADING_SOFTENS = 0.75;
+const WIPED: SandWeather = { ...CALM, keep: 0 };
 
 export function pressedInto(print: Footprint, response: PrintResponse): PressedPrint {
   return { ...print, strength: print.strength * response.depth, rim: response.rim };
@@ -69,7 +71,7 @@ export function createSandFeed(): SandFeed {
   let stamped = 0;
   let face = -1;
   let centre: readonly [number, number] = NOWHERE;
-  let before = 0;
+  let weatheredAt = 0;
   const draggedTo = new Map<Side, Vec3>();
   const draggedDepth = new Map<Side, number>();
   return {
@@ -87,13 +89,16 @@ export function createSandFeed(): SandFeed {
         if (!stoodStill) draggedDepth.set(foot.side, furrow?.plough.depth ?? 0);
         return furrow ? [furrow] : [];
       });
-      const keep = face < 0 ? 0 : Math.exp(-Math.max(seconds - before, 0) / FOOTPRINT.fillSeconds);
+      const creep = printResponse(kindAt(wader.position)).creep;
+      const ticks = face < 0 ? 0 : weatherTicks(seconds - weatheredAt);
+      const wiped = face < 0;
       stamped = printed;
       face = cell.face;
       centre = [Math.floor(cell.x), Math.floor(cell.y)];
-      before = seconds;
+      weatheredAt = wiped || seconds < weatheredAt ? seconds : weatheredAt + ticks * SAND.weatherSeconds;
+      const weather = wiped ? WIPED : weatherFor(ticks, windAcrossBed(face, centre), creep);
       const fresh = prints.slice(first - oldest).map((print) => pressedInto(print, printResponse(kindAt(print.position))));
-      return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), keep, creep: printResponse(kindAt(wader.position)).creep, prints: fresh, furrows };
+      return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), weather, creep, prints: fresh, furrows };
     },
   };
 }
@@ -137,7 +142,7 @@ export function packSand(frame: SandFrame, target: Float32Array): Float32Array {
     ...frame.prints.map((print) => [...print.position, print.strength, ...print.forward, 0, 0, 0, 0, print.rim]),
     ...frame.furrows.map((furrow) => [...furrow.end, furrow.rim, furrow.startDepth, 0, 0, 1, ...furrow.start, furrow.plough.width, ...furrow.end, furrow.plough.depth]),
   ];
-  target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.keep, frame.creep, frame.previousFace, 0, 0]);
+  target.set([...frame.centre, ...frame.previousCentre, frame.face, stamps.length, frame.radius, frame.weather.keep, frame.creep, frame.previousFace, 0, 0, ...frame.weather.wind, frame.weather.spread, frame.weather.drift]);
   stamps.forEach((stamp, index) => target.set(stamp, SAND.headerFloats + index * SAND.stampFloats));
   return target;
 }

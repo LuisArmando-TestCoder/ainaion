@@ -26,6 +26,7 @@ export const MONSTER = {
   doorAhead: 5,
   leavesMetres: 5,
   levelEnough: 0.35,
+  turnReluctance: 0.1,
   spreadSeconds: 5,
   emergesAfter: 3.5,
   emergeSeconds: 6,
@@ -110,10 +111,15 @@ interface Candidate {
   readonly uneven: number;
 }
 
-function mostLevel(terrain: Terrain, spots: Iterable<DoorSpot>): Candidate | null {
+interface Offered {
+  readonly spot: DoorSpot;
+  readonly reluctance: number;
+}
+
+function mostLevel(terrain: Terrain, offers: Iterable<Offered>): Candidate | null {
   let best: Candidate | null = null;
-  for (const spot of spots) {
-    const uneven = unevenness(terrain, spot);
+  for (const { spot, reluctance } of offers) {
+    const uneven = unevenness(terrain, spot) + reluctance;
     if (uneven < (best?.uneven ?? Infinity)) best = { spot, uneven };
     if (uneven < MONSTER.levelEnough) break;
   }
@@ -122,12 +128,12 @@ function mostLevel(terrain: Terrain, spots: Iterable<DoorSpot>): Candidate | nul
 
 const TURNS_FROM_AHEAD = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
 
-function* spotsAhead(monster: Monster, terrain: Terrain): Iterable<DoorSpot> {
+function* spotsAhead(monster: Monster, terrain: Terrain): Iterable<Offered> {
   const up = normalize(monster.at);
   for (const turn of TURNS_FROM_AHEAD) {
     const onward = rotateAround(monster.heading, up, turn);
     const ground = onSurface(terrain, add(monster.at, scale(onward, MONSTER.doorAhead)));
-    yield { ground, facing: level(scale(onward, -1), normalize(ground)) };
+    yield { spot: { ground, facing: level(scale(onward, -1), normalize(ground)) }, reluctance: Math.abs(turn) * MONSTER.turnReluctance };
   }
 }
 
@@ -135,14 +141,14 @@ const RINGS = [0, 14, 30, 50, 75, 105, 140];
 const SPOKES = 9;
 const FACINGS = 4;
 
-function* spotsAround(centre: Vec3, rings: readonly number[], terrain: Terrain, turn: number): Iterable<DoorSpot> {
+function* spotsAround(centre: Vec3, rings: readonly number[], terrain: Terrain, turn: number): Iterable<Offered> {
   const up = normalize(centre);
   for (const ring of rings) {
     for (let spoke = 0; spoke < SPOKES; spoke++) {
       const outward = rotateAround(anyPerpendicular(up), up, turn + (TAU * spoke) / SPOKES);
       const ground = onSurface(terrain, add(centre, scale(outward, ring)));
       if (!isDry(terrain, ground)) continue;
-      for (let facing = 0; facing < FACINGS; facing++) yield { ground, facing: level(rotateAround(outward, up, (TAU * (facing + 0.5)) / FACINGS), normalize(ground)) };
+      for (let facing = 0; facing < FACINGS; facing++) yield { spot: { ground, facing: level(rotateAround(outward, up, (TAU * (facing + 0.5)) / FACINGS), normalize(ground)) }, reluctance: 0 };
     }
   }
 }

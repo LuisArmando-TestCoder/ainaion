@@ -19,6 +19,7 @@ struct Sand {
   centres: vec4f,
   state: vec4f,
   ground: vec4f,
+  weather: vec4f,
   stamps: array<Stamp, ${SAND.stampsPerFrame}>,
 }
 
@@ -29,6 +30,7 @@ const REPOSE_SLOPE = ${SAND.reposeSlope.toFixed(3)};
 const SLUMP_RATE = ${SAND.slumpRate.toFixed(3)};
 const DEEPEST = ${SAND.deepest.toFixed(3)};
 const HIGHEST = ${SAND.highest.toFixed(3)};
+const WIND_ACROSS = ${SAND.windAcross.toFixed(3)};
 const STAMP_REACH_SQUARED = ${(SAND.stampReach ** 2).toFixed(4)};
 
 @vertex
@@ -85,6 +87,22 @@ fn slumped(cell: vec2i, height: f32, here: vec3f) -> f32 {
   return height + SLUMP_RATE * sand.ground.x * moved;
 }
 
+fn blownChange(cell: vec2i, height: f32) -> f32 {
+  var change = 0.0;
+  for (var side = 0; side < 4; side++) {
+    let step = vec2i((1 - (side & 2)) * (1 - (side & 1)), (1 - (side & 2)) * (side & 1));
+    let beside = cell + step;
+    if (inWindow(beside, vec2i(sand.centres.xy))) {
+      let neighbour = settledHeight(beside);
+      let facing = dot(sand.weather.xy, vec2f(step));
+      change += sand.weather.z * (WIND_ACROSS + facing * facing) * (neighbour - height);
+      let carried = sand.weather.w * facing;
+      change -= select(carried * neighbour, carried * height, carried > 0.0);
+    }
+  }
+  return change;
+}
+
 fn rimmed(change: f32, rim: f32) -> f32 {
   return min(change, 0.0) + max(change, 0.0) * rim;
 }
@@ -116,7 +134,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let centre = vec2i(sand.centres.xy);
   let cell = centre + wrapped(vec2i(clip.xy) - centre + vec2i(SAND_HALF)) - vec2i(SAND_HALF);
   let here = placeOf(cell);
-  var height = slumped(cell, settledHeight(cell), here) * sand.state.w;
+  let settled = settledHeight(cell);
+  var height = (slumped(cell, settled, here) + blownChange(cell, settled)) * sand.state.w;
   let count = i32(sand.state.y);
   for (var i = 0; i < count; i++) {
     height += pressed(sand.stamps[i], here, normalize(here));

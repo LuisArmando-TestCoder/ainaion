@@ -6,11 +6,14 @@ import { meanQuadWidth } from '../../world/cube-sphere.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
+import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+
+const R = SAND_RIPPLE;
 
 const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
@@ -111,6 +114,18 @@ fn sandHeight(cell: vec2f) -> f32 {
 }
 
 const SAND_RELIEF_REACH = 30.0;
+const RIPPLE_SHALLOW_PHASE = ${R.shallowPhasePerMetre.toFixed(3)};
+const RIPPLE_STEEP_PHASE = ${R.steepPhasePerMetre.toFixed(3)};
+const RIPPLE_STRENGTH = ${R.strength.toFixed(3)};
+const RIPPLE_BEND = ${R.bendAmplitude.toFixed(3)};
+const RIPPLE_BEND_FREQUENCY = ${R.bendFrequency.toFixed(3)};
+const RIPPLE_FINE_BEND = ${R.fineBendAmplitude.toFixed(3)};
+const RIPPLE_FINE_BEND_FREQUENCY = ${R.fineBendFrequency.toFixed(3)};
+const RIPPLE_STEEP_BEND = ${R.steepBendShare.toFixed(3)};
+const RIPPLE_STEEP_START = ${R.steepStart.toFixed(3)};
+const RIPPLE_STEEP_END = ${R.steepEnd.toFixed(3)};
+const RIPPLE_STEEP_DOWNHILL = ${R.steepDownhillShare.toFixed(3)};
+const RIPPLE_ERASED_AT = ${R.erasedAtDepth.toFixed(4)};
 const SAND_SHADE_TAPS = 5;
 const SAND_SHADE_REACH = 0.22;
 
@@ -200,20 +215,6 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (length(tangentSlope) > 1e-3) {
     downhill = normalize(tangentSlope);
   }
-  let steep = smoothstep(0.05, 0.2, steepness);
-  let steepDir = normalize(mix(tf.side, downhill, 0.35));
-  var rippleSlope = vec3f(0.0);
-  if (detailed && sand > 0.01) {
-    let bend = 3.5 * gradientNoise3(p * 0.12, SEED + 9u) + 1.2 * gradientNoise3(p * 0.45, SEED + 10u);
-    let shallow = ripple(dot(p, tf.wind) * 26.0 + bend) * tf.wind;
-    let steepRipple = ripple(dot(p, steepDir) * 18.0 + bend * 0.6) * steepDir;
-    rippleSlope = mix(shallow, steepRipple, steep) * 0.07 * filterFade * sand;
-  }
-  var strata = 0.0;
-  if (rock > 0.01) {
-    strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
-  }
-  var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   var prints = PrintField(0.0, vec3f(0.0));
   var sandLit = 1.0;
   if (soft > 0.01 && viewDistance < SAND_RELIEF_REACH) {
@@ -221,6 +222,22 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     prints = sandField(sunken);
     sandLit = mix(1.0, sandSelfShadow(sunken, up, sun), soft);
   }
+  let steep = smoothstep(RIPPLE_STEEP_START, RIPPLE_STEEP_END, steepness);
+  let steepDir = normalize(mix(tf.side, downhill, RIPPLE_STEEP_DOWNHILL));
+  var rippleSlope = vec3f(0.0);
+  if (detailed && sand > 0.01) {
+    let bend = RIPPLE_BEND * gradientNoise3(p * RIPPLE_BEND_FREQUENCY, SEED + 9u) + RIPPLE_FINE_BEND * gradientNoise3(p * RIPPLE_FINE_BEND_FREQUENCY, SEED + 10u);
+    let drifted = dot(p, tf.wind) - frame.sand.w;
+    let shallow = ripple(drifted * RIPPLE_SHALLOW_PHASE + bend) * tf.wind;
+    let steepRipple = ripple(dot(p, steepDir) * RIPPLE_STEEP_PHASE + bend * RIPPLE_STEEP_BEND) * steepDir;
+    let undisturbed = 1.0 - smoothstep(0.0, RIPPLE_ERASED_AT, abs(prints.depth));
+    rippleSlope = mix(shallow, steepRipple, steep) * RIPPLE_STRENGTH * filterFade * sand * undisturbed;
+  }
+  var strata = 0.0;
+  if (rock > 0.01) {
+    strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
+  }
+  var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft);
   let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12);
   let smoothNormal = n;

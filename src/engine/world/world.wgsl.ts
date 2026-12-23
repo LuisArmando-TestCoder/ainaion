@@ -172,6 +172,14 @@ fn craters(p: vec3f, seed: u32) -> f32 {
   return sum;
 }
 
+fn slipFaceCrest(q: vec3f, seed: u32) -> f32 {
+  let sample = gradientNoiseDerivative3(q, seed);
+  let downwind = dot(sample.yzw, WIND) / (length(sample.yzw) + 1e-6);
+  let lee = smoothstep(-${f32(T.duneSideSoftness)}, ${f32(T.duneSideSoftness)}, sign(sample.x) * downwind);
+  let sharpness = mix(${f32(T.duneWindwardSharpness)}, ${f32(T.duneLeeSharpness)}, lee);
+  return pow(max(1.0 - abs(sample.x) * sharpness, 0.0), ${f32(T.ridgeExponent)});
+}
+
 fn dunes(p: vec3f, seed: u32) -> f32 {
   let wf = ${f32(T.warpFrequency)};
   let warp = vec3f(
@@ -182,7 +190,7 @@ fn dunes(p: vec3f, seed: u32) -> f32 {
   let w = p + ${f32(T.warpAmplitude)} * warp;
   let along = dot(w, WIND) * ${f32(T.duneFrequency)} * (1.0 - 1.0 / ${f32(T.duneStretch)});
   let q = w * ${f32(T.duneFrequency)} / ${f32(T.duneStretch)} + WIND * along;
-  let crests = ridge3(q, seed + 3u) + ${f32(T.duneDetailWeight)} * ridge3(q * 2.1 + vec3f(3.1, -1.7, 0.4), seed + 4u);
+  let crests = slipFaceCrest(q, seed + 3u) + ${f32(T.duneDetailWeight)} * ridge3(q * 2.1 + vec3f(3.1, -1.7, 0.4), seed + 4u);
   let swells = fbm3(p * ${f32(T.swellFrequency)}, seed + 5u, ${T.swellOctaves}u);
   return ${f32(T.duneAmplitude)} * crests + ${f32(T.swellAmplitude)} * swells;
 }
