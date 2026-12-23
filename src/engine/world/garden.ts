@@ -39,6 +39,12 @@ export const GARDENS = {
   soilCovers: 0.6,
   pondTint: [0.04, 0.15, 0.2],
   pondCovers: 0.95,
+  pondRippleMetres: 0.7,
+  pondRippleSlope: 0.1,
+  pondRippleSpeed: 0.3,
+  pondMirrors: 1.5,
+  pondGlint: 5,
+  pondGlintTightness: 260,
 } as const;
 
 export const GARDEN_GROUNDS = ['outside', 'lawn', 'path', 'bed', 'pond'] as const;

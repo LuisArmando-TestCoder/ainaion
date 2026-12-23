@@ -178,8 +178,7 @@ fn gardenGround(at: vec2f, id: u32) -> vec2f {
   return gardenPlanted(GARDEN_PLANTINGS[room & 7u], q, half, room);
 }
 
-fn gardenTint(flat: vec3f) -> vec4f {
-  let code = gardenAt(flat).x;
+fn gardenTint(code: f32) -> vec4f {
   if (code == GARDEN_PATH) {
     return vec4f(${G.pathTint.map(f).join(', ')}, ${f(G.pathCovers)});
   }
@@ -199,5 +198,18 @@ fn gardenAt(flat: vec3f) -> vec2f {
   }
   let offset = flat - site.centre;
   return gardenGround(vec2f(dot(offset, site.east), dot(offset, site.north)), site.id);
+}
+
+struct PondLook {
+  normal: vec3f,
+  mirror: f32,
+}
+
+fn pondLook(p: vec3f, up: vec3f, east: vec3f, north: vec3f, view: vec3f, seconds: f32) -> PondLook {
+  let drift = vec3f(seconds * ${f(G.pondRippleSpeed)});
+  let at = p * ${f(1 / G.pondRippleMetres)};
+  let slope = vec2f(gradientNoise3(at + drift, SEED + 90u), gradientNoise3(at.zxy - drift, SEED + 91u)) * ${f(G.pondRippleSlope)};
+  let normal = normalize(up + east * slope.x + north * slope.y);
+  return PondLook(normal, 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0));
 }
 `;

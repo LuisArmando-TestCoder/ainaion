@@ -1,4 +1,5 @@
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
+import { GARDENS } from '../../world/garden.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
@@ -245,7 +246,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let tended = gardenTint(normalize(p) * PLANET_RADIUS);
+  let gardenCode = gardenAt(up * PLANET_RADIUS).x;
+  let tended = gardenTint(gardenCode);
   let albedo = mix(sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow, tended.rgb, tended.a);
   let ambient = mix(SAND_SHADOW * sand + rockColor * 0.7 * rock + grassColor * TURF_SHADE * meadow + SNOW_SHADOW * snow, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow;
   let lit = albedo * sunLight;
@@ -260,6 +262,12 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let glitterNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE * 0.7)), 33u);
   let sparkle = smoothstep(0.9975, 1.0, dot(glitterNormal, halfway)) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
   color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
+  if (gardenCode == GARDEN_POND) {
+    let pond = pondLook(p, up, tf.wind, tf.side, view, frame.camera.w);
+    let mirrored = skyAmbient(reflect(-view, pond.normal), sun) * ${GARDENS.pondMirrors.toFixed(2)};
+    let glint = pow(clamp(dot(pond.normal, halfway), 0.0, 1.0), ${GARDENS.pondGlintTightness.toFixed(1)}) * ${GARDENS.pondGlint.toFixed(2)} * sunLight * shadow;
+    color = mix(color, mirrored, pond.mirror) + glint;
+  }
 
   return vec4f(color, 1.0);
 }
