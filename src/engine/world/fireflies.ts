@@ -1,5 +1,6 @@
 /** @central Fireflies: pinpoint warm lights, each a tiny bright core inside a faint soft halo, that drift and blink near the ground once the sun is low. They are scattered on a lattice around the being, thick inside gardens and sparse elsewhere, and each one wanders around its own spot on its own rhythm. A firefly kept a pixel wide far away spreads the same light over that pixel, and all of them dim smoothly with distance until they are gone. */
 import type { GrassLayer } from './grass-field.ts';
+import { lampLight } from './lamp-light.ts';
 import { smoothstep } from './noise.ts';
 
 export const FIREFLY_LAYER: GrassLayer = {
@@ -36,7 +37,7 @@ export const FIREFLIES = {
   dimsSharpness: 2,
   coreShare: 0.3,
   haloLight: 0.12,
-  glow: [26, 8, 1.4],
+  glow: lampLight(26),
   showsBelowSun: 0.14,
   fullBelowSun: -0.04,
   aboveSea: 0.2,

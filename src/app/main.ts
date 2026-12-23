@@ -12,7 +12,7 @@ import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, 
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
-import { secondsUntil } from './cheats.ts';
+import { hourOf, secondsUntil } from './cheats.ts';
 import { clockText } from './clock-text.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createStatsOverlay } from './stats-overlay.ts';
@@ -157,7 +157,7 @@ async function start(): Promise<void> {
         arriveAt(there, gate && scaled(gate.normal, -1));
         return true;
       },
-      setHour: (hour) => simulation.skip(secondsUntil(hour, localClock(simulation.walker().position, simulation.seconds()))),
+      setHour: (hour) => simulation.skip(secondsUntil(hourOf(hour, simulation.walker().position), localClock(simulation.walker().position, simulation.seconds()))),
       lockSprint: input.lockSprint,
       blowHard: simulation.wind.blowHard,
     });

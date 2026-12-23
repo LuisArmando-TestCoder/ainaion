@@ -26,6 +26,13 @@ export function localClock(position: Vec3, seconds: number): LocalClock {
   return { hour: localHours - day * HOURS, day };
 }
 
+export function hoursFromNoonAtSun(position: Vec3, elevation: number): number {
+  const up = normalize(position);
+  const level = Math.cos(AXIS_TILT) * Math.sqrt(up[0] * up[0] + up[2] * up[2]);
+  const share = (elevation - Math.sin(AXIS_TILT) * up[1]) / Math.max(level, 1e-6);
+  return (Math.acos(Math.min(1, Math.max(-1, share))) * HOURS) / (2 * Math.PI);
+}
+
 export const MOON = {
   orbitRadius: 760,
   radius: 26,

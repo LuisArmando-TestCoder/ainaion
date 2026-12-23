@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHEAT_HOURS, CHEAT_PLACES, isCheatHour, isCheatPlace, secondsUntil } from '../src/app/cheats.ts';
+import { CHEAT_HOURS, CHEAT_PLACES, CHEAT_SUN, hourOf, isCheatHour, isCheatPlace, secondsUntil } from '../src/app/cheats.ts';
 import { SWIM } from '../src/engine/anim/swim.ts';
 import { dot, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, planetGround, startDirection } from '../src/engine/physics/simulation.ts';
@@ -45,7 +45,8 @@ test('teleporting puts the being on the ground at the new place, standing', () =
 
 test('setting the time skips forward to that local hour, never backward', () => {
   const simulation = createSimulation(planetGround(planet), start);
-  for (const hour of Object.values(CHEAT_HOURS)) {
+  for (const name of CHEAT_HOURS) {
+    const hour = hourOf(name, simulation.walker().position);
     const before = simulation.seconds();
     const wait = secondsUntil(hour, localClock(simulation.walker().position, before));
     assert.ok(wait >= 0 && wait < DAY_SECONDS);
@@ -56,6 +57,20 @@ test('setting the time skips forward to that local hour, never backward', () => 
   const frozen = simulation.seconds();
   simulation.skip(-50);
   assert.equal(simulation.seconds(), frozen);
+});
+
+test('dawn and dusk land where the sun really rises and sets over the being, dawn before the lamps fold and dusk before they return', () => {
+  const longitudeAndLatitude: readonly Vec3[] = [[1, 0, 0], [0.8, 0.5, 0.3], [-0.5, -0.6, 0.6]];
+  for (const raw of longitudeAndLatitude) {
+    const size = Math.hypot(...raw);
+    const up: Vec3 = [raw[0] / size, raw[1] / size, raw[2] / size];
+    const elevationAt = (seconds: number): number => sunDirection(seconds).reduce((sum, value, axis) => sum + value * up[axis]!, 0);
+    for (const name of ['dawn', 'dusk'] as const) {
+      const seconds = secondsUntil(hourOf(name, up), localClock(up, 0));
+      assert.ok(Math.abs(elevationAt(seconds) - CHEAT_SUN[name]) < 1e-6);
+      assert.equal(elevationAt(seconds + 1) > elevationAt(seconds), name === 'dawn');
+    }
+  }
 });
 
 test('the panel only acts on places and hours it knows', () => {

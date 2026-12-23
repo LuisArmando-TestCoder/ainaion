@@ -3,6 +3,7 @@ import { GARDEN_GROUNDS, gardenAt, GARDENS, gardenSites } from '../src/engine/wo
 import { GARDEN_WGSL } from '../src/engine/world/garden.wgsl.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
+import { runOverPoints } from './run-points.ts';
 
 const PER_GARDEN = 256;
 const AROUND = 1.3;
@@ -23,37 +24,6 @@ function pointsInGardens(seed: number): Float32Array {
   return points;
 }
 
-async function gpuGardens(device: GPUDevice, points: Float32Array, seed: number): Promise<Float32Array> {
-  const module = device.createShaderModule({
-    code: `${WORLD_WGSL}
-const SEED: u32 = ${seed >>> 0}u;
-${GARDEN_WGSL}
-@group(0) @binding(0) var<storage, read> points: array<vec4f>;
-@group(0) @binding(1) var<storage, read_write> results: array<vec4f>;
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x < arrayLength(&results)) {
-    results[id.x] = vec4f(gardenAt(points[id.x].xyz), 0.0, 0.0);
-  }
-}`,
-  });
-  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
-  const input = device.createBuffer({ size: points.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const output = device.createBuffer({ size: points.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  const readback = device.createBuffer({ size: points.byteLength, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(input, 0, points);
-  const encoder = device.createCommandEncoder();
-  const pass = encoder.beginComputePass();
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } }] }));
-  pass.dispatchWorkgroups(Math.ceil(points.length / 4 / 64));
-  pass.end();
-  encoder.copyBufferToBuffer(output, 0, readback, 0, points.byteLength);
-  device.queue.submit([encoder.finish()]);
-  await readback.mapAsync(GPUMapMode.READ);
-  return new Float32Array(readback.getMappedRange().slice(0));
-}
-
 export interface GardenAgreement {
   readonly samples: number;
   readonly inGardens: number;
@@ -65,7 +35,7 @@ export async function measureGardenAgreement(seed: number): Promise<GardenAgreem
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice();
   const points = pointsInGardens(seed);
-  const gpu = await gpuGardens(device, points, seed);
+  const gpu = await runOverPoints(device, `${WORLD_WGSL}\nconst SEED: u32 = ${seed >>> 0}u;\n${GARDEN_WGSL}`, 'vec4f(gardenAt(point.xyz), 0.0, 0.0)', points);
   const samples = points.length / 4;
   let disagreeing = 0;
   let inGardens = 0;

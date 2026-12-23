@@ -1,8 +1,9 @@
-/** @central Scatters and draws the garden's lamp posts and pond lanterns on the GPU. The scatter pass reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post or a bench, one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one flower arch. The draw pass builds each from the three boxes its kind lists and paints them from the ruling palette of the biome the garden lies in. */
+/** @central Scatters and draws the garden's lamp posts and pond lanterns on the GPU. The scatter pass reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post or a bench, one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one flower arch. The draw pass builds each from the boxes its kind lists, folds lamp posts into flying birds while the sun is up, and paints them from the ruling palette of the biome the garden lies in. */
 import { GARDEN_FURNITURE, GARDEN_OBJECT_KINDS, GARDEN_OBJECT_PARTS, GARDEN_OBJECTS, type GardenObjectKind, type GardenObjectPart } from '../../world/garden-objects.ts';
 import { GARDENS } from '../../world/garden.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
+import { BIRD_PIVOT_HEIGHT, LAMP_BIRD_PARTS, LAMP_BIRD_WGSL, LAMP_BIRDS, type BirdPart } from '../../world/lamp-birds.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { ROLE_NAMES } from '../../world/palette-harmony.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
@@ -18,6 +19,7 @@ const kind = (name: GardenObjectKind): string => `${GARDEN_OBJECT_KINDS.indexOf(
 const biome = (name: FloraBiome): string => `${FLORA_BIOMES.indexOf(name)}.0`;
 const PARTS: readonly GardenObjectPart[] = GARDEN_OBJECT_KINDS.flatMap((name) => GARDEN_FURNITURE[name]);
 const perPart = (type: string, value: (part: GardenObjectPart) => string): string => `array<${type}, ${PARTS.length}>(${PARTS.map(value).join(', ')})`;
+const perBirdPart = (type: string, value: (part: BirdPart) => string): string => `array<${type}, ${LAMP_BIRD_PARTS.length}>(${LAMP_BIRD_PARTS.map(value).join(', ')})`;
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 
 const OBJECT_STRUCT = `
@@ -191,6 +193,7 @@ ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${OBJECT_STRUCT}
 ${PALETTE_BLEND_WGSL}
+${LAMP_BIRD_WGSL}
 @group(1) @binding(0) var<storage, read> objects: array<GardenObject, ${layout.maxBlades}>;
 
 const FADE_START = ${layer.fadeStart.toFixed(2)};
@@ -203,6 +206,12 @@ const PART_MIDDLE = ${perPart('vec3f', (part) => vec3(part.middle))};
 const PART_ROLE = ${perPart('u32', (part) => `${ROLE_NAMES.indexOf(part.role)}u`)};
 const PART_SHADE = ${perPart('f32', (part) => f(part.shade))};
 const PART_GLOWS = ${perPart('f32', (part) => (part.glows ? '1.0' : '0.0'))};
+
+const BIRD_HALF = ${perBirdPart('vec3f', (part) => vec3(part.half))};
+const BIRD_MIDDLE = ${perBirdPart('vec3f', (part) => vec3(part.middle))};
+const BIRD_NARROWS = ${perBirdPart('vec4f', (part) => `vec4f(${[...part.narrowsTowards, part.narrowsTo].map(f).join(', ')})`)};
+const BIRD_FLAPS = ${perBirdPart('f32', (part) => f(part.flaps))};
+const BIRD_PIVOT = vec3f(0.0, ${f(BIRD_PIVOT_HEIGHT)}, 0.0);
 
 struct ObjectOut {
   @builtin(position) clip: vec4f,
@@ -223,6 +232,28 @@ fn cubeCorner(face: u32, corner: vec2f) -> vec3f {
   return vec3f(corner.x, corner.y, facing);
 }
 
+fn flapOf(own: f32) -> f32 {
+  let seconds = frame.camera.w;
+  let gliding = smoothstep(-0.2, 0.5, sin(seconds * ${f(TAU / LAMP_BIRDS.glideSeconds)} + own * ${f(TAU)}));
+  let strength = mix(1.0, ${f(LAMP_BIRDS.glideFlapShare)}, gliding);
+  return ${f(LAMP_BIRDS.flapRadians)} * strength * sin(seconds * ${f(TAU * LAMP_BIRDS.flapHertz)} + own * 40.0);
+}
+
+fn rolled(point: vec3f, angle: f32) -> vec3f {
+  return vec3f(point.x, point.y * cos(angle) + point.z * sin(angle), point.z * cos(angle) - point.y * sin(angle));
+}
+
+fn lampOrBird(cube: vec3f, part: u32, pose: LampBirdPose, own: f32) -> vec3f {
+  let half = mix(PART_HALF[part], BIRD_HALF[part], pose.fold);
+  let middle = mix(PART_MIDDLE[part] - BIRD_PIVOT, BIRD_MIDDLE[part], pose.fold);
+  let narrows = BIRD_NARROWS[part];
+  let outward = 0.5 + 0.5 * dot(cube, narrows.xyz);
+  let slim = mix(1.0, mix(1.0, narrows.w, outward), pose.fold);
+  let corner = cube * half * mix(vec3f(slim), vec3f(1.0), abs(narrows.xyz)) + middle;
+  let flapped = rolled(corner, BIRD_FLAPS[part] * flapOf(own) * pose.fold);
+  return BIRD_PIVOT + rolled(flapped, -pose.way * ${f(LAMP_BIRDS.bankRadians)} * pose.flight);
+}
+
 @vertex
 fn gardenObjectVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> ObjectOut {
   let object = objects[instance];
@@ -230,21 +261,30 @@ fn gardenObjectVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_inde
   let own = object.up.w;
   let part = u32(object.root.w) * PARTS_EACH + vertex / 36u;
   let within = vertex % 36u;
+  let cube = cubeCorner(within / 6u, QUAD[within % 6u]);
   let half = PART_HALF[part];
   var middle = PART_MIDDLE[part];
   if (object.root.w == POND_LANTERN) {
     middle.y += ${f(O.floatBobMetres)} * sin(frame.camera.w * ${f(TAU / O.floatBobSeconds)} + own * ${f(TAU)});
   }
   let basis = tangentBasis(up);
-  let turn = object.look.y;
+  var corner = cube * half + middle;
+  var turn = object.look.y;
+  var root = object.root.xyz;
+  var lampLit = 1.0 - smoothstep(${f(O.fullGlowBelowSun)}, ${f(O.glowsBelowSun)}, dot(frame.sun.xyz, up));
+  if (object.root.w == LAMP_POST) {
+    let pose = lampBirdPose(frame.sun.xyz, up, turn, own);
+    corner = lampOrBird(cube, part, pose, own);
+    turn = pose.yaw;
+    root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z;
+    lampLit = 1.0 - pose.fold;
+  }
   let east = basis[0] * cos(turn) + basis[1] * sin(turn);
   let north = cross(up, east);
-  let corner = cubeCorner(within / 6u, QUAD[within % 6u]) * half + middle;
   let grown = 1.0 - smoothstep(FADE_START, FADE_END, distance(object.root.xyz, frame.walker.xyz));
-  let world = object.root.xyz + (east * corner.x + north * corner.z + up * corner.y) * grown;
+  let world = root + (east * corner.x + north * corner.z + up * corner.y) * grown;
   let biome = u32(object.look.x);
   let states = dayStateShares(frame.sun.xyz, up);
-  let night = 1.0 - smoothstep(${f(O.fullGlowBelowSun)}, ${f(O.glowsBelowSun)}, dot(frame.sun.xyz, up));
   var out: ObjectOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (grown < 0.02 || half.x == 0.0) {
@@ -253,7 +293,7 @@ fn gardenObjectVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_inde
   out.world = world;
   let paint = linearOfOklab(ruledThroughDay(biome, PART_ROLE[part], states)) * PART_SHADE[part];
   out.color = paint;
-  out.glow = mix(GLOW, GLOW * paint * 2.0, ${f(O.glowFollowsPalette)}) * night * PART_GLOWS[part];
+  out.glow = mix(GLOW, GLOW * paint * 2.0, ${f(O.glowFollowsPalette)}) * lampLit * PART_GLOWS[part];
   return out;
 }
 

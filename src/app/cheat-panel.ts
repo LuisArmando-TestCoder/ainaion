@@ -1,8 +1,8 @@
-import { CHEAT_HOURS, CHEAT_KEY, isCheatHour, isCheatPlace, type CheatHour, type CheatPlace } from './cheats.ts';
+import { CHEAT_KEY, isCheatHour, isCheatPlace, type CheatHour, type CheatPlace } from './cheats.ts';
 
 export interface CheatActions {
   readonly goTo: (place: CheatPlace) => boolean;
-  readonly setHour: (hour: number) => void;
+  readonly setHour: (hour: CheatHour) => void;
   readonly lockSprint: (locked: boolean) => void;
   readonly blowHard: (hard: boolean) => void;
 }
@@ -23,7 +23,7 @@ export function bindCheatPanel(panel: HTMLElement, actions: CheatActions): void 
     const { place, hour } = button.dataset;
     if (isCheatPlace(place)) say(actions.goTo(place) ? `at ${place}` : `${place}: ${NOT_FOUND}`);
     if (isCheatHour(hour)) {
-      actions.setHour(CHEAT_HOURS[hour satisfies CheatHour]);
+      actions.setHour(hour satisfies CheatHour);
       say(hour);
     }
     button.blur();

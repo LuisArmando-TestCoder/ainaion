@@ -1,12 +1,21 @@
-import { DAY_SECONDS, type LocalClock, type Place, PLACES } from '../engine/world/index.ts';
+import type { Vec3 } from '../engine/math/index.ts';
+import { DAY_SECONDS, hoursFromNoonAtSun, type LocalClock, type Place, PLACES } from '../engine/world/index.ts';
 
 const HOURS = 24;
 
 export const CHEAT_KEY = 'Backquote';
-export const CHEAT_HOURS = { dawn: 6, noon: 12, dusk: 18, midnight: 0 } as const;
-export type CheatHour = keyof typeof CHEAT_HOURS;
+export const CHEAT_SUN = { dawn: -0.06, dusk: 0.1 } as const;
+export const CHEAT_HOURS = ['dawn', 'noon', 'dusk', 'midnight'] as const;
+export type CheatHour = (typeof CHEAT_HOURS)[number];
 export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars' | 'lighthouse';
 export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars', 'lighthouse'];
+
+export function hourOf(name: CheatHour, position: Vec3): number {
+  if (name === 'noon') return HOURS / 2;
+  if (name === 'midnight') return 0;
+  const away = hoursFromNoonAtSun(position, CHEAT_SUN[name]);
+  return name === 'dawn' ? HOURS / 2 - away : (HOURS / 2 + away) % HOURS;
+}
 
 export function secondsUntil(hour: number, clock: LocalClock): number {
   return ((((hour - clock.hour) % HOURS) + HOURS) % HOURS) * (DAY_SECONDS / HOURS);
@@ -17,5 +26,5 @@ export function isCheatPlace(name: string | undefined): name is CheatPlace {
 }
 
 export function isCheatHour(name: string | undefined): name is CheatHour {
-  return name !== undefined && name in CHEAT_HOURS;
+  return CHEAT_HOURS.some((hour) => hour === name);
 }

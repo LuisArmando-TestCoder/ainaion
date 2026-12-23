@@ -12,6 +12,8 @@ export * from './palette-blend.ts';
 export * from './day-state.ts';
 export * from './aurora.ts';
 export * from './garden-objects.ts';
+export * from './lamp-birds.ts';
+export * from './lamp-light.ts';
 export * from './lighthouse.ts';
 export * from './fireflies.ts';
 export * from './garden-portals.ts';
