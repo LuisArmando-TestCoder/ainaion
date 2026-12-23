@@ -10,6 +10,7 @@
     "verify:gpu": "node scripts/verify-gpu.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
     "build": "node scripts/build.mjs",
+    "listen": "node scripts/listen.mjs",
     "shot": "node scripts/shot.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu && npm run verify:perf"
   },

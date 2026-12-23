@@ -9,6 +9,7 @@ export interface Noise {
   readonly position: Vec3;
   readonly strength: number;
   readonly wet: boolean;
+  readonly waterDepth: number;
   readonly own: boolean;
   readonly ground: GroundKind;
 }
@@ -20,13 +21,18 @@ export interface Waters {
   readonly waterRadius: number;
 }
 
+export function waterDepthOver(position: Vec3, waters: Waters): number {
+  return waters.waterRadius - waters.ground.under(normalize(position)).radius;
+}
+
 export function underWater(position: Vec3, waters: Waters): boolean {
-  return waters.ground.under(normalize(position)).radius < waters.waterRadius;
+  return waterDepthOver(position, waters) > 0;
 }
 
 export function noiseAt(kind: NoiseKind, position: Vec3, strength: number, own: boolean, waters: Waters): Noise {
   const ground = waters.ground.kindAt?.(normalize(position)) ?? UNKNOWN_GROUND;
-  return { kind, position, strength: Math.max(0, Math.min(1, strength)), wet: underWater(position, waters), own, ground };
+  const waterDepth = waterDepthOver(position, waters);
+  return { kind, position, strength: Math.max(0, Math.min(1, strength)), wet: waterDepth > 0, waterDepth, own, ground };
 }
 
 export const WATER_SEARCH = { rings: [3, 7, 14, 26, 45], spokes: 12 } as const;

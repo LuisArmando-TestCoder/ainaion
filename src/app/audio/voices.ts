@@ -1,4 +1,4 @@
-/** @central What each noise in the world sounds like. A dry one is a burst of filtered noise with grains that fit the ground. Under water only its dull thud is left, and the water itself speaks through water-voice.ts. */
+/** @central What each noise in the world sounds like. A dry one is a burst of filtered noise with grains that fit the ground. Near the water the ground turns damp, and the dry step gives way to a wet one. Water insulates: once a foot is in it the ground is silent, and only the water speaks, through water-voice.ts. SHORE says where each begins. */
 import { type Noise } from '../../engine/physics/index.ts';
 import { type GroundKind } from '../../engine/world/index.ts';
 
@@ -30,12 +30,9 @@ const DRY: Readonly<Record<Noise['kind'], Burst>> = {
   patter: { filter: 'highpass', hertz: 1400, endHertz: 1400, seconds: 0.035, level: 0.4, grains: NO_GRAINS },
 };
 
-const UNDER_WATER: Readonly<Record<Noise['kind'], Burst>> = {
-  stroke: SILENT,
-  footstep: { filter: 'lowpass', hertz: 260, endHertz: 120, seconds: 0.1, level: 0.16, grains: NO_GRAINS },
-  knock: { filter: 'lowpass', hertz: 200, endHertz: 80, seconds: 0.26, level: 0.4, grains: NO_GRAINS },
-  patter: { filter: 'lowpass', hertz: 500, endHertz: 300, seconds: 0.03, level: 0.08, grains: NO_GRAINS },
-};
+const DAMP_STEP: Burst = { filter: 'bandpass', hertz: 2600, endHertz: 900, seconds: 0.3, level: 0.5, grains: NO_GRAINS };
+
+export const SHORE = { dampFromHeight: 0.16, fullyDampHeight: 0.04, drownedDepth: 0.02 } as const;
 
 export const FOOTSTEP_ON: Readonly<Record<GroundKind, Burst>> = {
   rock: { ...DRY.footstep, grains: { count: 1, hertz: 2400, spread: 0.1, seconds: 0.012, level: 0.25 } },
@@ -61,14 +58,30 @@ export const WIND_OVER: Readonly<Record<GroundKind, Wind>> = {
 
 const SOFTEST = 0.35;
 
-export function burstFor(noise: Noise): Burst {
-  const dry = noise.kind === 'footstep' ? FOOTSTEP_ON[noise.ground] : DRY[noise.kind];
-  const voice = noise.wet ? UNDER_WATER[noise.kind] : dry;
-  return { ...voice, level: voice.level * (SOFTEST + (1 - SOFTEST) * noise.strength) };
+const ramp = (value: number, from: number, to: number): number => Math.max(0, Math.min(1, (value - from) / (to - from)));
+
+export interface GroundHeard {
+  readonly dry: number;
+  readonly damp: number;
+}
+
+export function groundHeard(waterDepth: number): GroundHeard {
+  const damp = ramp(waterDepth, -SHORE.dampFromHeight, -SHORE.fullyDampHeight);
+  return { dry: 1 - damp, damp: damp * (1 - ramp(waterDepth, 0, SHORE.drownedDepth)) };
+}
+
+export function burstsFor(noise: Noise): readonly Burst[] {
+  const heard = groundHeard(noise.waterDepth);
+  const loudness = SOFTEST + (1 - SOFTEST) * noise.strength;
+  const voices: readonly (readonly [Burst, number])[] = [
+    [noise.kind === 'footstep' ? FOOTSTEP_ON[noise.ground] : DRY[noise.kind], heard.dry],
+    [noise.kind === 'footstep' ? DAMP_STEP : SILENT, heard.damp],
+  ];
+  return voices.map(([burst, share]) => ({ ...burst, level: burst.level * share * loudness })).filter((burst) => burst.level > 0);
 }
 
 export function splashesAround(noise: Noise): boolean {
-  return noise.wet && noise.kind !== 'stroke' && !(noise.own && noise.kind === 'footstep');
+  return noise.wet && !noise.own;
 }
 
 export interface Grain {

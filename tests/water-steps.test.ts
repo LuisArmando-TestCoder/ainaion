@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bubbleDamping, bubbleHertz, bubbleSeconds, renderWater, type Bubble } from '../src/app/audio/bubbles.ts';
-import { DRY_LIMB, largestBubble, limbSound, splash, WATER_STEPS, type Wetness } from '../src/app/audio/water-voice.ts';
+import { DRY_LIMB, largestBubble, limbSound, splash, toneAt, WATER_STEPS, type Wetness } from '../src/app/audio/water-voice.ts';
 import { limbsInWater } from '../src/engine/physics/limbs-in-water.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { PACES, type Ground } from '../src/engine/physics/walker.ts';
@@ -95,4 +95,10 @@ test('a harder splash is louder and brighter in its slap, throws more bubbles, a
   assert.ok(hard.bubbles.every((bubble) => bubble.radius <= largestBubble(0.3)));
   const loudest = renderWater(RATE, hard.bubbles, hard.slap, createRng(3)).reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
   assert.ok(loudest * WATER_STEPS.level < 1.2, `a splash peaks at ${(loudest * WATER_STEPS.level).toFixed(2)}`);
+});
+
+test('a deep stroke has its bass held back and its middle brought a little forward, and the shallows are left as they are', () => {
+  assert.deepEqual(toneAt(0), { bassDecibels: 0, middleDecibels: 0 });
+  const deep = toneAt(3);
+  assert.ok(deep.bassDecibels <= -10 && deep.middleDecibels > 1 && deep.middleDecibels <= 4);
 });

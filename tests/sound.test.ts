@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
-import { burstFor, FOOTSTEP_ON, grainsOf, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
+import { type Burst, burstsFor, FOOTSTEP_ON, grainsOf, groundHeard, SHORE, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
 import { aeolianHertz, LONGEST_TRAVEL_SECONDS, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
 import { WIND } from '../src/engine/world/wind-params.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
@@ -89,17 +89,28 @@ test('a sound fades with distance, never grows, and is dropped once too faint to
   assert.ok(!audible([60, 0, 0], [0, 0, 0], 0.2));
 });
 
-const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6, ground: GroundKind = 'rock'): Noise => ({ kind, position: [0, 0, SEA], strength, wet, own: true, ground });
+const noise = (kind: Noise['kind'], wet: boolean, strength = 0.6, ground: GroundKind = 'rock'): Noise => ({ kind, position: [0, 0, SEA], strength, wet, waterDepth: wet ? 0.3 : -1, own: true, ground });
+const burstFor = (heard: Noise): Burst => burstsFor(heard)[0]!;
 
-test('a foot landing under water is only a dull thud: the water itself is heard as bubbles, not as a burst', () => {
-  (['footstep', 'knock', 'patter'] as const).forEach((kind) => {
-    assert.ok(burstFor(noise(kind, true)).hertz < burstFor(noise(kind, false)).hertz);
-    assert.ok(burstFor(noise(kind, true)).level < burstFor(noise(kind, false)).level);
+test('water insulates: once a foot is in it nothing of the ground is heard, not the step, nor the toes knocking on the bed', () => {
+  (['footstep', 'knock', 'patter', 'stroke'] as const).forEach((kind) => {
+    for (const depth of [SHORE.drownedDepth, 0.05, 0.4, 3]) assert.deepEqual(burstsFor({ ...noise(kind, true), waterDepth: depth }), [], `${kind} is heard ${depth} m deep`);
   });
-  assert.equal(burstFor(noise('stroke', true)).level, 0);
+  assert.ok(splashesAround({ ...noise('knock', true), own: false }) && !splashesAround(noise('knock', true)) && !splashesAround(noise('footstep', true)));
+});
+
+test('walking down to the sea, the dry step gives way to the wet one at the edge of the foam, with no jump and no gap', () => {
+  const inland = burstsFor({ ...noise('footstep', false), waterDepth: -1 });
+  const atTheFoam = burstsFor({ ...noise('footstep', false), waterDepth: -0.01 });
+  assert.equal(inland.length, 1);
+  assert.equal(atTheFoam.length, 1);
+  assert.ok(atTheFoam[0]!.hertz > inland[0]!.hertz * 2 && atTheFoam[0]!.seconds > inland[0]!.seconds * 2);
+  for (let depth = -0.3; depth < 0; depth += 0.005) {
+    const heard = groundHeard(depth);
+    assert.ok(Math.abs(heard.dry + heard.damp - 1) < 1e-9);
+  }
   assert.ok(burstFor(noise('footstep', false, 1)).level > burstFor(noise('footstep', false, 0.1)).level);
   assert.ok(burstFor(noise('patter', false)).level < burstFor(noise('footstep', false)).level);
-  assert.ok(splashesAround(noise('knock', true)) && !splashesAround(noise('footstep', true)) && !splashesAround(noise('knock', false)));
 });
 
 test('a noise knows whether it landed in water', () => {
@@ -141,7 +152,7 @@ test('calm breathing stays quieter than a little being stepping ten metres away'
   const rest = settled(0);
   const phases = Array.from({ length: 200 }, (_, index) => index / 200);
   const loudestBreath = Math.max(...phases.map((phase) => breathVoice({ ...rest, phase }).loudness));
-  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, own: false, ground: 'sand' });
+  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, waterDepth: -1, own: false, ground: 'sand' });
   assert.ok(loudestBreath > 0);
   assert.ok(loudestBreath < patter.level * loudnessAt(HEARD_FROM), `${loudestBreath} against ${patter.level * loudnessAt(HEARD_FROM)}`);
 });

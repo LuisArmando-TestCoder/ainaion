@@ -1,4 +1,4 @@
-/** @central What a limb does to the water, turned into bubbles. Going in, it slaps the surface, drags a pocket of air down that closes and rings low, and throws up spray. Pushing through, it stirs bubbles as fast as it moves. Coming out, it sheds water, then drips until it is dry. Deeper water holds larger bubbles, so it sounds lower. WATER_STEPS holds every knob. */
+/** @central What a limb does to the water, turned into bubbles. Going in, it slaps the surface, drags a pocket of air down that closes and rings low, and throws up spray. Pushing through, it stirs bubbles as fast as it moves. Coming out, it sheds water, then drips until it is dry. Deeper water holds larger bubbles, so it sounds lower; DEEP_TONE keeps the bass of a deep stroke in check and brings its middle forward. WATER_STEPS holds every knob. */
 import type { LimbInWater } from '../../engine/physics/index.ts';
 import { drawBubble, type Bubble, type Slap } from './bubbles.ts';
 
@@ -30,6 +30,18 @@ export const WATER_STEPS = {
   swishHertz: 420,
   swishHertzPerSpeed: 260,
 } as const;
+
+export const DEEP_TONE = { fullDepth: 0.85, bassHertz: 520, bassDecibels: -15, middleHertz: 1300, middleSharpness: 0.7, middleDecibels: 3 } as const;
+
+export interface Tone {
+  readonly bassDecibels: number;
+  readonly middleDecibels: number;
+}
+
+export function toneAt(waterDepth: number): Tone {
+  const deep = share(waterDepth, DEEP_TONE.fullDepth);
+  return { bassDecibels: DEEP_TONE.bassDecibels * deep, middleDecibels: DEEP_TONE.middleDecibels * deep };
+}
 
 export interface WaterSound {
   readonly bubbles: readonly Bubble[];

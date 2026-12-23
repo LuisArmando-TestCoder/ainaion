@@ -107,9 +107,9 @@ import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
 import { BREA_LOOK } from '../engine/gpu/shaders/brea.wgsl.ts';
 import { SIDECHAIN } from '../app/audio/sidechain.ts';
-import { FOOTSTEP_ON, WIND_OVER } from '../app/audio/voices.ts';
+import { FOOTSTEP_ON, SHORE, WIND_OVER } from '../app/audio/voices.ts';
 import { BUBBLE } from '../app/audio/bubbles.ts';
-import { WATER_STEPS } from '../app/audio/water-voice.ts';
+import { DEEP_TONE, WATER_STEPS } from '../app/audio/water-voice.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
 import { CHEAT_SUN } from '../app/cheats.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
@@ -125,7 +125,7 @@ export const SETTINGS = {
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, STONE, PIT, PIT_SHEET, GREEDY },
-  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS },
+  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE },
   controls: { STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW },
 } as const;
 

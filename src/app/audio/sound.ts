@@ -7,8 +7,8 @@ import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
-import { burstFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
-import { DRY_LIMB, limbSound, splash, WATER_STEPS, type WaterSound } from './water-voice.ts';
+import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
+import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
 
 export interface Ears {
@@ -39,17 +39,16 @@ const GLIDE_SECONDS = 0.03;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
 const MASTER_LEVEL = 0.6;
-const SPLASH_DEPTH = 0.3;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
 
-function noiseBuffer(context: AudioContext, random: Rng): AudioBuffer {
+function noiseBuffer(context: BaseAudioContext, random: Rng): AudioBuffer {
   const buffer = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = random() * 2 - 1;
   return buffer;
 }
 
-function placed(context: AudioContext, fullMetres: number = SPATIAL.fullMetres): PannerNode {
+function placed(context: BaseAudioContext, fullMetres: number = SPATIAL.fullMetres): PannerNode {
   return new PannerNode(context, {
     panningModel: 'HRTF',
     distanceModel: 'inverse',
@@ -65,7 +64,7 @@ function moveTo(panner: PannerNode, position: Vec3, now: number): void {
   panner.positionZ.setTargetAtTime(position[2], now, GLIDE_SECONDS);
 }
 
-function hear(context: AudioContext, ears: Ears, now: number): void {
+function hear(context: BaseAudioContext, ears: Ears, now: number): void {
   const { listener } = context;
   const set = (param: AudioParam, value: number): void => void param.setTargetAtTime(value, now, GLIDE_SECONDS);
   set(listener.positionX, ears.position[0]);
@@ -79,7 +78,7 @@ function hear(context: AudioContext, ears: Ears, now: number): void {
   set(listener.upZ, ears.up[2]);
 }
 
-function loopOf(context: AudioContext, noise: AudioBuffer, offset = 0): AudioBufferSourceNode {
+function loopOf(context: BaseAudioContext, noise: AudioBuffer, offset = 0): AudioBufferSourceNode {
   const source = context.createBufferSource();
   source.buffer = noise;
   source.loop = true;
@@ -87,8 +86,7 @@ function loopOf(context: AudioContext, noise: AudioBuffer, offset = 0): AudioBuf
   return source;
 }
 
-export function createSound(): Sound {
-  const context = new AudioContext();
+export function createSound(context: BaseAudioContext = new AudioContext(), isHeard = (): boolean => context.state === 'running'): Sound {
   const random = createRng(NOISE_SEED);
   const noise = noiseBuffer(context, random);
   const master = context.createGain();
@@ -147,7 +145,7 @@ export function createSound(): Sound {
     });
   };
 
-  const wake = (): void => void context.resume();
+  const wake = (): void => void (context instanceof AudioContext && context.resume());
   window.addEventListener('keydown', wake);
   window.addEventListener('pointerdown', wake);
 
@@ -165,25 +163,29 @@ export function createSound(): Sound {
   const wading = WET_LIMBS.map(() => {
     const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: WATER_STEPS.swishHertz, Q: 0.7 });
     const level = new GainNode(context, { gain: 0 });
+    const bass = new BiquadFilterNode(context, { type: 'lowshelf', frequency: DEEP_TONE.bassHertz });
+    const middle = new BiquadFilterNode(context, { type: 'peaking', frequency: DEEP_TONE.middleHertz, Q: DEEP_TONE.middleSharpness });
     const place = placed(context);
-    loopOf(context, noise, random() * NOISE_SECONDS).connect(tone).connect(level).connect(place).connect(master);
-    return { tone, level, place, wetness: DRY_LIMB };
+    loopOf(context, noise, random() * NOISE_SECONDS).connect(tone).connect(level).connect(bass);
+    bass.connect(middle).connect(place).connect(master);
+    return { tone, level, bass, middle, place, wetness: DRY_LIMB };
   });
   const wade = (limbs: readonly LimbInWater[], ears: Vec3, seconds: number, now: number): void => {
     limbs.forEach((limb, index) => {
       const voice = wading[index]!;
       const { sound, wetness } = limbSound(limb, voice.wetness, seconds, random);
       voice.wetness = wetness;
+      const timbre = toneAt(limb.waterDepth);
       moveTo(voice.place, limb.position, now);
+      follow(voice.bass.gain, timbre.bassDecibels, now, GLIDE_SECONDS);
+      follow(voice.middle.gain, timbre.middleDecibels, now, GLIDE_SECONDS);
       follow(voice.level.gain, sound.swishLevel, now, GLIDE_SECONDS);
       follow(voice.tone.frequency, sound.swishHertz, now, GLIDE_SECONDS);
-      pour(sound, now + travelSeconds(limb.position, ears), voice.place);
+      pour(sound, now + travelSeconds(limb.position, ears), voice.bass);
     });
   };
 
-  const strike = (heard: Noise, ears: Vec3): void => {
-    const burst = burstFor(heard);
-    const now = context.currentTime + travelSeconds(heard.position, ears);
+  const strike = (burst: Burst, now: number, place: AudioNode): void => {
     const source = context.createBufferSource();
     source.buffer = noise;
     const body = new BiquadFilterNode(context, { type: burst.filter, frequency: burst.hertz, Q: 0.8 });
@@ -191,12 +193,7 @@ export function createSound(): Sound {
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(burst.level, now);
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + burst.seconds);
-    const place = placed(context);
-    place.positionX.value = heard.position[0];
-    place.positionY.value = heard.position[1];
-    place.positionZ.value = heard.position[2];
-    source.connect(body).connect(envelope).connect(place).connect(master);
-    if (splashesAround(heard)) pour(splash(heard.strength, SPLASH_DEPTH, random), now, place);
+    source.connect(body).connect(envelope).connect(place);
     source.start(now, random() * (NOISE_SECONDS - burst.seconds), burst.seconds);
     grainsOf(burst, random).forEach((grain) => {
       const crackle = context.createBufferSource();
@@ -210,11 +207,25 @@ export function createSound(): Sound {
     });
   };
 
+  const hearNoise = (heard: Noise, ears: Vec3): void => {
+    const bursts = burstsFor(heard);
+    const loudness = Math.max(splashesAround(heard) ? heard.strength : 0, ...bursts.map((burst) => burst.level));
+    if (!audible(heard.position, ears, loudness)) return;
+    const start = context.currentTime + travelSeconds(heard.position, ears);
+    const place = placed(context);
+    place.positionX.value = heard.position[0];
+    place.positionY.value = heard.position[1];
+    place.positionZ.value = heard.position[2];
+    place.connect(master);
+    bursts.forEach((burst) => strike(burst, start, place));
+    if (splashesAround(heard)) pour(splash(heard.strength, heard.waterDepth, random), start, place);
+  };
+
   let sidechain = OPEN;
   let muted = false;
   return {
     update: (scape, seconds) => {
-      if (context.state !== 'running') return;
+      if (!isHeard()) return;
       const now = context.currentTime;
       hear(context, scape.ears, now);
       const voice = breathVoice(scape.breath);
@@ -232,10 +243,7 @@ export function createSound(): Sound {
       }
       blow(scape, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
-      scape.noises.forEach((heard) => {
-        const loudness = Math.max(burstFor(heard).level, splashesAround(heard) ? heard.strength : 0);
-        if (audible(heard.position, scape.ears.position, loudness)) strike(heard, scape.ears.position);
-      });
+      scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
     toggleMute: () => {
       muted = !muted;
