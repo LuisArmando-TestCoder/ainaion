@@ -215,7 +215,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let own = in.paint.a;
   let up = normalize(tree.foot.xyz);
   let root = tree.foot.xyz + treeScaled(tree, in.root) + swayOf(in.root, tree, state);
-  let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * step(0.0, dot(frame.clip, vec4f(root, 1.0)));
+  let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
   let world = root + offset * size;
   let clip = frame.viewProjection * vec4f(world, 1.0);

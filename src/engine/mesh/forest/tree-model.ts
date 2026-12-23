@@ -1,4 +1,4 @@
-/** @central One tree model, from seed to triangles. `growTree` decides everything about a tree once: its wood, where each spray of leaves, strand, fern and tuft of moss sits, and how dark its crown is. `treeMesh` then lays it for one band of distance. A farther band takes the first part of the same lists and makes each piece larger, so the crown keeps its outline and its cover while its triangles fall. DETAIL holds how much each band keeps. */
+/** @central One tree model, from seed to triangles. `growTree` decides everything about a tree once: its wood, where each spray of leaves, strand, fern and tuft of moss sits, and how dark its crown is. `treeMesh` then lays it for one band of distance. A farther band takes the first part of the same lists and makes each piece larger, so the crown keeps its outline and its cover while its triangles fall. TREE_DETAIL holds how much each band keeps. */
 import type { Vec3 } from '../../math/vec3.ts';
 import { FOREST_PAINT, GREENERY_PAINT } from '../../world/forest-paint.ts';
 import { FOREST, TREE_KINDS, type Band, type TreeKind } from '../../world/forest.ts';
@@ -32,7 +32,7 @@ export interface BandDetail {
   readonly creeperScale: number;
 }
 
-export const DETAIL = {
+export const TREE_DETAIL = {
   near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 1], [0.12, 9, 1], [0.04, 5, 2], [0.018, 3, 3]], hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
   middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 2], [0.12, 5, 3], [0.05, 3, 5]], hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
   far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 5], [0.09, 3, 8]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
@@ -230,7 +230,7 @@ function layPlants(brush: TreeBrush, tree: GrownTree, detail: BandDetail, dice: 
 }
 
 export function treeMesh(tree: GrownTree, band: Band): TreeMesh {
-  const detail: BandDetail = DETAIL[band];
+  const detail: BandDetail = TREE_DETAIL[band];
   const brush = createTreeBrush();
   const dice = diceOf(tree.seed, 250);
   tree.tubes.forEach((tube, index) => {

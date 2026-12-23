@@ -1,4 +1,4 @@
-/** @central What makes one tree unlike another. A recipe is a table of ranges, and every tree model rolls its own numbers from them, so a new kind of tree is a new row and never new code. RECIPES says how each kind stands: the crowned ones as stems that part and fill a crown, the leaning ones as trunks that lie over from one foot. GREENERY says what grows on it. All lengths are metres for a tree of size one. */
+/** @central What makes one tree unlike another. A recipe is a table of ranges, and every tree model rolls its own numbers from them, so a new kind of tree is a new row and never new code. TREE_RECIPES says how each kind stands: the crowned ones as stems that part and fill a crown, the leaning ones as trunks that lie over from one foot. GREENERY says what grows on it. All lengths are metres for a tree of size one. */
 import type { TreeKind } from '../../world/forest.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 
@@ -43,7 +43,7 @@ export interface LeaningRecipe {
   readonly gnarls: Range;
 }
 
-export const RECIPES = {
+export const TREE_RECIPES = {
   crown: {
     grows: 'crowned',
     stems: [3, 5.99],

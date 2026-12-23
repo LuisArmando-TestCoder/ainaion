@@ -6,7 +6,7 @@ import type { Node } from '../sanctuary/growth-rules.ts';
 import { mixed, plus } from '../sanctuary/polar.ts';
 import { paintOfBark, TREE_VERTEX, type TreeBrush, type TreePoint } from './tree-brush.ts';
 
-export const GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02, closesWiderThan: 0.03, tipLong: 1.2 } as const;
+export const TREE_GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02, closesWiderThan: 0.03, tipLong: 1.2 } as const;
 
 interface TubeRing {
   readonly at: Vec3;
@@ -52,8 +52,8 @@ export function tubeOf(nodes: readonly Node[], gnarl: number, turn: number): Tub
 }
 
 function swelling({ gnarl, turn }: Tube, angle: number, metres: number): number {
-  const wound = angle + turn + metres * GNARL.twistsPerMetre;
-  return 1 + gnarl * (GNARL.foldDeep * Math.sin(GNARL.folds * wound) + GNARL.ridgeDeep * Math.sin(GNARL.ridges * wound - metres * 2.1));
+  const wound = angle + turn + metres * TREE_GNARL.twistsPerMetre;
+  return 1 + gnarl * (TREE_GNARL.foldDeep * Math.sin(TREE_GNARL.folds * wound) + TREE_GNARL.ridgeDeep * Math.sin(TREE_GNARL.ridges * wound - metres * 2.1));
 }
 
 export function skinAt(tube: Tube, share: number, angle: number): Skin {
@@ -65,7 +65,7 @@ export function skinAt(tube: Tube, share: number, angle: number): Skin {
   const wide = low.wide + (high.wide - low.wide) * part;
   const reachAt = (turned: number): number => wide * swelling(tube, turned, metres);
   const outward = (turned: number): Vec3 => plus([across[0] * Math.cos(turned), across[1] * Math.cos(turned), across[2] * Math.cos(turned)], over, Math.sin(turned));
-  const steepness = (reachAt(angle + GNARL.slopeProbe) - reachAt(angle - GNARL.slopeProbe)) / (2 * GNARL.slopeProbe * Math.max(1e-4, reachAt(angle)));
+  const steepness = (reachAt(angle + TREE_GNARL.slopeProbe) - reachAt(angle - TREE_GNARL.slopeProbe)) / (2 * TREE_GNARL.slopeProbe * Math.max(1e-4, reachAt(angle)));
   const narrows = (low.wide - high.wide) / Math.max(1e-3, high.metres - low.metres);
   const normal = unitOf(plus(plus(outward(angle), outward(angle + FULL_TURN / 4), -steepness), heading, narrows));
   return { at: plus(heart, outward(angle), reachAt(angle)), normal, grain: heading, heart, wide };
@@ -90,8 +90,8 @@ export function layTube(brush: TreeBrush, tube: Tube, sides: number, stride: num
     brush.piece(points, corners, coat);
   });
   const { at: end, heading, wide, metres } = tube.rings[last]!;
-  if (wide < GNARL.closesWiderThan) return;
-  const tip: TreePoint = { root: end, offset: plus([0, 0, 0], heading, wide * GNARL.tipLong), normal: heading, swing: metres / TREE_VERTEX.barkSpan, along: 1, paint: paintOfBark(0, 0) };
+  if (wide < TREE_GNARL.closesWiderThan) return;
+  const tip: TreePoint = { root: end, offset: plus([0, 0, 0], heading, wide * TREE_GNARL.tipLong), normal: heading, swing: metres / TREE_VERTEX.barkSpan, along: 1, paint: paintOfBark(0, 0) };
   const rim = Array.from({ length: sides }, (_, side): TreePoint => {
     const angle = (side / sides) * FULL_TURN;
     const { at, normal, heart } = skinAt(tube, 1, angle);

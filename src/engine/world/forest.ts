@@ -16,7 +16,7 @@ export const FOREST = {
   atOnceMetres: 40,
   glanceMetres: 6,
   greenAtGlance: 0.3,
-  strays: 0.26,
+  strays: 0.25,
   groveMetres: 78,
   gladeBelow: -0.36,
   denseAbove: -0.12,

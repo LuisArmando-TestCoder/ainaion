@@ -6,6 +6,20 @@ import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
 import { CASTERS } from '../engine/gpu/shaders/casters.wgsl.ts';
 import { FINISH } from '../engine/gpu/shaders/finish.wgsl.ts';
+import { FOREST_DRAW } from '../engine/gpu/forest-pass.ts';
+import { TREE_VERTEX_BUFFER } from '../engine/gpu/forest-shelf.ts';
+import { FOREST_LOOK, FOREST_WIND } from '../engine/gpu/shaders/forest.wgsl.ts';
+import { MOSS } from '../engine/gpu/shaders/moss.wgsl.ts';
+import { TREE_SHADE } from '../engine/gpu/shaders/tree-shade.wgsl.ts';
+import { CROWN_SHADE } from '../engine/mesh/forest/crown-shade.ts';
+import { GREEN_SHAPES } from '../engine/mesh/forest/greenery.ts';
+import { TREE_VERTEX } from '../engine/mesh/forest/tree-brush.ts';
+import { TREE_DETAIL, TREE_GREEN } from '../engine/mesh/forest/tree-model.ts';
+import { GREENERY, TREE_RECIPES, TREE_ROOTS } from '../engine/mesh/forest/tree-recipes.ts';
+import { TREE_SKELETON } from '../engine/mesh/forest/tree-skeleton.ts';
+import { TREE_GNARL } from '../engine/mesh/forest/tree-wood.ts';
+import { BANDS, FOREST, KINDS } from '../engine/world/forest.ts';
+import { FOREST_PAINT, GREENERY_PAINT } from '../engine/world/forest-paint.ts';
 import { FLARE } from '../engine/gpu/shaders/flare.wgsl.ts';
 import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
 import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
@@ -137,6 +151,7 @@ import { VIEW_FOLLOW } from '../app/view-heading.ts';
 
 export const SETTINGS = {
   world: { PLANET, TERRAIN, BIOME, MATTER, HOME, SEARCH, SAND, FOOTPRINT, TRAIL, RIPPLE, WIND, WIND_WEATHER, GRASS, BLADES, CLUMPS, PALETTES, BIOME_STATES, HARMONIES, HARMONY_RULES, DAY_TURNS, DAY_PHASES, PALETTE_BLEND, GARDENS, TORII, TORII_PAINT, STREET_LAMP, FLOATING_LANTERNS, SOLIDS, LIGHT_POOL, FIRE, FIRE_COLOURS, SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS, LEAF_PAINTS, LEAF_SNOW, BROKEN_COLOUR, IMPRESSION, IMPRESSION_REACH, GARDEN_FURNITURE, GARDEN_OBJECTS, GARDEN_OBJECT_LAYER, SANCTUARY, SANCTUARY_ROOM, HALLS, SOUNDNESS, MAZE, STONE_PAINT, TREE_PAINT, LUSH, VINES, TREE, TREE_GROWTH, GROWTH_RULES, SEEDLING, RUIN_PORTAL, BEDS, FALLS, SHADE_VOLUME, FIREFLIES, FIREFLY_LAYER, GARDEN_PORTALS, GROUND_PALETTE, NIGHT_SKY, SKY_AXIS, SPACE_WHALE, WHALE_SWIM, SUN_RAYS, CROSSING, NEBULA, SATURN, RING_GRAIN, METEORITES, RUBBLE, BLACK_HOLE, MIDNIGHT_LOOK, MIDNIGHT_INKS, AURORA, AURORA_LINES, AURORA_STORM, EMISSION_SECONDS, LANDMARKS, LANDMARK_TUBES, LANDMARK_GROUND, LANDMARK_LIGHT, CACTI, PILLARS, PILLAR_SEARCH, FLOWER_DENSITY, FLOWERS, FLOWER_DRIFTS, GLOW_TREE, PORTAL, MOON, MOONLIGHT, EARTH_MEDIA_PER_KM, VOID_FIGURE, VOXEL, DIG },
+  forest: { FOREST, KINDS, BANDS, FOREST_PAINT, GREENERY_PAINT, TREE_RECIPES, TREE_ROOTS, TREE_SKELETON, TREE_GNARL, TREE_GREEN, TREE_DETAIL, GREENERY, GREEN_SHAPES, CROWN_SHADE, TREE_SHADE, FOREST_DRAW, FOREST_LOOK, FOREST_WIND, MOSS, TREE_VERTEX, TREE_VERTEX_BUFFER },
   body: { LIMB, ARM_HANG, SHOULDER_GIRDLE, JOINT_TOP_SPEED, JOINT_TOP_QUICKENING, JOINT_FLICKER, CONTACT_RADIUS, BREATH, EFFORT, CHEST_SWELL_SHARE, HEAD_TURN_SHARE },
   motion: { AWAKENING, PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SWIM_LEG, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
