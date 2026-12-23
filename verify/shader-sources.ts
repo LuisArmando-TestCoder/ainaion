@@ -19,6 +19,8 @@ import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
 import { LANDMARK_LAYOUT } from '../src/engine/gpu/landmark-pass.ts';
 import { FIREFLY_LAYOUT } from '../src/engine/gpu/firefly-pass.ts';
+import { GARDEN_OBJECT_LAYOUT } from '../src/engine/gpu/garden-object-pass.ts';
+import { gardenObjectDrawWgsl, gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
@@ -56,6 +58,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   landmarks: landmarkDrawWgsl(SEED, LANDMARK_LAYOUT),
   'firefly scatter': fireflyScatterWgsl(SEED, FIREFLY_LAYOUT),
   fireflies: fireflyDrawWgsl(SEED, FIREFLY_LAYOUT),
+  'garden object scatter': gardenObjectScatterWgsl(SEED, GARDEN_OBJECT_LAYOUT),
+  'garden objects': gardenObjectDrawWgsl(SEED, GARDEN_OBJECT_LAYOUT),
   'sand bed': SAND_STEP_WGSL,
   'tree growth': glowTreeStepWgsl(),
   'tree strands': glowTreeDrawWgsl(),

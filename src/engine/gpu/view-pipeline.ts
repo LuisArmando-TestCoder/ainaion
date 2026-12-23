@@ -36,6 +36,7 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
+  readonly gardenObjects: () => GrassPass;
   readonly portal: () => PortalPass;
 }
 
@@ -68,7 +69,7 @@ const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
   const { terrain, ruins, pits, creatures, figure, composite, glowTree, occlusion, finish } = passes;
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), parts.fireflies()], portal: parts.portal() });
+  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, composite.forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), parts.fireflies(), parts.gardenObjects()], portal: parts.portal() });
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
