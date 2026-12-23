@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space whale calls</title>
+<meta name="claude:search" content="A listening page for procedurally made space whale calls. Four whales drift over a small listener under a night sky, and sliders bring them nearer or raise walls that muffle them. Each call can be heard alone and compared with a real humpback recording, with the research behind the sounds below.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--night:#071a1e;--sea:#1d5a5c;--ink:#eafcf6;--soft:#b4d6d0;--coral:#ff9d7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:28px}
+header{position:relative}
+header h1{position:absolute;left:max(5vw,16px);top:22px;pointer-events:none}
+#sky{display:block;width:100%;height:min(56vh,520px)}
+.band{padding:28px max(5vw,16px)}
+.band>*{max-width:1100px;margin-inline:auto}
+.controls{background:var(--sea);padding-block:20px}
+.controls>div{display:grid;grid-template-columns:auto 1fr 1fr;gap:18px 32px;align-items:end}
+button{font:700 17px "Alegreya Sans",system-ui,sans-serif;min-height:44px;padding:8px 18px;border:0;border-radius:22px;background:var(--sea);color:var(--ink);cursor:pointer}
+button:hover{background:#28706f}
+#play,#play:hover{background:var(--coral);color:#2a0f05;min-width:104px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+label{display:block;font-weight:700}
+input[type=range]{display:block;width:100%;height:44px;margin:0;accent-color:var(--coral)}
+.ends{display:flex;justify-content:space-between;font-size:14px;margin-top:-8px}
+.calls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 32px;margin-top:20px}
+.calls p{margin:8px 0 0;color:var(--soft)}
+.real{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:28px;padding-top:22px;border-top:1px solid var(--sea)}
+.real p{margin:0;flex:1 1 300px}
+audio{width:min(100%,340px);height:44px}
+.papers{background:#eafcf6;color:#0b2526}
+dl{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0;margin:18px auto 0}
+dt,dd{margin:0;padding:14px 0;border-top:1px solid #a9cfc7}
+dt{font-weight:700;padding-right:32px}
+.papers a{color:#0f5557}
+@media(max-width:640px){.controls>div{grid-template-columns:1fr}.calls{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}dl{grid-template-columns:1fr}dd{border:0;padding-top:0}}
+</style>
+</head>
+<body>
+<header><canvas id="sky" role="img" aria-label="Four space whales drifting over a small listener"></canvas><h1>Space whale calls</h1></header>
+<section class="band controls"><div>
+  <button id="play">Listen</button>
+  <div><label for="near">How near they pass</label><input id="near" type="range" min="0" max="100" value="60"><div class="ends"><span>High above</span><span>Right over you</span></div></div>
+  <div><label for="walls">Walls around you</label><input id="walls" type="range" min="0" max="100" value="0"><div class="ends"><span>Open ground</span><span>Closed in</span></div></div>
+</div></section>
+<section class="band"><h2>Hear one call at a time</h2>
+<div class="calls">
+  <div><button id="sing-arch">Arching moan</button><p>Rises, rests at the top, settles.</p></div>
+  <div><button id="sing-valley">Cradling moan</button><p>Dips in the middle and lifts again.</p></div>
+  <div><button id="sing-descent">Long descent</button><p>Slides down and stays there.</p></div>
+  <div><button id="sing-fall">Falling cry</button><p>High, thin, slowly sinking.</p></div>
+  <div><button id="sing-plateau">Held cry</button><p>Holds one note, then steps down.</p></div>
+  <div><button id="sing-wave">Sleep wave</button><p>One slow swell of almost a single tone, about ten seconds.</p></div>
+</div>
+<div class="real"><p>The real humpback whose pitch shapes these calls follow. Recorded in Glacier Bay by Chris Gabriele, US National Park Service, 2020. Public domain.</p><audio id="real" controls preload="none" src="data:audio/mpeg;base64,__RECORDING__"></audio></div>
+</section>
+<section class="band papers"><h2>No study shows which whale call is the most calming</h2>
+<dl>
+<dt>Whale song itself</dt><dd>I found no controlled trial of whale song and calm. The choices below come from nearby research, so your ear is the final test.</dd>
+<dt>Lower and duller sounds seem calmer</dt><dd>Across nine land species, people judged calls with a higher pitch and brighter tone as more aroused. No whales were tested. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5543225">Filippi and others, 2017</a>. So these whales sing roughly 10 to 35% lower than the recording, the largest lowest, and I left out its fast upward whoops.</dd>
+<dt>No rough buzzing</dt><dd>Sound pulsing 40 to 80 times a second was rated the most unpleasant, in small lab groups. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6694125/">Study of rough sounds, 2019</a>. So the growl in the real song became a clean slide, and whales singing together avoid neighbouring notes.</dd>
+<dt>Slow swells of about ten seconds</dt><dd>Musical phrases of about ten seconds fell in step with the body's own circulation rhythm, and rising loudness raised heart rate. 24 people. <a href="https://www.eurekalert.org/news-releases/772896">Bernardi and others, 2009</a>. This is where the sleep wave comes from.</dd>
+<dt>Quiet, simple sleep music</dt><dd>Music in 985 sleep playlists is quieter, slower and more acoustic than other music. It shows what people choose, not what works. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9847986">The audio features of sleep music, 2023</a>.</dd>
+<dt>Natural sounds in general</dt><dd>A review of 36 studies found less stress and annoyance with natural sounds, with water and birds studied most. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8040792">Review of natural sounds, 2021</a>.</dd>
+<dt>Long echoes belong to whales</dt><dd>Parts of real humpback song leave tails that ring for several seconds, sometimes over ten. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5132011/">Mercado, 2016</a>. The echo here lasts seven.</dd>
+</dl></section>
+<script type="module">__BUNDLE__</script>
+</body>
+</html>

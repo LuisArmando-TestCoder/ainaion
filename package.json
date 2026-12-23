@@ -11,6 +11,8 @@
     "verify:perf": "node scripts/perf.mjs 640 360 3",
     "build": "node scripts/build.mjs",
     "listen": "node scripts/listen.mjs",
+    "listen:whales": "node scripts/listen-whales.mjs",
+    "preview:whales": "node scripts/build-whale-preview.mjs",
     "shot": "node scripts/shot.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu && npm run verify:perf"
   },

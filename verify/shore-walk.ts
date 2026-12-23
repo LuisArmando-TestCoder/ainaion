@@ -27,7 +27,7 @@ function heightAt(metres: number): number {
 
 const shore: Ground = { under: (direction) => ({ radius: SEA + heightAt(Math.atan2(direction[0], direction[2]) * SEA) }), sea: SEA, kindAt: () => 'sand' };
 
-export async function recordShoreWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly stretches: readonly Stretch[] }> {
+export async function recordShoreWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly note: readonly Stretch[] }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
   const sound = createSound(new AbortController().signal, context, () => true);
   const simulation = createSimulation(shore, [0, 0, 1], [1, 0, 0]);
@@ -50,5 +50,5 @@ export async function recordShoreWalk(seconds: number): Promise<{ readonly chann
     });
   }
   const recorded = await context.startRendering();
-  return { channels: [recorded.getChannelData(0), recorded.getChannelData(1)], stretches };
+  return { channels: [recorded.getChannelData(0), recorded.getChannelData(1)], note: stretches };
 }

@@ -5,18 +5,13 @@ import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type GroundKind } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
+import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
-
-export interface Ears {
-  readonly position: Vec3;
-  readonly forward: Vec3;
-  readonly up: Vec3;
-}
 
 export interface Soundscape {
   readonly ears: Ears;
@@ -39,7 +34,6 @@ export interface Sound {
 
 const NOISE_SECONDS = 2;
 const NOISE_SEED = 11;
-const GLIDE_SECONDS = 0.03;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
 const MASTER_LEVEL = 0.6;
@@ -61,26 +55,6 @@ function placed(context: BaseAudioContext, fullMetres: number = SPATIAL.fullMetr
     rolloffFactor: SPATIAL.rolloff,
     maxDistance: SPATIAL.farthestMetres,
   });
-}
-
-function moveTo(panner: PannerNode, position: Vec3, now: number): void {
-  panner.positionX.setTargetAtTime(position[0], now, GLIDE_SECONDS);
-  panner.positionY.setTargetAtTime(position[1], now, GLIDE_SECONDS);
-  panner.positionZ.setTargetAtTime(position[2], now, GLIDE_SECONDS);
-}
-
-function hear(context: BaseAudioContext, ears: Ears, now: number): void {
-  const { listener } = context;
-  const set = (param: AudioParam, value: number): void => void param.setTargetAtTime(value, now, GLIDE_SECONDS);
-  set(listener.positionX, ears.position[0]);
-  set(listener.positionY, ears.position[1]);
-  set(listener.positionZ, ears.position[2]);
-  set(listener.forwardX, ears.forward[0]);
-  set(listener.forwardY, ears.forward[1]);
-  set(listener.forwardZ, ears.forward[2]);
-  set(listener.upX, ears.up[0]);
-  set(listener.upY, ears.up[1]);
-  set(listener.upZ, ears.up[2]);
 }
 
 function startLoop(context: BaseAudioContext, noise: AudioBuffer, offset: number): AudioBufferSourceNode {

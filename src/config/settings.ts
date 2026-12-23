@@ -130,6 +130,11 @@ import { DEEP_TONE, WATER_STEPS } from '../app/audio/water-voice.ts';
 import { POURING } from '../app/audio/pouring-voice.ts';
 import { SANCTUARY_PLAY } from '../app/sanctuaries.ts';
 import { WIND_VOICE } from '../app/audio/wind-voice.ts';
+import { CALL_LIFE, WHALE_CALLS } from '../app/audio/whale-calls.ts';
+import { WHALE_CHOIR } from '../app/audio/whale-choir.ts';
+import { WHALE_ECHO } from '../app/audio/whale-echo.ts';
+import { WHALE_LOUDNESS } from '../app/audio/whale-loudness.ts';
+import { WHALE_TIMBRE } from '../app/audio/whale-sound.ts';
 import { CHEAT_SUN } from '../app/cheats.ts';
 import { MENU_MOTION } from '../app/menu-motion.ts';
 import { POINT_OF_VIEW } from '../app/point-of-view.ts';
@@ -145,7 +150,7 @@ export const SETTINGS = {
   life: { DUNE_SKINK, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK },
-  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED },
+  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE },
   controls: { SANCTUARY_PLAY, STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION },
 } as const;
 
