@@ -8,6 +8,8 @@ export * from './colour.ts';
 export * from './flora.ts';
 export * from './palette-harmony.ts';
 export * from './palettes.ts';
+export * from './palette-blend.ts';
+export * from './day-state.ts';
 export * from './glow-tree.ts';
 export * from './grass-field.ts';
 export * from './ground-kind.ts';

@@ -1,6 +1,7 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass builds a stem and a ring or spire of petals from FLOWER_KINDS, coloured only from that biome's palette. */
-import type { Colour } from '../../world/colour.ts';
+import { toOklab, type Colour } from '../../world/colour.ts';
 import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type FlowerKind } from '../../world/flora.ts';
+import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
@@ -26,8 +27,11 @@ const DENSEST = Math.max(...FLORA_BIOMES.map((biome) => FLOWER_DENSITY[biome]));
 function kindWgsl(kind: FlowerKind): string {
   const shape = `vec4f(${f(kind.petals)}, ${f(kind.petalLength)}, ${f(kind.petalWidth)}, ${f(kind.pointed)})`;
   const form = `vec4f(${f(kind.cup)}, ${f(kind.spire)}, ${f(kind.stem[0])}, ${f(kind.stem[1])})`;
-  const lit = (paint: string, last = 0): string => vec4(litColour(kind.biome, paint), last);
-  return `Kind(${shape}, ${form}, ${lit(kind.petal, kind.frozen ? 1 : 0)}, ${lit(kind.petalTip)}, ${lit(kind.heart, kind.wild)}, ${lit(kind.stalk)}, ${vec4(shadeHue(kind.biome, kind.petal), 0)})`;
+  const lab = (paint: string, last = 0): string => vec4(toOklab(litColour(kind.biome, paint)), last);
+  const role = (paint: string): string => f(roleOf(kind.biome, litColour(kind.biome, paint)));
+  const roles = `vec4f(${[kind.petal, kind.petalTip, kind.heart, kind.stalk].map(role).join(', ')})`;
+  const shade = vec4(toOklab(shadeHue(kind.biome, kind.petal)), FLORA_BIOMES.indexOf(kind.biome));
+  return `Kind(${shape}, ${form}, ${lab(kind.petal, kind.frozen ? 1 : 0)}, ${lab(kind.petalTip)}, ${lab(kind.heart, kind.wild)}, ${lab(kind.stalk)}, ${shade}, ${roles})`;
 }
 
 const FLOWER_STRUCT = `
@@ -45,6 +49,7 @@ struct Kind {
   heart: vec4f,
   stalk: vec4f,
   shade: vec4f,
+  roles: vec4f,
 }
 
 struct FlowerParams {
@@ -106,18 +111,25 @@ fn tangentBasis(up: vec3f) -> mat2x3f {
   return mat2x3f(east, cross(up, east));
 }
 
-fn rulingBiome(biome: Biome) -> vec2f {
-  var ruling = vec2f(0.0, biome.meadow);
-  if (biome.sand > ruling.y) {
-    ruling = vec2f(1.0, biome.sand);
+struct Rulers {
+  first: u32,
+  second: u32,
+  firstShare: f32,
+  secondShare: f32,
+}
+
+fn rulingBiomes(biome: Biome) -> Rulers {
+  let shares = array<f32, 4>(biome.meadow, biome.sand, biome.snow, biome.rock);
+  var rulers = Rulers(0u, 0u, -1.0, -1.0);
+  for (var index = 0u; index < 4u; index++) {
+    if (shares[index] > rulers.firstShare) {
+      rulers = Rulers(index, rulers.first, shares[index], rulers.firstShare);
+    } else if (shares[index] > rulers.secondShare) {
+      rulers.second = index;
+      rulers.secondShare = shares[index];
+    }
   }
-  if (biome.snow > ruling.y) {
-    ruling = vec2f(2.0, biome.snow);
-  }
-  if (biome.rock > ruling.y) {
-    ruling = vec2f(3.0, biome.rock);
-  }
-  return ruling;
+  return rulers;
 }
 
 @compute @workgroup_size(64)
@@ -150,9 +162,9 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (distance(root, params.reference.xyz) > REACH || length(root) - PLANET_RADIUS < SEA_LEVEL + 0.25) {
     return;
   }
-  let ruling = rulingBiome(biomeAt(root, broadNormal(root)));
-  let biomeIndex = u32(ruling.x);
-  if (chance > drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, ruling.y)) {
+  let rulers = rulingBiomes(biomeAt(root, broadNormal(root)));
+  let biomeIndex = rulers.first;
+  if (chance > drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, rulers.firstShare)) {
     return;
   }
   let basis = tangentBasis(direction);
@@ -177,7 +189,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let kind = KINDS[kindIndex];
   let height = mix(kind.form.z, kind.form.w, unitOf(traits >> 16u)) * ${f(FLOWER_DRIFTS.stemScale)};
   let facing = unitOf(looks >> 16u) * 2.0 * PI;
-  flowers[index] = Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, 0.0));
+  flowers[index] = Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, f32(rulers.second) + min(rulers.secondShare / (rulers.firstShare + rulers.secondShare), 0.5)));
 }
 `;
 }
@@ -189,6 +201,7 @@ ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${BODY_SHADOW_WGSL}
 ${FLOWER_STRUCT}
+${PALETTE_BLEND_WGSL}
 ${SAND_WGSL}
 ${WIND_WGSL}
 @group(1) @binding(0) var<storage, read> flowers: array<Flower, ${layout.maxBlades}>;
@@ -264,8 +277,12 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
   var out: FlowerOut;
   var world = root;
   var normal = flower.ground.xyz;
-  var color = kind.stalk.rgb;
-  var shade = kind.stalk.rgb;
+  let home = u32(kind.shade.a);
+  let neighbour = u32(flower.look.w);
+  let neighbourShare = fract(flower.look.w);
+  let states = dayStateShares(frame.sun.xyz, up);
+  var color = linearOfOklab(kind.stalk.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.w), states));
+  var shade = color;
   var rise = 0.0;
   var part = 0.0;
   if (vertex < STEM_VERTICES) {
@@ -304,8 +321,11 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
     let droop = axis * (-0.25 * along * along * (1.0 - min(kind.form.x, 1.0)));
     world = top + (reach * along + droop) * long + side * aside * wide;
     normal = normalize(cross(side, reach));
-    color = mix(kind.heart.rgb, mix(kind.petal.rgb, kind.tip.rgb, smoothstep(0.5, 1.0, along)), smoothstep(0.0, 0.35, along));
-    shade = mix(kind.heart.rgb, kind.shade.rgb, smoothstep(0.0, 0.35, along));
+    let petalStep = paletteStep(home, neighbour, neighbourShare, u32(kind.roles.x), states);
+    let heart = kind.heart.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.z), states);
+    let tip = kind.tip.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.y), states);
+    color = linearOfOklab(mix(heart, mix(kind.petal.xyz + petalStep, tip, smoothstep(0.5, 1.0, along)), smoothstep(0.0, 0.35, along)));
+    shade = linearOfOklab(mix(heart, kind.shade.xyz + petalStep, smoothstep(0.0, 0.35, along)));
     let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
     color *= varied;
     shade *= varied;
