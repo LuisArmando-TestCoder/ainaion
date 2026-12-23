@@ -16,6 +16,7 @@ export const GROWTH_RULES = {
   colonySeenWithin: 7,
   colonyLongest: 60,
   colonyKeepsWay: 0.45,
+  colonyStrays: 0.12,
   pipePower: 2.3,
 } as const;
 
@@ -66,6 +67,18 @@ export function forked(from: Node, heading: Vec3, length: number, levels: number
   return [{ nodes, depth }, ...shoots.flat()];
 }
 
+export interface ColonyRules {
+  readonly step: number;
+  readonly spentWithin: number;
+  readonly seenWithin: number;
+  readonly longest: number;
+  readonly keepsWay: number;
+  readonly strays: number;
+}
+
+const { colonyStep, colonySpentWithin, colonySeenWithin, colonyLongest, colonyKeepsWay, colonyStrays } = GROWTH_RULES;
+const COLONY: ColonyRules = { step: colonyStep, spentWithin: colonySpentWithin, seenWithin: colonySeenWithin, longest: colonyLongest, keepsWay: colonyKeepsWay, strays: colonyStrays };
+
 interface Twig {
   readonly at: Vec3;
   readonly parent: number;
@@ -75,12 +88,12 @@ interface Twig {
 
 const apart = (a: Vec3, b: Vec3): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 
-function spreadThrough(twigs: readonly Twig[], points: readonly Vec3[], left: number, dice: Dice): readonly Twig[] {
+function spreadThrough(twigs: readonly Twig[], points: readonly Vec3[], left: number, dice: Dice, rules: ColonyRules): readonly Twig[] {
   if (left === 0 || points.length === 0) return twigs;
   const pulls = new Map<number, Vec3>();
   for (const point of points) {
     let nearest = -1;
-    let closest: number = GROWTH_RULES.colonySeenWithin;
+    let closest = rules.seenWithin;
     twigs.forEach((twig, index) => {
       const away = apart(twig.at, point);
       if (away < closest) [nearest, closest] = [index, away];
@@ -92,11 +105,11 @@ function spreadThrough(twigs: readonly Twig[], points: readonly Vec3[], left: nu
   if (pulls.size === 0) return twigs;
   const grown = [...pulls].map(([parent, pull]): Twig => {
     const twig = twigs[parent]!;
-    const heading = unitOf(plus(mixed(unitOf(pull), twig.heading, GROWTH_RULES.colonyKeepsWay), [spread(dice, 1), spread(dice, 1), spread(dice, 1)], 0.12));
-    return { parent, heading, at: plus(twig.at, heading, GROWTH_RULES.colonyStep), reached: twig.reached + GROWTH_RULES.colonyStep };
+    const heading = unitOf(plus(mixed(unitOf(pull), twig.heading, rules.keepsWay), [spread(dice, 1), spread(dice, 1), spread(dice, 1)], rules.strays));
+    return { parent, heading, at: plus(twig.at, heading, rules.step), reached: twig.reached + rules.step };
   });
-  const free = points.filter((point) => grown.every((twig) => apart(twig.at, point) > GROWTH_RULES.colonySpentWithin));
-  return spreadThrough([...twigs, ...grown], free, left - 1, dice);
+  const free = points.filter((point) => grown.every((twig) => apart(twig.at, point) > rules.spentWithin));
+  return spreadThrough([...twigs, ...grown], free, left - 1, dice, rules);
 }
 
 function limbsFrom(start: number, twigs: readonly Twig[], children: readonly (readonly number[])[], loads: readonly number[], nodeOf: (index: number) => Node): readonly (readonly Node[])[] {
@@ -112,9 +125,9 @@ function limbsFrom(start: number, twigs: readonly Twig[], children: readonly (re
   return [...(limb.length > 1 ? [limb] : []), ...offshoots.flatMap((child) => limbsFrom(child, twigs, children, loads, nodeOf))];
 }
 
-export function colonised(stem: readonly Vec3[], points: readonly Vec3[], girths: { readonly stout: number; readonly fine: number }, dice: Dice): readonly (readonly Node[])[] {
+export function colonised(stem: readonly Vec3[], points: readonly Vec3[], girths: { readonly stout: number; readonly fine: number }, dice: Dice, rules: ColonyRules = COLONY): readonly (readonly Node[])[] {
   const seeds = stem.map((at, index): Twig => ({ at, parent: index - 1, heading: [0, 1, 0], reached: index === 0 ? 0 : apart(at, stem[0]!) }));
-  const twigs = spreadThrough(seeds, points, GROWTH_RULES.colonyLongest, dice);
+  const twigs = spreadThrough(seeds, points, rules.longest, dice, rules);
   const children: number[][] = twigs.map(() => []);
   twigs.forEach((twig, index) => twig.parent >= 0 && children[twig.parent]!.push(index));
   const loads = twigs.map(() => 0);

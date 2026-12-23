@@ -6,6 +6,8 @@ export * from './dug-volume.ts';
 export * from './footprint.ts';
 export * from './colour.ts';
 export * from './flora.ts';
+export * from './forest.ts';
+export * from './forest-paint.ts';
 export * from './palette-harmony.ts';
 export * from './palettes.ts';
 export * from './palette-blend.ts';

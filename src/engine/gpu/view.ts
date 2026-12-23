@@ -1,5 +1,6 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
 import type { Mat4, Vec3 } from '../math/mat4.ts';
+import type { Plot } from '../world/forest.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
@@ -42,6 +43,7 @@ export interface FrameView {
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
   readonly sanctuaries: readonly SanctuaryShown[];
+  readonly trees: readonly Plot[];
 }
 
 export interface WendigoCopy {
@@ -77,5 +79,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'tree shade', 'grass scatter', 'trees', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

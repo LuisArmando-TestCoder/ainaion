@@ -7,6 +7,7 @@ import type { GroundKind } from '../world/ground-kind.ts';
 
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
+  readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
   readonly sea?: number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
 }

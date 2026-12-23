@@ -4,3 +4,4 @@ export * from './solid-mesh.ts';
 export * from './pit-mesh.ts';
 export * from './sanctuary/model.ts';
 export * from './rock-mesh.ts';
+export * from './forest/tree-model.ts';

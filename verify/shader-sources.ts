@@ -34,6 +34,8 @@ import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flo
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
+import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
+import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
@@ -50,6 +52,9 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(SEED),
   sanctuary: sanctuaryWgsl(SEED),
+  forest: forestDrawWgsl(SEED),
+  'forest state': forestStateWgsl(SEED),
+  'tree cast': TREE_CAST_WGSL,
   pits: pitWgsl(SEED),
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),

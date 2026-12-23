@@ -1,5 +1,6 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
 import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
+import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const CASTERS = {
   mostGroups: 16,
@@ -146,12 +147,21 @@ fn sanctuaryShadow(origin: vec3f, direction: vec3f) -> f32 {
   return shadeThrough(0, origin, direction) * shadeThrough(1, origin, direction);
 }
 
-fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
+fn groundVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   let open = terrainShadow(origin, sun, steps);
   if (open <= 0.0) {
     return 0.0;
   }
   return open * sanctuaryShadow(origin, sun);
+}
+
+${TREE_SHADE_WGSL}
+fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
+  let leaves = treeShade(origin);
+  if (leaves <= 0.0) {
+    return 0.0;
+  }
+  return leaves * groundVisibility(origin, sun, steps);
 }
 `;
 

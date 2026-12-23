@@ -1,0 +1,91 @@
+/** @central Draws the meadow trees of one view. Each view sorts the planted trees into its own lists, a compute step gives every listed tree its wind and sunlight, and one instanced draw follows for each model in each band. FOREST_DRAW holds how much nearer the bands move when the machine struggles. */
+import { sidePlanes } from '../math/frustum.ts';
+import { bandShare } from '../world/forest.ts';
+import { createTreeLists, type TreeRun } from './forest-lists.ts';
+import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
+import { createGrowingBuffer } from './growing-buffer.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
+import type { FrameView } from './view.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const FOREST_DRAW = { bandsWhenStruggling: 0.6 } as const;
+
+export interface ForestPass {
+  readonly sort: (encoder: GPUCommandEncoder, view: FrameView) => void;
+  readonly draw: (pass: GPURenderPassEncoder) => number;
+}
+
+export interface ForestPainter {
+  readonly passFor: (shelf: ForestShelf) => ForestPass;
+}
+
+export function createForestPainter(device: GPUDevice, world: WorldResources, seed: number): ForestPainter {
+  const { VERTEX, COMPUTE } = GPUShaderStage;
+  const stirring = device.createBindGroupLayout({
+    label: 'forest state',
+    entries: [
+      { binding: 0, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: COMPUTE, buffer: { type: 'storage' } },
+      { binding: 2, visibility: COMPUTE, buffer: { type: 'uniform' } },
+    ],
+  });
+  const drawing = device.createBindGroupLayout({
+    label: 'forest',
+    entries: [
+      { binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const stir = device.createComputePipeline({
+    label: 'forest state',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }),
+    compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(seed) }), entryPoint: 'stateOfTrees' },
+  });
+  const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(seed) });
+  const paint = device.createRenderPipeline({
+    label: 'forest',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),
+    vertex: { module, entryPoint: 'treeVertex', buffers: [TREE_VERTEX_BUFFER] },
+    fragment: { module, entryPoint: 'treeFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+
+  return {
+    passFor: (shelf) => {
+      const lists = createTreeLists();
+      const instances = createGrowingBuffer(device, 'forest trees', GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+      const states = createGrowingBuffer(device, 'forest states', GPUBufferUsage.STORAGE);
+      const counted = device.createBuffer({ label: 'forest count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      let runs: readonly TreeRun[] = [];
+      let drawn: GPUBindGroup | undefined;
+      return {
+        sort: (encoder, view) => {
+          const nearer = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
+          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], bandOf: (metres, band) => bandShare(band, metres / nearer) });
+          const count = lists.count();
+          if (count === 0) return;
+          const trees = { buffer: instances.atLeast(count * INSTANCE_FLOATS * 4) };
+          const state = { buffer: states.atLeast(count * STATE_FLOATS * 4) };
+          device.queue.writeBuffer(trees.buffer, 0, lists.data(), 0, count * INSTANCE_FLOATS);
+          device.queue.writeBuffer(counted, 0, new Uint32Array([count, 0, 0, 0]));
+          drawn = device.createBindGroup({ layout: drawing, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }] });
+          const pass = encoder.beginComputePass({ label: 'forest state' });
+          pass.setPipeline(stir);
+          pass.setBindGroup(0, world.group);
+          pass.setBindGroup(1, device.createBindGroup({ layout: stirring, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }, { binding: 2, resource: { buffer: counted } }] }));
+          pass.dispatchWorkgroups(Math.ceil(count / STATE_GROUP));
+          pass.end();
+        },
+        draw: (pass) => {
+          if (runs.length === 0 || !drawn) return 0;
+          pass.setPipeline(paint);
+          pass.setBindGroup(0, world.group);
+          pass.setBindGroup(1, drawn);
+          return shelf.draw(pass, runs);
+        },
+      };
+    },
+  };
+}

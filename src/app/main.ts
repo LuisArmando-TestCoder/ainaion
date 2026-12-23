@@ -9,7 +9,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, clearOfGrounds, createDugVolume, createForest, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -36,6 +36,7 @@ const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 60;
 const PORTAL_VIEW_METRES = 7;
 const MONSTER_VIEW_METRES = 10;
+const GLADES = { home: 7, glowTree: 24 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
   const notice = document.getElementById('notice');
@@ -66,10 +67,12 @@ async function start(): Promise<void> {
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const doors = gardenDoors(seed);
   const sanctuaries = createSanctuaries(seed);
+  const forest = createForest(planet, clearOfGrounds(planet, [{ up: home, metres: GLADES.home }, { up: treeSite.up, metres: GLADES.glowTree }]));
+  forest.plantFrom(startFrom(params, home));
   const wendigoAsset = parseWendigo(wendigoBytes);
   const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, parseWhale(whaleBytes), treeSite));
   const dug = createDugVolume();
-  const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug), startFrom(params, home));
+  const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug, forest), startFrom(params, home));
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
   simulation.wind.blowHard(params.has('gale'));
   const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
@@ -195,6 +198,7 @@ async function start(): Promise<void> {
   };
   const advance = (seconds: number): void => {
     previous = snapshot();
+    forest.plantFrom(normalize(simulation.walker().position));
     const controls = input.read(seconds);
     const seen = travel.inBeingSpace(camera.pose());
     const cameraForward = sub(seen.target, seen.eye);
@@ -227,7 +231,7 @@ async function start(): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, wendigo, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view(), sanctuaries.shown());
+    return buildFrameView(simulation, wendigo, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view(), sanctuaries.shown(), forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);
@@ -265,7 +269,10 @@ async function start(): Promise<void> {
     watchWhale: (index, standpoint = BESIDE_WHALE) => watch(index === null ? null : () => whaleView(WHALES[index]!, simulation.seconds(), standpoint, camera.pose().fieldOfView)),
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     drawInto,
-    growTree: renderer.growTree,
+    growTree: (seconds) => {
+      renderer.growTree(seconds);
+      renderer.layTrees();
+    },
     settleGas: () => renderer.settleGas(simulation.seconds()),
     profile: (output, frames) =>
       profileFrames(

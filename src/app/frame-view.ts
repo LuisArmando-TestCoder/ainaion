@@ -4,7 +4,7 @@ import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type Frame
 import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
-import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
+import { type Forest, MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
 import type { CameraPose } from './follow-camera.ts';
 
@@ -25,13 +25,13 @@ export interface SandShown {
   readonly pressed: number;
 }
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[]): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, camera, body, aspect, sand, ripples, shot.detail, gateways.arches);
-  return withPortals({ ...view, dug, sanctuaries }, shot, gateways);
+  return withPortals({ ...view, dug, sanctuaries, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug' | 'sanctuaries'> {
+function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[]): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees'> {
   const seconds = simulation.seconds();
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);

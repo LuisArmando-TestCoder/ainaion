@@ -7,6 +7,7 @@ import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
+import type { ForestPass } from './forest-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
@@ -43,6 +44,7 @@ export interface LevelParts {
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
   readonly solids: () => readonly GrassPass[];
+  readonly trees: () => ForestPass;
   readonly portal: () => PortalPass;
 }
 
@@ -55,6 +57,7 @@ export type Recording = (encoder: GPUCommandEncoder) => void;
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
+  readonly trees: ForestPass;
   readonly portal: PortalPass;
 }
 
@@ -79,7 +82,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     whales.forget(scene);
   };
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], portal: parts.portal() });
+  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], trees: parts.trees(), portal: parts.portal() });
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -106,15 +109,17 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   const ground: Stage = ({ view, level, scene, region, runs, encoder }) => {
     const { centre } = view;
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
+    if (runs('trees')) level.trees.sort(encoder(), view);
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
+    const wood = runs('trees') ? level.trees.draw(pass) : 0;
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone };
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood };
   };
 
   const sameLens = (view: FrameView, seen: FigureShot): boolean => seen.viewProjection === view.viewProjection && seen.clip === view.clip;
