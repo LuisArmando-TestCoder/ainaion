@@ -1,7 +1,7 @@
 import { PORTAL } from '../../world/portal.ts';
 import { FRAME } from '../frame-layout.ts';
 
-export const PORTAL_SLOTS = 2;
+export const PORTAL_SLOTS = 16;
 export const PORTAL_FLOATS = 16;
 
 const f = (value: number): string => value.toFixed(3);

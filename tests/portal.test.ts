@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
+import { gardenSites } from '../src/engine/world/garden.ts';
+import { archesNear, GARDEN_PORTALS, gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
 import { surfaceHeight } from '../src/engine/world/terrain.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import {
@@ -23,13 +24,14 @@ import {
   steppedThrough,
   type Portal,
 } from '../src/engine/world/portal.ts';
+import { PORTAL_SLOTS } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { createSight, type Sight } from '../src/engine/world/voxel-sight.ts';
 import { createVolume, type Solid } from '../src/engine/world/voxel-volume.ts';
 import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
 import { createSimulation, planetGround, startDirection } from '../src/engine/physics/simulation.ts';
 import { arrivalBeyond } from '../src/engine/physics/gateway.ts';
 import { sunDirection } from '../src/engine/world/sky.ts';
-import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const R = PLANET.radius;
 const solidBall: Solid = (point) => length(point) < R;
@@ -110,14 +112,14 @@ test('a hill between the viewer and the portal hides it', () => {
   assert.ok(!portalSeen(near, eye, looking(eye, near.origin), hill));
 });
 
-test('every dry garden of the real world holds a portal standing on its centre and facing its north gate', () => {
+test('every garden of the real world holds a portal standing on its centre and facing its north gate', () => {
   const doors = gardenDoors(WORLD_SEED);
-  assert.ok(doors.length >= 2, `${doors.length} garden portals`);
+  assert.equal(doors.length, gardenSites(WORLD_SEED).length);
   for (const door of doors) {
     const up = normalize(door.site.centre);
     assert.ok(dot(normalize(door.portal.origin), up) > 1 - 1e-9, 'the portal stands on the centre of its garden');
     const foot = length(door.portal.origin) - (PORTAL.height / 2 - PORTAL.sunk);
-    assert.ok(Math.abs(foot - (R + surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED))) < 1e-6, 'its foot is on the ground');
+    assert.ok(Math.abs(foot - (R + Math.max(surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED), TERRAIN.seaLevel))) < 1e-6, 'its foot is on the ground, or on the water over a sunken garden');
     assert.ok(dot(door.portal.normal, door.site.north) > 0.99, 'it faces the north gate');
   }
 });
@@ -127,6 +129,21 @@ test('a garden portal leads to another garden, and all but at most one lead stra
   const oneWay = doors.filter((door, index) => doors[door.leadsTo]!.leadsTo !== index);
   doors.forEach((door, index) => assert.notEqual(door.leadsTo, index, 'a portal never leads to its own garden'));
   assert.ok(oneWay.length <= 1, `${oneWay.length} portals do not lead back`);
+});
+
+test('the arches drawn are the pair in play first, then the gardens nearest the being, each once', () => {
+  const doors = gardenDoors(WORLD_SEED);
+  const here = doors[0]!.site.centre;
+  const pair = gardenPairNear(doors, here)!;
+  const arches = archesNear(doors, here, pair);
+  assert.deepEqual(arches.slice(0, 2), [pair.near, pair.far]);
+  assert.equal(arches.length, Math.min(doors.length, 2 + GARDEN_PORTALS.archesDrawn));
+  assert.equal(new Set(arches).size, arches.length);
+  assert.ok(arches.length <= PORTAL_SLOTS, 'more arches than the portal pass can draw');
+  const drawn = new Set(arches);
+  const nearestLeftOut = Math.max(...doors.filter((door) => !drawn.has(door.portal)).map((door) => dot(door.site.centre, here)));
+  const farthestDrawn = Math.min(...doors.filter((door) => drawn.has(door.portal) && door.portal !== pair.far).map((door) => dot(door.site.centre, here)));
+  assert.ok(farthestDrawn >= nearestLeftOut);
 });
 
 test('the portal in play is the one in the garden nearest the being, paired with its partner garden', () => {

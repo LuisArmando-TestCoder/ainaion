@@ -8,7 +8,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf } from '../engine/life/index.ts';
 import { add, distanceBetween, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, createSandPlaces, createSimulation, packSand, planetGround, RIPPLE_FLOATS, startDirection } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, type PortalPair, ringAround, ruinNear, SAND_FLOATS, solidGround, sunDirection, surfaceRadius, treeSiteNear, withRuins, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -100,7 +100,8 @@ async function start(): Promise<void> {
   let pair: PortalPair | null = gardenPairNear(doors, home);
   const meadows = pastureOf(planet);
   const grassy = (point: Vec3): boolean => meadows.meadow(normalize(point)) > GRASSY_MEADOW;
-  const gateways = (): Gateways => ({ pair, sight, grassy });
+  let arches = archesNear(doors, home, pair);
+  const gateways = (): Gateways => ({ pair, arches, sight, grassy });
   const travel = createPortalTravel(() => pair, {
     being: [
       simulation.carry,
@@ -170,7 +171,10 @@ async function start(): Promise<void> {
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     travel.beingMoved(before, simulation.walker().position);
-    if (!travel.lag()) pair = gardenPairNear(doors, simulation.walker().position);
+    if (!travel.lag()) {
+      pair = gardenPairNear(doors, simulation.walker().position);
+      arches = archesNear(doors, simulation.walker().position, pair);
+    }
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());

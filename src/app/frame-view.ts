@@ -25,7 +25,7 @@ export interface SandShown {
 
 export function buildFrameView(simulation: Simulation, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView): FrameView {
   const { camera, body, aspect } = shot;
-  const view = mainView(simulation, camera, body, aspect, sand, ripples, shot.detail, gateways.pair ? [gateways.pair.near, gateways.pair.far] : []);
+  const view = mainView(simulation, camera, body, aspect, sand, ripples, shot.detail, gateways.arches);
   return withPortals({ ...view, dug }, shot, gateways);
 }
 

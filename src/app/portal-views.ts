@@ -10,6 +10,7 @@ export const PORTAL_VIEW = { coarsestShare: 0.35, finestShare: 0.6 } as const;
 
 export interface Gateways {
   readonly pair: PortalPair | null;
+  readonly arches: readonly Portal[];
   readonly sight: Sight;
   readonly grassy: (point: Vec3) => boolean;
 }
