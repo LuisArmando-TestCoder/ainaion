@@ -43,6 +43,7 @@ export interface Simulation {
   readonly skirt: Skirt;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
+  readonly wearCoat: (worn: boolean) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
   readonly skip: (seconds: number) => void;
@@ -110,7 +111,9 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
-  let target = armsClearOfCoat(worldTarget(walker, ground));
+  let wearsCoat = true;
+  const dressed = (pose: BodyPose): BodyPose => (wearsCoat ? armsClearOfCoat(pose) : pose);
+  let target = dressed(worldTarget(walker, ground));
   let turning = createTurnState(target, walker, ground);
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
@@ -151,7 +154,7 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
       const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
       const gust = wind.at(walker.position);
       shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
-      const nextTarget = armsClearOfCoat(shieldedPose(turned.pose, shield, gust));
+      const nextTarget = dressed(shieldedPose(turned.pose, shield, gust));
       turning = turned.state;
       headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
       const offTheGround = aloft(walker) || walker.feat !== 'none';
@@ -184,10 +187,13 @@ export function createSimulation(ground: Ground, start: Vec3 = startDirection(su
         sinceWaterSearch = 0;
       }
     },
+    wearCoat: (worn) => {
+      wearsCoat = worn;
+    },
     teleport: (direction, heading = walker.forward) => {
       walker = createWalker(normalize(direction), heading, ground);
       posedSpeed = walker.speed;
-      target = armsClearOfCoat(worldTarget(walker, ground));
+      target = dressed(worldTarget(walker, ground));
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];

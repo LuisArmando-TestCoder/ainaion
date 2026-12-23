@@ -155,6 +155,7 @@ async function start(): Promise<void> {
       blowHard: simulation.wind.blowHard,
       wearCoat: (worn) => {
         wearsCoat = worn;
+        simulation.wearCoat(worn);
       },
     });
   }
