@@ -4,14 +4,11 @@ import type { Colour } from './colour.ts';
 export const BROKEN_COLOUR = {
   leafTurnDegrees: 24,
   leafLightness: 0.05,
-  groundTurnDegrees: 26,
-  groundLightness: 0.022,
-  groundChroma: 0.03,
-  strokeLength: 0.95,
-  strokeWidth: 0.2,
-  farStroke: 5,
-  nearUntil: 26,
-  farUntil: 130,
+  stroke: 0.7,
+  farStroke: 7,
+  nearUntil: 45,
+  dabs: 0.75,
+  mingled: 0.18,
 } as const;
 
 export function brokenLab([lightness, a, b]: Colour, dab: number, lift: number, turnDegrees: number, lightnessReach: number): Colour {
@@ -38,5 +35,20 @@ fn brokenLab(lab: vec3f, dab: f32, lift: f32, turnReach: f32, lightnessReach: f3
 
 fn brokenInstance(color: vec3f, own: f32, part: f32) -> vec3f {
   return linearOfOklab(brokenLab(oklabOf(color), fract(own * 17.0 + part * 0.618034), fract(own * 5.0 + part * 0.754878), ${radians(BROKEN_COLOUR.leafTurnDegrees)}, ${f(BROKEN_COLOUR.leafLightness)}));
+}
+`;
+
+export const BROKEN_GROUND_WGSL = `
+struct GroundTints {
+  light: vec3f,
+  shade: vec3f,
+}
+
+fn groundTints(p: vec3f, distance: f32, reach: f32) -> GroundTints {
+  let near = 1.0 - smoothstep(${f(BROKEN_COLOUR.nearUntil * 0.3)}, ${f(BROKEN_COLOUR.nearUntil)}, distance);
+  let dab = (gradientNoise3(p * ${f(1 / (BROKEN_COLOUR.stroke * BROKEN_COLOUR.farStroke))}, 211u) + near * gradientNoise3(p * ${f(1 / BROKEN_COLOUR.stroke)}, 212u)) * ${f(BROKEN_COLOUR.dabs)};
+  let light = mix(frame.lightTint.rgb, frame.shadeTint.rgb, clamp(${f(BROKEN_COLOUR.mingled)} + dab, 0.0, 1.0));
+  let shade = mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(${f(BROKEN_COLOUR.mingled)} - dab, 0.0, 1.0));
+  return GroundTints(mix(vec3f(1.0), light, reach), mix(vec3f(1.0), shade, reach));
 }
 `;

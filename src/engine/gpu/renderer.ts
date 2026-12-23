@@ -14,6 +14,7 @@ import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
+import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
 import { createFinishPass } from './finish-pass.ts';
@@ -74,6 +75,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('camera', [...view.camera, view.seconds]);
     put('sun', [...view.sun, view.sunIntensity]);
     const aurora = auroraOver(view.camera, view.sun, planet.seed, view.seconds);
+    const impression = impressionOver(view.camera, view.sun, planet.seed);
+    put('lightTint', [...impression.light, impression.veil]);
+    put('shadeTint', [...impression.shade, impression.snow]);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);

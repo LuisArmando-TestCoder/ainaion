@@ -1,6 +1,7 @@
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
+import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
@@ -43,6 +44,14 @@ ${LUT_BINDINGS_WGSL}
 @group(0) @binding(7) var cloudSampler: sampler;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
+fn painted(touched: f32) -> vec3f {
+  return mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(touched, 0.0, 1.0));
+}
+
+fn cloudDab(p: vec3f) -> f32 {
+  return (textureSampleLevel(cloudShape, cloudSampler, p * 0.013 + frame.clouds.xyz * 1.7, 0.0).g - 0.5) * ${IMPRESSION_REACH.cloudDab.toFixed(3)};
+}
+
 fn cloudDensity(p: vec3f) -> f32 {
   let h = (length(p) - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM);
   if (h <= 0.0 || h >= 1.0) {
@@ -98,9 +107,10 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let density = cloudDensity(p);
     if (density > 0.0) {
-      let sunlight = sunLightAt(p, sun, frame.sun.w) * cloudLightMarch(p, sun);
+      let reached = cloudLightMarch(p, sun);
+      let sunlight = sunLightAt(p, sun, frame.sun.w) * reached;
       let powder = 1.0 - exp(-density * stepLength * 2.0);
-      let lit = sunlight * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * 1.4;
+      let lit = (sunlight * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * 1.4) * painted(reached + cloudDab(p));
       let absorbed = exp(-density * stepLength);
       layer.light += lit * layer.transmittance * (1.0 - absorbed);
       layer.transmittance *= absorbed;
@@ -156,11 +166,13 @@ fn marchMist(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f) -> Layer {
   let elevation = dot(up, sun);
   let strength = ${MIST.density.toFixed(4)} * smoothstep(${MIST.highestSun.toFixed(2)}, ${MIST.fullBelow.toFixed(2)}, elevation) * smoothstep(${MIST.lowestSun.toFixed(2)}, 0.0, elevation);
   let slab = raySphere(origin, direction, PLANET_RADIUS + ${MIST.ceiling.toFixed(1)});
-  if (strength <= 0.0 || length(origin) > PLANET_RADIUS + ${MIST.ceiling.toFixed(1)}) {
+  let veil = frame.lightTint.w;
+  if (length(origin) > PLANET_RADIUS + ${MIST.ceiling.toFixed(1)}) {
     return layer;
   }
   let reach = min(min(slab.y, limit), ${MIST.reach.toFixed(1)});
-  let phase = henyeyGreenstein(dot(direction, sun), 0.65) * 4.0;
+  let toward = dot(direction, sun);
+  let phase = henyeyGreenstein(toward, 0.65) * 4.0;
   for (var i = 0; i < ${MIST.steps}; i++) {
     let near = f32(i) / ${MIST.steps}.0;
     let far = (f32(i) + 1.0) / ${MIST.steps}.0;
@@ -168,8 +180,9 @@ fn marchMist(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f) -> Layer {
     let p = origin + direction * reach * 0.5 * (far * far + near * near);
     let height = max(length(p) - SEA_RADIUS, 0.0);
     let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
-    let absorbed = exp(-strength * exp(-height / ${MIST.settlesWithin.toFixed(1)}) * max(billow, 0.0) * stepLength);
-    let lit = sunLightAt(p, sun, frame.sun.w) * phase * 0.35 + skyAmbient(up, sun) * 0.9;
+    let mist = strength * exp(-height / ${MIST.settlesWithin.toFixed(1)}) * max(billow, 0.0);
+    let absorbed = exp(-(mist + veil * exp(-height / ${IMPRESSION_REACH.settlesWithin.toFixed(1)})) * stepLength);
+    let lit = (sunLightAt(p, sun, frame.sun.w) * phase * 0.35 + skyAmbient(up, sun) * 0.9) * painted(0.5 + 0.5 * toward + (billow - 0.65) * ${IMPRESSION_REACH.airDab.toFixed(3)});
     layer.light += lit * layer.transmittance * (1.0 - absorbed);
     layer.transmittance *= absorbed;
   }

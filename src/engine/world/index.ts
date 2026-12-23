@@ -23,6 +23,7 @@ export * from './fire.ts';
 export * from './snow-flora.ts';
 export * from './leaf-snow.ts';
 export * from './broken-colour.ts';
+export * from './impressionism.ts';
 export * from './lamp-light.ts';
 export * from './lighthouse.ts';
 export * from './fireflies.ts';

@@ -1,3 +1,5 @@
+import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
+import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
@@ -164,6 +166,9 @@ fn sandField(p: vec3f) -> PrintField {
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
+${BROKEN_GROUND_WGSL}
+const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
+
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let p = in.world;
@@ -256,8 +261,9 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let albedo = mix(sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow, tended.rgb, tended.a);
   let states = dayStateShares(sun, up);
   let shaded = ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ruledShadow(grassColor * TURF_SHADE, ${biomeIndex('meadow')}u, states) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow;
-  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow;
-  let lit = albedo * sunLight;
+  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a));
+  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow * tints.shade;
+  let lit = albedo * sunLight * tints.light;
   var color = mix(ambient, lit + ambient, contrast);
 
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
