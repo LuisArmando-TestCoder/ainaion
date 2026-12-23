@@ -1,4 +1,5 @@
 import { add, cross, dot, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { gradientNoise3 } from './noise.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const WIND = {
@@ -66,4 +67,25 @@ export function movedAnchor(anchor: WindAnchor, cellsEast: number, cellsNorth: n
 
 export function windBend(speed: number): number {
   return speed / (speed + WIND.flatteningSpeed);
+}
+
+export const WIND_WEATHER = {
+  swellSeconds: 16,
+  rippleShare: 0.35,
+  rippleQuicker: 2.7,
+  noiseReach: 0.6,
+  gustsAreSparse: 3,
+  lullShare: 0.6,
+} as const;
+
+export function windStrength(seconds: number, seed: number): number {
+  const along = seconds / WIND_WEATHER.swellSeconds;
+  const noise = gradientNoise3(along, 0.5, 0.25, seed) + WIND_WEATHER.rippleShare * gradientNoise3(along * WIND_WEATHER.rippleQuicker, 3.5, 1.25, seed);
+  const even = Math.min(1, Math.max(0, 0.5 + noise / (2 * WIND_WEATHER.noiseReach)));
+  return even ** WIND_WEATHER.gustsAreSparse;
+}
+
+export function windSpeedAt(seconds: number, seed: number): number {
+  const lull = WIND.breeze * WIND_WEATHER.lullShare;
+  return lull + (WIND.gale - lull) * windStrength(seconds, seed);
 }

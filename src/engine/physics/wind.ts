@@ -1,7 +1,7 @@
 import { add, dot, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3 } from '../world/noise.ts';
 import { PLANET } from '../world/terrain-params.ts';
-import { anchorAt, directionOfCell, movedAnchor, northOf, PREVAILING, WIND, WIND_CELL_FLOATS, WIND_FLOATS, WIND_MIDDLE, windCellOf, type Cell, type WindAnchor } from '../world/wind-params.ts';
+import { anchorAt, directionOfCell, movedAnchor, northOf, PREVAILING, WIND, windSpeedAt, WIND_CELL_FLOATS, WIND_FLOATS, WIND_MIDDLE, windCellOf, type Cell, type WindAnchor } from '../world/wind-params.ts';
 
 const N = WIND.cells;
 const LAST = N - 1;
@@ -236,7 +236,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
       tick += 1;
       follow(mover.position);
       if (tick % WIND.stepEvery !== 0) return;
-      const target = hard ? WIND.gale : WIND.breeze;
+      const target = hard ? WIND.gale : windSpeedAt(elapsed, seed);
       speed += (target - speed) * (1 - Math.exp(-owed / WIND.rampSeconds));
       refreshGusts();
       force(mover, owed);

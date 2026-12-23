@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation } from '../src/engine/physics/simulation.ts';
 import { createWindField, divergenceOf, type Mover, type WindField } from '../src/engine/physics/wind.ts';
-import { anchorAt, directionOfCell, movedAnchor, northOf, WIND, WIND_CELL_FLOATS, WIND_MIDDLE, windBend, windCellOf } from '../src/engine/world/wind-params.ts';
+import { anchorAt, directionOfCell, movedAnchor, northOf, WIND, WIND_CELL_FLOATS, WIND_MIDDLE, windBend, windCellOf, windSpeedAt } from '../src/engine/world/wind-params.ts';
 import { localOf, ORIGIN, pointAt, SPHERE_RADIUS } from './support/terrains.ts';
 
 const STEP = 1 / 60;
@@ -48,16 +48,16 @@ test('moving the anchor by whole cells keeps every cell on the same ground', () 
   assert.ok(Math.abs(after[0] - (WIND_MIDDLE + 2)) < 0.05 && Math.abs(after[1] - (WIND_MIDDLE + 7)) < 0.05);
 });
 
-test('over flat ground the breeze blows near its prevailing speed and gusts come and go', () => {
+test('over flat ground the wind blows near the speed the weather sets and gusts come and go', () => {
   const here = pointAt(0, 0);
   const field = createWindField(flat, ORIGIN, SEED);
   const speeds: number[] = [];
   for (let second = 0; second < 40; second++) speeds.push(length(blown(field, standingAt(here), 1).at(here)));
   const mean = speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length;
-  const calm = length(field.aloft());
+  const calm = Array.from({ length: 40 }, (_, second) => windSpeedAt(second + 1, SEED)).reduce((sum, speed) => sum + speed, 0) / 40;
   assert.ok(Math.abs(mean - calm) < calm * 0.35, `mean ${mean} against ${calm}`);
   assert.ok(Math.max(...speeds) - Math.min(...speeds) > calm * 0.15, `gusts span ${Math.min(...speeds)} to ${Math.max(...speeds)}`);
-  assert.ok(Math.max(...speeds) < WIND.breeze * 3);
+  assert.ok(Math.max(...speeds) < WIND.gale * 1.5);
 });
 
 test('the flow only spreads or gathers where air comes down, goes up or meets a slope', () => {
@@ -124,7 +124,7 @@ test('a gale builds up over a few seconds and dies down again', () => {
   assert.ok(length(field.at(here)) > WIND.breeze * 2);
   field.blowHard(false);
   blown(field, standingAt(here), WIND.rampSeconds * 6);
-  assert.ok(length(field.at(here)) < WIND.breeze * 2.5);
+  assert.ok(length(field.at(here)) < windSpeedAt(WIND.rampSeconds * 10, SEED) * 2.5);
 });
 
 test('the same seed blows the same wind', () => {
