@@ -39,6 +39,7 @@ export * from './grass-field.ts';
 export * from './ground-kind.ts';
 export * from './height-grid.ts';
 export * from './home.ts';
+export * from './ember-dusk.ts';
 export * from './midnight-look.ts';
 export * from './noise.ts';
 export * from './places.ts';

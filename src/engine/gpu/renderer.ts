@@ -14,6 +14,7 @@ import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createSanctuaryPass } from './sanctuary-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
+import { createEmberDusk } from '../world/ember-dusk.ts';
 import { midnightOver } from '../world/midnight-look.ts';
 import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
@@ -26,6 +27,7 @@ import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
+import { createEmberPass } from './ember-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
@@ -60,6 +62,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const wendigo = createWendigoPass(device, world, planet.seed, wendigoMesh);
   const brea = createBreaPass(device, world, planet.seed);
+  const embers = createEmberPass(device, world, planet.seed);
+  const emberDusk = createEmberDusk(planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
   const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale);
@@ -92,6 +96,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('midnightMiddle', [...midnight.middle, midnight.flare]);
     put('midnightPale', [...midnight.pale, 0]);
     put('midnightToward', [...midnight.toward, 0]);
+    const ember = emberDusk.over(view.camera, view.centre, view.sun);
+    put('ember', [...ember.toward, ember.strength]);
+    embers.upload(ember);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
@@ -113,7 +120,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, creatures, wendigo, brea, whales, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
+    { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -143,7 +150,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism };
+      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun) };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);

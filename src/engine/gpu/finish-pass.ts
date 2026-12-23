@@ -16,6 +16,7 @@ export interface FinishShot {
   readonly seconds: number;
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
+  readonly ember: number;
 }
 
 export interface FinishPass {
@@ -121,7 +122,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('previousViewProjection', before?.viewProjection ?? shot.steady);
     put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
     put('sun', [...sunOnScreen(shot.steady, shot.camera, shot.sun), shot.frameIndex % 64]);
-    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, 0, 0, 0]);
+    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, 0, 0]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 

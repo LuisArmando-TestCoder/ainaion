@@ -26,4 +26,5 @@ export const FRAME = defineStruct('Frame', [
   { name: 'midnightMiddle', type: 'vec4f' },
   { name: 'midnightPale', type: 'vec4f' },
   { name: 'midnightToward', type: 'vec4f' },
+  { name: 'ember', type: 'vec4f' },
 ]);

@@ -1,6 +1,7 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass builds a stem and a ring or spire of petals from FLOWER_KINDS, coloured only from that biome's palette. */
 import { toOklab, type Colour } from '../../world/colour.ts';
 import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type FlowerKind } from '../../world/flora.ts';
+import { EMBER_DUSK } from '../../world/ember-dusk.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
@@ -215,6 +216,7 @@ const SPARKLE = ${f(FLOWER_DRIFTS.crystalSparkle)};
 const SPARKLES_PER_METRE = ${f(FLOWER_DRIFTS.sparklesPerMetre)};
 const SPARKLE_BLINKS = ${f(FLOWER_DRIFTS.sparkleBlinksPerSecond)};
 const PUSH_RADIUS = 0.6;
+const EMBER_GROWTH = ${f(EMBER_DUSK.flowersGrow)};
 
 struct FlowerOut {
   @builtin(position) clip: vec4f,
@@ -262,7 +264,7 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let offLens = smoothstep(BESIDE_LENS, CLEAR_OF_LENS, distance(root + up * flower.root.w, frame.camera.xyz));
   let grown = nearWalker * nearCamera * offLens * select(1.0, 0.0, openedAt(root));
-  let size = grown * (0.8 + 0.45 * flower.look.y);
+  let size = grown * (0.8 + 0.45 * flower.look.y) * (1.0 + EMBER_GROWTH * frame.ember.w);
   let height = flower.root.w * size;
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
