@@ -66,7 +66,9 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
     });
   const body = pipelineFor('figure', module, 'vertexMain', 'fragmentMain');
   const garment = pipelineFor('coat', device.createShaderModule({ label: 'coat shell', code: coatShellWgsl(seed, boneCount) }), 'shellVertex', 'shellFragment');
-  const skin = { pipeline: body, shape: drawn(mesh, 'figure') };
+  const figureShape = drawn(mesh, 'figure');
+  const skin = { pipeline: body, shape: figureShape };
+  const bareSkin = { pipeline: pipelineFor('bare figure', module, 'vertexMain', 'bareFragment'), shape: figureShape };
   const worn = { pipeline: garment, shape: drawn(coat, 'coat') };
   const boneGroup = device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }, { binding: 1, resource: { buffer: skirt } }] });
 
@@ -78,7 +80,7 @@ export function createFigurePass(device: GPUDevice, world: WorldResources, seed:
     draw: (pass, wearsCoat) => {
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, boneGroup);
-      for (const layer of wearsCoat ? [skin, worn] : [skin]) {
+      for (const layer of wearsCoat ? [skin, worn] : [bareSkin]) {
         pass.setPipeline(layer.pipeline);
         layer.shape.buffers.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
         pass.setIndexBuffer(layer.shape.indices, layer.shape.indexFormat);

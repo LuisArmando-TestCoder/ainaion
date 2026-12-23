@@ -30,5 +30,13 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   }
   return vec4f(0.0, 0.0, 0.0, VOID_MARK);
 }
+
+@fragment
+fn bareFragment(in: VertexOut) -> @location(0) vec4f {
+  if (dot(in.world, frame.clip.xyz) + frame.clip.w < 0.0) {
+    discard;
+  }
+  return vec4f(0.0, 0.0, 0.0, VOID_MARK);
+}
 `;
 }
