@@ -1,5 +1,5 @@
 /** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more plot at each call, always with the same trees. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far. */
-import { anyPerpendicular, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
 import { dominantFace, FACES, faceDirection, unwarp } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
@@ -32,6 +32,8 @@ export const FOREST = {
   pathMargin: 2.5,
   trunkTop: 7,
   variants: 3,
+  stepsAside: 0.6,
+  mossyWoodLeaners: 14,
 } as const;
 
 export const KINDS = {
@@ -231,6 +233,20 @@ export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, g
   if (!tree) return groundRadius;
   const metres = metresBetween(tree.up, direction);
   return metres < KINDS[tree.kind].collar * tree.size ? Math.max(groundRadius, groundRadius + FOREST.trunkTop) : groundRadius;
+}
+
+export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): Vec3 {
+  const tree = forest.treeAt(direction);
+  if (!tree) return direction;
+  const reach = KINDS[tree.kind].collar * tree.size + FOREST.stepsAside;
+  if (metresBetween(tree.up, direction) >= reach) return direction;
+  return normalize(add(tree.foot, scale(tree.ahead, reach)));
+}
+
+export function nearestMossyWood(forest: Forest, direction: Vec3): Vec3 | undefined {
+  const mossy = forest.plots().filter(({ trees }) => trees.filter(({ kind }) => kind === 'leaner').length >= FOREST.mossyWoodLeaners);
+  const nearest = mossy.reduce<Plot | undefined>((best, plot) => (best && dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot), undefined);
+  return nearest && clearOfTrunk(forest, nearest.middle);
 }
 
 export function bandShare(band: Band, metres: number): number {

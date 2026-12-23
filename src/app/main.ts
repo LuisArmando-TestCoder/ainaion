@@ -9,7 +9,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, clearOfGrounds, createDugVolume, createForest, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, clearOfGrounds, clearOfTrunk, createDugVolume, createForest, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestMossyWood, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { bindCheatPanel } from './cheat-panel.ts';
@@ -135,7 +135,7 @@ async function start(): Promise<void> {
     ],
   });
   const arriveAt = (direction: Vec3, facing?: Vec3): void => {
-    simulation.teleport(direction, facing);
+    simulation.teleport(clearOfTrunk(forest, direction), facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
     travel.rejoin();
@@ -159,7 +159,12 @@ async function start(): Promise<void> {
         if (place === 'whale-rays') return watchCrossing();
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
-        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'ruins' || place === 'garden' || place === 'pillars' || place === 'monster' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
+        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : place === 'portal' || place === 'far-portal' || place === 'ruins' || place === 'wood' || place === 'garden' || place === 'pillars' || place === 'monster' ? undefined : nearestPlace(planet, place, here, SWIM.depth);
+        const wood = place === 'wood' ? nearestMossyWood(forest, here) : undefined;
+        if (wood) {
+          arriveAt(wood);
+          return true;
+        }
         const garden = place === 'garden' ? nearestGardenGate(here, planet.seed) : undefined;
         if (garden) {
           arriveAt(garden.at, garden.facing);

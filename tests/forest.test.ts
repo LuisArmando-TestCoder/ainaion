@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
-import { BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, createForest, FIRST_HOME, FOREST, KINDS, kindFor, PLANET, radiusOnTrunk, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
+import { BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, clearOfTrunk, createForest, FIRST_HOME, FOREST, KINDS, kindFor, nearestMossyWood, PLANET, radiusOnTrunk, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(7);
 const glade = { up: normalize(FIRST_HOME), metres: 12 };
@@ -47,6 +47,15 @@ test('every tree is found where it stands, and its trunk is solid there and nowh
     const beside = normalize(tree.foot.map((value, axis) => value + tree.ahead[axis]! * (KINDS[tree.kind].collar * tree.size + 0.1)) as unknown as Vec3);
     assert.equal(radiusOnTrunk(forest, beside, bare), bare);
   }
+});
+
+test('whoever arrives in a wood lands beside a trunk, never inside one', () => {
+  for (const tree of trees.filter((_, index) => index % 40 === 0)) {
+    const landed = clearOfTrunk(forest, tree.up);
+    assert.equal(radiusOnTrunk(forest, landed, 1), 1);
+  }
+  const wood = nearestMossyWood(forest, FIRST_HOME);
+  assert.ok(wood && radiusOnTrunk(forest, wood, 1) === 1);
 });
 
 test('trunks leave the being room to walk between them', () => {
