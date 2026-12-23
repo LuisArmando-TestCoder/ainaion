@@ -1,9 +1,9 @@
 /** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. */
-import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { type Vec3 } from '../math/vec3.ts';
 import { SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
 import { floraPaintOf } from '../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
-import { SEA_RADIUS, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
+import { isBelowHorizon, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
 import { crownShadeAt } from '../world/tree-growth.ts';
 import { packShade } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
@@ -29,7 +29,6 @@ export interface SanctuaryPass {
 }
 
 const UNIFORM_FLOATS = 20;
-const FARTHEST_DRAWN = 330;
 
 interface Standing {
   readonly vertices: GPUBuffer;
@@ -126,11 +125,11 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
       });
     },
     draw: (pass, eye) => {
-      const near = drawn.filter(({ sanctuary }) => distanceBetween(scale(sanctuary.up, SEA_RADIUS), eye) < FARTHEST_DRAWN);
-      if (near.length === 0) return 0;
+      const inView = drawn.filter(({ sanctuary }) => !isBelowHorizon(sanctuary, eye));
+      if (inView.length === 0) return 0;
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
-      return near.reduce((triangles, { sanctuary }) => {
+      return inView.reduce((triangles, { sanctuary }) => {
         const { vertices, indices, count, group } = standing.get(sanctuary)!;
         pass.setBindGroup(1, group);
         pass.setVertexBuffer(0, vertices);

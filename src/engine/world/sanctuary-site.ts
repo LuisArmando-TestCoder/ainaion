@@ -12,6 +12,7 @@ export const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
 export const outermostOf = ({ plan }: { readonly plan: Pick<SanctuaryPlan, 'floorRadius'> }): number => plan.floorRadius + SANCTUARY.stairs * SANCTUARY.stairWide;
 const HIGHEST = SANCTUARY.hoopHeight + 1;
 const SIGHT_STEP = 0.2;
+const PETALS_RISE_TO = 60;
 
 export interface Sanctuary {
   readonly site: GardenSite;
@@ -44,6 +45,12 @@ export function fromSanctuary({ site, up }: Frame, [x, y, z]: Vec3): Vec3 {
 
 export function isNear(sanctuary: Pick<Sanctuary, 'up' | 'plan'>, direction: Vec3): boolean {
   return dot(sanctuary.up, direction) > Math.cos((outermostOf(sanctuary) + 1) / SEA_RADIUS);
+}
+
+export function isBelowHorizon(sanctuary: Pick<Sanctuary, 'up' | 'plan'>, eye: Vec3): boolean {
+  const eyeRadius = Math.max(length(eye), PLANET.radius);
+  const seenOver = Math.acos(PLANET.radius / eyeRadius) + Math.acos(PLANET.radius / (SEA_RADIUS + PETALS_RISE_TO));
+  return Math.acos(Math.min(1, Math.max(-1, dot(sanctuary.up, normalize(eye))))) > seenOver + outermostOf(sanctuary) / PLANET.radius;
 }
 
 export function thresholdHeight(sanctuary: Sanctuary): number {

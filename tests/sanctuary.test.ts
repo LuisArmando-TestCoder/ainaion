@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sanctuaryModel } from '../src/engine/mesh/sanctuary/model.ts';
+import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
+import { DISTANCE_UNIT } from '../src/engine/camera/rig.ts';
 import { STEP_UP } from '../src/engine/physics/walker.ts';
 import { FAMILIES, SANCTUARY, topOfStone, vaultSpan, wallTop, type SanctuaryPlan } from '../src/engine/world/sanctuary-plan.ts';
-import { fromSanctuary, radiusOnSanctuary, sanctuariesOf, SEA_RADIUS, sightAmong, toSanctuary } from '../src/engine/world/sanctuary-site.ts';
+import { fromSanctuary, isBelowHorizon, radiusOnSanctuary, sanctuariesOf, SEA_RADIUS, sightAmong, toSanctuary } from '../src/engine/world/sanctuary-site.ts';
 import { GARDENS, gardenSites } from '../src/engine/world/garden-sites.ts';
 import { liesInWater, SANCTUARY_ROOM, sanctuaryRooms, surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
@@ -125,4 +127,18 @@ test('water is heard only while it pours, and stone only while it moves', () => 
   const [rising, draining] = [true, false].map((isMoving) => pouringLevels({ at: [0, 0, 0], flow: 0.6, isMoving }));
   assert.ok(rising!.rush > 0 && rising!.grind > 0 && draining!.rush === rising!.rush && draining!.grind === 0);
   assert.equal(pouringSplash(null, 1, () => 0), null);
+});
+
+test('a sanctuary is drawn at every zoom, from beside its tree to the whole planet, and only the planet itself hides it', () => {
+  const farthest = FARTHEST_ZOOM * DISTANCE_UNIT;
+  for (const ruin of ruins) {
+    for (let metres = 2; metres < farthest * 1.1; metres *= 1.3) {
+      for (const lean of [0, 0.4, 0.8]) {
+        const eye = fromSanctuary(ruin, [metres * Math.sin(lean), metres * Math.cos(lean), 0]);
+        assert.ok(!isBelowHorizon(ruin, eye), `hidden from ${metres.toFixed(0)} m at a lean of ${lean}`);
+      }
+    }
+    assert.ok(isBelowHorizon(ruin, scale(ruin.up, -SEA_RADIUS - 2)));
+    assert.ok(isBelowHorizon(ruin, scale(ruin.up, -farthest)));
+  }
 });
