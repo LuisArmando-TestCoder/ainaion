@@ -4,10 +4,11 @@ import { PLANET } from './terrain-params.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const G = GARDENS;
-const PLANTING_KINDS = ['lawn', 'pond', 'rings', 'rose', 'rows', 'spiral'] as const;
+const PLANTING_KINDS = ['lawn', 'pond', 'bed', 'arcs', 'ticks', 'dots'] as const;
 const ground = (name: (typeof GARDEN_GROUNDS)[number]): string => `${GARDEN_GROUNDS.indexOf(name)}.0`;
 const planting = (name: (typeof PLANTING_KINDS)[number]): string => `${PLANTING_KINDS.indexOf(name)}u`;
-const INNER = G.halfSide - G.hedgeWidth - G.walkWidth;
+const RIM = G.radius - G.hedgeWidth;
+const INNER = RIM - G.rimWalk;
 
 export const GARDEN_WGSL = `
 const GARDEN_OUTSIDE = ${ground('outside')};
@@ -16,7 +17,7 @@ const GARDEN_PATH = ${ground('path')};
 const GARDEN_BED = ${ground('bed')};
 const GARDEN_POND = ${ground('pond')};
 const GARDEN_LATTICE = ${f(G.latticeMetres)};
-const GARDEN_WALL_MARGIN = ${f((G.halfSide * Math.SQRT2) / G.latticeMetres)};
+const GARDEN_WALL_MARGIN = ${f(G.radius / G.latticeMetres)};
 const GARDEN_PLANTINGS = array<u32, ${ROOM_PLANTINGS.length}>(${ROOM_PLANTINGS.map((name) => planting(name)).join(', ')});
 
 struct GardenSite {
@@ -69,113 +70,129 @@ fn gardenSpot(code: f32, species: f32) -> vec2f {
   return vec2f(code, fract(species));
 }
 
-fn gardenPlanted(kind: u32, q: vec2f, half: vec2f, room: u32) -> vec2f {
+fn gardenAligned(id: u32) -> bool {
+  return (id & 1u) == 1u;
+}
+
+fn gardenRings(id: u32) -> i32 {
+  return ${G.ringsFewest} + i32((id >> 1u) % ${G.ringsMost - G.ringsFewest + 1}u);
+}
+
+fn gardenSectors(ring: i32, id: u32) -> i32 {
+  if (gardenAligned(id)) {
+    return (${G.foldsFewest} + i32((id >> 4u) % ${G.foldsMost - G.foldsFewest + 1}u)) * (ring + 1);
+  }
+  return ${G.sectorsFewest} + ring * ${G.sectorsPerRing} + i32(hash3(vec3i(ring, 1, 0), id) % 3u);
+}
+
+fn gardenRingWeight(ring: i32, id: u32) -> f32 {
+  return ${f(G.ringNarrowest)} + ${f(G.ringWidens)} * gardenUnit(hash3(vec3i(ring, 3, 0), id));
+}
+
+struct GardenSector {
+  index: i32,
+  along: f32,
+  toSpoke: f32,
+  halfArc: f32,
+}
+
+fn gardenSector(turn: f32, far: f32, ring: i32, id: u32) -> GardenSector {
+  let sectors = gardenSectors(ring, id);
+  let turned = select(gardenUnit(hash3(vec3i(ring, 2, 0), id)), 0.0, gardenAligned(id));
+  let across = fract(turn - turned) * f32(sectors);
+  let index = min(i32(floor(across)), sectors - 1);
+  let within = across - f32(index);
+  let arc = ${f(Math.PI * 2)} / f32(sectors) * far;
+  return GardenSector(index, (within - 0.5) * arc, min(within, 1.0 - within) * arc, arc * 0.5);
+}
+
+fn gardenOdd(value: f32) -> bool {
+  return abs(value - 2.0 * floor(value * 0.5)) > 0.5;
+}
+
+fn gardenPlanted(kind: u32, outward: f32, along: f32, room: u32) -> vec2f {
   let species = gardenUnit(room >> 16u);
-  let far = length(q);
-  let reach = far / min(half.x, half.y);
-  let angle = atan2(q.y, q.x);
-  let petals = f32(2u + ((room >> 8u) & 3u));
   if (kind == ${planting('pond')}) {
-    let spread = q / half;
-    return gardenSpot(select(GARDEN_LAWN, GARDEN_POND, spread.x * spread.x * spread.x * spread.x + spread.y * spread.y * spread.y * spread.y < ${f(G.pondFill)}), 0.0);
+    return gardenSpot(GARDEN_POND, 0.0);
   }
-  if (kind == ${planting('rings')}) {
-    let ring = floor(far / ${f(G.ringWidth)});
-    if (u32(ring) % 3u == 2u) {
+  if (kind == ${planting('bed')}) {
+    return gardenSpot(GARDEN_BED, species);
+  }
+  if (kind == ${planting('arcs')}) {
+    let row = floor(outward / ${f(G.arcRowWidth)});
+    if (gardenOdd(row)) {
       return gardenSpot(GARDEN_LAWN, 0.0);
     }
-    return gardenSpot(GARDEN_BED, species + ring * 0.37);
+    return gardenSpot(GARDEN_BED, species + row * 0.37);
   }
-  if (kind == ${planting('rose')}) {
-    if (reach < ${f(G.roseHeart)}) {
-      return gardenSpot(GARDEN_BED, species + 0.5);
-    }
-    if (reach < abs(cos(petals * angle)) * ${f(G.roseFill)}) {
-      return gardenSpot(GARDEN_BED, species);
-    }
-    return gardenSpot(GARDEN_LAWN, 0.0);
-  }
-  if (kind == ${planting('rows')}) {
-    let row = floor((q.x + q.y * 0.5) / ${f(G.rowWidth)});
-    if (abs(row - 2.0 * floor(row * 0.5)) > 0.5) {
+  if (kind == ${planting('ticks')}) {
+    if (gardenOdd(floor(along / ${f(G.tickMetres)}))) {
       return gardenSpot(GARDEN_LAWN, 0.0);
     }
-    return gardenSpot(GARDEN_BED, species + row * 0.21);
+    return gardenSpot(GARDEN_BED, species);
   }
-  if (kind == ${planting('spiral')}) {
-    if (sin(petals * angle + reach * ${f(G.spiralTurns * Math.PI * 2)}) > 0.0) {
-      return gardenSpot(GARDEN_BED, species + floor(reach * 2.0) * 0.5);
+  if (kind == ${planting('dots')}) {
+    let cell = vec2f(outward, along) / ${f(G.dotMetres)};
+    if (length(fract(cell) - vec2f(0.5)) < ${f(G.dotFill)}) {
+      return gardenSpot(GARDEN_BED, species + select(0.0, 0.5, gardenOdd(floor(cell.x) + floor(cell.y))));
     }
   }
   return gardenSpot(GARDEN_LAWN, 0.0);
 }
 
 fn gardenGround(at: vec2f, id: u32) -> vec2f {
-  let a = abs(at);
-  let outer = max(a.x, a.y);
-  let inner = min(a.x, a.y);
-  let hedge = gardenUnit(id >> 16u);
-  if (outer > ${f(G.halfSide)}) {
+  let far = length(at);
+  if (far > ${f(G.radius)}) {
     return gardenSpot(GARDEN_OUTSIDE, 0.0);
   }
-  if (outer > ${f(G.halfSide - G.hedgeWidth)}) {
-    if (inner < ${f(G.axisHalfWidth)}) {
+  let turn = atan2(at.y, at.x) / ${f(Math.PI * 2)};
+  let rings = gardenRings(id);
+  if (far > ${f(RIM)}) {
+    if (gardenSector(turn, far, rings - 1, id).toSpoke < ${f(G.gateHalfWidth)}) {
       return gardenSpot(GARDEN_PATH, 0.0);
     }
-    return gardenSpot(GARDEN_BED, hedge);
-  }
-  if (outer > ${f(INNER)}) {
-    return gardenSpot(GARDEN_PATH, 0.0);
-  }
-  let fromCentre = length(at);
-  if (fromCentre < ${f(G.pondRadius)}) {
-    return gardenSpot(GARDEN_POND, 0.0);
-  }
-  if (fromCentre < ${f(G.plazaRadius)}) {
-    if (fromCentre > ${f(G.plazaBedFrom)} && fromCentre < ${f(G.plazaBedTo)} && inner > ${f(G.axisHalfWidth)}) {
-      return gardenSpot(GARDEN_BED, hedge + 0.5);
+    if (fract(turn * ${f(G.hedgeDashes)}) < ${f(G.hedgeDashFill)}) {
+      return gardenSpot(GARDEN_BED, gardenUnit(id >> 16u));
     }
-    return gardenSpot(GARDEN_PATH, 0.0);
-  }
-  if (inner < ${f(G.axisHalfWidth)}) {
-    return gardenSpot(GARDEN_PATH, 0.0);
-  }
-  var quadrant = 0;
-  if ((id & 1u) == 0u) {
-    quadrant = select(0, 1, at.x < 0.0) + select(0, 2, at.y < 0.0);
-  }
-  var lo = vec2f(${f(G.axisHalfWidth)});
-  var hi = vec2f(${f(INNER)});
-  var node = 1;
-  for (var level = 0; level < ${G.cuts}; level++) {
-    let span = hi - lo;
-    let alongY = span.x < span.y;
-    let size = select(span.x, span.y, alongY);
-    if (size < ${f(2 * G.smallestRoom + 2 * G.pathHalfWidth)}) {
-      break;
-    }
-    let start = select(lo.x, lo.y, alongY);
-    let cut = start + size * mix(${f(G.cutFrom)}, ${f(G.cutTo)}, gardenUnit(hash3(vec3i(node, level, quadrant), id)));
-    let side = select(a.x, a.y, alongY) - cut;
-    if (abs(side) < ${f(G.pathHalfWidth)}) {
-      return gardenSpot(GARDEN_PATH, 0.0);
-    }
-    let mask = select(vec2f(1.0, 0.0), vec2f(0.0, 1.0), alongY);
-    if (side < 0.0) {
-      hi = mix(hi, vec2f(cut - ${f(G.pathHalfWidth)}), mask);
-      node = node * 2;
-    } else {
-      lo = mix(lo, vec2f(cut + ${f(G.pathHalfWidth)}), mask);
-      node = node * 2 + 1;
-    }
-  }
-  let half = (hi - lo) * 0.5;
-  let q = a - (lo + hi) * 0.5;
-  if (any(abs(q) > half - vec2f(${f(G.roomMargin)}))) {
     return gardenSpot(GARDEN_LAWN, 0.0);
   }
-  let room = hash3(vec3i(node, 99, quadrant), id);
-  return gardenPlanted(GARDEN_PLANTINGS[room & 7u], q, half, room);
+  if (far > ${f(INNER)}) {
+    return gardenSpot(GARDEN_PATH, 0.0);
+  }
+  if (far < ${f(G.pondRadius)}) {
+    return gardenSpot(GARDEN_POND, 0.0);
+  }
+  if (far < ${f(G.plazaRadius)}) {
+    return gardenSpot(GARDEN_PATH, 0.0);
+  }
+  var whole = 0.0;
+  for (var ring = 0; ring < rings; ring++) {
+    whole += gardenRingWeight(ring, id);
+  }
+  var start = ${f(G.plazaRadius)};
+  for (var ring = 0; ring < rings; ring++) {
+    let end = start + ${f(INNER - G.plazaRadius)} * gardenRingWeight(ring, id) / whole;
+    if (far < end || ring == rings - 1) {
+      let lo = start + select(0.0, ${f(G.ringPathHalfWidth)}, ring > 0);
+      let hi = end - select(0.0, ${f(G.ringPathHalfWidth)}, ring < rings - 1);
+      if (far < lo || far > hi) {
+        return gardenSpot(GARDEN_PATH, 0.0);
+      }
+      let sector = gardenSector(turn, far, ring, id);
+      if (sector.toSpoke < ${f(G.spokeHalfWidth)}) {
+        return gardenSpot(GARDEN_PATH, 0.0);
+      }
+      let outward = far - lo;
+      if (outward < ${f(G.roomMargin)} || hi - far < ${f(G.roomMargin)} || abs(sector.along) > sector.halfArc - ${f(G.spokeHalfWidth + G.roomMargin)}) {
+        return gardenSpot(GARDEN_LAWN, 0.0);
+      }
+      let repeated = select(sector.index, sector.index % (ring + 1), gardenAligned(id));
+      let room = hash3(vec3i(ring, 4, repeated), id);
+      return gardenPlanted(GARDEN_PLANTINGS[room & 7u], outward, sector.along, room);
+    }
+    start = end;
+  }
+  return gardenSpot(GARDEN_LAWN, 0.0);
 }
 
 fn gardenTint(code: f32) -> vec4f {

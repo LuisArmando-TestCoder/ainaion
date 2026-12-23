@@ -1,4 +1,4 @@
-/** @central Procedural gardens, laid out like a dungeon. A lattice over the planet decides from the world seed where gardens stand; each garden is a hedged square whose quadrants are cut by binary space partition into rooms, with every cut left open as a path, so all rooms are reached from the gates. A room grows one mathematical planting: rings, a rose curve, rows, spiral arms, a lawn or a pond. The whole layout is a pure function of the seed and the position, evaluated the same way here and in GARDEN_WGSL. */
+/** @central Procedural gardens, laid out like a dungeon on a dial. A lattice over the planet decides from the world seed where gardens stand; each garden is a round dial: a pond at the hub, then concentric rings, each cut by radial spokes into sectors the way a dungeon is cut into rooms, with every ring boundary and spoke left open as a path, so all rooms are reached from the gates. A sector grows one mathematical planting: concentric arcs, radial ticks, dots, a full bed, a lawn or a pond. The whole layout is a pure function of the seed and the position, evaluated the same way here and in GARDEN_WGSL. */
 import { cross, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { hash3 } from './noise.ts';
@@ -9,26 +9,29 @@ export const GARDENS = {
   latticeMetres: 120,
   share: 0.6,
   centreJitter: 0.22,
-  halfSide: 20,
-  hedgeWidth: 1.1,
-  walkWidth: 1.5,
-  axisHalfWidth: 1.2,
-  plazaRadius: 6.5,
-  pondRadius: 3.2,
-  plazaBedFrom: 4.4,
-  plazaBedTo: 5.6,
-  cuts: 3,
-  cutFrom: 0.36,
-  cutTo: 0.64,
-  pathHalfWidth: 0.55,
-  smallestRoom: 3.2,
-  roomMargin: 0.45,
-  ringWidth: 0.9,
-  rowWidth: 0.8,
-  roseFill: 0.95,
-  roseHeart: 0.16,
-  spiralTurns: 1.6,
-  pondFill: 0.7,
+  radius: 22,
+  hedgeWidth: 1.0,
+  hedgeDashes: 36,
+  hedgeDashFill: 0.72,
+  gateHalfWidth: 1.2,
+  rimWalk: 1.3,
+  pondRadius: 3,
+  plazaRadius: 4.8,
+  ringsFewest: 3,
+  ringsMost: 4,
+  ringNarrowest: 0.7,
+  ringWidens: 0.6,
+  ringPathHalfWidth: 0.55,
+  spokeHalfWidth: 0.55,
+  foldsFewest: 3,
+  foldsMost: 5,
+  sectorsFewest: 3,
+  sectorsPerRing: 2,
+  roomMargin: 0.4,
+  arcRowWidth: 0.9,
+  tickMetres: 1.0,
+  dotMetres: 1.4,
+  dotFill: 0.36,
   bedDensity: 0.9,
   gateViewMetres: 5,
   dryAboveSea: 1,
@@ -50,7 +53,7 @@ export const GARDENS = {
 export const GARDEN_GROUNDS = ['outside', 'lawn', 'path', 'bed', 'pond'] as const;
 export type GardenGround = (typeof GARDEN_GROUNDS)[number];
 
-export const ROOM_PLANTINGS = ['lawn', 'pond', 'rings', 'rose', 'rows', 'spiral', 'rose', 'rings'] as const;
+export const ROOM_PLANTINGS = ['arcs', 'ticks', 'dots', 'bed', 'arcs', 'pond', 'dots', 'ticks'] as const;
 
 export interface GardenSite {
   readonly centre: Vec3;
@@ -66,9 +69,12 @@ export interface GardenSpot {
 
 const OUTSIDE: GardenSpot = { ground: 'outside', species: 0 };
 const SITE_SALT = 70;
-const ROOM_LEVEL = 99;
-const REACH = GARDENS.halfSide * Math.SQRT2;
-const WALL_MARGIN = REACH / GARDENS.latticeMetres;
+const SECTOR_SALT = 1;
+const TURN_SALT = 2;
+const WIDTH_SALT = 3;
+const ROOM_SALT = 4;
+const FULL_TURN = Math.PI * 2;
+const WALL_MARGIN = GARDENS.radius / GARDENS.latticeMetres;
 const unitOf = (hash: number): number => (hash & 0xffff) / 65535;
 const fract = (value: number): number => value - Math.floor(value);
 const spot = (ground: GardenGround, species = 0): GardenSpot => ({ ground, species: fract(species) });
@@ -117,70 +123,102 @@ export function gardenSites(seed: number): readonly GardenSite[] {
   return sites;
 }
 
-function planted(planting: (typeof ROOM_PLANTINGS)[number], qx: number, qy: number, halfX: number, halfY: number, room: number): GardenSpot {
+export function gardenIsAligned(id: number): boolean {
+  return (id & 1) === 1;
+}
+
+export function gardenFolds(id: number): number {
+  return GARDENS.foldsFewest + ((id >>> 4) % (GARDENS.foldsMost - GARDENS.foldsFewest + 1));
+}
+
+export function gardenRings(id: number): number {
+  return GARDENS.ringsFewest + ((id >>> 1) % (GARDENS.ringsMost - GARDENS.ringsFewest + 1));
+}
+
+function sectorsOf(ring: number, id: number): number {
+  if (gardenIsAligned(id)) return gardenFolds(id) * (ring + 1);
+  return GARDENS.sectorsFewest + ring * GARDENS.sectorsPerRing + (hash3(ring, SECTOR_SALT, 0, id) % 3);
+}
+
+function turnOf(ring: number, id: number): number {
+  return gardenIsAligned(id) ? 0 : unitOf(hash3(ring, TURN_SALT, 0, id));
+}
+
+function ringWeight(ring: number, id: number): number {
+  return GARDENS.ringNarrowest + GARDENS.ringWidens * unitOf(hash3(ring, WIDTH_SALT, 0, id));
+}
+
+interface Sector {
+  readonly index: number;
+  readonly along: number;
+  readonly toSpoke: number;
+  readonly halfArc: number;
+}
+
+function sectorAt(turn: number, far: number, ring: number, id: number): Sector {
+  const sectors = sectorsOf(ring, id);
+  const across = fract(turn - turnOf(ring, id)) * sectors;
+  const index = Math.min(Math.floor(across), sectors - 1);
+  const within = across - index;
+  const arc = (FULL_TURN / sectors) * far;
+  return { index, along: (within - 0.5) * arc, toSpoke: Math.min(within, 1 - within) * arc, halfArc: arc / 2 };
+}
+
+function planted(planting: (typeof ROOM_PLANTINGS)[number], outward: number, along: number, room: number): GardenSpot {
+  const G = GARDENS;
   const species = unitOf(room >>> 16);
-  const far = Math.hypot(qx, qy);
-  const reach = far / Math.min(halfX, halfY);
-  const angle = Math.atan2(qy, qx);
-  const petals = 2 + ((room >>> 8) & 3);
-  if (planting === 'pond') return (qx / halfX) ** 4 + (qy / halfY) ** 4 < GARDENS.pondFill ? spot('pond') : spot('lawn');
-  if (planting === 'rings') {
-    const ring = Math.floor(far / GARDENS.ringWidth);
-    return ring % 3 === 2 ? spot('lawn') : spot('bed', species + ring * 0.37);
+  const odd = (value: number): boolean => Math.abs(value - 2 * Math.floor(value / 2)) > 0.5;
+  if (planting === 'pond') return spot('pond');
+  if (planting === 'bed') return spot('bed', species);
+  if (planting === 'arcs') {
+    const row = Math.floor(outward / G.arcRowWidth);
+    return odd(row) ? spot('lawn') : spot('bed', species + row * 0.37);
   }
-  if (planting === 'rose') {
-    if (reach < GARDENS.roseHeart) return spot('bed', species + 0.5);
-    return reach < Math.abs(Math.cos(petals * angle)) * GARDENS.roseFill ? spot('bed', species) : spot('lawn');
+  if (planting === 'ticks') return odd(Math.floor(along / G.tickMetres)) ? spot('lawn') : spot('bed', species);
+  if (planting === 'dots') {
+    const u = outward / G.dotMetres;
+    const v = along / G.dotMetres;
+    const inDot = Math.hypot(fract(u) - 0.5, fract(v) - 0.5) < G.dotFill;
+    return inDot ? spot('bed', species + (odd(Math.floor(u) + Math.floor(v)) ? 0.5 : 0)) : spot('lawn');
   }
-  if (planting === 'rows') {
-    const row = Math.floor((qx + qy * 0.5) / GARDENS.rowWidth);
-    return (((row % 2) + 2) % 2) === 1 ? spot('lawn') : spot('bed', species + row * 0.21);
-  }
-  if (planting === 'spiral') return Math.sin(petals * angle + reach * GARDENS.spiralTurns * Math.PI * 2) > 0 ? spot('bed', species + Math.floor(reach * 2) * 0.5) : spot('lawn');
   return spot('lawn');
 }
 
 export function gardenGround(x: number, y: number, id: number): GardenSpot {
   const G = GARDENS;
-  const ax = Math.abs(x);
-  const ay = Math.abs(y);
-  const outer = Math.max(ax, ay);
-  const inner = Math.min(ax, ay);
-  if (outer > G.halfSide) return OUTSIDE;
-  if (outer > G.halfSide - G.hedgeWidth) return inner < G.axisHalfWidth ? spot('path') : spot('bed', unitOf(id >>> 16));
-  if (outer > G.halfSide - G.hedgeWidth - G.walkWidth) return spot('path');
-  const fromCentre = Math.hypot(x, y);
-  if (fromCentre < G.pondRadius) return spot('pond');
-  if (fromCentre < G.plazaRadius) return fromCentre > G.plazaBedFrom && fromCentre < G.plazaBedTo && inner > G.axisHalfWidth ? spot('bed', unitOf(id >>> 16) + 0.5) : spot('path');
-  if (inner < G.axisHalfWidth) return spot('path');
-  const formal = (id & 1) === 1;
-  const quadrant = formal ? 0 : (x < 0 ? 1 : 0) + (y < 0 ? 2 : 0);
-  const p = [ax, ay];
-  const lo: number[] = [G.axisHalfWidth, G.axisHalfWidth];
-  const hi: number[] = [G.halfSide - G.hedgeWidth - G.walkWidth, G.halfSide - G.hedgeWidth - G.walkWidth];
-  let node = 1;
-  for (let level = 0; level < G.cuts; level++) {
-    const axis = hi[0]! - lo[0]! >= hi[1]! - lo[1]! ? 0 : 1;
-    const size = hi[axis]! - lo[axis]!;
-    if (size < 2 * G.smallestRoom + 2 * G.pathHalfWidth) break;
-    const cut = lo[axis]! + size * (G.cutFrom + (G.cutTo - G.cutFrom) * unitOf(hash3(node, level, quadrant, id)));
-    const side = p[axis]! - cut;
-    if (Math.abs(side) < G.pathHalfWidth) return spot('path');
-    if (side < 0) {
-      hi[axis] = cut - G.pathHalfWidth;
-      node = node * 2;
-    } else {
-      lo[axis] = cut + G.pathHalfWidth;
-      node = node * 2 + 1;
-    }
+  const far = Math.hypot(x, y);
+  if (far > G.radius) return OUTSIDE;
+  const turn = Math.atan2(y, x) / FULL_TURN;
+  const rings = gardenRings(id);
+  const rim = G.radius - G.hedgeWidth;
+  if (far > rim) {
+    if (sectorAt(turn, far, rings - 1, id).toSpoke < G.gateHalfWidth) return spot('path');
+    return fract(turn * G.hedgeDashes) < G.hedgeDashFill ? spot('bed', unitOf(id >>> 16)) : spot('lawn');
   }
-  const halfX = (hi[0]! - lo[0]!) / 2;
-  const halfY = (hi[1]! - lo[1]!) / 2;
-  const qx = ax - (lo[0]! + hi[0]!) / 2;
-  const qy = ay - (lo[1]! + hi[1]!) / 2;
-  if (Math.abs(qx) > halfX - G.roomMargin || Math.abs(qy) > halfY - G.roomMargin) return spot('lawn');
-  const room = hash3(node, ROOM_LEVEL, quadrant, id);
-  return planted(ROOM_PLANTINGS[room & 7]!, qx, qy, halfX, halfY, room);
+  const inner = rim - G.rimWalk;
+  if (far > inner) return spot('path');
+  if (far < G.pondRadius) return spot('pond');
+  if (far < G.plazaRadius) return spot('path');
+  let whole = 0;
+  for (let ring = 0; ring < rings; ring++) whole += ringWeight(ring, id);
+  let from: number = G.plazaRadius;
+  for (let ring = 0; ring < rings; ring++) {
+    const to = from + ((inner - G.plazaRadius) * ringWeight(ring, id)) / whole;
+    if (far < to || ring === rings - 1) {
+      const lo = from + (ring > 0 ? G.ringPathHalfWidth : 0);
+      const hi = to - (ring < rings - 1 ? G.ringPathHalfWidth : 0);
+      if (far < lo || far > hi) return spot('path');
+      const sector = sectorAt(turn, far, ring, id);
+      if (sector.toSpoke < G.spokeHalfWidth) return spot('path');
+      const outward = far - lo;
+      if (outward < G.roomMargin || hi - far < G.roomMargin || Math.abs(sector.along) > sector.halfArc - G.spokeHalfWidth - G.roomMargin) return spot('lawn');
+      const repeated = gardenIsAligned(id) ? sector.index % (ring + 1) : sector.index;
+      const room = hash3(ring, ROOM_SALT, repeated, id);
+      return planted(ROOM_PLANTINGS[room & 7]!, outward, sector.along, room);
+    }
+    from = to;
+  }
+  return spot('lawn');
 }
 
 export function gardenAt(flat: Vec3, seed: number): GardenSpot {
@@ -205,7 +243,7 @@ export function nearestGardenGate(from: Vec3, seed: number): GardenGate | undefi
     return biomeAt([up[0] * radius, up[1] * radius, up[2] * radius], up, seed).meadow > GARDENS.greenAboveMeadow;
   });
   const nearest = (green.length > 0 ? green : dry).reduce((best, site) => (dot(site.centre, from) > dot(best.centre, from) ? site : best));
-  const out = GARDENS.halfSide + GARDENS.gateViewMetres;
+  const out = GARDENS.radius + GARDENS.gateViewMetres;
   const at = normalize([nearest.centre[0] + nearest.north[0] * out, nearest.centre[1] + nearest.north[1] * out, nearest.centre[2] + nearest.north[2] * out]);
   return { at, facing: [-nearest.north[0], -nearest.north[1], -nearest.north[2]] };
 }

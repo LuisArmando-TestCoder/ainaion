@@ -13,8 +13,8 @@ function pointsInGardens(seed: number): Float32Array {
   const points = new Float32Array(sites.length * PER_GARDEN * 4);
   sites.forEach((site, index) => {
     for (let sample = 0; sample < PER_GARDEN; sample++) {
-      const x = (random() * 2 - 1) * GARDENS.halfSide * AROUND;
-      const y = (random() * 2 - 1) * GARDENS.halfSide * AROUND;
+      const x = (random() * 2 - 1) * GARDENS.radius * AROUND;
+      const y = (random() * 2 - 1) * GARDENS.radius * AROUND;
       const raw = [0, 1, 2].map((axis) => site.centre[axis]! + site.east[axis]! * x + site.north[axis]! * y);
       const scale = PLANET.radius / Math.hypot(raw[0]!, raw[1]!, raw[2]!);
       points.set([Math.fround(raw[0]! * scale), Math.fround(raw[1]! * scale), Math.fround(raw[2]! * scale), 0], (index * PER_GARDEN + sample) * 4);
