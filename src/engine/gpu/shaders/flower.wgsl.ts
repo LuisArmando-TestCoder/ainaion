@@ -1,5 +1,7 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass builds a stem and a ring or spire of petals from FLOWER_KINDS, coloured only from that biome's palette. */
-import { FLORA_BIOMES, FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type Colour, type FlowerKind } from '../../world/flora.ts';
+import type { Colour } from '../../world/colour.ts';
+import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type FlowerKind } from '../../world/flora.ts';
+import { FLORA_BIOMES } from '../../world/palettes.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -25,7 +27,7 @@ function kindWgsl(kind: FlowerKind): string {
   const shape = `vec4f(${f(kind.petals)}, ${f(kind.petalLength)}, ${f(kind.petalWidth)}, ${f(kind.pointed)})`;
   const form = `vec4f(${f(kind.cup)}, ${f(kind.spire)}, ${f(kind.stem[0])}, ${f(kind.stem[1])})`;
   const lit = (paint: string, last = 0): string => vec4(litColour(kind.biome, paint), last);
-  return `Kind(${shape}, ${form}, ${lit(kind.petal, kind.frozen ? 1 : 0)}, ${lit(kind.petalTip)}, ${lit(kind.heart)}, ${lit(kind.stalk)}, ${vec4(shadeHue(kind.biome, kind.petal), 0)})`;
+  return `Kind(${shape}, ${form}, ${lit(kind.petal, kind.frozen ? 1 : 0)}, ${lit(kind.petalTip)}, ${lit(kind.heart, kind.wild)}, ${lit(kind.stalk)}, ${vec4(shadeHue(kind.biome, kind.petal), 0)})`;
 }
 
 const FLOWER_STRUCT = `
@@ -203,6 +205,9 @@ const SWAY = ${f(FLOWER_DRIFTS.sway)};
 const FROST_GLINT = ${f(FLOWER_DRIFTS.frostGlint)};
 const GOLDEN_ANGLE = 2.39996;
 const BLOOM = ${f(FLOWER_DRIFTS.bloomScale)};
+const SPARKLE = ${f(FLOWER_DRIFTS.crystalSparkle)};
+const SPARKLES_PER_METRE = ${f(FLOWER_DRIFTS.sparklesPerMetre)};
+const SPARKLE_BLINKS = ${f(FLOWER_DRIFTS.sparkleBlinksPerSecond)};
 const PUSH_RADIUS = 0.6;
 
 struct FlowerOut {
@@ -276,12 +281,15 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
     let level = 1.0 - kind.form.y * share;
     let top = root + (up * level + bend * level * level) * height * shortening;
     let axis = normalize(up + bend * 2.0 * level);
-    let angle = flower.ground.w + mix(share * 2.0 * PI, f32(petal) * GOLDEN_ANGLE, step(0.01, kind.form.y));
+    let wild = kind.heart.a;
+    let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (f32(petal) + 1.0) + flower.look.y * 78.233) * 43758.5453);
+    let angle = flower.ground.w + mix(share * 2.0 * PI, f32(petal) * GOLDEN_ANGLE, step(0.01, kind.form.y)) + wild * (chance.y - 0.5) * 1.5;
     let radial = normalize(tangentPart(east * cos(angle) + north * sin(angle), axis));
-    let reach = normalize(radial * cos(kind.form.x) + axis * sin(kind.form.x));
+    let lifted = kind.form.x + wild * (chance.z - 0.5) * 1.3;
+    let reach = normalize(radial * cos(lifted) + axis * sin(lifted));
     let side = cross(axis, radial);
-    let long = kind.shape.y * size * BLOOM;
-    let wide = kind.shape.z * size * BLOOM;
+    let long = kind.shape.y * size * BLOOM * (1.0 + wild * (chance.x * 1.7 - 0.6));
+    let wide = kind.shape.z * size * BLOOM * (1.0 + wild * (chance.y - 0.5));
     var along = 0.0;
     var aside = 0.0;
     if (corner == 1u) {
@@ -324,12 +332,14 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
 fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
-  let faceNormal = select(-in.normal, in.normal, front);
-  let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
+  let frozen = in.light.w * in.light.z;
+  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
+  let smoothNormal = select(-in.normal, in.normal, front);
+  let faceNormal = normalize(mix(smoothNormal, facet * sign(dot(facet, view) + 1e-5), frozen));
+  let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT * (1.0 - frozen)));
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.light.x;
   let rise = in.light.y;
   let petal = in.light.z;
-  let frozen = in.light.w * petal;
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let inTheLight = wrap * in.light.x;
   let albedo = mix(in.shade, in.color, inTheLight) * mix(0.45 + 0.4 * rise, 1.0, petal);
@@ -337,7 +347,10 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let ambient = skyAmbient(in.ground, sun) * (0.35 + 0.45 * rise);
   let glint = pow(clamp(dot(faceNormal, normalize(sun + view)), 0.0, 1.0), 48.0) * FROST_GLINT * frozen;
   let rim = pow(1.0 - abs(dot(faceNormal, view)), 3.0) * 0.5 * frozen;
-  let color = albedo * (sunLight * (wrap + through) + ambient * (1.0 + rim)) + sunLight * glint;
+  let grain = floor(in.world * SPARKLES_PER_METRE);
+  let blink = floor(frame.camera.w * SPARKLE_BLINKS + dot(view, vec3f(31.0, 17.0, 23.0)));
+  let twinkle = step(0.965, fract(sin(dot(grain, vec3f(12.9898, 78.233, 37.719)) + blink * 4.137) * 43758.5453)) * SPARKLE * frozen;
+  let color = albedo * (sunLight * (wrap + through) + ambient * (1.0 + rim)) + sunLight * (glint + twinkle) + ambient * twinkle * 0.3;
   return vec4f(color, 1.0);
 }
 `;

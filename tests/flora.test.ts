@@ -2,25 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
 import { FLOWER_VERTICES, flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
-import { BIOME_PALETTE, brightnessOf, FLORA_BIOMES, FLOWER_DENSITY, FLOWER_KINDS, kindsOf, linearOf, litColour, MAX_PETALS, paintOf, paintsOf, PALETTES, shadeHue, type LitAndShadow } from '../src/engine/world/flora.ts';
-
-const HEX = /^#[0-9a-f]{6}$/;
-const everyPaint = (): readonly (readonly [string, string, LitAndShadow])[] =>
-  Object.entries(PALETTES).flatMap(([palette, paints]) => Object.entries(paints).map(([name, pair]) => [palette, name, pair as LitAndShadow] as const));
-
-test('every paint is stored as its lit colour with a darker shadow beside it', () => {
-  for (const [palette, name, [lit, shadow]] of everyPaint()) {
-    assert.match(lit, HEX, `${palette}.${name}`);
-    assert.match(shadow, HEX, `${palette}.${name}`);
-    assert.ok(brightnessOf(linearOf(lit)) > brightnessOf(linearOf(shadow)), `${palette}.${name}: the stored lit colour is not brighter than its shadow`);
-  }
-});
-
-test('one palette rules each biome, and no two biomes share one', () => {
-  const ruling = FLORA_BIOMES.map((biome) => BIOME_PALETTE[biome]);
-  assert.equal(new Set(ruling).size, FLORA_BIOMES.length);
-  ruling.forEach((palette) => assert.ok(palette in PALETTES));
-});
+import { brightnessOf } from '../src/engine/world/colour.ts';
+import { FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_PETALS, paintsOf, shadeHue } from '../src/engine/world/flora.ts';
+import { FLORA_BIOMES, paintOf } from '../src/engine/world/palettes.ts';
 
 test('every flower is painted only from the palette that rules its biome', () => {
   for (const kind of FLOWER_KINDS) for (const paint of paintsOf(kind)) assert.doesNotThrow(() => paintOf(kind.biome, paint), `${kind.name} uses ${paint}`);
@@ -62,4 +46,19 @@ test('the flower shaders carry every kind and stay within the instance buffer', 
   assert.ok(scatter.includes(`const KIND_COUNT = ${FLOWER_KINDS.length};`));
   assert.equal(draw.split('Kind(vec4f(').length - 1, FLOWER_KINDS.length);
   assert.ok(FLOWER_LAYOUT.maxBlades < 40000, `${FLOWER_LAYOUT.maxBlades} flower cells`);
+});
+
+const bloomOf = (biome: (typeof FLORA_BIOMES)[number]): number => Math.max(...kindsOf(biome).map((kind) => kind.petalLength));
+const DESOLATE = ['sand', 'snow', 'rock'] as const;
+
+test('desolate places grow chaotic shapes while the meadow stays orderly', () => {
+  DESOLATE.forEach((biome) => kindsOf(biome).forEach((kind) => assert.ok(kind.wild >= 0.6, `${kind.name} is too tidy`)));
+  kindsOf('meadow').forEach((kind) => assert.ok(kind.wild <= 0.2, `${kind.name} is too wild`));
+});
+
+test('sand grows the biggest blooms and few of them; snow grows the smallest and the fewest', () => {
+  FLORA_BIOMES.filter((biome) => biome !== 'sand').forEach((biome) => assert.ok(bloomOf('sand') > bloomOf(biome), `${biome} blooms as big as sand`));
+  kindsOf('snow').forEach((kind) => assert.ok(kind.petalLength <= Math.min(...kindsOf('meadow').map((meadow) => meadow.petalLength)), `${kind.name} is not little`));
+  assert.ok(FLOWER_DENSITY.sand < FLOWER_DENSITY.meadow / 10);
+  FLORA_BIOMES.filter((biome) => biome !== 'snow').forEach((biome) => assert.ok(FLOWER_DENSITY.snow < FLOWER_DENSITY[biome], `${biome} is sparser than snow`));
 });
