@@ -1,5 +1,6 @@
-/** @central Scatters and draws the garden's lamp posts and pond lanterns on the GPU. The scatter pass reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, a pond cell may hold a floating lantern. The draw pass builds each from three boxes and paints them from the ruling palette of the biome the garden lies in. */
-import { GARDEN_OBJECT_KINDS, GARDEN_OBJECTS } from '../../world/garden-objects.ts';
+/** @central Scatters and draws the garden's lamp posts and pond lanterns on the GPU. The scatter pass reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post or a bench, one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one flower arch. The draw pass builds each from the three boxes its kind lists and paints them from the ruling palette of the biome the garden lies in. */
+import { GARDEN_FURNITURE, GARDEN_OBJECT_KINDS, GARDEN_OBJECT_PARTS, GARDEN_OBJECTS, type GardenObjectKind, type GardenObjectPart } from '../../world/garden-objects.ts';
+import { GARDENS } from '../../world/garden.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
@@ -13,9 +14,11 @@ import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 const f = (value: number): string => value.toFixed(4);
 const O = GARDEN_OBJECTS;
 const TAU = 2 * Math.PI;
-const kind = (name: (typeof GARDEN_OBJECT_KINDS)[number]): string => `${GARDEN_OBJECT_KINDS.indexOf(name)}.0`;
+const kind = (name: GardenObjectKind): string => `${GARDEN_OBJECT_KINDS.indexOf(name)}.0`;
 const biome = (name: FloraBiome): string => `${FLORA_BIOMES.indexOf(name)}.0`;
-const role = (name: (typeof ROLE_NAMES)[number]): string => `${ROLE_NAMES.indexOf(name)}u`;
+const PARTS: readonly GardenObjectPart[] = GARDEN_OBJECT_KINDS.flatMap((name) => GARDEN_FURNITURE[name]);
+const perPart = (type: string, value: (part: GardenObjectPart) => string): string => `array<${type}, ${PARTS.length}>(${PARTS.map(value).join(', ')})`;
+const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 
 const OBJECT_STRUCT = `
 struct GardenObject {
@@ -31,6 +34,9 @@ struct GardenObjectParams {
 
 const LAMP_POST = ${kind('lamp post')};
 const POND_LANTERN = ${kind('pond lantern')};
+const FENCE = ${kind('fence')};
+const FLOWER_ARCH = ${kind('flower arch')};
+const BENCH = ${kind('bench')};
 `;
 
 export function gardenObjectScatterWgsl(seed: number, layout: GrassLayout): string {
@@ -52,14 +58,74 @@ const REACH = ${layout.reachMetres.toFixed(3)};
 const MAX_OBJECTS: u32 = ${layout.maxBlades}u;
 const SALT: u32 = ${layout.layer.salt}u;
 
+const AROUND: u32 = 8u;
+
 fn groundCodeAt(direction: vec3f) -> f32 {
   return gardenAt(normalize(direction) * PLANET_RADIUS).x;
 }
 
-fn besideAPath(direction: vec3f) -> bool {
+fn towards(direction: vec3f, code: f32, metres: f32) -> vec2f {
   let basis = tangentBasis(direction);
-  let reach = ${f(O.lampBesidePathMetres)} / PLANET_RADIUS;
-  return groundCodeAt(direction + basis[0] * reach) == GARDEN_PATH || groundCodeAt(direction - basis[0] * reach) == GARDEN_PATH || groundCodeAt(direction + basis[1] * reach) == GARDEN_PATH || groundCodeAt(direction - basis[1] * reach) == GARDEN_PATH;
+  var sum = vec2f(0.0);
+  for (var i = 0u; i < AROUND; i++) {
+    let angle = f32(i) * ${f(TAU / 8)};
+    let step = vec2f(cos(angle), sin(angle));
+    if (groundCodeAt(direction + (basis[0] * step.x + basis[1] * step.y) * (metres / PLANET_RADIUS)) == code) {
+      sum += step;
+    }
+  }
+  return sum;
+}
+
+struct Placed {
+  direction: vec3f,
+  kind: f32,
+  turn: f32,
+  stands: bool,
+}
+
+fn turnOf(facing: vec2f) -> f32 {
+  return atan2(facing.y, facing.x);
+}
+
+fn archAtGate(direction: vec3f) -> Placed {
+  let flat = direction * PLANET_RADIUS;
+  let site = gardenSiteNear(flat);
+  let offset = flat - site.centre;
+  let at = vec2f(dot(offset, site.east), dot(offset, site.north));
+  let far = length(at);
+  if (!site.stands || abs(far - ${f(GARDENS.radius)}) > ${f(O.archSearchMetres)}) {
+    return Placed(direction, FLOWER_ARCH, 0.0, false);
+  }
+  let sector = gardenSector(atan2(at.y, at.x) / ${f(TAU)}, far, gardenRings(site.id) - 1, site.id);
+  if (sector.toSpoke > ${f(GARDENS.gateHalfWidth)}) {
+    return Placed(direction, FLOWER_ARCH, 0.0, false);
+  }
+  let swing = select(1.0, -1.0, sector.along < 0.0) * sector.toSpoke / far;
+  let outward = (at * cos(swing) + vec2f(-at.y, at.x) * sin(swing)) / far;
+  let radial = site.east * outward.x + site.north * outward.y;
+  let gate = normalize(site.centre + radial * ${f(GARDENS.radius - O.archFromRimMetres)});
+  let basis = tangentBasis(gate);
+  return Placed(gate, FLOWER_ARCH, turnOf(vec2f(dot(radial, basis[0]), dot(radial, basis[1]))), true);
+}
+
+fn furnitureAt(direction: vec3f, chance: f32) -> Placed {
+  let code = groundCodeAt(direction);
+  if (code == GARDEN_POND) {
+    return Placed(direction, POND_LANTERN, 0.0, chance < ${f(O.lanternShare)});
+  }
+  if (code != GARDEN_LAWN && code != GARDEN_BED) {
+    return Placed(direction, LAMP_POST, 0.0, false);
+  }
+  let bank = towards(direction, GARDEN_POND, ${f(O.fenceFromBankMetres)});
+  if (dot(bank, bank) > 0.0) {
+    return Placed(direction, FENCE, turnOf(bank), true);
+  }
+  let walk = towards(direction, GARDEN_PATH, ${f(O.besidePathMetres)});
+  if (dot(walk, walk) == 0.0 || chance > ${f(O.lampShare + O.benchShare)}) {
+    return Placed(direction, LAMP_POST, 0.0, false);
+  }
+  return Placed(direction, select(BENCH, LAMP_POST, chance < ${f(O.lampShare)}), turnOf(walk), true);
 }
 
 fn rulingBiome(shares: Biome) -> f32 {
@@ -95,21 +161,14 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dominantFace(direction) != face) {
     return;
   }
-  let code = groundCodeAt(direction);
-  var kind = LAMP_POST;
-  if (code == GARDEN_POND) {
-    if (unitOf(traits) > ${f(O.lanternShare)}) {
-      return;
-    }
-    kind = POND_LANTERN;
-  } else if (code == GARDEN_LAWN || code == GARDEN_BED) {
-    if (unitOf(traits) > ${f(O.lampShare)} || !besideAPath(direction)) {
-      return;
-    }
-  } else {
+  var placed = archAtGate(direction);
+  if (!placed.stands) {
+    placed = furnitureAt(direction, unitOf(traits));
+  }
+  if (!placed.stands) {
     return;
   }
-  let root = groundPoint(direction);
+  let root = groundPoint(placed.direction);
   if (distance(root, params.reference.xyz) > REACH || length(root) < SEA_RADIUS + ${f(O.aboveSea)}) {
     return;
   }
@@ -118,7 +177,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     atomicSub(&drawArgs[1], 1u);
     return;
   }
-  objects[index] = GardenObject(vec4f(root, kind), vec4f(direction, unitOf(traits >> 16u)), vec4f(rulingBiome(biomeAt(root, direction)), 0.0, 0.0, 0.0));
+  objects[index] = GardenObject(vec4f(root, placed.kind), vec4f(placed.direction, unitOf(traits >> 16u)), vec4f(rulingBiome(biomeAt(root, placed.direction)), placed.turn, 0.0, 0.0));
 }
 `;
 }
@@ -138,38 +197,18 @@ const FADE_START = ${layer.fadeStart.toFixed(2)};
 const FADE_END = ${layer.fadeEnd.toFixed(2)};
 const QUAD = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
 const GLOW = vec3f(${O.glow.map(f).join(', ')});
-const POLE = 0u;
-const LIGHT = 1u;
-const CAP = 2u;
-
-struct Box {
-  half: vec3f,
-  middle: f32,
-}
+const PARTS_EACH: u32 = ${GARDEN_OBJECT_PARTS}u;
+const PART_HALF = ${perPart('vec3f', (part) => vec3(part.half))};
+const PART_MIDDLE = ${perPart('vec3f', (part) => vec3(part.middle))};
+const PART_ROLE = ${perPart('u32', (part) => `${ROLE_NAMES.indexOf(part.role)}u`)};
+const PART_SHADE = ${perPart('f32', (part) => f(part.shade))};
+const PART_GLOWS = ${perPart('f32', (part) => (part.glows ? '1.0' : '0.0'))};
 
 struct ObjectOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) color: vec3f,
   @location(2) glow: vec3f,
-}
-
-fn lampBox(part: u32) -> Box {
-  if (part == POLE) {
-    return Box(vec3f(${f(O.poleHalfWidth)}, ${f(O.poleHeight / 2)}, ${f(O.poleHalfWidth)}), ${f(O.poleHeight / 2)});
-  }
-  if (part == LIGHT) {
-    return Box(vec3f(${f(O.lampHalfWidth)}, ${f(O.lampHeight / 2)}, ${f(O.lampHalfWidth)}), ${f(O.poleHeight + O.lampHeight / 2)});
-  }
-  return Box(vec3f(${f(O.capHalfWidth)}, ${f(O.capHeight / 2)}, ${f(O.capHalfWidth)}), ${f(O.poleHeight + O.lampHeight + O.capHeight / 2)});
-}
-
-fn floatingBox(part: u32, own: f32) -> Box {
-  if (part != LIGHT) {
-    return Box(vec3f(0.0), 0.0);
-  }
-  let bob = ${f(O.floatBobMetres)} * sin(frame.camera.w * ${f(TAU / O.floatBobSeconds)} + own * ${f(TAU)});
-  return Box(vec3f(${f(O.floatHalfWidth)}, ${f(O.floatHeight / 2)}, ${f(O.floatHalfWidth)}), ${f(O.floatHeight / 2)} + bob);
 }
 
 fn cubeCorner(face: u32, corner: vec2f) -> vec3f {
@@ -189,39 +228,32 @@ fn gardenObjectVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_inde
   let object = objects[instance];
   let up = object.up.xyz;
   let own = object.up.w;
-  let part = vertex / 36u;
+  let part = u32(object.root.w) * PARTS_EACH + vertex / 36u;
   let within = vertex % 36u;
-  let floating = object.root.w == POND_LANTERN;
-  var box = lampBox(part);
-  if (floating) {
-    box = floatingBox(part, own);
+  let half = PART_HALF[part];
+  var middle = PART_MIDDLE[part];
+  if (object.root.w == POND_LANTERN) {
+    middle.y += ${f(O.floatBobMetres)} * sin(frame.camera.w * ${f(TAU / O.floatBobSeconds)} + own * ${f(TAU)});
   }
   let basis = tangentBasis(up);
-  let turn = own * ${f(TAU)};
+  let turn = object.look.y;
   let east = basis[0] * cos(turn) + basis[1] * sin(turn);
   let north = cross(up, east);
-  let corner = cubeCorner(within / 6u, QUAD[within % 6u]) * box.half;
+  let corner = cubeCorner(within / 6u, QUAD[within % 6u]) * half + middle;
   let grown = 1.0 - smoothstep(FADE_START, FADE_END, distance(object.root.xyz, frame.walker.xyz));
-  let world = object.root.xyz + (east * corner.x + north * corner.z + up * (corner.y + box.middle)) * grown;
+  let world = object.root.xyz + (east * corner.x + north * corner.z + up * corner.y) * grown;
   let biome = u32(object.look.x);
   let states = dayStateShares(frame.sun.xyz, up);
   let night = 1.0 - smoothstep(${f(O.fullGlowBelowSun)}, ${f(O.glowsBelowSun)}, dot(frame.sun.xyz, up));
   var out: ObjectOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (grown < 0.02 || box.half.x == 0.0) {
+  if (grown < 0.02 || half.x == 0.0) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
-  out.glow = vec3f(0.0);
-  if (part == POLE) {
-    out.color = linearOfOklab(ruledThroughDay(biome, ${role('dark')}, states)) * ${f(O.poleShade)};
-  } else if (part == CAP) {
-    out.color = linearOfOklab(ruledThroughDay(biome, ${role('accent')}, states));
-  } else {
-    let paper = linearOfOklab(ruledThroughDay(biome, ${role('light')}, states));
-    out.color = paper;
-    out.glow = mix(GLOW, GLOW * paper * 2.0, ${f(O.glowFollowsPalette)}) * night;
-  }
+  let paint = linearOfOklab(ruledThroughDay(biome, PART_ROLE[part], states)) * PART_SHADE[part];
+  out.color = paint;
+  out.glow = mix(GLOW, GLOW * paint * 2.0, ${f(O.glowFollowsPalette)}) * night * PART_GLOWS[part];
   return out;
 }
 

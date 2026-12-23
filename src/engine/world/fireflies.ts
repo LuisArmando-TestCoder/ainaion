@@ -1,11 +1,11 @@
-/** @central Fireflies: small warm lights that drift and blink near the ground once the sun is low. They are scattered on a lattice around the being, thick inside gardens and sparse elsewhere, and each one wanders around its own spot on its own rhythm. */
+/** @central Fireflies: pinpoint warm lights, each a tiny bright core inside a faint soft halo, that drift and blink near the ground once the sun is low. They are scattered on a lattice around the being, thick inside gardens and sparse elsewhere, and each one wanders around its own spot on its own rhythm. */
 import type { GrassLayer } from './grass-field.ts';
 import { smoothstep } from './noise.ts';
 
 export const FIREFLY_LAYER: GrassLayer = {
   name: 'fireflies',
-  spacing: 3,
-  snapCells: 4,
+  spacing: 0.67,
+  snapCells: 12,
   growsFrom: 0,
   grownBy: 0,
   fadeStart: 46,
@@ -30,8 +30,11 @@ export const FIREFLIES = {
   bobMetres: 0.25,
   blinkSeconds: 2.6,
   blinkSharpness: 1.5,
-  size: 0.07,
-  glow: [10, 2.6, 0.45],
+  size: 0.035,
+  leastAngle: 0.004,
+  coreShare: 0.3,
+  haloLight: 0.12,
+  glow: [26, 8, 1.4],
   showsBelowSun: 0.14,
   fullBelowSun: -0.04,
   aboveSea: 0.2,

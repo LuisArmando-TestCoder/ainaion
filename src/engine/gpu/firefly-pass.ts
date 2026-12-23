@@ -17,5 +17,6 @@ export function createFireflyPass(device: GPUDevice, world: WorldResources, seed
     topology: 'triangle-list',
     vertexEntry: 'fireflyVertex',
     fragmentEntry: 'fireflyFragment',
+    addsLight: true,
   });
 }

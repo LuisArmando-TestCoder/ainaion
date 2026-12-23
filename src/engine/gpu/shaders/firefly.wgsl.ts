@@ -113,7 +113,7 @@ fn fireflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let across = normalize(cross(up, toEye));
   let upward = cross(toEye, across);
   let corner = CORNERS[vertex];
-  let world = centre + (across * corner.x + upward * corner.y) * ${f(FIREFLIES.size)};
+  let world = centre + (across * corner.x + upward * corner.y) * max(${f(FIREFLIES.size)}, distance(centre, frame.camera.xyz) * ${f(FIREFLIES.leastAngle)});
   var out: FireflyOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (bright < 0.03 || dot(world, frame.clip.xyz) + frame.clip.w < 0.0) {
@@ -130,7 +130,9 @@ fn fireflyFragment(in: FireflyOut) -> @location(0) vec4f {
   if (away > 1.0) {
     discard;
   }
-  return vec4f(GLOW * in.bright * (1.0 - away * away * 0.6), 1.0);
+  let core = 1.0 - smoothstep(0.0, ${f(FIREFLIES.coreShare)}, away);
+  let halo = pow(1.0 - away, 3.0) * ${f(FIREFLIES.haloLight)};
+  return vec4f(GLOW * in.bright * (core + halo), 1.0);
 }
 `;
 }

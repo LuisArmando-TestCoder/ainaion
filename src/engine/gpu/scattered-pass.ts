@@ -7,6 +7,8 @@ import type { WorldResources } from './world-resources.ts';
 const WORKGROUP = 64;
 const PARAM_FLOATS = GRASS.maxPatches * 4 + 4;
 
+const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+
 export interface ScatteredShape {
   readonly layout: GrassLayout;
   readonly scatterWgsl: string;
@@ -16,6 +18,7 @@ export interface ScatteredShape {
   readonly topology: GPUPrimitiveTopology;
   readonly vertexEntry: string;
   readonly fragmentEntry: string;
+  readonly addsLight?: boolean;
 }
 
 export interface GrassPass {
@@ -59,9 +62,9 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     label: drawLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry },
-    fragment: { module: drawModule, entryPoint: shape.fragmentEntry, targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module: drawModule, entryPoint: shape.fragmentEntry, targets: [{ format: SCENE_FORMAT, ...(shape.addsLight ? { blend: ADDED_LIGHT } : {}) }] },
     primitive: { topology: shape.topology, cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !shape.addsLight, depthCompare: 'greater' },
   });
   const drawGroup = device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: { buffer: blades } }] });
 
