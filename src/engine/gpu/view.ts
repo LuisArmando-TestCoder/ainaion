@@ -66,5 +66,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'ruins', 'pits', 'figure', 'creatures', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

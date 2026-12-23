@@ -22,6 +22,7 @@ import { FIREFLY_LAYOUT } from '../src/engine/gpu/firefly-pass.ts';
 import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
+import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
@@ -34,6 +35,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
+  'space whales': spaceWhaleWgsl(SEED),
   ruins: ruinWgsl(SEED),
   pits: pitWgsl(SEED),
   portal: PORTAL_WGSL,

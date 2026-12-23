@@ -58,3 +58,4 @@ export * from './wind.wgsl.ts';
 export * from './world.wgsl.ts';
 export * from './saturn.ts';
 export * from './black-hole.ts';
+export * from './space-whale.ts';

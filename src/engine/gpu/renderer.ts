@@ -10,6 +10,7 @@ import { createFireflyPass } from './firefly-pass.ts';
 import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
+import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createRuinPass, type RuinVertices } from './ruin-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
@@ -50,6 +51,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const creatures = createCreaturePass(device, world, planet.seed);
+  const whales = createSpaceWhalePass(device, world, planet.seed);
   const ruins = createRuinPass(device, world, planet.seed, ruinMesh);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
@@ -92,7 +94,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, ruins, pits, creatures, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
+    { terrain, ruins, pits, creatures, whales, figure, composite, glowTree, occlusion, finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -103,6 +105,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     figure.upload(view.figureBones);
     packBodyCasters(view.casting, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
+    whales.upload(view.seconds);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;

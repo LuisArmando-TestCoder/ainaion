@@ -55,21 +55,24 @@ function unitOr(v: Vec3): Vec3 {
   return size < 1e-9 ? [0, 1, 0] : [v[0] / size, v[1] / size, v[2] / size];
 }
 
+export function stitchedRings({ rings, sides }: Loft, first: number): readonly number[] {
+  return rings.slice(1).flatMap((_, ring) =>
+    Array.from({ length: sides }, (_, side) => {
+      const next = (side + 1) % sides;
+      const [a, b, c, d] = [ring * sides + side, ring * sides + next, (ring + 1) * sides + side, (ring + 1) * sides + next].map((corner) => corner + first) as [number, number, number, number];
+      return [a, b, d, a, d, c];
+    }).flat(),
+  );
+}
+
 export function solidMesh(kind: SolidKind, firstPaint: number): SolidMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
   kind.parts.forEach((part, index) => {
     const { rings, sides } = part.shape;
+    indices.push(...stitchedRings(part.shape, vertices.length / SOLID_VERTEX_FLOATS));
     const { points, normals } = loftSurface(part.shape);
-    const first = vertices.length / SOLID_VERTEX_FLOATS;
     points.forEach((point, vertex) => vertices.push(...point, firstPaint + index, ...normals[vertex]!, Math.floor(vertex / sides) / (rings.length - 1)));
-    for (let ring = 0; ring + 1 < rings.length; ring++) {
-      for (let side = 0; side < sides; side++) {
-        const next = (side + 1) % sides;
-        const [a, b, c, d] = [ring * sides + side, ring * sides + next, (ring + 1) * sides + side, (ring + 1) * sides + next].map((corner) => corner + first) as [number, number, number, number];
-        indices.push(a, b, d, a, d, c);
-      }
-    }
   });
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

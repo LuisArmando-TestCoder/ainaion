@@ -18,6 +18,7 @@ export interface DebugHandle {
   readonly growTree: (seconds: number) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
+  readonly watchWhale: (index: number | null) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
   readonly capture: (width: number, height: number) => Promise<string>;
@@ -46,6 +47,7 @@ export interface DebugHooks {
   readonly growTree: (seconds: number) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
+  readonly watchWhale: (index: number | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
@@ -59,6 +61,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     growTree: hooks.growTree,
     setView: hooks.setView,
     watchCreature: hooks.watchCreature,
+    watchWhale: hooks.watchWhale,
     state: hooks.state,
     settings: SETTINGS,
     capture: async (width, height) => {
