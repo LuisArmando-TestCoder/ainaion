@@ -15,6 +15,7 @@
     "pictures": "node scripts/show-pictures.mjs",
     "shot:menu": "node scripts/shoot-menu.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
+    "verify:play": "node scripts/verify-play.mjs",
     "verify:travel": "node scripts/verify-travel.mjs",
     "verify:work": "node scripts/frame-work.mjs",
     "build": "node scripts/build.mjs",
@@ -26,7 +27,7 @@
     "preview:medusa": "node scripts/build-medusa-preview.mjs",
     "shot:medusa": "node scripts/shoot-medusa.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",
