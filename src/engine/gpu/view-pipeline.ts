@@ -7,7 +7,7 @@ import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FogPass } from './fog-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
-import { isReady, partOf } from './late-pipeline.ts';
+import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
@@ -129,7 +129,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const fireflies = yield* plants([parts.fireflies]);
     return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...fireflies], solids, trees: part('trees', parts.trees), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
-  const levels: Level[] = [yield* createLevel((name, build) => partOf(device, name, build))];
+  const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
   const levelAt = (depth: number): Level => levels[depth]!;
   const deepest = (): number => (isReady(device, WINDOWS) ? levels.length - 1 : 0);
 
@@ -276,7 +276,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   return {
     deepen: function* () {
-      while (levels.length <= VIEW_PIPELINE.deepestWindow) levels.push(yield* createLevel((_, build) => partOf(device, WINDOWS, build)));
+      while (levels.length <= VIEW_PIPELINE.deepestWindow) levels.push(yield* createLevel((_, build) => partLater(device, WINDOWS, build)));
     },
     draw: (view, output, runs, finishShot, oncePerFrame, veil) => {
       described = undefined;

@@ -1,7 +1,7 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
 import type { Patient } from '../math/patience.ts';
 import type { FigureShape } from './figure-shape.ts';
-import { isReady, partOf } from './late-pipeline.ts';
+import { isReady, partLater, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
@@ -58,7 +58,7 @@ import { createFogPass } from './fog-pass.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
-import type { FrameView, RenderStats, PassName } from './view.ts';
+import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats } from './view.ts';
 import { createStopwatch, type PartCosts } from './stopwatch.ts';
 import { createStormDebrisPass } from './storm-debris-pass.ts';
 import { createTerrainPass } from './terrain-pass.ts';
@@ -97,7 +97,7 @@ export interface Inhabitants {
 
 export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Patient<Renderer> {
   const { seed } = planet;
-  const part = <Built>(name: PassName, build: () => Built): Built => partOf(device, name, build);
+  const part = <Built>(name: PassName, build: () => Built): Built => (ARRIVE_LATER.has(name) ? partLater : partOf)(device, name, build);
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   yield;

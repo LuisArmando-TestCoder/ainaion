@@ -52,7 +52,7 @@ const MONSTER_VIEW_METRES = 10;
 const GLADES = { home: 7, glowTree: 24 } as const;
 const GIANT_VIEW_METRES = 95;
 const GIANT_LOOK_UP = 0.3;
-const WORK_MILLISECONDS = { inTheRoom: 12, inTheWorld: 4 } as const;
+const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
   if (document.body.dataset.state === 'failed') return;

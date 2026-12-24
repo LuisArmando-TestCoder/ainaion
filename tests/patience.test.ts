@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWorkbench, timed } from '../src/engine/clock/index.ts';
-import { compiled, isReady, partOf, renderPipeline } from '../src/engine/gpu/index.ts';
+import { compiled, isReady, partLater, partOf, renderPipeline } from '../src/engine/gpu/index.ts';
 import { atOnce, hurried, mappedPatiently, type Patient } from '../src/engine/math/index.ts';
 
 function* pieces(count: number, done: string[], name: string): Patient<string> {
@@ -70,4 +70,27 @@ test('a program that does not compile is reported and its part never counts as r
   partOf(device, 'sky', () => renderPipeline(device, { label: 'sky' } as GPURenderPipelineDescriptor));
   await assert.rejects(compiled(device), /sky did not compile: bad word/);
   assert.equal(isReady(device, 'sky'), false);
+});
+
+test('a part that may come later waits for everything the first picture needs', async () => {
+  const asked: string[] = [];
+  const finish = new Map<string, () => void>();
+  const device = {
+    createRenderPipelineAsync: ({ label }: GPURenderPipelineDescriptor) => {
+      asked.push(label!);
+      return new Promise((resolve) => finish.set(label!, () => resolve({} as GPURenderPipeline)));
+    },
+  } as unknown as GPUDevice;
+  const ask = (label: string) => () => renderPipeline(device, { label } as GPURenderPipelineDescriptor);
+  partOf(device, 'terrain', ask('terrain'));
+  partLater(device, 'grass', ask('grass'));
+  await Promise.resolve();
+  assert.deepEqual(asked, ['terrain']);
+  finish.get('terrain')!();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(asked, ['terrain', 'grass']);
+  assert.deepEqual([isReady(device, 'terrain'), isReady(device, 'grass')], [true, false]);
+  finish.get('grass')!();
+  await compiled(device);
+  assert.equal(isReady(device, 'grass'), true);
 });
