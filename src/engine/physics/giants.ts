@@ -1,7 +1,7 @@
 /** @central The two giants in this world: what their journey must keep clear of, the waves their legs make, and what is heard of them. Everything built is an obstacle: gardens, sanctuaries with their stairs and shore, the tree of light and the fields of pillars. */
 import type { GiantAsset } from '../life/giant/rig.ts';
 import { type Obstacle, planRoute, type Route } from '../life/giant/route.ts';
-import { createNet } from '../life/giant/icosphere.ts';
+import { createNet } from '../math/even-net.ts';
 import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '../life/giant/pair.ts';
 import { LEG_NAMES, type LegName } from '../life/giant/plan.ts';
 import { sheddingFeet, type SheddingFoot, shedNow } from '../life/giant/shed-water.ts';

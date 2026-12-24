@@ -16,7 +16,9 @@ import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
-import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
+import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
+import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { CLOUD_SHADE_MAP_WGSL } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
@@ -103,10 +105,11 @@ export const SHADERS: Readonly<Record<string, string>> = {
   prism: PRISM_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
-  ...Object.fromEntries(GRASS_LAYERS.flatMap((layer) => [
+  ...Object.fromEntries(ALL_GRASS.flatMap((layer) => [
     [`grass scatter ${layer.name}`, grassScatterWgsl(SEED, layoutOf(layer))],
     [`grass ${layer.name}`, grassDrawWgsl(SEED, layoutOf(layer))],
   ])),
+  butterflies: butterflyWgsl(SEED),
   'flower scatter': flowerScatterWgsl(SEED, FLOWER_LAYOUT),
   flowers: flowerDrawWgsl(SEED, FLOWER_LAYOUT),
   'landmark scatter': landmarkScatterWgsl(SEED, LANDMARK_LAYOUT),

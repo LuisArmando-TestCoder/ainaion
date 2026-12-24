@@ -105,7 +105,7 @@ fn canyonStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
   let lamina = (gradientNoise3(vec3f((height + bend) * ${f(1 / ROCK_LOOK.laminaMetres)}, in.local.x * 0.12, in.local.z * 0.12), 243u) + 0.5 * gradientNoise3(vec3f((height + bend) * ${f(2.7 / ROCK_LOOK.laminaMetres)}, in.local.x * 0.3, in.local.z * 0.3), 254u)) * shown;
   let steep = 1.0 - smoothstep(0.25, 0.7, abs(dot(n, up)));
   let streak = smoothstep(0.05, 0.5, gradientNoise3(vec3f(in.local.x * 1.1, in.local.y * 0.07, in.local.z * 1.1), 244u)) * steep;
-  let joints = pow(1.0 - abs(gradientNoise3(vec3f(in.local.x * 0.32, in.local.y * 0.05, in.local.z * 0.32), 245u)), 18.0) * steep;
+  let joints = pow(max(1.0 - abs(gradientNoise3(vec3f(in.local.x * 0.32, in.local.y * 0.05, in.local.z * 0.32), 245u)), 0.0), 18.0) * steep;
   let grit = gradientNoise3(in.local * 2.6, 246u);
   var paint = layered * (1.0 + ${f(ROCK_LOOK.laminaDeep)} * lamina + 0.16 * grit) * (1.0 - 0.45 * joints * near);
   paint = mix(paint, ${rgb(ROCK_PAINT.stain)}, streak * 0.5);
@@ -129,7 +129,7 @@ fn meteorStone(in: RockOut) -> Stone {
 fn silverStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
   let broad = gradientNoise3(in.local * 0.35, 250u);
   let grain = gradientNoise3(vec3f(in.local.x * 1.6, in.local.y * 5.0, in.local.z * 1.6) + broad * 2.0, 251u);
-  let cracks = pow(1.0 - abs(gradientNoise3(in.local * 0.9, 252u)), 14.0);
+  let cracks = pow(max(1.0 - abs(gradientNoise3(in.local * 0.9, 252u)), 0.0), 14.0);
   let grit = gradientNoise3(in.local * 6.0, 253u) * near;
   let stone = mix(${rgb(ROCK_PAINT.silver[1])}, ${rgb(ROCK_PAINT.silver[0])}, clamp(0.55 + 0.7 * grain + 0.5 * broad, 0.0, 1.0)) * (1.0 + 0.15 * grit) * (1.0 - 0.55 * cracks);
   let mossy = mix(0.72, 0.12, smoothstep(0.0, ${f(ROCK_LOOK.mossUntil)}, in.rise));

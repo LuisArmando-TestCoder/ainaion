@@ -102,7 +102,7 @@ fn whaleFragment(in: WhaleOut) -> @location(0) vec4f {
   let light = spaceLightAt(in.world);
   let skin = painted * mix(vec3f(1.0), hues.main * 2.4, 0.18) * (0.75 + 0.5 * mottle.r);
   let lit = skin * (light.sun * towardLight(n, frame.sun.xyz) + light.saturn * towardLight(n, SPACE_TO_SATURN) + light.hole * towardLight(n, SPACE_TO_HOLE) + STARLIGHT * 2.0 + hues.main * 0.16 + ${f(W.ownLight)});
-  let edge = pow(1.0 - max(dot(n, view), 0.0), 3.0);
+  let edge = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 3.0);
   let through = pow(max(dot(-view, frame.sun.xyz), 0.0), 6.0) * light.sun * 0.12;
   let rim = edge * (hues.main * 0.35 + through + light.saturn * 0.3 * towardLight(-view, SPACE_TO_SATURN) + light.hole * 0.4 * towardLight(-view, SPACE_TO_HOLE));
   let points = skinStars(p, ${f(W.starsPerLength)}, pixel, 251u) + 0.6 * skinStars(p, ${f(W.starsPerLength * 2.3)}, pixel, 252u);

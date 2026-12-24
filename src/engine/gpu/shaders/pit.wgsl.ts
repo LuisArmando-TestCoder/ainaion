@@ -48,7 +48,7 @@ fn pitFragment(in: PitVertex) -> @location(0) vec4f {
   let strata = 1.0 - ${PIT.strataDepth} * smoothstep(0.35, 0.5, abs(fract(depth / ${PIT.strataEvery}) - 0.5));
   let sand = mix(${rgb(PIT.drySand)}, ${rgb(PIT.dampSand)}, damp) * strata;
   let snow = mix(${rgb(PIT.snow)}, ${rgb(PIT.packedSnow)}, damp);
-  let albedo = pow(mix(sand, snow, clamp(in.earth.x, 0.0, 1.0)), vec3f(2.2));
+  let albedo = pow(max(mix(sand, snow, clamp(in.earth.x, 0.0, 1.0)), vec3f(0.0)), vec3f(2.2));
   let occlusion = mix(1.0, ${PIT.darkest}, smoothstep(0.0, ${PIT.shadeBy}, depth));
   let rim = up * (length(in.world) + depth + 0.05);
   let sun = frame.sun.xyz;

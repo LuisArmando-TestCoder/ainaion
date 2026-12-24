@@ -2,7 +2,7 @@
 import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
 import { type Cell, createCellGrid } from './cell-grid.ts';
-import { FACES } from './cube-sphere.ts';
+import { FACES, faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
 import { clearingsOf } from './ground.ts';
 import { biomeOnGround } from './ground-kind.ts';
@@ -85,7 +85,7 @@ export type Clearance = (direction: Vec3, metres: number) => boolean;
 export interface Forest {
   readonly plots: () => readonly Plot[];
   readonly plantFrom: (direction: Vec3, atOnceMetres?: number) => boolean;
-  readonly treeAt: (direction: Vec3) => PlantedTree | undefined;
+  readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
 }
 
 const SIDE = FOREST.plotsPerSide * FOREST.cellsPerPlot;
@@ -118,7 +118,7 @@ export function kindFor(mossiness: number, roll: number): TreeKind {
 
 const suitsTrees = ({ meadow }: Biome): boolean => meadow >= FOREST.greenest;
 
-const { pointIn: cellPoint, cellOf: faceCell } = createCellGrid(SIDE);
+const { pointIn: cellPoint, cellAt } = createCellGrid(SIDE);
 
 function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree | undefined {
   const { seed } = planet;
@@ -227,8 +227,8 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
       }
       return unplanted.size > 0;
     },
-    treeAt: (direction) => {
-      const cell = faceCell(direction);
+    treeAt: (direction, spot = faceSpotOf(direction)) => {
+      const cell = cellAt(spot);
       const plot = plotOf(cell);
       const { trees } = plant(plot);
       return trees[cells[plot]![cellInPlot(cell)]!];
@@ -236,8 +236,8 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
   };
 }
 
-export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, groundRadius: number): number {
-  const tree = forest.treeAt(direction);
+export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, groundRadius: number, spot?: FaceSpot): number {
+  const tree = forest.treeAt(direction, spot);
   if (!tree) return groundRadius;
   const metres = metresBetween(tree.up, direction);
   return metres < KINDS[tree.kind].collar * tree.size ? Math.max(groundRadius, groundRadius + FOREST.trunkTop) : groundRadius;
@@ -251,10 +251,13 @@ export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): V
   return normalize(add(tree.foot, scale(tree.ahead, reach)));
 }
 
-export function nearestMossyWood(forest: Forest, direction: Vec3): Vec3 | undefined {
-  const mossy = forest.plots().filter(({ trees }) => trees.filter(({ kind }) => kind === 'leaner').length >= FOREST.mossyWoodLeaners);
-  const nearest = mossy.reduce<Plot | undefined>((best, plot) => (best && dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot), undefined);
-  return nearest && clearOfTrunk(forest, nearest.middle);
+export function nearestMossyWood(forest: Pick<Forest, 'plots' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
+  const leaners = new Map(forest.plots().map((plot) => [plot, plot.trees.filter(({ kind }) => kind === 'leaner').length]));
+  const thickest = Math.max(...leaners.values());
+  if (!(thickest > 0)) return undefined;
+  const mossy = [...leaners].filter(([, count]) => count >= Math.min(FOREST.mossyWoodLeaners, thickest)).map(([plot]) => plot);
+  const nearest = mossy.reduce((best, plot) => (dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot));
+  return clearOfTrunk(forest, nearest.middle);
 }
 
 export function bandShare(band: Band, metres: number): number {

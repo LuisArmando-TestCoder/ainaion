@@ -2,7 +2,7 @@
 import { createMinHeap } from '../../math/min-heap.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Terrain } from '../pathfinding.ts';
-import { createNet, type Net } from './icosphere.ts';
+import { createNet, type Net } from '../../math/even-net.ts';
 import { GIANT } from './plan.ts';
 
 export interface Obstacle {

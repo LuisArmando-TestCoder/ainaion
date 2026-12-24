@@ -33,10 +33,10 @@ struct Flight {
 fn placeOn(flight: Flight, share: f32) -> vec3f {
   let up = normalize(frame.tree.xyz);
   let basis = tangentBasis(up);
-  let metres = mix(${f(DEBRIS.startsAt)}, ${f(DEBRIS.endsAt)}, 1.0 - pow(1.0 - share, ${f(DEBRIS.outwardCurve)}));
+  let metres = mix(${f(DEBRIS.startsAt)}, ${f(DEBRIS.endsAt)}, 1.0 - pow(max(1.0 - share, 0.0), ${f(DEBRIS.outwardCurve)}));
   let angle = flight.bearing + flight.swirl * share;
   let direction = normalize(frame.tree.xyz + (basis[0] * cos(angle) + basis[1] * sin(angle)) * metres);
-  let rise = sqrt(share) * pow(1.0 - share, 1.5) * 2.3;
+  let rise = sqrt(share) * pow(max(1.0 - share, 0.0), 1.5) * 2.3;
   return max(length(groundPoint(direction)), SEA_RADIUS) * direction + direction * (${f(DEBRIS.lowest)} + flight.height * rise);
 }
 

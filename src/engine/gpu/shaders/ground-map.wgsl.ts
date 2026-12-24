@@ -1,0 +1,40 @@
+/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. TREAD says how wide a path is worn bare and where the grass is whole again. */
+import { GROUND_MAP } from '../../world/ground-map.ts';
+import { f } from './wgsl-values.ts';
+
+export const TREAD = {
+  bare: 0.42,
+  whole: 1.15,
+  frays: 0.35,
+  frayMetres: 0.9,
+  flowersFrom: 1.1,
+  cactiFrom: 2.2,
+} as const;
+
+export const GROUND_MAP_WGSL = `
+const GROUND_SIDE = ${GROUND_MAP.side};
+
+fn groundTexel(face: u32, cell: vec2i) -> vec2f {
+  let kept = vec2u(clamp(cell, vec2i(0), vec2i(GROUND_SIDE - 1)));
+  let texel = (face * u32(GROUND_SIDE) + kept.y) * u32(GROUND_SIDE) + kept.x;
+  let pair = unpack4x8unorm(groundMap[texel / 2u]);
+  return select(pair.xy, pair.zw, texel % 2u == 1u);
+}
+
+fn groundMapAt(direction: vec3f) -> vec2f {
+  let face = dominantFace(direction);
+  let facing = dot(direction, FACE_NORMALS[face]);
+  let place = atan(vec2f(dot(direction, FACE_RIGHTS[face]), dot(direction, FACE_DOWNS[face])) / facing) / QUARTER_TURN;
+  let texels = (place * 0.5 + 0.5) * f32(GROUND_SIDE) - 0.5;
+  let cell = vec2i(floor(texels));
+  let share = fract(texels);
+  let above = mix(groundTexel(face, cell), groundTexel(face, cell + vec2i(1, 0)), share.x);
+  let below = mix(groundTexel(face, cell + vec2i(0, 1)), groundTexel(face, cell + vec2i(1, 1)), share.x);
+  return mix(above, below, share.y) * ${f(GROUND_MAP.reach)};
+}
+
+fn untrodden(direction: vec3f, pathMetres: f32) -> f32 {
+  let frayed = pathMetres + ${f(TREAD.frays)} * gradientNoise3(direction * PLANET_RADIUS * ${f(1 / TREAD.frayMetres)}, SEED + 246u);
+  return smoothstep(${f(TREAD.bare)}, ${f(TREAD.whole)}, frayed);
+}
+`;

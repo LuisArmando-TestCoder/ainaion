@@ -15,6 +15,7 @@ import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
@@ -85,6 +86,7 @@ ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
+${GROUND_MAP_WGSL}
 ${FLOWER_STRUCT}
 @group(1) @binding(0) var<uniform> params: FlowerParams;
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${flowersEach(layout) * FLOWER_DETAILS}>;
@@ -148,6 +150,9 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let garden = gardenAt(flat);
   let bedded = garden.x == GARDEN_BED;
   if (garden.x != GARDEN_OUTSIDE && !bedded) {
+    return;
+  }
+  if (!bedded && groundMapAt(direction).x < ${f(TREAD.flowersFrom)}) {
     return;
   }
   let bedShare = ${f(GARDENS.bedDensity)} * detail;
@@ -398,7 +403,7 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let through = pow(clamp(dot(-view, sun), 0.0, 1.0), 3.0) * 0.5 * petal;
   let ambient = skyAmbient(in.ground, sun) * (0.35 + 0.45 * rise);
   let glint = pow(clamp(dot(faceNormal, normalize(sun + view)), 0.0, 1.0), 48.0) * FROST_GLINT * frozen;
-  let rim = pow(1.0 - abs(dot(faceNormal, view)), 3.0) * 0.5 * frozen;
+  let rim = pow(max(1.0 - abs(dot(faceNormal, view)), 0.0), 3.0) * 0.5 * frozen;
   let grain = floor(in.world * SPARKLES_PER_METRE);
   let blink = floor(frame.camera.w * SPARKLE_BLINKS + dot(view, vec3f(31.0, 17.0, 23.0)));
   let twinkle = step(0.965, fract(sin(dot(grain, vec3f(12.9898, 78.233, 37.719)) + blink * 4.137) * 43758.5453)) * SPARKLE * frozen;

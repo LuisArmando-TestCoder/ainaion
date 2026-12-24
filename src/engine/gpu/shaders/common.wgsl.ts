@@ -21,7 +21,7 @@ const PI = 3.14159265;
 ${RAY_SPHERE_WGSL}
 fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
-  return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosine, 1.5));
+  return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cosine, 0.0), 1.5));
 }
 `;
 
@@ -64,6 +64,7 @@ ${GIANT_PRINT_WGSL}
 ${GIANT_GROUND_WGSL}
 @group(0) @binding(16) var meadowShadeMap: texture_depth_2d;
 @group(0) @binding(17) var cloudShadeMap: texture_2d<f32>;
+@group(0) @binding(18) var<storage, read> groundMap: array<u32>;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

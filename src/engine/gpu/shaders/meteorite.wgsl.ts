@@ -58,7 +58,7 @@ fn rockVertex(@location(0) way: vec3f, @builtin(instance_index) number: u32) -> 
   let height = (family.z + family.w - 1.0) * ${f(M.thickMetres)} + apart.z * 0.3;
   let centre = strandPlace(offset + apart.x, along, height);
   let range = select(vec2f(${f(M.stoneMetres[0])}, ${f(M.stoneMetres[1])}), vec2f(${f(M.boulderMetres[0])}, ${f(M.boulderMetres[1])}), isBoulder);
-  let trueSize = mix(range.x, range.y, pow(own.z, ${f(M.smallShare)}));
+  let trueSize = mix(range.x, range.y, pow(max(own.z, 0.0), ${f(M.smallShare)}));
   let away = distance(centre, frame.camera.xyz);
   let least = away * pixelAngle() * ${f(M.leastPixels)};
   let size = max(trueSize, least);

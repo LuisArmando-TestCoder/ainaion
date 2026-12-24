@@ -1,3 +1,4 @@
+import type { GroundMap } from '../world/ground-map.ts';
 import type { Planet } from '../world/planet.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { PassingShadeMaps } from './passing-shade.ts';
@@ -26,7 +27,13 @@ export interface WorldResources {
   readonly shade: GPUTexture;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps): WorldResources {
+function groundPicture(device: GPUDevice, texels: GroundMap['texels']): GPUBuffer {
+  const picture = device.createBuffer({ label: 'ground map', size: texels.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(picture, 0, texels);
+  return picture;
+}
+
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps, texels: GroundMap['texels']): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
@@ -35,6 +42,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
   const casters = device.createBuffer({ label: 'shadow casters', size: CASTER_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const giantPrints = device.createBuffer({ label: 'giant prints', size: GIANT_PRINT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shade = device.createTexture({ label: 'sanctuary shade', size: [SHADE_VOLUME.across, SHADE_VOLUME.high, SHADE_VOLUME.across * CASTERS.sanctuaries], dimension: '3d', format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const ground = groundPicture(device, texels);
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: 'world',
@@ -57,6 +65,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 15, visibility, buffer: { type: 'uniform' } },
       { binding: 16, visibility, texture: { sampleType: 'depth' } },
       { binding: 17, visibility, texture: { sampleType: 'float' } },
+      { binding: 18, visibility, buffer: { type: 'read-only-storage' } },
     ],
   });
   const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
@@ -80,6 +89,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 15, resource: { buffer: giantPrints } },
       { binding: 16, resource: meadow },
       { binding: 17, resource: passing.clouds },
+      { binding: 18, resource: { buffer: ground } },
     ],
   });
   const groups = sands.map((sand) => groupWith(sand, passing.meadow));
