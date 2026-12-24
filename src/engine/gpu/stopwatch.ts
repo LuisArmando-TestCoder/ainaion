@@ -1,0 +1,82 @@
+/** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
+
+export const STOPWATCH = { passes: 192, readers: 3, settles: 0.12 } as const;
+
+export type PartCosts = Readonly<Record<string, number>>;
+
+export interface Stopwatch {
+  readonly wind: (isWatched: boolean) => void;
+  readonly part: (name: string) => void;
+  readonly time: (encoder: GPUCommandEncoder) => GPUCommandEncoder;
+  readonly gather: (encoder: GPUCommandEncoder) => void;
+  readonly read: () => void;
+  readonly costs: () => PartCosts;
+}
+
+const TICKS_PER_MILLISECOND = 1e6;
+const TICK_BYTES = 8;
+
+export function costsOf(names: readonly string[], ticks: BigUint64Array): PartCosts {
+  return names.reduce<Record<string, number>>((costs, name, index) => {
+    const spent = Number(ticks[index * 2 + 1]! - ticks[index * 2]!) / TICKS_PER_MILLISECOND;
+    return { ...costs, [name]: (costs[name] ?? 0) + Math.max(0, spent) };
+  }, {});
+}
+
+export function settledCosts(shown: PartCosts, latest: PartCosts, share: number): PartCosts {
+  return Object.fromEntries(Object.entries(latest).map(([name, spent]) => [name, name in shown ? shown[name]! + (spent - shown[name]!) * share : spent]));
+}
+
+const UNTIMED: Stopwatch = { wind: () => {}, part: () => {}, time: (encoder) => encoder, gather: () => {}, read: () => {}, costs: () => ({}) };
+
+export function createStopwatch(device: GPUDevice): Stopwatch {
+  if (!device.features.has('timestamp-query')) return UNTIMED;
+  const bytes = STOPWATCH.passes * 2 * TICK_BYTES;
+  const querySet = device.createQuerySet({ label: 'stopwatch', type: 'timestamp', count: STOPWATCH.passes * 2 });
+  const gathered = device.createBuffer({ label: 'stopwatch', size: bytes, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+  const idle = Array.from({ length: STOPWATCH.readers }, () => device.createBuffer({ label: 'stopwatch reader', size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
+  let reader: GPUBuffer | undefined;
+  let names: string[] = [];
+  let current = '';
+  let shown: PartCosts = {};
+
+  const stamped = (): { timestampWrites?: GPURenderPassTimestampWrites & GPUComputePassTimestampWrites } => {
+    if (!reader || names.length >= STOPWATCH.passes) return {};
+    names.push(current);
+    return { timestampWrites: { querySet, beginningOfPassWriteIndex: names.length * 2 - 2, endOfPassWriteIndex: names.length * 2 - 1 } };
+  };
+
+  return {
+    wind: (isWatched) => {
+      names = [];
+      if (reader) return;
+      reader = isWatched ? idle.pop() : undefined;
+    },
+    part: (name) => {
+      current = name;
+    },
+    time: (encoder) => {
+      if (!reader) return encoder;
+      const [drawing, computing] = [encoder.beginRenderPass.bind(encoder), encoder.beginComputePass.bind(encoder)];
+      encoder.beginRenderPass = (descriptor) => drawing({ ...descriptor, ...stamped() });
+      encoder.beginComputePass = (descriptor) => computing({ ...descriptor, ...stamped() });
+      return encoder;
+    },
+    gather: (encoder) => {
+      if (!reader || names.length === 0) return;
+      encoder.resolveQuerySet(querySet, 0, names.length * 2, gathered, 0);
+      encoder.copyBufferToBuffer(gathered, 0, reader, 0, names.length * 2 * TICK_BYTES);
+    },
+    read: () => {
+      if (!reader || names.length === 0) return;
+      const [reading, timed] = [reader, names];
+      reader = undefined;
+      void reading.mapAsync(GPUMapMode.READ, 0, timed.length * 2 * TICK_BYTES).then(() => {
+        shown = settledCosts(shown, costsOf(timed, new BigUint64Array(reading.getMappedRange(0, timed.length * 2 * TICK_BYTES))), STOPWATCH.settles);
+        reading.unmap();
+        idle.push(reading);
+      });
+    },
+    costs: () => shown,
+  };
+}

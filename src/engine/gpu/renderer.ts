@@ -43,6 +43,7 @@ import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipeline, type Runs } from './view-pipeline.ts';
 import type { FrameView, RenderStats, PassName } from './view.ts';
+import { createStopwatch, type PartCosts } from './stopwatch.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
@@ -56,6 +57,8 @@ export interface Renderer {
   readonly layTrees: () => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
+  readonly timeParts: (isWatched: boolean) => void;
+  readonly partCosts: () => PartCosts;
 }
 
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, whale: WhaleAsset, treeSite: TreeSite): Renderer {
@@ -85,6 +88,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, planet.seed);
   const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const casters = new Float32Array(CASTER_FLOATS);
+  const stopwatch = createStopwatch(device);
+  let isTimed = false;
   let frameIndex = 0;
   let offset: Offset = [0, 0];
 
@@ -133,6 +138,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device,
     { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
+    stopwatch,
     describe,
   );
 
@@ -162,8 +168,16 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     },
     settleGas: whales.settle,
     showRays: whales.showRays,
+    timeParts: (isWatched) => {
+      isTimed = isWatched;
+    },
+    partCosts: stopwatch.costs,
     render: (view, output, skipped = new Set()) => {
-      const runs: Runs = (name) => !skipped.has(name);
+      const runs: Runs = (name) => {
+        stopwatch.part(name);
+        return !skipped.has(name);
+      };
+      stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
       const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun) };

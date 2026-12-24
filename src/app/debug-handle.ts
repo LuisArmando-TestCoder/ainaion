@@ -1,4 +1,4 @@
-import { type Capture, createCaptureTexture, readTexture } from '../engine/gpu/index.ts';
+import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import { SETTINGS } from '../config/settings.ts';
@@ -30,6 +30,8 @@ export interface DebugHandle {
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
   readonly capture: (width: number, height: number) => Promise<string>;
+  readonly timeParts: (isWatched: boolean) => void;
+  readonly partCosts: () => PartCosts;
   readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
 }
 
@@ -61,6 +63,8 @@ export interface DebugHooks {
   readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly drawInto: (output: GPUTexture) => void;
+  readonly timeParts: (isWatched: boolean) => void;
+  readonly partCosts: () => PartCosts;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
 }
@@ -80,6 +84,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     watchMonster: hooks.watchMonster,
     state: hooks.state,
     settings: SETTINGS,
+    timeParts: hooks.timeParts,
+    partCosts: hooks.partCosts,
     capture: async (width, height) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
       hooks.drawInto(texture);

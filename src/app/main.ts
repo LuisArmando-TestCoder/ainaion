@@ -298,8 +298,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const ratio = pixelRatioOf(scale);
     const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
+    const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
+    renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
-    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds }, localClock(simulation.walker().position, simulation.seconds()), menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true);
+    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, localClock(simulation.walker().position, simulation.seconds()), isSpeedShown);
   };
 
   exposeDebugHandle({
@@ -317,6 +319,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     watchShip: (index, standpoint) => watch(index === null ? null : () => shipView(skyFlock.flock().ships[index]!, standpoint, camera.pose().fieldOfView)),
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     drawInto,
+    timeParts: renderer.timeParts,
+    partCosts: renderer.partCosts,
     openMenu: (seconds) => motion.step(seconds, true),
     growTree: (seconds) => {
       renderer.growTree(seconds);
