@@ -1,4 +1,4 @@
-/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. */
+/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. A picture may lean while flakes fall or oars swing through it, so it counts as off the middle only when it is so at every moment looked at. */
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -17,6 +17,7 @@ const LEAST_PICTURE = 44;
 const LEAST_SWITCHER = 20;
 const FIGURE_STANDS = { left: -0.1, right: 0.02, top: 0.405, bottom: 0.79 };
 const CENTRED = { brightest: 90, pixels: 2.5, share: 0.035, dockShare: 0.11, leastTall: 0.36 };
+const MOMENTS = 5;
 const PICTURES = process.argv[2];
 
 const parts = [...new Set([...(await readFile('src/engine/gpu/view-pipeline.ts', 'utf8')).matchAll(/(?:stopwatch\.part|runs)\('([^']+)'/g)].map(([, name]) => name))];
@@ -111,14 +112,14 @@ async function reportsOf(sizes) {
       return [...document.querySelectorAll('[data-beside="figure"] > *')].filter((tile) => isOver(tile.getBoundingClientRect())).map((tile) => `"${tile.textContent.trim()}" covers the standing figure`);
     }, FIGURE_STANDS);
 
-  const offCentre = async () => {
+  const measuresNow = async () => {
     await page.evaluate(() => {
       const status = document.querySelector('[data-status]');
       [status.dataset.kept, status.textContent] = [status.textContent, ''];
     });
     const shot = await page.screenshot({ encoding: 'base64' });
     return page.evaluate(
-      async (picture, { brightest, pixels, share, dockShare, leastTall }) => {
+      async (picture, { brightest, pixels, share, dockShare }) => {
         const status = document.querySelector('[data-status]');
         status.textContent = status.dataset.kept;
         const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
@@ -132,10 +133,9 @@ async function reportsOf(sizes) {
               if (data[(y * width + x) * 4] > brightest) Object.assign(ink, { left: Math.min(ink.left, x), right: Math.max(ink.right, x + 1), top: Math.min(ink.top, y), bottom: Math.max(ink.bottom, y + 1) });
           return ink;
         };
-        const problems = [];
+        const measures = [];
         const compare = (what, before, after, size, slack = share) => {
-          const off = (before - after) / 2;
-          if (!(Math.abs(off) <= Math.max(pixels, slack * size))) problems.push(`${what} lies ${off.toFixed(1)} off the middle`);
+          measures.push({ what, before, after, allowed: Math.max(pixels, slack * size) });
         };
         const frame = document.querySelector('[data-slides]').getBoundingClientRect();
         const tiles = [...document.querySelectorAll('.entries > *')].filter((tile) => {
@@ -147,7 +147,7 @@ async function reportsOf(sizes) {
           const name = tile.textContent.trim() || 'the speedometer';
           const drawn = inkIn(place);
           compare(`the picture of "${name}", side to side,`, drawn.left - box.left, box.right - drawn.right, box.width);
-          if (drawn.bottom - drawn.top < leastTall * place.height) problems.push(`the picture of "${name}" fills only ${((drawn.bottom - drawn.top) / place.height).toFixed(2)} of its height`);
+          measures.push({ what: `the picture of "${name}"`, fills: (drawn.bottom - drawn.top) / place.height });
           const words = tile.textContent.trim() ? inkIn({ left: box.left, right: box.right, top: place.bottom, bottom: box.bottom }) : { left: box.left, right: box.right, top: box.bottom, bottom: box.bottom };
           compare(`the picture of "${name}", between the top and its name,`, drawn.top - box.top, words.top - drawn.bottom, box.height);
           compare(`the name "${name}"`, words.left - box.left, box.right - words.right, box.width);
@@ -166,11 +166,28 @@ async function reportsOf(sizes) {
           const ink = inkIn({ left, right, top: dock.top, bottom: dock.bottom });
           compare(`"${button.textContent}" in the row of slides`, ink.top - dock.top, dock.bottom - ink.bottom, dock.height, dockShare);
         }
-        return problems;
+        return measures;
       },
       shot,
       CENTRED,
     );
+  };
+
+  const offCentre = async () => {
+    const seen = new Map();
+    for (let moment = 0; moment < MOMENTS; moment++) {
+      if (moment > 0) await page.evaluate(() => window.paintPictures());
+      for (const measure of await measuresNow()) seen.set(`${measure.what}${'fills' in measure}`, [...(seen.get(`${measure.what}${'fills' in measure}`) ?? []), measure]);
+    }
+    return [...seen.values()].flatMap((each) => {
+      const [{ what, allowed }] = each;
+      if (allowed === undefined) {
+        const fills = Math.max(...each.map((one) => one.fills));
+        return fills < CENTRED.leastTall ? [`${what} fills only ${fills.toFixed(2)} of its height`] : [];
+      }
+      const off = each.map(({ before, after }) => (before - after) / 2).reduce((least, one) => (Math.abs(one) < Math.abs(least) ? one : least));
+      return Math.abs(off) <= allowed ? [] : [`${what} lies ${off.toFixed(1)} off the middle`];
+    });
   };
 
   const unreadyPictures = () =>
