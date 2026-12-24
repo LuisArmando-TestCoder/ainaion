@@ -3,11 +3,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const BUDGET = {
-  opening: { points: 4.8e6, passes: 42 },
-  grass: { points: 4.9e6, passes: 42 },
+  opening: { points: 4.7e6, passes: 42 },
+  grass: { points: 4.7e6, passes: 42 },
   wood: { points: 5.2e6, passes: 42 },
   garden: { points: 7.1e6, passes: 42 },
   'far-portal': { points: 6.9e6, passes: 52 },
+  'sand-grass': { points: 2.9e6, passes: 42, hour: 'noon' },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
@@ -63,9 +64,10 @@ function countWork() {
     reader.destroy();
     return each * instances;
   };
-  window.workOf = async (place, { width, height }) => {
+  window.workOf = async (place, { width, height }, hour) => {
     window.ainaion.advance(1);
     document.querySelector(`[data-place="${place}"]`)?.click();
+    if (hour) document.querySelector(`[data-hour="${hour}"]`).click();
     window.ainaion.advance(1.3);
     await window.ainaion.capture(width, height);
     Object.assign(work, { isCounting: true, passes: 0, draws: [] });
@@ -94,7 +96,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
 for (const [place, budget] of Object.entries(BUDGET)) {
-  const { passes, parts } = await page.evaluate((at, picture) => window.workOf(at, picture), place, PICTURE);
+  const { passes, parts } = await page.evaluate((at, picture, hour) => window.workOf(at, picture, hour), place, PICTURE, budget.hour);
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const isInside = points > 0 && points <= budget.points && passes <= budget.passes;
   if (!isInside) process.exitCode = 1;
