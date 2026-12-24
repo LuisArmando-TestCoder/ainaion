@@ -1,4 +1,4 @@
-/** @central The white room in which the world opens: an endless white floor of mesh under an empty white sky, without walls. A tile turns over once the opening, which spreads along the floor to the horizon and from there up the sky, has come from the being's feet to it. Lengths are metres, times are seconds, and a hair is a share of a pixel: no line is ever drawn wider than that. */
+/** @central The white room in which the world opens: an endless white floor of mesh under an empty white sky, without walls. A tile turns over once the opening, which spreads along the floor to the horizon and from there up the sky, has come from the being's feet to it; the sky turns over in pieces too, laid in rows around the horizon. A piece of sky is measured in radians. Lengths are metres, times are seconds, and a hair is a share of a pixel: no line is ever drawn wider than that. */
 export const WHITE_ROOM = {
   tile: 0.5,
   line: 0.005,
@@ -9,7 +9,7 @@ export const WHITE_ROOM = {
 } as const;
 
 export const WHITE_ROOM_OPENS = {
-  within: 3,
+  within: 3.7,
   turning: 0.42,
   scatter: 0.3,
   spreading: 0.62,
@@ -17,6 +17,7 @@ export const WHITE_ROOM_OPENS = {
   floorMetres: 40,
   skyMetres: 40,
   skyOpenAt: 0.5,
+  skyPiece: 0.062,
 } as const;
 
 export const WHITE_ROOM_LOOK = {
@@ -27,7 +28,7 @@ export const WHITE_ROOM_LOOK = {
   glow: [0.35, 0.95, 0.6],
 } as const;
 
-const { within, turning, scatter, spreading, linesLinger, floorMetres, skyMetres, skyOpenAt } = WHITE_ROOM_OPENS;
+const { within, turning, scatter, spreading, linesLinger, floorMetres, skyMetres, skyOpenAt, skyPiece } = WHITE_ROOM_OPENS;
 const FARTHEST = floorMetres + skyMetres;
 
 export const floorSpread = (metresAway: number): number => floorMetres * (1 - Math.exp(-metresAway / floorMetres));
@@ -47,6 +48,7 @@ const HAZE_METRES = ${WHITE_ROOM.hazeMetres.toFixed(4)};
 const LINES_PER_SECOND = ${(WHITE_ROOM.linesDrawnTo / WHITE_ROOM.linesDrawnIn).toFixed(4)};
 const TURNING = ${turning.toFixed(4)};
 const LINES_LINGER = ${linesLinger.toFixed(4)};
+const SKY_PIECE = ${skyPiece.toFixed(4)};
 
 fn floorSpread(metresAway: f32) -> f32 {
   return ${floorMetres.toFixed(4)} * (1.0 - exp(-metresAway / ${floorMetres.toFixed(4)}));
