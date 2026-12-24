@@ -13,7 +13,7 @@ ${COVER_WGSL}
   var sum = vec3f(0.0);
   for (var i = 0; i < ${MOLECULE_PICTURE.mirrorSamples ** 2}; i++) {
     let beside = (vec2f(f32(i % ${MOLECULE_PICTURE.mirrorSamples}), f32(i / ${MOLECULE_PICTURE.mirrorSamples})) + 0.5) / ${MOLECULE_PICTURE.mirrorSamples}.0 - 0.5;
-    sum += pow(textureSampleLevel(world, smooth_, (at.xy + beside * 2.0) / size, 0.0).rgb, vec3f(2.2));
+    sum += pow(max(textureSampleLevel(world, smooth_, (at.xy + beside * 2.0) / size, 0.0).rgb, vec3f(0.0)), vec3f(2.2));
   }
   return vec4f(sum / ${MOLECULE_PICTURE.mirrorSamples ** 2}.0, 1.0);
 }
