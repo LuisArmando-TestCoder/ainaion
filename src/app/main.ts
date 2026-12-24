@@ -93,6 +93,8 @@ interface Look {
   readonly up: number;
 }
 
+const OPENING_LEAP_SECONDS = 13;
+
 function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   const at = params.get('at')?.split(',').map(Number);
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
@@ -318,6 +320,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let previous = snapshot();
   let hasArrived = false;
   let blend = 1;
+  let leapsAlone = 0;
+  const openInHyperdrive = (): void => {
+    if (!adventure.greatShipNear(simulation.walker().position)) return;
+    adventure.launch();
+    leapsAlone = OPENING_LEAP_SECONDS;
+  };
   const greetShips = (): boolean => {
     const here = simulation.walker().position;
     const leader = skyFlock.summon(here, simulation.seconds());
@@ -500,6 +508,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (!opening.plants.isComplete()) return;
     opening = undefined;
     roomPass.close();
+    if (document.body.dataset.opens === 'hyperdrive') openInHyperdrive();
   };
   const enterFromRoom = (crossing: WhaleCrossing | null): void => {
     const roomHeading = roomScene.heading();
@@ -537,7 +546,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     sanctuaries.newRipples().forEach((spot) => simulation.ripples.add(spot, simulation.seconds(), SANCTUARY_PLAY.rippleStrength));
     const isPiloting = adventure.isSeated();
     if (isPiloting) {
-      const { at, forward } = adventure.fly(controls.helm, controls.isUsing, seconds);
+      leapsAlone = controls.helm.leaps ? 0 : Math.max(0, leapsAlone - seconds);
+      const { at, forward } = adventure.fly({ ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, controls.isUsing, seconds);
       simulation.ride(at, forward, seconds);
     } else {
       ending.step(seconds);
@@ -567,7 +577,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       arches = archesInPlay();
     }
     digging.step(simulation.walker(), !isCarried && controls.move.digging && ending.phase() === 'free', seconds);
-    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: controls.helm, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
+    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
@@ -585,8 +595,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       camera.aim(travel.squeezedEye(camera.pose(), seconds));
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }
-    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), seconds));
-    marks.show(adventure.marks(), camera.pose(), canvas.clientWidth, canvas.clientHeight);
+    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
+    marks.show(adventure.marks(), camera.pose(), adventure.rush(), canvas.clientWidth, canvas.clientHeight);
     if (hasArrived) previous = snapshot();
     hasArrived = false;
   };
@@ -662,6 +672,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     drawInto: (output) => scene.draw(output, 1),
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
+    openInHyperdrive,
     openMenu: (seconds) => motion.step(seconds, true),
     growTree: renderer.growTree,
     settleGas: () => renderer.settleGas(simulation.seconds()),

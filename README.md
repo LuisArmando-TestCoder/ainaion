@@ -29,6 +29,14 @@ Every entry of the menu is a tile of glass that holds a slowly turning picture i
 - Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
 - The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
 
+## Hyperdrive
+
+- `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.
+- `world/hyperdrive.ts` turns the ship's speed into the bend. `HYPERDRIVE.lightShare` is the share of light speed shown at full speed.
+- `gpu/hyperdrive-pass.ts` draws it over the finished picture, and nothing at all in plain flight. `HYPERDRIVE_LOOK` in its shader holds the threads, the gas and how far things are drawn out.
+- `app/glance.ts` lets the pilot look round in hyperdrive: drag, or hold C to look back.
+- A page with `data-opens="hyperdrive"` on its body starts in the ship and leaps by itself.
+
 ## Layout
 
 ```

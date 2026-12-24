@@ -106,3 +106,5 @@ export * from './ground-map.ts';
 export * from './butterflies.ts';
 export * from './white-room.ts';
 export * from './figure-glitch.ts';
+export * from './relativity.ts';
+export * from './hyperdrive.ts';
