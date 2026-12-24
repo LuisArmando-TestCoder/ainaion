@@ -1,12 +1,19 @@
-/** @central The journey of the two ships as it is played: it lets them collide, throws their pieces onto free ground, keeps every piece where it lies, flies or is mounted, and carries the story forward when the being does what it asks for. The rules of the story live in life/ship-story.ts, the free ground in world/landing-ground.ts; this ties them to the world being played. */
+/** @central The journey of the two ships as it is played: it lets them collide, throws their pieces onto free ground, keeps every piece where it lies, flies or is mounted, lets the ship begin where the being wakes the first of them, and carries the story forward when the being does what it asks for. The rules of the story live in life/ship-story.ts, the free ground in world/landing-ground.ts; this ties them to the world being played. */
 import { type CastingBody, type PieceShown } from '../engine/gpu/index.ts';
-import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePuffs, burning, type Collision, collidingShips, type Fall, fallPose, fallPuffs, gained, lacks, landingPuffs, landsAt, lowestOf, meetsAt, type Need, nextNeed, type Puff, shipAxes, type ShownShip, sparksAlong, type Story, STORY, towardMount, turned, UNTOLD } from '../engine/life/index.ts';
+import { type AtHand, beginCollision, beginFall, type Blaze, blastPuffs, blazePuffs, burning, type Collision, collidingShips, type Fall, fallPose, fallPuffs, gained, lacks, landingPuffs, landsAt, lowestOf, meetsAt, type Need, nextNeed, type Puff, shipAxes, type ShownShip, sparksAlong, type Story, STORY, towardMount, turned, untoldStory } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, facingTurn, joined, normalize, placedBy, type Pose, riding, rotateAround, rotateByQuaternion, scale, sub, turnAbout, type Vec3 } from '../engine/math/index.ts';
-import { BROKEN_PIECES, CORE_PIECE, GREAT_PIECES, GREAT_SHIP, groundNormal, type Landing, landingPoint, landingsNear, type LandingWish, type LandingWorld, LEGS_PIECE, PLANET } from '../engine/world/index.ts';
+import { BROKEN_PIECES, CORE_PIECE, GREAT_PIECES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, landingsNear, type LandingWish, type LandingWorld, LEGS_PIECE, PLANET, ringAround } from '../engine/world/index.ts';
 
 export const JOURNEY = {
-  hullWish: { room: 10, metres: [30, 60], apart: 0, mayFloat: false },
-  partWish: { room: 4, metres: [18, 82], apart: 17, mayFloat: true },
+  wishes: [
+    { open: { room: 10, metres: [30, 60], apart: 0, mayFloat: false }, part: { room: 4, metres: [18, 82], apart: 17, mayFloat: true } },
+    { open: { room: 10, metres: [12, 100], apart: 0, mayFloat: false }, part: { room: 4, metres: [12, 100], apart: 11, mayFloat: true } },
+    { open: { room: 7, metres: [8, 100], apart: 0, mayFloat: false }, part: { room: 3, metres: [8, 100], apart: 7, mayFloat: true } },
+  ],
+  siteRoom: 10,
+  siteRings: { step: 6, most: 160, bearings: 14 },
+  siteApart: 14,
+  threads: 0.35,
   tilt: 0.32,
   sinks: 0.22,
   bobMetres: 0.16,
@@ -66,7 +73,8 @@ export interface ShipJourney {
   readonly site: () => Pose;
   readonly meetingAt: () => Vec3 | null;
   readonly toward: () => Vec3 | null;
-  readonly hullAt: () => Vec3 | null;
+  readonly wreckAt: () => Vec3 | null;
+  readonly lying: () => readonly Vec3[];
   readonly fires: () => readonly Vec3[];
   readonly pieces: (now: number, ship: Pose, power: number, legs: number) => readonly (PieceShown | undefined)[];
   readonly puffs: (now: number, ship: Pose) => readonly Puff[];
@@ -76,7 +84,8 @@ export interface ShipJourney {
 
 const GONE: PieceState = { kind: 'gone' };
 const NOWHERE: Pose = { at: [0, 0, 0], turn: turnAbout([0, 1, 0], 0), size: GREAT_SHIP.size };
-const HULL = 0;
+const OPEN_PIECE = 0;
+const isDoused = (state: PieceState, now: number): boolean => (state.kind === 'fallen' && state.landing.isWater && now >= landsAt(state.fall)) || (state.kind === 'carried' && state.burnt?.burns === false);
 const share = (value: number): number => Math.max(0, Math.min(1, value));
 
 const cornersOf = GREAT_PIECES.map(({ shapes, centre }) => shapes.flatMap(({ from, to }) => [from, to].flatMap(({ at, half: [wide, high] }) => [[wide, high], [-wide, -high]].map(([x, y]): Vec3 => sub([at[0] + x!, at[1] + y!, at[2]], centre)))));
@@ -95,7 +104,7 @@ export function restingPose(piece: number, landing: Landing, normal: Vec3, chanc
 }
 
 export function createShipJourney(world: JourneyWorld): ShipJourney {
-  let story = UNTOLD;
+  let story = untoldStory(BROKEN_PIECES);
   let collision: Collision | null = null;
   let landings: readonly Landing[] = [];
   let blast: { readonly at: Vec3; readonly since: number } | null = null;
@@ -105,7 +114,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
   let held = 0;
   let isSpent = false;
   let events: ShipEvent[] = [];
-  let guide: { readonly need: Need | 'hull' | undefined; readonly to: Vec3 | null; readonly since: number } = { need: undefined, to: null, since: -Infinity };
+  let guide: { readonly need: Need | undefined; readonly to: Vec3 | null; readonly since: number } = { need: undefined, to: null, since: -Infinity };
   let being: Vec3 = [0, PLANET.radius, 0];
   let trailFrom: Vec3 = being;
   let wind: Vec3 = [0, 0, 0];
@@ -129,7 +138,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     return { ...pose, at: add(pose.at, scale(state.landing.direction, calm * JOURNEY.bobMetres * Math.sin(now * 1.1 + index * 2))), turn: joined(turnAbout(anyPerpendicular(state.landing.direction), calm * 0.07 * Math.sin(now * 0.8 + index)), pose.turn) };
   };
 
-  const blazeOf = (index: number, fall: Fall, landing: Landing): Blaze => ({ at: add(landingPoint(landing), scale(landing.direction, landing.isWater ? 0.3 : 0.5)), since: landsAt(fall), size: index === HULL ? 1.25 : landing.isWater ? 0.7 : 0.9, own: (index * 0.618) % 1, wind, fuel: burning });
+  const blazeOf = (index: number, fall: Fall, landing: Landing): Blaze => ({ at: add(landingPoint(landing), scale(landing.direction, landing.isWater ? 0.3 : 0.5)), since: landsAt(fall), size: landing.isWater ? 0.8 : 1, own: (index * 0.618) % 1, wind, burns: !landing.isWater, fuel: burning });
 
   const wake = (index: number, now: number, seconds: number, lift: number): void => {
     const state = pieces[index]!;
@@ -139,6 +148,14 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     const burnt: Blaze = { ...lit, fuel: (age) => burning(age) * (age < wokenAt ? 1 : Math.exp((wokenAt - age) * 1.6)) };
     put(index, { kind: 'carried', from: poseOf(index, now, site)!, starts: now, seconds, lift, burnt });
     say('wakes', lit.at);
+  };
+
+  const scattered = (viewer: Vec3): readonly Landing[] | null => {
+    for (const { open, part } of JOURNEY.wishes) {
+      const found = landingsNear(world.landing, viewer, Array.from({ length: BROKEN_PIECES }, (_, piece): LandingWish => (piece === OPEN_PIECE ? open : part)), world.chance);
+      if (found) return found;
+    }
+    return null;
   };
 
   const crash = (now: number): void => {
@@ -172,7 +189,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
       if (state.kind !== 'carried' || now < state.starts + state.seconds) return;
       put(index, { kind: 'mounted', since: now });
       say('mounts', placedBy(site, GREAT_PIECES[index]!.mount.at));
-      if (index !== HULL) story = gained(story, 'part', now);
+      if (index < BROKEN_PIECES) story = gained(story, 'part', now);
     });
 
   const lyingPlace = (index: number, now: number): Vec3 | null => {
@@ -180,28 +197,54 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     return state.kind === 'fallen' && now >= landsAt(state.fall) ? landingPoint(state.landing) : null;
   };
 
+  const lyingNear = (at: Vec3, now: number): readonly { readonly piece: number; readonly place: Vec3; readonly metres: number }[] =>
+    pieces
+      .flatMap((_, piece) => {
+        const place = lyingPlace(piece, now);
+        return place ? [{ piece, place, metres: distanceBetween(place, at) }] : [];
+      })
+      .sort((one, other) => one.metres - other.metres);
+
+  const openGroundBy = (piece: number): Landing => {
+    const { step, most, bearings } = JOURNEY.siteRings;
+    const start = landings[piece]!.direction;
+    const others = landings.filter((_, index) => index !== piece && pieces[index]!.kind === 'fallen');
+    for (let metres = 0; metres <= most; metres += step) {
+      for (const direction of metres === 0 ? [start] : ringAround(start, metres, bearings)) {
+        if (others.some((other) => distanceBetween(direction, other.direction) * PLANET.radius < JOURNEY.siteApart)) continue;
+        const landing = landingAt(world.landing, direction, JOURNEY.siteRoom, false);
+        if (landing) return landing;
+      }
+    }
+    return landings[OPEN_PIECE]!;
+  };
+
+  const beginAt = (piece: number, now: number): void => {
+    const landing = openGroundBy(piece);
+    const normal = normalAt(landing);
+    site = standingPose(landing, normal, rotateAround(normalize(sub(being, landingPoint(landing))), normal, JOURNEY.shipFaces));
+    wake(piece, now, STORY.risesSeconds, 1.5);
+    put(LEGS_PIECE, { kind: 'mounted', since: now });
+    story = turned(story, 'gathering', now);
+  };
+
   const lookAround = ({ at, mayAct }: Hands, now: number): typeof near => {
     if (!mayAct) return undefined;
     if (story.chapter === 'searching') {
-      const hull = lyingPlace(HULL, now);
-      return hull && distanceBetween(hull, at) < STORY.hullReach + GREAT_PIECES[HULL]!.reach ? { what: 'hull', piece: HULL } : undefined;
+      const first = lyingNear(at, now).find(({ piece, metres }) => metres < STORY.firstReach + GREAT_PIECES[piece]!.reach);
+      return first && { what: 'first', piece: first.piece };
     }
     if (story.chapter !== 'gathering') return undefined;
-    const parts = pieces.flatMap((_, piece) => {
-      const place = lyingPlace(piece, now);
-      return place ? [{ piece, metres: distanceBetween(place, at) }] : [];
-    }).sort((one, other) => one.metres - other.metres);
-    if (parts[0] && parts[0].metres < STORY.handReach) return { what: 'part', piece: parts[0].piece };
+    const [nearest] = lyingNear(at, now);
+    if (nearest && nearest.metres < STORY.handReach) return { what: 'part', piece: nearest.piece };
     if (lacks(story, 'iron') && world.touchesStone(normalize(at), STORY.stoneReach)) return { what: 'iron' };
     if (lacks(story, 'hydrogen') && world.isWading(at)) return { what: 'hydrogen' };
     return undefined;
   };
 
   const act = (now: number): void => {
-    if (near?.what === 'hull') {
-      wake(HULL, now, STORY.risesSeconds, 1.5);
-      put(LEGS_PIECE, { kind: 'mounted', since: now });
-      story = turned(story, 'gathering', now);
+    if (near?.what === 'first') {
+      beginAt(near.piece!, now);
     } else if (near?.what === 'part') {
       wake(near.piece!, now, STORY.carrySeconds, STORY.carryLift);
     } else if (near) {
@@ -211,14 +254,9 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
   };
 
   const seek = (now: number): void => {
-    const need = story.chapter === 'searching' ? 'hull' : nextNeed(story);
+    const need = story.chapter === 'searching' ? 'part' : nextNeed(story);
     if (need === guide.need && now - guide.since < JOURNEY.looksAgainSeconds) return;
-    const nearestPart = (): Vec3 | null =>
-      pieces.reduce<Vec3 | null>((best, _, index) => {
-        const place = lyingPlace(index, now);
-        return place && (!best || distanceBetween(place, being) < distanceBetween(best, being)) ? place : best;
-      }, null);
-    const found = need === undefined ? null : need === 'hull' ? lyingPlace(HULL, now) : need === 'part' ? nearestPart() : world.nearestOf(need, normalize(being));
+    const found = need === undefined ? null : need === 'part' ? (lyingNear(being, now)[0]?.place ?? null) : world.nearestOf(need, normalize(being));
     guide = { need, to: found, since: now };
   };
 
@@ -241,12 +279,18 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
   const forgeShare = (now: number): number => (story.chapter === 'whole' ? 1 : story.chapter === 'forging' ? share((now - story.since) / STORY.forgeSeconds) : 0);
   const isStanding = (): boolean => pieces[LEGS_PIECE]!.kind === 'mounted';
 
+  const holdingPuffs = (now: number): readonly Puff[] => {
+    if (story.chapter !== 'gathering') return [];
+    const middle = placedBy(site, [0, 0.4, 0]);
+    return pieces.flatMap((state, index) => (index < BROKEN_PIECES && state.kind === 'mounted' ? sparksAlong(middle, placedBy(site, GREAT_PIECES[index]!.mount.at), now + index, JOURNEY.threads * share(now - state.since), 6) : []));
+  };
+
   const forgePuffs = (now: number, ship: Pose): readonly Puff[] => {
     if (story.chapter !== 'forging') return [];
     const gone = forgeShare(now);
     const lit = Math.sin(Math.PI * gone);
     const middle = placedBy(ship, [0, 0.4, 0]);
-    const threads = pieces.flatMap((_, index) => (index === HULL || index >= BROKEN_PIECES ? [] : sparksAlong(placedBy(ship, GREAT_PIECES[index]!.mount.at), middle, now + index, lit, 8)));
+    const threads = pieces.flatMap((_, index) => (index >= BROKEN_PIECES ? [] : sparksAlong(placedBy(ship, GREAT_PIECES[index]!.mount.at), middle, now + index, lit, 8)));
     return [...threads, { kind: 'glow', at: middle, wide: 13, strength: 0.7 * lit, heat: -1, own: 0 }, { kind: 'glow', at: middle, wide: 4, strength: 1.6 * lit, heat: 0, own: 0 }];
   };
 
@@ -254,12 +298,9 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     story: () => story,
     collide: (ships, viewer, now) => {
       if (story.chapter !== 'calm') return false;
-      const found = landingsNear(world.landing, viewer, [JOURNEY.hullWish, ...Array.from({ length: BROKEN_PIECES - 1 }, (): LandingWish => JOURNEY.partWish)], world.chance);
+      const found = scattered(viewer);
       if (!found) return false;
       landings = found;
-      const [hull] = found;
-      const normal = normalAt(hull!);
-      site = standingPose(hull!, normal, rotateAround(normalize(sub(viewer, landingPoint(hull!))), normal, JOURNEY.shipFaces));
       collision = beginCollision(ships, now);
       story = turned(story, 'meeting', now);
       return true;
@@ -285,7 +326,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
       const isHolding = near !== undefined && hands.isUsing && !isSpent;
       held = isHolding ? held + seconds : 0;
       if (near && near.what !== 'ship' && held >= STORY.holdSeconds[near.what]) {
-        isSpent = near.what === 'hull' || near.what === 'part';
+        isSpent = near.what === 'first' || near.what === 'part';
         act(now);
         held = 0;
       }
@@ -309,13 +350,14 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
       site = standingPose(landing, normal, rotateAround(normalize(sub(viewer, landingPoint(landing))), normal, JOURNEY.shipFaces));
       pieces = GREAT_PIECES.map((): PieceState => ({ kind: 'mounted', since: now - STORY.forgeSeconds }));
       [collision, blast, near] = [null, null, undefined];
-      story = { chapter: 'whole', since: now, held: STORY.needs };
+      story = { chapter: 'whole', since: now, held: story.wanted, wanted: story.wanted };
     },
     site: () => site,
     meetingAt: () => collision?.point ?? null,
     toward: () => guide.to,
-    hullAt: () => (landings[HULL] && story.chapter !== 'calm' ? landingPoint(landings[HULL]) : null),
-    fires: () => pieces.flatMap((state) => (state.kind === 'fallen' ? [landingPoint(state.landing)] : [])),
+    wreckAt: () => (isStanding() ? site.at : landings[OPEN_PIECE] && story.chapter !== 'calm' ? landingPoint(landings[OPEN_PIECE]) : null),
+    lying: () => pieces.flatMap((state) => (state.kind === 'fallen' ? [landingPoint(state.landing)] : [])),
+    fires: () => pieces.flatMap((state) => (state.kind === 'fallen' && !state.landing.isWater ? [landingPoint(state.landing)] : [])),
     pieces: (now, ship, power, legs) => {
       const tone = forgeShare(now);
       return GREAT_PIECES.map((_, index): PieceShown | undefined => {
@@ -327,7 +369,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
         const heat = JOURNEY.wreckHeat.least + (1 - JOURNEY.wreckHeat.least) * Math.exp(-Math.max(0, cooled) / JOURNEY.wreckHeat.fades);
         const swept = share(tone / JOURNEY.sweepShare - (1 / JOURNEY.sweepShare - 1) * ((index % 4) / 4));
         if (index === LEGS_PIECE) return legs <= 0 || !isStanding() ? undefined : { pose: { ...pose, at: add(pose.at, rotateByQuaternion(pose.turn, [0, JOURNEY.legsFold * (1 - legs), 0])) }, tone: story.chapter === 'whole' ? 1 : share((now - (state as { since: number }).since) / STORY.risesSeconds), heat: 0, power: 0, isPrinted: true };
-        return { pose, tone: printed ? tone : swept, heat: tone > 0 || state.kind === 'mounted' ? 0.12 * (1 - tone) : heat, power: tone >= 1 ? power : 0.25 * swept, isPrinted: printed };
+        return { pose, tone: printed ? tone : swept, heat: tone > 0 || state.kind === 'mounted' ? 0.12 * (1 - tone) : isDoused(state, now) ? 0 : heat, power: tone >= 1 ? power : 0.25 * swept, isPrinted: printed };
       });
     },
     puffs: (now, ship) => {
@@ -339,9 +381,9 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
         }
         if (state.kind === 'mounted' && index < BROKEN_PIECES) return [];
         if (state.kind !== 'fallen') return [];
-        return [...fallPuffs(state.fall, index, now), ...landingPuffs(landingPoint(state.landing), landsAt(state.fall), state.landing.isWater, now), ...blazePuffs(blazeOf(index, state.fall, state.landing), now)];
+        return [...fallPuffs(state.fall, index, state.landing.isWater, now), ...landingPuffs(landingPoint(state.landing), landsAt(state.fall), state.landing.isWater, now), ...blazePuffs(blazeOf(index, state.fall, state.landing), now)];
       });
-      return [...(blast ? blastPuffs(blast.at, blast.since, now) : []), ...burningPieces, ...(story.chapter === 'searching' || story.chapter === 'gathering' ? guiding(now) : []), ...forgePuffs(now, ship)];
+      return [...(blast ? blastPuffs(blast.at, blast.since, now) : []), ...burningPieces, ...(story.chapter === 'searching' || story.chapter === 'gathering' ? guiding(now) : []), ...holdingPuffs(now), ...forgePuffs(now, ship)];
     },
     casting: (now, ship, eye) => {
       const shaded = (index: number): CastingBody => {

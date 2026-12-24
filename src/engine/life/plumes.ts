@@ -1,4 +1,4 @@
-/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, flames, sparks, dust, the blast, the jets of the engines and the air that streams past. Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. */
+/** @central Everything of the wrecks and the great ship that is light or air: columns of smoke, flames where a piece lies on land, sparks, dust, the blast, the jets of the engines and the air that streams past. Each is a list of puffs worked out from the time alone, so nothing is remembered between pictures and slow motion glides. PLUME holds every number. */
 import { add, anyPerpendicular, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Fall, fallPlace, landsAt } from './wreck-fall.ts';
 
@@ -47,6 +47,7 @@ export interface Blaze {
   readonly size: number;
   readonly own: number;
   readonly wind: Vec3;
+  readonly burns: boolean;
   readonly fuel: (age: number) => number;
 }
 
@@ -55,7 +56,7 @@ const flat = (up: Vec3): readonly [Vec3, Vec3] => {
   return [east, cross(up, east)];
 };
 
-function smokeColumn({ at, since, own, wind, fuel, size }: Blaze, now: number): readonly Puff[] {
+function smokeColumn({ at, since, own, wind, burns, fuel, size }: Blaze, now: number): readonly Puff[] {
   const { puffs, seconds, metres, widens, drift, sway, veil } = PLUME.column;
   const up = normalize(at);
   const [east, north] = flat(up);
@@ -73,7 +74,7 @@ function smokeColumn({ at, since, own, wind, fuel, size }: Blaze, now: number): 
     const height = metres * strong * risen ** 0.86 + 0.6;
     const centre = add(add(at, scale(up, height * size)), add(side, scale(wind, drift * risen * risen * seconds)));
     const faint = share(risen * 9) * (1 - risen) ** 0.9;
-    return [{ kind: 'smoke', at: centre, wide: between(widens, risen ** 0.75) * size * (0.8 + 0.5 * chanceOf(life, 3)) * (0.6 + 0.4 * strong), strength: veil * faint * strong, heat: Math.max(0, 1 - risen * 13) * lit, own: chanceOf(life, 4) }];
+    return [{ kind: 'smoke', at: centre, wide: between(widens, risen ** 0.75) * size * (0.8 + 0.5 * chanceOf(life, 3)) * (0.6 + 0.4 * strong), strength: veil * faint * strong, heat: burns ? Math.max(0, 1 - risen * 13) * lit : 0, own: chanceOf(life, 4) }];
   });
 }
 
@@ -103,20 +104,21 @@ function flames({ at, since, own, fuel, size }: Blaze, now: number): readonly Pu
   return [...burningTongues, ...sparks, { kind: 'glow', at: add(at, scale(up, 0.8 * grown)), wide: 5 * grown, strength: 0.32 * lit * (0.9 + 0.1 * Math.sin(now * 11 + own * 5)), heat: 1, own }];
 }
 
-export const blazePuffs = (blaze: Blaze, now: number): readonly Puff[] => [...smokeColumn(blaze, now), ...flames(blaze, now)];
+export const blazePuffs = (blaze: Blaze, now: number): readonly Puff[] => [...smokeColumn(blaze, now), ...(blaze.burns ? flames(blaze, now) : [])];
 
-export function fallPuffs(fall: Fall, own: number, now: number): readonly Puff[] {
+export function fallPuffs(fall: Fall, own: number, onWater: boolean, now: number): readonly Puff[] {
   const { every, seconds, widens, burns } = PLUME.trail;
   const until = Math.min(now, landsAt(fall));
   const first = Math.max(0, Math.ceil((now - seconds - fall.starts) / every));
   const last = Math.floor((until - fall.starts) / every);
+  const isDoused = onWater && now >= landsAt(fall);
   const trail: Puff[] = [];
   for (let step = first; step <= last; step++) {
     const born = fall.starts + step * every;
     const age = (now - born) / seconds;
     const at = fallPlace(fall, born);
     const kept = scale(normalize(at), age * 2.5);
-    trail.push({ kind: 'smoke', at: add(at, kept), wide: between(widens, Math.sqrt(age)) * (0.75 + 0.5 * chanceOf(step, own)), strength: 0.5 * (1 - age) ** 1.4, heat: share(1 - ((now - born) / burns)) , own: chanceOf(step, own + 1) });
+    trail.push({ kind: 'smoke', at: add(at, kept), wide: between(widens, Math.sqrt(age)) * (0.75 + 0.5 * chanceOf(step, own)), strength: 0.5 * (1 - age) ** 1.4, heat: isDoused ? 0 : share(1 - (now - born) / burns), own: chanceOf(step, own + 1) });
   }
   if (now >= landsAt(fall)) return trail;
   const at = fallPlace(fall, now);

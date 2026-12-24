@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDigging, diggableAt } from '../src/app/digging.ts';
-import { type Moment, toldBy, turned, UNTOLD, STORY } from '../src/engine/life/index.ts';
+import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/index.ts';
 import { scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createWalker, planetGround } from '../src/engine/physics/index.ts';
 import { biomeOnGround, buildPlanet, createDugVolume, createVolume, groundKindAt, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -22,7 +22,8 @@ function standingAt(up: Vec3) {
 }
 
 test('wherever the words offer sand, F scoops sand, and nowhere else', () => {
-  const lacking = { ...turned(UNTOLD, 'gathering', 0), held: { ...UNTOLD.held, part: STORY.needs.part } };
+  const untold = untoldStory(8);
+  const lacking = { ...turned(untold, 'gathering', 0), held: { ...untold.held, part: untold.wanted.part } };
   const offers = spots.filter((up) => {
     const { digging, walker } = standingAt(up);
     const moment: Moment = { atHand: undefined, seat: 'afoot', now: 0, seatedFor: 0, hasFlown: false, foundNoGround: false, isOnSand: () => digging.atHand(walker) === 'sand' };
