@@ -1,8 +1,11 @@
 /** @central Draws what swims and drifts above the air. The meteorites come first and are laid straight into the space layer. Then the space whales, in two steps: first the skin alone, hung on this moment's bones and see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { Vec3 } from '../math/vec3.ts';
+import type { FrameView } from './view.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { farthestFirst, packWhale, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
+import { farthestFirst, NEBULA, packWhale, whaleAt, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
 import { WHALE_BONES, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
 import { packSwum, swumBones } from '../world/whale-swim.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -21,7 +24,7 @@ export interface SpaceWhalePass {
   readonly upload: (seconds: number, eye: Vec3, sun: Vec3) => void;
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
   readonly depthFor: (scene: SceneTargets) => GPUTexture;
   readonly forget: (scene: SceneTargets) => void;
 }
@@ -32,6 +35,7 @@ interface Skin {
   readonly group: GPUBindGroup;
 }
 
+const FARTHEST_GAS = Math.hypot(...NEBULA.least.map((least, axis) => Math.max(-least, NEBULA.most[axis]!)));
 const BOX_VERTICES = 36;
 const PICTURE_SIZES = 5;
 const PLAIN_SKIN = [58, 30, 92, 255];
@@ -122,6 +126,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     primitive: { topology: 'triangle-list', cullMode: 'front' },
   });
   let order: readonly number[] = WHALES.map((_, index) => index);
+  let placed: readonly { readonly at: Vec3; readonly reach: number }[] = [];
   const skins = new Map<SceneTargets, Skin>();
   const skinFor = (scene: SceneTargets): Skin => {
     const kept = skins.get(scene);
@@ -133,7 +138,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     skins.set(scene, skin);
     return skin;
   };
-  const drawSkin = (encoder: GPUCommandEncoder, skin: Skin, region?: ScreenRegion): void => {
+  const drawSkin = (encoder: GPUCommandEncoder, skin: Skin, shown: readonly number[], region?: ScreenRegion): void => {
     const pass = encoder.beginRenderPass({
       label,
       colorAttachments: [{ view: skin.color.createView(), loadOp: 'load', storeOp: 'store' }],
@@ -145,18 +150,18 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     pass.setBindGroup(1, whales);
     pass.setVertexBuffer(0, vertices);
     pass.setIndexBuffer(indices, 'uint16');
-    pass.drawIndexed(whale.indices.length, WHALES.length);
+    shown.forEach((slot) => pass.drawIndexed(whale.indices.length, 1, 0, 0, slot));
     pass.end();
   };
-  const drawGas = (encoder: GPUCommandEncoder, skin: Skin, layer: GPUTexture, region?: ScreenRegion): void => {
+  const drawGas = (encoder: GPUCommandEncoder, skin: Skin, layer: GPUTexture, shown: readonly number[], region?: ScreenRegion): void => {
     const pass = encoder.beginRenderPass({ label: 'whale nebula', colorAttachments: [{ view: layer.createView(), loadOp: 'load', storeOp: 'store' }] });
     confine(pass, region, layer);
     pass.setPipeline(gasPipeline);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, whales);
     pass.setBindGroup(2, skin.group);
-    order.forEach((index, slot) => {
-      pass.setBindGroup(3, fluid.gasOf(index));
+    shown.forEach((slot) => {
+      pass.setBindGroup(3, fluid.gasOf(order[slot]!));
       pass.draw(BOX_VERTICES, 1, 0, slot);
     });
     pass.end();
@@ -166,6 +171,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     showRays: rays.show,
     upload: (seconds, eye, sun) => {
       order = farthestFirst(herd, seconds, eye);
+      placed = order.map((index) => ({ at: whaleAt(herd[index]!, seconds).at, reach: herd[index]!.lengthMetres * FARTHEST_GAS }));
       order.forEach((index, slot) => {
         packWhale(herd, index, seconds, poses, slot);
         packSwum(swumBones(herd[index]!, whale.bones, seconds), whale.bones, swum, slot * WHALE_BONES * DUAL_QUATERNION_FLOATS);
@@ -179,12 +185,15 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       rays.shade(encoder);
     },
     settle: fluid.settle,
-    draw: (encoder, scene, layer, region) => {
+    draw: (encoder, view, scene, layer, region) => {
+      const planes = sidePlanes(view.viewProjection);
+      const shown = placed.flatMap(({ at, reach }, slot) => (isOverHorizon(view.camera, at, reach) && sphereTouches(planes, at, reach) ? [slot] : []));
       const skin = skinFor(scene);
       meteorites.draw(encoder, scene, skin, region);
       encoder.copyTextureToTexture({ texture: skin.color }, { texture: layer }, [layer.width, layer.height]);
-      drawSkin(encoder, skin, region);
-      drawGas(encoder, skin, layer, region);
+      if (shown.length === 0) return;
+      drawSkin(encoder, skin, shown, region);
+      drawGas(encoder, skin, layer, shown, region);
     },
     depthFor: (scene) => skinFor(scene).depth,
     forget: (scene) => {

@@ -77,6 +77,12 @@ export function solidMesh(kind: SolidKind, firstPaint: number): SolidMesh {
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }
 
+export function meshRadius({ vertices }: SolidMesh): number {
+  let furthest = 0;
+  for (let at = 0; at < vertices.length; at += SOLID_VERTEX_FLOATS) furthest = Math.max(furthest, Math.hypot(vertices[at]!, vertices[at + 1]!, vertices[at + 2]!));
+  return furthest;
+}
+
 export function solidMeshes(set: SolidSet): readonly SolidMesh[] {
   let firstPaint = 0;
   return Object.values(set).map((kind) => {

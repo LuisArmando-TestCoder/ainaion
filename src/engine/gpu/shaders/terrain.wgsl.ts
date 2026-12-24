@@ -1,3 +1,4 @@
+import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
@@ -95,8 +96,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights));
 }
 
+${IN_PICTURE_WGSL}
 const PATCH_SIDE = ${GIANT_PRINT.gridSide}u;
-const PATCH_CORNERS = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(0u, 1u), vec2u(0u, 1u), vec2u(1u, 0u), vec2u(1u, 1u));
 const PATCH_SKIRT = ${GIANT_PRINT.skirt.toFixed(4)};
 const PATCH_OWNS = 0.94;
 
@@ -110,8 +111,10 @@ fn surfaceAt(place: GridPlace, word: u32) -> vec4f {
 
 @vertex
 fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> VertexOut {
-  let quad = vertex / 6u;
-  let corner = vec2u(quad % PATCH_SIDE, quad / PATCH_SIDE) + PATCH_CORNERS[vertex % 6u];
+  if (!inPicture(giantPrints.each[index].place.xyz, giantPrints.count.y * PRINT_REACH * 1.5)) {
+    return VertexOut();
+  }
+  let corner = vec2u(vertex % (PATCH_SIDE + 1u), vertex / (PATCH_SIDE + 1u));
   let square = vec2f(corner) / f32(PATCH_SIDE) * 2.0 - 1.0;
   let ring = max(abs(square.x), abs(square.y));
   let round = square * ring / max(length(square), 1e-5);

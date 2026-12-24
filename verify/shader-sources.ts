@@ -35,6 +35,7 @@ import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
 import { whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts';
+import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
@@ -114,6 +115,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'firefly scatter': fireflyScatterWgsl(SEED, FIREFLY_LAYOUT),
   fireflies: fireflyDrawWgsl(SEED, FIREFLY_LAYOUT),
   'garden solid scatter': gardenObjectScatterWgsl(SEED, SOLID_LAYERS.garden.layout),
+  sight: sightWgsl({ radii: [1, 2], reaches: [100, 60], farFrom: [12, 28], each: 64, vectors: 3, argsEach: 5, casts: true }),
   'garden solids': solidDrawWgsl(SEED, SOLID_LAYERS.garden.set),
   'snow solid scatter': snowWildScatterWgsl(SEED, SOLID_LAYERS.snow.layout),
   'garden lamp light': lampLightWgsl(SEED, SOLID_LAYERS.garden.set),

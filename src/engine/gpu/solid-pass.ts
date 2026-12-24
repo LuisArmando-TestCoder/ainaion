@@ -1,9 +1,11 @@
 /** @central The pass that scatters and draws one set of solids, one mesh for each kind, on the shared scattered pass. */
-import { SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mesh.ts';
+import { coarseLoft } from '../mesh/coarse-loft.ts';
+import { meshRadius, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mesh.ts';
+import { FLOATING_LANTERNS } from '../world/floating-lanterns.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECT_LAYER } from '../world/garden-objects.ts';
 import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-field.ts';
-import { SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
-import { SOLID_FLOATS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
+import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
+import { SOLID_FLOATS, SOLIDS_EACH, type Motion, type SolidSet } from '../world/solid-set.ts';
 import { createLampLightPass, type LampLightPass } from './lamp-light-pass.ts';
 import { createScatteredPass, type GrassPass, type ScatteredSolids } from './scattered-pass.ts';
 import { gardenObjectScatterWgsl } from './shaders/garden-object.wgsl.ts';
@@ -18,20 +20,44 @@ export interface SolidLayer {
   readonly scatterWgsl: (seed: number, layout: GrassLayout) => string;
 }
 
-const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['scatterWgsl']): SolidLayer => ({
-  layout: layoutOf(layer),
-  set,
-  scatterWgsl,
-  solids: {
-    meshes: solidMeshes(set),
-    table: solidPaints(set),
-    instancesEach: SOLIDS_EACH,
-    vertexLayout: {
-      arrayStride: SOLID_VERTEX_FLOATS * 4,
-      attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })),
+const LARGEST_SOLID = Math.max(1, SNOW_WILD.mostSize);
+const FAR_SHAPES_MOVE = 0.02;
+const FAR_FROM_RADII = 14;
+const FAR_FROM_METRES = 12;
+const MOVES_METRES: Readonly<Record<Motion, number>> = {
+  still: 0,
+  bob: 0.1,
+  sway: 1,
+  float: FLOATING_LANTERNS.lowestMetres + FLOATING_LANTERNS.higherMetres + FLOATING_LANTERNS.bobMetres + FLOATING_LANTERNS.driftMetres * 2,
+};
+
+export function farSet(set: SolidSet, radii: readonly number[]): SolidSet {
+  return Object.fromEntries(Object.entries(set).map(([name, kind], index) => [name, { ...kind, parts: kind.parts.map((part) => ({ ...part, shape: coarseLoft(part.shape, radii[index]! * FAR_SHAPES_MOVE) })) }]));
+}
+
+const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['scatterWgsl']): SolidLayer => {
+  const meshes = solidMeshes(set);
+  const kinds = Object.values(set);
+  const radii = meshes.map(meshRadius);
+  return {
+    layout: layoutOf(layer),
+    set,
+    scatterWgsl,
+    solids: {
+      meshes,
+      farMeshes: solidMeshes(farSet(set, radii)),
+      farFrom: radii.map((radius) => Math.max(radius * FAR_FROM_RADII, FAR_FROM_METRES)),
+      radii: radii.map((radius, index) => radius * LARGEST_SOLID + MOVES_METRES[kinds[index]!.motion]),
+      reaches: kinds.map(({ reachMetres }) => reachMetres),
+      table: solidPaints(set),
+      instancesEach: SOLIDS_EACH,
+      vertexLayout: {
+        arrayStride: SOLID_VERTEX_FLOATS * 4,
+        attributes: [0, 1].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })),
+      },
     },
-  },
-});
+  };
+};
 
 export const SOLID_LAYERS = {
   garden: solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl),
@@ -54,6 +80,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, seed: 
     fragmentEntry: 'solidFragment',
     solids,
     casts: {},
+    boundMetres: layout.reachMetres,
   });
   return { ...scattered, lights: createLampLightPass(device, world, seed, set, scattered) };
 }

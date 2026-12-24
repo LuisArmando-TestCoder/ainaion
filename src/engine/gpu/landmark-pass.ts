@@ -1,6 +1,6 @@
 /** @central The pass that scatters and draws the cacti and stone pillars of the sand, on the shared scattered pass. */
 import { layoutOf } from '../world/grass-field.ts';
-import { LANDMARK_FLOATS, LANDMARK_VERTICES, LANDMARKS } from '../world/sand-landmarks.ts';
+import { LANDMARK_FLOATS, LANDMARK_VERTICES, LANDMARKS, PILLARS } from '../world/sand-landmarks.ts';
 import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from './shaders/landmark.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -18,5 +18,6 @@ export function createLandmarkPass(device: GPUDevice, world: WorldResources, see
     vertexEntry: 'landmarkVertex',
     fragmentEntry: 'landmarkFragment',
     casts: {},
+    boundMetres: PILLARS.heightMax + 1,
   });
 }
