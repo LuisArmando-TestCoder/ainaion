@@ -377,7 +377,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     writeEach('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article class="piece shelved"><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
+      return `<article class="piece shelved"><div class="drawn">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
     }));
     drawShelf();
   };

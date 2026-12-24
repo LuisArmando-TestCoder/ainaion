@@ -1,5 +1,6 @@
 import { bundled } from './bundling.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lineModels } from './line-models.mjs';
 import { surveyBytes } from './survey-bytes.mjs';
 
 const survey = {
@@ -10,7 +11,7 @@ const survey = {
   },
 };
 
-const bundle = await bundled('src/app/main.ts', [survey]);
+const bundle = await bundled('src/app/main.ts', [survey, lineModels]);
 const shell = await readFile('src/app/index.html', 'utf8');
 const look = await readFile('src/app/look.css', 'utf8');
 const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');

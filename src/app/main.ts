@@ -3,6 +3,7 @@ import figureBytes from '../../assets/figure.bin';
 import wendigoBytes from '../../assets/wendigo.bin';
 import giantBytes from '../../assets/giant.bin';
 import whaleBytes from '../../assets/whale.bin';
+import lineModelBytes from '../../assets/line-models.bin';
 import surveyBytes from '../../assets/survey.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { DRAWN_BONES, parseFigureMesh } from '../engine/body/index.ts';
@@ -21,6 +22,8 @@ import { createOpening, leanLeft, type Opening } from './opening.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWhiteRoom, OPEN_SIGHT, passageBetween, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
+import { menuPictures } from './pictures/catalogue.ts';
+import { unpackLineModels } from './pictures/line-models.ts';
 import { createMenuMotion } from './menu-motion.ts';
 import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
@@ -373,6 +376,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const speedElement = document.getElementById('stats');
   const menu = bindMenu(
     document.body,
+    menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
         if (ending.phase() !== 'free') return false;
@@ -606,11 +610,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const stepped = simulation.seconds();
     return boatsGlide.mix(boating.pack(stepped, boatRows), moorings.length * ROWS_PER_BOAT, stepped, blend);
   };
+  let glass: ReturnType<typeof menu.glass> = [];
+  const seenThroughGlass = (): FrameView['prism'] => {
+    const prism = motion.prism();
+    return prism && { ...prism, glass };
+  };
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) });
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) });
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() ? new Set([...skips, 'figure' as const]) : skips;
@@ -636,13 +645,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     blend = stepBlend;
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
+    const clock = localClock(simulation.walker().position, simulation.seconds());
+    menu.paint(frameSeconds, clock.hour);
+    if (motion.openness() > 0) glass = laboratory.isOpen() ? [] : menu.glass(frameSeconds);
     if (!opening) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
     laboratory.mirror(output);
-    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, localClock(simulation.walker().position, simulation.seconds()), isSpeedShown);
+    readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, clock, isSpeedShown);
   };
 
   exposeDebugHandle({

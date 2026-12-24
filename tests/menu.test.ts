@@ -6,23 +6,106 @@ import { CHEAT_HOURS, CHEAT_PLACES } from '../src/app/cheats.ts';
 import { createInBetween } from '../src/app/in-between.ts';
 import { createMenuMotion, MENU_MOTION } from '../src/app/menu-motion.ts';
 import { SWITCHES } from '../src/app/menu-panel.ts';
+import { linePictures } from '../scripts/lines/pack.ts';
+import { menuPictures } from '../src/app/pictures/catalogue.ts';
+import { ballsAndEdges, lineModel } from '../src/app/pictures/line-form.ts';
+import { LINE_LOOK, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
+import { pictureOf } from '../src/app/pictures/live-pictures.ts';
+import { bestGrid } from '../src/app/pictures/picture-grid.ts';
 import { createWheelTurn, slideAt, SLIDES } from '../src/app/slides.ts';
+import { GLASS_FLOATS, packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 
 const page = readFileSync('src/app/index.html', 'utf8');
 const look = readFileSync('src/app/look.css', 'utf8');
 const FRAME = 1 / 60;
+const drawn = linePictures();
+const models = unpackLineModels(packLineModels(drawn));
+const MENU_PICTURES = menuPictures(models);
 
 test('the page offers every place, every hour, every switch, resume and restart', () => {
   for (const place of CHEAT_PLACES) assert.ok(page.includes(`data-place="${place}"`), `no way to ${place}`);
   for (const hour of CHEAT_HOURS) assert.ok(page.includes(`data-hour="${hour}"`), `no ${hour}`);
   for (const name of SWITCHES) assert.ok(page.includes(`data-cheat="${name}"`), `no switch for ${name}`);
-  for (const act of ['resume', 'restart']) assert.ok(page.includes(`data-act="${act}"`));
+  for (const act of ['resume', 'restart', 'laboratory']) assert.ok(page.includes(`data-act="${act}"`));
+});
+
+test('everything the menu offers has a picture of its own, and nothing there is only words', () => {
+  const menu = page.slice(page.indexOf('<div id="menu"'), page.indexOf('<div id="farewell"'));
+  const entries = [...menu.matchAll(/<(button|div)((?: [a-z-]+="[^"]*")*)>/g)].map(([, tag, attributes]) => ({ tag, data: Object.fromEntries([...attributes!.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])), attributes }));
+  const pictured = entries.filter(({ tag, data }) => tag === 'button' || Object.keys(MENU_PICTURES).some((group) => data[group] !== undefined));
+  assert.ok(pictured.length > 40);
+  for (const { data, attributes } of pictured) assert.ok(pictureOf(data, MENU_PICTURES), `the entry${attributes} has no picture`);
+  const kept = menu.replace(/<span[^>]*>[^<]*<\/span>|<(h1|h2|p|kbd|button)\b[^>]*>[^<]*<\/\1>|<button[^>]*><kbd>[^<]*<\/kbd>[^<]*<\/button>|<div data-key[^>]*><kbd>[^<]*<\/kbd>[^<]*<\/div>/g, '').replace(/<[^>]*>/g, '');
+  assert.equal(kept.trim(), '', 'words without a picture');
+});
+
+test('an entry without a picture is found out', () => {
+  assert.equal(pictureOf({ place: 'nowhere' }, MENU_PICTURES), undefined);
+  assert.equal(pictureOf({ place: 'snow' }, MENU_PICTURES), models.get('place snow'));
+  assert.equal(pictureOf({ place: 'snow', hour: 'midnight' }, MENU_PICTURES), models.get('night snow'));
+  assert.equal(pictureOf({ place: 'nightwings', hour: 'midnight' }, MENU_PICTURES), models.get('place nightwings'));
+  assert.equal(pictureOf({ hour: 'midnight' }, MENU_PICTURES), models.get('hour midnight'));
+  assert.throws(() => menuPictures(new Map()), /has no picture/);
+});
+
+test('every picture is light enough to turn, fills its tile and never leaves it', () => {
+  const LINES = { fewest: 1, most: 1900 };
+  for (const { name, frames, faces, lines, pitch, sways } of drawn) {
+    const count = frames[0]!.length / 3;
+    assert.ok(lines.length / 4 >= LINES.fewest && lines.length / 4 <= LINES.most, `${name} has ${lines.length / 4} lines`);
+    assert.ok(frames.every((points) => points.length === count * 3 && points.every(Number.isFinite)), `${name} is torn`);
+    assert.ok(faces.every((corner) => corner < count) && lines.every((value, index) => index % 4 > 1 || value < count), `${name} joins corners it does not have`);
+    let far = 0;
+    for (let look = 0; look < 40; look++) {
+      const turn = sways ? LINE_LOOK.swayTurn * Math.sin(look) : (2 * Math.PI * look) / 40;
+      const view = { ct: Math.cos(turn), st: Math.sin(turn), cp: Math.cos(pitch), sp: Math.sin(pitch) };
+      for (const points of frames) for (let at = 0; at < points.length; at += 3) far = Math.max(far, ...seenAt(view, points[at]!, points[at + 1]!, points[at + 2]!).map(Math.abs));
+    }
+    assert.ok(far > 0.9 && far * LINE_LOOK.fills < 1, `${name} reaches ${far.toFixed(2)} of its half tile`);
+  }
+});
+
+test('pictures are packed without losing their shape', () => {
+  for (const { name, frames, lines } of drawn) {
+    const model = models.get(name)!;
+    assert.equal(model.lines.length, lines.length);
+    assert.equal(model.points, frames[0]!.length / 3);
+    assert.equal(model.still.length + (model.frames[0]?.length ?? 0), frames[0]!.length);
+  }
+});
+
+test('any balls and edges a page knows only while it runs become a picture', () => {
+  const water = ballsAndEdges([{ at: [0, 0, 0], size: 0.5 }, { at: [1, 0.7, 0], size: 0.3 }, { at: [-1, 0.7, 0], size: 0.3 }], [[0, 1], [0, 2]]);
+  const model = lineModel('water', water, { sways: true });
+  assert.equal(model.points, 3 * 12 + 4);
+  assert.equal(model.lines.length / 4, 3 * 30 + 2);
+  assert.ok(model.sways);
+});
+
+test('the glass is told where each tile lies on the screen it is drawn on', () => {
+  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.5, lit: 1 }], 1000, 500, 0.5);
+  assert.equal(packed.length, GLASS_FLOATS);
+  assert.deepEqual([...packed.slice(4, 11)].map((value) => Number(value.toFixed(3))), [500, 125, 100, 50, 25, 0.25, 1]);
+  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10, 1).length, GLASS_FLOATS);
+});
+
+test('pictures share any room without leaving it, and grow with it', () => {
+  for (const count of [1, 2, 5, 8, 12]) {
+    for (const [width, height] of [[290, 420], [540, 190], [1240, 560], [2400, 1200]] as const) {
+      const room = { count, width, height, nameHeight: 20, pad: 6, narrowest: 70 };
+      const { columns, picture, cell, gap } = bestGrid(room);
+      const rows = Math.ceil(count / columns);
+      assert.ok(columns * cell + (columns - 1) * gap <= width && rows * (picture + 32) + (rows - 1) * gap <= height, `${count} in ${width} x ${height}`);
+      assert.ok(cell >= picture + 12 && picture >= 44, `${count} in ${width} x ${height} are ${picture} wide`);
+      assert.ok(bestGrid({ ...room, width: width * 1.5, height: height * 1.5 }).picture >= picture);
+    }
+  }
 });
 
 test('every slide has its name in the row that turns to it, in the same order', () => {
   const slides = [...page.matchAll(/class="slide" aria-label="([^"]+)"/g)].map(([, name]) => name);
-  const names = [...page.matchAll(/<button data-slide>([^<]+)</g)].map(([, name]) => name);
+  const names = [...page.matchAll(/<button data-slide="[^"]+"><span>([^<]+)</g)].map(([, name]) => name);
   assert.ok(slides.length > 1);
   assert.deepEqual(names, slides);
 });
@@ -41,7 +124,7 @@ test('the slide shown is the nearest one, and never one past the ends', () => {
 
 test('nothing in the menu scrolls down, folds away or sits on a panel', () => {
   assert.doesNotMatch(page + look, /<details|<select|role="tab|overflow(-y)?: (auto|scroll)/);
-  const menuRules = (page + look).split('\n').filter((line) => /^\s*(#menu|\.slide|\.spread|\.groups|\.entries|\.keys|\.openers|\.side)/.test(line));
+  const menuRules = (page + look).split('\n').filter((line) => /^\s*(#menu|\.slide|\.spread|\.groups|\.entries|\.picture|\.beside|\.corner)/.test(line));
   menuRules.forEach((rule) => assert.doesNotMatch(rule, /background|border(?!-box)|box-shadow/));
 });
 

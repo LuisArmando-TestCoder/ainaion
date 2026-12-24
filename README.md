@@ -18,6 +18,17 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - At night some gardens hold a flock of glowing red butterflies: some asleep on the ground, more than half dancing above it, so the flock is seen from afar. Come near and they rise as one flock. Now and then a flock flies a round of its own from garden to garden. It knows nothing of the white giants; one that is in the way is only parted around, by its real body: `src/engine/life/giant/skin-blocks.ts` fits a box to the skin of every bone, and `tests/nightwing-giant.test.ts` fails when a butterfly comes inside one, or when a flock notices a giant before it is close enough to touch. `src/engine/life/nightwings/plan.ts` holds every knob of the flight, `NIGHTWINGS` in `src/engine/world/nightwings.ts` which gardens and how many, `NIGHTWING_LOOK` in `src/engine/gpu/shaders/nightwing.wgsl.ts` the glow. The rules follow Craig Reynolds' boids and Sebastian Lague's MIT-licensed Boids; the code is our own.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
+## Menu pictures
+
+Every entry of the menu is a tile of glass that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.
+
+- To add an entry, write `<button data-place="lake">Lake</button>` inside `.entries` in `src/app/index.html`, and add a recipe called `lake` to the same group in `scripts/lines/pictures.ts`. The canvas, its size, its glass and its place in the grid come by themselves.
+- A recipe is `() => picture(form, { seconds, sways, beat, pitch })`. Build the form from `beings.ts` (figure, giants, whale), `things.ts` (ships, trees, furniture, stones) and `lands.ts` (ground, sea, sun, moon), or from any mesh with `lowPoly`.
+- An entry without a picture fails `typecheck`, `test` and `verify:menu`. `verify:pictures` fails when a picture stands still, jumps, leaves its place, is not white or is too dear to draw.
+- `npm run pictures -- out.png 4` draws all of them on one sheet; `npm run shot:menu -- folder` photographs the menu over the living world.
+- Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
+- The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
+
 ## Layout
 
 ```

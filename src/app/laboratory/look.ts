@@ -17,7 +17,10 @@ export const LOOK = `
 .lab > .slides { inset: 0; mask: none; }
 .lab .slide { position: relative; padding: 0; contain: strict; scroll-snap-align: none; }
 .stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
-.lab .slide-names { position: absolute; }
+.lab .slide-names { position: absolute; padding: 0; gap: clamp(9px, 2.6vmin, 34px); }
+.lab .slide-names button { opacity: 0.7; translate: 0 0; }
+.lab .slide-names button::before { inset: -12px -4px; }
+.lab .slide-names button[aria-current="true"] { opacity: 1; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.4em; }
 .lab-close { position: absolute; left: var(--edge); top: var(--edge); opacity: 0.75; }
 .lab-close::before { content: ""; position: absolute; inset: -12px; }
 .lab-close:is(:hover, :focus-visible) { opacity: 1; }
@@ -108,8 +111,8 @@ export const LOOK = `
 
 .shelved { display: grid; gap: 0.4em; }
 .shelved h2 { overflow-wrap: anywhere; }
-.shelved .picture { height: min(130px, calc(var(--room) * 0.24)); display: grid; place-items: center start; }
-.shelved .picture svg { max-width: 100%; max-height: min(130px, calc(var(--room) * 0.24)); width: calc(var(--w) * 1.3px); }
+.shelved .drawn { height: min(130px, calc(var(--room) * 0.24)); display: grid; place-items: center start; }
+.shelved .drawn svg { max-width: 100%; max-height: min(130px, calc(var(--room) * 0.24)); width: calc(var(--w) * 1.3px); }
 .shelved .choice button { font-weight: 700; opacity: 1; }
 
 .proof svg { width: min(100%, 420px, calc(var(--room) * 0.9)); }
@@ -130,7 +133,7 @@ export const LOOK = `
   .notes { display: none; }
   .shelved { grid-template-columns: 1fr auto; gap: 0 1em; }
   .shelved > * { grid-column: 1 / -1; }
-  .shelved .picture, .shelved .picture svg { max-height: 34px; }
+  .shelved .drawn, .shelved .drawn svg { max-height: 34px; }
   .digits { row-gap: 0; }
   .shelved .weight { grid-column: 1; align-self: center; }
   .shelved .choice { grid-column: 2; }
