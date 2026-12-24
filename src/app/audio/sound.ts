@@ -13,6 +13,7 @@ import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './vo
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
 import { createWhaleSound } from './whale-sound.ts';
+import { heardFrom, type Muffled, type Surroundings, throughWalls, WALL_SOUND, windThroughWalls } from './walls.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
 
 export interface Soundscape {
@@ -24,6 +25,7 @@ export interface Soundscape {
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
   readonly whales: readonly HeardWhale[];
+  readonly walls: Surroundings;
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
 }
@@ -82,7 +84,30 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     loops.push(loop);
     return loop;
   };
-  const whaleSound = createWhaleSound(context, master, WHALES.map((whale) => whale.lengthMetres));
+  const wallAround = (): { readonly into: AudioNode; readonly out: AudioNode; readonly set: (muffled: Muffled, now: number) => void } => {
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: WALL_SOUND.openHertz, Q: 0.3 });
+    const level = new GainNode(context);
+    tone.connect(level);
+    return {
+      into: tone,
+      out: level,
+      set: ({ hertz, level: loudness }, now) => {
+        tone.frequency.setTargetAtTime(hertz, now, WALL_SOUND.followSeconds);
+        level.gain.setTargetAtTime(loudness, now, WALL_SOUND.followSeconds);
+      },
+    };
+  };
+  const windWalls = wallAround();
+  windWalls.out.connect(master);
+  const whaleWalls = WHALES.map(wallAround);
+  const whaleSound = createWhaleSound(context, master, WHALES.map((whale) => whale.lengthMetres), (whale, voice) => {
+    voice.connect(whaleWalls[whale]!.into);
+    return whaleWalls[whale]!.out;
+  });
+  const hearWhales = ({ whales, walls, ears, mouth }: Soundscape, seconds: number, now: number): void => {
+    whaleWalls.forEach((wall, index) => wall.set(throughWalls(walls.behindWalls[index]!), now));
+    whaleSound.update(whales.map((whale, index) => ({ ...whale, heardFrom: heardFrom(whale.at, mouth, walls.behindWalls[index]!, walls.opening) })), ears.position, seconds);
+  };
 
   const rumbleCut = new BiquadFilterNode(context, { type: 'highpass', frequency: BREATH_VOICE.rumbleHertz });
   const throat = new BiquadFilterNode(context, { type: 'lowpass' });
@@ -106,20 +131,22 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
 
   const rumbleTone = new BiquadFilterNode(context, { type: 'lowpass', frequency: WIND_VOICE.rumbleHertz, Q: 0.7 });
   const rumbleLevel = new GainNode(context, { gain: 0 });
-  loopOf().connect(rumbleTone).connect(rumbleLevel).connect(master);
+  loopOf().connect(rumbleTone).connect(rumbleLevel).connect(windWalls.into);
   const whistleTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 400, Q: WIND_VOICE.whistleSharpness });
   const whistleLevel = new GainNode(context, { gain: 0 });
-  loopOf().connect(whistleTone).connect(whistleLevel).connect(master);
+  loopOf().connect(whistleTone).connect(whistleLevel).connect(windWalls.into);
   const rustles = Array.from({ length: WIND_VOICE.ringSources }, () => {
     const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: WIND_OVER.sand.hertz, Q: WIND_OVER.sand.sharpness });
     const level = new GainNode(context, { gain: 0 });
     const travel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
     const place = placed(context, WIND_VOICE.ringMetres);
-    loopOf(random() * NOISE_SECONDS).connect(tone).connect(level).connect(travel).connect(place).connect(master);
+    loopOf(random() * NOISE_SECONDS).connect(tone).connect(level).connect(travel).connect(place).connect(windWalls.into);
     return { tone, level, travel, place };
   });
   const follow = (param: AudioParam, value: number, now: number, seconds: number = WIND_VOICE.followSeconds): void => void param.setTargetAtTime(value, now, seconds);
   const blow = (scape: Soundscape, now: number): void => {
+    const { openness, opening } = scape.walls;
+    windWalls.set(windThroughWalls(openness), now);
     const here = windVoice(length(scape.windAt(scape.mouth)), scape.ground);
     follow(rumbleTone.frequency, here.rumbleHertz, now);
     follow(rumbleLevel.gain, here.rumbleLevel, now);
@@ -132,7 +159,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       follow(rustle.tone.Q, voice.hissSharpness, now, WIND_CHANGE_SECONDS);
       follow(rustle.level.gain, voice.hissLevel, now);
       follow(rustle.travel.delayTime, travelSeconds(spot, scape.ears.position), now);
-      moveTo(rustle.place, spot, now);
+      moveTo(rustle.place, heardFrom(spot, scape.mouth, 1 - openness, opening), now);
     });
   };
 
@@ -252,7 +279,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
         moveTo(waterPlace, scape.water, now);
         waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
       }
-      whaleSound.update(scape.whales, scape.ears.position, seconds);
+      hearWhales(scape, seconds, now);
       blow(scape, now);
       spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);

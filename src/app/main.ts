@@ -31,6 +31,7 @@ import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
+import { createWalls } from './audio/walls.ts';
 import { type HeardWhale } from './audio/whale-loudness.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
@@ -99,6 +100,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const standing = solidGround(planet);
   const volume = createVolume((point) => standing(point) && !dug.dugAt(point));
   const sight = sightAmong(createSight(volume), sanctuaries.standing);
+  const walls = createWalls(sight);
   const digging = createDigging(planet, dug, volume);
   const camera = createFollowCamera(sight, START_ZOOM);
   const pointOfView = createPointOfView();
@@ -267,7 +269,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales: whalesHeard(ears.eye, simulation.seconds()), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
+    const whales = whalesHeard(ears.eye, simulation.seconds());
+    const { head } = simulation.body();
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales, walls: walls.step(head, whales.map(({ at }) => at), seconds), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const quake = sanctuaries.quakeAt(walker.position);
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
