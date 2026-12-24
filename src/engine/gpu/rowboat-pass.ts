@@ -1,0 +1,85 @@
+/** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
+import type { SolidMesh } from '../mesh/solid-mesh.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { rowboatWgsl } from './shaders/rowboat.wgsl.ts';
+import type { FrameView } from './view.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, reach: 2.9, plainFrom: 26, oarsWithin: 90, within: 260 } as const;
+
+export interface RowboatPass {
+  readonly upload: (rows: Float32Array) => void;
+  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
+}
+
+interface Shelved {
+  readonly vertices: GPUBuffer;
+  readonly indices: GPUBuffer;
+  readonly count: number;
+}
+
+export function createRowboatPass(device: GPUDevice, world: WorldResources, seed: number): RowboatPass {
+  const shelve = (label: string, mesh: SolidMesh): Shelved => {
+    const vertices = device.createBuffer({ label, size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    const indices = device.createBuffer({ label, size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(vertices, 0, mesh.vertices as Float32Array<ArrayBuffer>);
+    device.queue.writeBuffer(indices, 0, mesh.indices as Uint32Array<ArrayBuffer>);
+    return { vertices, indices, count: mesh.indices.length };
+  };
+  const hull = shelve('rowboat', rowboatMesh(BOAT_DETAIL.near));
+  const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
+  const oar = shelve('oar', oarMesh());
+  const module = device.createShaderModule({ label: 'rowboats', code: rowboatWgsl(seed) });
+  const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });
+  const pipeline = device.createRenderPipeline({
+    label: 'rowboats',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, rowsLayout] }),
+    vertex: {
+      module,
+      entryPoint: 'vertexMain',
+      buffers: [{ arrayStride: BOAT_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }, { shaderLocation: 2, offset: 32, format: 'float32x2' }] }],
+    },
+    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  let middles: readonly Vec3[] = [];
+
+  return {
+    upload: (rows) => {
+      const stride = ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats;
+      const count = Math.min(ROWBOATS_SEEN.most, rows.length / stride);
+      middles = Array.from({ length: count }, (_, boat) => [rows[boat * stride + 4]!, rows[boat * stride + 5]!, rows[boat * stride + 6]!]);
+      if (count > 0) device.queue.writeBuffer(placed, 0, rows as Float32Array<ArrayBuffer>, 0, count * stride);
+    },
+    draw: (pass, view) => {
+      const planes = sidePlanes(view.viewProjection);
+      const shown = middles
+        .map((middle, boat) => ({ boat, middle, metres: distanceBetween(middle, view.camera) }))
+        .filter(({ middle, metres }) => metres < ROWBOATS_SEEN.within && sphereTouches(planes, middle, ROWBOATS_SEEN.reach) && isOverHorizon(view.camera, middle, ROWBOATS_SEEN.reach));
+      if (shown.length === 0) return 0;
+      let points = 0;
+      const lay = ({ vertices, indices, count }: Shelved, copies: number, first: number): void => {
+        pass.setVertexBuffer(0, vertices);
+        pass.setIndexBuffer(indices, 'uint32');
+        pass.drawIndexed(count, copies, 0, 0, first);
+        points += count * copies;
+      };
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, group);
+      shown.forEach(({ boat, metres }) => {
+        const first = boat * ROWBOATS_SEEN.rowsEach;
+        lay(metres < ROWBOATS_SEEN.plainFrom ? hull : plainHull, 1, first);
+        if (metres < ROWBOATS_SEEN.oarsWithin) lay(oar, 2, first + 1);
+      });
+      return points / 3;
+    },
+  };
+}

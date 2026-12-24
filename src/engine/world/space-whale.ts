@@ -55,17 +55,17 @@ export const TWILIGHT_SHINE = {
   bendsLight: 0.4,
   neon: 2.5,
   tint: [1, 0.78, 1.15],
-  sparks: 60,
+  sparks: 80,
+  sparkLives: [4, 9],
   sparkLight: 24,
-  sparkCore: 0.0022,
+  sparkCore: 0.0014,
   smallest: 0.25,
   spikeLength: 0.03,
-  spikeThin: 0.0011,
+  spikeThin: 0.0003,
   ringRadius: 0.013,
-  ringThin: 0.0022,
-  ringShare: 0.05,
+  ringThin: 0.0011,
+  ringShare: 0.03,
   dispersion: 0.24,
-  twinkles: 2.6,
 } as const;
 
 export interface NebulaSpark {
@@ -77,16 +77,35 @@ export interface NebulaSpark {
 const GOLDEN = 0.618034;
 const shareOf = (index: number, stride: number): number => (index * stride) % 1;
 
-export const NEBULA_SPARKS: readonly NebulaSpark[] = Array.from({ length: TWILIGHT_SHINE.sparks }, (_, index) => {
-  const back = shareOf(index + 0.5, GOLDEN);
-  const around = 2 * Math.PI * shareOf(index, 0.754878);
-  const out = Math.sqrt(shareOf(index + 0.5, 0.569840)) * (1 - 0.45 * back);
+export function sparkAt(born: number): NebulaSpark {
+  const back = shareOf(born + 0.5, GOLDEN);
+  const around = 2 * Math.PI * shareOf(born, 0.754878);
+  const out = Math.sqrt(shareOf(born + 0.5, 0.569840)) * (1 - 0.45 * back);
   return {
     at: [0.15 * out * Math.cos(around), 0.13 - 0.1 * back + 0.13 * out * Math.sin(around), 0.22 - 1.24 * back],
-    size: TWILIGHT_SHINE.smallest + (1 - TWILIGHT_SHINE.smallest) * shareOf(index, 0.324718) ** 3,
-    hue: shareOf(index, 0.41),
+    size: TWILIGHT_SHINE.smallest + (1 - TWILIGHT_SHINE.smallest) * shareOf(born, 0.324718) ** 3,
+    hue: shareOf(born, 0.41),
   };
-});
+}
+
+export interface LitSpark extends NebulaSpark {
+  readonly glow: number;
+}
+
+export function litSparks(seconds: number): readonly LitSpark[] {
+  const [shortest, longest] = TWILIGHT_SHINE.sparkLives;
+  return Array.from({ length: TWILIGHT_SHINE.sparks }, (_, index) => {
+    const lives = seconds / (shortest + (longest - shortest) * shareOf(index, 0.569840)) + shareOf(index, GOLDEN);
+    const life = Math.floor(lives);
+    return { ...sparkAt(index + TWILIGHT_SHINE.sparks * life), glow: Math.sin(Math.PI * (lives - life)) ** 2 };
+  });
+}
+
+export const SPARK_FLOATS = 8;
+
+export function packSparks(seconds: number, out: Float32Array): void {
+  litSparks(seconds).forEach(({ at, size, hue, glow }, index) => out.set([...at, size, hue, glow], index * SPARK_FLOATS));
+}
 
 export interface Whale {
   readonly lengthMetres: number;

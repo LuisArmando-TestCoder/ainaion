@@ -102,3 +102,11 @@ test('a deep stroke has its bass held back and its middle brought a little forwa
   const deep = toneAt(3);
   assert.ok(deep.bassDecibels <= -10 && deep.middleDecibels > 1 && deep.middleDecibels <= 4);
 });
+
+test('a splash asked for above the waterline is small, never empty', () => {
+  for (const depth of [-2, -0.3, -0.1, 0]) {
+    assert.equal(largestBubble(depth), largestBubble(0));
+    const { bubbles, slap } = splash(0.5, depth, createRng(5));
+    assert.ok(renderWater(RATE, bubbles, slap, createRng(5)).length > 0);
+  }
+});

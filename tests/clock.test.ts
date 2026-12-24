@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advanceClock, STEP_SECONDS, MAX_STEPS_PER_FRAME } from '../src/engine/clock/fixed-step.ts';
+import { advanceClock, startFixedStepLoop, STEP_SECONDS, MAX_STEPS_PER_FRAME } from '../src/engine/clock/fixed-step.ts';
 
 function simulate(frameSeconds: number, totalSeconds: number, timeScale = 1): number {
   let pending = 0;
@@ -29,4 +29,16 @@ test('a paused clock never steps', () => {
 
 test('a long hitch is clamped instead of spiralling', () => {
   assert.ok(advanceClock(0, 5).steps <= MAX_STEPS_PER_FRAME);
+});
+
+test('an error in a step stops the world out loud, not in silence', () => {
+  const frames: FrameRequestCallback[] = [];
+  const before = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  const told: unknown[] = [];
+  const broken = new Error('no samples');
+  startFixedStepLoop({ step: () => { throw broken; }, draw: () => undefined, stopped: (error) => told.push(error) });
+  frames.shift()!(1e12);
+  globalThis.requestAnimationFrame = before;
+  assert.deepEqual([told, frames.length], [[broken], 0]);
 });

@@ -7,6 +7,7 @@ const BUDGET = {
   opening: { points: 4.7e6, passes: 42 },
   grass: { points: 4.7e6, passes: 42 },
   wood: { points: 5.2e6, passes: 42 },
+  boat: { points: 3.6e6, passes: 42 },
   garden: { points: 7.1e6, passes: 42 },
   'far-portal': { points: 6.9e6, passes: 52 },
   'sand-grass': { points: 2.9e6, passes: 42, hour: 'noon' },

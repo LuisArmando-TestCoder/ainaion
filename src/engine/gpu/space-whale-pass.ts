@@ -5,7 +5,7 @@ import type { Vec3 } from '../math/vec3.ts';
 import type { FrameView } from './view.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { farthestFirst, NEBULA, packWhale, whaleAt, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
+import { farthestFirst, NEBULA, packSparks, packWhale, SPARK_FLOATS, TWILIGHT_SHINE, whaleAt, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
 import { WHALE_BONES, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
 import { packSwum, swumBones } from '../world/whale-swim.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -66,6 +66,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const bones = filled(swum, GPUBufferUsage.STORAGE);
   const indices = filled(whale.indices, GPUBufferUsage.INDEX);
   const uniform = filled(poses, GPUBufferUsage.UNIFORM);
+  const lit = new Float32Array(TWILIGHT_SHINE.sparks * SPARK_FLOATS);
+  const sparks = filled(lit, GPUBufferUsage.UNIFORM);
   const visibility = GPUShaderStage.FRAGMENT;
   const whaleLayout = device.createBindGroupLayout({
     label,
@@ -85,6 +87,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       { binding: 0, visibility, texture: { sampleType: 'depth' } },
       { binding: 1, visibility, texture: { sampleType: 'float' } },
       { binding: 2, visibility, texture: { sampleType: 'depth' } },
+      { binding: 3, visibility, buffer: { type: 'uniform' } },
     ],
   });
   const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
@@ -134,7 +137,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     if (kept) return kept;
     const target = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'whale skin', size: [scene.color.width, scene.color.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
     const [color, depth] = [target(SCENE_FORMAT), target(DEPTH_FORMAT)];
-    const group = device.createBindGroup({ label: 'whale nebula', layout: seenLayout, entries: [scene.depth, color, depth].map((texture, binding) => ({ binding, resource: texture.createView() })) });
+    const group = device.createBindGroup({ label: 'whale nebula', layout: seenLayout, entries: [...[scene.depth, color, depth].map((texture, binding) => ({ binding, resource: texture.createView() })), { binding: 3, resource: { buffer: sparks } }] });
     const skin = { color, depth, group };
     skins.set(scene, skin);
     return skin;
@@ -178,6 +181,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
         packWhale(herd, index, seconds, poses, slot);
         packSwum(swumBones(herd[index]!, whale.bones, seconds), whale.bones, swum, slot * WHALE_BONES * DUAL_QUATERNION_FLOATS);
       });
+      packSparks(seconds, lit);
+      device.queue.writeBuffer(sparks, 0, lit);
       device.queue.writeBuffer(uniform, 0, poses);
       device.queue.writeBuffer(bones, 0, swum);
       rays.upload(order, seconds, sun, eye);

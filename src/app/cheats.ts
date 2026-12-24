@@ -6,8 +6,8 @@ const HOURS = 24;
 export const CHEAT_SUN = { dawn: -0.06, dusk: 0.1 } as const;
 export const CHEAT_HOURS = ['dawn', 'noon', 'dusk', 'midnight'] as const;
 export type CheatHour = (typeof CHEAT_HOURS)[number];
-export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'sand-grass' | 'path' | 'monster' | 'giant' | 'whale-rays' | 'ships' | 'ship-formation' | 'ship-stunt' | 'ship-crash' | 'great-ship' | 'medusas';
-export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars', 'ruins', 'wood', 'canyon', 'mountain', 'sand-grass', 'path', 'monster', 'giant', 'whale-rays', 'ships', 'ship-formation', 'ship-stunt', 'ship-crash', 'great-ship', 'medusas'];
+export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'sand-grass' | 'path' | 'monster' | 'giant' | 'whale-rays' | 'ships' | 'ship-formation' | 'ship-stunt' | 'ship-crash' | 'great-ship' | 'medusas' | 'boat';
+export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars', 'ruins', 'wood', 'canyon', 'mountain', 'sand-grass', 'path', 'monster', 'giant', 'whale-rays', 'ships', 'ship-formation', 'ship-stunt', 'ship-crash', 'great-ship', 'medusas', 'boat'];
 
 export function hourOf(name: CheatHour, position: Vec3): number {
   if (name === 'noon') return HOURS / 2;

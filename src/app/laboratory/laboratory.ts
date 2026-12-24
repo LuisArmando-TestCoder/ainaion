@@ -524,6 +524,10 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
         show();
         if (pages.scrollLeft < pages.clientWidth) view?.draw(frameSeconds);
       },
+      stopped: (error) => {
+        part('says').textContent = 'The laboratory stopped on an error. Close it and open it again to go on.';
+        reportError(error);
+      },
     },
     signal,
   );

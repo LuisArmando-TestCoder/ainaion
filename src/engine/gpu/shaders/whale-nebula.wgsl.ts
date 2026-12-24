@@ -1,5 +1,5 @@
 /** @central The nebula a space whale swims in and dissolves into. Each whale has a box in its own space, one whale long to a unit; a ray marches through the box, gathering gas that glows in the whale's hues, is lit by the stars embedded in it, and scatters sunlight, Saturn's light and the black hole's fire, shadowing itself. The clouds are read where their gas began before the fluid of whale-fluid.wgsl.ts carried it, so they bend and curl around the swimming body, and stirred gas glows. While the sun stands low the gas shines by itself: it lets the bright sky through, its light splits into neon bands by the way it travelled, and sparks burn in it with rays and rings that split into colours. The skin is laid in where the ray meets it. The output is light with cover in alpha. */
-import { NEBULA, NEBULA_SPARKS, NEBULA_STARS, TWILIGHT_SHINE } from '../../world/space-whale.ts';
+import { NEBULA, NEBULA_STARS, TWILIGHT_SHINE } from '../../world/space-whale.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { whaleLightWgsl } from './whale-light.wgsl.ts';
@@ -11,9 +11,16 @@ const channels = (scaleOf: (step: number) => number): string => vec3([1, 0, -1].
 export function whaleNebulaWgsl(seed: number): string {
   return `
 ${whaleLightWgsl(seed)}
+struct Spark {
+  at: vec3f,
+  size: f32,
+  hue: f32,
+  glow: f32,
+}
 @group(2) @binding(0) var sceneDepth: texture_depth_2d;
 @group(2) @binding(1) var skinLight: texture_2d<f32>;
 @group(2) @binding(2) var skinDepth: texture_depth_2d;
+@group(2) @binding(3) var<uniform> sparks: array<Spark, ${T.sparks}>;
 @group(3) @binding(0) var gasBefore: texture_3d<f32>;
 @group(3) @binding(1) var gasNow: texture_3d<f32>;
 @group(3) @binding(2) var tankSampler: sampler;
@@ -29,8 +36,6 @@ const PALE_BLUE = vec3f(0.55, 0.85, 1.0);
 const EMBEDDED = array<vec4f, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ at, bright }) => `vec4f(${[...at, bright].map(f).join(', ')})`).join(', ')});
 const EMBEDDED_WARMTH = array<f32, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ warm }) => f(warm)).join(', ')});
 
-const SPARKS = array<vec4f, ${NEBULA_SPARKS.length}>(${NEBULA_SPARKS.map(({ at, size }) => `vec4f(${[...at, size].map(f).join(', ')})`).join(', ')});
-const SPARK_HUES = array<f32, ${NEBULA_SPARKS.length}>(${NEBULA_SPARKS.map(({ hue }) => f(hue)).join(', ')});
 const SPLIT = ${channels((step) => 1 + step * T.dispersion)};
 
 struct GasOut {
@@ -129,24 +134,23 @@ fn sparkFlare(origin: vec3f, direction: vec3f, up: vec3f, limit: f32, pixel: f32
   let right = normalize(cross(direction, up));
   let above = cross(right, direction);
   var light = vec3f(0.0);
-  for (var i = 0; i < ${NEBULA_SPARKS.length}; i++) {
-    let spark = SPARKS[i];
-    let toSpark = spark.xyz - origin;
+  for (var i = 0; i < ${T.sparks}; i++) {
+    let spark = sparks[i];
+    let toSpark = spark.at - origin;
     let along = dot(toSpark, direction);
     let aside = abs(vec2f(dot(toSpark, right), dot(toSpark, above)));
     let away = length(aside);
-    let size = spark.w;
+    let size = spark.size;
     if (along <= 0.0 || along > limit || away > ${f(T.spikeLength * 5)} * size) {
       continue;
     }
-    let beat = 0.72 + 0.28 * sin(frame.camera.w * ${f(T.twinkles)} * (0.6 + SPARK_HUES[i]) + 40.0 * SPARK_HUES[i]);
     let core = ${f(T.sparkCore)} * size + pixel;
-    let long = SPLIT * ${f(T.spikeLength)} * size * beat;
-    let thin = ${f(T.spikeThin)} * size + pixel * 0.7;
-    let spikes = exp(-vec3f(aside.x) / long) * exp(-aside.y / thin) + exp(-vec3f(aside.y) / long) * exp(-aside.x / thin);
+    let long = SPLIT * ${f(T.spikeLength)} * size * (0.4 + 0.6 * spark.glow);
+    let thin = ${f(T.spikeThin)} * size + pixel * 0.5;
+    let spikes = exp(-vec3f(aside.x) / long) * exp(-aside.y * aside.y / (thin * thin)) + exp(-vec3f(aside.y) / long) * exp(-aside.x * aside.x / (thin * thin));
     let offRing = (vec3f(away) - SPLIT * ${f(T.ringRadius)} * size) / (${f(T.ringThin)} * size + pixel);
-    let hue = mix(vec3f(1.0), neon(SPARK_HUES[i]), 0.55);
-    light += beat * size * (hue * smoothstep(core * 1.8, 0.0, away) + hue * spikes * 0.45 + exp(-offRing * offRing) * ${f(T.ringShare)});
+    let hue = mix(vec3f(1.0), neon(spark.hue), 0.55);
+    light += spark.glow * size * (hue * smoothstep(core * 1.3, 0.0, away) + hue * spikes * 0.45 + exp(-offRing * offRing) * ${f(T.ringShare)});
   }
   return light * ${f(T.sparkLight)};
 }

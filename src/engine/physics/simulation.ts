@@ -1,9 +1,11 @@
-/** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
+/** @central The one place the simulated world advances. `step` fixes the order: walker, turning and posture, shield, ragdoll, or in a boat the oars, hull and rower in their place, then wind, effort and breath, footprints, creatures, sounds. `carry` moves all of it through a portal. */
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
-import { add, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
+import { blendedBodily, withWristsMoved } from '../body/pose-blend.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
@@ -20,14 +22,16 @@ import { createMonster, risingAt, stepMonster, type Monster } from '../life/mons
 import { throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
-import { nearestWater, noiseAt, type Noise } from './noises.ts';
+import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from './noises.ts';
 import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
+import { type Boating, NO_ROWING, type Blade } from './boating.ts';
+import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning } from './turning.ts';
-import { aloft, createWalker, footingAround, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { createWindField, type WindField } from './wind.ts';
@@ -35,12 +39,14 @@ import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gatew
 import type { Passage } from '../world/portal.ts';
 import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { gaitWeight } from '../anim/gait.ts';
+import { handsInMotion, HANDS_IN_MOTION } from '../anim/hands.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
+  readonly isOnFoot: () => boolean;
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly wind: WindField;
@@ -52,6 +58,7 @@ export interface Simulation {
   readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
+  readonly hands: () => HandsPose;
   readonly headTurn: () => number;
   readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
@@ -66,6 +73,9 @@ export interface Simulation {
   readonly creatures: () => readonly Creature[];
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
+  readonly isAboard: () => boolean;
+  readonly isBoarding: () => boolean;
+  readonly stepAboard: () => boolean;
 }
 
 const QUIETEST_STEP = 0.4;
@@ -128,9 +138,42 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
   };
 }
 
+export const WAKE = { everyMetres: 0.45, from: 0.3, full: 2.2, everySeconds: 0.5, swayFull: 0.35, swayFrom: 0.05, surgeSways: 0.13 } as const;
+const DIP_RIPPLE = 1.1;
+
+function bladesAsLimbs(blades: readonly Blade[], before: readonly Blade[], feet: readonly LimbInWater[], seconds: number, waters: Waters): readonly LimbInWater[] {
+  const oars = blades.map((blade, index): LimbInWater => {
+    const was = before[index] ?? blade;
+    const waterDepth = Math.max(0, waterDepthOver(blade.at, waters));
+    const [isWet, wasWet] = [blade.isWet && waterDepth > 0, was.isWet && waterDepthOver(was.at, waters) > 0];
+    const crossing = isWet === wasWet ? null : isWet ? 'in' : 'out';
+    return { limb: blade.side === STARBOARD ? 'handR' : 'handL', position: scale(normalize(blade.at), Math.max(length(blade.at), waters.waterRadius)), under: isWet ? blade.under : 0, waterDepth, speed: distanceBetween(blade.at, was.at) / seconds, crossing };
+  });
+  return [...feet.map((foot) => ({ ...foot, under: 0, waterDepth: 0, crossing: null })), ...oars];
+}
+
+export const COMING_ALONGSIDE = { pace: 0.8, slowsWithin: 0.7, closeEnough: 0.09, squareTo: 0.16, turnGain: 4, quickestTurn: 2.2, longest: 10, farthestStart: 0.45, joinsIn: 0.7, handsClear: 0.44, partsIn: 1.1 } as const;
+
+interface Joining {
+  readonly from: BodyPose;
+  readonly hands: HandsPose;
+  readonly spent: number;
+  readonly within: number;
+}
+
+interface Moved {
+  readonly pose: BodyPose;
+  readonly hands: HandsPose;
+  readonly landed: readonly Side[];
+  readonly footing: Ground;
+  readonly demands: readonly Demand[];
+  readonly splashes: readonly Noise[];
+}
+
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating): Simulation {
+  const ground = boating?.withHulls(land) ?? land;
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
@@ -155,9 +198,119 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position));
   let isFriend = false;
+  let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
+  let hands: HandsPose = EASY_HANDS;
+  let joining: Joining | null = null;
+  let comingAlongside: number | null = null;
+  let blades: readonly Blade[] = [];
+  let sinceWake = 0;
+  let sinceSwell = 0;
+  let swayed = 0;
+  const stand = (next: WalkerState): void => {
+    walker = next;
+    posedSpeed = walker.speed;
+    target = worldTarget(walker, ground);
+    turning = createTurnState(target, walker, ground);
+    ragdoll = createRagdoll(target);
+  };
+  const joined = (pose: BodyPose, held: HandsPose, seconds: number): Pick<Moved, 'pose' | 'hands'> => {
+    if (!joining) return { pose, hands: held };
+    const spent = joining.spent + seconds;
+    const { from, hands: before, within } = joining;
+    const share = Math.min(1, spent / within);
+    joining = share < 1 ? { ...joining, spent } : null;
+    const eased = share * share * (3 - 2 * share);
+    const arc = Math.sin(Math.PI * eased);
+    return { pose: withWristsMoved(blendedBodily(from, pose, eased), scale(normalize(pose.pelvis), arc * COMING_ALONGSIDE.handsClear)), hands: openedHands(blendedHands(before, held, eased), arc) };
+  };
+  const alongside = (seconds: number): Pick<WalkerIntent, 'forward' | 'turn'> => {
+    const berth = boating?.berth(walker) ?? null;
+    comingAlongside = berth === null ? null : comingAlongside! + seconds;
+    if (berth === null) return { forward: 0, turn: 0 };
+    const away = scale(sub(berth.spot, normalize(walker.position)), waters.waterRadius);
+    const metres = length(away);
+    const isClose = metres < COMING_ALONGSIDE.closeEnough;
+    const wanted = isClose ? berth.facing : normalize(away);
+    const error = headingToward(walker, wanted);
+    const isLate = comingAlongside! > COMING_ALONGSIDE.longest;
+    if ((isClose && Math.abs(error) < COMING_ALONGSIDE.squareTo && Math.abs(walker.speed) < 0.15) || (isLate && metres < COMING_ALONGSIDE.farthestStart)) {
+      boating!.board(walker, elapsed);
+      joining = { from: shown, hands, spent: 0, within: COMING_ALONGSIDE.joinsIn };
+      comingAlongside = null;
+      return { forward: 0, turn: 0 };
+    }
+    if (isLate) comingAlongside = null;
+    const turn = Math.max(-COMING_ALONGSIDE.quickestTurn, Math.min(COMING_ALONGSIDE.quickestTurn, error * COMING_ALONGSIDE.turnGain));
+    const pace = COMING_ALONGSIDE.pace * Math.min(1, 0.25 + metres / COMING_ALONGSIDE.slowsWithin);
+    return { forward: isClose ? 0 : pace * Math.max(0, Math.cos(error)) ** 3, turn };
+  };
+
+  const underfoot = (): Ground => (ground.under(walker.position).radius > land.under(walker.position).radius ? ground : land);
+
+  const walk = (intent: WalkerIntent, seconds: number): Moved => {
+    const strokesBefore = strokesOf(walker);
+    const storm = stormAt(stormHeart, walker.position);
+    const headwind = -storm.share * dot(storm.outward, walker.forward);
+    const steering = comingAlongside === null ? (joining ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
+    const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
+    const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
+    walker = result.state;
+    posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
+    const floor = underfoot();
+    const footing = footingAround(floor, walker);
+    const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
+    const gust = wind.at(walker.position);
+    shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, storm.share > 0);
+    const nextTarget = shieldedPose(turned.pose, shield, gust);
+    turning = turned.state;
+    headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
+    const offTheGround = aloft(walker) || walker.feat !== 'none';
+    const body = stepRagdoll(ragdoll, target, nextTarget, seconds, floor, offTheGround);
+    target = nextTarget;
+    ragdoll = body.state;
+    impacts = body.impacts;
+    const isJoining = joining !== null;
+    const moving = blendedHands(hands, handsInMotion(walker.speed, walker.swim), 1 - Math.exp(-HANDS_IN_MOTION.settlesPerSecond * seconds));
+    const coming = joined(ragdoll.pose, moving, seconds);
+    const arrived = { pose: liftedClearOfGround(heldSteady(shownBefore, shown, coming.pose, seconds), floor), hands: coming.hands };
+    const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
+    return { ...arrived, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke };
+  };
+
+  const row = (boat: Boating, { oars = NO_ROWING }: WalkerIntent, seconds: number): Moved => {
+    const ride = boat.ride(walker, oars, wind.at(walker.position), elapsed, seconds);
+    walker = ride.walker;
+    posedSpeed = walker.speed;
+    shield = UNSHIELDED;
+    headTurn = idleMotion(elapsed + seconds).headYaw;
+    impacts = [];
+    sinceWake += Math.abs(walker.speed) * seconds;
+    if (sinceWake > WAKE.everyMetres && Math.abs(walker.speed) > WAKE.from) {
+      sinceWake = 0;
+      const bow = normalize(add(walker.position, scale(walker.forward, Math.sign(walker.speed) * 1.5)));
+      ripples.addFromHull('push', scale(bow, waters.waterRadius), elapsed, Math.min(1.3, (Math.abs(walker.speed) / WAKE.full) ** 2));
+    }
+    sinceSwell += seconds;
+    swayed = Math.max(swayed, ride.sway + Math.abs(walker.speed) * WAKE.surgeSways);
+    if (sinceSwell > WAKE.everySeconds) {
+      if (swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, waters.waterRadius), elapsed, Math.min(1, swayed / WAKE.swayFull));
+      [sinceSwell, swayed] = [0, 0];
+    }
+    const dips = ride.dips.filter(({ at }) => waterDepthOver(at, waters) > 0);
+    const splashes = dips.map((dip) => noiseAt('stroke', dip.at, STROKE_SPLASH * dip.force, true, waters));
+    dips.forEach((dip) => ripples.add(dip.at, elapsed, DIP_RIPPLE * dip.force));
+    wetLimbs = bladesAsLimbs(ride.blades, blades, wetLimbs.slice(0, 2), seconds, waters);
+    blades = ride.blades;
+    const arrived = joined(ride.pose, ride.hands, seconds);
+    if (ride.hasLeft) {
+      stand(ride.walker);
+      joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: COMING_ALONGSIDE.partsIn };
+    }
+    return { ...arrived, landed: [], footing: ground, demands: [{ source: 'oars', level: ride.effort }], splashes };
+  };
   return {
     ground,
     footprints,
@@ -165,32 +318,18 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     wind,
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
-      const strokesBefore = strokesOf(walker);
-      const storm = stormAt(stormHeart, walker.position);
-      const headwind = -storm.share * dot(storm.outward, walker.forward);
-      const result = stepWalker(walker, steered({ ...intent, headwind }, turning, walker), seconds, ground, ground.sea);
-      const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
-      walker = result.state;
-      posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
-      const footing = footingAround(ground, walker);
-      const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
-      const gust = wind.at(walker.position);
-      shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, storm.share > 0);
-      const nextTarget = shieldedPose(turned.pose, shield, gust);
-      turning = turned.state;
-      headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
-      const offTheGround = aloft(walker) || walker.feat !== 'none';
-      const body = stepRagdoll(ragdoll, target, nextTarget, seconds, ground, offTheGround);
-      target = nextTarget;
-      ragdoll = body.state;
-      [shownBefore, shown] = [shown, liftedClearOfGround(heldSteady(shownBefore, shown, ragdoll.pose, seconds), ground)];
-      wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
-      impacts = body.impacts;
+      const isRowing = boating?.isAboard() === true;
+      isOnFoot = !isRowing;
+      const moved = isRowing ? row(boating, intent, seconds) : walk(intent, seconds);
+      boating?.drift(elapsed, seconds);
+      [shownBefore, shown] = [shown, moved.pose];
+      hands = moved.hands;
+      if (!isRowing) wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
-      effort = stepEffort(effort, [...movementDemands(walker), ...demands], seconds);
+      effort = stepEffort(effort, [...moved.demands, ...demands], seconds);
       breath = stepBreath(breath, effort.exertion, joltOf(impacts), seconds);
-      const plants = turned.landed.map((side) => plantOf(shown, side, footing));
+      const plants = moved.landed.map((side) => plantOf(shown, side, moved.footing));
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
@@ -198,11 +337,11 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       monster = stepMonster(monster, { stranger: walker.position, terrain, isFriend, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
-        ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : []),
+        ...moved.splashes,
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
-      noises.filter((heard) => heard.wet).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
+      noises.filter((heard) => heard.wet && !(isRowing && heard.own)).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
       sinceWaterSearch += seconds;
       if (sinceWaterSearch >= WATER_SEARCH_SECONDS) {
         water = nearestWater(walker.position, walker.forward, waters);
@@ -210,6 +349,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       }
     },
     ride: (at, forward, seconds) => {
+      isOnFoot = false;
       const moved = sub(at, walker.position);
       walker = { ...walker, position: at, forward: normalize(tangentPart(forward, normalize(at))), speed: 0, fallSpeed: 0, grounded: false, swim: 0, wading: 0 };
       shown = Object.fromEntries(Object.entries(shown).map(([joint, place]) => [joint, add(place, moved)])) as unknown as BodyPose;
@@ -223,11 +363,9 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       monster = stepMonster(monster, { stranger: at, terrain, isFriend, through: throughDoor }, seconds);
     },
     teleport: (direction, heading = walker.forward) => {
-      walker = createWalker(normalize(direction), heading, ground);
-      posedSpeed = walker.speed;
-      target = worldTarget(walker, ground);
-      turning = createTurnState(target, walker, ground);
-      ragdoll = createRagdoll(target);
+      boating?.abandon();
+      [joining, comingAlongside, hands] = [null, null, EASY_HANDS];
+      stand(createWalker(normalize(direction), heading, ground));
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
     },
     carry: (passage) => {
@@ -242,8 +380,10 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       elapsed += Math.max(0, seconds);
     },
     walker: () => walker,
-    footDrags: () => SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))),
+    isOnFoot: () => isOnFoot,
+    footDrags: () => (isOnFoot ? SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))) : []),
     body: () => shown,
+    hands: () => hands,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
@@ -257,6 +397,14 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     sun: () => sunDirection(elapsed),
     creatures: herd.creatures,
     monster: () => monster,
+    isAboard: () => boating?.isAboard() === true,
+    isBoarding: () => comingAlongside !== null || boating?.isCrossing() === true,
+    stepAboard: () => {
+      if (!boating || joining || aloft(walker)) return false;
+      if (boating.isAboard()) return boating.leave();
+      comingAlongside = comingAlongside === null && boating.inReach(walker.position) ? 0 : null;
+      return comingAlongside !== null;
+    },
     befriend: (at) => {
       isFriend = true;
       monster = risingAt(monster, at, walker.position);
