@@ -61,7 +61,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const lensData = new Float32Array(FINISH_LENS.floats);
   const smooth = device.createSampler({ label: 'finish', magFilter: 'linear', minFilter: 'linear' });
   const adding: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
-  const settle = createFullscreenPass(device, 'settle', SETTLE_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler', 'color']);
+  const settle = createFullscreenPass(device, 'settle', SETTLE_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler']);
   const gatherBright = createFullscreenPass(device, 'bloom bright', bloomGatherWgsl(true), SCENE_FORMAT, ['color', 'sampler']);
   const gather = createFullscreenPass(device, 'bloom gather', bloomGatherWgsl(false), SCENE_FORMAT, ['color', 'sampler']);
   const spread = createFullscreenPass(device, 'bloom spread', BLOOM_SPREAD_WGSL, SCENE_FORMAT, ['color', 'sampler'], { color: adding, alpha: adding });
@@ -135,7 +135,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       const before = 1 - now;
       const buffer = { buffer: lens };
       const depth = scene.depth.createView();
-      settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth, scene.color.createView()), settled[now]!);
+      settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth), settled[now]!);
       levels[now]!.forEach(({ view, gather: group }, level) => (level === 0 ? gatherBright : gather).run(encoder, group, view));
       for (let level = spreads.length - 1; level >= 0; level--) spread.run(encoder, spreads[level]!, levels[now]![level]!.view, 'load');
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);

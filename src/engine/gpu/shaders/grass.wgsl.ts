@@ -1,4 +1,3 @@
-import { MOTION_WGSL } from './sway-motion.wgsl.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
@@ -146,7 +145,6 @@ struct BladeOut {
   @location(5) fade: f32,
   @location(6) card: vec3f,
   @location(7) lean: vec4f,
-  @location(8) moved: vec2f,
 }
 
 fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
@@ -163,7 +161,6 @@ fn windAt(flow: vec3f, seconds: f32, seed: f32) -> vec3f {
   return flow / speed * LEAN_REACH * (lean + flutter);
 }
 
-${MOTION_WGSL}
 fn gustOf(flow: vec3f) -> f32 {
   let calm = max(frame.windCentre.w, 0.5);
   return clamp((length(flow) - calm) / calm, 0.0, 1.0);
@@ -246,8 +243,6 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   out.fade = fade;
   out.card = vec3f(side, level, blade.ground.w);
   out.lean = vec4f(bend, gustOf(flow));
-  let bent = windAt(flow, frame.camera.w, blade.ground.w) - windAt(flow, frame.camera.w - frame.walker.w, blade.ground.w);
-  out.moved = pixelsMoved(world, bent * level * level * height * shortening);
   return out;
 }
 
@@ -274,7 +269,7 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;
   let color = albedo * (sunLight * (wrap + translucency + glint) + ambient);
-  return vec4f(color, motionMark(in.moved));
+  return vec4f(color, 1.0);
 }
 `;
 }

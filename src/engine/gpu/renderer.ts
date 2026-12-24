@@ -69,8 +69,6 @@ export interface Renderer {
   readonly partCosts: () => PartCosts;
 }
 
-const LONGEST_FRAME_SECONDS = 0.1;
-
 export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, treeSite: TreeSite): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
@@ -106,8 +104,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const stopwatch = createStopwatch(device);
   let isTimed = false;
   let frameIndex = 0;
-  let secondsBefore = 0;
-  let secondsPassed = 0;
   let offset: Offset = [0, 0];
 
   const put = (name: string, values: ArrayLike<number>): void => {
@@ -144,7 +140,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
-    put('walker', [...view.walker, secondsPassed]);
+    put('walker', [...view.walker, 0]);
     put('centre', [...view.centre, 0]);
     const bed = bedHolding(view.sandBeds, view.centre, view.sandBedPressed);
     world.showSandBed(bed);
@@ -211,8 +207,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       };
       stopwatch.wind(isTimed);
       frameIndex += 1;
-      secondsPassed = Math.min(Math.max(view.seconds - secondsBefore, 0), LONGEST_FRAME_SECONDS);
-      secondsBefore = view.seconds;
       offset = offsetInView(frameIndex, output.width, output.height);
       const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun) };
       upload(view);

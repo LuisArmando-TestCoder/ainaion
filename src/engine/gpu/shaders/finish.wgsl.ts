@@ -1,7 +1,6 @@
 /** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. FINISH holds every number that decides the look. */
 import { defineStruct } from '../struct-layout.ts';
 import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
-import { MOTION_READ_WGSL } from './sway-motion.wgsl.ts';
 import { COVER_WGSL, INTERLEAVED_WGSL } from './screen.wgsl.ts';
 
 export const FINISH = {
@@ -65,10 +64,8 @@ ${LENS_WGSL}
 @group(0) @binding(2) var picture: texture_2d<f32>;
 @group(0) @binding(3) var history: texture_2d<f32>;
 @group(0) @binding(4) var smoothSampler: sampler;
-@group(0) @binding(5) var sceneColor: texture_2d<f32>;
 ${COVER_WGSL}
 ${LUMINANCE_WGSL}
-${MOTION_READ_WGSL}
 fn toBrightnessAndTint(c: vec3f) -> vec3f {
   return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
 }
@@ -124,17 +121,12 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let extent = vec2i(textureDimensions(picture)) - vec2i(1);
   let now = textureLoad(picture, pixel, 0);
   var nearest = 0.0;
-  var foremost = pixel;
   var mean = vec3f(0.0);
   var square = vec3f(0.0);
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let at = clamp(pixel + vec2i(x, y), vec2i(0), extent);
-      let depth = textureLoad(sceneDepth, at, 0);
-      if (depth > nearest) {
-        nearest = depth;
-        foremost = at;
-      }
+      nearest = max(nearest, textureLoad(sceneDepth, at, 0));
       let c = toBrightnessAndTint(squeezed(textureLoad(picture, at, 0).rgb));
       mean += c;
       square += c * c;
@@ -143,7 +135,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   mean /= 9.0;
   let spread = sqrt(max(square / 9.0 - mean * mean, vec3f(0.0))) * ${f(FINISH.historySpread)};
   let ndc = clip.xy / vec2f(textureDimensions(picture)) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
-  let was = wasAt(ndc, nearest) - markedMotion(textureLoad(sceneColor, foremost, 0).a) / vec2f(textureDimensions(picture));
+  let was = wasAt(ndc, nearest);
   if (lens.camera.w <= 0.0 || any(was < vec2f(0.0)) || any(was > vec2f(1.0))) {
     return now;
   }
