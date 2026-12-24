@@ -30,4 +30,8 @@ export const FRAME = defineStruct('Frame', [
   { name: 'sunRight', type: 'vec4f' },
   { name: 'sunOver', type: 'vec4f' },
   { name: 'meadowShade', type: 'vec4f' },
+  { name: 'skyToward', type: 'vec4f' },
+  { name: 'skyAway', type: 'vec4f' },
+  { name: 'skyAcross', type: 'vec4f' },
+  { name: 'groundBounce', type: 'vec4f' },
 ]);

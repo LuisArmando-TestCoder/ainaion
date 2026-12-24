@@ -1,5 +1,7 @@
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
+import { SKY_LIGHT } from '../../world/sky-light.ts';
+import { TO_SATURN } from '../../world/saturn.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
@@ -8,6 +10,7 @@ import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
 import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { vec3 } from './wgsl-values.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
@@ -20,10 +23,22 @@ fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
   return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosine, 1.5));
 }
+`;
 
-fn skyAmbient(up: vec3f, sun: vec3f) -> vec3f {
+const AMBIENT_WGSL = `
+fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {
   let day = smoothstep(-0.25, 0.35, dot(up, sun));
-  return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day);
+  let tint = mix(frame.skyAway.rgb, frame.skyToward.rgb, 0.5 + 0.5 * dot(n, frame.skyAcross.xyz));
+  let saturn = ${vec3(SKY_LIGHT.saturnShine)} * frame.skyAcross.w * max(0.3 + 0.7 * dot(n, ${vec3(TO_SATURN)}), 0.0);
+  return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day) * tint + saturn;
+}
+
+fn skyAmbient(n: vec3f, sun: vec3f) -> vec3f {
+  return skyFacing(n, n, sun);
+}
+
+fn groundLight(n: vec3f, up: vec3f, sun: vec3f, sunLight: vec3f) -> vec3f {
+  return frame.groundBounce.rgb * sunLight * max(dot(up, sun), 0.0) * (0.5 - 0.5 * dot(n, up));
 }
 `;
 
@@ -89,6 +104,7 @@ ${FRAME.wgsl}
 ${WORLD_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
 ${SKY_WGSL}
+${AMBIENT_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${CUBE_SPHERE_WGSL}

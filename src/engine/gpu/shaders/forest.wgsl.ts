@@ -274,7 +274,7 @@ fn litTree(in: TreeOut) -> vec4f {
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   let open = in.traits.x;
-  let ambient = skyAmbient(up, sun) * mix(vec3f(1.0), frame.shadeTint.rgb, TINT_REACH) * open;
+  let ambient = skyFacing(normalize(in.normal), up, sun) * mix(vec3f(1.0), frame.shadeTint.rgb, TINT_REACH) * open;
   let bounced = in.sunLight * ${f(FOREST_LOOK.sunBounce)} * max(dot(up, sun), 0.0) * open;
   if (in.kinds.x == WOOD) {
     let skin = barkOf(in, up);

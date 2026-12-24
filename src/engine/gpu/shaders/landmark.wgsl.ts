@@ -286,7 +286,7 @@ fn landmarkFragment(in: LandmarkOut) -> @location(0) vec4f {
   let albedo = mix(in.shade, in.color, facing);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w);
   let grounded = mix(${f(LANDMARK_LIGHT.darkAtFoot)}, 1.0, in.light.y);
-  let bounce = vec3f(${LANDMARK_LIGHT.sandBounce.map(f).join(', ')}) * sunLight * clamp(dot(up, sun), 0.0, 1.0) * (0.5 - 0.5 * dot(n, up));
+  let bounce = groundLight(n, up, sun, sunLight);
   let color = albedo * (sunLight * facing + (skyAmbient(n, sun) + bounce) * grounded);
   return vec4f(color, 1.0);
 }

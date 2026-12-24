@@ -205,7 +205,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
     let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
     sparkle = smoothstep(${f(LEAF_SNOW.sparkleFrom)}, 1.0, dot(grain, halfway)) * snow * (1.0 - smoothstep(${f(LEAF_SNOW.sparkleNear)}, ${f(LEAF_SNOW.sparkleFar)}, length(toCamera)));
   }
-  let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun);
+  let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun) + groundLight(n, up, sun, sunLight);
   let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * ${f(SOLIDS.shine)};
   return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
 }
