@@ -5,7 +5,7 @@ import type { WorldResources } from './world-resources.ts';
 
 export interface FogPass {
   readonly volume: GPUTextureView;
-  readonly fill: (encoder: GPUCommandEncoder) => void;
+  readonly fill: (pass: GPUComputePassEncoder) => void;
 }
 
 const FOG_FORMAT: GPUTextureFormat = 'rgba16float';
@@ -22,13 +22,11 @@ export function createFogPass(device: GPUDevice, world: WorldResources, seed: nu
   const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: volume }] });
   return {
     volume,
-    fill: (encoder) => {
-      const pass = encoder.beginComputePass({ label: 'fog' });
+    fill: (pass) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.dispatchWorkgroups(Math.ceil(FOG.across / COLUMNS_PER_GROUP), Math.ceil(FOG.high / COLUMNS_PER_GROUP));
-      pass.end();
     },
   };
 }

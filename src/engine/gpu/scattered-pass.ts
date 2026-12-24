@@ -48,7 +48,7 @@ export const INSTANCE_COUNT_AT = 4;
 
 export interface GrassPass {
   readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
-  readonly look: (encoder: GPUCommandEncoder, camera: Vec3, walker: Vec3) => void;
+  readonly look: (pass: GPUComputePassEncoder, camera: Vec3, walker: Vec3) => void;
   readonly cast: (pass: GPURenderPassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
@@ -219,8 +219,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       compute.dispatchWorkgroups(Math.ceil((patches.length * layout.patchSide * layout.patchSide) / WORKGROUP));
       compute.end();
     },
-    look: (encoder, camera, walker) => {
-      if (isSeenFrom(camera, walker)) sight.choose(encoder);
+    look: (pass, camera, walker) => {
+      if (isSeenFrom(camera, walker)) sight.choose(pass);
     },
     cast: (pass) => {
       if (!castPipeline) return;

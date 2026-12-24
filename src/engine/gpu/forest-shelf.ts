@@ -1,4 +1,4 @@
-/** @central Holds the mesh of every tree model in every band. The far bands of all models are grown before the first picture; the closer ones, which cost more, are laid one a frame, and a tree whose own mesh is not ready yet borrows the next coarser one. */
+/** @central Holds the mesh of every tree model in every band. Every mesh is laid before the first picture, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. */
 import { growTree, treeMesh, type GrownTree } from '../mesh/forest/tree-model.ts';
 import { TREE_VERTEX } from '../mesh/forest/tree-brush.ts';
 import { BAND_NAMES, FOREST, TREE_KINDS, type Band } from '../world/forest.ts';
@@ -15,8 +15,6 @@ export const TREE_VERTEX_BUFFER: GPUVertexBufferLayout = {
   ],
 };
 
-const READY_AT_ONCE: readonly Band[] = ['speck', 'far'];
-
 interface Laid {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
@@ -24,34 +22,24 @@ interface Laid {
 }
 
 export interface ForestShelf {
-  readonly layNext: () => boolean;
   readonly draw: (pass: GPURenderPassEncoder, runs: readonly TreeRun[]) => number;
 }
 
 export function createForestShelf(device: GPUDevice, seed: number): ForestShelf {
   const models: readonly GrownTree[] = Array.from({ length: MODEL_COUNT }, (_, model) => growTree(TREE_KINDS[Math.floor(model / FOREST.variants)]!, model % FOREST.variants, seed));
-  const laid = new Map<Band, (Laid | undefined)[]>(BAND_NAMES.map((band) => [band, []]));
   const filled = (label: string, data: ArrayBufferLike, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data as ArrayBuffer);
     return buffer;
   };
-  const lay = (band: Band, model: number): void => {
-    const { vertices, indices } = treeMesh(models[model]!, band);
-    laid.get(band)![model] = { vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length };
+  const lay = (band: Band, model: GrownTree): Laid => {
+    const { vertices, indices } = treeMesh(model, band);
+    return { vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length };
   };
-  const everyModel = (band: Band): readonly (readonly [Band, number])[] => models.map((_, model) => [band, model] as const);
-  READY_AT_ONCE.flatMap(everyModel).forEach(([band, model]) => lay(band, model));
-  const waiting = BAND_NAMES.filter((band) => !READY_AT_ONCE.includes(band)).reverse().flatMap(everyModel);
-  const meshFor = (band: Band, model: number): Laid => BAND_NAMES.slice(BAND_NAMES.indexOf(band)).map((each) => laid.get(each)![model]).find((mesh) => mesh !== undefined)!;
+  const laid = new Map(BAND_NAMES.map((band) => [band, models.map((model) => lay(band, model))]));
   return {
-    layNext: () => {
-      const next = waiting.shift();
-      if (next) lay(...next);
-      return next !== undefined;
-    },
     draw: (pass, runs) => runs.reduce((triangles, { band, model, first, count }) => {
-      const mesh = meshFor(band, model);
+      const mesh = laid.get(band)![model]!;
       pass.setVertexBuffer(0, mesh.vertices);
       pass.setIndexBuffer(mesh.indices, 'uint32');
       pass.drawIndexed(mesh.count, count, 0, 0, first);

@@ -76,6 +76,11 @@ export function radiusOnSanctuary({ sanctuary, lift, trunk }: Standing, directio
   return Math.max(groundRadius, SEA_RADIUS + top + lift);
 }
 
+export function lidOver(standing: readonly Standing[], direction: Vec3): number {
+  const under = standing.filter(({ sanctuary, lift }) => lift > -SANCTUARY.sunk && isNear(sanctuary, direction));
+  return under.reduce((top, { lift }) => Math.max(top, SEA_RADIUS + HIGHEST + lift), 0);
+}
+
 function clearShareAmong({ sanctuary, lift }: Standing, from: Vec3, to: Vec3): number {
   const [a, b] = [toSanctuary(sanctuary, from), toSanctuary(sanctuary, to)];
   const span = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2);

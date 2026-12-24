@@ -1,5 +1,6 @@
-/** @central The menu on the page. It shows every option at once, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
+/** @central The menu on the page. It lays every option out on slides, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
 import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
+import { bindSlides } from './slides.ts';
 
 export const MENU_KEYS = ['Escape', 'Backquote'] as const;
 export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed'] as const;
@@ -30,7 +31,6 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
   const menu = part('#menu');
   const opener = part('#open');
   const status = part('[data-status]');
-  const verse = status.textContent;
 
   const isOpen = (): boolean => page.dataset.menu === 'open';
   const show = (open: boolean): void => {
@@ -40,7 +40,7 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
     opener.setAttribute('aria-expanded', String(open));
     if (open) menu.focus({ preventScroll: true });
     else {
-      status.textContent = verse;
+      status.textContent = '';
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     }
   };
@@ -54,6 +54,7 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
     else status.textContent = NOT_FOUND;
   };
 
+  bindSlides({ track: part('[data-slides]'), names: [...page.querySelectorAll<HTMLElement>('[data-slide]')], isShown: isOpen, isCalm: () => matchMedia('(prefers-reduced-motion: reduce)').matches }, signal);
   opener.addEventListener('click', () => show(!isOpen()), { signal });
   window.addEventListener(
     'keydown',

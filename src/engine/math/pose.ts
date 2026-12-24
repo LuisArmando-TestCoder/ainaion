@@ -1,0 +1,22 @@
+/** @central Where a solid thing is, how it is turned and how large it is, and the ways to place points with it, ride one pose on another and glide between two. */
+import { quaternionFromMatrix, rotateByQuaternion, type Quaternion } from './dual-quaternion.ts';
+import { blendedTurn, joined } from './quaternion.ts';
+import { add, cross, mix, normalize, scale, tangentPart, type Vec3 } from './vec3.ts';
+
+export interface Pose {
+  readonly at: Vec3;
+  readonly turn: Quaternion;
+  readonly size: number;
+}
+
+export function facingTurn(nose: Vec3, up: Vec3): Quaternion {
+  const ahead = normalize(nose);
+  const top = normalize(tangentPart(up, ahead));
+  return quaternionFromMatrix([...cross(top, ahead), ...top, ...ahead]);
+}
+
+export const placedBy = ({ at, turn, size }: Pose, local: Vec3): Vec3 => add(at, rotateByQuaternion(turn, scale(local, size)));
+
+export const riding = (carrier: Pose, { at, turn, size }: Pose): Pose => ({ at: placedBy(carrier, at), turn: joined(carrier.turn, turn), size: carrier.size * size });
+
+export const poseBetween = (from: Pose, to: Pose, share: number): Pose => ({ at: mix(from.at, to.at, share), turn: blendedTurn([from.turn, to.turn], [1 - share, share]), size: from.size + (to.size - from.size) * share });

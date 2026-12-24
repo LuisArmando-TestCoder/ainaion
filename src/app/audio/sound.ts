@@ -14,6 +14,7 @@ import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-v
 import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
+import { createShipVoice, type ShipHeard } from './ship-voice.ts';
 import { createWhaleSound } from './whale-sound.ts';
 import { heardFrom, type Muffled, type Surroundings, throughWalls, WALL_SOUND, windThroughWalls } from './walls.ts';
 import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice } from './wind-voice.ts';
@@ -25,6 +26,7 @@ export interface Soundscape {
   readonly noises: readonly Noise[];
   readonly limbsInWater: readonly LimbInWater[];
   readonly giants: readonly GiantHeard[];
+  readonly ship: ShipHeard;
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
   readonly whales: readonly HeardWhale[];
@@ -162,7 +164,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       follow(rustle.tone.frequency, voice.hissHertz, now, WIND_CHANGE_SECONDS);
       follow(rustle.tone.Q, voice.hissSharpness, now, WIND_CHANGE_SECONDS);
       follow(rustle.level.gain, voice.hissLevel, now);
-      follow(rustle.travel.delayTime, travelSeconds(spot, scape.ears.position), now);
+      follow(rustle.travel.delayTime, Math.min(LONGEST_TRAVEL_SECONDS, travelSeconds(spot, scape.ears.position)), now);
       moveTo(rustle.place, heardFrom(spot, scape.mouth, 1 - openness, opening), now);
     });
   };
@@ -278,6 +280,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     if (splashesAround(heard)) pour(splash(heard.strength, heard.waterDepth, random), start, place);
   };
 
+  const shipVoice = createShipVoice(context, noise, random, master);
   let sidechain = OPEN;
   let slowed = 0;
   return {
@@ -296,13 +299,14 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       waterLevel.gain.setTargetAtTime(scape.water ? WATER.level : 0, now, WATER.fadeSeconds);
       if (scape.water) {
         moveTo(waterPlace, scape.water, now);
-        waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
+        waterTravel.delayTime.setTargetAtTime(Math.min(LONGEST_TRAVEL_SECONDS, travelSeconds(scape.water, scape.ears.position)), now, WATER.fadeSeconds);
       }
       hearWhales(scape, seconds, now);
       blow(scape, now);
       spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);
+      shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
     setMuted: (isMuted) => void master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS),

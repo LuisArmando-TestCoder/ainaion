@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { onWholeTexels, sunAxes } from '../src/engine/world/sun-lens.ts';
-import { shadeLens } from '../src/engine/gpu/passing-shade.ts';
+import { hasSkyMoved, shadeLens } from '../src/engine/gpu/passing-shade.ts';
 import { PASSING_SHADE } from '../src/engine/gpu/shaders/passing-shade-look.ts';
 
 const SHADERS = new URL('../src/engine/gpu/shaders/', import.meta.url);
@@ -46,4 +46,13 @@ test('nothing that scatters may read shade that moves every frame', () => {
     const source = readFileSync(new URL(file, SHADERS), 'utf8');
     for (const [, scatter] of source.matchAll(/export function \w*[sS]catterWgsl[^{]*\{([\s\S]*?)\n\}/g)) assert.doesNotMatch(scatter!, passing, file);
   }
+});
+
+test('the shade of the clouds is drawn again only once the sun or the clouds have moved enough to be seen', () => {
+  const sky = { sun: HIGH_SUN, cloudDrift: [0, 0, 0] as const, cloudCoverage: 0.5 };
+  assert.equal(hasSkyMoved(undefined, sky), true);
+  assert.equal(hasSkyMoved(sky, { ...sky, cloudDrift: [0.0001, 0, 0] }), false);
+  assert.equal(hasSkyMoved(sky, { ...sky, cloudDrift: [0.01, 0, 0] }), true);
+  assert.equal(hasSkyMoved(sky, { ...sky, cloudCoverage: 0.6 }), true);
+  assert.equal(hasSkyMoved(sky, { ...sky, sun: normalize([HIGH_SUN[0] + 0.1, HIGH_SUN[1], HIGH_SUN[2]]) }), true);
 });

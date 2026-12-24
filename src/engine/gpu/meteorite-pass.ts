@@ -1,13 +1,20 @@
 /** @central Draws every meteorite of the strand from its number alone, in two draws: boulders on a fine mesh, stones on a coarse one. It clears the color and depth it is given, and the space whales are drawn into the same pair after it, so each hides the other where it is nearer. */
 import { indexed, type IndexedTriangles } from '../mesh/indexed.ts';
 import { rockTriangles } from '../mesh/rock-mesh.ts';
-import { METEORITE_COUNT, METEORITES } from '../world/meteorites.ts';
+import { GONE_WORDS, METEORITE_COUNT, METEORITES, MOST_SHARDS } from '../world/meteorites.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { meteoriteWgsl } from './shaders/meteorite.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
+export interface StruckRocks {
+  readonly gone: Uint32Array;
+  readonly shards: Float32Array;
+  readonly shardCount: number;
+}
+
 export interface MeteoritePass {
+  readonly upload: (struck: StruckRocks) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, into: { readonly color: GPUTexture; readonly depth: GPUTexture }, region?: ScreenRegion) => void;
 }
 
@@ -26,7 +33,9 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
   };
   const vertices = buffered(GPUBufferUsage.VERTEX, boulder.vertices, stone.vertices);
   const indices = buffered(GPUBufferUsage.INDEX, boulder.indices, stone.indices);
-  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }] });
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const struck = device.createBuffer({ label, size: (GONE_WORDS + MOST_SHARDS * 4) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  let shardCount = 0;
   const module = device.createShaderModule({ label, code: meteoriteWgsl(seed) });
   const pipeline = device.createRenderPipeline({
     label,
@@ -40,11 +49,16 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
   const groupFor = (scene: SceneTargets): GPUBindGroup => {
     const kept = groups.get(scene);
     if (kept) return kept;
-    const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: scene.depth.createView() }] });
+    const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: scene.depth.createView() }, { binding: 1, resource: { buffer: struck } }] });
     groups.set(scene, group);
     return group;
   };
   return {
+    upload: (hit) => {
+      shardCount = hit.shardCount;
+      device.queue.writeBuffer(struck, 0, hit.gone as Uint32Array<ArrayBuffer>);
+      if (shardCount > 0) device.queue.writeBuffer(struck, GONE_WORDS * 4, hit.shards as Float32Array<ArrayBuffer>, 0, shardCount * 4);
+    },
     draw: (encoder, scene, into, region) => {
       const pass = encoder.beginRenderPass({
         label,
@@ -59,6 +73,7 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
       pass.setIndexBuffer(indices, 'uint32');
       pass.drawIndexed(boulder.indices.length, METEORITES.boulders);
       pass.drawIndexed(stone.indices.length, METEORITE_COUNT - METEORITES.boulders, boulder.indices.length, boulder.vertices.length / FLOATS_EACH, METEORITES.boulders);
+      if (shardCount > 0) pass.drawIndexed(boulder.indices.length, shardCount, 0, 0, METEORITE_COUNT);
       pass.end();
     },
   };

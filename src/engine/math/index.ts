@@ -5,6 +5,7 @@ export * from './even-net.ts';
 export * from './frustum.ts';
 export * from './mat4.ts';
 export * from './min-heap.ts';
+export * from './pose.ts';
 export * from './quaternion.ts';
 export * from './vec3.ts';
 export * from './smoothstep.ts';

@@ -1,4 +1,5 @@
 /** @central A giant to listen to: it passes the ears at a distance, over land and through water, played through the game's own sound code into a recording. scripts/listen-giants.mjs runs it in a browser and writes the file. */
+import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
 import giantBytes from '../assets/giant.bin';
 import { createSound } from '../src/app/audio/sound.ts';
 import { CALM } from '../src/engine/body/index.ts';
@@ -36,7 +37,7 @@ export async function recordGiantWalk(seconds: number): Promise<{ readonly chann
     giants.step(STEP, context.currentTime, still, [position]);
     const heard = giants.heard();
     heard[0]!.steps.forEach(({ kind, ground, waterDepth }) => note.push(`${context.currentTime.toFixed(1)} s ${kind} ${waterDepth > 0 ? `in ${waterDepth.toFixed(1)} m of water` : `on ${ground}`}`));
-    sound.update({ ears: { position, forward: scale(halfway.right, -1), up: beside }, breath: CALM, mouth: position, noises: [], limbsInWater: [], giants: heard, whales: [], walls: { openness: 1, opening: beside, behindWalls: heard.map(() => 0) }, pouring: null, water: null, ground: groundKindAt(planet, beside), windAt: still }, STEP);
+    sound.update({ ears: { position, forward: scale(halfway.right, -1), up: beside }, breath: CALM, mouth: position, noises: [], limbsInWater: [], ship: NO_SHIP, giants: heard, whales: [], walls: { openness: 1, opening: beside, behindWalls: heard.map(() => 0) }, pouring: null, water: null, ground: groundKindAt(planet, beside), windAt: still }, STEP);
   };
   const ticks = Math.floor(seconds / STEP) - 1;
   for (let tick = 0; tick < ticks; tick++) {

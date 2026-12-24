@@ -1,0 +1,82 @@
+/** @central Draws the wrecks and the great ship built from them, block by block, inside the pass of the land, so they share its depth, shadows and air. A piece that is not in the world is skipped by its power being below zero, and while no piece is, nothing is drawn. */
+import { rotateByQuaternion } from '../math/dual-quaternion.ts';
+import type { Pose } from '../math/pose.ts';
+import { scale, sub, type Vec3 } from '../math/vec3.ts';
+import { GREAT_PIECES } from '../world/great-ship.ts';
+import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { greatShipWgsl, PAINTS_EACH } from './shaders/great-ship.wgsl.ts';
+import { PRISM_FLOATS, prismFloats, verticesOf } from './ship-pass.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const PIECE_FLOATS = 20;
+export const GREAT_PIECE_FLOATS = GREAT_PIECES.length * PIECE_FLOATS;
+
+export interface PieceShown {
+  readonly pose: Pose;
+  readonly tone: number;
+  readonly heat: number;
+  readonly power: number;
+  readonly isPrinted: boolean;
+}
+
+export interface GreatShipPass {
+  readonly upload: (pieces: Float32Array) => void;
+  readonly draw: (pass: GPURenderPassEncoder) => number;
+}
+
+export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Float32Array): void {
+  GREAT_PIECES.forEach(({ centre }, index) => {
+    const piece = pieces[index];
+    const at = index * PIECE_FLOATS;
+    if (!piece) {
+      out.fill(-1, at, at + PIECE_FLOATS);
+      return;
+    }
+    const { pose, tone, heat, power, isPrinted } = piece;
+    const axis = (direction: Vec3): Vec3 => rotateByQuaternion(pose.turn, scale(direction, pose.size));
+    out.set([...axis([1, 0, 0]), 0, ...axis([0, 1, 0]), 0, ...axis([0, 0, 1]), 0, ...sub(pose.at, axis(centre)), 1, tone, heat, power, isPrinted ? 2 : 1], at);
+  });
+}
+
+const isShown = (pieces: Float32Array): boolean => GREAT_PIECES.some((_, index) => pieces[index * PIECE_FLOATS + PIECE_FLOATS - 1]! > 0);
+
+export function createGreatShipPass(device: GPUDevice, world: WorldResources, seed: number): GreatShipPass {
+  const label = 'great ship';
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const poses = device.createBuffer({ label, size: GREAT_PIECES.length * PIECE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const layout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' as const } })) });
+  const module = device.createShaderModule({ label, code: greatShipWgsl(seed) });
+  const forms = (Object.keys(PRISM_SIDES) as PrismForm[]).map((form) => {
+    const floats = Float32Array.from(GREAT_PIECES.flatMap(({ shapes }, piece) => [...prismFloats(shapes.filter((shape) => shape.form === form))].map((value, at) => (at % PRISM_FLOATS === PRISM_FLOATS - 1 ? value + piece * PAINTS_EACH : value))));
+    const shapes = device.createBuffer({ label: `${label} ${form}s`, size: floats.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(shapes, 0, floats);
+    const pipeline = device.createRenderPipeline({
+      label: `${label} ${form}s`,
+      layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+      vertex: { module, entryPoint: 'pieceVertex', constants: { sides: PRISM_SIDES[form] } },
+      fragment: { module, entryPoint: 'pieceFragment', targets: [{ format: SCENE_FORMAT }] },
+      primitive: { topology: 'triangle-list', cullMode: 'back' },
+      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    });
+    const group = device.createBindGroup({ label, layout, entries: [poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    return { pipeline, group, count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
+  });
+  let isDrawn = false;
+  return {
+    upload: (pieces) => {
+      isDrawn = isShown(pieces);
+      if (isDrawn) device.queue.writeBuffer(poses, 0, pieces as Float32Array<ArrayBuffer>);
+    },
+    draw: (pass) => {
+      if (!isDrawn) return 0;
+      pass.setBindGroup(0, world.group);
+      forms.forEach(({ pipeline, group, count, vertices }) => {
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(1, group);
+        pass.draw(vertices, count);
+      });
+      return forms.reduce((sum, { count, vertices }) => sum + (count * vertices) / 3, 0);
+    },
+  };
+}

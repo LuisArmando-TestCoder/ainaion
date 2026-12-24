@@ -20,6 +20,8 @@ import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createShipPass } from './ship-pass.ts';
+import { createGreatShipPass } from './great-ship-pass.ts';
+import { createPlumePass } from './plume-pass.ts';
 import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
 import { createSanctuaryPass } from './sanctuary-pass.ts';
@@ -40,6 +42,8 @@ import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createNightwingPass } from './nightwing-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
+import { createMedusaPass } from './medusa-pass.ts';
+import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
 import { FRAME } from './frame-layout.ts';
@@ -71,7 +75,6 @@ export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
   readonly carry: (passage: Passage) => void;
   readonly growTree: (seconds: number) => void;
-  readonly layTrees: () => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
   readonly timeParts: (isWatched: boolean) => void;
@@ -83,7 +86,12 @@ export interface Ways {
   readonly butterflies: Float32Array<ArrayBuffer>;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Renderer {
+export interface SkyDwellers {
+  readonly whales: readonly Whale[];
+  readonly medusas: readonly Medusa[];
+}
+
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, sky: SkyDwellers, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -108,8 +116,11 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
   const cloudShade = createCloudShadePass(device, world.frame, noise, passing.clouds);
-  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, herd);
+  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, sky.whales);
+  const medusas = createMedusaPass(device, world.frame, noise, sky.medusas);
   const ships = createShipPass(device, world, planet.seed);
+  const greatShip = createGreatShipPass(device, world, planet.seed);
+  const plumes = createPlumePass(device, world, planet.seed);
   const sanctuaries = createSanctuaryPass(device, world, planet.seed);
   const pits = createPitPass(device, world, planet.seed);
   let dugShown = -1;
@@ -176,7 +187,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const finish = createFinishPass(device, format);
   const pipeline = createViewPipeline(
     device,
-    { butterflies: createButterflyPass(device, world, planet.seed, ways.butterflies), terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, nightwings, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
+    { butterflies: createButterflyPass(device, world, planet.seed, ways.butterflies), terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -184,7 +195,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   );
 
   const upload = (view: FrameView): void => {
-    shelf.layNext();
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     device.queue.writeBuffer(world.giantPrints, 0, view.giantPrints);
@@ -197,8 +207,11 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);
     ships.upload(view);
+    greatShip.upload(view.pieces);
+    plumes.upload(view.puffs, view.puffCount);
     nightwings.upload(view.nightwings);
     whales.upload(view.seconds, view.camera, view.sun);
+    whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
@@ -209,9 +222,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   return {
     carry: finish.carry,
     growTree: glowTree.settle,
-    layTrees: () => {
-      while (shelf.layNext());
-    },
     settleGas: whales.settle,
     showRays: whales.showRays,
     timeParts: (isWatched) => {
@@ -230,9 +240,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
-        if (runs('cloud shade')) cloudShade(encoder);
+        if (runs('cloud shade')) cloudShade(encoder, view);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
+        if (runs('medusas')) medusas.step(encoder, view);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
       });
     },

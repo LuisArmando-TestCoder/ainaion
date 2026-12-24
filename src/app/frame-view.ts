@@ -7,6 +7,7 @@ import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
+import type { AdventureShown } from './ship-adventure.ts';
 import type { ShipsShown } from './sky-flock.ts';
 import type { ShownGiants } from './giants-shown.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
@@ -32,16 +33,18 @@ export interface SandShown {
   readonly giantPrints: Float32Array;
 }
 
+export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
 export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness'>;
-export type Flyers = ShipsShown & Pick<FrameView, 'nightwings'>;
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, flyers: Flyers, trees: ReturnType<Forest['plots']>): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, giants, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
-  return withPortals({ ...view, ...flyers, dug, sanctuaries, ...mood, trees }, shot, gateways);
+  const { isAboard, casting, ...wrecks } = adventure;
+  const [being, ...others] = view.casting;
+  return withPortals({ ...view, ...sky, ...wrecks, casting: [...(isAboard ? [] : [being!]), ...casting, ...others], dug, sanctuaries, ...mood, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | keyof Mood | keyof Flyers> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

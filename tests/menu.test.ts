@@ -6,9 +6,11 @@ import { CHEAT_HOURS, CHEAT_PLACES } from '../src/app/cheats.ts';
 import { createInBetween } from '../src/app/in-between.ts';
 import { createMenuMotion, MENU_MOTION } from '../src/app/menu-motion.ts';
 import { SWITCHES } from '../src/app/menu-panel.ts';
+import { createWheelTurn, slideAt, SLIDES } from '../src/app/slides.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 
 const page = readFileSync('src/app/index.html', 'utf8');
+const look = readFileSync('src/app/look.css', 'utf8');
 const FRAME = 1 / 60;
 
 test('the page offers every place, every hour, every switch, resume and restart', () => {
@@ -18,10 +20,29 @@ test('the page offers every place, every hour, every switch, resume and restart'
   for (const act of ['resume', 'restart']) assert.ok(page.includes(`data-act="${act}"`));
 });
 
-test('nothing in the menu scrolls, folds away or sits on a panel', () => {
-  assert.doesNotMatch(page, /<details|<select|role="tab|overflow(-y)?: (auto|scroll)/);
-  const menuRules = page.split('\n').filter((line) => /^\s*(#menu|\.block|\.columns|\.title|\.side)/.test(line));
-  menuRules.forEach((rule) => assert.doesNotMatch(rule, /background|border|box-shadow/));
+test('every slide has its name in the row that turns to it, in the same order', () => {
+  const slides = [...page.matchAll(/class="slide" aria-label="([^"]+)"/g)].map(([, name]) => name);
+  const names = [...page.matchAll(/<button data-slide>([^<]+)</g)].map(([, name]) => name);
+  assert.ok(slides.length > 1);
+  assert.deepEqual(names, slides);
+});
+
+test('one push of the wheel turns one slide, however long it rolls out', () => {
+  const turn = createWheelTurn();
+  const rolled = Array.from({ length: 30 }, (_, step) => turn(0, 90 - step * 3, step * 16));
+  assert.equal(rolled.reduce<number>((sum, by) => sum + by, 0), 1);
+  assert.equal(turn(0, -60, 480 + SLIDES.quietMilliseconds), -1);
+  assert.equal(turn(80, 5, 2000), 0, 'a sideways swipe belongs to the browser');
+});
+
+test('the slide shown is the nearest one, and never one past the ends', () => {
+  assert.deepEqual([-40, 0, 349, 351, 9000].map((scrolled) => slideAt(scrolled, 700, 6)), [0, 0, 0, 1, 5]);
+});
+
+test('nothing in the menu scrolls down, folds away or sits on a panel', () => {
+  assert.doesNotMatch(page + look, /<details|<select|role="tab|overflow(-y)?: (auto|scroll)/);
+  const menuRules = (page + look).split('\n').filter((line) => /^\s*(#menu|\.slide|\.spread|\.groups|\.entries|\.keys|\.openers|\.side)/.test(line));
+  menuRules.forEach((rule) => assert.doesNotMatch(rule, /background|border(?!-box)|box-shadow/));
 });
 
 test('opening slows the world smoothly to its slowest pace, and closing brings it back', () => {

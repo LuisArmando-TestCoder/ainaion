@@ -1,5 +1,5 @@
 /** @central The meteorites of the strand. The vertex stage finds each rock from its number alone: its family, its orbit, its size, its tumble and its lumpy, cratered shape, and never lets it shrink below a pixel but thins its cover instead. The fragment stage lights bare rock with ice in its hollows, with no air to soften the shadow side. */
-import { METEORITES as M, STRAND_WGSL } from '../../world/meteorites.ts';
+import { GONE_WORDS, METEORITE_COUNT, METEORITES as M, MOST_SHARDS, STRAND_WGSL } from '../../world/meteorites.ts';
 import { SATURN_WGSL } from '../../world/saturn.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
@@ -17,6 +17,11 @@ ${spaceLightWgsl()}
 ${PIXEL_ANGLE_WGSL}
 ${IN_PICTURE_WGSL}
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
+struct Struck {
+  gone: array<u32, ${GONE_WORDS}>,
+  shards: array<vec4f, ${MOST_SHARDS}>,
+}
+@group(1) @binding(1) var<storage, read> struck: Struck;
 
 struct RockOut {
   @builtin(position) clip: vec4f,
@@ -47,6 +52,11 @@ fn spun(v: vec3f, axis: vec3f, angle: f32) -> vec3f {
 
 @vertex
 fn rockVertex(@location(0) way: vec3f, @builtin(instance_index) number: u32) -> RockOut {
+  let isShard = number >= ${METEORITE_COUNT}u;
+  if (!isShard && ((struck.gone[number / 32u] >> (number % 32u)) & 1u) == 1u) {
+    return RockOut();
+  }
+  let shard = struck.shards[select(0u, number - ${METEORITE_COUNT}u, isShard)];
   let own = chances(number, 311u);
   let build = chances(number, 313u);
   let family = chances(number / ${M.familyOf}u, 315u);
@@ -56,19 +66,19 @@ fn rockVertex(@location(0) way: vec3f, @builtin(instance_index) number: u32) -> 
   let seconds = frame.camera.w;
   let along = alongAt(offset, (family.y * 2.0 - 1.0) * ${f(M.reachMetres)} + apart.y * 3.0, seconds);
   let height = (family.z + family.w - 1.0) * ${f(M.thickMetres)} + apart.z * 0.3;
-  let centre = strandPlace(offset + apart.x, along, height);
+  let centre = select(strandPlace(offset + apart.x, along, height), shard.xyz, isShard);
   let range = select(vec2f(${f(M.stoneMetres[0])}, ${f(M.stoneMetres[1])}), vec2f(${f(M.boulderMetres[0])}, ${f(M.boulderMetres[1])}), isBoulder);
-  let trueSize = mix(range.x, range.y, pow(max(own.z, 0.0), ${f(M.smallShare)}));
+  let trueSize = select(mix(range.x, range.y, pow(max(own.z, 0.0), ${f(M.smallShare)})), shard.w, isShard);
   let away = distance(centre, frame.camera.xyz);
   let least = away * pixelAngle() * ${f(M.leastPixels)};
   let size = max(trueSize, least);
   if (!inPicture(centre, size * 2.5)) {
     return RockOut();
   }
-  let ends = smoothstep(${f(M.reachMetres)}, ${f(M.reachMetres * 0.9)}, abs(along));
+  let ends = select(smoothstep(${f(M.reachMetres)}, ${f(M.reachMetres * 0.9)}, abs(along)), 1.0, isShard);
   let stretch = vec3f(1.0, mix(0.6, 1.0, build.y), mix(0.7, 1.45, build.z));
   let axis = normalize(build.wzy - 0.5 + vec3f(1e-3));
-  let angle = seconds * ${f(2 * Math.PI)} / mix(${f(M.tumbleSeconds[0])}, ${f(M.tumbleSeconds[1])}, own.w) + own.w * 40.0;
+  let angle = seconds * select(1.0, 14.0, isShard) * ${f(2 * Math.PI)} / mix(${f(M.tumbleSeconds[0])}, ${f(M.tumbleSeconds[1])}, own.w) + own.w * 40.0;
   let side = normalize(cross(way, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(way.y) > 0.9)));
   let other = cross(way, side);
   let at = way * rockShape(way, own.z) * stretch;

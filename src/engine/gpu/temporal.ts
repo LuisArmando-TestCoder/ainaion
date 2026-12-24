@@ -6,7 +6,7 @@ import { PLANET } from '../world/terrain-params.ts';
 
 export const TEMPORAL = {
   offsets: 8,
-  cutMetres: 2,
+  cutMetres: 4,
   cutShareOfAltitude: 0.1,
 } as const;
 

@@ -48,7 +48,15 @@ export function createPassingShadeMaps(device: GPUDevice): PassingShadeMaps {
   };
 }
 
-export type CloudShadePass = (encoder: GPUCommandEncoder) => void;
+type Sky = Pick<FrameView, 'sun' | 'cloudDrift' | 'cloudCoverage'>;
+
+export type CloudShadePass = (encoder: GPUCommandEncoder, sky: Sky & Pick<FrameView, 'centre' | 'camera'>) => void;
+
+export function hasSkyMoved(drawn: Sky | undefined, now: Sky): boolean {
+  if (!drawn) return true;
+  const { sunTurns, drifts, thickens } = clouds.redrawnAfter;
+  return distanceBetween(drawn.sun, now.sun) > sunTurns || distanceBetween(drawn.cloudDrift, now.cloudDrift) > drifts || Math.abs(drawn.cloudCoverage - now.cloudCoverage) > thickens;
+}
 
 export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView): CloudShadePass {
   const module = device.createShaderModule({ label: 'cloud shade', code: CLOUD_SHADE_MAP_WGSL });
@@ -64,7 +72,10 @@ export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise:
     layout: pipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }],
   });
-  return (encoder) => {
+  let drawn: Sky | undefined;
+  return (encoder, sky) => {
+    if (shadeLens(sky.centre, sky.camera, sky.sun).cloudsHeld === 0 || !hasSkyMoved(drawn, sky)) return;
+    drawn = { sun: sky.sun, cloudDrift: sky.cloudDrift, cloudCoverage: sky.cloudCoverage };
     const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
