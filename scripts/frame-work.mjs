@@ -6,7 +6,7 @@ const BUDGET = {
   opening: { points: 4.8e6, passes: 42 },
   grass: { points: 4.9e6, passes: 42 },
   wood: { points: 5.2e6, passes: 42 },
-  garden: { points: 6.3e6, passes: 42 },
+  garden: { points: 7.1e6, passes: 42 },
   'far-portal': { points: 6.9e6, passes: 52 },
 };
 const PICTURE = { width: 356, height: 298 };
