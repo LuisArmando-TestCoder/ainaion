@@ -29,3 +29,4 @@ export * from './wendigo.ts';
 export * from './wind.ts';
 export * from './star-hunt.ts';
 export * from './cloth-drape.ts';
+export * from './revelation.ts';

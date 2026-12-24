@@ -13,7 +13,7 @@ import { createWireShelf, wireAtom, wireMolecule, wirePair } from '../src/app/la
 import { ELEMENTS, elementOf } from '../src/engine/matter/index.ts';
 import { LINE_LOOK, middleOf, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
 import { pictureOf } from '../src/app/pictures/live-pictures.ts';
-import { bestGrid } from '../src/app/pictures/picture-grid.ts';
+import { bestGrid, nudgeOf } from '../src/app/pictures/picture-grid.ts';
 import { createWheelTurn, slideAt, SLIDES } from '../src/app/slides.ts';
 import { GLASS_FLOATS, packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
@@ -255,4 +255,19 @@ test('what moves once a step glides between steps, turns the short way and never
   assert.equal(glide.mix(at(2, -1), 1, 1 + STEP_SECONDS, 0.5)[4], -1.5);
   assert.equal(glide.mix(at(90), 1, 1 + 2 * STEP_SECONDS, 0.5)[4], 90);
   assert.equal(glide.mix(at(91), 1, 1 + 9 * STEP_SECONDS, 0.5)[4], 91);
+});
+
+test('tiles are laid out in whole pixels and begin on one, so no picture is smeared', () => {
+  for (const [width, height] of [[290.4, 420.7], [540, 190.06], [1240.5, 560.3]] as const) {
+    const { picture, cell, gap } = bestGrid({ count: 14, width, height, nameHeight: 31, pad: 7, narrowest: 62 });
+    assert.ok([picture, cell, gap].every(Number.isInteger));
+  }
+  for (const top of [60.453125, 59.96875, 104]) assert.ok(Math.abs(top + nudgeOf(top) - Math.round(top)) < 1e-9);
+});
+
+test('the keys fit two rows of pictures on a phone held sideways', () => {
+  const keys = [...page.matchAll(/data-key="[a-z]+"/g)].length;
+  const names = [...page.matchAll(/data-key="[^"]+"[^>]*><kbd>([^<]+)<\/kbd>([^<]+)</g)].flatMap(([, key, name]) => [key!.length, name!.length]);
+  const { columns, picture } = bestGrid({ count: keys, width: 540, height: 184, nameHeight: 32, pad: 7, narrowest: Math.max(...names) * 0.52 * 11 + 5.6 });
+  assert.ok(Math.ceil(keys / columns) <= 2 && picture >= 40, `${keys} keys leave pictures of ${picture} pixels`);
 });

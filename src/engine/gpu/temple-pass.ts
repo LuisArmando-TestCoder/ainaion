@@ -133,7 +133,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
     draw: (pass, view) => {
       const metres = distanceBetween(atHall, view.camera);
       const fromCourts = distanceBetween(atCourts, view.camera);
-      buildSome(metres);
+      buildSome(view.revealing ? Math.min(metres, TEMPLES_SEEN.buildsWithin) : metres);
       const planes = sidePlanes(view.viewProjection);
       const seesHall = metres < TEMPLES_SEEN.within && sphereTouches(planes, atHall, hall.reach) && isOverHorizon(view.camera, atHall, hall.reach);
       const seesCourts = fromCourts < TEMPLES_SEEN.within && sphereTouches(planes, atCourts, stair.reach) && isOverHorizon(view.camera, atCourts, courts.reach);

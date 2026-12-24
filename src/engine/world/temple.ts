@@ -1,4 +1,5 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
+import type { RevealingTree } from './revealing-tree.ts';
 import { add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { MOUNT, mountOf, summitRadius } from './mount.ts';
 import { type Planet, surfaceRadius } from './planet.ts';
@@ -68,12 +69,6 @@ export interface Flight {
   readonly half: number;
   readonly low: number;
   readonly high: number;
-}
-
-export interface RevealingTree {
-  readonly at: Vec3;
-  readonly up: Vec3;
-  readonly free: number;
 }
 
 export function bent([x, height, z]: Vec3): Vec3 {

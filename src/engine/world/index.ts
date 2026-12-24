@@ -69,6 +69,8 @@ export * from './places.ts';
 export * from './planet.ts';
 export * from './portal.ts';
 export * from './ruin-portals.ts';
+export * from './made-portals.ts';
+export * from './revealing-tree.ts';
 export * from './ripple-params.ts';
 export * from './sanctuary-paint.ts';
 export * from './sanctuary-maze.ts';

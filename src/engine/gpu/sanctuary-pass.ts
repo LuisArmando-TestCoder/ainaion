@@ -1,11 +1,12 @@
-/** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. */
-import { type Vec3 } from '../math/vec3.ts';
-import { SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
+/** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. */
+import { scale, type Vec3 } from '../math/vec3.ts';
+import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
 import { floraPaintOf } from '../world/sanctuary-paint.ts';
+import { frameOfTree, isTreeBelowHorizon, type RevealingTree } from '../world/revealing-tree.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
-import { isBelowHorizon, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
+import { isBelowHorizon, SEA_RADIUS, thresholdHeight, type Sanctuary } from '../world/sanctuary-site.ts';
 import { crownShadeAt } from '../world/tree-growth.ts';
-import { packShade } from './casters.ts';
+import { type CastingSanctuary, packShade } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -24,12 +25,67 @@ export interface SanctuaryShown {
   readonly isStirring: boolean;
 }
 
+export interface GiftShown {
+  readonly being: Vec3;
+  readonly orbit: number;
+  readonly archMiddle: Vec3;
+  readonly archRight: Vec3;
+  readonly arch: number;
+  readonly glow: number;
+}
+
+export interface RevealingTreeShown {
+  readonly tree: RevealingTree;
+  readonly seed: number;
+  readonly gift: GiftShown;
+}
+
 export interface SanctuaryPass {
-  readonly upload: (shown: readonly SanctuaryShown[], casters: Float32Array) => void;
+  readonly upload: (shown: readonly SanctuaryShown[], revealing: RevealingTreeShown | undefined, casters: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder, eye: Vec3) => number;
 }
 
-const UNIFORM_FLOATS = 20;
+const UNIFORM_FLOATS = 32;
+const LONE_TREE_BIOME = 'meadow';
+const NO_GIFT = Array.from({ length: 12 }, () => 0);
+
+interface Plot {
+  readonly key: object;
+  readonly work: () => SanctuaryWork;
+  readonly isStirring: boolean;
+  readonly isUp: boolean;
+  readonly isHidden: (eye: Vec3) => boolean;
+  readonly shade: CastingSanctuary;
+  readonly uniform: () => readonly number[];
+}
+
+function sanctuaryPlot({ sanctuary, lift, gone, pour, wet, growth, still, embers, isStirring }: SanctuaryShown): Plot {
+  const { up, site, biome } = sanctuary;
+  return {
+    key: sanctuary,
+    work: () => sanctuaryWork(sanctuary),
+    isStirring,
+    isUp: lift > -SANCTUARY.sunk,
+    isHidden: (eye) => isBelowHorizon(sanctuary, eye),
+    shade: { up, east: site.east, north: site.north, lift, gone: 1 - (1 - gone) * crownShadeAt(growth) },
+    uniform: () => [...up, lift, ...site.east, gone, ...site.north, pour, ...floraPaintOf(biome).greens[0]!, wet, growth, still, thresholdHeight(sanctuary), embers, ...NO_GIFT],
+  };
+}
+
+export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
+  const { up, east, north, floor } = frameOfTree(tree);
+  const [lift, widens] = [floor - SEA_RADIUS, floor / SEA_RADIUS];
+  const { being, orbit, archMiddle, archRight, arch, glow } = gift;
+  return {
+    key: tree,
+    work: () => loneTreeWork(seed, LONE_TREE_BIOME),
+    isStirring: false,
+    isUp: true,
+    isHidden: (eye) => isTreeBelowHorizon(tree, eye),
+    shade: { up, east: scale(east, widens), north: scale(north, widens), lift, gone: 0 },
+    uniform: () => [...up, lift, ...scale(east, 1 / widens), 0, ...scale(north, 1 / widens), 0, ...floraPaintOf(LONE_TREE_BIOME).greens[0]!, 0, 1, 1, 0, 0, ...being, orbit, ...archMiddle, arch, ...archRight, glow],
+  };
+}
 
 interface Standing {
   readonly vertices: GPUBuffer;
@@ -69,10 +125,10 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const buildings = new Map<Sanctuary, Building>();
-  const standing = new Map<Sanctuary, Standing>();
-  const slots: (Sanctuary | undefined)[] = Array.from({ length: CASTERS.sanctuaries }, () => undefined);
-  let drawn: readonly SanctuaryShown[] = [];
+  const buildings = new Map<object, Building>();
+  const standing = new Map<object, Standing>();
+  const slots: (object | undefined)[] = Array.from({ length: CASTERS.sanctuaries }, () => undefined);
+  let drawn: readonly Plot[] = [];
 
   const filled = (label: string, data: ArrayBuffer, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -90,48 +146,46 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
       group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
     };
   };
-  const buildSome = (shown: readonly SanctuaryShown[]): void => {
-    const wanted = shown.find(({ sanctuary }) => !standing.has(sanctuary));
+  const buildSome = (shown: readonly Plot[]): void => {
+    const wanted = shown.find(({ key }) => !standing.has(key));
     if (!wanted) return;
-    const { sanctuary, isStirring } = wanted;
-    const building = buildings.get(sanctuary) ?? { work: sanctuaryWork(sanctuary), next: 0 };
-    buildings.set(sanctuary, building);
+    const { key, isStirring } = wanted;
+    const building = buildings.get(key) ?? { work: wanted.work(), next: 0 };
+    buildings.set(key, building);
     const { chores, finished } = building.work;
     const until = isStirring ? chores.length : building.next + 1;
     while (building.next < until) chores[building.next++]!();
     if (building.next < chores.length) return;
-    standing.set(sanctuary, raise(finished()));
-    buildings.delete(sanctuary);
+    standing.set(key, raise(finished()));
+    buildings.delete(key);
     if (isStirring) buildSome(shown);
   };
-  const shadeSlot = (slot: number, sanctuary: Sanctuary, shade: Uint8Array): void => {
-    if (slots[slot] === sanctuary) return;
-    slots[slot] = sanctuary;
+  const shadeSlot = (slot: number, key: object, shade: Uint8Array): void => {
+    if (slots[slot] === key) return;
+    slots[slot] = key;
     const { across, high, channels } = SHADE_VOLUME;
     device.queue.writeTexture({ texture: world.shade, origin: [0, 0, slot * across] }, shade as Uint8Array<ArrayBuffer>, { bytesPerRow: across * channels, rowsPerImage: high }, [across, high, across]);
   };
 
   return {
-    upload: (shown, casters) => {
-      buildSome(shown);
-      drawn = shown.filter(({ sanctuary, lift }) => lift > -SANCTUARY.sunk && standing.has(sanctuary));
+    upload: (shown, revealing, casters) => {
+      const plots = [...shown.map(sanctuaryPlot), ...(revealing ? [loneTreePlot(revealing)] : [])];
+      buildSome(plots);
+      drawn = plots.filter(({ key, isUp }) => isUp && standing.has(key));
       for (let slot = 0; slot < CASTERS.sanctuaries; slot++) {
         const each = drawn[slot];
-        if (each) shadeSlot(slot, each.sanctuary, standing.get(each.sanctuary)!.shade);
-        packShade(slot, each && { up: each.sanctuary.up, east: each.sanctuary.site.east, north: each.sanctuary.site.north, lift: each.lift, gone: 1 - (1 - each.gone) * crownShadeAt(each.growth) }, casters);
+        if (each) shadeSlot(slot, each.key, standing.get(each.key)!.shade);
+        packShade(slot, each?.shade, casters);
       }
-      drawn.forEach(({ sanctuary, lift, gone, pour, wet, growth, still, embers }) => {
-        const { up, site, biome } = sanctuary;
-        device.queue.writeBuffer(standing.get(sanctuary)!.uniform, 0, new Float32Array([...up, lift, ...site.east, gone, ...site.north, pour, ...floraPaintOf(biome).greens[0]!, wet, growth, still, thresholdHeight(sanctuary), embers]));
-      });
+      drawn.forEach(({ key, uniform }) => device.queue.writeBuffer(standing.get(key)!.uniform, 0, new Float32Array(uniform())));
     },
     draw: (pass, eye) => {
-      const inView = drawn.filter(({ sanctuary }) => !isBelowHorizon(sanctuary, eye));
+      const inView = drawn.filter(({ isHidden }) => !isHidden(eye));
       if (inView.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
-      return inView.reduce((triangles, { sanctuary }) => {
-        const { vertices, indices, count, group } = standing.get(sanctuary)!;
+      return inView.reduce((triangles, { key }) => {
+        const { vertices, indices, count, group } = standing.get(key)!;
         pass.setBindGroup(1, group);
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');

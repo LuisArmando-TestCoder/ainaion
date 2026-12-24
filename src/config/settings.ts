@@ -24,6 +24,12 @@ import { GLIDER, GLIDER_ROW, OPENING_OF_WINGS } from '../engine/world/glider.ts'
 import { GLIDER_SEEN } from '../engine/gpu/glider-pass.ts';
 import { GLIDER_LOOK } from '../engine/gpu/shaders/glider.wgsl.ts';
 import { GLIDER_PLAY } from '../app/glider-play.ts';
+import { PORTAL_MAKING } from '../app/portal-making.ts';
+import { REVEALING } from '../app/revealing.ts';
+import { GIFT } from '../engine/gpu/shaders/sanctuary.wgsl.ts';
+import { REVELATION } from '../engine/physics/revelation.ts';
+import { MADE_PORTAL } from '../engine/world/made-portals.ts';
+import { REVEALING_TREE } from '../engine/world/revealing-tree.ts';
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
 import { VIEW_PIPELINE } from '../engine/gpu/index.ts';
 import { METEORITE_DETAIL } from '../engine/gpu/meteorite-lists.ts';
@@ -352,6 +358,7 @@ export const SETTINGS = {
   medusas: { MEDUSA, MEDUSA_KINDS, MEDUSA_FLOCK, MEDUSA_DANCE, MEDUSA_SHOAL, NIGHT_CURRENT, MEDUSA_SHAPE, MEDUSA_WATER, MEDUSA_LOOK, MEDUSA_DETAIL, MEDUSA_LEVELS, BELL_GRID, WING_GRID, THREAD_GRID },
   boats: { MOORINGS, ROWBOAT, OAR, BOAT_PAINTS, BOAT_DETAIL, STROKE, HULL, TILT, BOARDING, BOARD_KEYS, RAIL_GRIP, REACHING, COMING_ALONGSIDE, WAKE, HULL_WAVES, ROWER, ROWBOATS_SEEN, ROWBOAT_LOOK, ROWERS_EYES, ROWING_HELP },
   glider: { GLIDER, OPENING_OF_WINGS, GLIDER_ROW, FLIGHT, TOUCHDOWN, GLIDING, GLIDING_POSE, HOLDING, ARM_LIMITS, GLIDER_SEEN, GLIDER_LOOK, GLIDER_PLAY },
+  madePortals: { REVEALING_TREE, REVEALING, REVELATION, GIFT, MADE_PORTAL, PORTAL_MAKING },
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
   caves: { CAVE_VOICE, CAVE_ECHO, HALL_ECHO, CAVE_WILD, CAVE_SHELTER, CAVE, CAVE_ROCK, HOLLOWS, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
   gallery: { GALLERY, GALLERY_HALL, GALLERY_LOOK, WORK_FRAME, WORK_PICTURE },

@@ -137,7 +137,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       return picture;
     }
     const seen = prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
-    glass.draw(encoder, seen, output.width, output.height, shown.glass, shown.openness);
+    glass.draw(encoder, seen, output.width, output.height, shown.glass, shown.glassStrength);
     return seen;
   };
 

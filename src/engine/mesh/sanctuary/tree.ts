@@ -2,7 +2,7 @@
 import type { Vec3 } from '../../math/vec3.ts';
 import type { FloraPaint } from '../../world/sanctuary-paint.ts';
 import { TREE_PAINT } from '../../world/sanctuary-paint.ts';
-import { diceOf, floorAt, SANCTUARY, type Dice, type SanctuaryPlan } from '../../world/sanctuary-plan.ts';
+import { diceOf, SANCTUARY, type Dice } from '../../world/sanctuary-plan.ts';
 import { FULL_TURN } from '../../world/turns.ts';
 import { colonised } from './growth-rules.ts';
 import { unitOf, type Brush, type Coat } from './brush.ts';
@@ -113,10 +113,9 @@ function paintCloud(brush: Brush, cloud: Cloud, dice: Dice): void {
   }
 }
 
-export function treeChores(brush: Brush, plan: SanctuaryPlan, flora: FloraPaint): readonly Chore[] {
-  const dice = diceOf(plan.seed, 101);
-  const base = floorAt(plan, 0);
-  const clouds = cloudsOf(plan.seed, base);
+export function treeChores(brush: Brush, seed: number, base: number, flora: FloraPaint): readonly Chore[] {
+  const dice = diceOf(seed, 101);
+  const clouds = cloudsOf(seed, base);
   const bornAt = (share: number): number => bornIn(BORN.strands, share);
   const pinks: StrandPaint = { bornAt, leaves: TREE_PAINT.strand, blossoms: TREE_PAINT.lit, stuff: 'canopy' };
   const greens: StrandPaint = { bornAt, leaves: flora.greens, blossoms: TREE_PAINT.lit, stuff: 'canopy' };

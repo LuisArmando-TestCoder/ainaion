@@ -295,7 +295,6 @@ const faster = (): Form => joined(placed(craft(2), { size: 1.7 }), ...listed(16,
   const [turn, out] = [pair * 2.39996 + (index < 8 ? 0 : Math.PI), 0.34 + 0.3 * scattered(pair, 1)];
   return streak((along) => [out * Math.cos(turn), out * Math.sin(turn) * 0.8, 1.3 - 2.6 * along], pair * 5, 0.5, 2);
 }));
-const pulling = (): Form => placed(joined(placed(oars(90), { size: 0.42 }), ...[-0.98, 0.98].flatMap((x) => [0.12, 0.24].map((size) => placed(circle([0, 0, 0], size, 16, 'y'), { at: [x, 0.02, -0.08] })))), { turn: 0.6 });
 const look = (): Form => {
   const lid = (side: number): Form => strandMoving((share) => listed(17, (along): Vec3 => [2 * along - 1, side * (0.52 - 0.08 * Math.max(0, wave(share))) * Math.sin(Math.PI * along) ** 0.9, 0.25 * Math.sin(Math.PI * along)]));
   const iris = moving(joined(circle([0, 0, 0.3], 0.34, 24), circle([0, 0, 0.34], 0.15, 16), ...listed(12, (_, index) => strand([[0.17 * Math.cos((TURN * index) / 12), 0.17 * Math.sin((TURN * index) / 12), 0.34], [0.31 * Math.cos((TURN * index) / 12), 0.31 * Math.sin((TURN * index) / 12), 0.3]]))), (share) => ([x, y, z]) => [x + 0.2 * wave(share), y, z]);
@@ -404,7 +403,7 @@ export const PICTURES = {
     use: () => picture(hand(), { ...alive, seconds: 4 }),
     hyperdrive: () => picture(faster(), { pitch: 0.55, seconds: 1.4, sways: true }),
     boat: () => picture(rowing(), { pitch: 0.7, seconds: 5 }),
-    oars: () => picture(pulling(), { pitch: 0.85, seconds: 3, sways: true }),
+    portal: () => picture(portal(), { pitch: 0.16, seconds: 4 }),
     glider: () => picture(unfolding(), { pitch: 1.1, seconds: 5, sways: true }),
     look: () => picture(look(), { ...sky, seconds: 5 }),
     rise: () => picture(rise(), { ...alive, seconds: 4 }),

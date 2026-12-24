@@ -182,7 +182,7 @@ fn inSanctuary(shade: Shade, p: vec3f) -> vec3f {
 
 fn shadeThrough(slot: i32, origin: vec3f, direction: vec3f) -> f32 {
   let shade = casters.shades[slot];
-  let middle = shade.up.xyz * (SEA_RADIUS + ${f(V.high * V.cell / 2)});
+  let middle = shade.up.xyz * (SEA_RADIUS + max(shade.up.w, 0.0) + ${f(V.high * V.cell / 2)});
   if (shade.north.w == 0.0 || distance(origin, middle) > ${f(CASTERS.shadeBounds + CASTERS.shadeReaches)}) {
     return 1.0;
   }
