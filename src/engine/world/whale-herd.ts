@@ -2,7 +2,7 @@
 import { add, cross, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Planet } from './planet.ts';
 import { ringPace, type Whale, whalePlace, WHALES } from './space-whale.ts';
-import { type Eight, eightAt, eightFor, HALF_EIGHT, type Horizon, horizonOver, lengthBefore, phaseBefore, type SunMeeting, sunMeeting, type Twilight, WHALE_CHASE } from './whale-chase.ts';
+import { type Eight, eightAt, eightFor, HALF_EIGHT, type Horizon, horizonOver, lengthBefore, phaseBefore, type Skyline, type SunMeeting, sunMeeting, type Twilight, WHALE_CHASE } from './whale-chase.ts';
 
 export const WHALE_HERD = {
   stepSeconds: 0.5,
@@ -154,8 +154,8 @@ function inTheWakeOf(leader: Whale, calf: Whale): Whale {
   };
 }
 
-export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number): WhaleHerd {
-  const horizon = horizonOver(planet);
+export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyline?: Skyline): WhaleHerd {
+  const horizon = horizonOver(planet, skyline);
   const [mother, calf, evening, wanderer] = WHALES as readonly [Whale, Whale, Whale, Whale];
   const chasers = [createChaser(mother, 'dawn', horizon), createChaser(evening, 'dusk', horizon)] as const;
   let last = now;

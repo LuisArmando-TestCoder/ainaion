@@ -1,7 +1,8 @@
 /** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far. */
 import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
-import { dominantFace, FACES, faceDirection, unwarp } from './cube-sphere.ts';
+import { type Cell, createCellGrid } from './cell-grid.ts';
+import { FACES } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
 import { clearingsOf } from './ground.ts';
 import { biomeOnGround } from './ground-kind.ts';
@@ -117,13 +118,7 @@ export function kindFor(mossiness: number, roll: number): TreeKind {
 
 const suitsTrees = ({ meadow }: Biome): boolean => meadow >= FOREST.greenest;
 
-interface Cell {
-  readonly face: number;
-  readonly column: number;
-  readonly row: number;
-}
-
-const cellPoint = ({ face, column, row }: Cell, aside: number, down: number): Vec3 => faceDirection(face, ((column + aside) / SIDE) * 2 - 1, ((row + down) / SIDE) * 2 - 1);
+const { pointIn: cellPoint, cellOf: faceCell } = createCellGrid(SIDE);
 
 function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree | undefined {
   const { seed } = planet;
@@ -154,14 +149,6 @@ function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree
 export function clearOfGrounds(planet: Planet, glades: readonly { readonly up: Vec3; readonly metres: number }[] = []): Clearance {
   const kept = [...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), metres: GARDENS.radius })), ...clearingsOf(planet.seed).map(({ up, radius }) => ({ up, metres: radius })), ...glades];
   return (direction, metres) => kept.every((ground) => metresBetween(ground.up, direction) > ground.metres + metres);
-}
-
-function faceCell(direction: Vec3): Cell {
-  const face = dominantFace(direction);
-  const { normal, right, down } = FACES[face]!;
-  const facing = dot(normal, direction);
-  const along = (axis: Vec3): number => Math.min(SIDE - 1, Math.max(0, Math.floor((unwarp(dot(axis, direction) / facing) * 0.5 + 0.5) * SIDE)));
-  return { face, column: along(right), row: along(down) };
 }
 
 const plotOf = ({ face, column, row }: Cell): number => face * PLOTS_PER_FACE + Math.floor(row / FOREST.cellsPerPlot) * FOREST.plotsPerSide + Math.floor(column / FOREST.cellsPerPlot);

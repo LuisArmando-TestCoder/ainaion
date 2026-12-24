@@ -1,9 +1,10 @@
-/** @central Keeps the trees' shade up to date. It draws the trees near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted. */
+/** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted. */
 import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { Band, Plot } from '../world/forest.ts';
 import { createTreeLists } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
+import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT } from './scene-targets.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from './shaders/tree-cast.wgsl.ts';
@@ -43,7 +44,7 @@ function lensAt(around: Vec3, sun: Vec3): Float32Array<ArrayBuffer> {
   return lens;
 }
 
-export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf: ForestShelf): TreeShadePass {
+export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf: ForestShelf, rocks: ShadeCaster): TreeShadePass {
   const layout = device.createBindGroupLayout({
     label: 'tree cast',
     entries: [
@@ -79,21 +80,22 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
       if (!isStale(plots, around, sun)) return;
       waited = 0;
       drawn = { around, sun, plots: plots.length };
-      const isNight = dot(normalize(around), sun) < sunAtLeast;
-      const runs = isNight ? [] : lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
-      if (runs.length === 0) {
+      if (dot(normalize(around), sun) < sunAtLeast) {
         device.queue.writeBuffer(map.lens, 0, new Float32Array(TREE_SHADE_LENS.floats));
         return;
       }
+      rocks.gather(around);
+      const runs = lists.sort(plots, { eye: scale(around, 1 + TREE_SHADE.looksFrom / length(around)), planes: [], bandOf: castShare });
       device.queue.writeBuffer(map.lens, 0, lensAt(around, sun));
       const trees = instances.atLeast(lists.count() * INSTANCE_FLOATS * 4);
       device.queue.writeBuffer(trees, 0, lists.data(), 0, lists.count() * INSTANCE_FLOATS);
       const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: trees } }] });
-      layers.forEach(({ pipeline, view, casts }) => {
+      layers.forEach(({ pipeline, view, casts }, layer) => {
         const pass = encoder.beginRenderPass({ label: 'tree shade', colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, group);
         shelf.draw(pass, runs.filter(({ band }) => casts(band)));
+        rocks.draw(pass, layer);
         pass.end();
       });
     },

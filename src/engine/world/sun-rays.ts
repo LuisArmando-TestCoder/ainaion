@@ -5,7 +5,7 @@ import { nearestWhere, ringAround, waterDepthAt } from './places.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { type Planet, surfaceRadius } from './planet.ts';
 import { type Whale, whaleAt, type WhalePose } from './space-whale.ts';
-import { horizonOver, type SunMeeting, sunMeeting, WHALE_CHASE } from './whale-chase.ts';
+import { bareSkyline, horizonOver, type Skyline, type SunMeeting, sunMeeting, WHALE_CHASE } from './whale-chase.ts';
 
 export const SUN_RAYS = {
   strength: 1,
@@ -80,11 +80,17 @@ function isWideSand(planet: Planet, direction: Vec3): boolean {
   return [direction, ...ringAround(direction, CROSSING.wideMetres)].every((place) => biomeOnGround(planet, place).sand > CROSSING.pureSand);
 }
 
-export function nextCrossing(planet: Planet, here: Vec3, now: number): WhaleCrossing | null {
-  const horizon = horizonOver(planet);
+export interface Outlook {
+  readonly skyline?: Skyline;
+  readonly isOpen?: (direction: Vec3) => boolean;
+}
+
+export function nextCrossing(planet: Planet, here: Vec3, now: number, { skyline = bareSkyline(planet), isOpen = () => true }: Outlook = {}): WhaleCrossing | null {
+  const horizon = horizonOver(planet, skyline);
+  const isFree = (direction: Vec3): boolean => isOpen(direction) && skyline(direction) <= surfaceRadius(planet, direction);
   const meetingAt = (direction: Vec3): SunMeeting => sunMeeting(scale(direction, surfaceRadius(planet, direction)), 'dawn', now + CROSSING.leadSeconds + WHALE_CHASE.staysSeconds, horizon);
   const showsIt = (direction: Vec3): boolean => {
-    if (waterDepthAt(planet, direction) > -CROSSING.dryMetres || !isWideSand(planet, direction)) return false;
+    if (waterDepthAt(planet, direction) > -CROSSING.dryMetres || !isFree(direction) || !isWideSand(planet, direction)) return false;
     return Math.abs(dot(direction, meetingAt(direction).sun) - WHALE_CHASE.sunHeight) < CROSSING.nearSunHeight;
   };
   const direction = nearestWhere(here, showsIt, CROSSING.rings, CROSSING.ringMetres);

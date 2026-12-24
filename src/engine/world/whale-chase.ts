@@ -29,12 +29,16 @@ export const WHALE_CHASE = {
 export type Twilight = 'dawn' | 'dusk';
 export type Horizon = (viewer: Vec3, toward: Vec3) => number;
 
+export type Skyline = (direction: Vec3) => number;
+
 export interface SunMeeting {
   readonly seconds: number;
   readonly sun: Vec3;
 }
 
-export function horizonOver(planet: Planet): Horizon {
+export const bareSkyline = (planet: Planet): Skyline => (direction) => surfaceRadius(planet, direction);
+
+export function horizonOver(planet: Planet, skyline: Skyline = bareSkyline(planet)): Horizon {
   return (viewer, toward) => {
     const up = normalize(viewer);
     const eye = length(viewer) + WHALE_CHASE.eyesAbove;
@@ -42,7 +46,7 @@ export function horizonOver(planet: Planet): Horizon {
     let highest = 0;
     for (let metres = WHALE_CHASE.hillsEveryMetres; metres < WHALE_CHASE.hillsWithinMetres; metres += WHALE_CHASE.hillsEveryMetres) {
       const angle = metres / eye;
-      const ground = surfaceRadius(planet, add(scale(up, Math.cos(angle)), scale(ahead, Math.sin(angle))));
+      const ground = skyline(add(scale(up, Math.cos(angle)), scale(ahead, Math.sin(angle))));
       const rise = ground * Math.cos(angle) - eye;
       highest = Math.max(highest, rise / Math.hypot(rise, ground * Math.sin(angle)));
     }

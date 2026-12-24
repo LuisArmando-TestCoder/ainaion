@@ -5,6 +5,7 @@ import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES, paintOf } from '../../world/palettes.ts';
 import { CACTI, LANDMARK_GROUND, LANDMARK_KINDS, LANDMARK_LIGHT, LANDMARK_TUBES, PILLAR_FIELD_SALT, PILLARS } from '../../world/sand-landmarks.ts';
+import { SAND_LAND_WGSL } from '../../world/sand-land.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -44,6 +45,7 @@ ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
+${SAND_LAND_WGSL}
 ${LANDMARK_STRUCT}
 @group(1) @binding(0) var<uniform> params: LandmarkParams;
 @group(1) @binding(1) var<storage, read_write> landmarks: array<Landmark, ${layout.maxBlades}>;
@@ -70,6 +72,9 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let h = hash3(vec3i(cell, tile.x), SEED + 80u + SALT);
   let traits = hash3(vec3i(cell, tile.x), SEED + 81u + SALT);
   let middle = faceDirection(face, (f32(cell.x) + 0.5) * CELL_UV - 1.0, (f32(cell.y) + 0.5) * CELL_UV - 1.0);
+  if (!isClearOfCanyon(middle)) {
+    return;
+  }
   let inField = gradientNoise3(middle * PLANET_RADIUS * ${f(1 / PILLARS.fieldMetres)}, SEED + ${PILLAR_FIELD_SALT}u) > ${f(PILLARS.fieldAbove)};
   var direction = faceDirection(face, (f32(cell.x) + unitOf(h)) * CELL_UV - 1.0, (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0);
   var kind = CACTUS;
@@ -80,8 +85,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     direction = middle;
     kind = PILLAR;
   } else {
-    let drift = smoothstep(-0.2, 0.4, gradientNoise3(middle * PLANET_RADIUS * ${f(1 / CACTI.driftMetres)}, SEED + 83u));
-    if (unitOf(traits) > ${f(CACTI.share)} * drift) {
+    if (unitOf(traits) > ${f(CACTI.share)} * cactusShare(middle)) {
       return;
     }
   }

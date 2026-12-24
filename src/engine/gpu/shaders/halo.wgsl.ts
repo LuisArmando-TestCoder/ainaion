@@ -1,15 +1,28 @@
-/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal; then one line is laid around everything marked. A being that is halfway through a portal is one shape with one outline. */
+/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal, and where something see-through stands in front only the greater part of each small patch counts; then one line is laid around everything marked. A being that is halfway through a portal is one shape with one outline. */
 import { FRAME } from '../frame-layout.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
+
+export const HALO_MASK = { filledFrom: 0.52, keptFrom: 0.3 } as const;
 
 export const VOID_MASK_WGSL = `
 ${VOID_MARK_WGSL}
 @group(0) @binding(0) var picture: texture_2d<f32>;
 ${COVER_WGSL}
+fn voidAt(pixel: vec2i) -> f32 {
+  return step(textureLoad(picture, clamp(pixel, vec2i(0), vec2i(textureDimensions(picture)) - vec2i(1)), 0).a, VOID_MARK_BELOW);
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
-  return vec4f(step(textureLoad(picture, vec2i(clip.xy), 0).a, VOID_MARK_BELOW));
+  let own = voidAt(vec2i(clip.xy));
+  var share = 0.0;
+  for (var x = -2; x <= 2; x++) {
+    for (var y = -2; y <= 2; y++) {
+      share += voidAt(vec2i(clip.xy) + vec2i(x, y)) / 25.0;
+    }
+  }
+  return vec4f(step(mix(${HALO_MASK.filledFrom}, ${HALO_MASK.keptFrom}, own), share));
 }
 `;
 

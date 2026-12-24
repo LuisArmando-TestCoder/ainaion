@@ -28,6 +28,7 @@ import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact } from './
 import { createTurnState, steered, stepTurning } from './turning.ts';
 import { aloft, createWalker, footingAround, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
+import type { Rocks } from '../world/rocks.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
@@ -100,11 +101,13 @@ const PATTER_STRENGTH = 0.35;
 const WATER_SEARCH_SECONDS = 0.5;
 const UNTRODDEN: Pick<Trodden, 'pressAt'> = { pressAt: () => 0 };
 const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => groundRadius };
+const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN): Ground {
-  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius + trodden.pressAt(direction))) });
-  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, looseAt: trodden.pressAt, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY): Ground {
+  const beneathRocks = (direction: Vec3): number => standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius + trodden.pressAt(direction)));
+  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: Math.max(beneathRocks(direction), rocks.topAt(direction)) });
+  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, looseAt: trodden.pressAt, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => (rocks.topAt(direction) > beneathRocks(direction) ? 'rock' : groundKindAt(planet, direction)) };
 }
 
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];

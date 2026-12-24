@@ -43,6 +43,8 @@ import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
+import { rockWgsl } from '../src/engine/gpu/shaders/rock.wgsl.ts';
+import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
 import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
@@ -51,6 +53,8 @@ const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  rocks: rockWgsl(SEED),
+  'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),

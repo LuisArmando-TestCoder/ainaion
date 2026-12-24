@@ -33,6 +33,8 @@ export const FOREST_LOOK = {
   veilWide: 0.45,
   veilClearsBy: 1.15,
   veilKeeps: 0,
+  veilFrom: 0.1,
+  veilTo: 1.75,
   clearsBeing: 0.75,
   clearedBy: 1.5,
   glow: { leaf: 1.15, moss: 0.5, strand: 0.75, frond: 0.8, bloom: 0.6 },
@@ -291,8 +293,12 @@ fn litTree(in: TreeOut) -> vec4f {
 }
 
 fn veilAt(world: vec3f) -> f32 {
-  let way = frame.walker.xyz + normalize(frame.walker.xyz) * 0.95 - frame.camera.xyz;
+  let up = normalize(frame.walker.xyz);
+  let toFeet = frame.walker.xyz - frame.camera.xyz;
   let away = world - frame.camera.xyz;
+  let middle = toFeet + up * 0.95;
+  let toward = away / max(dot(away, middle) / max(dot(middle, middle), 1e-3), 0.05);
+  let way = toFeet + up * clamp(dot(toward - toFeet, up), ${f(FOREST_LOOK.veilFrom)}, ${f(FOREST_LOOK.veilTo)});
   let share = dot(away, way) / max(dot(way, way), 1e-3);
   let aside = length(away - way * clamp(share, 0.0, 1.0));
   let opened = select(1.0, smoothstep(${f(FOREST_LOOK.veilWide)}, ${f(FOREST_LOOK.veilClearsBy)}, aside), share > 0.0 && share < 0.96);

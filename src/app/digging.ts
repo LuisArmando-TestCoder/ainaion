@@ -3,7 +3,7 @@ import type { DugView } from '../engine/gpu/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { pitMesh, type Earth } from '../engine/mesh/index.ts';
 import type { WalkerState } from '../engine/physics/index.ts';
-import { biomeOnGround, DIG, DUG_WINDOW_CELLS, type DugVolume, groundKindAt, type GroundKind, type Planet, surfaceRadius, type Volume } from '../engine/world/index.ts';
+import { biomeOnGround, DIG, DUG_WINDOW_CELLS, type DugVolume, type GroundKind, type Planet, surfaceRadius, type Volume } from '../engine/world/index.ts';
 
 export interface Digging {
   readonly step: (walker: WalkerState, wantsToDig: boolean, seconds: number) => void;
@@ -13,7 +13,7 @@ export interface Digging {
 const NOTHING_DUG = 0;
 const DIGGABLE: readonly GroundKind[] = ['sand', 'snow'];
 
-export function createDigging(planet: Planet, dug: DugVolume, sight: Volume): Digging {
+export function createDigging(planet: Planet, dug: DugVolume, sight: Volume, kindAt: (direction: Vec3) => GroundKind): Digging {
   const earth: Earth = { surfaceRadius: (direction) => surfaceRadius(planet, direction), snowAt: (direction) => biomeOnGround(planet, direction).snow };
   let sinceScoop = 0;
   let seen = -1;
@@ -22,7 +22,7 @@ export function createDigging(planet: Planet, dug: DugVolume, sight: Volume): Di
   const mayDig = (walker: WalkerState): boolean => {
     const up = normalize(walker.position);
     const depth = surfaceRadius(planet, up) - Math.hypot(...walker.position);
-    return walker.grounded && depth < DIG.deepest && DIGGABLE.includes(groundKindAt(planet, up));
+    return walker.grounded && depth < DIG.deepest && DIGGABLE.includes(kindAt(up));
   };
   const scoopUnder = (position: Vec3): void => {
     dug.dig(add(position, scale(normalize(position), -DIG.scoopBelowFeet)), DIG.scoop);

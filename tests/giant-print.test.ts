@@ -86,7 +86,7 @@ test('the sole and the ground under it sink together, with no jump on the way', 
 });
 
 test('a picture gets the nearest prints, and the farthest of them have already faded', () => {
-  const { trodden } = walkedFor(2);
+  const { trodden } = walkedFor(3);
   const deepest = trodden.prints().reduce((most, one) => (one.depth > most.depth ? one : most));
   const packed = trodden.shown(deepest.at);
   assert.equal(giantPrintsIn(packed), GIANT_PRINT.shown);

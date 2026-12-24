@@ -4,7 +4,11 @@ import type { TreeSite } from '../world/glow-tree.ts';
 import type { Planet } from '../world/planet.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
+import type { Rocks } from '../world/rocks.ts';
 import type { Whale } from '../world/space-whale.ts';
+import { createRockPainter } from './rock-pass.ts';
+import { createRockShade } from './rock-shade.ts';
+import { createRockShelf } from './rock-shelf.ts';
 import type { WhaleAsset } from '../world/whale-rig.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { CASTER_FLOATS, packBodyCasters } from './casters.ts';
@@ -65,7 +69,7 @@ export interface Renderer {
   readonly showRays: (isShown: boolean) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -73,8 +77,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const treeShadeMap = createTreeShadeMap(device);
   const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind, treeShadeMap);
   const shelf = createForestShelf(device, planet.seed);
+  const rockShelf = createRockShelf(device, rocks.models);
   const forest = createForestPainter(device, world, planet.seed);
-  const treeShade = createTreeShadePass(device, treeShadeMap, shelf);
+  const treeShade = createTreeShadePass(device, treeShadeMap, shelf, createRockShade(device, treeShadeMap, rocks.all, rockShelf));
+  const rockPainter = createRockPainter(device, world, planet.seed, rocks.all, rockShelf);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const wendigo = createWendigoPass(device, world, planet.seed, wendigoMesh);
@@ -142,7 +148,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const pipeline = createViewPipeline(
     device,
     { terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
 

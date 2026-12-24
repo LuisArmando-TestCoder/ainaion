@@ -7,10 +7,10 @@ import { packShedding, SHED_FLOATS, SHED_WATER, shedAmount, SHEDDING_FLOATS } fr
 import { GIANT, LEG_NAMES, strideSeconds } from '../src/engine/life/giant/plan.ts';
 import { parseGiant } from '../src/engine/life/giant/rig.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
-import { createGiants } from '../src/engine/physics/giants.ts';
+import { createGiants, giantRoute } from '../src/engine/physics/giants.ts';
 import { createRippleField } from '../src/engine/physics/ripples.ts';
 import { GIANT_SOLES } from '../src/engine/world/giant-print.ts';
-import { WORLD_SEED } from '../src/engine/world/index.ts';
+import { SEA_RADIUS, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 
 const STEP = 1 / 60;
@@ -28,7 +28,10 @@ test('A deeper foot carries more water', () => {
 });
 
 test('On its walk a giant pours only after a step in water, and a foot’s past is one unbroken path', () => {
-  const giants = createGiants(parseGiant(readFileSync('assets/giant.bin')), buildPlanet(WORLD_SEED), [0, 1, 0], createRippleField());
+  const planet = buildPlanet(WORLD_SEED);
+  const route = giantRoute(planet, [0, 1, 0]);
+  const lake = Array.from({ length: Math.floor(route.metres) }, (_, metres) => metres).find((metres) => surfaceRadius(planet, route.at(metres).up) < SEA_RADIUS - 0.5)!;
+  const giants = createGiants(parseGiant(readFileSync('assets/giant.bin')), planet, [0, 1, 0], createRippleField(), { ...route, at: (metres) => route.at(metres + lake) });
   const [giant] = giants.each;
   const furthest = 32 * SHED_WATER.momentSeconds;
   let poured = 0;

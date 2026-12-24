@@ -4,6 +4,7 @@ import { biomeAt } from './biome.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { gradientNoise3 } from './noise.ts';
 import { surfaceHeight } from './ground.ts';
+import { isClearOfCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const LANDMARKS: GrassLayer = {
@@ -42,7 +43,6 @@ export const LANDMARK_LIGHT = {
 
 export const CACTI = {
   share: 0.16,
-  driftMetres: 80,
   heightMin: 1.5,
   heightMax: 4.4,
   radius: 0.2,
@@ -96,7 +96,7 @@ const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 
 export function inPillarField(up: Vec3, seed: number, margin = 0): boolean {
   const scale = PLANET.radius / PILLARS.fieldMetres;
-  return gradientNoise3(up[0] * scale, up[1] * scale, up[2] * scale, seed + PILLAR_FIELD_SALT) > PILLARS.fieldAbove + margin;
+  return gradientNoise3(up[0] * scale, up[1] * scale, up[2] * scale, seed + PILLAR_FIELD_SALT) > PILLARS.fieldAbove + margin && isClearOfCanyon(up, seed);
 }
 
 export function nearestPillarField(from: Vec3, seed: number): Vec3 | undefined {

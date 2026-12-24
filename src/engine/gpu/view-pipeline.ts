@@ -20,6 +20,7 @@ import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
+import type { RockPass } from './rock-pass.ts';
 import { giantPrintsIn } from '../world/giant-print.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
@@ -58,6 +59,7 @@ export interface LevelParts {
   readonly fireflies: () => GrassPass;
   readonly solids: () => readonly GrassPass[];
   readonly trees: () => ForestPass;
+  readonly rocks: () => RockPass;
   readonly portal: () => PortalPass;
 }
 
@@ -71,6 +73,7 @@ interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
   readonly trees: ForestPass;
+  readonly rocks: RockPass;
   readonly portal: PortalPass;
 }
 
@@ -96,7 +99,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     whales.forget(scene);
   };
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], trees: parts.trees(), portal: parts.portal() });
+  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() });
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -124,9 +127,10 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const { centre } = view;
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
     if (runs('trees')) level.trees.sort(encoder(), view);
+    if (runs('rocks')) level.rocks.sort(view);
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
-    const wood = runs('trees') ? level.trees.draw(pass) : 0;
+    const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, giantPrintsIn(view.giantPrints)) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
