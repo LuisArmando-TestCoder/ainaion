@@ -151,7 +151,7 @@ function levelFlight(at: Vec3, toward: Vec3): Flight {
   return { at, nose: normalize(tangentPart(toward, normalize(at))), speed: orbitSpeedAt(height), turn: atRest(0), height: atRest(height) };
 }
 
-export function createShipFlock(around: FlockSurroundings, turns = 0): ShipFlock {
+export function createShipFlock(around: FlockSurroundings, turns = 0, count: number = FLOCK.ships): ShipFlock {
   const viewerUp = normalize(around.viewer);
   const rooms = roomsAround(around);
   const chance = chanceFor(turns);
@@ -159,8 +159,8 @@ export function createShipFlock(around: FlockSurroundings, turns = 0): ShipFlock
   const start = starts.find((point) => roomAt(rooms, point) > GUIDE_PILOT.roomToSpare) ?? starts.reduce((best, point) => (roomAt(rooms, point) > roomAt(rooms, best) ? point : best));
   const guide = levelFlight(start, viewerUp);
   const formation = nextFormation(around.seconds, chance);
-  const rings = shipRings(FLOCK.ships, formation);
-  const performers = shipPlaces(FLOCK.ships, formation).map((place, index): Performer => ({ ...levelFlight(placeAround(guide, place), guide.nose), dancer: dancerAt(place, rings[index]!), slip: ZERO, shove: ZERO }));
+  const rings = shipRings(count, formation);
+  const performers = shipPlaces(count, formation).map((place, index): Performer => ({ ...levelFlight(placeAround(guide, place), guide.nose), dancer: dancerAt(place, rings[index]!), slip: ZERO, shove: ZERO }));
   const now = around.seconds;
   const ships = performers.map((performer): ShownShip => {
     const at = swung(performer, now);
@@ -332,6 +332,12 @@ function stepStunt(flock: ShipFlock, before: Stunt, around: FlockSurroundings, s
   return { ...flock, ships, performers, guide: { ...level, speed: level.speed / pace }, stunt, planner, seconds: now, stuntsFlown: flock.stuntsFlown + 1, nextStunt: now + within(STUNT.everySeconds, chance()) };
 }
 
+export function without(flock: ShipFlock, leaving: number): ShipFlock {
+  const staying = flock.ships.length - leaving;
+  const stunt = flock.stunt && { ...flock.stunt, flyers: flock.stunt.flyers.slice(0, staying) };
+  return { ...flock, ships: flock.ships.slice(0, staying), performers: flock.performers.slice(0, staying), stunt, planner: Math.min(flock.planner, staying) };
+}
+
 export const askedForStunt = (flock: ShipFlock): ShipFlock => ({ ...flock, nextStunt: 0 });
 export const askedForFormation = (flock: ShipFlock): ShipFlock => ({ ...flock, formation: { ...flock.formation, until: 0 } });
 
@@ -355,7 +361,7 @@ function goalNow({ guide, goal, turns }: ShipFlock, around: FlockSurroundings): 
 }
 
 export function summoned(flock: ShipFlock, around: FlockSurroundings): ShipFlock {
-  return createShipFlock(around, flock.turns + 1);
+  return createShipFlock(around, flock.turns + 1, flock.ships.length);
 }
 
 export function stepShipFlock(flock: ShipFlock, around: FlockSurroundings, seconds: number): ShipFlock {

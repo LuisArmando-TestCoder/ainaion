@@ -22,6 +22,8 @@ import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
 import type { SolidPass } from './solid-pass.ts';
 import type { ShipPass } from './ship-pass.ts';
+import type { GreatShipPass } from './great-ship-pass.ts';
+import type { PlumePass } from './plume-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
@@ -53,6 +55,8 @@ export interface ScenePasses {
   readonly medusas: MedusaPass;
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
+  readonly greatShip: GreatShipPass;
+  readonly plumes: PlumePass;
   readonly figure: FigurePass;
   readonly fog: FogPass;
   readonly composite: CompositePass;
@@ -104,10 +108,11 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
+    plumes.forget(scene);
     whales.forget(scene);
   };
   const levels: Level[] = [];
@@ -176,13 +181,14 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);
+    const shipTriangles = runs('great ship') ? greatShip.draw(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (runs('butterflies')) butterflies.draw(pass);
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles };
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles };
   };
 
   const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
@@ -238,6 +244,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
 
   const burning: Stage = ({ scene, output, region, runs, encoder }) => {
     if (runs('embers')) embers.draw(encoder(), scene, output, region);
+    if (runs('plumes')) plumes.draw(encoder(), scene, output, region);
     return {};
   };
 

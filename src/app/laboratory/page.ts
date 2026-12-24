@@ -33,7 +33,7 @@ const ATOMS_PAGE = `
     <div class="table-scroll"><div class="table" data-part="table" role="group" aria-label="Periodic table, filled by how much is in the hold"></div></div>
     <div class="under" data-part="mine" hidden>
       <p><b>Stand-in for the ship.</b> Until it flies out and breaks asteroids itself, break one here. The atoms are what a rock of that size really holds.</p>
-      <select id="lab-rock" aria-label="Kind of asteroid"><option value="carbonaceous">Carbon-rich asteroid</option><option value="stony">Stony asteroid</option><option value="metallic">Metal asteroid</option><option value="icy">Icy comet</option></select>
+      <select id="lab-rock" aria-label="Kind of asteroid"><option value="stone" selected>Stony asteroid</option><option value="ice">Ice asteroid</option><option value="iron">Iron asteroid</option></select>
       <select id="lab-size" aria-label="Size of the asteroid"><option value="1">1 m across</option><option value="10" selected>10 m across</option><option value="100">100 m across</option><option value="1000">1 km across</option></select>
       <button class="lab-quiet" data-act="mine">Break it</button>
     </div>

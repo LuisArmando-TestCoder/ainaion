@@ -13,7 +13,7 @@ import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { spaceWhaleWgsl } from './shaders/space-whale.wgsl.ts';
 import { whaleNebulaWgsl } from './shaders/whale-nebula.wgsl.ts';
-import { createMeteoritePass } from './meteorite-pass.ts';
+import { createMeteoritePass, type StruckRocks } from './meteorite-pass.ts';
 import { createSunRaysPass, type SunRays } from './sun-rays-pass.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -22,6 +22,7 @@ export interface SpaceWhalePass {
   readonly rays: SunRays;
   readonly showRays: (isShown: boolean) => void;
   readonly upload: (seconds: number, eye: Vec3, sun: Vec3) => void;
+  readonly strike: (struck: StruckRocks) => void;
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
   readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
@@ -169,6 +170,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   return {
     rays,
     showRays: rays.show,
+    strike: meteorites.upload,
     upload: (seconds, eye, sun) => {
       order = farthestFirst(herd, seconds, eye);
       placed = order.map((index) => ({ at: whaleAt(herd[index]!, seconds).at, reach: herd[index]!.lengthMetres * FARTHEST_GAS }));

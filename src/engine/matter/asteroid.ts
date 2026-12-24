@@ -1,30 +1,51 @@
-/** @central What asteroids are made of, as shares of their mass, and how many atoms a piece of one really holds. The shares are those of the meteorites that fall from each kind; the rarest elements follow the Earth's crust. */
-import { atomsInGrams } from './amounts.ts';
-import { ELEMENTS } from './elements.ts';
-import type { Load } from './hold.ts';
+/** @central What asteroids are made of, element by element, and how many atoms a rock of a given size holds. STONE_PARTS is how many parts in a million of a CI chondrite's mass each element is, as measured in fallen meteorites (Lodders, "Solar system abundances of the elements", 2010, table 2). ROCK_MAKEUP says how each kind of rock is mixed: most of Saturn's ring matter is water ice with a little stone in it, and iron ones follow the metal of the IIIAB iron meteorites. */
+import { AVOGADRO } from './amounts.ts';
+import { elementOf } from './elements.ts';
 
 export type Shares = Readonly<Record<string, number>>;
+export type Atoms = Readonly<Record<string, number>>;
 
-export const ASTEROIDS = {
-  carbonaceous: { O: 0.459, Fe: 0.185, Si: 0.107, Mg: 0.0958, S: 0.0535, C: 0.0348, H: 0.0197, Ni: 0.0108, Ca: 0.00922, Al: 0.0085, Na: 0.00499, N: 0.00295, Cr: 0.00265, Mn: 0.00193, P: 0.000985, Cl: 0.000698, K: 0.000544, Co: 0.000506, Ti: 0.000447, Zn: 0.00031, Cu: 0.000131, F: 0.00006 },
-  stony: { O: 0.357, Fe: 0.275, Si: 0.169, Mg: 0.14, S: 0.02, Ni: 0.016, Ca: 0.0125, Al: 0.0113, Na: 0.0064, Cr: 0.00366, Mn: 0.00232, C: 0.0011, P: 0.00108, Co: 0.00081, K: 0.00078, Ti: 0.0006, Cl: 0.00008 },
-  metallic: { Fe: 0.91, Ni: 0.08, Co: 0.005, P: 0.002, S: 0.001, C: 0.0001, Cu: 0.00015, Ge: 0.0001, Ga: 0.00006, Pt: 0.00001, Ir: 0.000004, Au: 0.000001 },
-  icy: { O: 0.62, C: 0.15, H: 0.09, Si: 0.05, Fe: 0.03, Mg: 0.03, N: 0.02, S: 0.01, He: 0.00001, Ar: 0.00001, Kr: 0.000001, Xe: 0.000001 },
-} as const satisfies Readonly<Record<string, Shares>>;
+export const STONE_PARTS = {
+  H: 19700, Li: 1.47, Be: 0.021, B: 0.775, C: 34800, N: 2950, O: 459000, F: 58.2, Na: 4990, Mg: 95800, Al: 8500, Si: 107000,
+  P: 967, S: 53500, Cl: 698, K: 544, Ca: 9220, Sc: 5.9, Ti: 451, V: 54.3, Cr: 2650, Mn: 1930, Fe: 185000, Co: 506,
+  Ni: 10800, Cu: 131, Zn: 323, Ga: 9.71, Ge: 32.6, As: 1.74, Se: 20.3, Br: 3.26, Rb: 2.31, Sr: 7.81, Y: 1.53, Zr: 3.62,
+  Nb: 0.279, Mo: 0.973, Ru: 0.686, Rh: 0.139, Pd: 0.558, Ag: 0.201, Cd: 0.674, In: 0.0778, Sn: 1.63, Sb: 0.145, Te: 2.28, I: 0.53,
+  Cs: 0.188, Ba: 2.41, La: 0.242, Ce: 0.622, Pr: 0.0946, Nd: 0.471, Sm: 0.152, Eu: 0.0578, Gd: 0.205, Tb: 0.0384, Dy: 0.255, Ho: 0.0572,
+  Er: 0.163, Tm: 0.0261, Yb: 0.169, Lu: 0.0253, Hf: 0.106, Ta: 0.0145, W: 0.096, Re: 0.0393, Os: 0.493, Ir: 0.469, Pt: 0.947, Au: 0.146,
+  Hg: 0.35, Tl: 0.142, Pb: 2.63, Bi: 0.11, Th: 0.031, U: 0.0081,
+} as const;
 
-export type AsteroidKind = keyof typeof ASTEROIDS;
-export const ASTEROID_KINDS = Object.keys(ASTEROIDS) as readonly AsteroidKind[];
-const CRUST_PER_MILLION = 1e6;
+export const ROCK_MAKEUP = {
+  ice: { density: 950, water: 0.95 },
+  stone: { density: 2100, water: 0 },
+  iron: { density: 7800, metal: { Ni: 79900, Co: 5130, P: 3000, Ge: 40, Ga: 20.9, As: 6.24, Au: 0.83, Ir: 0.774 } },
+} as const;
+export type RockKind = keyof typeof ROCK_MAKEUP;
+export const ROCKS = Object.keys(ROCK_MAKEUP) as readonly RockKind[];
+
+const MILLION = 1e6;
 const GRAMS_PER_KILOGRAM = 1000;
+const wholeOf = (parts: Shares): number => Object.values(parts).reduce((sum, part) => sum + part, 0);
+const scaled = (parts: Shares, by: number): Shares => Object.fromEntries(Object.entries(parts).map(([symbol, part]) => [symbol, part * by]));
 
-export function atomsMined(kind: AsteroidKind, kilograms: number): Load {
-  const listed: Shares = ASTEROIDS[kind];
-  const shares = ELEMENTS.map(({ symbol, crust }) => listed[symbol] ?? (kind === 'icy' ? 0 : crust / CRUST_PER_MILLION / 10));
-  const whole = shares.reduce((sum, share) => sum + share, 0);
-  return Object.fromEntries(
-    ELEMENTS.flatMap(({ symbol, mass }, index) => {
-      const atoms = atomsInGrams((kilograms * GRAMS_PER_KILOGRAM * shares[index]!) / whole, mass);
-      return atoms > 0n ? [[symbol, atoms]] : [];
-    }),
-  );
+const inStone = scaled(STONE_PARTS, 1 / wholeOf(STONE_PARTS));
+
+export function massShares(kind: RockKind): Shares {
+  if (kind === 'stone') return inStone;
+  if (kind === 'iron') {
+    const { metal } = ROCK_MAKEUP.iron;
+    return { ...scaled(metal, 1 / MILLION), Fe: 1 - wholeOf(metal) / MILLION };
+  }
+  const { water } = ROCK_MAKEUP.ice;
+  const hydrogen = 2 * elementOf('H').mass;
+  const oxygen = elementOf('O').mass;
+  const stone = scaled(inStone, 1 - water);
+  return { ...stone, H: stone.H! + (water * hydrogen) / (hydrogen + oxygen), O: stone.O! + (water * oxygen) / (hydrogen + oxygen) };
+}
+
+export const rockKilograms = (kind: RockKind, radius: number): number => (4 / 3) * Math.PI * radius ** 3 * ROCK_MAKEUP[kind].density;
+
+export function atomsIn(kind: RockKind, radius: number): Atoms {
+  const grams = rockKilograms(kind, radius) * GRAMS_PER_KILOGRAM;
+  return Object.fromEntries(Object.entries(massShares(kind)).map(([symbol, share]) => [symbol, ((grams * share) / elementOf(symbol).mass) * Number(AVOGADRO)]));
 }

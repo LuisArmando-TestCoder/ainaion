@@ -1,6 +1,7 @@
 /** @central The living herd. Two whales chase the sun for whoever watches, one at dawn and one at dusk, and a calf swims in the first one's wake; the others keep their rings. A chaser is steered, never placed: it always swims at its own pace, turns no tighter than its body allows and leans into turns slowly, aiming at a point a little ahead on the eight of whale-chase.ts. It widens or narrows its eight a little so that it is in the crossing when the sun is. Each path is planned a minute ahead and planned again while the watcher moves; what comes in the next few seconds never changes, so nothing jumps. Only a leap of the clock lays the herd down anew. */
-import { add, cross, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Planet } from './planet.ts';
+import { PLANET } from './terrain-params.ts';
 import { ringPace, type Whale, whalePlace, WHALES } from './space-whale.ts';
 import { type Eight, eightAt, eightFor, HALF_EIGHT, type Horizon, horizonOver, lengthBefore, phaseBefore, type Skyline, type SunMeeting, sunMeeting, type Twilight, WHALE_CHASE } from './whale-chase.ts';
 
@@ -11,6 +12,7 @@ export const WHALE_HERD = {
   plannedSeconds: 72,
   plansEverySeconds: 2,
   leapSeconds: 5,
+  highestWatcher: 64,
   wake: { seconds: 15, aside: 22, below: 14 },
 } as const;
 
@@ -154,6 +156,8 @@ function inTheWakeOf(leader: Whale, calf: Whale): Whale {
   };
 }
 
+const underTheHerd = (viewer: Vec3): Vec3 => scale(normalize(viewer), Math.min(length(viewer), PLANET.radius + WHALE_HERD.highestWatcher));
+
 export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyline?: Skyline): WhaleHerd {
   const horizon = horizonOver(planet, skyline);
   const [mother, calf, evening, wanderer] = WHALES as readonly [Whale, Whale, Whale, Whale];
@@ -162,7 +166,7 @@ export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyli
   let planned = now;
   let turn = 0;
   const layAll = (from: Vec3, seconds: number): void => {
-    chasers.forEach(({ lay }) => lay(from, seconds));
+    chasers.forEach(({ lay }) => lay(underTheHerd(from), seconds));
     [last, planned] = [seconds, seconds];
   };
   layAll(viewer, now);
@@ -173,7 +177,7 @@ export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyli
       if (Math.abs(seconds - last) > WHALE_HERD.leapSeconds) return layAll(from, seconds);
       last = seconds;
       if (seconds < planned + WHALE_HERD.plansEverySeconds / chasers.length) return;
-      chasers[turn]!.plan(from, seconds);
+      chasers[turn]!.plan(underTheHerd(from), seconds);
       turn = (turn + 1) % chasers.length;
       planned = seconds;
     },

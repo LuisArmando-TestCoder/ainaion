@@ -32,6 +32,8 @@ import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
+import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
+import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
 import { whaleFluidWgsl } from '../src/engine/gpu/shaders/whale-fluid.wgsl.ts';
@@ -79,6 +81,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   ships: shipWgsl(SEED),
   'ship flames': flameWgsl(SEED),
   'ship drag': shipDragWgsl(),
+  'great ship': greatShipWgsl(SEED),
+  plumes: plumeWgsl(SEED, 0.05),
   'whale shade': whaleShadeWgsl(SEED),
   'whale fluid': whaleFluidWgsl(),
   'whale nebula': whaleNebulaWgsl(SEED),

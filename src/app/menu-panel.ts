@@ -11,6 +11,7 @@ export interface MenuActions {
   readonly goTo: (place: CheatPlace) => boolean;
   readonly setHour: (hour: CheatHour) => void;
   readonly restart: () => void;
+  readonly openLaboratory: () => void;
   readonly turn: Readonly<Record<Switch, (isOn: boolean) => void>>;
 }
 
@@ -21,7 +22,7 @@ export interface MenuPanel {
 
 const isSwitch = (name: string | undefined): name is Switch => SWITCHES.some((each) => each === name);
 
-export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortSignal): MenuPanel {
+export function bindMenu(page: HTMLElement, actions: MenuActions, isListening: () => boolean, signal: AbortSignal): MenuPanel {
   const part = <Found extends HTMLElement>(selector: string): Found => {
     const found = page.querySelector<Found>(selector);
     if (!found) throw new Error(`The page has no ${selector}.`);
@@ -58,7 +59,7 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.repeat) return;
+      if (event.repeat || event.defaultPrevented || !isListening()) return;
       if (MENU_KEYS.some((key) => key === event.code)) show(!isOpen());
       const name = SWITCH_KEYS[event.code];
       if (name) flip(name);
@@ -76,6 +77,10 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
       if (isSwitch(cheat)) flip(cheat);
       if (act === 'resume') show(false);
       if (act === 'restart') actions.restart();
+      if (act === 'laboratory') {
+        show(false);
+        actions.openLaboratory();
+      }
     },
     { signal },
   );

@@ -14,7 +14,8 @@ export interface JarView {
 type Turned = [number, number, number];
 
 export async function createJarView(canvas: HTMLCanvasElement, bench: Bench, isCalm: () => boolean, signal: AbortSignal): Promise<JarView> {
-  const pass: JarPass = createJarPass(await createGpuContext(canvas));
+  const gpu = await createGpuContext(canvas);
+  const pass: JarPass = createJarPass(gpu);
   let yaw = 0.4;
   let pitch = 0.3;
   let scale = 0.4;
@@ -39,7 +40,10 @@ export async function createJarView(canvas: HTMLCanvasElement, bench: Bench, isC
   const radiusOf = (symbol: string): number => 0.24 + elementOf(symbol).radii[0]! * 0.3;
 
   return {
-    release: pass.release,
+    release: () => {
+      pass.release();
+      gpu.device.destroy();
+    },
     draw: (seconds) => {
       clock += seconds;
       if (!isHeld && !isCalm()) yaw += seconds * JAR_VIEW.turnPerSecond;

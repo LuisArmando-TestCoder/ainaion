@@ -72,3 +72,5 @@ fn rubbleThickness(along: f32, grain: f32) -> f32 {
 }
 `;
 export const METEORITE_COUNT = METEORITES.boulders + METEORITES.stones;
+export const GONE_WORDS = Math.ceil(METEORITE_COUNT / 32 / 4) * 4;
+export const MOST_SHARDS = 160;

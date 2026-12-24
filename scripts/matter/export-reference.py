@@ -50,7 +50,6 @@ def element_row(number):
         "gasHeat": rounded(entry.heat_of_formation),
         "melts": rounded(entry.melting_point, 1),
         "boils": rounded(entry.boiling_point, 1),
-        "crust": rounded(entry.abundance_crust, 9),
         "found": entry.discovery_year,
     }
 

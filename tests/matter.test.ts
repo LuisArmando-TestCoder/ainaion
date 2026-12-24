@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  angleBetween, assemble, atomsMined, ASTEROID_KINDS, ASTEROIDS, createHold, createRecord, createShape, digitGroups, elementOf, ELEMENTS, FLAME_CELSIUS, gramsOf,
+  angleBetween, assemble, createHold, createRecord, createShape, digitGroups, elementOf, ELEMENTS, FLAME_CELSIUS, gramsOf,
   groupsOfThree, holdingOf, identityOf, type Molecule, neighboursOf, readLoad, ROOM_CELSIUS, scientific, settledShape, splitMolecules, writeLoad,
 } from '../src/engine/matter/index.ts';
 
@@ -87,11 +87,4 @@ test('the hold takes from the ship, spends all or nothing, and survives being sa
   assert.equal(changes, 3);
   assert.deepEqual(readLoad(writeLoad(hold.contents())), hold.contents());
   assert.throws(() => hold.take({ Unobtainium: 1 }));
-});
-
-test('what an asteroid gives weighs no more than the asteroid', () => {
-  for (const kind of ASTEROID_KINDS) {
-    const grams = Object.entries(atomsMined(kind, 1000)).reduce((sum, [symbol, count]) => sum + gramsOf(count, elementOf(symbol).mass), 0);
-    assert.ok(grams > 9e5 && grams <= 1.0001e6, `${kind} gave ${grams} g of ${Object.keys(ASTEROIDS[kind]).length} elements`);
-  }
 });

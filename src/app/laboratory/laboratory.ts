@@ -1,9 +1,8 @@
 /** @central The laboratory. `openLaboratory` lays it over any page, reads and writes one hold, and closes cleanly through its signal. The ship opens it from its menu and gives it atoms with `hold.take`. */
 import { startFixedStepLoop } from '../../engine/clock/index.ts';
 import {
-  ASTEROID_KINDS,
-  atomsMined,
-  type AsteroidKind,
+  atomsIn,
+  ROCKS,
   ELEMENTS,
   type Element,
   elementOf,
@@ -60,7 +59,6 @@ export interface Laboratory {
 }
 
 const FULLEST_POWER = 34;
-const ROCK_DENSITY: Readonly<Record<AsteroidKind, number>> = { carbonaceous: 1700, stony: 3300, metallic: 7500, icy: 600 };
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
@@ -230,7 +228,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const owned = ELEMENTS.filter(({ symbol }) => hold.countOf(symbol) > 0n).sort((a, b) => Number(hold.countOf(b.symbol) / 1000n - hold.countOf(a.symbol) / 1000n));
     const made = catalogue.entries().filter(({ identity }) => hold.countOf(identity) > 0n);
     const tile = (kind: string, label: string, paint: string): string => `<button data-key="tile-${kind}" data-add="${kind}" aria-label="Add ${escaped(nameOf(kind))}"><span class="dot" style="background:${paint}"></span><b>${label}</b><small>${powerMarkup(hold.countOf(kind)).replace(/^[\d.]+ × /, '')}</small></button>`;
-    write('strip', [...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol))), ...made.map(({ identity, molecule }) => tile(identity, `<span style="font-size:15px">${formulaMarkup(countAtoms(molecule.atoms))}</span>`, INKS.sand))].join(''));
+    write('strip', [...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol))), ...made.map(({ identity, molecule }) => tile(identity, `<span style="font-size:15px">${formulaMarkup(countAtoms(molecule.atoms))}</span>`, INKS.sand))].join('') || `<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`);
   };
 
   const showAtoms = (): void => {
@@ -323,9 +321,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     refresh();
   };
   const mine = (): void => {
-    const kind = ASTEROID_KINDS.find((each) => each === find<HTMLSelectElement>('#lab-rock').value) ?? 'stony';
+    const kind = ROCKS.find((each) => each === find<HTMLSelectElement>('#lab-rock').value) ?? 'stone';
     const across = Number(find<HTMLSelectElement>('#lab-size').value);
-    hold.addAll(atomsMined(kind, (Math.PI / 6) * across ** 3 * ROCK_DENSITY[kind]));
+    hold.take(atomsIn(kind, across / 2));
   };
 
   const acts: Readonly<Record<string, () => void>> = { make, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
@@ -393,8 +391,10 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   signal.addEventListener('abort', unwatch, { once: true, signal: new AbortController().signal });
   bench.fill(FIRST_RECIPE);
   turnTo('jar');
+  pages.focus({ preventScroll: true });
   createJarView(canvas, bench, isCalm, signal).then(
     (ready) => {
+      if (signal.aborted) return ready.release();
       view = ready;
       signal.addEventListener('abort', ready.release, { once: true, signal: new AbortController().signal });
     },

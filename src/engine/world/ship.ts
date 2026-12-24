@@ -2,6 +2,12 @@
 import type { Vec3 } from '../math/vec3.ts';
 import { prismChain as chain, prismEnd as end, prismTriangles, withMirror, type Prism } from './prism.ts';
 
+export interface PaintLook {
+  readonly color: Vec3;
+  readonly gloss: number;
+  readonly glow: number;
+}
+
 export const SHIP_PAINTS = {
   hull: { color: [0.04, 0.062, 0.105], gloss: 0.55, glow: 0 },
   plate: { color: [0.075, 0.12, 0.185], gloss: 0.45, glow: 0 },
@@ -9,7 +15,7 @@ export const SHIP_PAINTS = {
   mark: { color: [0.42, 0.03, 0.012], gloss: 0.4, glow: 0 },
   glass: { color: [0.012, 0.012, 0.02], gloss: 1, glow: 0 },
   hot: { color: [1, 0.012, 0.004], gloss: 0, glow: 1.15 },
-} as const satisfies Record<string, { readonly color: Vec3; readonly gloss: number; readonly glow: number }>;
+} as const satisfies Record<string, PaintLook>;
 
 export type ShipPaint = keyof typeof SHIP_PAINTS;
 type Part = Prism<ShipPaint>;
@@ -63,6 +69,17 @@ const engines: readonly Part[] = ENGINES_ONE_SIDE.flatMap(([x, y, shift]) => {
 });
 
 export const SHIP: readonly Part[] = [...spine, ...withMirror([...prongs, ...wings, ...teeth, ...ribs, ...engines])];
+
+const sideOf = (parts: readonly Part[], side: 0 | 1): readonly Part[] => withMirror(parts).filter((_, index) => index % 2 === side);
+
+export const SHIP_BREAKS = {
+  hull: [...spine, ...withMirror([...prongs, ...ribs])],
+  engines: withMirror(engines),
+  port: sideOf([...wings, ...teeth], 0),
+  starboard: sideOf([...wings, ...teeth], 1),
+} as const satisfies Record<string, readonly Part[]>;
+
+export type ShipBreak = keyof typeof SHIP_BREAKS;
 
 export const SHIP_FLAMES: readonly Vec3[] = ENGINES_ONE_SIDE.flatMap(([x, y, shift]): Vec3[] => [
   [x, y, ENGINE.mouth + shift - 0.12],

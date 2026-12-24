@@ -19,7 +19,6 @@ export interface Element {
   readonly charges: readonly number[];
   readonly melts: number | null;
   readonly boils: number | null;
-  readonly crust: number;
   readonly guessed: readonly string[];
 }
 

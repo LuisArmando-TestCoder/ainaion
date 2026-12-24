@@ -4,6 +4,7 @@ import { SHIP_FLAMES, SHIP_PAINTS } from '../../world/ship.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
+import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -39,15 +40,9 @@ ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${spaceLightWgsl()}
 ${POSES_WGSL}
-struct Prism {
-  start: vec4f,
-  stop: vec4f,
-  rest: vec4f,
-}
+${PRISM_SHAPE_WGSL}
 @group(1) @binding(1) var<storage, read> prisms: array<Prism>;
-override sides: u32 = 4u;
 override shapeCount: u32 = 1u;
-const TURN = 6.2831853;
 ${FLAMES_WGSL}
 const COLORS = array<vec3f, ${paints.length}>(${paints.map(({ color }) => vec3(color)).join(', ')});
 const LOOKS = array<vec2f, ${paints.length}>(${paints.map(({ gloss, glow }) => `vec2f(${f(gloss)}, ${f(glow)})`).join(', ')});
@@ -61,51 +56,16 @@ struct PrismOut {
   @location(4) @interpolate(flat) ship: u32,
 }
 
-struct Corner {
-  side: u32,
-  end: f32,
-  across: f32,
-  onSide: bool,
-}
-
-fn cornerOf(index: u32) -> Corner {
-  let onSides = sides * 6u;
-  if (index < onSides) {
-    let step = index % 6u;
-    let next = step == 1u || step == 2u || step == 4u;
-    let far = step == 2u || step == 4u || step == 5u;
-    return Corner(index / 6u + select(0u, 1u, next), select(0.0, 1.0, far), select(0.0, 1.0, next), true);
-  }
-  let capIndex = index - onSides;
-  let capVertices = (sides - 2u) * 3u;
-  let far = capIndex >= capVertices;
-  let inCap = capIndex % capVertices;
-  let point = select(2u - inCap % 3u, inCap % 3u, far);
-  return Corner(select(inCap / 3u + point, 0u, point == 0u), select(0.0, 1.0, far), 0.0, false);
-}
-
 @vertex
 fn prismVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> PrismOut {
   let prism = prisms[instance % shapeCount];
   let ship = instance / shapeCount;
-  let corner = cornerOf(index);
-  let along = prism.stop.xyz - prism.start.xyz;
-  let u = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), prism.rest.z > 0.5);
-  let v = normalize(cross(along, u));
-  let angle = (f32(corner.side) + 0.5) * TURN / f32(sides);
-  let around = vec2f(cos(angle), sin(angle)) / cos(TURN * 0.5 / f32(sides));
-  let half = mix(vec2f(prism.start.w, prism.rest.x), vec2f(prism.stop.w, prism.rest.y), corner.end);
-  let local = mix(prism.start.xyz, prism.stop.xyz, corner.end) + u * around.x * half.x + v * around.y * half.y;
-  let far = length(along);
-  let wide = 2.0 * select(half.x, half.y, (corner.side + u32(corner.across)) % 2u == 1u);
+  let point = prismPoint(prism, index);
   var out: PrismOut;
-  out.world = (poses[ship].frame * vec4f(local, 1.0)).xyz;
+  out.world = (poses[ship].frame * vec4f(point.local, 1.0)).xyz;
   out.clip = frame.viewProjection * vec4f(out.world, 1.0);
-  out.local = local;
-  out.edges = vec4f(1.0);
-  if (corner.onSide && sides == 4u) {
-    out.edges = vec4f(corner.end * far, (1.0 - corner.end) * far, corner.across * wide, (1.0 - corner.across) * wide);
-  }
+  out.local = point.local;
+  out.edges = point.edges;
   out.paint = u32(prism.rest.w);
   out.ship = ship;
   return out;

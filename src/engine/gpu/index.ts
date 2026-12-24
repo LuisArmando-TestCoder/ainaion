@@ -17,6 +17,8 @@ export * from './glow-tree-pass.ts';
 export * from './flower-pass.ts';
 export * from './landmark-pass.ts';
 export * from './grass-pass.ts';
+export * from './great-ship-pass.ts';
+export * from './plume-pass.ts';
 export * from './scattered-pass.ts';
 export * from './height-bake.ts';
 export * from './occlusion-pass.ts';
