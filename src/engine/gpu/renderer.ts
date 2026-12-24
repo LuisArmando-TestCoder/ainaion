@@ -194,7 +194,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('skyAway', [...skyLight.away, 0]);
     put('skyAcross', [...skyLight.across, skyLight.saturn]);
     put('groundBounce', [...skyLight.bounce, 0]);
-    put('opening', [view.opening.meadowMetres, view.opening.woodMetres, view.opening.darkMetres, 0]);
+    put('opening', [view.opening.meadowMetres, view.opening.woodMetres, 0, 0]);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);

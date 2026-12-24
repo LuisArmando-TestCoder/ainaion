@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { FigureShape, PassName, RoomShot, WhiteRoomPass } from '../src/engine/gpu/index.ts';
 import { distanceBetween, dot, normalize, type Vec3 } from '../src/engine/math/index.ts';
 import { carriedSelf, createSimulation } from '../src/engine/physics/index.ts';
-import { darkFrontAt, DARKENS_WITHIN, FIGURE_GATHERING, FIRST_HOME, GATHERED_AFTER, PLANET, sunDirection, tilesOfRoom, turnsAt, unfoldedMetres, WHITE_ROOM, WHITE_ROOM_OPENS } from '../src/engine/world/index.ts';
+import { FIGURE_GLITCH, FIRST_HOME, PLANET, presenceAt, sunDirection, tearAt, tilesOfRoom, turnsAt, unfoldedMetres, WHITE_ROOM, WHITE_ROOM_OPENS } from '../src/engine/world/index.ts';
 import { createOpening, leanLeft, OPENING } from '../src/app/opening.ts';
 import { createWhiteRoom, passageBetween } from '../src/app/white-room.ts';
 
@@ -42,22 +42,30 @@ test('every tile has turned before the room is gone', () => {
   assert.ok(turnedBy(0.6).length < tiles.length / 4);
 });
 
-test('the being is wholly dark before the walls open around it', () => {
-  assert.ok(darkFrontAt(0) < 0);
-  assert.ok(darkFrontAt(DARKENS_WITHIN) > FIGURE_GATHERING.tall);
-  assert.ok(turnsAt(unfoldedMetres([0, 0.4, WHITE_ROOM.halfWidth]), 0) > DARKENS_WITHIN * 0.9);
+test('the being comes in jumps, drops out on the way, and ends whole and still', () => {
+  const beats = Array.from({ length: Math.ceil(FIGURE_GLITCH.within * FIGURE_GLITCH.beatsPerSecond) }, (_, beat) => presenceAt((beat + 0.5) / FIGURE_GLITCH.beatsPerSecond));
+  assert.equal(presenceAt(0), 0);
+  assert.ok(beats.slice(1).some((presence, beat) => presence < beats[beat]!));
+  assert.equal(presenceAt(FIGURE_GLITCH.within), 1);
+  assert.equal(tearAt(FIGURE_GLITCH.within + 0.1), 0);
 });
 
-test('the being gathers only once its model can be drawn', () => {
+test('the whole being tears again now and then, but only for a moment', () => {
+  const watched = Array.from({ length: 6000 }, (_, step) => tearAt(FIGURE_GLITCH.within + step / 600));
+  const torn = watched.filter((tear) => tear > 0).length / watched.length;
+  assert.ok(torn > 0.03 && torn < 0.12);
+});
+
+test('the being glitches in only once its model can be drawn', () => {
   let isReady = false;
   const room = roomWith(() => isReady);
   room.step(5);
-  assert.equal(room.isGathered(), false);
-  assert.equal(shotOf(room).gathering, -1);
+  assert.equal(room.isWhole(), false);
+  assert.equal(shotOf(room).being.presence, 0);
   isReady = true;
   room.step(0.1);
-  room.step(GATHERED_AFTER);
-  assert.equal(room.isGathered(), true);
+  room.step(FIGURE_GLITCH.within);
+  assert.equal(room.isWhole(), true);
 });
 
 test('the being can walk in the room, and the tiles stay fixed to the ground it walks on', () => {
@@ -108,10 +116,10 @@ test('plants wait for the wave and for their own arrival, and trees come after t
   const arrived = new Set<PassName>(['grass blades']);
   const opening = createOpening((name) => arrived.has(name));
   opening.step(OPENING.meadow.from / 2, 1);
-  assert.equal(opening.shown(1).meadowMetres, 0);
+  assert.equal(opening.shown().meadowMetres, 0);
   for (let step = 0; step < 600; step++) opening.step(9, 1 / 60);
-  assert.ok(opening.shown(9).meadowMetres > PLANET.radius * 2);
-  assert.equal(opening.shown(9).woodMetres, 0);
+  assert.ok(opening.shown().meadowMetres > PLANET.radius * 2);
+  assert.equal(opening.shown().woodMetres, 0);
   assert.equal(opening.isComplete(), false);
   (['trees', 'rocks', 'tree shade'] as const).forEach((name) => arrived.add(name));
   for (let step = 0; step < 600; step++) opening.step(9, 1 / 60);
@@ -127,7 +135,7 @@ test('the camera leans all the way to the opening view, without a jump', () => {
 test('the room is handed the shape of the being it welcomes', () => {
   const welcomed: FigureShape[] = [];
   const pass: WhiteRoomPass = { isReady: () => true, canShowBeing: () => true, welcome: (shape) => welcomed.push(shape), draw: () => {}, close: () => {} };
-  const shape = { vertexCount: 3 } as FigureShape;
+  const shape = { boneCount: 3 } as FigureShape;
   createWhiteRoom(pass, sunDirection(0)).welcome(shape);
   assert.deepEqual(welcomed, [shape]);
 });

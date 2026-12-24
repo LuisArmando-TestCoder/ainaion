@@ -1,6 +1,5 @@
 /** @central How the world comes after the white room: once enough tiles have turned the meadow rises around the being, then trees and rocks, each only when all of it has arrived. */
 import { type FrameView, type PassName, WHOLLY_OPEN } from '../engine/gpu/index.ts';
-import { darkFrontAt } from '../engine/world/index.ts';
 
 export const OPENING = {
   meadow: { from: 0.8, metres: 1.5, growth: 2.1 },
@@ -15,7 +14,7 @@ const ARRIVES_WITH: Readonly<Record<Kind, readonly PassName[]>> = { meadow: ['gr
 
 export interface Opening {
   readonly step: (secondsOpen: number, seconds: number) => void;
-  readonly shown: (secondsOpen: number) => FrameView['opening'];
+  readonly shown: () => FrameView['opening'];
   readonly isComplete: () => boolean;
 }
 
@@ -32,7 +31,7 @@ export function createOpening(hasArrived: (name: PassName) => boolean): Opening 
         if (secondsOpen >= OPENING[kind].from && ARRIVES_WITH[kind].every(hasArrived)) rising[kind] += seconds;
       });
     },
-    shown: (secondsOpen) => ({ meadowMetres: metresOf('meadow'), woodMetres: metresOf('wood'), darkMetres: darkFrontAt(secondsOpen) }),
+    shown: () => ({ meadowMetres: metresOf('meadow'), woodMetres: metresOf('wood') }),
     isComplete: () => metresOf('meadow') >= WHOLLY_OPEN.meadowMetres && metresOf('wood') >= WHOLLY_OPEN.woodMetres,
   };
 }

@@ -3,7 +3,7 @@ import { type BodyPose, boneDualQuaternions } from '../engine/body/index.ts';
 import { add, cross, dot, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { createSimulation, type Ground, type Simulation } from '../engine/physics/index.ts';
 import type { FigureShape, RoomShadow, RoomShot, WhiteRoomPass } from '../engine/gpu/index.ts';
-import { darkFrontAt, FIRST_HOME, GATHERED_AFTER, isWholeRoomOpen, type Passage, PLANET, type Sight } from '../engine/world/index.ts';
+import { beatAt, FIGURE_GLITCH, FIRST_HOME, isWholeRoomOpen, type Passage, PLANET, presenceAt, type Sight, tearAt } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 import { lensOf } from './portal-views.ts';
 
@@ -21,7 +21,7 @@ interface Standing {
 export interface WhiteRoom {
   readonly simulation: Simulation;
   readonly welcome: (being: FigureShape) => void;
-  readonly isGathered: () => boolean;
+  readonly isWhole: () => boolean;
   readonly step: (seconds: number) => void;
   readonly follow: (feet: Vec3) => void;
   readonly open: (passage: Passage) => void;
@@ -37,7 +37,7 @@ export function createWhiteRoom(pass: WhiteRoomPass, facing: Vec3): WhiteRoom {
   let now: Standing = { feet: simulation.walker().position, walked: [0, 0] };
   let before = now;
   let seconds = 0;
-  let gathering = -1;
+  let sinceArrival = -1;
   let opening = -1;
   let settling = 0;
   let openedAt: readonly [number, number] | undefined;
@@ -49,11 +49,11 @@ export function createWhiteRoom(pass: WhiteRoomPass, facing: Vec3): WhiteRoom {
       being = shape;
       pass.welcome(shape);
     },
-    isGathered: () => gathering >= GATHERED_AFTER,
+    isWhole: () => sinceArrival >= FIGURE_GLITCH.within,
     step: (passed) => {
       seconds += passed;
-      if (gathering >= 0) gathering += passed;
-      else if (pass.canShowBeing()) gathering = 0;
+      if (sinceArrival >= 0) sinceArrival += passed;
+      else if (pass.canShowBeing()) sinceArrival = 0;
       if (opening >= 0 && settling >= SETTLING_PICTURES) opening += passed;
     },
     follow: (feet) => {
@@ -84,10 +84,11 @@ export function createWhiteRoom(pass: WhiteRoomPass, facing: Vec3): WhiteRoom {
         const away = sub(point, feet);
         return [dot(away, right), dot(away, up), dot(away, ahead)];
       };
-      const shadows = gathering < 0 ? [] : Object.entries(SHADOW_BALLS).map(([joint, radius]): RoomShadow => ({ at: inRoom(body[joint as keyof typeof SHADOW_BALLS]), radius: radius * Math.min(1, gathering / GATHERED_AFTER) }));
+      const presence = opening < 0 ? presenceAt(sinceArrival) : 1;
+      const shadows = Object.entries(SHADOW_BALLS).map(([joint, radius]): RoomShadow => ({ at: inRoom(body[joint as keyof typeof SHADOW_BALLS]), radius: radius * presence }));
       if (opening < 0) being?.pose(boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell()));
       const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
-      return { viewProjection, inverseViewProjection, camera: camera.eye, feet, right, up, ahead, walked, openedAt: openedAt ?? walked, shadows, seconds, gathering, opening, darkMetres: darkFrontAt(opening), pulse: opening < 0 ? 1 : 0 };
+      return { viewProjection, inverseViewProjection, camera: camera.eye, feet, right, up, ahead, walked, openedAt: openedAt ?? walked, shadows, seconds, being: { presence, tear: opening < 0 ? tearAt(sinceArrival) : 0, beat: beatAt(sinceArrival) }, opening, pulse: opening < 0 ? 1 : 0 };
     },
   };
 }

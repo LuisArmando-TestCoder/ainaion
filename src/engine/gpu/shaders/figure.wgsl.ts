@@ -1,5 +1,4 @@
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { DARK_FRONT_WGSL } from './dark-front.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
@@ -8,7 +7,6 @@ export function figureWgsl(seed: number, boneCount: number): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${VOID_MARK_WGSL}
-${DARK_FRONT_WGSL}
 ${figureSkinWgsl(boneCount)}
 
 struct VertexOut {
@@ -24,7 +22,7 @@ fn vertexMain(in: VertexIn) -> VertexOut {
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
-  if (cutAway(in.world) || aboveDarkFront(in.world, frame.walker.xyz, frame.opening.z) > 0.0) {
+  if (cutAway(in.world)) {
     discard;
   }
   return vec4f(0.0, 0.0, 0.0, VOID_MARK);

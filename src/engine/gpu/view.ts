@@ -62,11 +62,10 @@ export interface FrameView {
 export interface OpeningShown {
   readonly meadowMetres: number;
   readonly woodMetres: number;
-  readonly darkMetres: number;
 }
 
 const FAR_PAST_EVERYTHING = 1e6;
-export const WHOLLY_OPEN: OpeningShown = { meadowMetres: FAR_PAST_EVERYTHING, woodMetres: FAR_PAST_EVERYTHING, darkMetres: FAR_PAST_EVERYTHING };
+export const WHOLLY_OPEN: OpeningShown = { meadowMetres: FAR_PAST_EVERYTHING, woodMetres: FAR_PAST_EVERYTHING };
 
 export interface PrismShown {
   readonly openness: number;

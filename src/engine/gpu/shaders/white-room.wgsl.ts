@@ -1,8 +1,7 @@
-/** @central How the white room looks. The room is drawn by meeting each ray with a box that follows the being, so it needs no mesh; its tiles are fixed to the ground the being has walked. While it opens, a turned tile is a hole through which the finished world shows, and on tiles still white the being's black part and its golden line are painted from the mask the halo left. */
-import { FIGURE_GATHERING, GATHERED_AFTER } from '../../world/figure-gathering.ts';
+/** @central How the white room looks. The room is drawn by meeting each ray with a box that follows the being, so it needs no mesh; its tiles are fixed to the ground the being has walked. The being is painted from a mask of where it stands, black with its golden line: before there is a world from its own mask, glitching, and while the room opens from the one the halo left. A turned tile is a hole through which the finished world shows. */
+import { FIGURE_GLITCH } from '../../world/figure-glitch.ts';
 import { WHITE_ROOM, WHITE_ROOM_LOOK, WHITE_ROOM_OPENS, WHITE_ROOM_WGSL } from '../../world/white-room.ts';
 import { defineStruct } from '../struct-layout.ts';
-import { DARK_FRONT_WGSL } from './dark-front.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL } from './void-figure.wgsl.ts';
@@ -50,6 +49,13 @@ const PAPER = ${vec3(WHITE_ROOM_LOOK.paper)};
 const CORNER = ${vec3(WHITE_ROOM_LOOK.corner)};
 const LINE_INK = ${vec3(WHITE_ROOM_LOOK.line)};
 const GLOW = ${vec3(WHITE_ROOM_LOOK.glow)};
+const GLITCH_TALL = ${f(FIGURE_GLITCH.tall)};
+const GLITCH_WIDE = ${f(FIGURE_GLITCH.strayWide)};
+const TORN_METRES = ${f(FIGURE_GLITCH.tornMetres)};
+const SLICE = ${f(FIGURE_GLITCH.slice)};
+const STRAY_SHARE = ${f(FIGURE_GLITCH.strayShare)};
+const BLOCKS = ${vec3(FIGURE_GLITCH.blocks)};
+const FINER_FROM = ${vec3(FIGURE_GLITCH.finerFrom)};
 
 fn rayThrough(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / room.screen.x * 2.0 - 1.0, 1.0 - pixel.y / room.screen.y * 2.0);
@@ -70,15 +76,65 @@ fn inkOf(uv: vec2f, wide: vec2f) -> f32 {
   return mix(ink.x, 1.0, ink.y);
 }
 
-fn isBeing(pixel: vec2i) -> bool {
+fn maskAt(pixel: vec2f) -> f32 {
   let size = vec2i(textureDimensions(being));
-  return size.x > 1 && textureLoad(being, clamp(pixel, vec2i(0), size - vec2i(1)), 0).r > 0.5;
+  let at = vec2i(floor(pixel));
+  return select(0.0, textureLoad(being, clamp(at, vec2i(0), size - vec2i(1)), 0).r, size.x > 1 && all(at >= vec2i(0)) && all(at < size));
 }
 
-fn beingAround(pixel: vec2i, pixels: f32) -> f32 {
+struct Stage {
+  feet: vec2f,
+  pixelsEach: f32,
+}
+
+fn onScreen(world: vec3f) -> vec2f {
+  let clip = room.viewProjection * vec4f(world, 1.0);
+  return (clip.xy / max(clip.w, 0.01) * vec2f(0.5, -0.5) + 0.5) * room.screen.xy;
+}
+
+fn stageOf() -> Stage {
+  let feet = onScreen(room.feet.xyz);
+  return Stage(feet, max(1.0, distance(feet, onScreen(room.feet.xyz + room.up.xyz * GLITCH_TALL)) / GLITCH_TALL));
+}
+
+fn glitched(pixel: vec2f, stage: Stage) -> f32 {
+  let presence = room.right.w;
+  let tear = room.up.w;
+  if (presence >= 1.0 && tear <= 0.0) {
+    return maskAt(pixel);
+  }
+  let beat = room.ahead.w;
+  var metres = vec2f(pixel.x - stage.feet.x, stage.feet.y - pixel.y) / stage.pixelsEach;
+  if (abs(metres.x) > GLITCH_WIDE + TORN_METRES * tear || metres.y < -0.3 || metres.y > GLITCH_TALL + 0.3) {
+    return 0.0;
+  }
+  let slice = floor(metres.y / SLICE + ownOf(vec3f(beat, 3.0, 1.0)));
+  metres.x -= step(ownOf(vec3f(slice, beat, 5.0)), tear * 0.6) * (ownOf(vec3f(slice, beat, 9.0)) - 0.5) * 2.0 * TORN_METRES * tear;
+  let whole = floor(metres / BLOCKS.x);
+  let ready = presence * 1.3 - 0.3 * ownOf(vec3f(whole, 17.0));
+  var block = 0.0;
+  if (ready < FINER_FROM.x) {
+    block = BLOCKS.x;
+  } else if (ready < FINER_FROM.y) {
+    block = BLOCKS.y;
+  } else if (ready < FINER_FROM.z) {
+    block = BLOCKS.z;
+  }
+  let toPixel = vec2f(stage.pixelsEach, -stage.pixelsEach);
+  if (block == 0.0) {
+    return maskAt(stage.feet + metres * toPixel);
+  }
+  let cell = floor(metres / block);
+  let chance = ownOf(vec3f(cell, beat + block * 100.0));
+  let covered = max(step(0.5, maskAt(stage.feet + (cell + 0.5) * block * toPixel)), step(chance, STRAY_SHARE * (1.0 - presence)) * step(abs(metres.x), GLITCH_WIDE) * step(0.0, metres.y));
+  let local = abs(fract(metres / block) - 0.5);
+  return covered * step(ownOf(vec3f(cell, beat + 31.0)), 0.18 + ready * 1.1) * step(max(local.x, local.y), 0.5 * mix(0.62, 1.0, clamp(ready, 0.0, 1.0)));
+}
+
+fn beingAround(pixel: vec2f, pixels: f32, stage: Stage) -> f32 {
   var covered = 0.0;
   for (var bearing = 0; bearing < HALO_BEARINGS; bearing++) {
-    covered += select(0.0, 1.0, isBeing(pixel + vec2i(round(HALO_OFFSETS[bearing] * pixels))));
+    covered += glitched(pixel + round(HALO_OFFSETS[bearing] * pixels), stage);
   }
   return min(1.0, 2.0 * covered / f32(HALO_BEARINGS));
 }
@@ -150,18 +206,15 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   paper = mix(paper, GLOW, 0.2 * lit + 0.1 * drawing);
   paper += (own - 0.5) / 255.0;
 
-  let pixel = vec2i(clip.xy);
+  let stage = stageOf();
   let grown = room.screen.y / HALO_REFERENCE_HEIGHT;
-  if (opening >= 0.0) {
-    let rim = beingAround(pixel, max(1.0, HALO_RIM_PIXELS * grown));
-    let glow = beingAround(pixel, max(1.0, HALO_GLOW_PIXELS * grown));
-    paper = mix(paper, vec3f(1.0, 0.72, 0.18), max(rim, glow * 0.45));
-    paper = select(paper, vec3f(0.0), isBeing(pixel));
-  }
+  let shown = glitched(clip.xy, stage);
+  let rim = beingAround(clip.xy, max(1.0, HALO_RIM_PIXELS * grown), stage);
+  let glow = beingAround(clip.xy, max(1.0, HALO_GLOW_PIXELS * grown), stage);
+  paper = mix(mix(paper, vec3f(1.0, 0.72, 0.18), max(rim, glow * 0.45)), vec3f(0.0), shown);
 
   let lingers = 1.0 - smoothstep(0.0, ${f(WHITE_ROOM_OPENS.linesLinger)}, since - ${f(WHITE_ROOM_OPENS.turning)});
-  let hidden = select(0.0, 1.0, opening >= 0.0 && isBeing(pixel));
-  let ink = inkOf(uv, wide) * smoothstep(0.0, 1.5, drawnTo - metres) * lingers * (1.0 - hidden);
+  let ink = inkOf(uv, wide) * smoothstep(0.0, 1.5, drawnTo - metres) * lingers * (1.0 - shown);
   let inked = mix(LINE_INK, GLOW, max(0.7 * turned, drawing * 0.7));
   return vec4f(mix(paper * white, inked, ink * 0.9), mix(white, 1.0, ink * 0.9));
 }
@@ -170,92 +223,15 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 export function whiteRoomFigureWgsl(boneCount: number): string {
   return `
 ${ROOM_WGSL}
-${DARK_FRONT_WGSL}
 ${figureSkinWgsl(boneCount)}
-const SEAM = vec3f(1.0, 0.66, 0.16);
-
-struct Worn {
-  @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) colour: vec3f,
-  @location(3) rest: vec3f,
-}
-
-fn litInRoom(colour: vec3f, normal: vec3f, height: f32) -> vec3f {
-  let n = inRoom(normalize(normal));
-  let sky = mix(0.42, 1.0, 0.5 + 0.5 * n.y);
-  let key = max(dot(n, normalize(vec3f(-0.5, 0.75, -0.6))), 0.0);
-  let grounded = mix(0.6, 1.0, smoothstep(0.0, 0.7, height));
-  return pow(max(colour, vec3f(0.0)), vec3f(2.2)) * (sky * 0.75 * grounded + key * 0.65);
-}
-
-fn shown(linear: vec3f) -> vec4f {
-  return vec4f(pow(clamp(linear, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
-}
-
 @vertex
-fn bodyVertex(in: VertexIn) -> Worn {
-  let body = skinned(in);
-  return Worn(room.viewProjection * vec4f(body.world, 1.0), body.world, body.normal, in.color.rgb, in.position);
+fn vertexMain(in: VertexIn) -> @builtin(position) vec4f {
+  return room.viewProjection * vec4f(skinned(in).world, 1.0);
 }
 
 @fragment
-fn bodyFragment(in: Worn) -> @location(0) vec4f {
-  let height = dot(in.world - room.feet.xyz, room.up.xyz);
-  let closed = (room.ahead.w - ${f(FIGURE_GATHERING.closesFrom)}) / ${f(FIGURE_GATHERING.closesWithin)};
-  let own = 0.65 * height / ${f(FIGURE_GATHERING.tall)} + 0.35 * ownOf(floor(in.rest * 70.0));
-  let gap = select(1.0, aboveDarkFront(in.world, room.feet.xyz, room.screen.z), room.feet.w >= 0.0);
-  if (own > closed || gap <= 0.0) {
-    discard;
-  }
-  let knitting = 1.0 - smoothstep(0.0, 0.1, closed - own);
-  let lit = mix(litInRoom(in.colour, in.normal, height), vec3f(0.55, 1.0, 0.75), knitting * 0.6);
-  return shown(mix(lit, SEAM, exp(-gap * 22.0) * step(0.0, room.feet.w)));
-}
-
-struct Mote {
-  @builtin(position) clip: vec4f,
-  @location(0) colour: vec3f,
-}
-
-@vertex
-fn moteVertex(in: VertexIn, @builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> Mote {
-  let body = skinned(in);
-  let away = inRoom(body.world - room.feet.xyz);
-  let own = vec3f(ownOf(vec3f(f32(index), 1.0, 2.0)), ownOf(vec3f(f32(index), 5.0, 3.0)), ownOf(vec3f(f32(index), 8.0, 13.0)));
-  let starts = ${f(FIGURE_GATHERING.climbs)} * clamp(away.y / ${f(FIGURE_GATHERING.tall)}, 0.0, 1.0) + ${f(FIGURE_GATHERING.scatter)} * own.x;
-  let flown = clamp((room.ahead.w - starts) / ${f(FIGURE_GATHERING.flight)}, 0.0, 1.0);
-  let left = (1.0 - flown) * (1.0 - flown) * (1.0 - flown);
-  let angle = left * ${f(FIGURE_GATHERING.swirlRadians)} * (0.6 + 0.8 * own.y);
-  let bearing = own.z * 6.2832;
-  let spread = vec3f(away.x + cos(bearing) * left * ${f(FIGURE_GATHERING.swarmMetres)} * (0.35 + own.x), mix(away.y, 0.02 + 2.6 * own.y, left), away.z + sin(bearing) * left * ${f(FIGURE_GATHERING.swarmMetres)} * (0.35 + own.x));
-  let turned = vec3f(spread.x * cos(angle) - spread.z * sin(angle), spread.y, spread.x * sin(angle) + spread.z * cos(angle));
-  let world = room.feet.xyz + room.right.xyz * turned.x + room.up.xyz * turned.y + room.ahead.xyz * turned.z;
-  let settles = 1.0 - smoothstep(${f(FIGURE_GATHERING.closesFrom + 0.5)}, ${f(GATHERED_AFTER)}, room.ahead.w);
-  let size = ${f(FIGURE_GATHERING.moteMetres)} * (0.7 + 1.1 * own.y * left + 0.3) * smoothstep(0.0, 0.12, flown) * settles;
-  let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) - 0.5;
-  let toward = normalize(room.camera.xyz - world);
-  let aside = normalize(cross(room.up.xyz, toward));
-  let over = cross(toward, aside);
-  let placed = world + (aside * corner.x + over * corner.y) * size;
-  let ink = mix(${vec3(WHITE_ROOM_LOOK.line)}, ${vec3(WHITE_ROOM_LOOK.glow)}, own.x);
-  return Mote(room.viewProjection * vec4f(placed, 1.0), mix(litInRoom(in.color.rgb, body.normal, away.y), ink * ink, smoothstep(0.0, 0.5, left)));
-}
-
-@fragment
-fn moteFragment(in: Mote) -> @location(0) vec4f {
-  return shown(in.colour);
+fn fragmentMain() -> @location(0) vec4f {
+  return vec4f(1.0);
 }
 `;
 }
-
-export const ROOM_OVER_WGSL = `
-${COVER_WGSL}
-@group(0) @binding(0) var picture: texture_2d<f32>;
-
-@fragment
-fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
-  return textureLoad(picture, vec2i(clip.xy), 0);
-}
-`;

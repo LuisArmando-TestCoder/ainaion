@@ -451,7 +451,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown(room.secondsOpen()) ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, forest.plots());
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     if (!opening || room.isGone()) {
@@ -549,7 +549,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (!signal.aborted) showFailure(messageOf(error));
   };
   Promise.all([meshing, compiled(gpu.device)]).catch(failed);
-  while (!signal.aborted && !(room.isGathered() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
+  while (!signal.aborted && !(room.isWhole() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
   if (!signal.aborted) enterFromRoom(crossing);
 }
 
