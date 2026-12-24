@@ -41,6 +41,7 @@ export * from './aurora-storm.ts';
 export * from './garden-sites.ts';
 export * from './garden.ts';
 export * from './ground.ts';
+export * from './mesas.ts';
 export * from './sand-landmarks.ts';
 export * from './garden.wgsl.ts';
 export * from './glow-tree.ts';
