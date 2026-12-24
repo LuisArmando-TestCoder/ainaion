@@ -9,6 +9,9 @@
     "lint": "eslint .",
     "verify:gpu": "node scripts/verify-gpu.mjs",
     "verify:menu": "node scripts/verify-menu.mjs",
+    "verify:pictures": "node scripts/verify-pictures.mjs",
+    "pictures": "node scripts/show-pictures.mjs",
+    "shot:menu": "node scripts/shoot-menu.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
     "verify:work": "node scripts/frame-work.mjs",
     "build": "node scripts/build.mjs",
@@ -19,7 +22,7 @@
     "preview:medusa": "node scripts/build-medusa-preview.mjs",
     "shot:medusa": "node scripts/shoot-medusa.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:gpu && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:pictures && npm run verify:gpu && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

@@ -16,30 +16,24 @@ __LOOK__
   .right { right: var(--edge); text-align: right; }
   .middle { left: 50%; transform: translateX(-50%); text-align: center; }
   .lines small { display: block; font-size: var(--small); line-height: 1.45; }
-  #open { opacity: 0.75; }
-  #open:hover, #open:focus-visible { opacity: 1; }
+  #open, #sky { --picture: var(--dock); display: flex; align-items: center; gap: 0.6em; height: var(--dock); padding: var(--rim) 1.1em var(--rim) 0.7em; }
+  #open { opacity: 0.85; }
+  #open:hover, #open:focus-visible { opacity: 1; text-decoration: none; }
+  #clock { text-align: left; font-variant-numeric: tabular-nums; }
   #stats { visibility: hidden; pointer-events: none; font-variant-numeric: tabular-nums; }
   body:not([data-menu="open"]) #stats[data-pinned] { visibility: visible; }
   #menu { outline: none; position: fixed; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.45s, visibility 0s 0.45s; }
   body[data-menu="open"] #menu { visibility: visible; opacity: 1; transition: opacity 0.7s 0.15s, visibility 0s; }
   #menu button, #menu a { pointer-events: auto; }
-  .side { position: fixed; writing-mode: vertical-rl; transform: rotate(180deg); }
-  #menu { --head: calc(var(--edge) + 1.2 * var(--label) + var(--line)); --base: calc(var(--edge) + 2 * var(--line) + 10px); }
-  .upper { top: max(17vh, var(--head) + var(--fade)); }
-  .lower { bottom: max(13vh, var(--base) + var(--fade)); }
-  #menu .slides { pointer-events: auto; inset: calc(var(--head) + 10px) var(--aside) var(--base); }
-  .keys { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 min(4em, 9cqw); margin: 0; }
-  .keys dd { margin: 0; }
-  .openers { display: flex; flex-direction: column; align-items: flex-start; font-size: clamp(22px, min(8cqh, 6cqw), 58px); line-height: 1.08; letter-spacing: -0.025em; }
-  .figures.lines { min-width: 16.6em; min-height: 17.4em; line-height: 1.45; }
-  .figures.lines small { font-size: inherit; }
-  .status { position: fixed; bottom: calc(var(--edge) + var(--line) + 6px); left: 0; right: 0; text-align: center; font-size: var(--small); line-height: 1.45; }
-  [data-cheat]::after { content: "off"; margin-left: 0.7em; opacity: 0.75; }
-  [data-cheat][aria-pressed="true"]::after { content: "on"; font-weight: 700; opacity: 1; }
+  #menu { --base: calc(var(--edge) + var(--dock) + var(--line) + 2 * var(--rim) + 12px); }
+  #menu .slides { pointer-events: auto; inset: calc(var(--head) + 12px) var(--edge) var(--base); }
+  .status { position: absolute; bottom: var(--rim); left: 0; right: 0; text-align: center; font-weight: 700; }
+  .slide-names:has(.status:not(:empty)) button span { opacity: 0 !important; }
+  .spread p span { display: inline-block; padding: 0.5em 1.5em; }
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
   body[data-state="failed"] .corner { display: none; }
-  body:not([data-ending="free"]) #menu :is([data-place], [data-cheat="sprint"]) { opacity: 0.3; pointer-events: none; }
+  body:not([data-ending="free"])[data-menu] #menu :is([data-place], [data-cheat="sprint"]) { opacity: 0.3; pointer-events: none; }
   #farewell { position: fixed; bottom: 9vh; left: 0; right: 0; text-align: center; font-size: var(--small); opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 1.5s; }
   #hints { position: fixed; z-index: 1; bottom: 8vh; left: var(--edge); right: var(--edge); display: flex; flex-direction: column; align-items: center; gap: 1em; text-align: center; pointer-events: none; }
   #boat { pointer-events: auto; font-size: var(--small); line-height: 1.6; letter-spacing: 0; opacity: 0; visibility: hidden; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.6s, visibility 0s 0.6s; }
@@ -76,29 +70,26 @@ __LOOK__
   body[data-state="loading"] .corner { visibility: hidden; }
   body[data-state="running"] .corner { animation: arrive 1.2s; }
   @keyframes arrive { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu { transition: none; } .corner { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu, .picture, .entries > * { transition: none; animation: none; } .corner { animation: none !important; } }
 </style>
 </head>
 <body data-state="loading" data-ending="free">
 <canvas id="world"></canvas>
-<button id="open" class="corner top left" aria-controls="menu" aria-expanded="false">Menu</button>
+<button id="open" class="corner top left" data-glass="pill" data-picture="menu" aria-controls="menu" aria-expanded="false"><span data-name>Menu</span></button>
 <div id="stats" class="corner top right lines"></div>
 <div id="menu" role="dialog" aria-label="Menu" tabindex="-1" inert>
-  <div id="clock" class="corner top middle lines"></div>
-  <button class="side left upper" data-hour="dawn">Dawn</button>
-  <button class="side left lower" data-hour="midnight">Midnight</button>
-  <button class="side right upper" data-hour="noon">Noon</button>
-  <button class="side right lower" data-hour="dusk">Dusk</button>
+  <div id="sky" class="corner top middle" data-glass="pill" data-picture="clock"><div id="clock" class="lines"></div></div>
   <div class="slides" data-slides>
-    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="openers"><button data-act="resume">Resume</button><button data-act="restart">Restart</button></div><p>Vrikshavalliyam ha, soya re vanachare</p></div></section>
-    <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="groups"><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Meadow path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mossy mountain</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button><button data-place="boat">Rowing boat</button><button data-place="evening">Evening valley</button></div><div><h3>At midnight</h3><div class="entries"><button data-place="sand" data-hour="midnight">Sand</button><button data-place="water" data-hour="midnight">Water</button><button data-place="snow" data-hour="midnight">Snow</button><button data-place="grass" data-hour="midnight">Meadow</button></div></div></div></div></section>
-    <section class="slide" aria-label="Built"><div class="spread"><h2>Built</h2><div class="groups"><div class="entries"><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></div></div></div></section>
-    <section class="slide" aria-label="Living"><div class="spread"><h2>Living</h2><div class="groups"><div class="entries"><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="nightwings" data-hour="midnight">Butterflies at night</button><button data-place="nightwing-giant" data-hour="midnight">Butterflies crossing a giant</button><button data-place="whale-rays">Whale before the sun</button><button data-place="ships">Ships overhead</button><button data-place="ship-formation">Ships, next formation</button><button data-place="ship-stunt">Ships, aerobatics</button><button data-place="ship-crash">Ships, collision</button><button data-place="great-ship">Your great ship</button><button data-place="medusas">Medusas at midnight</button></div></div></div></section>
-    <section class="slide" aria-label="World"><div class="spread"><h2>World</h2><div class="groups"><div class="entries"><button data-cheat="sprint" aria-pressed="false">Always sprint</button><button data-cheat="wind" aria-pressed="false">Strong wind</button><button data-cheat="rays" aria-pressed="true">Sun rays around whales</button><button data-cheat="eyes" aria-pressed="false">First person (V)</button><button data-cheat="sound" aria-pressed="true">Sound (M)</button><button data-cheat="speed" aria-pressed="false">Speed on screen (P)</button></div><div class="figures lines" data-speed></div></div></div></section>
-    <section class="slide" aria-label="Keys"><div class="spread"><h2>Keys</h2><dl class="keys"><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>E</dt><dd>use, board, land</dd><dt>H</dt><dd>hyperdrive</dd><dt>B</dt><dd>into or out of a boat</dd><dt>Q, E, A, D</dt><dd>pull or push an oar</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></div></section>
+    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="entries" data-beside="figure"><button data-act="resume">Resume</button><button data-act="restart">Restart</button></div><p><span data-glass="pill">Vrikshavalliyam ha, soya re vanachare</span></p></div></section>
+    <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mountain</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button><button data-place="boat">Boat</button></div></div></section>
+    <section class="slide" aria-label="Built"><div class="spread"><h2>Built</h2><div class="entries"><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></div></div></section>
+    <section class="slide" aria-label="Living"><div class="spread"><h2>Living</h2><div class="entries"><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="whale-rays">Sun whale</button><button data-place="medusas">Medusas</button><button data-place="nightwings" data-hour="midnight" aria-label="Butterflies at night">Butterflies</button><button data-place="nightwing-giant" data-hour="midnight" aria-label="Butterflies crossing a giant">Crossing</button><button data-place="ships">Ships</button><button data-place="ship-formation">Formation</button><button data-place="ship-stunt">Aerobatics</button><button data-place="ship-crash">Collision</button><button data-place="great-ship">Great ship</button></div></div></section>
+    <section class="slide" aria-label="Time"><div class="spread"><h2>Time</h2><div class="entries"><button data-hour="dawn">Dawn</button><button data-hour="noon">Noon</button><button data-hour="dusk">Dusk</button><button data-hour="midnight">Midnight</button><button data-place="evening" aria-label="Evening valley">Valley</button><button data-place="sand" data-hour="midnight" aria-label="Sand at midnight">Sand</button><button data-place="water" data-hour="midnight" aria-label="Water at midnight">Water</button><button data-place="snow" data-hour="midnight" aria-label="Snow at midnight">Snow</button><button data-place="grass" data-hour="midnight" aria-label="Meadow at midnight">Meadow</button></div></div></section>
+    <section class="slide" aria-label="World"><div class="spread"><h2>World</h2><div class="entries"><button data-cheat="sprint" aria-pressed="false">Sprint</button><button data-cheat="wind" aria-pressed="false">Wind</button><button data-cheat="rays" aria-pressed="true">Sun rays</button><button data-cheat="eyes" aria-pressed="false"><kbd>V</kbd>First person</button><button data-cheat="sound" aria-pressed="true"><kbd>M</kbd>Sound</button><button data-cheat="speed" aria-pressed="false"><kbd>P</kbd>Speed</button></div></div></section>
+    <section class="slide" aria-label="Speed"><div class="spread"><h2>Speed</h2><div class="beside"><div class="entries"><div data-picture="speedometer"></div></div><div class="figures lines" data-glass="slab" data-speed></div></div></div></section>
+    <section class="slide" aria-label="Keys"><div class="spread"><h2>Keys</h2><div class="entries"><div data-key="move"><kbd>W A S D</kbd>Move</div><div data-key="sprint"><kbd>Shift</kbd>Sprint</div><div data-key="jump"><kbd>Space</kbd>Jump</div><div data-key="slide"><kbd>C</kbd>Slide</div><div data-key="pace"><kbd>X</kbd>Walk, jog</div><div data-key="dig"><kbd>F</kbd>Dig</div><div data-key="use"><kbd>E</kbd>Use</div><div data-key="hyperdrive"><kbd>H</kbd>Hyperdrive</div><div data-key="boat"><kbd>B</kbd>Boat</div><div data-key="oars"><kbd>Q E A D</kbd>Oars</div><div data-key="look"><kbd>Drag</kbd>Look</div><div data-key="rise"><kbd>Scroll</kbd>Rise</div></div></div></section>
   </div>
-  <div class="status" data-status role="status"></div>
-  <nav class="slide-names" aria-label="Slides"><button data-slide>Ainaion</button><button data-slide>Land</button><button data-slide>Built</button><button data-slide>Living</button><button data-slide>World</button><button data-slide>Keys</button></nav>
+  <nav class="slide-names" data-glass="pill" aria-label="Slides"><button data-slide="ainaion"><span>Ainaion</span></button><button data-slide="land"><span>Land</span></button><button data-slide="built"><span>Built</span></button><button data-slide="living"><span>Living</span></button><button data-slide="time"><span>Time</span></button><button data-slide="world"><span>World</span></button><button data-slide="speed"><span>Speed</span></button><button data-slide="keys"><span>Keys</span></button><b class="status" data-status role="status"></b></nav>
 </div>
 <div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
 <div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"></i><i data-mark="toward"></i><i data-mark="home"></i></div>

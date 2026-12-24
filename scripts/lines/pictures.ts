@@ -1,0 +1,348 @@
+/** @central One picture for every entry of the menu, arranged from the world's own low-poly forms. A picture names its form, how long one round of its movement takes, whether it turns all the way or only sways, and what moves it when that is not time. To give a new entry its picture, add it here under the entry's group and name. */
+import type { Vec3 } from '../../src/engine/math/index.ts';
+import { figurePart, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
+import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
+import type { Switch } from '../../src/app/menu-panel.ts';
+import type { Movement } from '../../src/app/pictures/line-form.ts';
+import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
+import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
+import { blade, boat, butterfly, cactus, drum, flower, furniture, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+
+export interface LinePicture extends Movement {
+  readonly form: Form;
+}
+
+const TURN = 2 * Math.PI;
+const picture = (form: Form, { seconds = 6, sways = false, beat = 'time', pitch = 0.3 }: Partial<Movement> = {}): LinePicture => ({ form, seconds, sways, beat, pitch });
+const wave = (share: number): number => Math.sin(TURN * share);
+const scattered = (index: number, salt = 0): number => (((Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453) % 1) + 1) % 1;
+
+function strewn(count: number, salt: number, from = 0.12, to = 0.9): readonly (readonly [x: number, z: number])[] {
+  return listed(count, (_, index) => {
+    const [out, turn] = [from + (to - from) * Math.sqrt((index + 0.5) / count), index * 2.39996 + salt];
+    return [out * Math.cos(turn), out * Math.sin(turn)] as const;
+  });
+}
+
+const on = (ground: Ground, x: number, z: number, sunk = 0): Vec3 => [x, ground.heightAt(x, z) - sunk, z];
+const stood = (form: Form, tall: number, ground: Ground, x: number, z: number, turn = 0): Form => placed(standing(form, tall), { at: on(ground, x, z, 0.01), turn });
+const grassOn = (ground: Ground, count: number, salt: number, tall: number, bend = 0.16, from = 0.1): Form =>
+  joined(...strewn(count, salt, from).map(([x, z], index) => blade(on(ground, x, z), tall * (0.7 + 0.6 * scattered(index, salt)), 0.35 * scattered(index, salt + 1), TURN * scattered(index, salt + 2), scattered(index, salt + 3), bend)));
+const nightSky = (high: number, size = 0.2): Form => joined(moon([0.42, high, -0.1], size), star([-0.55, high + 0.08, 0.1], 0.07), star([-0.1, high + 0.22, -0.3], 0.05, 0.4), star([-0.8, high - 0.2, -0.2], 0.05, 0.7));
+
+const dunes = (): Ground => groundAt(placeUp('sand'), { metres: 34, relief: 3, most: 0.1, shaped: (x, z, height) => height + 0.2 * Math.abs(Math.sin(2.1 * x + 0.9 * z + 0.6)) ** 1.6 - 0.1 });
+const meadow = (): Ground => groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1 });
+const snowfield = (): Ground => groundAt(placeUp('snow'), { metres: 40, relief: 3, most: 0.14 });
+
+const sand = (): Form => {
+  const ground = dunes();
+  return joined(ground.form, stood(cactus(), 0.95, ground, 0.12, 0.1, 0.5), stood(cactus(), 0.42, ground, -0.55, -0.3, 1.9));
+};
+const grass = (): Form => {
+  const ground = meadow();
+  return joined(ground.form, grassOn(ground, 46, 1, 0.34), ...strewn(6, 2.2, 0.2, 0.75).map(([x, z], index) => flower(on(ground, x, z), 0.5 + 0.18 * scattered(index, 9), 5, index / 6)));
+};
+const snow = (): Form => {
+  const ground = snowfield();
+  return joined(ground.form, stood(furniture('violet pine', 200), 1.15, ground, 0.28, 0.05), stood(furniture('violet pine', 140), 0.72, ground, -0.5, 0.3, 2), stood(furniture('plum crown', 60), 0.55, ground, -0.12, -0.6, 1), falling(16, 1.5, 0.95, 0.055));
+};
+const water = (): Form => joined(sea({ rings: 6, tall: 0.09, level: 0.45 }), ...[0.05, -0.35].map((level, index) => circle([0, level, 0], 0.98 - 0.16 * (index + 1), 26, 'y')), ...listed(12, (_, index) => strand([[0.97 * Math.cos((TURN * index) / 12), 0.45, 0.97 * Math.sin((TURN * index) / 12)], [0.66 * Math.cos((TURN * index) / 12), -0.35, 0.66 * Math.sin((TURN * index) / 12)]])));
+
+const wood = (): Form => {
+  const ground = meadow();
+  return joined(ground.form, stood(tree('weeper', 3, { boughs: 5, clumps: 8 }), 1.5, ground, 0.3, -0.12), stood(tree('leaner', 14, { boughs: 4, clumps: 6 }), 1.05, ground, -0.5, 0.3, 1), grassOn(ground, 18, 4, 0.16));
+};
+const trail = (): Form => {
+  const winding = (z: number): number => 0.34 * Math.sin(2.6 * z + 0.4);
+  const ground = groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1, shaped: (x, z, height) => height - 0.07 * Math.exp(-(((x - winding(z)) / 0.2) ** 2)) });
+  const edge = (side: number): Form => strand(listed(16, (share) => {
+    const z = 1.88 * (share - 0.5);
+    const x = winding(z) + side * 0.17;
+    return on(ground, x, z, -0.012);
+  }));
+  const beside = strewn(34, 3, 0.1, 0.92).filter(([x, z]) => Math.abs(x - winding(z)) > 0.27);
+  return joined(ground.form, edge(1), edge(-1), ...listed(7, (share, index) => {
+    const z = 1.7 * (share - 0.5);
+    return placed(circle([0, 0, 0], 0.06, 6, 'y'), { at: on(ground, winding(z) + 0.05 * (index % 2 === 0 ? 1 : -1), z, -0.015) });
+  }), ...beside.map(([x, z], index) => blade(on(ground, x, z), 0.26 + 0.14 * scattered(index, 3), 0.3, TURN * scattered(index, 5), scattered(index, 6))), stood(tree('sapling', 8, { boughs: 4, clumps: 5 }), 0.9, ground, -0.6, -0.35));
+};
+const sandGrass = (): Form => {
+  const ground = dunes();
+  return joined(ground.form, ...strewn(7, 1.3, 0.1, 0.8).map(([x, z], tuft) => joined(...listed(9, (_, index) => blade(on(ground, x, z), 0.42 + 0.3 * scattered(index, tuft), 0.55, (TURN * index) / 9, tuft / 7, 0.12)))));
+};
+const canyon = (): Form => {
+  const ground = shapedGround((x, z) => 0.14 * Math.min(1, Math.abs(x + 0.2 * Math.sin(3 * z)) * 2.4) - 0.1, 5);
+  return joined(ground.form, stood(rock('mesa', 0, 150), 0.95, ground, 0.52, 0.12), stood(rock('butte', 1, 120), 1.1, ground, -0.52, -0.22, 1), stood(rock('spire', 0, 90), 0.85, ground, -0.4, 0.55, 2));
+};
+const mountain = (): Form => {
+  const ground = groundAt(placeUp('rock'), { metres: 60, relief: 3, most: 0.16 });
+  return joined(ground.form, stood(rock('crag', 0, 230), 1.35, ground, 0, 0), ...strewn(5, 0.6, 0.72, 0.9).map(([x, z], index) => stood(tree('sapling', 3, { boughs: 0, clumps: 4 }), 0.3, ground, x, z, index)));
+};
+const tundra = (): Form => {
+  const ground = groundAt(placeUp('gravel'), { metres: 40, relief: 4, most: 0.16 });
+  return joined(ground.form, ...strewn(15, 0.9, 0.12, 0.86).map(([x, z], index) => stood(rock('boulder', index % 3, 24 + 12 * (index % 2)), 0.1 + 0.16 * scattered(index, 2), ground, x, z, index)), grassOn(ground, 14, 7, 0.1));
+};
+const boulders = (): Form => {
+  const ground = groundAt(placeUp('rock'), { metres: 40, relief: 3, most: 0.1 });
+  return joined(ground.form, stood(rock('boulder', 0, 190), 0.95, ground, 0.08, 0), stood(rock('boulder', 1, 70), 0.36, ground, -0.66, 0.36, 1), stood(rock('boulder', 2, 50), 0.24, ground, 0.42, 0.72, 2));
+};
+
+const rocking = (form: Form, deep = 0.035): Form => moving(form, (share) => {
+  const [roll, high] = [0.07 * wave(share), deep * wave(share + 0.2)];
+  return ([x, y, z]) => [x * Math.cos(roll) - y * Math.sin(roll), x * Math.sin(roll) + y * Math.cos(roll) + high, z];
+});
+const rowing = (scale = 0.42): Form => rocking(placed(joined(boat(), oars()), { size: scale }));
+const boatOut = (): Form => joined(sea({ rings: 5, tall: 0.05 }), placed(rowing(0.43), { at: [0, 0.09, 0], turn: 0.7 }));
+
+const garden = (): Form => {
+  const ground = shapedGround((x, z) => 0.03 * Math.cos(Math.sqrt(x * x + z * z) * 9), 4);
+  const petal = listed(8, (_, index) => (TURN * index) / 8);
+  return joined(ground.form, circle([0, 0.05, 0], 0.3, 20, 'y'), circle([0, 0.05, 0], 0.62, 32, 'y'), placed(moved(standing(furniture('garden gate', 160), 1), (point) => point), { at: [0, 0.02, 0.05], turn: Math.PI / 2, size: 1.05 }), ...petal.map((turn, index) => flower([0.78 * Math.cos(turn), 0, 0.78 * Math.sin(turn)], 0.24, 5, index / 8)), ...[0.9, -0.9].map((x, index) => rocking(placed(standing(furniture('pond lantern', 50), 0.2), { at: [x * 0.45, 0.04, 0.42 - index * 0.8] }), 0.02)));
+};
+const columns = (): Form => {
+  const ground = dunes();
+  const tall = (size: number, isBroken = false): Form => placed(pillar(size, isBroken), { size: 0.24 });
+  const at = (form: Form, x: number, z: number, turn = 0): Form => placed(form, { at: on(ground, x, z, 0.03), turn });
+  return joined(ground.form, at(tall(5), 0.42, -0.2), at(tall(5), -0.12, -0.5), at(tall(4.6), -0.6, -0.08), at(tall(2.2, true), 0.1, 0.42, 1), at(placed(drum(1.7), { size: 0.24 }), -0.42, 0.55, 0.6), at(placed(drum(1), { size: 0.24 }), 0.52, 0.5, 2.1));
+};
+const gateIn = (ground: Ground, ...around: readonly Form[]): Form => joined(ground.form, stood(portal(), 1.3, ground, 0, 0), ...around);
+const meadowGate = (): Form => {
+  const ground = meadow();
+  return gateIn(ground, grassOn(ground, 34, 1, 0.24, 0.16, 0.35), ...strewn(5, 1.1, 0.5, 0.85).map(([x, z], index) => flower(on(ground, x, z), 0.36, 5, index / 5)));
+};
+const snowGate = (): Form => {
+  const ground = snowfield();
+  return gateIn(ground, stood(furniture('violet pine', 140), 0.85, ground, 0.68, -0.3), stood(furniture('violet pine', 140), 0.6, ground, -0.68, 0.25, 2), falling(14, 1.5, 0.95, 0.055));
+};
+
+const swim = (size: number, turn = Math.PI / 2, at: Vec3 = [0, 0, 0], target?: number): Form => placed(whale(target), { size, turn, at });
+const beforeSun = (): Form => joined(sun([0, 0, -0.55], 0.62, { rays: 14, from: 1.16, to: 1.5 }), swim(1.75));
+const flying = (form: Form, at: Vec3, size: number, phase: number, roll = 0): Form => moving(placed(form, { size, roll }), (share) => ([x, y, z]) => [x + at[0], y + at[1] + 0.05 * wave(share + phase), z + at[2]]);
+const craft = (share: number): Form => centred(tailward(ship(share)), 1.25);
+const fleet = (): Form => joined(flying(craft(0.34), [0, 0, 0.28], 1.05, 0), flying(craft(0.1), [0.62, 0.5, -0.4], 0.6, 0.3, 0.2), flying(craft(0.1), [-0.62, 0.42, -0.45], 0.6, 0.6, -0.2));
+const formation = (): Form => joined(...[[0, 0.7], [0.48, 0.18], [-0.48, 0.18], [0.94, -0.36], [-0.94, -0.36]].map(([x, z], index) => flying(craft(0.1), [x!, 0.05 * index, z!], 0.62, index / 5)));
+const stunt = (): Form => {
+  const loop = (share: number): Vec3 => [0.12 * wave(share), 0.72 * Math.sin(TURN * share), 0.72 * Math.cos(TURN * share)];
+  const looping = moving(placed(craft(0.2), { size: 0.8 }), (share) => {
+    const [turn, middle] = [TURN * share, loop(share)];
+    return ([x, y, z]) => {
+      const [ahead, up] = [z, y];
+      return [x + middle[0], middle[1] + ahead * Math.cos(turn) - up * Math.sin(turn), middle[2] - ahead * Math.sin(turn) - up * Math.cos(turn)];
+    };
+  }, 24);
+  return joined(looping, ...[-0.16, 0.16].map((side) => strand(listed(40, (share) => {
+    const [x, y, z] = loop(share);
+    return [x + side, y, z];
+  }), true)));
+};
+const crash = (): Form => {
+  const pieces = (['hull', 'engines', 'port', 'starboard'] as const).flatMap((name, index) => [1, -1].map((side) => ({ form: placed(tailward(shipPart(name)), { size: 0.055, turn: side > 0 ? 0.5 : Math.PI + 0.3 }), side, index })));
+  return joined(...pieces.map(({ form, side, index }) => {
+    const { middle } = bounds(form);
+    return moving(form, (share) => {
+      const apart = 0.18 + 0.12 * (0.5 - 0.5 * Math.cos(TURN * share));
+      const tumble = 0.16 * wave(share + index * 0.21);
+      return ([x, y, z]) => {
+        const [px, py] = [x - middle[0], y - middle[1]];
+        return [middle[0] * 1.5 + px * Math.cos(tumble) - py * Math.sin(tumble) + side * apart * 1.3, middle[1] + px * Math.sin(tumble) + py * Math.cos(tumble) + (index - 1.5) * apart * 0.7 * side, z + side * 0.24 + (index % 2) * apart * side];
+      };
+    });
+  }), ...listed(9, (_, index) => {
+    const turn = (TURN * index) / 9 + 0.2;
+    return strandMoving((share) => [0.16, 0.34 + 0.1 * wave(share + index * 0.37)].map((far): Vec3 => [far * Math.cos(turn), far * Math.sin(turn), 0.1 * Math.cos(index * 2)]));
+  }));
+};
+const shoal = (): Form => joined(placed(medusa('blossom', 9), { size: 0.62, at: [0.1, 0.35, 0.05], roll: 0.12 }), placed(medusa('ember', 6, 0.35), { size: 0.32, at: [-0.74, 0.62, -0.3], roll: -0.2 }), placed(medusa('rose', 5, 0.7), { size: 0.26, at: [0.82, -0.32, 0.35], roll: 0.16 }));
+
+const crossing = (count: number, wide: number, low: number, high: number, size: number): Form => joined(...listed(count, (_, index) => {
+  const [turn, height, out] = [(TURN * index) / count + scattered(index, 1), low + (high - low) * scattered(index, 2), wide * (0.75 + 0.35 * scattered(index, 3))];
+  return moving(butterfly({ beats: 3 }), (share) => {
+    const heading = turn + 0.32 * wave(share + scattered(index, 4));
+    const [at, facing]: [Vec3, number] = [[out * Math.cos(heading), height + 0.07 * wave(2 * share + index * 0.3), out * Math.sin(heading)], -heading];
+    return ([x, y, z]) => [at[0] + size * (x * Math.cos(facing) + z * Math.sin(facing)), at[1] + size * (y + 0.35 * x), at[2] + size * (z * Math.cos(facing) - x * Math.sin(facing))];
+  });
+}));
+const fluttering = (): Form => {
+  const ground = meadow();
+  return joined(ground.form, ...strewn(7, 0.8, 0.15, 0.8).map(([x, z], index) => flower(on(ground, x, z), 0.42 + 0.16 * scattered(index, 4), 5, index / 7)), crossing(7, 0.62, 0.55, 1.15, 1.5), placed(butterfly({ isResting: true }), { size: 2.6, at: [0.05, 0.84, 0.1], pitch: 0.4, turn: 0.6 }));
+};
+
+const horizon = (): Ground => shapedGround((x, z) => 0.05 * Math.sin(3 * x + 1) * Math.cos(2.4 * z), 4);
+const bar = (y: number, from: number, to: number, z = -0.35): Form => strandMoving((share) => [from, to].map((x, end): Vec3 => [x + 0.05 * wave(share + y + end * 0.1), y, z]));
+const overHead = (...sky: readonly Form[]): Form => joined(horizon().form, ...sky);
+const above = (turn: number): boolean => Math.sin(turn) > -0.05;
+const dawn = (): Form => overHead(sun([0, 0.12, -0.5], 0.36, { rays: 16, from: 1.3, to: 2.1, only: above }), strandMoving((share) => [[-0.06, 0.98, 0], [0, 1.1 + 0.05 * wave(share), 0], [0.06, 0.98, 0]]), strandMoving((share) => [[0, 0.86, 0], [0, 1.1 + 0.05 * wave(share), 0]]));
+const noon = (): Form => overHead(sun([0, 0.98, 0], 0.3, { rays: 12, from: 1.35, to: 2 }), stood(tree('sapling', 8, { boughs: 4, clumps: 5 }), 0.46, horizon(), 0, 0));
+const dusk = (): Form => overHead(sun([0, 0.22, -0.5], 0.4, { rays: 0 }), bar(0.32, -0.8, 0.5), bar(0.46, -0.45, 0.85), bar(0.62, -0.7, 0.3), bar(0.78, -0.2, 0.62));
+const midnight = (): Form => overHead(moon([0.05, 0.85, 0], 0.36), star([-0.62, 0.95, 0], 0.09), star([0.66, 1.12, 0], 0.07, 0.3), star([-0.42, 0.5, 0.1], 0.05, 0.6), star([0.62, 0.55, -0.2], 0.06, 0.8));
+const valley = (): Form => {
+  const ground = shapedGround((x, z) => 0.62 * Math.min(1, Math.abs(x) * 1.25) ** 1.7 * (0.8 + 0.2 * Math.cos(3 * z + x)) - 0.22, 6);
+  const mist = (level: number, z: number, phase: number): Form => strandMoving((share) => listed(12, (along): Vec3 => {
+    const x = (along - 0.5) * (0.62 + level * 1.5);
+    return [x, level + 0.02 * wave(share + phase + along * 1.4), z];
+  }));
+  return joined(ground.form, sun([0, 0.42, -0.86], 0.25, { rays: 12, from: 1.35, to: 2.2, only: above }), ...[[0.62, 0.1], [0.8, -0.35], [-0.68, -0.05], [-0.8, 0.4], [0.5, 0.62]].map(([x, z], index) => stood(tree('crown', 14, { boughs: 0, clumps: 5 }), 0.42, ground, x!, z!, index)), ...[-0.4, 0, 0.4].flatMap((z, index) => [mist(0.02, z, index * 0.3), mist(0.1, z + 0.12, index * 0.3 + 0.5)]));
+};
+
+const running = (): Form => standing(walking(6.4), 1.7);
+const blowing = (): Form => {
+  const ground = meadow();
+  const bent = moving(placed(standing(tree('sapling', 8, { boughs: 6, clumps: 6 }), 1.25), { at: on(ground, 0, 0, 0.01) }), (share) => ([x, y, z]) => [x + (0.34 + 0.07 * wave(share)) * Math.max(0, y) ** 1.7, y - 0.12 * Math.max(0, y) ** 2, z]);
+  return joined(ground.form, bent, grassOn(ground, 22, 1, 0.2, 0.3), ...listed(8, (share, index) => streak((along) => [2.2 * (along - 0.5), 0.35 + 0.95 * share + 0.09 * Math.sin(along * 7 + index), 0.7 * Math.cos(index * 2.4)], index * 5, 0.34)));
+};
+const rays = (): Form => joined(sun([0, 0, -0.4], 0.42, { rays: 18, from: 1.25, to: 2.3 }), swim(0.85, Math.PI / 2, [0, -0.02, 0.35], 220));
+const eyes = (): Form => {
+  const head = centred(figurePart('^(head|neck)', 300), 1.15);
+  const far = [[0.46, 0.34], [-0.46, 0.34], [-0.46, -0.26], [0.46, -0.26]].map(([x, y]): Vec3 => [x!, y!, 1.35]);
+  return joined(head, strand(far, true), ...far.map((corner) => strand([[0, 0.12, 0.42], corner])));
+};
+const sound = (): Form => joined(placed(centred(figurePart('^(head|neck)', 260), 1.05), { at: [0, 0, 0] }), ...[0, Math.PI].flatMap((middle) => [0, 4, 8].map((phase) => spreading([0, 0.05, 0], 0.5, 1.15, phase, middle, 0.62))));
+const dial = (): Form => {
+  const at = (turn: number, far: number): Vec3 => [far * Math.cos(turn), far * Math.sin(turn), 0];
+  const [from, sweep] = [Math.PI * 1.25, -Math.PI * 1.5];
+  return joined(strand(listed(37, (share) => at(from + sweep * share, 1))), strand(listed(37, (share) => at(from + sweep * share, 0.92))), ...listed(25, (share, index) => strand([at(from + sweep * share, 0.88), at(from + sweep * share, index % 4 === 0 ? 0.7 : 0.8)])), circle([0, 0, 0.02], 0.09, 12));
+};
+const needle = (across: (share: number) => number, count = 13): Form => ({ ...strand([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], true), frames: listed(count, (share) => {
+  const turn = Math.PI * (1.25 - 1.5 * across(share));
+  const [ahead, beside]: [Vec3, Vec3] = [[Math.cos(turn), Math.sin(turn), 0], [-Math.sin(turn), Math.cos(turn), 0]];
+  const at = (far: number, aside: number): Vec3 => [ahead[0] * far + beside[0] * aside, ahead[1] * far + beside[1] * aside, 0.04];
+  return [at(0.8, 0), at(0, 0.055), at(-0.16, 0), at(0, -0.055)];
+}) });
+
+const loopArrow = (size: number): Form => {
+  const at = (turn: number, out = size, high = 0): Vec3 => [out * Math.cos(turn), high, out * Math.sin(turn)];
+  const [from, to] = [0.4, TURN - 0.35];
+  const line = (out: number): Form => strand(listed(40, (share) => at(from + (to - from) * share, out)));
+  return joined(line(size), line(size * 0.9), strand([at(from), at(from, size * 0.9)]), strand([at(to, size * 0.78), at(to, size * 1.12), at(to + 0.28, size * 0.95)], true));
+};
+const again = (): Form => joined(globe(0.62), coasts(0.64), moving(placed(loopArrow(1), { pitch: 0.28 }), (share) => ([x, y, z]) => [x * Math.cos(TURN * share) + z * Math.sin(TURN * share), y, z * Math.cos(TURN * share) - x * Math.sin(TURN * share)], 24));
+const world = (): Form => joined(globe(0.94), coasts(0.97));
+const clock = (): Form => {
+  const at = (share: number): Vec3 => [-1.12 * Math.sin(TURN * share), -1.12 * Math.cos(TURN * share), 0];
+  return joined(globe(0.62), coasts(0.64), circle([0, 0, 0], 1.12, 48), moving(sun([0, 0, 0], 0.17, { rays: 8, from: 1.4, to: 2 }), (share) => ([x, y, z]) => [x + at(share)[0], y + at(share)[1], z], 24));
+};
+const bars = (): Form => {
+  const lineAt = (from: readonly [number, number, number, number], to: readonly [number, number, number, number]): Form => ({ ...strand([[0, 0, 0], [0, 0, 0]]), frames: listed(9, (share) => {
+    const [x0, y0, x1, y1] = from.map((value, index) => value + (to[index]! - value) * share) as [number, number, number, number];
+    return [[x0, y0, 0], [x1, y1, 0]];
+  }) });
+  return joined(circle([0, 0, 0], 1, 40), lineAt([-0.46, 0.3, 0.46, 0.3], [-0.38, 0.38, 0.38, -0.38]), lineAt([-0.46, 0, 0.46, 0], [0, 0, 0, 0]), lineAt([-0.46, -0.3, 0.46, -0.3], [-0.38, -0.38, 0.38, 0.38]));
+};
+
+const arrow = (from: Vec3, to: Vec3, wide: number, phase = 0): Form => strandMoving((share) => {
+  const push = 0.07 * wave(share + phase);
+  const along: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const at = (far: number, aside: number): Vec3 => [from[0] + along[0] * (far + push) - along[2] * aside * wide, from[1] + along[1] * (far + push), from[2] + along[2] * (far + push) + along[0] * aside * wide + (along[1] !== 0 ? aside * wide * along[1] : 0)];
+  return [at(0.55, 1), at(1, 0), at(0.55, -1)];
+});
+const move = (): Form => joined(placed(standing(walking(1.5), 1.35), { at: [0, 0, 0] }), circle([0, 0, 0], 0.5, 30, 'y'), ...[0, 1, 2, 3].map((side) => {
+  const turn = (side * Math.PI) / 2;
+  return arrow([0.55 * Math.sin(turn), 0, 0.55 * Math.cos(turn)], [0.95 * Math.sin(turn), 0, 0.95 * Math.cos(turn)], 0.5, 0);
+}));
+const pace = (): Form => joined(placed(standing(walking(1.2, 300), 1.2), { at: [-0.44, 0, -0.44] }), placed(standing(walking(3.6, 300), 1.2), { at: [0.44, 0, 0.44] }));
+const jump = (): Form => joined(moving(standing(leaping(), 1.5), (share) => ([x, y, z]) => [x, y + 0.5 * Math.sin(Math.PI * Math.min(1, share * 1.25)), z]), circle([0, 0, 0], 0.5, 26, 'y'), circle([0, 0, 0], 0.3, 20, 'y'));
+const slide = (): Form => {
+  const slope = (z: number): number => -0.34 * z;
+  const lean = Math.atan(0.34);
+  return joined(placed(moving(sliding(), () => ([x, y, z]) => [x, y, z], 12), { at: [0, slope(0) + 0.05, 0], pitch: lean }), ...[-0.32, 0.32].map((x) => strand([[x, slope(-1.1), -1.1], [x, slope(1.1), 1.1]])), ...[0, 4, 8].map((phase, index) => streak((along) => [(index - 1) * 0.42, slope(1.2 * (0.2 - along)) + 0.14 + 0.12 * index, 1.2 * (0.2 - along)], phase, 0.3, 3)));
+};
+const dig = (): Form => {
+  const ground = shapedGround((x, z) => {
+    const out = Math.sqrt(x * x + z * z);
+    return out < 0.42 ? -0.42 * (1 - (out / 0.42) ** 2) : 0.17 * Math.exp(-(((out - 0.56) / 0.13) ** 2));
+  }, 8);
+  return joined(ground.form, ...listed(10, (_, index) => {
+    const turn = (TURN * index) / 10;
+    return streak((along) => [Math.cos(turn) * 0.75 * along, 1.9 * along * (1.05 - along) - 0.1, Math.sin(turn) * 0.75 * along], index * 5, 0.22, 4);
+  }));
+};
+const hand = (): Form => joined(placed(centred(figurePart('^(hand|thumb|index|middle|ring|pinky).*R$', 420), 1.7), { roll: 1.25 }), star([0, 1.02, 0], 0.14), star([0.28, 0.9, 0.1], 0.07, 0.4), star([-0.26, 0.92, -0.1], 0.07, 0.7));
+const faster = (): Form => joined(placed(craft(0.3), { size: 1.4 }), ...listed(16, (_, index) => {
+  const [turn, out] = [index * 2.39996, 0.45 + 0.5 * scattered(index, 1)];
+  return streak((along) => [out * Math.cos(turn), out * Math.sin(turn) * 0.8, 1.3 - 2.6 * along], index * 5, 0.5, 2);
+}));
+const pulling = (): Form => joined(placed(oars(90), { size: 0.42 }), ...[-0.98, 0.98].flatMap((x) => [0.12, 0.24].map((size) => placed(circle([0, 0, 0], size, 16, 'y'), { at: [x, 0.02, -0.08] }))));
+const look = (): Form => {
+  const lid = (side: number): Form => strandMoving((share) => listed(17, (along): Vec3 => [2 * along - 1, side * (0.52 - 0.08 * Math.max(0, wave(share))) * Math.sin(Math.PI * along) ** 0.9, 0.25 * Math.sin(Math.PI * along)]));
+  const iris = moving(joined(circle([0, 0, 0.3], 0.34, 24), circle([0, 0, 0.34], 0.15, 16), ...listed(12, (_, index) => strand([[0.17 * Math.cos((TURN * index) / 12), 0.17 * Math.sin((TURN * index) / 12), 0.34], [0.31 * Math.cos((TURN * index) / 12), 0.31 * Math.sin((TURN * index) / 12), 0.3]]))), (share) => ([x, y, z]) => [x + 0.2 * wave(share), y, z]);
+  return joined(lid(1), lid(-1), iris);
+};
+const rise = (): Form => joined(placed(globe(0.72), { at: [0, -0.62, 0] }), moving(placed(standing(standingStill(260), 0.62), { at: [0, 0.35, 0] }), (share) => ([x, y, z]) => [x, y + 0.08 * wave(share), z]), ...[0, 6].map((phase) => streak((along) => [phase === 0 ? 0.3 : -0.3, 0.2 + 0.9 * along, 0], phase, 0.35, 3)), ...[0, 1].map((step) => strandMoving((share) => [[-0.13, 1.12 + step * 0.13, 0], [0, 1.22 + step * 0.13, 0], [0.13, 1.12 + step * 0.13, 0]].map(([x, y, z]): Vec3 => [x!, y! + 0.05 * wave(share), z!]))));
+
+const inNight = (form: Form, high: number): Form => joined(form, nightSky(high));
+const land = { pitch: 0.36, seconds: 5 } as const;
+const sky = { pitch: 0.14, sways: true } as const;
+const alive = { pitch: 0.12 } as const;
+
+type Pictured<Name extends string = string> = Readonly<Record<Name, () => LinePicture>>;
+
+export const PICTURES = {
+  place: {
+    sand: () => picture(sand(), land),
+    grass: () => picture(grass(), land),
+    wood: () => picture(wood(), land),
+    path: () => picture(trail(), land),
+    'sand-grass': () => picture(sandGrass(), land),
+    canyon: () => picture(canyon(), land),
+    mountain: () => picture(mountain(), land),
+    snow: () => picture(snow(), { ...land, seconds: 8 }),
+    gravel: () => picture(tundra(), land),
+    rock: () => picture(boulders(), land),
+    water: () => picture(water(), land),
+    boat: () => picture(boatOut(), land),
+    evening: () => picture(valley(), { pitch: 0.3, sways: true }),
+    garden: () => picture(garden(), land),
+    ruins: () => picture(sanctuary(), { pitch: 0.5 }),
+    pillars: () => picture(columns(), land),
+    portal: () => picture(meadowGate(), { ...land, pitch: 0.24, sways: true }),
+    'far-portal': () => picture(snowGate(), { ...land, pitch: 0.24, seconds: 8, sways: true }),
+    tree: () => picture(treeOfLight(), { pitch: 0.1, seconds: 9 }),
+    monster: () => picture(wendigo(), { ...alive, seconds: 3 }),
+    giant: () => picture(giant(), { ...alive, seconds: 9 }),
+    nightwings: () => picture(fluttering(), { pitch: 0.24, seconds: 4 }),
+    'nightwing-giant': () => picture(joined(placed(giant(420), { size: 2 }), crossing(12, 1, 0.5, 1.9, 1.5)), { ...alive, seconds: 9 }),
+    'whale-rays': () => picture(beforeSun(), { ...sky, seconds: 9 }),
+    medusas: () => picture(shoal(), { pitch: 0.1, seconds: 5 }),
+    ships: () => picture(fleet(), { pitch: 0.36 }),
+    'ship-formation': () => picture(formation(), { pitch: 0.55 }),
+    'ship-stunt': () => picture(stunt(), { pitch: 0.2, seconds: 8 }),
+    'ship-crash': () => picture(crash(), { pitch: 0.3, seconds: 7 }),
+    'great-ship': () => picture(tailward(greatShip()), { pitch: 0.36 }),
+  },
+  night: {
+    sand: () => picture(inNight(sand(), 1.15), { ...land, sways: true }),
+    water: () => picture(inNight(sea({ rings: 5, tall: 0.09 }), 0.75), { ...land, sways: true }),
+    snow: () => picture(inNight(snow(), 1.35), { ...land, seconds: 8, sways: true }),
+    grass: () => picture(inNight(grass(), 1.05), { ...land, sways: true }),
+  },
+  hour: { dawn: () => picture(dawn(), sky), noon: () => picture(noon(), sky), dusk: () => picture(dusk(), sky), midnight: () => picture(midnight(), sky) },
+  cheat: {
+    sprint: () => picture(running(), { ...alive, seconds: 1.3 }),
+    wind: () => picture(blowing(), { ...land, sways: true, seconds: 3 }),
+    rays: () => picture(rays(), { ...sky, seconds: 7 }),
+    eyes: () => picture(eyes(), { pitch: 0.12 }),
+    sound: () => picture(sound(), { ...sky, seconds: 3 }),
+    speed: () => picture(joined(dial(), needle((share) => 0.55 + 0.2 * Math.sin(TURN * share) * Math.cos(Math.PI * share))), sky),
+  },
+  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }) },
+  key: {
+    move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
+    sprint: () => picture(running(), { ...alive, seconds: 1.3 }),
+    jump: () => picture(jump(), { pitch: 0.16, seconds: 2.4 }),
+    slide: () => picture(slide(), { pitch: 0.16, seconds: 1.6 }),
+    pace: () => picture(pace(), { ...alive, seconds: 1.7 }),
+    dig: () => picture(dig(), { pitch: 0.5, seconds: 2.6 }),
+    use: () => picture(hand(), { ...alive, seconds: 4 }),
+    hyperdrive: () => picture(faster(), { pitch: 0.2, seconds: 1.4, sways: true }),
+    boat: () => picture(rowing(), { pitch: 0.42, seconds: 5 }),
+    oars: () => picture(pulling(), { pitch: 0.5, seconds: 3, sways: true }),
+    look: () => picture(look(), { ...sky, seconds: 5 }),
+    rise: () => picture(rise(), { ...alive, seconds: 4 }),
+  },
+  picture: {
+    menu: () => picture(bars(), { beat: 'on', sways: true, pitch: 0 }),
+    clock: () => picture(clock(), { beat: 'hour', sways: true, pitch: 0.12 }),
+    speedometer: () => picture(joined(dial(), needle((share) => share)), { beat: 'pace', sways: true, pitch: 0.08 }),
+    world: () => picture(world(), { pitch: 0.3 }),
+  },
+} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly key: Pictured; readonly picture: Pictured };
