@@ -216,7 +216,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);

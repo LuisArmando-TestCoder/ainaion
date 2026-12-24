@@ -6,12 +6,11 @@ import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
-import { carriedPast, type Lens, type Past, sameShot } from './temporal.ts';
+import { carriedPast, type Lens, type Past, sameShot, wayBack } from './temporal.ts';
 import type { PrismShown } from './view.ts';
 
 export interface FinishShot {
-  readonly lens: Lens;
-  readonly steady: Mat4;
+  readonly steady: Lens;
   readonly camera: Vec3;
   readonly sun: Vec3;
   readonly seconds: number;
@@ -130,12 +129,13 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const describe = (shot: FinishShot, before: Past | undefined): void => {
     const put = (name: string, values: ArrayLike<number>): void => lensData.set(values, FINISH_LENS.offsets[name]);
     const passed = before ? Math.max(0, shot.seconds - before.seconds) : 0;
-    put('inverseViewProjection', shot.lens.inverseViewProjection);
-    put('previousViewProjection', before?.viewProjection ?? shot.steady);
+    const { inverseViewProjection, previousViewProjection } = wayBack(shot.steady, before);
+    put('inverseViewProjection', inverseViewProjection);
+    put('previousViewProjection', previousViewProjection);
     put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
-    put('sun', [...sunOnScreen(shot.steady, shot.camera, shot.sun), shot.frameIndex % 64]);
+    put('sun', [...sunOnScreen(shot.steady.viewProjection, shot.camera, shot.sun), shot.frameIndex % 64]);
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, 0]);
-    put('tree', [...treeOnScreen(shot.steady, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
+    put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 
@@ -147,7 +147,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     draw: (encoder, scene, output, shot) => {
       const { picture, settled, levels, spreads, shaftView, pooledShafts, poolingShafts } = boundTo(output);
       describe(shot, past);
-      past = { viewProjection: shot.steady, camera: shot.camera, seconds: shot.seconds };
+      past = { viewProjection: shot.steady.viewProjection, camera: shot.camera, seconds: shot.seconds };
       const now = shot.frameIndex % 2;
       const before = 1 - now;
       const buffer = { buffer: lens };

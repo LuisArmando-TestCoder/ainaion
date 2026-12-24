@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sunOnScreen } from '../src/engine/gpu/finish-pass.ts';
-import { offsetInView, offsetLens, pixelOffset, sameShot, TEMPORAL } from '../src/engine/gpu/temporal.ts';
+import { offsetInView, offsetLens, pixelOffset, sameShot, TEMPORAL, wayBack } from '../src/engine/gpu/temporal.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite, type Mat4 } from '../src/engine/math/mat4.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -36,6 +37,23 @@ test('the inverse of an offset lens still undoes it', () => {
   const moved = offsetLens(lens, offsetInView(5, 640, 360));
   const identity = multiply(moved.inverseViewProjection, moved.viewProjection);
   identity.forEach((value, index) => assert.ok(Math.abs(value - (index % 5 === 0 ? 1 : 0)) < 2e-2, `${index}: ${value}`));
+});
+
+test('while nothing moves, every pixel finds its own past, so the settled picture never trembles', () => {
+  const { inverseViewProjection, previousViewProjection } = wayBack(lens, { viewProjection });
+  const back = multiply(previousViewProjection, inverseViewProjection);
+  for (const [x, y] of [[0, 0], [-0.8, 0.6], [0.9, -0.9]] as const) {
+    for (const depth of [0.001, 0.05]) {
+      const [wasX, wasY] = project(back, [x, y, depth]);
+      assert.ok(Math.abs(wasX - x) < 1e-4 && Math.abs(wasY - y) < 1e-4, `${wasX - x}, ${wasY - y}`);
+    }
+  }
+});
+
+test('the picture is settled through the steady lens, never the offset one', () => {
+  const [renderer, finish] = ['renderer', 'finish-pass'].map((file) => readFileSync(`src/engine/gpu/${file}.ts`, 'utf8'));
+  assert.match(renderer!, /finishShot = \{ steady: \{ viewProjection: view\.viewProjection, inverseViewProjection: view\.inverseViewProjection \}/);
+  assert.ok(!finish!.includes('offsetLens'));
 });
 
 test('walking keeps the past, a jump through a portal drops it', () => {
