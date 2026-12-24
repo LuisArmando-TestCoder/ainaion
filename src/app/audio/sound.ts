@@ -204,10 +204,10 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     const voice = createGiantVoice(context, noise, random);
     return { voice, place: placeFarSound(context, voice, master) };
   });
-  const tread = (heard: readonly GiantHeard[], ears: Vec3, now: number): void =>
+  const tread = (heard: readonly GiantHeard[], ears: Vec3, seconds: number, now: number): void =>
     heard.forEach((giant, index) => {
       giants[index]?.place.move(giant.position, ears, now);
-      giants[index]?.voice.hear(giant);
+      giants[index]?.voice.hear(giant, seconds);
     });
 
   const strike = (burst: Burst, now: number, place: AudioNode): void => {
@@ -270,7 +270,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       blow(scape, now);
       spill(scape.pouring, seconds, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
-      tread(scape.giants, scape.ears.position, now);
+      tread(scape.giants, scape.ears.position, seconds, now);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
     setMuted: (isMuted) => void master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS),

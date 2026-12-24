@@ -3,6 +3,8 @@ export * from './creature-body.ts';
 export * from './creature-shape.ts';
 export * from './creature.ts';
 export * from './footfalls.ts';
+export * from './giant/shed-water.ts';
+export * from './giant/trail.ts';
 export * from './giant/levels.ts';
 export * from './giant/pair.ts';
 export { GIANT, giantSpeed, strideMetres, strideSeconds } from './giant/plan.ts';

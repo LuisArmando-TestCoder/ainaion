@@ -52,7 +52,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 12, visibility, buffer: { type: 'uniform' } },
       { binding: 13, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
       { binding: 14, visibility, sampler: { type: 'comparison' } },
-      { binding: 12, visibility, buffer: { type: 'uniform' } },
+      { binding: 15, visibility, buffer: { type: 'uniform' } },
     ],
   });
   const groups = sands.map((sand) => device.createBindGroup({
@@ -73,7 +73,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 12, resource: { buffer: treeShade.lens } },
       { binding: 13, resource: treeShade.view },
       { binding: 14, resource: treeShade.sampler },
-      { binding: 12, resource: { buffer: giantPrints } },
+      { binding: 15, resource: { buffer: giantPrints } },
     ],
   }));
   let shown = 0;

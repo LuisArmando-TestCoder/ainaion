@@ -17,6 +17,7 @@ export interface Foot {
   readonly turn: Quaternion;
   readonly step: number;
   readonly isDown: boolean;
+  readonly liftedFor: number;
   readonly groundRadius: number;
 }
 
@@ -128,7 +129,7 @@ export function createSteps(route: Route, terrain: GiantTerrain, rests: Readonly
       if (share < GIANT.onGround) {
         const turn = pitched(from.turn);
         const toe = toeOver(leg, from.up, from.groundRadius - from.print.depth * pressedAfter(share));
-        return { toe, ankle: ankleFrom(toe, turn), turn, step, isDown: true, groundRadius: from.groundRadius - from.print.depth };
+        return { toe, ankle: ankleFrom(toe, turn), turn, step, isDown: true, liftedFor: 0, groundRadius: from.groundRadius - from.print.depth };
       }
       const to = holdOf(leg, step + 1);
       const swing = (share - GIANT.onGround) / (1 - GIANT.onGround);
@@ -138,7 +139,7 @@ export function createSteps(route: Route, terrain: GiantTerrain, rests: Readonly
       const groundRadius = sunk + (to.groundRadius - to.print.depth - sunk) * across;
       const toe = toeOver(leg, normalize(mix(from.up, to.up, across)), sunk + (to.groundRadius - sunk) * across + lifted);
       const turn = pitched(blendedTurn([from.turn, to.turn], [1 - across, across]));
-      return { toe, ankle: ankleFrom(toe, turn), turn, step, isDown: false, groundRadius };
+      return { toe, ankle: ankleFrom(toe, turn), turn, step, isDown: false, liftedFor: ((share - GIANT.onGround) * strideMetres) / giantSpeed, groundRadius };
     },
   };
 }

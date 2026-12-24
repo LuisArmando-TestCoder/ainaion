@@ -31,6 +31,7 @@ import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
 import { createGiantPass } from './giant-pass.ts';
+import { createGiantWaterPass } from './giant-water-pass.ts';
 import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
@@ -74,6 +75,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const wendigo = createWendigoPass(device, world, planet.seed, wendigoMesh);
   const giants = createGiantPass(device, world, planet.seed, giant);
+  const giantWater = createGiantWaterPass(device, world, planet.seed);
   const brea = createBreaPass(device, world, planet.seed);
   const embers = createEmberPass(device, world, planet.seed);
   const emberDusk = createEmberDusk(planet.seed);
@@ -134,7 +136,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, creatures, wendigo, giants, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
+    { terrain, sanctuaries, pits, creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -150,6 +152,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);
     giants.upload(view.giants);
+    giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);
     ships.upload(view);
     whales.upload(view.seconds, view.camera, view.sun);

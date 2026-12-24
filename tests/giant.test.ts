@@ -49,7 +49,7 @@ test('the journey closes, bends gently and crosses water on both sides of the wo
 });
 
 test('the two giants are always exactly opposite, so only one can be near enough to be drawn in full', () => {
-  const pair = createGiantPair(asset, terrain, structures, PLANET.radius, WORLD_SEED);
+  const pair = createGiantPair(asset, terrain, route);
   const [first, second] = pair.giants;
   for (let index = 0; index < 600; index++) {
     pair.step(STEP * 40, () => [0, 0, 0], []);

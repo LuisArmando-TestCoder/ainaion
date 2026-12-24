@@ -1,9 +1,10 @@
 /** @central The two giants in this world: what their journey must keep clear of, the waves their legs make, and what is heard of them. Everything built is an obstacle: gardens, sanctuaries with their stairs and shore, the tree of light and the fields of pillars. */
 import type { GiantAsset } from '../life/giant/rig.ts';
-import type { Obstacle } from '../life/giant/route.ts';
+import { type Obstacle, planRoute, type Route } from '../life/giant/route.ts';
 import { createNet } from '../life/giant/icosphere.ts';
 import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '../life/giant/pair.ts';
-import type { LegName } from '../life/giant/plan.ts';
+import { LEG_NAMES, type LegName } from '../life/giant/plan.ts';
+import { sheddingFeet, type SheddingFoot, shedNow } from '../life/giant/shed-water.ts';
 import { normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from '../world/biome.ts';
 import { GARDENS, gardenSites } from '../world/garden-sites.ts';
@@ -38,11 +39,13 @@ export interface GiantHeard {
   readonly position: Vec3;
   readonly steps: readonly GiantStepHeard[];
   readonly wading: number;
+  readonly shed: number;
 }
 
 export interface Giants {
   readonly each: readonly Giant[];
   readonly step: (seconds: number, now: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
+  readonly shedding: (secondsAgo: number) => readonly SheddingFoot[];
   readonly heard: () => readonly GiantHeard[];
 }
 
@@ -63,10 +66,15 @@ export function structuresOn(planet: Planet, tree: Vec3): readonly Obstacle[] {
   ];
 }
 
-export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripples: RippleField): Giants {
-  const waterRadius = PLANET.radius + TERRAIN.seaLevel;
+const waterRadius = PLANET.radius + TERRAIN.seaLevel;
+
+export function giantRoute(planet: Planet, tree: Vec3): Route {
+  return planRoute({ under: (up) => ({ radius: surfaceRadius(planet, up) }), waterRadius }, structuresOn(planet, tree), PLANET.radius, planet.seed);
+}
+
+export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripples: RippleField, route: Route = giantRoute(planet, tree)): Giants {
   const terrain = { under: (up: Vec3) => ({ radius: surfaceRadius(planet, up) }), waterRadius, printAt: (up: Vec3) => giantPrintIn(groundKindAt(planet, up)) };
-  const pair = createGiantPair(asset, terrain, structuresOn(planet, tree), PLANET.radius, planet.seed);
+  const pair = createGiantPair(asset, terrain, route);
   const dragged = pair.giants.map(() => new Map<LegName, number>());
 
   const wave = (at: Vec3, { strength, size }: { readonly strength: number; readonly size: number }, share: number, now: number): void => ripples.add(scale(normalize(at), waterRadius), now, strength * share, size);
@@ -92,10 +100,12 @@ export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripp
       pair.step(seconds, windAt, eyes);
       pair.giants.forEach((giant, index) => giant.isAwake() && waveOf(giant.legsInWater(), giant.steps(), dragged[index]!, now));
     },
+    shedding: (secondsAgo) => pair.giants.filter((giant) => giant.isAwake()).flatMap((giant) => sheddingFeet(giant, depthAt, secondsAgo)),
     heard: () => pair.giants.map((giant) => ({
       position: giant.middle(),
       steps: giant.steps().map(heardOf),
       wading: Math.max(0, ...giant.legsInWater().map(({ speed }) => speed)),
+      shed: Math.max(0, ...LEG_NAMES.map((leg) => shedNow(giant, leg, depthAt))),
     })),
   };
 }

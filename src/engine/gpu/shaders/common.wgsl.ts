@@ -54,7 +54,7 @@ ${GIANT_PRINT_WGSL}
 @group(0) @binding(12) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(13) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(14) var treeShadeSampler: sampler_comparison;
-@group(0) @binding(12) var<uniform> giantPrints: GiantPrints;
+@group(0) @binding(15) var<uniform> giantPrints: GiantPrints;
 ${GIANT_GROUND_WGSL}
 
 fn dugAt(p: vec3f) -> bool {

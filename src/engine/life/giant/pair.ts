@@ -2,11 +2,11 @@
 import { DUAL_QUATERNION_FLOATS, dualQuaternionFromTurn, rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createGiantBody, type PlacedGiant } from './body.ts';
-import { cycleOf, type Footfall, type GiantTerrain } from './gait.ts';
+import { cycleOf, type Foot, type Footfall, type GiantTerrain } from './gait.ts';
 import { createLooseParts } from './loose.ts';
 import { GIANT, giantSpeed, LEG_NAMES, type LegName } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
-import { mirroredRoute, type Obstacle, planRoute, type Route } from './route.ts';
+import { mirroredRoute, type Route } from './route.ts';
 import { createGiantShape, type GiantCapsule } from './shape.ts';
 
 export const GIANT_SIGHT = { reach: 0.75, lowestGround: 420 } as const;
@@ -29,6 +29,7 @@ export interface Giant {
   readonly middle: () => Vec3;
   readonly steps: () => readonly GiantStep[];
   readonly lastStep: (leg: LegName) => number;
+  readonly footAgo: (leg: LegName, seconds: number) => Foot;
   readonly footfall: (leg: LegName, step: number) => Footfall;
   readonly isAwake: () => boolean;
   readonly placed: () => PlacedGiant | undefined;
@@ -96,6 +97,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): Wa
     middle,
     steps: () => steps,
     lastStep: (leg) => cycleOf(leg, travelled).step,
+    footAgo: (leg, seconds) => body.steps.foot(leg, travelled - seconds * giantSpeed),
     footfall: (leg, step) => body.steps.footfall(leg, step, travelled),
     isAwake: () => placed !== undefined,
     placed: () => placed,
@@ -129,8 +131,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): Wa
   };
 }
 
-export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): GiantPair {
-  const route = planRoute(terrain, obstacles, planetRadius, seed);
+export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, route: Route): GiantPair {
   const giants = [route, mirroredRoute(route)].map((each) => createGiant(asset, each, terrain));
   return { giants, step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };
 }

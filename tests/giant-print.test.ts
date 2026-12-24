@@ -100,7 +100,7 @@ test('the being walks down into the deepest print and out of the other side', ()
   const { at, forward, depth } = trodden.prints().reduce((most, one) => (one.depth > most.depth ? one : most));
   const across = normalize(cross(forward, normalize(at)));
   trodden.step(giants.each, at);
-  const feet = createSimulation(planetGround(planet, undefined, undefined, trodden), normalize(add(at, scale(across, 5))), scale(across, -1));
+  const feet = createSimulation(planetGround(planet, undefined, undefined, undefined, trodden), normalize(add(at, scale(across, 5))), scale(across, -1));
   const sunk = (): number => surfaceRadius(planet, normalize(feet.walker().position)) - length(feet.walker().position);
   let deepest = 0;
   for (let step = 0; step < 20 / STEP && (deepest < depth * 0.3 || sunk() > 0.05); step++) {

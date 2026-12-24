@@ -39,6 +39,7 @@ export interface FrameView {
   readonly shipTrails: Float32Array;
   readonly shipCount: number;
   readonly giants: readonly GiantShown[];
+  readonly shedding: Float32Array;
   readonly blots: Float32Array;
   readonly blotCount: number;
   readonly casting: readonly CastingBody[];
