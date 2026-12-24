@@ -1,5 +1,5 @@
-/** @central An even net of places over a whole sphere, for planning journeys across the planet. Every place has its exact opposite in the net, which is what lets two giants share one plan. */
-import { add, distanceBetween, normalize, type Vec3 } from '../../math/vec3.ts';
+/** @central An even net of places over a whole sphere, for planning journeys and paths across the planet. Every place has its exact opposite in the net, which is what lets two giants share one plan. */
+import { add, distanceBetween, normalize, type Vec3 } from './vec3.ts';
 
 export interface Net {
   readonly places: readonly Vec3[];

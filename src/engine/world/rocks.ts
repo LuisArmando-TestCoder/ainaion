@@ -83,7 +83,7 @@ export interface Rocks {
   readonly holds: (point: Vec3) => boolean;
   readonly near: Clearance;
   readonly crowdsTrees: Clearance;
-  readonly clearOf: (direction: Vec3) => Vec3;
+  readonly clearOf: (direction: Vec3, metres?: number) => Vec3;
   readonly viewOf: (scenery: Scenery, from: Vec3) => { readonly at: Vec3; readonly toward: Vec3 } | undefined;
 }
 
@@ -254,12 +254,12 @@ export function createRocks(planet: Planet, isClear: Clearance): Rocks {
       }
       return undefined;
     },
-    clearOf: (direction) => {
-      const rock = rockNear(direction, 0);
+    clearOf: (direction, metres = 0) => {
+      const rock = rockNear(direction, metres);
       if (!rock) return direction;
       const away = sub(direction, scale(rock.up, dot(direction, rock.up)));
       const toward = length(away) > 1e-6 ? normalize(away) : rock.ahead;
-      const angle = (rock.reach + ROCK_LAND.besideMetres) / PLANET.radius;
+      const angle = (rock.reach + metres + ROCK_LAND.besideMetres) / PLANET.radius;
       return normalize([0, 1, 2].map((axis) => rock.up[axis]! * Math.cos(angle) + toward[axis]! * Math.sin(angle)) as unknown as Vec3);
     },
   };

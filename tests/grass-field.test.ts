@@ -6,7 +6,6 @@ import {
   bladeDirection,
   BLADES,
   CLUMPS,
-  GRASS_LAYERS,
   layoutOf,
   cellOf,
   GRASS,
@@ -18,6 +17,7 @@ import {
   REACH_METRES,
   SNAP_METRES,
 } from '../src/engine/world/grass-field.ts';
+import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 
 const randomDirection = (random: () => number): Direction => {
@@ -108,7 +108,7 @@ test('far clumps take over where single blades thin out, so the meadow has no vi
 
 test('every layer covers its whole ring around the walker with a bounded number of blades', () => {
   const random = createRng(8);
-  for (const layer of GRASS_LAYERS) {
+  for (const layer of ALL_GRASS) {
     const layout = layoutOf(layer);
     assert.ok(layout.innerMetres <= Math.max(0, layer.growsFrom - layout.snapMetres), `${layer.name} leaves a hole`);
     assert.ok(layout.maxBlades < 140_000, `${layer.name} may scatter ${layout.maxBlades} blades`);

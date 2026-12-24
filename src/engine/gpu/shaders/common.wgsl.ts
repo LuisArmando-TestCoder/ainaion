@@ -64,6 +64,7 @@ ${GIANT_PRINT_WGSL}
 ${GIANT_GROUND_WGSL}
 @group(0) @binding(16) var meadowShadeMap: texture_depth_2d;
 @group(0) @binding(17) var cloudShadeMap: texture_2d<f32>;
+@group(0) @binding(18) var<storage, read> groundMap: array<u32>;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

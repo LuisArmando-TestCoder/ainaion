@@ -1,13 +1,16 @@
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
-import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
+import { GRASS, type GrassDress, type GrassLayout } from '../../world/grass-field.ts';
+import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
+import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const BLADE_SEGMENTS = 4;
 export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
@@ -27,8 +30,65 @@ struct GrassParams {
 }
 `;
 
+export const DUNE_GRASS_LOOK = {
+  root: [0.13, 0.045, 0.028],
+  stem: [0.46, 0.15, 0.065],
+  rust: [0.56, 0.12, 0.05],
+  amber: [0.62, 0.3, 0.12],
+  tip: [0.95, 0.56, 0.26],
+  tipFrom: 0.55,
+  droops: 0.55,
+  headed: 0.45,
+  headWide: 1.5,
+  flare: 5,
+  flareTight: 5,
+  flareColour: [1, 0.5, 0.2],
+  flareSunAbove: 0.55,
+  ground: [0.4, 0.17, 0.09],
+  groundNear: 0.6,
+  groundFar: 0.85,
+} as const;
+
+interface Dress {
+  readonly skips: string;
+  readonly share: string;
+  readonly height: string;
+  readonly colour: string;
+  readonly droop: string;
+  readonly width: string;
+  readonly shaded: string;
+  readonly backlight: string;
+}
+
+const L = DUNE_GRASS_LOOK;
+const DRESSES: Readonly<Record<GrassDress, Dress>> = {
+  meadow: {
+    skips: 'false',
+    share: 'smoothstep(0.05, 0.75, biome.meadow)',
+    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(tallness, 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))`,
+    colour: 'meadowColor(root, biome)',
+    droop: 'vec3f(0.0)',
+    width: '1.0 - level * 0.85',
+    shaded: 'mix(base * 0.36, base * 0.8 + vec3f(0.05, 0.06, 0.0) * rise, rise)',
+    backlight: 'pow(clamp(dot(-view, sun), 0.0, 1.0), 4.0) * 0.4 * rise * vec3f(1.0)',
+  },
+  dune: {
+    skips: 'gathered < 0.02',
+    share: `gathered * smoothstep(${f(SAND_GRASS.sandFrom)}, ${f(SAND_GRASS.sandFull)}, biome.sand) * smoothstep(0.05, 0.5, mapped.y)`,
+    height: `mix(${f(SAND_GRASS.shortest)}, ${f(SAND_GRASS.tallest)}, tallness) * mix(${f(SAND_GRASS.lowAtEdge)}, 1.0, gathered * smoothstep(0.6, 2.4, mapped.x)) * (0.8 + 0.4 * gradientNoise3(root * ${f(1 / SAND_GRASS.tallMetres)}, SEED + 243u))`,
+    colour: `mix(${vec3(L.rust)}, ${vec3(L.amber)}, smoothstep(-0.35, 0.35, gradientNoise3(root * 0.16, SEED + 245u) + 0.5 * (unitOf(traits) - 0.5)))`,
+    droop: `(east * cos(blade.ground.w * 7.0) + north * sin(blade.ground.w * 7.0)) * ${f(L.droops)}`,
+    width: `(1.0 - level * 0.7) * select(1.0, ${f(L.headWide)} * 2.0, level > 0.7 && fract(blade.ground.w * 13.7) < ${f(L.headed)})`,
+    shaded: `mix(mix(${vec3(L.root)}, base, smoothstep(0.0, 0.6, rise)), ${vec3(L.tip)}, smoothstep(${f(L.tipFrom)}, 1.0, rise))`,
+    backlight: `(pow(clamp(dot(-view, sun), 0.0, 1.0), ${f(L.flareTight)}) * ${f(L.flare)} * (1.0 - smoothstep(0.1, ${f(L.flareSunAbove)}, dot(in.ground, sun))) + 0.25) * rise * rise * ${vec3(L.flareColour)}`,
+  },
+};
+
+const dressOf = ({ layer }: GrassLayout): Dress => DRESSES[layer.dress ?? 'meadow'];
+
 export function grassScatterWgsl(seed: number, layout: GrassLayout): string {
   const { layer } = layout;
+  const dress = dressOf(layout);
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
@@ -38,6 +98,8 @@ ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
+${GROUND_MAP_WGSL}
+${SAND_GRASS_WGSL}
 ${BLADE_STRUCT}
 @group(1) @binding(0) var<uniform> params: GrassParams;
 @group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${layout.maxBlades}>;
@@ -69,6 +131,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dominantFace(direction) != face) {
     return;
   }
+  let gathered = ${layer.dress === 'dune' ? 'sandGrassAt(direction)' : '1.0'};
+  if (${dress.skips}) {
+    return;
+  }
   let tended = gardenAt(direction * PLANET_RADIUS).x;
   if (tended != GARDEN_OUTSIDE && tended != GARDEN_LAWN) {
     return;
@@ -88,7 +154,8 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   let biome = biomeAt(root, broadNormal(root));
   let traits = hash3(vec3i(cell, tile.x), SEED + 41u + SALT);
-  if (unitOf(traits) > smoothstep(0.05, 0.75, biome.meadow) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
+  let mapped = groundMapAt(direction);
+  if (unitOf(traits) > ${dress.share} * untrodden(direction, mapped.x) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
     return;
   }
   var shadow = 0.0;
@@ -100,15 +167,17 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     atomicSub(&drawArgs[1], 1u);
     return;
   }
-  let height = mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(unitOf(traits >> 16u), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow)) * ${layer.tallness.toFixed(2)};
+  let tallness = unitOf(traits >> 16u);
+  let height = ${dress.height} * ${layer.tallness.toFixed(2)};
   let facing = unitOf(hash3(vec3i(cell, tile.x), SEED + 42u + SALT)) * 2.0 * PI;
-  blades[index] = Blade(vec4f(root, height), vec4f(ground, facing), vec4f(meadowColor(root, biome), shadow));
+  blades[index] = Blade(vec4f(root, height), vec4f(ground, facing), vec4f(${dress.colour}, shadow));
 }
 `;
 }
 
 export function grassDrawWgsl(seed: number, layout: GrassLayout): string {
   const { layer } = layout;
+  const dress = dressOf(layout);
   const clumped = layer.tufts > 1;
   return `
 ${commonWgsl(seed)}
@@ -223,10 +292,10 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let flow = tangentPart(windOver(root), up);
   let toCamera = tangentPart(frame.camera.xyz - root, up);
   let facing = ${clumped ? 'normalize(cross(up, toCamera) + east * 1e-4)' : 'east * cos(blade.ground.w) + north * sin(blade.ground.w)'};
-  let bend = windAt(flow, frame.camera.w, blade.ground.w)${clumped ? '' : ' + pushFromWalker(root, up)'};
+  let bend = windAt(flow, frame.camera.w, blade.ground.w)${clumped ? '' : ' + pushFromWalker(root, up)'}${clumped ? '' : ` + ${dress.droop}`};
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   let spine = (up * level + bend * level * level) * height * shortening;
-  let width = BLADE_WIDTH${clumped ? '' : ' * (1.0 - level * 0.85)'};
+  let width = BLADE_WIDTH${clumped ? '' : ` * (${dress.width})`};
   let world = root + spine + facing * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
@@ -261,10 +330,10 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.look.w;
   let base = in.look.rgb;
-  let shaded = mix(base * 0.36, base * 0.8 + vec3f(0.05, 0.06, 0.0) * rise, rise);
+  let shaded = ${dress.shaded};
   let albedo = mix(base * 0.8, shaded, smoothstep(0.0, 0.6, in.fade));
   let wrap = clamp((dot(n, sun) + 0.3) / 1.3, 0.0, 1.0);
-  let translucency = pow(clamp(dot(-view, sun), 0.0, 1.0), 4.0) * 0.4 * rise;
+  let translucency = ${dress.backlight};
   let ambient = skyAmbient(in.ground, sun) * (0.3 + 0.5 * rise);
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;

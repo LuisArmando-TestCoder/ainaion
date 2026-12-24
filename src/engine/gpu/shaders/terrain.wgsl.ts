@@ -12,6 +12,10 @@ import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
+import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
+import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
+import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 const R = SAND_RIPPLE;
@@ -29,6 +33,8 @@ ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${GROUND_PALETTE_WGSL}
+${GROUND_MAP_WGSL}
+${SAND_GRASS_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -36,6 +42,7 @@ const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.3, 0.34, 0.42);
 const TURF_SHADE = 0.34;
+const EARTH = vec3f(1.0, 0.68, 0.42);
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
 const SNOW_LOOSENESS = 0.8;
@@ -52,6 +59,7 @@ struct VertexOut {
   @location(1) normal: vec3f,
   @location(2) weights: vec4f,
   @location(3) climate: vec4f,
+  @location(4) sandGrass: f32,
 }
 
 const DETAIL_REACH = 70.0;
@@ -59,6 +67,14 @@ const SHADOW_REACH = 500.0;
 
 fn gridPoint(chunk: u32, i: i32, j: i32) -> vec3f {
   return gridDirection(chunk, f32(i), f32(j)) * (PLANET_RADIUS + storedHeight(chunk, i, j));
+}
+
+fn sandGrassOn(direction: vec3f, weights: vec4f) -> f32 {
+  let sandy = smoothstep(${f(SAND_GRASS.sandFrom)}, ${f(SAND_GRASS.sandFull)}, weights.w);
+  if (sandy <= 0.0) {
+    return 0.0;
+  }
+  return sandy * sandGrassAt(direction);
 }
 
 @vertex
@@ -75,7 +91,8 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let radius = PLANET_RADIUS + storedHeight(chunk, i, j) - select(0.0, SKIRT_DEPTH, skirt);
   let world = direction * radius;
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, unpack4x8unorm(surface[slot]), unpack4x8unorm(surface[slot + 1u]));
+  let weights = unpack4x8unorm(surface[slot]);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights));
 }
 
 const PATCH_SIDE = ${GIANT_PRINT.gridSide}u;
@@ -116,7 +133,8 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let edge = select(0.0, PATCH_SKIRT * size, ring > 0.999);
   let world = ground + direction * (giantPress(ground) - edge);
   let place = gridPlace(direction);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), surfaceAt(place, 0u), surfaceAt(place, 1u));
+  let weights = surfaceAt(place, 0u);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -351,7 +369,12 @@ fn groundLook(in: VertexOut, trodden: bool) -> vec4f {
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
   }
-  let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
+  let mapped = groundMapAt(up);
+  let grown = untrodden(up, mapped.x);
+  grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown);
+  let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));
+  let drySand = mix(SAND * (0.92 + 0.16 * tone), ${vec3(DUNE_GRASS_LOOK.ground)}, underGrass);
+  let sandColor = mix(drySand, WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   var snowColor = SNOW;
   if (detailed && snow > 0.01) {
     let streak = gradientNoise3(vec3f(dot(p, tf.wind) * 0.22, dot(p, tf.side) * 1.5, height * 0.4), SEED + 31u);
