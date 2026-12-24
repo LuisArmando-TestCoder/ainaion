@@ -1,4 +1,4 @@
-/** @central Reusing past frames. Each frame looks through the pixel grid at a slightly different point; the finish pass lines the last picture up with this one and averages them, so edges and noisy samples settle. The pure rules live here: the offsets, how a lens takes one, and when the past no longer applies. */
+/** @central Reusing past frames. Each frame looks through the pixel grid at a slightly different point; the finish pass lines the last picture up with this one and averages them, so edges and noisy samples settle. The settled picture itself has no offset, so the way back from it always starts at the steady lens: starting at the offset one would shift the whole picture a little every frame, and every leaf edge would tremble. The pure rules live here: the offsets, how a lens takes one, and when the past no longer applies. */
 import { invert, type Mat4, multiply } from '../math/mat4.ts';
 import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
@@ -60,6 +60,10 @@ export function offsetLens(lens: Lens, [x, y]: Offset): Lens {
     inverseViewProjection[12 + i]! -= x * inverseViewProjection[i]! + y * inverseViewProjection[4 + i]!;
   }
   return { viewProjection, inverseViewProjection };
+}
+
+export function wayBack(steady: Lens, past: Pick<Past, 'viewProjection'> | undefined): { readonly inverseViewProjection: Mat4; readonly previousViewProjection: Mat4 } {
+  return { inverseViewProjection: steady.inverseViewProjection, previousViewProjection: past?.viewProjection ?? steady.viewProjection };
 }
 
 export function sameShot(before: Vec3, now: Vec3): boolean {

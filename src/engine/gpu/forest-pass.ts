@@ -1,7 +1,7 @@
-/** @central Draws the meadow trees of one view. Each view sorts the planted trees into its own lists, a compute step gives every listed tree its wind and sunlight, and one instanced draw follows for each model in each band. FOREST_DRAW holds how much nearer the bands move when the machine struggles. */
+/** @central Draws the meadow trees of one view. Each view sorts the planted trees into its own lists, a compute step gives every listed tree its wind and sunlight, and one instanced draw follows for each model in each band. FOREST_DRAW holds how much nearer the bands move when the machine struggles, and how slowly, so a change of sharpness never swaps many trees at once. */
 import { sidePlanes } from '../math/frustum.ts';
 import { bandShare } from '../world/forest.ts';
-import { createTreeLists, type TreeRun } from './forest-lists.ts';
+import { createTreeLists, easedReach, type TreeRun } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -9,7 +9,7 @@ import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_G
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const FOREST_DRAW = { bandsWhenStruggling: 0.6 } as const;
+export const FOREST_DRAW = { bandsWhenStruggling: 0.6, bandsMovePerSecond: 0.08 } as const;
 
 export interface ForestPass {
   readonly sort: (encoder: GPUCommandEncoder, view: FrameView) => void;
@@ -61,10 +61,13 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
       const counted = device.createBuffer({ label: 'forest count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       let runs: readonly TreeRun[] = [];
       let drawn: GPUBindGroup | undefined;
+      let bands: { readonly reach: number; readonly seconds: number } | undefined;
       return {
         sort: (encoder, view) => {
-          const nearer = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
-          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], being: view.walker, bandOf: (metres, band) => bandShare(band, metres / nearer) });
+          const wanted = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
+          bands = { reach: easedReach(bands, wanted, view.seconds, FOREST_DRAW.bandsMovePerSecond), seconds: view.seconds };
+          const { reach } = bands;
+          runs = lists.sort(view.trees, { eye: view.camera, planes: [...sidePlanes(view.viewProjection), view.clip], being: view.walker, bandOf: (metres, band) => bandShare(band, metres / reach) });
           const count = lists.count();
           if (count === 0) return;
           const trees = { buffer: instances.atLeast(count * INSTANCE_FLOATS * 4) };

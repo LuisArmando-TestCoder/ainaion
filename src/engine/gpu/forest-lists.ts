@@ -20,6 +20,12 @@ export interface TreeRun {
   readonly isVeiling: boolean;
 }
 
+export function easedReach(before: { readonly reach: number; readonly seconds: number } | undefined, wanted: number, seconds: number, perSecond: number): number {
+  if (!before || seconds < before.seconds) return wanted;
+  const most = (seconds - before.seconds) * perSecond;
+  return before.reach + Math.min(most, Math.max(-most, wanted - before.reach));
+}
+
 export const MODEL_COUNT = TREE_KINDS.length * FOREST.variants;
 export const modelOf = ({ kind, variant }: Pick<PlantedTree, 'kind' | 'variant'>): number => TREE_KINDS.indexOf(kind) * FOREST.variants + variant;
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { createTreeLists, type TreeRun } from '../src/engine/gpu/forest-lists.ts';
+import { createTreeLists, easedReach, type TreeRun } from '../src/engine/gpu/forest-lists.ts';
 import { forestDrawWgsl, INSTANCE_FLOATS } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE_WGSL } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
@@ -61,4 +61,14 @@ test('only the see-through entry may throw a pixel away, and stored shade holds 
   assert.equal(veil!.match(/discard/g)?.length, 1);
   assert.ok(!TREE_CAST_WGSL.includes('discard'));
   assert.ok(!/capsule|bodiesShadow/i.test(TREE_CAST_WGSL + TREE_SHADE_WGSL));
+});
+
+test('the shade on a leaf is read where the leaf rests, so swaying does not make it flash', () => {
+  assert.match(forestDrawWgsl(7), /treeShadeWithin\(rest \+/);
+});
+
+test('a change of sharpness moves the bands little by little', () => {
+  assert.equal(easedReach(undefined, 0.6, 10, 0.08), 0.6);
+  assert.ok(Math.abs(easedReach({ reach: 1, seconds: 10 }, 0.6, 10.5, 0.08) - 0.96) < 1e-9);
+  assert.equal(easedReach({ reach: 1, seconds: 10 }, 0.99, 11, 0.08), 0.99);
 });

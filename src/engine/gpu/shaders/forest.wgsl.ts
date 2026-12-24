@@ -1,4 +1,4 @@
-/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out. Only a trunk that stands between the lens and the being is drawn see-through, by its own fragment entry. FOREST_LOOK holds the tunable parts. */
+/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out. Only a trunk that stands between the lens and the being is drawn see-through, by its own fragment entry. FOREST_LOOK holds the tunable parts. */
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
@@ -20,7 +20,9 @@ export const FOREST_WIND = {
   sways: 0.1,
   swaySeconds: 2.3,
   flutters: 0.5,
-  flutterFastest: 11,
+  flutterSeconds: 1.3,
+  fluttersUntil: [16, 55],
+  turnsSlowlyBelow: 0.8,
   hangs: 0.9,
   trails: 0.22,
   stillest: 0.12,
@@ -45,6 +47,7 @@ export const FOREST_LOOK = {
   grainsAlong: 1.7,
   barkRelief: 0.035,
   veinDark: 0.2,
+  leafShadeWide: 0.3,
   sunBounce: 0.16,
   groundWarmth: [1, 0.86, 0.62],
 } as const;
@@ -126,7 +129,7 @@ fn stateOfTrees(@builtin(global_invocation_id) id: vec3u) {
   let across = flow - up * dot(flow, up);
   let speed = length(across);
   let bend = max(windBend(speed), ${f(FOREST_WIND.stillest)});
-  let toward = select(tree.ahead.xyz, across / max(speed, 1e-3), speed > 0.05);
+  let toward = normalize(across + tree.ahead.xyz * ${f(FOREST_WIND.turnsSlowlyBelow)} * exp(-speed) + up * 1e-4);
   let top = TALL[u32(tree.look.z)] * tree.foot.w;
   let low = groundVisibility(tree.foot.xyz + up * 1.0, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(tree.foot.xyz + up * top, frame.sun.xyz, SHADOW_STEPS_FAR);
@@ -181,12 +184,13 @@ fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState) -> vec3f {
   return (lean + aside * rock * ${f(FOREST_WIND.rocks)} * state.wind.w) * share * share + sway * share * smoothstep(0.25, 1.0, share + 0.2 * length(root.xz) * 0.3);
 }
 
-fn flutterOf(offset: vec3f, own: f32, matter: u32, state: TreeState) -> vec3f {
+fn flutterOf(offset: vec3f, own: f32, matter: u32, away: f32, state: TreeState) -> vec3f {
   if (matter == WOOD || matter == MOSS_BLADE) {
     return offset;
   }
-  let fast = 3.0 + ${f(FOREST_WIND.flutterFastest)} * state.wind.w;
-  let turn = ${f(FOREST_WIND.flutters)} * state.wind.w * sin(frame.camera.w * fast * (0.8 + 0.4 * own) + own * 47.0);
+  let calm = 1.0 - smoothstep(${f(FOREST_WIND.fluttersUntil[0])}, ${f(FOREST_WIND.fluttersUntil[1])}, away);
+  let beat = frame.camera.w * ${f(FIRST_SECONDS / FOREST_WIND.flutterSeconds)};
+  let turn = ${f(FOREST_WIND.flutters)} * state.wind.w * calm * (sin(beat + own * 47.0) + 0.45 * sin(beat * 1.71 + own * 83.0));
   let axis = normalize(vec3f(sin(own * 31.0), 0.4, cos(own * 53.0)));
   return offset + cross(axis, offset) * turn;
 }
@@ -217,9 +221,10 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let matter = in.traits.x;
   let own = in.paint.a;
   let up = normalize(tree.foot.xyz);
-  let root = tree.foot.xyz + treeScaled(tree, in.root) + swayOf(in.root, tree, state);
+  let rest = tree.foot.xyz + treeScaled(tree, in.root);
+  let root = rest + swayOf(in.root, tree, state);
   let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
-  let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
+  let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
   let world = root + offset * size;
   let clip = frame.viewProjection * vec4f(world, 1.0);
   var out: TreeOut;
@@ -230,7 +235,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   out.traits = vec4f(vec3f(in.traits.yzw) / 255.0, own);
   out.kinds = vec2u(matter, u32(tree.look.z));
   let open = mix(state.light.x, state.light.y, clamp(in.root.y * tree.foot.w * state.light.z, 0.0, 1.0));
-  let leafLit = select(treeShade(root + frame.sun.xyz * 0.35), 1.0, matter == WOOD);
+  let leafLit = select(treeShadeWithin(rest + frame.sun.xyz * 0.35, ${f(FOREST_LOOK.leafShadeWide)}), 1.0, matter == WOOD);
   out.sunLight = sunLightAt(root, frame.sun.xyz, frame.sun.w) * open * leafLit * cloudShade(root) * mix(vec3f(1.0), frame.lightTint.rgb, TINT_REACH);
   let paint = in.paint.rgb * in.paint.rgb;
   out.paint = vec4f(select(brokenInstance(paint, fract(own + tree.ahead.w), tree.look.w * 8.0), vec3f((in.paint.rg * 2.0 - 1.0) * in.paint.b, in.offset.w * BARK_SPAN), matter == WOOD), (in.root.y + in.offset.y * OFFSET_SPAN) * tree.foot.w);
