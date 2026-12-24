@@ -1,0 +1,62 @@
+/** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. */
+export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, besideFigure: 0.24 } as const;
+
+export interface Room {
+  readonly count: number;
+  readonly width: number;
+  readonly height: number;
+  readonly nameHeight: number;
+  readonly pad: number;
+  readonly narrowest: number;
+  readonly between?: number;
+}
+
+export interface Grid {
+  readonly columns: number;
+  readonly picture: number;
+  readonly cell: number;
+  readonly gap: number;
+}
+
+export function bestGrid({ count, width, height, nameHeight, pad, narrowest, between }: Room): Grid {
+  const gap = between ?? Math.max(PICTURE_GRID.leastGap, Math.min(width, height) * PICTURE_GRID.gapShare);
+  const tried = Array.from({ length: Math.max(1, count) }, (_, index): Grid & { readonly worth: number } => {
+    const columns = index + 1;
+    const rows = Math.ceil(count / columns);
+    const room = (width - gap * (columns - 1)) / columns;
+    const tall = (height - gap * (rows - 1)) / rows - nameHeight - 2 * pad;
+    const picture = Math.floor(Math.max(0, Math.min(PICTURE_GRID.largest, room - 2 * pad, tall)));
+    const cell = Math.floor(Math.min(room, Math.max(picture * PICTURE_GRID.cellShare, picture + 2 * pad, narrowest)));
+    const empty = columns * rows - count;
+    return { columns, picture, cell, gap, worth: picture * (1 - (PICTURE_GRID.emptyCost * empty) / Math.sqrt(count)) - (room < narrowest ? PICTURE_GRID.largest : 0) };
+  });
+  const { columns, picture, cell } = tried.reduce((best, next) => (next.worth > best.worth ? next : best));
+  return { columns, picture, cell, gap };
+}
+
+const nameOf = (entry: Element): string => [...entry.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent?.trim() ?? '').join('');
+
+function fit(entries: HTMLElement, width: number, height: number): void {
+  const each = [...entries.children];
+  const { fontSize, lineHeight } = getComputedStyle(entries);
+  const lines = entries.querySelector('kbd') ? 2 : 1;
+  const longest = Math.max(1, ...each.flatMap((entry) => [nameOf(entry).length, entry.querySelector('kbd')?.textContent?.length ?? 0]));
+  const isBesideFigure = entries.dataset.beside === 'figure' && innerWidth > innerHeight;
+  const pad = PICTURE_GRID.padEms * parseFloat(fontSize);
+  const { columns, picture, cell, gap } = bestGrid({ pad, count: each.length, width, height, nameHeight: lines * parseFloat(lineHeight) + 0.3 * parseFloat(fontSize), narrowest: longest * PICTURE_GRID.letterEms * parseFloat(fontSize) + 0.8 * pad, ...(isBesideFigure && { between: PICTURE_GRID.besideFigure * innerHeight }) });
+  const sizes = { '--picture': picture, '--across': cell - 2 * pad, '--cell': cell, '--gap': gap, '--pad': pad, '--wide': columns * cell + (columns - 1) * gap + 1 };
+  Object.entries(sizes).forEach(([name, pixels]) => entries.style.setProperty(name, `${pixels}px`));
+  each.forEach((entry, index) => {
+    if (!(entry instanceof HTMLElement)) return;
+    entry.style.setProperty('--at', String(index));
+    entry.style.setProperty('--late', String((index % columns) - (columns - 1) / 2));
+  });
+}
+
+export function bindGrids(root: ParentNode, signal: AbortSignal): void {
+  const rooms = new ResizeObserver((changes) => {
+    for (const { target, borderBoxSize: [box] } of changes) if (target instanceof HTMLElement && box && box.inlineSize > 0) fit(target, box.inlineSize, box.blockSize);
+  });
+  root.querySelectorAll('.entries').forEach((entries) => rooms.observe(entries, { box: 'border-box' }));
+  signal.addEventListener('abort', () => rooms.disconnect(), { once: true });
+}

@@ -6,6 +6,7 @@ import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gp
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
+import { GLASS_LIGHT_WGSL, GLASS_WGSL } from '../src/engine/gpu/shaders/glass.wgsl.ts';
 import { PRISM_FLARES_WGSL, PRISM_LIGHTS_WGSL, PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from '../src/engine/gpu/shaders/finish.wgsl.ts';
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
@@ -117,6 +118,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'prism lights': PRISM_LIGHTS_WGSL,
   'prism flares': PRISM_FLARES_WGSL,
   prism: PRISM_WGSL,
+  'glass light': GLASS_LIGHT_WGSL,
+  glass: GLASS_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
   ...Object.fromEntries(ALL_GRASS.flatMap((layer) => [
