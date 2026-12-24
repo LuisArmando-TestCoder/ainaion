@@ -111,7 +111,7 @@ test('every layer covers its whole ring around the walker with a bounded number 
   for (const layer of ALL_GRASS) {
     const layout = layoutOf(layer);
     assert.ok(layout.innerMetres <= Math.max(0, layer.growsFrom - layout.snapMetres), `${layer.name} leaves a hole`);
-    assert.ok(layout.maxBlades < 140_000, `${layer.name} may scatter ${layout.maxBlades} blades`);
+    assert.ok(layout.maxBlades < 145_000, `${layer.name} may scatter ${layout.maxBlades} blades`);
     for (let k = 0; k < 200; k++) {
       const walker = randomDirection(random);
       const point = offsetBy(walker, layer.growsFrom + random() * (layout.reachMetres - layer.growsFrom), random() * Math.PI * 2);
@@ -124,5 +124,23 @@ test('every layer covers its whole ring around the walker with a bounded number 
       });
       assert.ok(held, `${layer.name}: point ${arcMetres(walker, point).toFixed(1)} m away not covered`);
     }
+  }
+});
+
+test('there is room for every blade even at a corner of the cube, where the cells crowd closest', () => {
+  const corner = normalise([1, 1, 1]);
+  for (const layout of [layoutOf(BLADES), layoutOf(CLUMPS)]) {
+    const patches = grassPatches(corner, layout);
+    const { patchSide, reachMetres, innerMetres, maxBlades, layer } = layout;
+    let grown = 0;
+    for (const { face, cellX, cellY } of patches) {
+      for (let cell = 0; cell < patchSide * patchSide; cell++) {
+        const root = bladeDirection(face, cellX + (cell % patchSide), cellY + Math.floor(cell / patchSide), 0.5, 0.5, layout);
+        const away = arcMetres(corner, root);
+        if (away < reachMetres && away > innerMetres && ownsBlade(face, root)) grown++;
+      }
+    }
+    assert.ok(grown <= maxBlades, `${layer.name}: ${grown} blades can grow, room for ${maxBlades}`);
+    assert.ok(grown > maxBlades * 0.8, `${layer.name}: room for ${maxBlades} is far more than the ${grown} that can grow`);
   }
 });
