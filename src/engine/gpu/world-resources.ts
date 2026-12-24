@@ -1,5 +1,6 @@
 import type { Planet } from '../world/planet.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
+import type { PassingShadeMaps } from './passing-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { SandPass } from './sand-pass.ts';
 import type { WindTexture } from './wind-texture.ts';
@@ -14,6 +15,7 @@ import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 export interface WorldResources {
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;
+  readonly castingGroup: GPUBindGroup;
   readonly showSandBed: (bed: number) => void;
   readonly frame: GPUBuffer;
   readonly ripples: GPUBuffer;
@@ -22,7 +24,7 @@ export interface WorldResources {
   readonly shade: GPUTexture;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
@@ -42,16 +44,18 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 5, visibility, texture: { sampleType: 'float' } },
       { binding: 6, visibility, sampler: { type: 'filtering' } },
       { binding: 7, visibility, sampler: { type: 'filtering' } },
-      { binding: 8, visibility, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 8, visibility: GPUShaderStage.VERTEX | GPUShaderStage.COMPUTE, texture: { sampleType: 'unfilterable-float' } },
       { binding: 9, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 10, visibility, buffer: { type: 'uniform' } },
       { binding: 11, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 12, visibility, buffer: { type: 'uniform' } },
       { binding: 13, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
       { binding: 14, visibility, sampler: { type: 'comparison' } },
+      { binding: 15, visibility, texture: { sampleType: 'depth' } },
+      { binding: 16, visibility, texture: { sampleType: 'float' } },
     ],
   });
-  const groups = sands.map((sand) => device.createBindGroup({
+  const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
     layout,
     entries: [
       { binding: 0, resource: { buffer: frame } },
@@ -69,13 +73,20 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 12, resource: { buffer: treeShade.lens } },
       { binding: 13, resource: treeShade.view },
       { binding: 14, resource: treeShade.sampler },
+      { binding: 15, resource: meadow },
+      { binding: 16, resource: passing.clouds },
     ],
-  }));
+  });
+  const groups = sands.map((sand) => groupWith(sand, passing.meadow));
+  const castingGroups = sands.map((sand) => groupWith(sand, passing.blankMeadow));
   let shown = 0;
   return {
     layout,
     get group() {
       return groups[shown]!;
+    },
+    get castingGroup() {
+      return castingGroups[shown]!;
     },
     showSandBed: (bed) => {
       shown = bed;

@@ -22,6 +22,7 @@ export function createFlowerPass(device: GPUDevice, world: WorldResources, seed:
     topology: 'triangle-list',
     vertexEntry: 'flowerVertex',
     fragmentEntry: 'flowerFragment',
+    casts: {},
     solids: {
       meshes: FLOWER_MESHES,
       addsLight: FLOWER_MESHES.map(() => false),

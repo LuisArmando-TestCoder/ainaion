@@ -10,7 +10,7 @@ import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
-import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
+import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 const R = SAND_RIPPLE;
@@ -23,7 +23,7 @@ ${commonWgsl(seed)}
 ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${CASTER_SHADOW_WGSL}
+${SUN_VISIBILITY_WGSL}
 ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}

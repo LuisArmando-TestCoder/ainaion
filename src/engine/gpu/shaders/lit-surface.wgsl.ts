@@ -1,7 +1,7 @@
-import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
+import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 
 export const LIT_SURFACE_WGSL = `
-${CASTER_SHADOW_WGSL}
+${SUN_VISIBILITY_WGSL}
 const GROUND_BOUNCE = vec3f(0.17, 0.14, 0.1);
 fn litSurface(world: vec3f, n: vec3f, albedo: vec3f, occlusion: f32) -> vec3f {
   let view = normalize(frame.camera.xyz - world);

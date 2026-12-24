@@ -1,0 +1,49 @@
+/** @central Proves the shade that moves every frame holds still under a moving being, fades with the sun, and is never stored by anything that scatters. */
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
+import { onWholeTexels, sunAxes } from '../src/engine/world/sun-lens.ts';
+import { shadeLens } from '../src/engine/gpu/passing-shade.ts';
+import { PASSING_SHADE } from '../src/engine/gpu/shaders/passing-shade-look.ts';
+
+const SHADERS = new URL('../src/engine/gpu/shaders/', import.meta.url);
+const HIGH_SUN = normalize([0.3, 0.9, 0.2]);
+const GROUND: Vec3 = [0, 420, 0];
+const { meadow } = PASSING_SHADE;
+
+test('the axes across the sun are square to it and to each other', () => {
+  for (const sun of [HIGH_SUN, normalize([0, 1, 0]), normalize([0.99, 0.01, 0])]) {
+    const { right, over } = sunAxes(sun);
+    for (const [a, b] of [[right, over], [right, sun], [over, sun]] as const) assert.ok(Math.abs(dot(a, b)) < 1e-9);
+    assert.ok(Math.abs(dot(right, right) - 1) < 1e-9);
+  }
+});
+
+test('the picture of the shade moves by whole texels, so shadows do not crawl as the being walks', () => {
+  const axes = sunAxes(HIGH_SUN);
+  const texel = (2 * meadow.reach) / meadow.pixels;
+  for (let step = 0; step < 40; step++) {
+    const middle = onWholeTexels([step * 0.0137, 420, step * 0.0071], axes, texel);
+    for (const axis of [axes.right, axes.over]) {
+      const texels = dot(middle, axis) / texel;
+      assert.ok(Math.abs(texels - Math.round(texels)) < 1e-4);
+    }
+  }
+});
+
+test('grass shades the ground under a high sun, and not at night nor from far off', () => {
+  const beside: Vec3 = [0, 422, 5];
+  assert.equal(shadeLens(GROUND, beside, HIGH_SUN).meadow[3], 1);
+  assert.equal(shadeLens(GROUND, beside, normalize([0.9, -0.3, 0])).meadow[3], 0);
+  assert.equal(shadeLens(GROUND, [0, 420 + meadow.seenWithin * 2, 0], HIGH_SUN).meadow[3], 0);
+  assert.equal(shadeLens(GROUND, beside, normalize([0.9, -0.3, 0])).cloudsHeld, 0);
+});
+
+test('nothing that scatters may read shade that moves every frame', () => {
+  const passing = /passingShade|meadowShadeMap|cloudShade\(|PASSING_SHADE_WGSL|SUN_VISIBILITY_WGSL/;
+  for (const file of readdirSync(SHADERS)) {
+    const source = readFileSync(new URL(file, SHADERS), 'utf8');
+    for (const [, scatter] of source.matchAll(/export function \w*[sS]catterWgsl[^{]*\{([\s\S]*?)\n\}/g)) assert.doesNotMatch(scatter!, passing, file);
+  }
+});

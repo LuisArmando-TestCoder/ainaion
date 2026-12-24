@@ -18,6 +18,8 @@ import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
+import { CLOUD_SHADE_MAP_WGSL } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
+import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
 import { LANDMARK_LAYOUT } from '../src/engine/gpu/landmark-pass.ts';
 import { FIREFLY_LAYOUT } from '../src/engine/gpu/firefly-pass.ts';
@@ -64,10 +66,12 @@ export const SHADERS: Readonly<Record<string, string>> = {
   forest: forestDrawWgsl(SEED),
   'forest state': forestStateWgsl(SEED),
   'tree cast': TREE_CAST_WGSL,
+  'cloud shade': CLOUD_SHADE_MAP_WGSL,
   pits: pitWgsl(SEED),
   portal: PORTAL_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
+  fog: fogWgsl(SEED),
   'screen cover': COVER_WGSL,
   occlusion: OCCLUSION_WGSL,
   'occlusion pool': OCCLUSION_POOL_WGSL,

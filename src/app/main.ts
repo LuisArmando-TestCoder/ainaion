@@ -309,6 +309,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     format: gpu.format,
     step,
     stepSeconds: STEP_SECONDS,
+    skip: simulation.skip,
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
       camera.snap();

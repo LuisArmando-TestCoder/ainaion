@@ -5,6 +5,8 @@ import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
+import { PASSING_SHADE } from './passing-shade-look.ts';
+import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
@@ -13,17 +15,7 @@ const SUN_COLOR = vec3f(1.0, 0.96, 0.9);
 const NIGHT_LIGHT = vec3f(${NIGHT_SKY.ambient.map((channel) => channel.toFixed(4)).join(', ')});
 const PI = 3.14159265;
 
-fn raySphere(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
-  let b = dot(origin, direction);
-  let c = dot(origin, origin) - radius * radius;
-  let disc = b * b - c;
-  if (disc < 0.0) {
-    return vec2f(1e9, -1e9);
-  }
-  let s = sqrt(disc);
-  return vec2f(-b - s, -b + s);
-}
-
+${RAY_SPHERE_WGSL}
 fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
   return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosine, 1.5));
@@ -52,6 +44,20 @@ ${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
 @group(0) @binding(12) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(13) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(14) var treeShadeSampler: sampler_comparison;
+@group(0) @binding(15) var meadowShadeMap: texture_depth_2d;
+@group(0) @binding(16) var cloudShadeMap: texture_2d<f32>;
+
+override CASTS: bool = false;
+
+fn clipOf(world: vec3f) -> vec4f {
+  let away = world - frame.meadowShade.xyz;
+  let fromSun = vec4f(vec2f(dot(away, frame.sunRight.xyz), dot(away, frame.sunOver.xyz)) / ${PASSING_SHADE.meadow.reach.toFixed(3)}, 0.5 + dot(away, frame.sun.xyz) / ${(2 * PASSING_SHADE.meadow.deep).toFixed(3)}, 1.0);
+  return select(frame.viewProjection * vec4f(world, 1.0), fromSun, CASTS);
+}
+
+fn castsNowhere(root: vec3f) -> bool {
+  return CASTS && distance(root, frame.meadowShade.xyz) > ${(PASSING_SHADE.meadow.reach * Math.SQRT2 + 2).toFixed(3)};
+}
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

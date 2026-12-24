@@ -8,6 +8,7 @@ import { LIGHT_POOL } from '../../world/light-pool.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -28,6 +29,7 @@ ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${SOLID_STRUCT_WGSL}
 ${PALETTE_BLEND_WGSL}
+${PASSING_SHADE_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${FLOATING_LANTERN_WGSL}
 struct Paint {
@@ -139,8 +141,8 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
     glow = color * grown * select(lit, flicker * mix(0.25, 1.0, lit), MOTION[kind] == ${motion('still')});
   }
   var out: SolidOut;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (grown < 0.02) {
+  out.clip = clipOf(world);
+  if (grown < 0.02 || (CASTS && kindOfMatter == FLAME)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
@@ -192,7 +194,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let view = normalize(toCamera);
   let faced = facet * sign(dot(facet, view) + 1e-5);
   let n = normalize(mix(in.normal + faced * 1e-3, faced, in.faceted));
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w);
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * passingShade(in.world + n * 0.02, sun);
   let halfway = normalize(sun + view);
   var color = in.color;
   var sparkle = 0.0;

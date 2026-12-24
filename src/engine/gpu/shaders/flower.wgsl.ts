@@ -12,7 +12,8 @@ import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
-import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -197,7 +198,7 @@ export function flowerDrawWgsl(seed: number, layout: GrassLayout): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
-${BODY_SHADOW_WGSL}
+${PASSING_SHADE_WGSL}
 ${FLOWER_STRUCT}
 ${PALETTE_BLEND_WGSL}
 ${SAND_WGSL}
@@ -281,6 +282,9 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let flower = flowers[instance];
   let kind = KINDS[u32(flower.look.x)];
   let root = flower.root.xyz;
+  if (castsNowhere(root)) {
+    return FlowerOut();
+  }
   let up = normalize(root);
   let nearWalker = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.centre.xyz));
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
@@ -359,7 +363,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     rise = 1.0;
     part = 1.0;
   }
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.clip = clipOf(world);
   if (grown < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
@@ -368,7 +372,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   out.ground = flower.ground.xyz;
   out.color = color;
   out.shade = shade;
-  out.light = vec4f(flower.look.z * bodiesShadow(world, frame.sun.xyz), rise, part, kind.petal.a);
+  out.light = vec4f(flower.look.z * passingShade(world, frame.sun.xyz), rise, part, kind.petal.a);
   return out;
 }
 

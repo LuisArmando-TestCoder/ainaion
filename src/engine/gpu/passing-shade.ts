@@ -1,0 +1,74 @@
+/** @central Keeps the shade that moves every frame: the maps of the meadow's and the clouds' shade, where they look from for each view, and the passes that draw them. */
+import { distanceBetween, dot, normalize, type Vec3 } from '../math/vec3.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import type { FrameView } from './view.ts';
+import { DEPTH_FORMAT } from './scene-targets.ts';
+import { CLOUD_SHADE_MAP_WGSL } from './shaders/cloud-shade.wgsl.ts';
+import { PASSING_SHADE } from './shaders/passing-shade-look.ts';
+
+const { meadow, clouds } = PASSING_SHADE;
+const CLOUD_SHADE_FORMAT: GPUTextureFormat = 'r8unorm';
+
+export interface PassingShadeMaps {
+  readonly meadow: GPUTextureView;
+  readonly blankMeadow: GPUTextureView;
+  readonly clouds: GPUTextureView;
+}
+
+type Spot = readonly [number, number, number, number];
+
+export interface ShadeLens {
+  readonly right: Vec3;
+  readonly over: Vec3;
+  readonly meadow: Spot;
+  readonly cloudsHeld: number;
+}
+
+export function shadeLens(centre: Vec3, camera: Vec3, sun: Vec3): ShadeLens {
+  const axes = sunAxes(sun);
+  const height = dot(normalize(centre), sun);
+  const meadowHeld = distanceBetween(centre, camera) > meadow.seenWithin ? 0 : smoothstep(meadow.sunFrom, meadow.sunBy, height);
+  return {
+    ...axes,
+    meadow: [...onWholeTexels(centre, axes, (2 * meadow.reach) / meadow.pixels), meadowHeld],
+    cloudsHeld: clouds.strength * smoothstep(clouds.sunFrom, clouds.sunBy, height),
+  };
+}
+
+export const castsMeadowShade = ({ centre, camera, sun }: Pick<FrameView, 'centre' | 'camera' | 'sun'>): boolean => shadeLens(centre, camera, sun).meadow[3] > 0;
+
+export function createPassingShadeMaps(device: GPUDevice): PassingShadeMaps {
+  const depth = (label: string, pixels: number): GPUTexture => device.createTexture({ label, size: [pixels, pixels], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  return {
+    meadow: depth('meadow shade', meadow.pixels).createView(),
+    blankMeadow: depth('no meadow shade', 1).createView(),
+    clouds: device.createTexture({ label: 'cloud shade', size: [clouds.pixels, clouds.pixels], format: CLOUD_SHADE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }).createView(),
+  };
+}
+
+export type CloudShadePass = (encoder: GPUCommandEncoder) => void;
+
+export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView): CloudShadePass {
+  const module = device.createShaderModule({ label: 'cloud shade', code: CLOUD_SHADE_MAP_WGSL });
+  const pipeline = device.createRenderPipeline({
+    label: 'cloud shade',
+    layout: 'auto',
+    vertex: { module, entryPoint: 'vertexMain' },
+    fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: CLOUD_SHADE_FORMAT }] },
+    primitive: { topology: 'triangle-list' },
+  });
+  const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }],
+  });
+  return (encoder) => {
+    const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+  };
+}

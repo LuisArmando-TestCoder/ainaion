@@ -49,5 +49,6 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, seed: 
     vertexEntry: 'solidVertex',
     fragmentEntry: 'solidFragment',
     solids,
+    casts: {},
   });
 }

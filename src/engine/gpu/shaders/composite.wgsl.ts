@@ -6,8 +6,10 @@ import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { RIPPLE } from '../../world/ripple-params.ts';
+import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
+import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -15,9 +17,7 @@ import { UNDERWATER, UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
-export const CLOUD_LAYER = { bottom: 72, top: 92 } as const;
 export const SKY_DOWNSCALE = 2;
-export const MIST = { density: 0.011, highestSun: 0.42, fullBelow: 0.12, lowestSun: -0.06, ceiling: 60, settlesWithin: 7, reach: 420, steps: 8 } as const;
 export const RIPPLE_SLOTS = RIPPLE.capacity;
 export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
 
@@ -54,9 +54,6 @@ fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
 export function skyWgsl(seed: number): string {
   return `
 ${commonWgsl(seed)}
-const CLOUD_BOTTOM = PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0;
-const CLOUD_TOP = PLANET_RADIUS + ${CLOUD_LAYER.top}.0;
-const CLOUD_DENSITY = 1.1;
 const SKY_GAIN = 3.2;
 const STAR_GAIN = 1.0;
 const STAR_CELLS = 260.0;
@@ -65,6 +62,7 @@ ${LUT_BINDINGS_WGSL}
 @group(0) @binding(5) var cloudShape: texture_3d<f32>;
 @group(0) @binding(6) var cloudDetail: texture_3d<f32>;
 @group(0) @binding(7) var cloudSampler: sampler;
+@group(0) @binding(8) var fogVolume: texture_3d<f32>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 fn painted(touched: f32) -> vec3f {
@@ -75,23 +73,7 @@ fn cloudDab(p: vec3f) -> f32 {
   return (textureSampleLevel(cloudShape, cloudSampler, p * 0.013 + frame.clouds.xyz * 1.7, 0.0).g - 0.5) * ${IMPRESSION_REACH.cloudDab.toFixed(3)};
 }
 
-fn cloudDensity(p: vec3f) -> f32 {
-  let h = (length(p) - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM);
-  if (h <= 0.0 || h >= 1.0) {
-    return 0.0;
-  }
-  let profile = smoothstep(0.0, 0.25, h) * smoothstep(1.0, 0.55, h);
-  let drift = frame.clouds.xyz;
-  let s = textureSampleLevel(cloudShape, cloudSampler, p * 0.0045 + drift, 0.0);
-  let base = (s.r * 0.6 + s.g * 0.28 + s.b * 0.12) * profile - (1.0 - frame.clouds.w);
-  if (base <= 0.0) {
-    return 0.0;
-  }
-  let d = textureSampleLevel(cloudDetail, cloudSampler, p * 0.021 + drift * 2.3, 0.0);
-  let erosion = (1.0 - (d.r * 0.6 + d.g * 0.3 + d.b * 0.1)) * 0.22 * (1.0 - base);
-  return max(base - erosion, 0.0) * CLOUD_DENSITY;
-}
-
+${CLOUDS_WGSL}
 fn cloudLightMarch(p: vec3f, sun: vec3f) -> f32 {
   let exit = raySphere(p, sun, CLOUD_TOP).y;
   let stepLength = max(exit, 0.0) / ${SKY.cloudLightSteps.toFixed(1)};
@@ -183,35 +165,7 @@ fn marchAtmosphere(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitt
   return air;
 }
 
-fn marchMist(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f) -> Layer {
-  var layer = Layer(vec3f(0.0), 1.0);
-  let up = normalize(origin);
-  let elevation = dot(up, sun);
-  let strength = ${MIST.density.toFixed(4)} * smoothstep(${MIST.highestSun.toFixed(2)}, ${MIST.fullBelow.toFixed(2)}, elevation) * smoothstep(${MIST.lowestSun.toFixed(2)}, 0.0, elevation);
-  let slab = raySphere(origin, direction, PLANET_RADIUS + ${MIST.ceiling.toFixed(1)});
-  let veil = frame.lightTint.w;
-  if (length(origin) > PLANET_RADIUS + ${MIST.ceiling.toFixed(1)}) {
-    return layer;
-  }
-  let reach = min(min(slab.y, limit), ${MIST.reach.toFixed(1)});
-  let toward = dot(direction, sun);
-  let phase = henyeyGreenstein(toward, 0.65) * 4.0;
-  for (var i = 0; i < ${MIST.steps}; i++) {
-    let near = f32(i) / ${MIST.steps}.0;
-    let far = (f32(i) + 1.0) / ${MIST.steps}.0;
-    let stepLength = reach * (far * far - near * near);
-    let p = origin + direction * reach * 0.5 * (far * far + near * near);
-    let height = max(length(p) - SEA_RADIUS, 0.0);
-    let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
-    let mist = strength * exp(-height / ${MIST.settlesWithin.toFixed(1)}) * max(billow, 0.0);
-    let absorbed = exp(-(mist + veil * exp(-height / ${IMPRESSION_REACH.settlesWithin.toFixed(1)})) * stepLength);
-    let lit = (sunLightAt(p, sun, frame.sun.w) * phase * 0.35 + skyAmbient(up, sun) * 0.9) * painted(0.5 + 0.5 * toward + (billow - 0.65) * ${IMPRESSION_REACH.airDab.toFixed(3)});
-    layer.light += lit * layer.transmittance * (1.0 - absorbed);
-    layer.transmittance *= absorbed;
-  }
-  return layer;
-}
-
+${FOG_LOOKUP_WGSL}
 ${SUN_RAYS_WGSL}
 struct SkyOut {
   @location(0) light: vec4f,
@@ -234,6 +188,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let sun = frame.sun.xyz;
   let cell = vec2i(clip.xy) & vec2i(1);
   let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
+  var fogMetres = 0.0;
   var start = entryMetres(origin, direction);
   var entry = origin + direction * start;
   var toward = direction;
@@ -248,11 +203,12 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
     limit = SKY_FARTHEST;
   } else {
     limit = seaLimit(origin, direction, limit);
+    fogMetres = max(limit - start, 0.0);
   }
   let reach = max(limit - start, 0.0);
   let air = marchAtmosphere(entry, toward, reach, sun, 0.5);
   let clouds = marchClouds(entry, toward, reach, sun, jitter);
-  let mist = marchMist(entry, toward, reach, sun);
+  let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);
   let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
   return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));

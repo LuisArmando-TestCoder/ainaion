@@ -4,12 +4,14 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
 export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
+export const BLADE_CAST_VERTICES = 3;
 export const BLADE_FLOATS = 12;
 
 const BLADE_STRUCT = `
@@ -111,7 +113,7 @@ export function grassDrawWgsl(seed: number, layout: GrassLayout): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
-${BODY_SHADOW_WGSL}
+${PASSING_SHADE_WGSL}
 ${BLADE_STRUCT}
 ${SAND_WGSL}
 ${WIND_WGSL}
@@ -202,15 +204,19 @@ fn trampledAt(root: vec3f) -> f32 {
 fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> BladeOut {
   let blade = blades[instance];
   let root = blade.root.xyz;
+  if (castsNowhere(root)) {
+    return BladeOut();
+  }
   let up = normalize(root);
   let fromWalker = distance(root, frame.centre.xyz);
   let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker))${clumped ? ' * smoothstep(GROWS_FROM, GROWN_BY, fromWalker)' : ''};
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
   let height = blade.root.w * fade${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
-  let level = min(f32(vertex / 2u), SEGMENTS) / SEGMENTS;
-  let tip = vertex == u32(SEGMENTS) * 2u;
-  let side = select(select(-0.5, 0.5, (vertex & 1u) == 1u), 0.0, tip);
+  let corner = select(vertex, select(vertex, u32(SEGMENTS) * 2u, vertex == 2u), CASTS);
+  let level = min(f32(corner / 2u), SEGMENTS) / SEGMENTS;
+  let tip = corner == u32(SEGMENTS) * 2u;
+  let side = select(select(-0.5, 0.5, (corner & 1u) == 1u), 0.0, tip);
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
   let flow = tangentPart(windOver(root), up);
@@ -224,14 +230,14 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
   var out: BladeOut;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.clip = clipOf(world);
   if (height < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
   out.normal = normal;
   out.ground = blade.ground.xyz;
-  out.look = vec4f(blade.look.rgb, blade.look.w * bodiesShadow(world, frame.sun.xyz));
+  out.look = vec4f(blade.look.rgb, blade.look.w * passingShade(world, frame.sun.xyz));
   out.height = level;
   out.fade = fade;
   out.card = vec3f(side, level, blade.ground.w);

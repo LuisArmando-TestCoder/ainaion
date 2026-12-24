@@ -2,6 +2,7 @@
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
+import type { FogPass } from './fog-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
@@ -20,6 +21,7 @@ import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
 import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
 
@@ -38,6 +40,7 @@ export interface ScenePasses {
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
   readonly figure: FigurePass;
+  readonly fog: FogPass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
   readonly occlusion: OcclusionPass;
@@ -82,8 +85,8 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
-export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish, ships } = passes;
+export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
+  const { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -118,6 +121,10 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const { centre } = view;
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
     if (runs('trees')) level.trees.sort(encoder(), view);
+    const isShading = runs('meadow shade') && castsMeadowShade(view);
+    const shading = encoder().beginRenderPass({ label: 'meadow shade', colorAttachments: [], depthStencilAttachment: { view: meadowShade, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    if (isShading) level.blades.forEach((layer) => layer.cast(shading));
+    shading.end();
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
@@ -148,6 +155,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
 
   const atmosphere: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
+    if (runs('fog')) fog.fill(encoder());
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
     if (runs('whales')) whales.draw(encoder(), scene, composite.spaceFor(scene), region);

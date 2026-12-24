@@ -1,7 +1,7 @@
 /** @central The flock over long flights, stunts included: outside every whale's room and path and the tree of light, never touching, never jerked and never scattered. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CLOUD_LAYER } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { CLOUD_LAYER } from '../src/engine/gpu/shaders/clouds.wgsl.ts';
 import { FLOCK, STUNT_NAMES } from '../src/engine/life/index.ts';
 import { gapTo } from '../src/engine/math/capsule.ts';
 import { distanceBetween, length, scale } from '../src/engine/math/vec3.ts';

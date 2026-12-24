@@ -21,6 +21,11 @@ export interface ScatteredShape {
   readonly fragmentEntry: string;
   readonly addsLight?: boolean;
   readonly solids?: ScatteredSolids;
+  readonly casts?: Casts;
+}
+
+export interface Casts {
+  readonly vertices?: number;
 }
 
 export interface ScatteredSolids {
@@ -32,18 +37,22 @@ export interface ScatteredSolids {
 }
 
 export const SOLID_ARGS = 5;
+const INSTANCE_COUNT_AT = 4;
 
 export interface GrassPass {
   readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
+  readonly cast: (pass: GPURenderPassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
+
+type PipelineFor = (addsLight: boolean) => GPURenderPipeline | undefined;
 
 interface Drawing {
   readonly startArgs: Uint32Array<ArrayBuffer>;
   readonly instanceBytes: number;
   readonly tableEntry: readonly GPUBindGroupLayoutEntry[];
   readonly vertexLayouts: GPUVertexBufferLayout[];
-  readonly draw: (pass: GPURenderPassEncoder, args: GPUBuffer, pipelineFor: (addsLight: boolean) => GPURenderPipeline) => void;
+  readonly draw: (pass: GPURenderPassEncoder, args: GPUBuffer, pipelineFor: PipelineFor) => void;
   readonly bind: (layout: GPUBindGroupLayout, instances: GPUBuffer) => void;
 }
 
@@ -64,7 +73,9 @@ function bareDrawing(device: GPUDevice, shape: ScatteredShape): Drawing {
       group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances } }] });
     },
     draw: (pass, args, pipelineFor) => {
-      pass.setPipeline(pipelineFor(shape.addsLight ?? false));
+      const pipeline = pipelineFor(shape.addsLight ?? false);
+      if (!pipeline) return;
+      pass.setPipeline(pipeline);
       pass.setBindGroup(1, group);
       pass.drawIndirect(args, 0);
     },
@@ -86,7 +97,9 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
     },
     draw: (pass, args, pipelineFor) =>
       buffers.forEach(({ vertices, indices }, index) => {
-        pass.setPipeline(pipelineFor(solids.addsLight[index]!));
+        const pipeline = pipelineFor(solids.addsLight[index]!);
+        if (!pipeline) return;
+        pass.setPipeline(pipeline);
         pass.setBindGroup(1, groups[index]!);
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
@@ -103,7 +116,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const drawLabel = `grass ${layer.name}`;
   const params = device.createBuffer({ label: 'grass params', size: PARAM_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const blades = device.createBuffer({ label: 'grass blades', size: drawing.instanceBytes, usage: GPUBufferUsage.STORAGE });
-  const drawArgs = device.createBuffer({ label: 'grass draw args', size: drawing.startArgs.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+  const drawArgs = device.createBuffer({ label: 'grass draw args', size: drawing.startArgs.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+  const castArgs = shape.casts?.vertices === undefined ? drawArgs : filled(device, `cast args ${layer.name}`, new Uint32Array([shape.casts.vertices, 0, 0, 0]), GPUBufferUsage.INDIRECT);
 
   const scatterLayout = device.createBindGroupLayout({
     entries: [
@@ -143,6 +157,13 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     return ready;
   };
   for (const addsLight of shape.solids?.addsLight ?? [shape.addsLight ?? false]) pipelineFor(addsLight);
+  const castPipeline = shape.casts && device.createRenderPipeline({
+    label: `cast ${layer.name}`,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
+    vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts, constants: { CASTS: 1 } },
+    primitive: { topology: shape.topology, cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
   drawing.bind(drawLayout, blades);
 
   let scatteredKey = '';
@@ -167,6 +188,12 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       compute.setBindGroup(1, scatterGroup);
       compute.dispatchWorkgroups(Math.ceil((patches.length * layout.patchSide * layout.patchSide) / WORKGROUP));
       compute.end();
+      if (castArgs !== drawArgs) encoder.copyBufferToBuffer(drawArgs, INSTANCE_COUNT_AT, castArgs, INSTANCE_COUNT_AT, 4);
+    },
+    cast: (pass) => {
+      if (!castPipeline) return;
+      pass.setBindGroup(0, world.castingGroup);
+      drawing.draw(pass, castArgs, (addsLight) => (addsLight ? undefined : castPipeline));
     },
     draw: (pass, camera, walker) => {
       if (Math.hypot(camera[0] - walker[0], camera[1] - walker[1], camera[2] - walker[2]) > layer.visibleFrom) return;

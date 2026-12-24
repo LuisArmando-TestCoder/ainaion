@@ -24,7 +24,10 @@ import { BANDS, FOREST, KINDS } from '../engine/world/forest.ts';
 import { FOREST_PAINT, GREENERY_PAINT } from '../engine/world/forest-paint.ts';
 import { FLARE } from '../engine/gpu/shaders/flare.wgsl.ts';
 import { OCCLUSION } from '../engine/gpu/shaders/occlusion.wgsl.ts';
-import { CLOUD_LAYER, MIST, SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
+import { FOG } from '../engine/gpu/shaders/fog-look.ts';
+import { SKY } from '../engine/gpu/shaders/composite.wgsl.ts';
+import { CLOUD_LAYER } from '../engine/gpu/shaders/clouds.wgsl.ts';
+import { PASSING_SHADE } from '../engine/gpu/shaders/passing-shade-look.ts';
 import { CREATURE_GROUND_SHADE } from '../engine/gpu/shaders/creature.wgsl.ts';
 import { PIT } from '../engine/gpu/shaders/pit.wgsl.ts';
 import { SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER } from '../engine/gpu/shaders/sanctuary.wgsl.ts';
@@ -175,7 +178,7 @@ export const SETTINGS = {
   motion: { AWAKENING, PACES, WALL_ROOM, WALLS, SLIDE, PARKOUR, FEATS, AIRBORNE, SLOPE_EFFORT, GAIT, IDLE, SWIM, SWIM_LEG, SHIELD, TURNING, RAGDOLL, MASS, MUSCLE, BANK, BANK_MOTION, LEAN_MOTION, SLOPE_MOTION, WATER_SEARCH },
   life: { DUNE_SKINK, FLOCK, COURSE, FORMATION, SHAPES, SHIP_PILOT, GUIDE_PILOT, STUNT, STUNTS, SWIRL, THROTTLE, RINGS, TRAIL_LIGHT, HERD, PATH_GRID, WADE, MONSTER, WENDIGO, BREA },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW },
-  picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, MIST, UNDERWATER, CASTERS, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK },
+  picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, FOG, UNDERWATER, CASTERS, PASSING_SHADE, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE },
   controls: { SANCTUARY_PLAY, STEERING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION },
 } as const;
