@@ -1,8 +1,8 @@
-/** @central The night's butterflies in the player's world. Every flock drifts a round of its own over the open land, and where it is follows from the clock (whole rounds a day, so every midnight finds it at the same spot), so a flock that nobody watches costs nothing and is still found further along its way. It wakes the flocks near the player, or near the place a portal looks into, once the sun is down there, tells each what is solid or frightening close by, and hands their shapes to the picture. */
+/** @central The night's butterflies in the player's world. Every flock flies a round of its own over the open land, and where it is follows from the clock (whole rounds a day, so every midnight finds it at the same spot), so a flock that nobody watches costs nothing and is still found further along its way. It wakes the flocks near the player, or near the place a portal looks into, once the sun is down there, tells each what is solid or frightening close by, and hands their shapes to the picture. */
 import { NIGHTWING_FLOATS, type NightwingsShown, MOST_NIGHTWING_FLOCKS } from '../engine/gpu/index.ts';
 import { createJourney, createNightwingFlock, type Journey, NIGHTWING_JOURNEY, type NightwingFlock } from '../engine/life/index.ts';
 import { add, type Block, blockOfRod, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { DAY_SECONDS, type Forest, hasDarkNights, KINDS, nightCurrentAt, nightwingLight, nightwingRounds, NIGHTWINGS } from '../engine/world/index.ts';
+import { DAY_SECONDS, type Forest, hasDarkNights, KINDS, nightwingLight, nightwingRounds, NIGHTWINGS } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import { nextCrossingOf, type NightwingCrossing, type Track } from './nightwing-crossing.ts';
 
@@ -143,8 +143,7 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
       if (joining) joinOnItsWay(joining);
       joining = undefined;
       awake = chosen(moment);
-      const currentAt = (at: Vec3): Vec3 => nightCurrentAt(at, moment.now);
-      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, currentAt, solids: [...moment.obstacles(flock.middle()), ...treeTrunks(flock.middle())], scares: moment.scares }, seconds));
+      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, solids: [...moment.obstacles(flock.middle()), ...treeTrunks(flock.middle())], scares: moment.scares }, seconds));
     },
     crossing: (tracks, travelled) => {
       joining = nextCrossingOf(ways.map(({ journey }) => journey), tracks, travelled, hasDarkNights);

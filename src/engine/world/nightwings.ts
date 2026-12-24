@@ -1,4 +1,4 @@
-/** @central The glowing butterflies of the night, as the world knows them: how many fly together, the red they glow, and the round over open land that each flock drifts. The rounds start from an even net over the whole planet, so flocks are met anywhere, not only where something is built. All of it follows from the world seed. How they fly is life/nightwings. */
+/** @central The glowing butterflies of the night, as the world knows them: how many fly together, the red they glow, and the round over open land that each flock flies. The rounds start from an even net over the whole planet, so flocks are met anywhere, not only where something is built. All of it follows from the world seed. How they fly is life/nightwings. */
 import { createNet } from '../math/even-net.ts';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Colour, linearOf } from './colour.ts';

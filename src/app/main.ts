@@ -39,7 +39,7 @@ import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
 import { createNightwingObstacles } from './nightwing-obstacles.ts';
 import { NIGHTWING_CROSSING } from './nightwing-crossing.ts';
-import { type NightwingView, nightwingView } from './nightwing-view.ts';
+import { NIGHTWING_VIEW, type NightwingView, nightwingView } from './nightwing-view.ts';
 import { createNightwings } from './nightwings.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
@@ -443,7 +443,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         const flockView = place === 'nightwings' ? flockViewFrom(simulation.walker().position) : undefined;
         if (flockView) {
           arriveAt(flockView.at, flockView.toward);
-          input.lookTo(0, flockView.lookUp);
+          input.lookTo(NIGHTWING_VIEW.lookAside, flockView.lookUp);
           return true;
         }
         const ruins = place === 'ruins' ? sanctuaries.wayIn(here, radiusUnder) : undefined;

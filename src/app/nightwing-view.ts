@@ -2,7 +2,7 @@
 import { distanceBetween, dot, mix, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { ringAround } from '../engine/world/index.ts';
 
-export const NIGHTWING_VIEW = { besideMetres: 24, bearings: 16, eyeMetres: 1.7, looksEveryMetres: 1.5, clearance: 1, lookAbove: 0.12 } as const;
+export const NIGHTWING_VIEW = { besideMetres: 21, bearings: 16, eyeMetres: 1.7, looksEveryMetres: 1.5, clearance: 1, lookAbove: 0.12, lookAside: 0.24 } as const;
 
 export interface NightwingView {
   readonly at: Vec3;

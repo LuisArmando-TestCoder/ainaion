@@ -1,6 +1,6 @@
 /** @central Every knob of how the night butterflies fly. The three rules of a flock (keep apart, fly the same way, stay together) follow Craig Reynolds' boids, and looking for a clear way with rays at ever wider angles follows Sebastian Lague's (github.com/SebLague/Boids). Speeds are in metres a second, pushes in metres a second each second. */
 export const NIGHTWING_FLIGHT = {
-  slowest: 2.4,
+  slowest: 5.5,
   fastest: 9,
   hardestSteer: 13,
   turnsEverySteps: 6,
@@ -9,26 +9,22 @@ export const NIGHTWING_FLIGHT = {
 
 export const NIGHTWING_FLOCK = {
   seesWithin: 5.7,
-  keepsApart: 2.5,
-  minds: 24,
+  keepsApart: 3,
+  minds: 7,
   aligns: 1,
-  gathers: 0.6,
-  parts: 2,
+  gathers: 0.35,
+  parts: 1.4,
   followsWhim: 0.85,
 } as const;
 
-export const NIGHTWING_DRIFT = {
-  fastest: 1.8,
-  carried: 4,
-  wanders: 0.75,
-  wanderSeconds: 11,
-  leash: 15,
-  draws: 1.7,
-  eases: 1.3,
-  swerves: 0.35,
-  highUp: [1.2, 9],
-  spreadsWide: 13,
-  spreadsTall: 7,
+export const NIGHTWING_CRUISE = {
+  slowest: 2.4,
+  fastest: 4.6,
+  hardestSteer: 7,
+  flutters: 2.2,
+  flutterSeconds: 1.9,
+  startsHigh: [3, 10],
+  startsWide: 6,
 } as const;
 
 export const NIGHTWING_FRIGHT = {
@@ -38,7 +34,6 @@ export const NIGHTWING_FRIGHT = {
   dawdles: 0.35,
   rises: 5,
   calms: 0.45,
-  felt: 0.02,
   shunsWithin: 2.6,
   shuns: 1.6,
   fliesFor: [7, 12],
@@ -48,16 +43,17 @@ export const NIGHTWING_WHIM = {
   shiftsAfter: [0.7, 1.8],
   farOut: [6, 16],
   highUp: [3, 13],
-  eachToItself: 0.3,
+  eachToItself: 0.1,
+  runsAt: 4,
 } as const;
 
 export const NIGHTWING_JOURNEY = {
-  pace: 1.1,
-  leads: 5,
+  pace: 1.6,
+  leads: 7,
   waitsBeyond: 24,
-  farOut: [0, 7],
-  highUp: [2, 8],
-  shiftsAfter: [3, 7],
+  farOut: [3, 13],
+  highUp: [2.5, 17],
+  shiftsAfter: [1.6, 3.6],
 } as const;
 
 export const NIGHTWING_SIGHT = {

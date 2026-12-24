@@ -4,18 +4,18 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const NIGHTWING_LOOK = {
-  span: 0.17,
-  chord: 0.13,
+  span: 0.3,
+  chord: 0.22,
   smallest: 0.75,
-  leastAngle: 0.0045,
+  leastAngle: 0.0055,
   farFades: 0.35,
   brightness: 3.2,
-  haloReach: 3.4,
-  haloLight: 0.3,
-  beatsPerSecond: 6.5,
-  beatSwing: 1.05,
-  beatRaise: 0.25,
-  bobs: 0.07,
+  haloReach: 2.2,
+  haloLight: 0.16,
+  beatsPerSecond: 3.6,
+  beatSwing: 1.15,
+  beatRaise: 0.3,
+  bobs: 0.12,
   fadeStart: 170,
   fadeEnd: 230,
   covers: 1,
@@ -93,7 +93,7 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   }
   out.isWing = select(1.0, 0.0, part == 0u);
   out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(max(widened, 0.0), ${f(LOOK.farFades)});
-  out.far = smoothstep(1.0, 2.0, widened);
+  out.far = smoothstep(1.3, 2.6, widened);
   return out;
 }
 

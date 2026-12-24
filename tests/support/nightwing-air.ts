@@ -1,18 +1,14 @@
 /** @central The air the butterflies are flown through in tests: open land of the real world, and a visitor who walks into the flock. */
 import { createJourney, createNightwingFlock, type NightwingAir, type NightwingFlock } from '../../src/engine/life/index.ts';
 import { distanceBetween, normalize, type Vec3 } from '../../src/engine/math/index.ts';
-import { buildPlanet, nightCurrentAt, NIGHTWINGS, nightwingRounds, SEA_RADIUS, surfaceRadius, WORLD_SEED } from '../../src/engine/world/index.ts';
+import { buildPlanet, NIGHTWINGS, nightwingRounds, SEA_RADIUS, surfaceRadius, WORLD_SEED } from '../../src/engine/world/index.ts';
 
 export const STEP = 1 / 60;
 const planet = buildPlanet(WORLD_SEED);
 export const groundRadius = (up: Vec3): number => Math.max(SEA_RADIUS, surfaceRadius(planet, up));
 export const JOURNEY = createJourney(nightwingRounds(WORLD_SEED)[0]!.stops);
 
-export function openAir(): NightwingAir {
-  let looked = 0;
-  const seconds = (): number => (looked += STEP / NIGHTWINGS.each);
-  return { groundRadius, holds: () => false, currentAt: (at) => nightCurrentAt(at, seconds()), solids: [], scares: [] };
-}
+export const OPEN_AIR: NightwingAir = { groundRadius, holds: () => false, solids: [], scares: [] };
 
 export const newFlock = (metres = 0): NightwingFlock => createNightwingFlock({ count: NIGHTWINGS.each, seed: 7, journey: JOURNEY, metres, groundRadius });
 export const places = (flock: NightwingFlock): readonly Vec3[] => Array.from({ length: flock.count }, (_, index) => flock.placeOf(index));

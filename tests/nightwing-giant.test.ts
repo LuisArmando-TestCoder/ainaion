@@ -10,7 +10,7 @@ import { add, blocksOf, distanceBetween, rotateByQuaternion, scale, sub, type Ve
 import { giantRoute } from '../src/engine/physics/index.ts';
 import { buildPlanet, hasDarkNights, NIGHTWINGS, nightwingRounds, PLANET, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 import { nextCrossingOf, NIGHTWING_CROSSING } from '../src/app/nightwing-crossing.ts';
-import { openAir, places, STEP } from './support/nightwing-air.ts';
+import { OPEN_AIR, places, STEP } from './support/nightwing-air.ts';
 
 const BUDGET = { passingMilliseconds: 0.6 } as const;
 const VERTEX_BYTES = 24;
@@ -71,7 +71,7 @@ test('the boxes hold the skin of the walking giant', () => {
 
 test('a flock takes no notice of the giant until it is in the way, parts round its body and flies on', () => {
   const [flock, unhindered] = [newFlock(), newFlock()];
-  const still: NightwingAir = { ...openAir(), groundRadius, currentAt: () => [0, 0, 0] };
+  const still: NightwingAir = { ...OPEN_AIR, groundRadius };
   const touchedAt: number[] = [];
   let closest = Infinity;
   const spent: number[] = [];
