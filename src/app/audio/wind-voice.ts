@@ -1,4 +1,4 @@
-import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../../engine/math/index.ts';
+import { add, cross, distanceBetween, normalize, scale, smoothstep, type Vec3 } from '../../engine/math/index.ts';
 import { type GroundKind, PLANET, WIND } from '../../engine/world/index.ts';
 import { WIND_OVER } from './voices.ts';
 
@@ -8,19 +8,16 @@ export const WIND_VOICE = {
   ringSources: 6,
   ringMetres: 14,
   earHeight: 1.5,
-  hissGrowth: 1.5,
-  loudestHiss: 0.32,
+  loudestHiss: 2.6,
   hissRise: 0.035,
-  rumbleLevel: 0.028,
-  rumbleGrowth: 2,
-  loudestRumble: 0.4,
+  loudestRumble: 0.14,
   rumbleHertz: 70,
   rumbleHertzPerSpeed: 11,
   strouhal: 0.2,
   stemMetres: 0.004,
   whistleFrom: 7,
   whistleFullAt: 17,
-  loudestWhistle: 0.1,
+  loudestWhistle: 0.045,
   whistleSharpness: 28,
   followSeconds: 0.12,
 } as const;
@@ -48,15 +45,14 @@ export function aeolianHertz(speed: number): number {
 
 export function windVoice(speed: number, ground: GroundKind): WindVoice {
   const over = WIND_OVER[ground];
-  const strength = speed / WIND.breeze;
-  const whistling = Math.min(1, Math.max(0, (speed - WIND_VOICE.whistleFrom) / (WIND_VOICE.whistleFullAt - WIND_VOICE.whistleFrom)));
+  const strength = smoothstep(0, WIND.gale, speed);
   return {
-    hissLevel: Math.min(WIND_VOICE.loudestHiss, over.level * strength ** WIND_VOICE.hissGrowth),
+    hissLevel: over.level * WIND_VOICE.loudestHiss * strength,
     hissHertz: over.hertz * (1 + WIND_VOICE.hissRise * Math.max(0, speed - WIND.breeze)),
     hissSharpness: over.sharpness,
-    rumbleLevel: Math.min(WIND_VOICE.loudestRumble, WIND_VOICE.rumbleLevel * strength ** WIND_VOICE.rumbleGrowth),
+    rumbleLevel: WIND_VOICE.loudestRumble * strength,
     rumbleHertz: WIND_VOICE.rumbleHertz + WIND_VOICE.rumbleHertzPerSpeed * speed,
-    whistleLevel: WIND_VOICE.loudestWhistle * whistling * whistling,
+    whistleLevel: WIND_VOICE.loudestWhistle * smoothstep(WIND_VOICE.whistleFrom, WIND_VOICE.whistleFullAt, speed),
     whistleHertz: Math.max(40, aeolianHertz(speed)),
   };
 }

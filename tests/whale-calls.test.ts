@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bendAt, CALL_KINDS, CALL_LIFE, callCurves, type CallKind, type SungCall, WHALE_CALLS } from '../src/app/audio/whale-calls.ts';
-import { composeCall, createChoir, naturalHertz, sitsWell, whaleVoice } from '../src/app/audio/whale-choir.ts';
+import { composeCall, createChoir, naturalHertz, sitsWell, WHALE_CHOIR, whaleVoice } from '../src/app/audio/whale-choir.ts';
 import { echoTail, WHALE_ECHO } from '../src/app/audio/whale-echo.ts';
 import { ceilingCurve, hearWhales, metresFromBody, underCeiling, WHALE_LOUDNESS, whaleLoudness } from '../src/app/audio/whale-loudness.ts';
 import { registerAt } from '../src/app/audio/whale-registers.ts';
@@ -185,4 +185,27 @@ test('the echo blooms softly, then dies away to nothing', () => {
   assert.ok(loudness(0, 0.01) < loudness(0.2, 0.4) / 3);
   assert.ok(loudness(3, 3.5) > loudness(0.2, 0.7) / 100);
   assert.ok(loudness(6.5, 7) < loudness(0.2, 0.7) / 500);
+});
+
+test('a whale before the sun starts to sing at once and does not rest until it has passed', () => {
+  const longestSilence = WHALE_CHOIR.secondsBetweenCalls[1] + 2 * WHALE_CHOIR.startsApartSeconds;
+  for (const seed of SEEDS) {
+    for (const whale of LENGTHS.keys()) {
+      for (const from of [0, 31, 77, 140]) {
+        const choir = createChoir(LENGTHS, seed);
+        let sungUntil = 0;
+        for (let now = 0; now < from + 60; now += STEP) {
+          const isPassing = now >= from;
+          const call = choir.step(STEP, LENGTHS.map((_, index) => isPassing && index === whale));
+          if (call?.whale === whale) sungUntil = now + call.seconds;
+          if (isPassing) assert.ok(now - Math.max(sungUntil, from) < longestSilence, `whale ${whale} is silent ${now - from} s into its crossing`);
+        }
+      }
+    }
+  }
+});
+
+test('a whale before the sun is heard however far away it swims', () => {
+  const [heard] = hearWhales([{ at: [900, 0, 0], lengthMetres: 60, beforeSun: 1 }], EARS);
+  assert.equal(heard!.loudness, WHALE_LOUDNESS.leastBeforeSun);
 });

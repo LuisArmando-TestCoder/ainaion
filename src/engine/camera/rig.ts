@@ -1,5 +1,6 @@
 /** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. */
 import { add, cross, mix, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
+import { smoothstep } from '../math/smoothstep.ts';
 import { PITCH_DISTANCE_CURVE, sampleCurve, type CameraProfile } from './profiles.ts';
 import { createShake } from './shake.ts';
 
@@ -39,11 +40,6 @@ const WHISKER_ANGLE = 0.45;
 const WHISKER_WEIGHT = 0.5;
 const ORBIT_FREEDOM = 0.2;
 const CLEAR_OF_THE_HORIZON = 0.2;
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
-  return t * t * (3 - 2 * t);
-}
 
 export function clampPitch(pitch: number, profile: CameraProfile): number {
   return Math.min(profile.pitchMax, Math.max(profile.pitchMin, pitch));

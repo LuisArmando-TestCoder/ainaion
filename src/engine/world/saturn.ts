@@ -1,6 +1,7 @@
 /** @central Saturn seen from one of its moons, which is what this planet is. RING_BANDS holds the measured edges and optical depths of the real rings in kilometres from Saturn's centre, and the planet rides the Encke gap in the A ring. SATURN sets the one scale that turns kilometres into metres here. `ringOpticalDepth` says how thick the rings are at a radius, `ringLight` how bright a layer of that thickness looks when the sun and the eye are on the same side or on opposite sides, and `driftSpeed` how fast ring matter slides past the planet, by Kepler's third law. The WGSL twins are held to these by npm run verify:gpu. */
 import { DAY_SECONDS, SKY_FRAME } from './sky.ts';
 import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { smoothstep } from '../math/smoothstep.ts';
 
 export const SATURN = {
   metresPerKilometre: 5,
@@ -51,11 +52,6 @@ const bearing = (SATURN.bearingDegrees * Math.PI) / 180;
 export const TO_SATURN: Vec3 = normalize(add(scale(SKY_FRAME.home, Math.cos(bearing)), scale(SKY_FRAME.west, Math.sin(bearing))));
 export const RING_AHEAD: Vec3 = normalize(cross(SKY_FRAME.axis, scale(TO_SATURN, -1)));
 export const ORBIT_METRES = SATURN.orbitKilometres * SATURN.metresPerKilometre;
-
-const smoothstep = (from: number, to: number, value: number): number => {
-  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return share * share * (3 - 2 * share);
-};
 
 export function ringOpticalDepth(kilometres: number, blur: number): number {
   const reach = Math.max(blur, 1);

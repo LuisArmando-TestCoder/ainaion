@@ -109,13 +109,10 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return bound;
   };
 
-  const seenThroughMenu = (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, picture: GPUTextureView, bloom: GPUTextureView, shot: FinishShot): GPUTextureView => {
-    if (!shot.prism) {
-      prism.rest();
-      return picture;
-    }
-    const { inverseViewProjection } = shot.lens;
-    return prism.draw(encoder, { picture, depth: scene.depth.createView(), bloom }, output.width, output.height, { prism: shot.prism, inverseViewProjection, camera: shot.camera, sunOnScreen: sunOnScreen(shot.steady, shot.camera, shot.sun), frameIndex: shot.frameIndex });
+  const seenThroughMenu = (encoder: GPUCommandEncoder, output: GPUTexture, picture: GPUTextureView, { prism: shown, frameIndex }: FinishShot): GPUTextureView => {
+    if (shown) return prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
+    prism.rest();
+    return picture;
   };
 
   const describe = (shot: FinishShot, before: Past | undefined): void => {
@@ -145,7 +142,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      const seen = seenThroughMenu(encoder, scene, output, settled[now]!, levels[now]![0]!.view, shot);
+      const seen = seenThroughMenu(encoder, output, settled[now]!, shot);
       grade.run(encoder, grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth), output.createView());
     },
   };

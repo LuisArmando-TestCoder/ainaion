@@ -1,12 +1,12 @@
 /** @central The sun rays below a whale run away from the sun, reach only viewers near them, and can be found from the cheat menu: the crossing it gives has the whale before the sun, on dry land, in daylight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dot, length, normalize, scale, sub } from '../src/engine/math/vec3.ts';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { waterDepthAt } from '../src/engine/world/places.ts';
 import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
 import { sunDirection } from '../src/engine/world/sky.ts';
 import { whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
-import { beamOf, beamShows, CROSSING, nextCrossing, SUN_RAYS } from '../src/engine/world/sun-rays.ts';
+import { beamOf, beamShows, beforeSun, CROSSING, nextCrossing, SUN_RAYS } from '../src/engine/world/sun-rays.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const planet = buildPlanet(WORLD_SEED);
@@ -44,4 +44,16 @@ test('from any moment there is a crossing soon: the largest whale before a sun t
     assert.ok(dot(toWhale, crossing.sun) > 0.99, 'the whale is not before the sun');
     assert.ok(dot(crossing.direction, crossing.sun) > 0.3);
   }
+});
+
+test('a whale is before the sun for the viewer it shades, and for nobody aside, behind or in the night', () => {
+  const crossing = nextCrossing(planet, 0)!;
+  const whale = WHALES[0]!;
+  const pose = whaleAt(whale, crossing.seconds);
+  const seenFrom = (at: Vec3): number => beforeSun(pose, whale.lengthMetres, crossing.sun, at);
+  const inItsShade = sub(pose.at, scale(crossing.sun, 160));
+  assert.equal(seenFrom(inItsShade), 1);
+  assert.equal(seenFrom(add(inItsShade, scale(normalize(cross(crossing.sun, crossing.direction)), whale.lengthMetres * 1.5))), 0);
+  assert.equal(seenFrom(add(pose.at, scale(crossing.sun, 160))), 0);
+  assert.equal(beforeSun(pose, whale.lengthMetres, scale(crossing.sun, -1), add(pose.at, scale(crossing.sun, 160))), 0);
 });

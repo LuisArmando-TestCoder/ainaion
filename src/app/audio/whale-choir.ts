@@ -1,4 +1,4 @@
-/** @central Who sings what and when. Every whale repeats its own phrase in its own register, as humpbacks do, and the choir only keeps them from starting together and from choosing notes that grate. */
+/** @central Who sings what and when. Every whale repeats its own phrase in its own register, as humpbacks do, with long rests. A whale that swims before the sun always sings, at once and without resting, until it has passed. The choir only keeps them from starting together and from choosing notes that grate. */
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type CallKind, type SungCall, WHALE_CALLS } from './whale-calls.ts';
 import { openingFor } from './whale-registers.ts';
@@ -13,7 +13,7 @@ export const WHALE_CHOIR = {
   leapBySize: 0.4,
   secondsVary: 0.1,
   secondsBetweenCalls: [2.5, 6],
-  secondsBetweenPhrases: [9, 20],
+  secondsBetweenPhrases: [20, 45],
   startsApartSeconds: 2.5,
   firstWithinSeconds: 9,
   rootHertz: 55,
@@ -36,8 +36,15 @@ export interface WhaleVoice {
   readonly phrase: readonly CallKind[];
 }
 
+interface Singer {
+  readonly voice: WhaleVoice;
+  sung: number;
+  endsAt: number;
+  nextAt: number;
+}
+
 export interface Choir {
-  readonly step: (seconds: number) => SungCall | null;
+  readonly step: (seconds: number, beforeSun?: readonly boolean[]) => SungCall | null;
 }
 
 const NOTES = Array.from({ length: WHALE_CHOIR.octaves }, (_, octave) => WHALE_CHOIR.scale.map((ratio) => WHALE_CHOIR.rootHertz * 2 ** octave * ratio)).flat();
@@ -83,25 +90,28 @@ export function composeCall(whale: number, voice: WhaleVoice, kind: CallKind, so
 export function createChoir(lengths: readonly number[], seed: number): Choir {
   const random = createRng(seed);
   const between = ([least, most]: readonly [number, number]): number => least + (most - least) * random();
-  const singers = lengths.map((metres, index) => ({ voice: whaleVoice(metres, index), sung: 0, nextAt: random() * WHALE_CHOIR.firstWithinSeconds }));
+  const singers: readonly Singer[] = lengths.map((metres, index) => ({ voice: whaleVoice(metres, index), sung: 0, endsAt: 0, nextAt: random() * WHALE_CHOIR.firstWithinSeconds }));
   let now = 0;
   let lastStart = -Infinity;
   let sounding: { readonly hertz: number; readonly endsAt: number }[] = [];
 
   return {
-    step: (seconds) => {
+    step: (seconds, beforeSun = []) => {
       now += seconds;
+      const isBeforeSun = (singer: Singer): boolean => beforeSun[singers.indexOf(singer)] === true;
+      singers.filter(isBeforeSun).forEach((singer) => (singer.nextAt = Math.min(singer.nextAt, singer.endsAt + WHALE_CHOIR.secondsBetweenCalls[1])));
       if (now - lastStart < WHALE_CHOIR.startsApartSeconds) return null;
-      const due = singers.filter((singer) => singer.nextAt <= now).sort((a, b) => a.nextAt - b.nextAt)[0];
+      const due = singers.filter((singer) => singer.nextAt <= now).sort((a, b) => Number(isBeforeSun(b)) - Number(isBeforeSun(a)) || a.nextAt - b.nextAt)[0];
       if (!due) return null;
       const { voice } = due;
       sounding = sounding.filter((call) => call.endsAt > now);
       const call = composeCall(singers.indexOf(due), voice, voice.phrase[due.sung % voice.phrase.length]!, sounding.map(({ hertz }) => hertz), random);
       due.sung += 1;
       const phraseEnds = due.sung % voice.phrase.length === 0;
-      due.nextAt = now + call.seconds + between(phraseEnds ? WHALE_CHOIR.secondsBetweenPhrases : WHALE_CHOIR.secondsBetweenCalls);
+      due.endsAt = now + call.seconds;
+      due.nextAt = due.endsAt + between(phraseEnds ? WHALE_CHOIR.secondsBetweenPhrases : WHALE_CHOIR.secondsBetweenCalls);
       lastStart = now;
-      sounding.push({ hertz: call.hertz, endsAt: now + call.seconds });
+      sounding.push({ hertz: call.hertz, endsAt: due.endsAt });
       return call;
     },
   };
