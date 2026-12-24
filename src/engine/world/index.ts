@@ -13,6 +13,7 @@ export * from './rocks.ts';
 export * from './mount.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';
+export * from './resting-places.ts';
 export * from './shrine.ts';
 export * from './hangings.ts';
 export * from './temple.ts';

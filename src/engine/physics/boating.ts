@@ -67,6 +67,7 @@ export interface HullCapsule {
 export interface Berth {
   readonly spot: Vec3;
   readonly facing: Vec3;
+  readonly backs?: boolean;
 }
 
 export interface Boating {

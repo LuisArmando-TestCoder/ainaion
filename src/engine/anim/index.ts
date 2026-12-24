@@ -10,4 +10,5 @@ export * from './reaching.ts';
 export * from './row.ts';
 export * from './second-order.ts';
 export * from './shield.ts';
+export * from './sitting.ts';
 export * from './swim.ts';

@@ -60,6 +60,7 @@ export interface Words extends Told {
 
 export interface ShipAdventure {
   readonly isSeated: () => boolean;
+  readonly hasAtHand: () => boolean;
   readonly strays: () => readonly ShownShip[];
   readonly fly: (helm: Helm, isUsing: boolean, seconds: number) => { readonly at: Vec3; readonly forward: Vec3 };
   readonly step: (hands: PilotHands, seconds: number) => void;
@@ -201,6 +202,7 @@ export function createShipAdventure({ hold, flock, world, space, stepOutAt, boar
       };
     },
     isSeated: cockpit.isSeated,
+    hasAtHand: () => atHand() !== undefined,
     strays: () => journey.strays(now),
     fly: (helm, isUsing, seconds) => {
       cockpit.step(helm, isUsing, seconds);

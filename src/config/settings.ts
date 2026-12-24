@@ -1,8 +1,8 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { AIRBORNE, BOARD_KEYS, FEATS, GAIT, IDLE, HANDS_IN_MOTION, RAIL_GRIP, REACHING, ROWER, SHIELD, SWIM, SWIM_LEG } from '../engine/anim/index.ts';
 import { ARM_HANG, FINGER_FLESH, FOREARM_TURN, GRIPPING, HAND_SHAPES, SHOULDER_GIRDLE, BREATH, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB } from '../engine/body/index.ts';
-import { ARM_LIMITS, GLIDING_POSE, HOLDING } from '../engine/anim/index.ts';
-import { FLIGHT, GLIDING, TOUCHDOWN } from '../engine/physics/index.ts';
+import { ARM_LIMITS, GLIDING_POSE, HOLDING, SITTING } from '../engine/anim/index.ts';
+import { FLIGHT, GLIDING, SEATING, TOUCHDOWN } from '../engine/physics/index.ts';
 import { GLIDER, GLIDER_ROW, OPENING_OF_WINGS } from '../engine/world/glider.ts';
 import { GLIDER_SEEN } from '../engine/gpu/glider-pass.ts';
 import { GLIDER_LOOK } from '../engine/gpu/shaders/glider.wgsl.ts';
@@ -46,6 +46,7 @@ import { WORK_ALONG } from '../engine/mesh/work-shapes.ts';
 import { CHIME, HANGINGS } from '../engine/world/hangings.ts';
 import { TEMPLE } from '../engine/world/temple.ts';
 import { PANE_PITCH, SHRINE, SHRINE_WINDOWS } from '../engine/world/shrine.ts';
+import { RESTS } from '../engine/world/resting-places.ts';
 import { HALL_THINGS } from '../engine/mesh/temple-hall.ts';
 import { HALL_LIGHT } from '../engine/gpu/shaders/temple-light.wgsl.ts';
 import { TEMPLE_LOOK } from '../engine/gpu/shaders/temple.wgsl.ts';
@@ -280,6 +281,7 @@ import { PORTAL_VIEW } from '../app/portal-views.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import { LATCH, STEERING } from '../app/steering.ts';
 import { ROWERS_EYES, ROWING_HELP } from '../app/rowing.ts';
+import { RESTING_HELP } from '../app/resting.ts';
 import { BOAT_DETAIL } from '../engine/mesh/rowboat-mesh.ts';
 import { ROWBOATS_SEEN } from '../engine/gpu/rowboat-pass.ts';
 import { ROWBOAT_LOOK } from '../engine/gpu/shaders/rowboat.wgsl.ts';
@@ -333,6 +335,7 @@ export const SETTINGS = {
   medusas: { MEDUSA, MEDUSA_KINDS, MEDUSA_FLOCK, MEDUSA_DANCE, MEDUSA_SHOAL, NIGHT_CURRENT, MEDUSA_SHAPE, MEDUSA_WATER, MEDUSA_LOOK, MEDUSA_DETAIL, MEDUSA_LEVELS, BELL_GRID, WING_GRID, THREAD_GRID },
   boats: { MOORINGS, ROWBOAT, OAR, BOAT_PAINTS, BOAT_DETAIL, STROKE, HULL, TILT, BOARDING, BOARD_KEYS, RAIL_GRIP, REACHING, COMING_ALONGSIDE, WAKE, HULL_WAVES, ROWER, ROWBOATS_SEEN, ROWBOAT_LOOK, ROWERS_EYES, ROWING_HELP },
   glider: { GLIDER, OPENING_OF_WINGS, GLIDER_ROW, FLIGHT, TOUCHDOWN, GLIDING, GLIDING_POSE, HOLDING, ARM_LIMITS, GLIDER_SEEN, GLIDER_LOOK, GLIDER_PLAY },
+  seats: { RESTS, SITTING, SEATING, RESTING_HELP },
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW, ENTRANCE, OPENING },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, SKY_LIGHT, FOG, UNDERWATER, CASTERS, PASSING_SHADE, SIGHT, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK, GIANT_LOOK, SHED_LOOK, TREE_FLARE, NIGHTWING_LOOK },

@@ -37,16 +37,19 @@ __LOOK__
   body:not([data-ending="free"])[data-menu] #menu :is([data-place], [data-cheat="sprint"]) { opacity: 0.3; pointer-events: none; }
   #farewell { position: fixed; bottom: 9vh; left: 0; right: 0; text-align: center; font-size: var(--small); opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 1.5s; }
   #hints { position: fixed; z-index: 1; bottom: 8vh; left: var(--edge); right: var(--edge); display: flex; flex-direction: column; align-items: center; gap: 1em; text-align: center; pointer-events: none; }
-  #boat, #glider { pointer-events: auto; font-size: var(--small); line-height: 1.6; letter-spacing: 0; opacity: 0; visibility: hidden; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.6s, visibility 0s 0.6s; }
-  #boat span, #glider span { display: none; }
+  #boat, #glider, #seat { pointer-events: auto; font-size: var(--small); line-height: 1.6; letter-spacing: 0; opacity: 0; visibility: hidden; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.6s, visibility 0s 0.6s; }
+  #boat span, #glider span, #seat span { display: none; }
   #boat[data-help="board"], #boat[data-help="row"] { opacity: 0.95; visibility: visible; transition: opacity 0.6s, visibility 0s; }
   #boat[data-shows="board"] [data-when="board"], #boat[data-shows="row"] [data-when="row"] { display: inline; }
   #boat[data-shows="row"], #glider[data-shows="fly"] { pointer-events: none; }
-  #glider { display: none; }
+  #glider, #seat { display: none; }
   #boat[data-help="none"] + #glider { display: block; }
+  #boat[data-help="none"] ~ #seat:not([data-help="none"]) { display: block; opacity: 0.95; visibility: visible; animation: arrive 0.6s; }
+  body:has(#seat:not([data-help="none"])) #glider { display: none; }
+  #seat[data-help="sit"] [data-when="sit"], #seat[data-help="rise"] [data-when="rise"] { display: inline; }
   #glider:not([data-help="none"]) { opacity: 0.95; visibility: visible; transition: opacity 0.6s, visibility 0s; }
   #glider[data-shows="take"] [data-when="take"], #glider[data-shows="open"] [data-when="open"], #glider[data-shows="leap"] [data-when="leap"], #glider[data-shows="fly"] [data-when="fly"] { display: inline; }
-  body:is([data-menu="open"], :not([data-state="running"])) :is(#boat, #glider) { visibility: hidden; }
+  body:is([data-menu="open"], :not([data-state="running"])) :is(#boat, #glider, #seat) { visibility: hidden !important; }
   body[data-ending="led"] #farewell { animation: farewell 16s 5s both; }
   body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
   body[data-menu="open"] #farewell { visibility: hidden; }
@@ -69,7 +72,7 @@ __LOOK__
   #marks [data-mark="toward"]::after { left: 12px; top: -0.6em; color: #c9f1ff; }
   #marks [data-side="left"]::after { left: auto; right: 14px; }
   body[data-menu="open"] #marks { visibility: hidden; }
-  body[data-laboratory] :is(.corner, #journey, #marks, #boat, #glider) { visibility: hidden; }
+  body[data-laboratory] :is(.corner, #journey, #marks, #boat, #glider, #seat) { visibility: hidden; }
   body[data-aboard] #world { cursor: crosshair; }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   body[data-state="loading"] { background: #f4f6f5; }
@@ -102,6 +105,7 @@ __LOOK__
 <div id="hints">
   <button id="boat" class="lines" data-help="none"><span data-when="board">Step into the boat <b>B</b></span><span data-when="row"><b>Q</b> pull left oar, <b>E</b> pull right oar<br><b>A</b> push left, <b>D</b> push right, <b>W</b> both, <b>S</b> both back<br><b>Shift</b> harder, <b>Space</b> brake, <b>B</b> get out</span></button>
   <button id="glider" class="lines" data-help="none"><span data-when="take">Take the glider <b>G</b></span><span data-when="open"><b>G</b> open the glider, <b>J</b> staff in hand</span><span data-when="leap">Run and leap off the edge, <b>G</b> fold</span><span data-when="fly"><b>A</b> <b>D</b> bank, <b>W</b> dive, <b>S</b> pull up, <b>Space</b> flare<br><b>G</b> fold</span></button>
+  <button id="seat" class="lines" data-help="none"><span data-when="sit">Sit down <b>E</b></span><span data-when="rise">Move to get up, <b>Drag</b> to look around</span></button>
   <div id="journey" role="status"><p data-line></p><p data-tally></p></div>
 </div>
 <div id="notice"></div>
