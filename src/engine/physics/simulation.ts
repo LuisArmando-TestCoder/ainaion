@@ -27,6 +27,7 @@ import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { type Boating, NO_ROWING, type Blade } from './boating.ts';
 import type { Timbers } from './timbers.ts';
+import type { Caverns } from './caverns.ts';
 import { createGliding, type Gliding } from './gliding.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
@@ -209,9 +210,11 @@ interface Moved {
 
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null)): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns): Simulation {
   const bare = boating?.withHulls(land) ?? land;
-  const ground = timbers?.withDecks(bare) ?? bare;
+  const decked = timbers?.withDecks(bare) ?? bare;
+  const ground = caverns?.withCaves(decked) ?? decked;
+  caverns?.attend(start);
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
@@ -308,6 +311,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const strokesBefore = strokesOf(walker);
     timbers?.attend(walker);
+    caverns?.attend(walker.position);
     const storm = stormAt(stormHeart, walker.position);
     const stormHere = storm.share * (1 - shelter.shutAt(walker.position));
     const headwind = -stormHere * dot(storm.outward, walker.forward);
@@ -430,6 +434,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       }
     },
     ride: (at, forward, seconds) => {
+      caverns?.leave();
       gliding.abandon(shown);
       gliding.hide();
       isOnFoot = false;
@@ -449,6 +454,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       boating?.abandon();
       [joining, comingAlongside, hands] = [null, null, EASY_HANDS];
       timbers?.expect(direction);
+      caverns?.attend(direction);
       stand(createWalker(normalize(direction), heading, ground));
       timbers?.attend(walker);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
@@ -459,6 +465,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     embody,
     carry: (passage) => {
       embody(carriedSelf(self(), passage));
+      caverns?.attend(walker.position);
       gliding.carry(passage);
       joining = joining && { ...joining, from: carriedPose(joining.from, passage), ...(joining.movesWith && { movesWith: passage.point(joining.movesWith) }) };
     },

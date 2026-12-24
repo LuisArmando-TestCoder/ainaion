@@ -1,0 +1,284 @@
+/** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
+import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
+import { caveGrowths } from '../mesh/cave/cave-growth.ts';
+import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
+import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
+import { GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
+import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
+import { CREATURE_KINDS, PLANT_KINDS } from '../world/cave/cave-life.ts';
+import { CHAMBERS, climateAt } from '../world/cave/cave-look.ts';
+import { CAVE_SPACE } from '../world/cave/cave-space.ts';
+import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
+import { eastSlot, GALLERY, GALLERY_METRES, northSlot, planGallery, type GalleryPlan } from '../world/cave/gallery-plan.ts';
+import { NIGHT_SKY } from '../world/atmosphere.ts';
+import { linearOf } from '../world/colour.ts';
+import type { ScreenRegion } from '../world/portal.ts';
+import { skyLightOver } from '../world/sky-light.ts';
+import { caveVertexBuffer } from './cave-mouth-pass.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { createGalleryWorks, type GalleryWork } from './gallery-works.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
+import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { CAVE_AIR, CAVE_AIR_WGSL } from './shaders/cave-air.wgsl.ts';
+import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
+import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
+import { CAVE_ROCK_WGSL } from './shaders/cave-rock.wgsl.ts';
+import { GALLERY_WGSL, MOST_WORKS } from './shaders/gallery.wgsl.ts';
+import type { FrameView } from './view.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const CAVES_SEEN = { rock: 95, plants: 38, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90, dayFrom: -0.25, dayTo: 0.35, daylight: [0.3, 0.36, 0.5] } as const;
+
+export interface CavePass {
+  readonly fill: (load: CaveLoad) => void;
+  readonly isFilled: () => boolean;
+  readonly look: (view: FrameView, seen: CaveSeen) => void;
+  readonly drawSolids: (pass: GPURenderPassEncoder, view: FrameView, seen: CaveSeen) => number;
+  readonly drawAir: (encoder: GPUCommandEncoder, view: FrameView, seen: CaveSeen, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+  readonly keepWorks: (encoder: GPUCommandEncoder, seen: CaveSeen | undefined) => void;
+  readonly forget: (scene: SceneTargets) => void;
+}
+
+interface Skin {
+  readonly vertices: GPUBuffer;
+  readonly indices: GPUBuffer;
+  readonly tiles: CaveLoad['rock']['tiles'];
+  readonly plants: CaveLoad['plants']['runs'];
+  readonly creatures: CaveLoad['creatures']['runs'];
+  readonly torches: Float32Array;
+  readonly life: GPUBindGroup;
+  readonly lights: GPUBindGroup;
+}
+
+const nightLight = NIGHT_SKY.ambient;
+const ADDED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
+
+function cellsOf(plan: GalleryPlan): Uint32Array<ArrayBuffer> {
+  const { side, cell } = GALLERY;
+  const cells = new Uint32Array(side * side * 2);
+  for (let row = 0; row < side; row++) {
+    for (let column = 0; column < side; column++) {
+      const shut = [plan.eastShut[eastSlot(column, row)]!, plan.eastShut[eastSlot(column + 1, row)]!, plan.northShut[northSlot(column, row)]!, plan.northShut[northSlot(column, row + 1)]!];
+      cells[(row * side + column) * 2] = shut.reduce((bits, isShut, way) => bits | (isShut << way), 0);
+    }
+  }
+  for (const { at, facing, piece } of plan.slots) {
+    const column = Math.floor((at[0] + facing[0] * 0.5 + GALLERY_METRES / 2) / cell);
+    const row = Math.floor((at[2] + facing[1] * 0.5) / cell);
+    const way = facing[0] > 0 ? 0 : facing[0] < 0 ? 1 : facing[1] > 0 ? 2 : 3;
+    cells[(row * side + column) * 2 + 1]! |= (piece + 1) << (way * 8);
+  }
+  return cells;
+}
+
+export function createCavePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, cave: CaveView, works: readonly GalleryWork[], seed: number): CavePass {
+  const label = 'caves';
+  const { space, gallery } = cave;
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const both = VERTEX | FRAGMENT;
+  const uniform = (size: number, name: string): GPUBuffer => device.createBuffer({ label: name, size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const filled = (name: string, bytes: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
+    const buffer = device.createBuffer({ label: name, size: bytes.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, bytes);
+    return buffer;
+  };
+  const frame = uniform(CAVE_FRAME.floats * 4, 'cave frame');
+  const frameData = new Float32Array(CAVE_FRAME.floats);
+  const put = (name: string, values: readonly number[]): void => frameData.set(values, CAVE_FRAME.offsets[name]);
+  const inks = uniform(INK_ROWS * 16, 'cave inks');
+  device.queue.writeBuffer(inks, 0, new Float32Array(CHAMBERS.flatMap(({ inks: family, neon }) => [...family, neon].flatMap((ink) => [...linearOf(ink), 0]))));
+  put('up', [...space.up, CAVE_SPACE.radius]);
+  put('gallery', [...gallery, 0]);
+
+  const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const smooth = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear' });
+  const caveLayout = device.createBindGroupLayout({
+    label,
+    entries: [
+      { binding: 0, visibility: both, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: both, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: both, buffer: { type: 'uniform' } },
+      { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+    ],
+  });
+  const caveGroup = device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }] });
+  const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
+  const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
+  const galleryLayout = device.createBindGroupLayout({
+    label: 'gallery',
+    entries: [
+      { binding: 0, visibility: FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+      { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+    ],
+  });
+  const [rockModule, growthModule, galleryModule, airModule] = [['cave rock', CAVE_ROCK_WGSL], ['cave growth', CAVE_GROWTH_WGSL], ['gallery', GALLERY_WGSL], ['cave air', CAVE_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const solid = (name: string, module: GPUShaderModule, entries: readonly [string, string], layouts: readonly GPUBindGroupLayout[], buffer: GPUVertexBufferLayout): Late<GPURenderPipeline> => renderPipeline(device, {
+    label: name,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [...layouts] }),
+    vertex: { module, entryPoint: entries[0], buffers: [buffer] },
+    fragment: { module, entryPoint: entries[1], targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  const aired = (name: string, entries: readonly [string, string], layouts: readonly GPUBindGroupLayout[], blend?: GPUBlendState): Late<GPURenderPipeline> => renderPipeline(device, {
+    label: name,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [...layouts] }),
+    vertex: { module: airModule, entryPoint: entries[0] },
+    fragment: { module: airModule, entryPoint: entries[1], targets: [{ format: SCENE_FORMAT, ...(blend && { blend }) }] },
+    primitive: { topology: 'triangle-list' },
+  });
+  const growthBuffer: GPUVertexBufferLayout = { arrayStride: GROWTH_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x2' }] };
+  const galleryBuffer: GPUVertexBufferLayout = { arrayStride: GALLERY_VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'float32x2' }, { shaderLocation: 3, offset: 24, format: 'uint32' }] };
+  const rock = solid('cave rock', rockModule, ['rockVertex', 'rockFragment'], [caveLayout], caveVertexBuffer);
+  const plants = solid('cave plants', growthModule, ['plantVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
+  const creatures = solid('cave creatures', growthModule, ['creatureVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
+  const rooms = solid('gallery', galleryModule, ['galleryVertex', 'galleryFragment'], [caveLayout, galleryLayout], galleryBuffer);
+  const air = aired('cave air', ['vertexMain', 'airFragment'], [caveLayout, screenLayout]);
+  const mossHalos = aired('cave moss light', ['mossHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
+  const creatureHalos = aired('cave creature light', ['creatureHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
+  const motes = aired('cave weather', ['moteVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
+
+  const growths = caveGrowths();
+  const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
+  const drawn = planGallery();
+  const plan: GalleryPlan = { ...drawn, slots: drawn.slots.map((slot) => ({ ...slot, piece: slot.piece % works.length })) };
+  const roomMesh = galleryMesh(plan, gallery, works);
+  const roomVertices = filled('gallery', roomMesh.vertices, GPUBufferUsage.VERTEX);
+  const cells = filled('gallery cells', cellsOf(plan), GPUBufferUsage.STORAGE);
+  const sizes = uniform(MOST_WORKS * 16, 'gallery sizes');
+  device.queue.writeBuffer(sizes, 0, new Float32Array(works.flatMap(({ width, height }) => [width, height, 0, 0])));
+  const hanging = createGalleryWorks(device, works);
+  let hungView: GPUTextureView | undefined;
+  let roomGroup: GPUBindGroup | undefined;
+  const roomGroupNow = (): GPUBindGroup => {
+    const view = hanging.pictures();
+    if (view !== hungView || !roomGroup) {
+      hungView = view;
+      roomGroup = device.createBindGroup({ label: 'gallery', layout: galleryLayout, entries: [{ binding: 0, resource: { buffer: world.casters } }, { binding: 1, resource: { buffer: cells } }, { binding: 2, resource: { buffer: sizes } }, { binding: 3, resource: view }, { binding: 4, resource: hanging.sampler }] });
+    }
+    return roomGroup;
+  };
+  const screens = new WeakMap<SceneTargets, GPUBindGroup>();
+  const screenOf = (scene: SceneTargets): GPUBindGroup => {
+    const known = screens.get(scene);
+    if (known) return known;
+    const group = device.createBindGroup({ label: 'cave screen', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: smooth }] });
+    screens.set(scene, group);
+    return group;
+  };
+  let skin: Skin | undefined;
+  let planes: readonly Plane[] = [];
+  let was: { readonly at: Vec3; readonly seconds: number } | undefined;
+  let speed = 0;
+
+  const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
+  const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
+  const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_METRES));
+  const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: number, meshOf: (kind: number) => { readonly first: number; readonly count: number }): number => {
+    let triangles = 0;
+    for (const { kind, centre, radius, first, count } of runs) {
+      if (!isShown(seen, centre, radius, within)) continue;
+      const mesh = meshOf(kind);
+      pass.draw(mesh.count, count, mesh.first, first);
+      triangles += (mesh.count / 3) * count;
+    }
+    return triangles;
+  };
+
+  return {
+    isFilled: () => skin !== undefined,
+    forget: (scene) => screens.delete(scene),
+    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches }) => {
+      const rows = [grown.rows, living.rows, torches].map((row, index) => filled(['cave plants', 'cave creatures', 'cave torches'][index]!, row, GPUBufferUsage.STORAGE)) as [GPUBuffer, GPUBuffer, GPUBuffer];
+      const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }] });
+      skin = {
+        vertices: filled('cave rock', vertices, GPUBufferUsage.VERTEX),
+        indices: filled('cave rock', triangles, GPUBufferUsage.INDEX),
+        tiles,
+        plants: grown.runs,
+        creatures: living.runs,
+        torches,
+        life: pairOf(rows[0], rows[1]),
+        lights: pairOf(rows[2], rows[1]),
+      };
+    },
+    look: (view, seen) => {
+      const { up, across, inward } = space;
+      planes = sidePlanes(view.viewProjection);
+      if (was && view.seconds > was.seconds) speed += (Math.min(6, distanceBetween(seen.being, was.at) / (view.seconds - was.seconds)) - speed) * 0.2;
+      if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
+      const climate = climateAt(seen.depth);
+      const sky = skyLightOver(space.mouthFoot, view.sun, seed);
+      const height = dot(up, view.sun);
+      const share = smoothstep(CAVES_SEEN.dayFrom, CAVES_SEEN.dayTo, height);
+      put('across', [...across, 0]);
+      put('inward', [...inward, seen.depth]);
+      put('eye', [...seen.eye, seen.square]);
+      put('being', [...seen.being, speed]);
+      put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
+      put('fall', [climate.fall, climate.drift, climate.stretch, climate.size]);
+      put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
+      put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
+      device.queue.writeBuffer(frame, 0, frameData);
+    },
+    drawSolids: (pass, _, seen) => {
+      if (!skin) return 0;
+      let triangles = 0;
+      pass.setBindGroup(0, caveGroup);
+      if (metresToGallery(seen) < CAVES_SEEN.gallery) {
+        pass.setPipeline(rooms.now);
+        pass.setBindGroup(1, roomGroupNow());
+        pass.setVertexBuffer(0, roomVertices);
+        pass.draw(roomMesh.count);
+        triangles += roomMesh.count / 3;
+      }
+      const near = skin.tiles.filter(({ centre, radius }) => isShown(seen, centre, radius, CAVES_SEEN.rock)).sort((a, b) => metresOff(seen, a.centre, a.radius) - metresOff(seen, b.centre, b.radius));
+      pass.setPipeline(rock.now);
+      pass.setVertexBuffer(0, skin.vertices);
+      pass.setIndexBuffer(skin.indices, 'uint16');
+      for (const { count, first, baseVertex } of near) {
+        pass.drawIndexed(count, 1, first, baseVertex);
+        triangles += count / 3;
+      }
+      pass.setBindGroup(1, skin.life);
+      pass.setVertexBuffer(0, growthVertices);
+      pass.setPipeline(plants.now);
+      triangles += drawRuns(pass, seen, skin.plants, CAVES_SEEN.plants, (kind) => growths.plants[PLANT_KINDS[kind]!]);
+      pass.setPipeline(creatures.now);
+      return triangles + drawRuns(pass, seen, skin.creatures, CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
+    },
+    drawAir: (encoder, _, seen, scene, output, region) => {
+      if (!skin) return;
+      const pass = encoder.beginRenderPass({ label: 'cave air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
+      confine(pass, region, output);
+      pass.setBindGroup(0, caveGroup);
+      pass.setBindGroup(1, screenOf(scene));
+      pass.setPipeline(air.now);
+      pass.draw(3);
+      if (seen.square < 1) {
+        pass.setBindGroup(2, skin.lights);
+        pass.setPipeline(mossHalos.now);
+        for (let index = 0; index < skin.torches.length / TORCH_ROW_FLOATS; index++) {
+          const at: Vec3 = [skin.torches[index * TORCH_ROW_FLOATS]!, skin.torches[index * TORCH_ROW_FLOATS + 1]!, skin.torches[index * TORCH_ROW_FLOATS + 2]!];
+          if (isShown(seen, at, CAVE_AIR.haloReach, CAVES_SEEN.lights)) pass.draw(6, 1, 0, index);
+        }
+        pass.setPipeline(creatureHalos.now);
+        for (const { centre, radius, first, count } of skin.creatures) if (isShown(seen, centre, radius, CAVES_SEEN.creatures)) pass.draw(6, count, 0, first);
+        pass.setPipeline(motes.now);
+        pass.draw(6, Math.floor(climateAt(seen.depth).density * CAVE_AIR.motes));
+      }
+      pass.end();
+    },
+    keepWorks: (encoder, seen) => {
+      const metres = seen ? metresToGallery(seen) : Infinity;
+      if (metres < CAVES_SEEN.hangsFrom && !hanging.isHung()) hanging.hang(encoder);
+      if (metres > CAVES_SEEN.takesDownFrom) hanging.takeDown();
+    },
+  };
+}

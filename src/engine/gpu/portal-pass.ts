@@ -13,12 +13,13 @@ export interface PortalPass {
 const QUAD_VERTICES = 6;
 const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
 const OPEN_AT = 3;
+const [LIT_WINDOW, PLAIN_WINDOW, NOTHING_SHOWN] = [1, 2, -1];
 
 export function packPortals(portals: readonly Portal[], open: number | undefined, eye: Vec3, out: Float32Array): Float32Array {
   const opened = open === undefined ? undefined : portals[open];
   const farthestFirst = [...portals].sort((a, b) => distanceBetween(b.origin, eye) - distanceBetween(a.origin, eye));
   farthestFirst.slice(-PORTAL_SLOTS).forEach((portal, index) => {
-    out.set([...portal.origin, portal === opened ? 1 : 0, ...portal.right, portal.openness ?? 1, ...portal.up, portal.height / 2, ...portal.normal, portal.width / 2], index * PORTAL_FLOATS);
+    out.set([...portal.origin, portal === opened ? (portal.isPlain ? PLAIN_WINDOW : LIT_WINDOW) : portal.isPlain ? NOTHING_SHOWN : 0, ...portal.right, portal.openness ?? 1, ...portal.up, portal.height / 2, ...portal.normal, portal.width / 2], index * PORTAL_FLOATS);
   });
   return out;
 }
@@ -78,8 +79,8 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       });
       pass.setBindGroup(0, groupOf(window ?? windowOf(1, 1)));
       for (let slot = 0; slot < Math.min(portals.length, PORTAL_SLOTS); slot++) {
-        const isOpen = packed[slot * PORTAL_FLOATS + OPEN_AT] === 1;
-        for (const pipeline of isOpen ? [windowed, lines] : [lines]) {
+        const shows = packed[slot * PORTAL_FLOATS + OPEN_AT]!;
+        for (const pipeline of [...(shows > 0 ? [windowed] : []), ...(shows === 0 || shows === LIT_WINDOW ? [lines] : [])]) {
           pass.setPipeline(pipeline.now);
           pass.draw(QUAD_VERTICES, 1, 0, slot);
         }

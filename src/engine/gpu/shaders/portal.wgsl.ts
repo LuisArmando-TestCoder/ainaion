@@ -78,7 +78,7 @@ fn archLight(in: PortalOut) -> ArchLight {
   let shimmer = (0.88 + 0.12 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0)) * smoothstep(0.0, 0.2, openness);
   let core = lightLine(away, 0.0, ${f(PORTAL.line)} * grandness, pixel) + 0.45 * lightLine(away, ${f(PORTAL.outerLineAt)} * grandness, ${f(PORTAL.outerLine)} * grandness, pixel);
   let faded = max(1.0 - abs(away) / reach, 0.0);
-  let light = (LINE_CORE * core + LINE_GLOW * faded * faded * faded * 0.55) * shimmer;
+  let light = (LINE_CORE * core + LINE_GLOW * faded * faded * faded * 0.55) * shimmer * step(portal.origin.w, 1.5);
   return ArchLight(light, away < 0.0 && portal.origin.w > 0.5);
 }
 

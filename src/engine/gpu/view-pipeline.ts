@@ -33,6 +33,9 @@ import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
+import type { CavePass } from './cave-pass.ts';
+import type { CaveMouthPass } from './cave-mouth-pass.ts';
+import type { CaveSeen } from '../world/cave/cave-view.ts';
 import type { RowboatPass } from './rowboat-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
@@ -59,6 +62,8 @@ export interface ScenePasses {
   readonly boats: RowboatPass;
   readonly works: MountainWorksPass;
   readonly temples: TemplePass;
+  readonly caves: CavePass;
+  readonly mouth: CaveMouthPass;
   readonly timber: TimberPass;
   readonly glider: GliderPass;
   readonly wendigo: WendigoPass;
@@ -128,12 +133,13 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
     plumes.forget(scene);
     whales.forget(scene);
+    caves.forget(scene);
   };
   const createLevel = function* (part: <Built>(name: PassName, build: () => Built) => Built): Patient<Level> {
     const plants = function* (builds: readonly (() => GrassPass)[]): Patient<GrassPass[]> {
@@ -212,7 +218,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
-    const boatTriangles = (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0) + (runs('temples') ? temples.draw(pass, view) : 0);
+    const boatTriangles = (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0) + (runs('temples') ? temples.draw(pass, view) : 0) + (runs('cave mouth') ? mouth.draw(pass, view) : 0);
     const timberTriangles = runs('timber') ? timber.draw(pass, view) : 0;
     const gliderTriangles = runs('glider') ? glider.draw(pass, view) : 0;
     if (runs('wendigo')) wendigo.draw(pass);
@@ -296,7 +302,24 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals];
+  const hollow = (seen: CaveSeen): Stage => ({ view, scene, region, runs, encoder }) => {
+    stopwatch.part('caves');
+    caves.look(view, seen);
+    const pass = encoder().beginRenderPass(cleared(scene));
+    confine(pass, region, scene.color);
+    const triangles = caves.drawSolids(pass, view, seen);
+    if (runs('glider')) glider.draw(pass, view);
+    if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
+    pass.end();
+    return { triangles };
+  };
+
+  const caveAir = (seen: CaveSeen): Stage => ({ view, scene, output, region, encoder }) => {
+    caves.drawAir(encoder(), view, seen, scene, output, region);
+    return {};
+  };
+
+  const LAND: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);
@@ -305,7 +328,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const shown: FrameView = window === view.window ? view : { ...view, window };
     describe(shown, output);
     const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, runs, encoder };
-    return STAGES.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);
+    const seen = runs('caves') ? shown.caves?.seenFrom(shown.camera, shown.walker) : undefined;
+    const stages = seen ? [hollow(seen), traveller, caveAir(seen), portals] : LAND;
+    return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);
   };
 
   return {

@@ -1,4 +1,20 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
+import { CAVE_VOICE } from '../app/audio/cave-voice.ts';
+import { CAVE_PLAY } from '../app/caves/cave-play.ts';
+import { CAVES_SEEN } from '../engine/gpu/cave-pass.ts';
+import { MOUTH_SEEN } from '../engine/gpu/cave-mouth-pass.ts';
+import { WORK_PICTURE } from '../engine/gpu/gallery-works.ts';
+import { CAVE_AIR } from '../engine/gpu/shaders/cave-air.wgsl.ts';
+import { CAVE_LIGHT } from '../engine/gpu/shaders/cave-common.wgsl.ts';
+import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
+import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
+import { CAVE_ROCK_LOOK } from '../engine/gpu/shaders/cave-rock.wgsl.ts';
+import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
+import { CAVE_MESH } from '../engine/mesh/cave/cave-mesh.ts';
+import { WORK_FRAME } from '../engine/mesh/cave/gallery-mesh.ts';
+import { MOUTH_MESH } from '../engine/mesh/cave/mouth-mesh.ts';
+import { CAVERN } from '../engine/physics/caverns.ts';
+import { CAVE, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, CAVE_MOUTH, CAVE_ROCK, CAVE_SHELTER, CAVE_SITE, CAVE_SPACE, CREATURES, GALLERY, GALLERY_HALL, GROWTH, HOLLOWS, PLANTING } from '../engine/world/index.ts';
 import { AIRBORNE, BOARD_KEYS, FEATS, GAIT, IDLE, HANDS_IN_MOTION, RAIL_GRIP, REACHING, ROWER, SHIELD, SWIM, SWIM_LEG } from '../engine/anim/index.ts';
 import { ARM_HANG, FINGER_FLESH, FOREARM_TURN, GRIPPING, HAND_SHAPES, SHOULDER_GIRDLE, BREATH, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB } from '../engine/body/index.ts';
 import { ARM_LIMITS, GLIDING_POSE, HOLDING } from '../engine/anim/index.ts';
@@ -327,6 +343,8 @@ export const SETTINGS = {
   boats: { MOORINGS, ROWBOAT, OAR, BOAT_PAINTS, BOAT_DETAIL, STROKE, HULL, TILT, BOARDING, BOARD_KEYS, RAIL_GRIP, REACHING, COMING_ALONGSIDE, WAKE, HULL_WAVES, ROWER, ROWBOATS_SEEN, ROWBOAT_LOOK, ROWERS_EYES, ROWING_HELP },
   glider: { GLIDER, OPENING_OF_WINGS, GLIDER_ROW, FLIGHT, TOUCHDOWN, GLIDING, GLIDING_POSE, HOLDING, ARM_LIMITS, GLIDER_SEEN, GLIDER_LOOK, GLIDER_PLAY },
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
+  caves: { CAVE_VOICE, CAVE_SHELTER, CAVE, CAVE_ROCK, HOLLOWS, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
+  gallery: { GALLERY, GALLERY_HALL, GALLERY_LOOK, WORK_FRAME, WORK_PICTURE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW, ENTRANCE, OPENING },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, SKY_LIGHT, FOG, UNDERWATER, CASTERS, PASSING_SHADE, SIGHT, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK, GIANT_LOOK, SHED_LOOK, TREE_FLARE, NIGHTWING_LOOK },
   sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, SOFT_STEP, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE, WALL_SOUND, GIANT_VOICE, GIANT_GROUNDS, LAKE_CRASH, RAIN, CASCADE, FAR_SOUND },
