@@ -14,10 +14,10 @@ const lamp = { colour: LAMP_YELLOW, wavers: 0 } as const;
 const fire = { colour: FIRE_COLOURS.body, wavers: 0.16 } as const;
 
 export const LAMP_LIGHTS = {
-  street: { ...lamp, height: 2.85, reach: 9, strength: 2.6 },
-  pond: { ...lamp, height: 0.3, reach: 5, strength: 0.7 },
-  campFire: { ...fire, height: 0.55, reach: 12, strength: 3 },
-  fireBasket: { ...fire, height: 1.25, reach: 12, strength: 3 },
+  street: { ...lamp, height: 2.85, reach: 9, strength: 1.1 },
+  pond: { ...lamp, height: 0.3, reach: 5, strength: 0.35 },
+  campFire: { ...fire, height: 0.55, reach: 12, strength: 1.5 },
+  fireBasket: { ...fire, height: 1.25, reach: 12, strength: 1.5 },
 } as const satisfies Readonly<Record<string, SolidLight>>;
 
 export const LAMP_LIGHT_REACH = {
@@ -26,9 +26,13 @@ export const LAMP_LIGHT_REACH = {
   softenedMetres: 1.1,
   leastAmbient: 0.05,
   surfaceShare: 0.62,
-  palest: 0.8,
+  brightest: 7,
+  glassWithin: 0.6,
+  palesAtMidnight: 0.8,
+  clearsAtMidnight: 1,
+  emberTint: [1, 0.5, 0.2],
   faces: 0.55,
-  airShare: 0.028,
+  airShare: 0.007,
   fogPerMetre: 0.006,
   shadeSteps: 10,
   shadeMetres: 2.6,

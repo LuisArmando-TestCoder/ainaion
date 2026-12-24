@@ -1,4 +1,4 @@
-/** @central Light thrown by lamps and fires, added over the finished view. Each light is a square that covers its sphere; every pixel in it finds the surface behind it from the scene's depth, lights it by distance and facing, looks a short way across the screen for whatever stands between the two, and adds the glow of the lit air. The being stays black. */
+/** @central Light thrown by lamps and fires, drawn as one square for each light that covers its sphere. First, before the air is laid over the scene, every pixel finds its surface from the scene's depth and brightens it by distance and facing, unless something close on the screen stands between; brightening multiplies what is there, so colours keep their hue and the being stays black. Then the glow of the lit air is added over the finished view. */
 import { FLOATING_LANTERN_WGSL } from '../../world/floating-lanterns.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { SOLIDS, SOLIDS_EACH, type SolidSet } from '../../world/solid-set.ts';
@@ -87,7 +87,8 @@ fn lampLightVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   }
   out.at = at;
   out.reach = light.reach;
-  out.colour = light.colour * lit * seen;
+  let paleness = frame.midnightDark.w * ${f(R.palesAtMidnight)};
+  out.colour = mix(light.colour, vec3f(dot(light.colour, vec3f(0.2126, 0.7152, 0.0722))), paleness) * lit * seen;
   return out;
 }
 
@@ -127,32 +128,44 @@ fn litAir(direction: vec3f, limit: f32, at: vec3f, reach: f32) -> f32 {
   return (atan((limit - along) / softened) + atan(along / softened)) / softened * fading(across, reach);
 }
 
+struct Seen {
+  direction: vec3f,
+  limit: f32,
+}
+
+fn seenThrough(clip: vec4f) -> Seen {
+  let ndc = vec2f(clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - clip.y / frame.screen.y * 2.0);
+  return Seen(normalize(unproject(ndc, 0.0001) - frame.camera.xyz), metresTo(vec2i(clip.xy), ndc));
+}
+
 @fragment
-fn lampLightFragment(in: LightOut) -> @location(0) vec4f {
-  let pixel = vec2i(in.clip.xy);
-  let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);
-  let direction = normalize(unproject(ndc, 0.0001) - frame.camera.xyz);
-  let limit = metresTo(pixel, ndc);
-  let p = frame.camera.xyz + direction * limit;
+fn surfaceFragment(in: LightOut) -> @location(0) vec4f {
+  let seen = seenThrough(in.clip);
+  let p = frame.camera.xyz + seen.direction * seen.limit;
   let facet = cross(dpdx(p), dpdy(p));
-  let scene = textureLoad(sceneColor, pixel, 0);
-  if (limit < FAR && scene.a < VOID_MARK_BELOW) {
-    return vec4f(0.0);
-  }
-  var light = in.colour * litAir(direction, limit, in.at, in.reach) * ${f(R.airShare)};
   let away = in.at - p;
   let metres = length(away);
-  if (metres < in.reach) {
-    let toLight = away / metres;
-    let n = normalize(facet + direction * -1e-9);
-    let facing = abs(dot(n, toLight)) * step(0.0, dot(n * sign(dot(n, -direction)), toLight));
-    let near = metres / ${f(R.softenedMetres)};
-    let reached = fading(metres, in.reach) / (1.0 + near * near) * mix(1.0, facing, ${f(R.faces)});
-    let around = max(dot(skyAmbient(normalize(p), frame.sun.xyz), vec3f(0.2126, 0.7152, 0.0722)) * ${f(R.surfaceShare)}, ${f(R.leastAmbient)});
-    let albedo = min(scene.rgb / around, vec3f(${f(R.palest)}));
-    light += in.colour * albedo * reached * unshaded(p, toLight, metres, interleaved(in.clip.xy, frame.screen.z));
+  if (metres >= in.reach) {
+    return vec4f(0.0);
   }
-  return vec4f(light * exp(-min(limit, distance(in.at, frame.camera.xyz)) * ${f(R.fogPerMetre)}), 0.0);
+  let toLight = away / max(metres, 1e-3);
+  let n = normalize(facet - seen.direction * 1e-9);
+  let facing = max(dot(n * sign(dot(n, -seen.direction)), toLight), 0.0);
+  let near = metres / ${f(R.softenedMetres)};
+  let reached = fading(metres, in.reach) / (1.0 + near * near) * mix(1.0, facing, ${f(R.faces)}) * smoothstep(${f(R.glassWithin * 0.6)}, ${f(R.glassWithin)}, metres);
+  let around = max(dot(skyAmbient(normalize(p), frame.sun.xyz), vec3f(0.2126, 0.7152, 0.0722)) * ${f(R.surfaceShare)}, ${f(R.leastAmbient)});
+  return vec4f(min(in.colour * reached / around, vec3f(${f(R.brightest)})) * unshaded(p, toLight, metres, interleaved(in.clip.xy, frame.screen.z)), 0.0);
+}
+
+@fragment
+fn airFragment(in: LightOut) -> @location(0) vec4f {
+  let seen = seenThrough(in.clip);
+  if (seen.limit < FAR && textureLoad(sceneColor, vec2i(in.clip.xy), 0).a < VOID_MARK_BELOW) {
+    return vec4f(0.0);
+  }
+  let warmed = in.colour * mix(vec3f(1.0), ${vec3(R.emberTint)}, frame.ember.w);
+  let kept = exp(-min(seen.limit, distance(in.at, frame.camera.xyz)) * ${f(R.fogPerMetre)});
+  return vec4f(warmed * litAir(seen.direction, seen.limit, in.at, in.reach) * ${f(R.airShare)} * kept * (1.0 - ${f(R.clearsAtMidnight)} * frame.midnightDark.w), 0.0);
 }
 `;
 }

@@ -176,8 +176,13 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const lamplight: Stage = ({ level, scene, output, region, runs, encoder }) => {
-    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.draw(encoder(), scene, output, region));
+  const lamplight: Stage = ({ level, scene, region, runs, encoder }) => {
+    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightSurfaces(encoder(), scene, region));
+    return {};
+  };
+
+  const lampGlow: Stage = ({ level, scene, output, region, runs, encoder }) => {
+    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightAir(encoder(), scene, output, region));
     return {};
   };
 
@@ -196,7 +201,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, lamplight, blackness, burning, portals];
+  const STAGES: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);
