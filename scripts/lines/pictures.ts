@@ -193,7 +193,7 @@ const crossing = (count: number, wide: number, low: number, high: number, size: 
 }));
 const fluttering = (): Form => {
   const ground = meadow();
-  return joined(ground.form, ...strewn(7, 0.8, 0.15, 0.8).map(([x, z], index) => flower(on(ground, x, z), 0.42 + 0.16 * scattered(index, 4), 5, index / 7)), crossing(7, 0.62, 0.55, 1.15, 1.5), placed(butterfly({ isResting: true }), { size: 2.6, at: [0.05, 0.84, 0.1], pitch: 0.4, turn: 0.6 }));
+  return joined(ground.form, ...strewn(7, 0.8, 0.15, 0.8).map(([x, z], index) => flower(on(ground, x, z), 0.42 + 0.16 * scattered(index, 4), 5, index / 7)), crossing(7, 0.62, 0.55, 1.15, 1.5), placed(butterfly({ beats: 1 }), { size: 2.6, at: [0.05, 0.84, 0.1], pitch: 0.4, turn: 0.6 }));
 };
 
 const horizon = (): Ground => shapedGround((x, z) => 0.05 * Math.sin(3 * x + 1) * Math.cos(2.4 * z), 4);

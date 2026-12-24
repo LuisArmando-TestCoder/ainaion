@@ -8,6 +8,7 @@ export const FINISH = {
   exposure: 0.42,
   historyShare: 0.9,
   historySpread: 1.1,
+  quickKeeps: 0.12,
   bloomLevels: 6,
   bloomFrom: 1.05,
   bloomKnee: 0.5,
@@ -124,13 +125,16 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let extent = vec2i(textureDimensions(picture)) - vec2i(1);
   let now = textureLoad(picture, pixel, 0);
   var nearest = 0.0;
+  var quick = 0.0;
   var mean = vec3f(0.0);
   var square = vec3f(0.0);
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let at = clamp(pixel + vec2i(x, y), vec2i(0), extent);
       nearest = max(nearest, textureLoad(sceneDepth, at, 0));
-      let c = toBrightnessAndTint(squeezed(textureLoad(picture, at, 0).rgb));
+      let seen = textureLoad(picture, at, 0);
+      quick = max(quick, seen.a - 1.0);
+      let c = toBrightnessAndTint(squeezed(seen.rgb));
       mean += c;
       square += c * c;
     }
@@ -140,14 +144,15 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let ndc = clip.xy / vec2f(textureDimensions(picture)) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
   let was = wasAt(ndc, nearest);
   if (lens.camera.w <= 0.0 || any(was < vec2f(0.0)) || any(was > vec2f(1.0))) {
-    return now;
+    return vec4f(now.rgb, min(now.a, 1.0));
   }
   let past = historyAt(was);
+  let share = lens.camera.w * mix(1.0, ${f(FINISH.quickKeeps)}, clamp(quick, 0.0, 1.0));
   let offset = toBrightnessAndTint(squeezed(past.rgb)) - mean;
   let excess = abs(offset) / max(spread, vec3f(1e-4));
   let believable = mean + offset / max(1.0, max(excess.x, max(excess.y, excess.z)));
-  let kept = mix(toBrightnessAndTint(squeezed(now.rgb)), believable, lens.camera.w);
-  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(now.a, past.a, lens.camera.w));
+  let kept = mix(toBrightnessAndTint(squeezed(now.rgb)), believable, share);
+  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(min(now.a, 1.0), past.a, share));
 }
 `;
 

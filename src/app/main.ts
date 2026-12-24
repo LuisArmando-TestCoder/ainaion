@@ -16,7 +16,7 @@ import { createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, 
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
-import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
+import { type CheatHour, type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
 import { secondsToLight, STAIRS_VIEW, stairsViews } from './stairs-view.ts';
 import { freeGroundOn, landRadius, sitesOn, surveyPatiently, unpackSurvey } from './survey.ts';
 import { createOpening, leanLeft, type Opening } from './opening.ts';
@@ -44,6 +44,7 @@ import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
 import { createNightwingObstacles } from './nightwing-obstacles.ts';
 import { NIGHTWING_CROSSING } from './nightwing-crossing.ts';
+import { NIGHTWING_VIEW, type NightwingView, nightwingView } from './nightwing-view.ts';
 import { createNightwings } from './nightwings.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
@@ -264,7 +265,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
   const obstacles = createNightwingObstacles(giants, wendigo);
-  const nightwings = createNightwings({ seed, groundRadius: radiusUnder, holds: rocks.holds, trees: forest.plots });
+  const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const sound = createSound(signal);
   signal.addEventListener('abort', sound.close, { once: true });
@@ -380,6 +381,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     input.lookTo(0, EVENING_LOOK_UP);
     return true;
   };
+  const untilHour = (hour: CheatHour, at: Vec3): number => secondsUntil(hourOf(hour, at), localClock(at, simulation.seconds()));
+  const flockViewFrom = (from: Vec3): NightwingView | undefined =>
+    nightwingView(nightwings.nearestAt(from, (at) => simulation.seconds() + untilHour('midnight', at)), {
+      isFree: (spot) => freeGround(spot, 2) && !rocks.near(spot, 3) && radiusUnder(spot) > SEA_RADIUS,
+      groundRadius: radiusUnder,
+      topRadius: (up) => Math.max(skyline(up), treetop(up)),
+    });
   let stairsSeen = opensAtStairs ? 1 : 0;
   const watchStairs = (): boolean => {
     const shown = stairsAt(stairsSeen++);
@@ -466,9 +474,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(garden.at, garden.facing);
           return true;
         }
-        const flockGarden = place === 'nightwings' ? nightwings.wayIn(here) : undefined;
-        if (flockGarden) {
-          arriveAt(flockGarden.at, flockGarden.facing);
+        const flockView = place === 'nightwings' ? flockViewFrom(simulation.walker().position) : undefined;
+        if (flockView) {
+          arriveAt(flockView.at, flockView.toward);
+          input.lookTo(NIGHTWING_VIEW.lookAside, flockView.lookUp);
           return true;
         }
         const ruins = place === 'ruins' ? sanctuaries.wayIn(here, radiusUnder) : undefined;
@@ -501,7 +510,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         if (place === 'tree') input.lookTo(0, 0);
         return true;
       },
-      setHour: (hour) => simulation.skip(secondsUntil(hourOf(hour, simulation.walker().position), localClock(simulation.walker().position, simulation.seconds()))),
+      setHour: (hour) => simulation.skip(untilHour(hour, simulation.walker().position)),
       restart,
       openLaboratory: laboratory.open,
       turn: {
@@ -758,7 +767,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         adventure: adventure.state(),
         monster: { errand: simulation.monster().errand, metres: Number(distanceBetween(simulation.monster().at, walker.position).toFixed(1)), openness: simulation.monster().door?.openness ?? 0 },
         giants: giants.each.map((giant, index) => ({ metres: Number(distanceBetween(giant.middle(), walker.position).toFixed(1)), awake: giant.isAwake(), travelled: Number(giant.travelled().toFixed(1)), levels: shownGiants.shown(0, 1)[index]!.levels.map(({ level }) => level) })),
-        nightwings: nightwings.flocks().map((flock) => ({ mood: flock.mood(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),
+        nightwings: nightwings.flocks().map((flock) => ({ isFrightened: flock.isFrightened(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),
         creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };
     },

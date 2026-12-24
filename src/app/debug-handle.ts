@@ -18,7 +18,7 @@ export interface DebugState {
   readonly adventure: { readonly toward: readonly number[] | null; readonly lying: readonly (readonly number[])[]; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
-  readonly nightwings: readonly { readonly mood: string; readonly metres: number }[];
+  readonly nightwings: readonly { readonly isFrightened: boolean; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 

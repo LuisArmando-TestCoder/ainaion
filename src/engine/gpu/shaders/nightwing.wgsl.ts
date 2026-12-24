@@ -1,27 +1,23 @@
-/** @central Draws the night butterflies: two flat wings that beat about the body, or open and close slowly on a perch, and a soft halo that faces the viewer. A dancer flies slow loops over its perch, worked out here from the time alone, so a sleeping flock still costs the processor nothing. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
+/** @central Draws the night butterflies: two flat wings that beat about the body, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
 import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const NIGHTWING_LOOK = {
-  span: 0.17,
-  chord: 0.13,
+  span: 0.3,
+  chord: 0.22,
   smallest: 0.75,
-  leastAngle: 0.0045,
+  leastAngle: 0.0055,
   farFades: 0.35,
   brightness: 3.2,
-  haloReach: 3.4,
-  haloLight: 0.3,
-  beatsPerSecond: 6.5,
-  beatSwing: 1.05,
-  beatRaise: 0.25,
-  restSeconds: 3.6,
-  restSwing: 0.42,
-  restRaise: 0.72,
-  bobs: 0.07,
-  dancePace: 0.5,
-  fadeStart: 260,
-  fadeEnd: 380,
+  haloReach: 2.2,
+  haloLight: 0.16,
+  beatsPerSecond: 3.6,
+  beatSwing: 1.15,
+  beatRaise: 0.3,
+  bobs: 0.12,
+  fadeStart: 170,
+  fadeEnd: 230,
   covers: 1,
   airMetres: 420,
 } as const;
@@ -40,7 +36,6 @@ ${WORLD_BINDINGS_WGSL}
 struct Nightwing {
   place: vec4f,
   ahead: vec4f,
-  traits: vec4f,
 }
 
 @group(1) @binding(0) var<storage, read> nightwings: array<Nightwing>;
@@ -57,36 +52,22 @@ struct NightwingOut {
   @location(3) @interpolate(flat) far: f32,
 }
 
-fn danceAt(time: f32, height: f32, own: f32, up: vec3f) -> vec3f {
-  let east = normalize(cross(up, vec3f(0.31, 0.83, 0.47)));
-  let north = cross(up, east);
-  let turn = time * ${f(LOOK.dancePace)} * (0.8 + 0.6 * own) + own * 60.0;
-  let wide = ${f(NIGHTWINGS.danceWidth / Math.SQRT2)} * smoothstep(${f(NIGHTWINGS.danceWidensFrom)}, ${f(NIGHTWINGS.dances[0])}, height);
-  return up * height * (1.0 + ${f(NIGHTWINGS.danceDips)} * sin(turn * 0.9 + own * 31.0)) + (east * sin(turn * 2.3) + north * cos(turn * 1.7 + own * 13.0)) * wide;
-}
-
 @vertex
 fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> NightwingOut {
   let fly = nightwings[instance];
   let own = fly.place.w;
   let up = normalize(fly.place.xyz);
   let time = frame.camera.w;
-  let height = fly.traits.x;
-  let airy = smoothstep(0.0, 1.0, height);
-  let calm = fly.ahead.w * (1.0 - airy);
-  let danced = danceAt(time, height, own, up);
-  let swaying = danceAt(time + 0.05, height, own, up) - danced;
-  let nose = mix(fly.ahead.xyz, normalize(swaying + fly.ahead.xyz * 0.0001), airy * fly.ahead.w);
+  let nose = fly.ahead.xyz;
   let right = normalize(cross(nose + up * 0.001, up));
   let level = cross(up, right);
-  let ahead = normalize(level + up * clamp(dot(nose, up), -0.7, 0.7) * (1.0 - calm));
+  let ahead = normalize(level + up * clamp(dot(nose, up), -0.7, 0.7));
   let above = cross(right, ahead);
   let beat = sin((time * ${f(LOOK.beatsPerSecond)} * (0.8 + 0.4 * own) + own * 17.0) * ${f(TAU)});
-  let breath = sin((time / ${f(LOOK.restSeconds)} * (0.7 + 0.6 * own) + own * 11.0) * ${f(TAU)});
-  let raised = mix(${f(LOOK.beatRaise)} + ${f(LOOK.beatSwing)} * beat, ${f(LOOK.restRaise)} + ${f(LOOK.restSwing)} * breath, calm);
-  let centre = fly.place.xyz + danced - up * beat * ${f(LOOK.bobs)} * (1.0 - calm);
+  let raised = ${f(LOOK.beatRaise)} + ${f(LOOK.beatSwing)} * beat;
+  let centre = fly.place.xyz - up * beat * ${f(LOOK.bobs)};
   let away = distance(centre, frame.camera.xyz);
-  let size = mix(${f(LOOK.smallest)}, 1.0, fly.traits.y);
+  let size = mix(${f(LOOK.smallest)}, 1.0, fly.ahead.w);
   let widened = max(1.0, away * ${f(LOOK.leastAngle)} / (${f(LOOK.span)} * size));
   let night = 1.0 - smoothstep(${f(NIGHTWINGS.fullBelowSun)}, ${f(NIGHTWINGS.showsBelowSun)}, dot(frame.sun.xyz, up));
   let reach = 1.0 - smoothstep(${f(LOOK.fadeStart)}, ${f(LOOK.fadeEnd)}, away);
@@ -112,7 +93,7 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   }
   out.isWing = select(1.0, 0.0, part == 0u);
   out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(max(widened, 0.0), ${f(LOOK.farFades)});
-  out.far = smoothstep(1.0, 2.0, widened);
+  out.far = smoothstep(1.3, 2.6, widened);
   return out;
 }
 

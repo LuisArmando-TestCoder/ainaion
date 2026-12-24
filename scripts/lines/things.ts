@@ -261,13 +261,13 @@ export function medusa(kind: keyof typeof MEDUSA_KINDS, strands = 7, phase = 0):
 const WING_FORE: readonly (readonly [number, number])[] = [[0, 0.05], [0.34, 0.62], [0.78, 0.86], [0.98, 0.7], [0.86, 0.3], [0.5, 0.02]];
 const WING_HIND: readonly (readonly [number, number])[] = [[0, -0.02], [0.5, 0.02], [0.74, -0.34], [0.56, -0.8], [0.26, -0.84], [0.05, -0.4]];
 
-export function butterfly({ beats = 3, phase = 0, isResting = false } = {}): Form {
-  const { span, chord, beatRaise, beatSwing, restRaise, restSwing } = NIGHTWING_LOOK;
+export function butterfly({ beats = 3, phase = 0 } = {}): Form {
+  const { span, chord, beatRaise, beatSwing } = NIGHTWING_LOOK;
   const wing = (side: number, outline: readonly (readonly [number, number])[]): Form => {
     const flat = strand(outline.map(([x, y]): Vec3 => [x, y, 0]), true);
     const veined: Form = { ...flat, lines: [...flat.lines, ...[2, 3, 4].map((corner) => [0, corner] as const)] };
     return moving(veined, (share) => {
-      const raised = isResting ? restRaise + restSwing * wave(share + phase) : beatRaise + beatSwing * wave(share, beats) ;
+      const raised = beatRaise + beatSwing * wave(share + phase, beats);
       return ([x, y]) => [side * x * span * Math.cos(raised), x * span * Math.sin(raised), -y * chord];
     });
   };

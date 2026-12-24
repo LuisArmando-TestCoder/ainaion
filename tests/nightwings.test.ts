@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_JOURNEY, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
-import { blockOfRod, distanceBetween, dot, gapTo, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { NIGHTWINGS, nightwingGardens, nightwingLight, nightwingStops, gardenAt, PLANET, STREET_LAMP, TORII, WORLD_SEED } from '../src/engine/world/index.ts';
-import { EMPTY_AIR, fly, GARDEN, groundRadius, heightOf, JOURNEY, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/nightwing-air.ts';
+import { clearWay, NIGHTWING_CRUISE, NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_JOURNEY, type NightwingFlock, SIGHT_RAYS } from '../src/engine/life/index.ts';
+import { add, blockOfRod, distanceBetween, dot, gapTo, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { GARDENS, gardenSites, NIGHTWINGS, nightwingLight, nightwingRounds, PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
+import { nightwingView } from '../src/app/nightwing-view.ts';
+import { fly, groundRadius, heightOf, JOURNEY, newFlock, OPEN_AIR, places, spreadOf, STEP } from './support/nightwing-air.ts';
 
-const WATCHED = { ...EMPTY_AIR, scares: [visitor] };
+const EVERY = 30;
+
+function visited(flock: NightwingFlock, seconds: number, watch: () => void = () => {}): void {
+  for (let step = 0; step < Math.round(seconds / STEP); step++) {
+    flock.step({ ...OPEN_AIR, scares: [flock.placeOf(0)] }, STEP);
+    watch();
+  }
+}
 
 function scared(seconds: number): NightwingFlock {
   const flock = newFlock();
-  fly(flock, WATCHED, seconds);
+  visited(flock, seconds);
   return flock;
 }
 
@@ -20,104 +28,119 @@ test('butterflies glow at night, are gone by day and fade in between', () => {
   assert.ok(between > 0 && between < 1);
 });
 
-test('some gardens hold a flock, not all, and always the same ones', () => {
-  const gardens = nightwingGardens(WORLD_SEED);
-  assert.ok(gardens.length > 20 && gardens.length < 60, `${gardens.length} gardens hold a flock`);
-  assert.deepEqual(nightwingGardens(WORLD_SEED), gardens);
+test('rounds lie all over the planet, always the same ones, and none stops at a garden', () => {
+  const rounds = nightwingRounds(WORLD_SEED);
+  assert.deepEqual(nightwingRounds(WORLD_SEED), rounds);
+  const halves = [0, 1, 2].flatMap((axis) => [-1, 1].map((side) => rounds.filter(({ stops }) => stops[0]![axis]! * side > 0).length / rounds.length));
+  halves.forEach((share) => assert.ok(share > 0.35, `one half of the planet holds only ${(share * 100).toFixed(0)}% of them`));
+  const gardens = gardenSites(WORLD_SEED).map(({ centre }) => scale(normalize(centre), PLANET.radius));
+  const nearest = Math.min(...rounds.flatMap(({ stops }) => stops.flatMap((stop) => gardens.map((garden) => distanceBetween(stop, garden)))));
+  assert.ok(nearest > GARDENS.radius, `a flock stops ${nearest.toFixed(1)} m from the middle of a garden`);
 });
 
-test('every butterfly sleeps low inside its garden and never on a pond', () => {
-  assert.ok(PERCHES.length > NIGHTWINGS.each * 0.95, `only ${PERCHES.length} found a place`);
-  PERCHES.forEach(({ at }) => {
-    const height = heightOf(at);
-    assert.ok(height > 0 && height < 0.6, `sleeps ${height.toFixed(2)} m up`);
-    const { ground } = gardenAt(at.map((value) => (value / Math.hypot(...at)) * PLANET.radius) as unknown as Vec3, WORLD_SEED);
-    assert.ok(ground !== 'pond' && ground !== 'outside', `sleeps on ${ground}`);
-  });
-});
-
-test('a flock nobody disturbs never moves', () => {
+test('an undisturbed flock flies as one body: aligned, together, nobody crowded, above the ground', () => {
   const flock = newFlock();
+  fly(flock, OPEN_AIR, 4);
+  let steps = 0;
+  fly(flock, OPEN_AIR, 60, () => {
+    steps += 1;
+    if (steps % EVERY !== 0) return;
+    const now = places(flock);
+    const aligned = Math.hypot(...now.map((_, index) => flock.aheadOf(index)).reduce(add)) / flock.count;
+    const nearest = now.map((at, index) => Math.min(...now.filter((_, other) => other !== index).map((other) => distanceBetween(at, other))));
+    assert.ok(aligned > 0.5, `only ${aligned.toFixed(2)} aligned`);
+    assert.ok(spreadOf(flock) < 12, `came apart to ${spreadOf(flock).toFixed(1)} m`);
+    assert.ok(nearest.reduce((sum, metres) => sum + metres, 0) / flock.count > 1.5, 'they crowd');
+    assert.ok(Math.min(...now.map(heightOf)) > 0, 'one went under the ground');
+  });
+  assert.ok(!flock.isFrightened());
+});
+
+test('a flock moves through all three dimensions, and stretches and folds on the way', () => {
+  const flock = newFlock();
+  fly(flock, OPEN_AIR, 4);
+  const heights: number[] = [];
+  const stretches: number[] = [];
+  const climbs: number[] = [];
+  for (let second = 0; second < 60; second++) {
+    fly(flock, OPEN_AIR, 1);
+    const middle = flock.middle();
+    const reaches = SIGHT_RAYS.map((ray) => Math.sqrt(places(flock).reduce((sum, at) => sum + dot(sub(at, middle), ray) ** 2, 0) / flock.count));
+    heights.push(heightOf(middle));
+    stretches.push(Math.max(...reaches) / Math.min(...reaches));
+    climbs.push(dot(normalize(places(flock).map((_, index) => flock.aheadOf(index)).reduce(add)), normalize(middle)));
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 7, 'it keeps to one height');
+  assert.ok(Math.max(...climbs) > 0.5 && Math.min(...climbs) < -0.5, 'it never climbs and dives');
+  assert.ok(Math.max(...stretches) > 2.4 && Math.min(...stretches) < 1.9, `its shape hardly changes, ${Math.min(...stretches).toFixed(1)} to ${Math.max(...stretches).toFixed(1)}`);
+});
+
+test('a flock travels its whole round and starts it over', () => {
+  const flock = newFlock(JOURNEY.metres - 12);
+  const first = JOURNEY.at(0);
+  const start = scale(first, groundRadius(first));
+  fly(flock, OPEN_AIR, 30);
+  assert.ok(flock.travelled() < JOURNEY.metres / 2, 'it stopped at the end of its round');
+  assert.ok(distanceBetween(flock.middle(), start) < NIGHTWING_JOURNEY.waitsBeyond + 14);
+  assert.ok(distanceBetween(scale(JOURNEY.at(JOURNEY.metres - 0.01), PLANET.radius), scale(first, PLANET.radius)) < 0.1, 'the round does not close');
+});
+
+test('someone who comes near frightens the whole flock into darting flight', () => {
+  const flock = newFlock();
+  visited(flock, 2.5);
+  assert.ok(flock.isFrightened());
   const before = places(flock);
-  fly(flock, EMPTY_AIR, 5);
-  assert.ok(flock.isStill());
-  assert.deepEqual(places(flock), before);
+  visited(flock, 0.25);
+  const hurrying = places(flock).filter((at, index) => distanceBetween(at, before[index]!) / 0.25 > NIGHTWING_CRUISE.fastest).length;
+  assert.ok(hurrying > flock.count * 0.9, `only ${hurrying} of ${flock.count} hurry`);
 });
 
-test('someone near scares the whole flock into the air, the nearest first', () => {
-  const flock = newFlock();
-  const leftAt = new Map<number, number>();
-  let now = 0;
-  fly(flock, WATCHED, 6, () => {
-    now += STEP;
-    PERCHES.forEach(({ at }, index) => {
-      if (!leftAt.has(index) && distanceBetween(at, flock.placeOf(index)) > 0.01) leftAt.set(index, now);
-    });
-  });
-  assert.equal(flock.mood(), 'roaming');
-  assert.equal(leftAt.size, flock.count);
-  const nearestFirst = PERCHES.map(({ at }, index) => ({ index, metres: distanceBetween(at, visitor) })).sort((a, b) => a.metres - b.metres);
-  const mean = (some: typeof nearestFirst): number => some.reduce((sum, { index }) => sum + leftAt.get(index)!, 0) / some.length;
-  assert.ok(mean(nearestFirst.slice(0, 60)) + 0.5 < mean(nearestFirst.slice(-60)));
+test('someone who stays away disturbs nobody', () => {
+  const [flock, alone] = [newFlock(), newFlock()];
+  const watcher = add(flock.middle(), scale(normalize(flock.middle()), NIGHTWING_FRIGHT.scaredWithin + 25));
+  fly(flock, { ...OPEN_AIR, scares: [watcher] }, 3);
+  fly(alone, OPEN_AIR, 3);
+  assert.ok(!flock.isFrightened());
+  assert.deepEqual(places(flock), places(alone));
 });
 
-test('someone who stays out of the garden disturbs nobody', () => {
-  const flock = newFlock();
-  const outside = PERCHES[0]!.at.map((value, axis) => value + GARDEN.up[axis]! * (NIGHTWING_FRIGHT.scaredWithin + 30)) as unknown as Vec3;
-  fly(flock, { ...EMPTY_AIR, scares: [outside] }, 3);
-  assert.equal(flock.mood(), 'resting');
-});
-
-test('in the air they stay one flock, above the ground, and keep changing direction', () => {
-  const flock = scared(8);
-  let lowest = Infinity;
-  let loosest = 0;
+test('a frightened flock stays together, above the ground, and keeps changing direction', () => {
+  const flock = scared(5);
   const headings: Vec3[] = [];
   let before = flock.middle();
   let steps = 0;
-  fly(flock, WATCHED, 20, () => {
+  visited(flock, 20, () => {
     steps += 1;
-    if (steps % 30 !== 0) return;
-    lowest = Math.min(lowest, ...places(flock).map(heightOf));
-    loosest = Math.max(loosest, spreadOf(flock));
+    if (steps % EVERY !== 0) return;
+    assert.ok(Math.min(...places(flock).map(heightOf)) > 0, 'one went under the ground');
+    assert.ok(spreadOf(flock) < 18, `the flock came apart to ${spreadOf(flock).toFixed(1)} m`);
     headings.push(normalize(sub(flock.middle(), before)));
     before = flock.middle();
   });
-  assert.ok(lowest > 0, `one flew ${(-lowest).toFixed(2)} m under the ground`);
-  assert.ok(loosest < 14, `the flock came apart to ${loosest.toFixed(1)} m`);
   const turns = headings.slice(1).filter((heading, index) => dot(heading, headings[index]!) < Math.cos(Math.PI / 6)).length;
   assert.ok(turns >= 8, `turned only ${turns} times in 20 s`);
 });
 
 test('nobody flies faster than the fastest or jumps', () => {
-  const flock = scared(4);
+  const flock = newFlock();
   let before = places(flock);
-  fly(flock, WATCHED, 6, () => {
+  visited(flock, 6, () => {
     const now = places(flock);
     now.forEach((at, index) => assert.ok(distanceBetween(at, before[index]!) < NIGHTWING_FLIGHT.fastest * STEP * 1.01));
     before = now;
   });
 });
 
-test('left alone, the flock goes home and every butterfly settles on its own perch', () => {
+test('left alone, a frightened flock calms down and flies on along its round', () => {
   const flock = scared(5);
-  fly(flock, EMPTY_AIR, 60);
-  assert.equal(flock.mood(), 'resting');
-  PERCHES.forEach(({ at }, index) => assert.ok(distanceBetween(at, flock.placeOf(index)) < 1e-9));
-  assert.ok(flock.isStill());
-});
-
-test('a flock sets out on its own, passes every garden on its way and comes home to its perches', () => {
-  const flock = newFlock();
-  flock.setOut();
-  const stops = nightwingStops(GARDEN, nightwingGardens(WORLD_SEED)).slice(1, -1).map(normalize).map((up) => scale(up, groundRadius(up)));
-  const closest = stops.map(() => Infinity);
-  fly(flock, EMPTY_AIR, 6);
-  assert.equal(flock.mood(), 'travelling');
-  fly(flock, EMPTY_AIR, (JOURNEY.metres / NIGHTWING_JOURNEY.pace) * 1.4 + 40, () => stops.forEach((stop, index) => (closest[index] = Math.min(closest[index]!, distanceBetween(stop, flock.middle())))));
-  closest.forEach((metres, index) => assert.ok(metres < 30, `stop ${index} was passed ${metres.toFixed(0)} m away`));
-  assert.equal(flock.mood(), 'resting');
-  PERCHES.forEach(({ at }, index) => assert.ok(distanceBetween(at, flock.placeOf(index)) < 1e-9));
+  fly(flock, OPEN_AIR, 40);
+  assert.ok(!flock.isFrightened());
+  assert.ok(spreadOf(flock) < 12, 'it did not gather again');
+  const [before, travelled] = [places(flock), flock.travelled()];
+  fly(flock, OPEN_AIR, 1);
+  assert.ok(places(flock).every((at, index) => distanceBetween(at, before[index]!) < NIGHTWING_CRUISE.fastest * 1.05));
+  fly(flock, OPEN_AIR, 10);
+  assert.ok(flock.travelled() > travelled + 5);
 });
 
 test('the same seed always flies the same flight', () => {
@@ -135,25 +158,29 @@ test('a closed way is left by the narrowest open ray', () => {
   assert.deepEqual(narrowing, [...narrowing].sort((a, b) => b - a));
 });
 
-test('a tree in the way is flown round, not through', () => {
-  const flock = scared(1);
-  const trunk = { from: GARDEN.site.centre, to: GARDEN.site.centre.map((value, axis) => value + GARDEN.up[axis]! * 30) as unknown as Vec3, fromRadius: 1.2, toRadius: 1.2 };
+test('a tree in the way is flown round, not through, calm or frightened', () => {
+  const flock = newFlock();
+  const mark = JOURNEY.at(10);
+  const foot = scale(mark, groundRadius(mark));
+  const trunk = { from: foot, to: add(foot, scale(mark, 30)), fromRadius: 1.2, toRadius: 1.2 };
   const capsule = { ...trunk, radius: 1.2 };
-  let through = 0;
-  let looked = 0;
-  fly(flock, { ...WATCHED, solids: [blockOfRod(trunk)] }, 15, () => {
-    looked += flock.count;
-    through += places(flock).filter((at) => gapTo(capsule, at) < -0.1).length;
-  });
-  assert.ok(through / looked < 0.002, `${((100 * through) / looked).toFixed(2)}% of the time inside the trunk`);
+  const air = { ...OPEN_AIR, solids: [blockOfRod(trunk)] };
+  const check = (): void => places(flock).forEach((at) => assert.ok(gapTo(capsule, at) > -0.1, 'one is inside the trunk'));
+  fly(flock, air, 1);
+  fly(flock, air, 20, check);
+  fly(flock, { ...air, scares: [flock.placeOf(0)] }, 10, check);
 });
 
-test('more than half of a resting flock dances over the garden, clear of every lamp and gate, so it is seen from afar', () => {
-  const dancers = PERCHES.map(({ dances }) => dances).filter((metres) => metres > 0);
-  const share = dancers.length / PERCHES.length;
-  assert.ok(Math.abs(share - NIGHTWINGS.danceShare) < 0.08, `${(share * 100).toFixed(0)}% dance`);
-  const lowest = Math.min(...dancers) * (1 - NIGHTWINGS.danceDips);
-  assert.ok(lowest > Math.max(STREET_LAMP.lanternEaves, TORII.lintelHeight + TORII.sweepMetres) + 0.5, `one dips to ${lowest.toFixed(1)} m`);
-  const flock = scared(4);
-  assert.ok(PERCHES.every((_, index) => flock.danceOf(index) < 0.2), 'a frightened flock still dances');
+test('a flock is watched from free ground with nothing in between, and a hidden one is passed over', () => {
+  const [hidden, open] = [0, 60].map((metres) => normalize([metres, PLANET.radius, 0])).map((up) => scale(up, PLANET.radius + 5)) as [Vec3, Vec3];
+  const isWalled = (up: Vec3): boolean => {
+    const metres = distanceBetween(scale(up, PLANET.radius), scale(normalize(hidden), PLANET.radius));
+    return metres > 8 && metres < 12;
+  };
+  const land = { isFree: () => true, groundRadius: () => PLANET.radius, topRadius: (up: Vec3) => PLANET.radius + (isWalled(up) ? 20 : 0) };
+  const { at, toward } = nightwingView([hidden, open], land)!;
+  const aside = distanceBetween(scale(at, PLANET.radius), scale(normalize(open), PLANET.radius));
+  assert.ok(aside > 17 && aside < 25, `stands ${aside.toFixed(0)} m from the open flock`);
+  assert.ok(dot(normalize(toward), normalize(sub(open, scale(at, PLANET.radius)))) > 0.9);
+  assert.equal(nightwingView([open], { ...land, isFree: () => false }), undefined);
 });
