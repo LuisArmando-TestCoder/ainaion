@@ -75,9 +75,20 @@ export interface OpeningShown {
 const FAR_PAST_EVERYTHING = 1e6;
 export const WHOLLY_OPEN: OpeningShown = { meadowMetres: FAR_PAST_EVERYTHING, woodMetres: FAR_PAST_EVERYTHING };
 
+export interface GlassPanel {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly corner: number;
+  readonly strength: number;
+  readonly lit: number;
+}
+
 export interface PrismShown {
   readonly openness: number;
   readonly seconds: number;
+  readonly glass: readonly GlassPanel[];
 }
 
 export interface WendigoCopy {

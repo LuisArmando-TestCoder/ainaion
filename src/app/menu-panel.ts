@@ -1,5 +1,8 @@
 /** @central The menu on the page. It lays every option out on slides, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
 import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
+import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
+import { bindPictures, type LivePictures, type PictureGroups } from './pictures/live-pictures.ts';
+import { bindGrids } from './pictures/picture-grid.ts';
 import { bindSlides } from './slides.ts';
 
 export const MENU_KEYS = ['Escape', 'Backquote'] as const;
@@ -18,11 +21,13 @@ export interface MenuActions {
 export interface MenuPanel {
   readonly isOpen: () => boolean;
   readonly press: (name: Switch, isOn: boolean) => void;
+  readonly paint: LivePictures['paint'];
+  readonly glass: GlassPanels['shown'];
 }
 
 const isSwitch = (name: string | undefined): name is Switch => SWITCHES.some((each) => each === name);
 
-export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortSignal): MenuPanel {
+export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: MenuActions, signal: AbortSignal): MenuPanel {
   const part = <Found extends HTMLElement>(selector: string): Found => {
     const found = page.querySelector<Found>(selector);
     if (!found) throw new Error(`The page has no ${selector}.`);
@@ -30,13 +35,18 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
   };
   const menu = part('#menu');
   const opener = part('#open');
+  const openerName = part('#open [data-name]');
   const status = part('[data-status]');
+  const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pictures = bindPictures(page, pictured, isCalm, signal);
+  bindGrids(menu, signal);
+  const glass = bindGlass(page);
 
   const isOpen = (): boolean => page.dataset.menu === 'open';
   const show = (open: boolean): void => {
     page.dataset.menu = open ? 'open' : 'closed';
     menu.inert = !open;
-    opener.textContent = open ? 'Close' : 'Menu';
+    openerName.textContent = open ? 'Close' : 'Menu';
     opener.setAttribute('aria-expanded', String(open));
     if (open) menu.focus({ preventScroll: true });
     else {
@@ -54,7 +64,7 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
     else status.textContent = NOT_FOUND;
   };
 
-  bindSlides({ track: part('[data-slides]'), names: [...page.querySelectorAll<HTMLElement>('[data-slide]')], isShown: isOpen, isCalm: () => matchMedia('(prefers-reduced-motion: reduce)').matches }, signal);
+  bindSlides({ track: part('[data-slides]'), names: [...page.querySelectorAll<HTMLElement>('[data-slide]')], isShown: isOpen, isCalm }, signal);
   opener.addEventListener('click', () => show(!isOpen()), { signal });
   window.addEventListener(
     'keydown',
@@ -81,5 +91,5 @@ export function bindMenu(page: HTMLElement, actions: MenuActions, signal: AbortS
     { signal },
   );
   show(false);
-  return { isOpen, press };
+  return { isOpen, press, paint: pictures.paint, glass: glass.shown };
 }

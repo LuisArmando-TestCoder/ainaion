@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lineModels } from './line-models.mjs';
 import { surveyBytes } from './survey-bytes.mjs';
 
 const survey = {
@@ -18,7 +19,7 @@ const result = await build({
   minify: false,
   write: false,
   loader: { '.bin': 'binary' },
-  plugins: [survey],
+  plugins: [survey, lineModels],
 });
 const bundle = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const shell = await readFile('src/app/index.html', 'utf8');

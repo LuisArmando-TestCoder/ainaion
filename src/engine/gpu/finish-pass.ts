@@ -1,8 +1,9 @@
-/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
+/** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism and glass, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
 import { length, scale, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
+import { createGlassPass } from './glass-pass.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
@@ -86,6 +87,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler']);
 
   const prism = createPrismPass(device);
+  const glass = createGlassPass(device);
 
   const target = (label: string, width: number, height: number): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
@@ -121,9 +123,14 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   };
 
   const seenThroughMenu = (encoder: GPUCommandEncoder, output: GPUTexture, picture: GPUTextureView, { prism: shown, frameIndex }: FinishShot): GPUTextureView => {
-    if (shown) return prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
-    prism.rest();
-    return picture;
+    if (!shown) {
+      prism.rest();
+      glass.rest();
+      return picture;
+    }
+    const seen = prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
+    glass.draw(encoder, seen, output.width, output.height, shown.glass, shown.openness);
+    return seen;
   };
 
   const describe = (shot: FinishShot, before: Past | undefined): void => {
