@@ -13,6 +13,8 @@ export interface Input {
   readonly read: (seconds: number) => Controls;
   readonly setZoom: (zoom: number) => void;
   readonly lookTo: (around: number, up: number) => void;
+  readonly nudge: (up: number) => void;
+  readonly looks: () => Pick<Controls, 'orbit' | 'pitch' | 'zoom'>;
   readonly lockSprint: (locked: boolean) => void;
 }
 
@@ -124,6 +126,10 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     lookTo: (around, up) => {
       orbit = around;
       pitch = clampPitch(-up);
+    },
+    looks: () => ({ orbit, pitch, zoom }),
+    nudge: (up) => {
+      pitch = clampPitch(pitch - up);
     },
     lockSprint: (locked) => {
       sprintLocked = locked;

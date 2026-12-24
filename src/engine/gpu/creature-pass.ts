@@ -3,6 +3,7 @@ import { createCapsuleMesh } from './capsule-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { creatureWgsl } from './shaders/creature.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 type Point = readonly [number, number, number];
 
@@ -45,7 +46,7 @@ export function createCreaturePass(device: GPUDevice, world: WorldResources, see
   device.queue.writeBuffer(indices, 0, paddedIndices);
   const instances = device.createBuffer({ label: 'creature capsules', size: MOST_CAPSULES * CAPSULE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const instanceLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'creatures',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, instanceLayout] }),
     vertex: { module, entryPoint: 'vertexMain', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] },
@@ -63,7 +64,7 @@ export function createCreaturePass(device: GPUDevice, world: WorldResources, see
     },
     draw: (pass) => {
       if (count === 0) return;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(0, vertices);

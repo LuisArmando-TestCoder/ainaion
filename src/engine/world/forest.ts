@@ -1,4 +1,5 @@
 /** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far. */
+import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
 import { type Cell, createCellGrid } from './cell-grid.ts';
@@ -85,6 +86,7 @@ export type Clearance = (direction: Vec3, metres: number) => boolean;
 export interface Forest {
   readonly plots: () => readonly Plot[];
   readonly plantFrom: (direction: Vec3, atOnceMetres?: number) => boolean;
+  readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
 }
 
@@ -202,16 +204,21 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
     if (trees.length > 0) standing = [...standing, fresh];
     return fresh;
   };
-  const plant = (plot: number): Plot => {
+  const plantPatiently = function* (plot: number): Patient<Plot> {
     const known = planted[plot];
     if (known) return known;
     const bed = bedOf(plot);
-    while (plantRow(bed));
+    while (plantRow(bed)) yield;
     return finish(bed);
   };
+  const plant = (plot: number): Plot => hurried(plantPatiently(plot));
   let growing: Bed | undefined;
   return {
     plots: () => standing,
+    plantAround: function* (direction, metres) {
+      const closest = Math.cos((metres + halfPlot) / PLANET.radius);
+      for (const plot of [...unplanted]) if (dot(middles[plot]!, direction) > closest) yield* plantPatiently(plot);
+    },
     plantFrom: (direction, atOnceMetres = FOREST.atOnceMetres) => {
       const soon = Math.cos((atOnceMetres + halfPlot) / PLANET.radius);
       let [nearest, closest] = [NOTHING, -1];

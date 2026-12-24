@@ -13,6 +13,7 @@ import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
 import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
+import { ROOM_OVER_WGSL, WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
@@ -62,6 +63,9 @@ export const SHADERS: Readonly<Record<string, string>> = {
   rocks: rockWgsl(SEED),
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
+  'white room': WHITE_ROOM_BOX_WGSL,
+  'white room being': whiteRoomFigureWgsl(FIGURE_BONES.length),
+  'white room over': ROOM_OVER_WGSL,
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   wendigo: wendigoWgsl(SEED),

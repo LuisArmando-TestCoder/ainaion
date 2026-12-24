@@ -26,8 +26,8 @@ function countWork() {
   const draw = (entry) => work.isCounting && work.draws.push(entry);
   wrap(GPUAdapter, 'requestDevice', async (request, ...args) => (work.device = await request(...args)));
   wrap(GPUDevice, 'createBuffer', (create, descriptor) => create({ ...descriptor, usage: descriptor.usage & GPUBufferUsage.INDIRECT ? descriptor.usage | GPUBufferUsage.COPY_SRC : descriptor.usage }));
-  wrap(GPUDevice, 'createRenderPipeline', (create, descriptor) => {
-    const pipeline = create(descriptor);
+  wrap(GPUDevice, 'createRenderPipelineAsync', async (create, descriptor) => {
+    const pipeline = await create(descriptor);
     names.set(pipeline, descriptor.label ?? descriptor.vertex.entryPoint);
     return pipeline;
   });

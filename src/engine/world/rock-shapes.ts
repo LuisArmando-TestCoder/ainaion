@@ -1,4 +1,5 @@
 /** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, crags climb in many broken steps to a peak, meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
+import { hurried, type Patient } from '../math/patience.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { FULL_TURN } from './turns.ts';
@@ -175,7 +176,18 @@ export function rockModel(kind: RockKind, variant: number, seed: number): RockMo
   return { kind, variant, rings, segments, out, rise, widest: Math.max(...out), top: Math.max(...rise) };
 }
 
-export const rockModels = (seed: number): readonly RockModel[] => ROCK_NAMES.flatMap((kind) => Array.from({ length: ROCK_VARIANTS }, (_, variant) => rockModel(kind, variant, seed)));
+export const rockModels = (seed: number): readonly RockModel[] => hurried(rockModelsPatiently(seed));
+
+export function* rockModelsPatiently(seed: number): Patient<readonly RockModel[]> {
+  const models: RockModel[] = [];
+  for (const kind of ROCK_NAMES) {
+    for (let variant = 0; variant < ROCK_VARIANTS; variant++) {
+      models.push(rockModel(kind, variant, seed));
+      yield;
+    }
+  }
+  return models;
+}
 
 export const NO_ROCK = -Infinity;
 

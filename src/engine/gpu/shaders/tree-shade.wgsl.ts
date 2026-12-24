@@ -59,7 +59,7 @@ fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
   if (toWide > 0.0) {
     lit += toWide * mix(treeShadeTap(flat, depth, 1, ${f(WIDE)}, wide), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, edge));
   }
-  return mix(${f(TREE_SHADE.darkest)}, 1.0, lit);
+  return mix(1.0, mix(${f(TREE_SHADE.darkest)}, 1.0, lit), smoothstep(${f(CLOSE)}, ${f(WIDE)}, frame.opening.y));
 }
 
 fn treeShade(p: vec3f) -> f32 {

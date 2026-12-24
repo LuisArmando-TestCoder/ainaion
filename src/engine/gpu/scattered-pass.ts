@@ -5,6 +5,7 @@ import type { SolidMesh } from '../mesh/solid-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { createSight, type SightPlan, type SightRole } from './sight.ts';
 import type { WorldResources } from './world-resources.ts';
+import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
 
 const WORKGROUP = 64;
 const NEAR_AND_FAR: readonly SightRole[] = ['near', 'far'];
@@ -151,7 +152,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
     ],
   });
-  const scatterPipeline = device.createComputePipeline({
+  const scatterPipeline = computePipeline(device, {
     label: scatterLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, scatterLayout] }),
     compute: { module: device.createShaderModule({ label: scatterLabel, code: shape.scatterWgsl }), entryPoint: 'scatter' },
@@ -169,7 +170,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : [])] }));
   const drawModule = device.createShaderModule({ label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
-  const drawPipeline = device.createRenderPipeline({
+  const drawPipeline = renderPipeline(device, {
     label: drawLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts },
@@ -177,15 +178,15 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !addsLight, depthCompare: 'greater' },
   });
-  const castPipeline = shape.casts && device.createRenderPipeline({
+  const castPipeline = shape.casts && renderPipeline(device, {
     label: `cast ${layer.name}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts, constants: { CASTS: 1 } },
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const drawRoles = (pass: GPURenderPassEncoder, roles: readonly SightRole[], pipeline: GPURenderPipeline): void => {
-    pass.setPipeline(pipeline);
+  const drawRoles = (pass: GPURenderPassEncoder, roles: readonly SightRole[], pipeline: Late<GPURenderPipeline>): void => {
+    pass.setPipeline(pipeline.now);
     drawing.prepare(pass);
     roles.flatMap(sight.stretchesOf).forEach((stretch) => {
       pass.setBindGroup(1, groups[stretch]!);
@@ -213,7 +214,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       device.queue.writeBuffer(params, 0, data);
       device.queue.writeBuffer(drawArgs, 0, drawing.startArgs);
       const compute = encoder.beginComputePass({ label: scatterLabel });
-      compute.setPipeline(scatterPipeline);
+      compute.setPipeline(scatterPipeline.now);
       compute.setBindGroup(0, world.group);
       compute.setBindGroup(1, scatterGroup);
       compute.dispatchWorkgroups(Math.ceil((patches.length * layout.patchSide * layout.patchSide) / WORKGROUP));

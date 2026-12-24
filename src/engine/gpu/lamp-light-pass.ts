@@ -4,6 +4,7 @@ import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ADDED_LIGHT, INSTANCE_COUNT_AT, SOLID_ARGS, type ScatteredPass } from './scattered-pass.ts';
 import { LAMP_LIGHT_VERTICES, lampLightWgsl } from './shaders/lamp-light.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
 
 export interface LampLightPass {
   readonly burnsUnder: (sunHeight: number) => boolean;
@@ -37,8 +38,8 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, se
   });
   const groups = burning.map((index) => device.createBindGroup({ layout: solidLayout, entries: [{ binding: 0, resource: { buffer: scattered.instances, offset: index * stretch, size: stretch } }] }));
   const module = device.createShaderModule({ label: 'lamp light', code: lampLightWgsl(seed, set) });
-  const pipelineOf = (entryPoint: string, seen: GPUBindGroupLayout, blend: GPUBlendState): GPURenderPipeline =>
-    device.createRenderPipeline({
+  const pipelineOf = (entryPoint: string, seen: GPUBindGroupLayout, blend: GPUBlendState): Late<GPURenderPipeline> =>
+    renderPipeline(device, {
       label: `lamp light ${entryPoint}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, solidLayout, seen] }),
       vertex: { module, entryPoint: 'lampLightVertex' },
@@ -57,8 +58,8 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, se
     scenes.set(scene, kept);
     return kept;
   };
-  const drawLights = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, seen: GPUBindGroup): void => {
-    pass.setPipeline(pipeline);
+  const drawLights = (pass: GPURenderPassEncoder, pipeline: Late<GPURenderPipeline>, seen: GPUBindGroup): void => {
+    pass.setPipeline(pipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(2, seen);
     groups.forEach((group, slot) => {

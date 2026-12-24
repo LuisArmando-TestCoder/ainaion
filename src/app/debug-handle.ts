@@ -22,6 +22,7 @@ export interface DebugState {
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
   readonly skip: (seconds: number) => void;
+  readonly enterWorld: () => void;
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
@@ -58,6 +59,7 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
+  readonly enterWorld: () => void;
   readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
@@ -81,6 +83,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
     skip: hooks.skip,
+    enterWorld: hooks.enterWorld,
     openMenu: hooks.openMenu,
     growTree: hooks.growTree,
     settleGas: hooks.settleGas,

@@ -50,12 +50,13 @@
   body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
   body[data-menu="open"] #farewell { visibility: hidden; }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
-  body[data-state="loading"] #loading { opacity: 1; transition: none; }
+  body[data-state="loading"] { background: #f4f6f5; }
   body[data-state="loading"] .corner { visibility: hidden; }
+  body[data-state="running"] .corner { animation: arrive 1.2s; }
+  @keyframes arrive { from { opacity: 0; } }
   @media (pointer: coarse) { .columns button { padding: 0.35em 0; } }
   @media (max-width: 640px), (max-height: 520px) { .block { bottom: 9vh; } .columns { margin-top: 1.4em; gap: 1.2em 22px; } .keys { display: none; } }
-  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu, #loading { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu { transition: none; } .corner { animation: none !important; } }
 </style>
 </head>
 <body data-state="loading" data-ending="free">
@@ -86,7 +87,6 @@
   <div class="foot" data-status role="status">Vrikshavalliyam ha, soya re vanachare</div>
 </div>
 <div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
-<div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

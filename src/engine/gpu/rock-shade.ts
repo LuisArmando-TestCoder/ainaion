@@ -8,6 +8,7 @@ import { DEPTH_FORMAT } from './scene-targets.ts';
 import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface ShadeCaster {
   readonly gather: (around: Vec3) => void;
@@ -26,7 +27,7 @@ export function createRockShade(device: GPUDevice, map: TreeShadeMap, rocks: rea
     ],
   });
   const module = device.createShaderModule({ label, code: ROCK_CAST_WGSL });
-  const pipelines = TREE_SHADE.reaches.map((reach) => device.createRenderPipeline({
+  const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [ROCK_VERTEX_BUFFER] },
@@ -47,7 +48,7 @@ export function createRockShade(device: GPUDevice, map: TreeShadeMap, rocks: rea
     },
     draw: (pass, layer) => {
       if (runs.length === 0 || !group) return;
-      pass.setPipeline(pipelines[layer]!);
+      pass.setPipeline(pipelines[layer]!.now);
       pass.setBindGroup(0, group);
       shelf.draw(pass, runs);
     },

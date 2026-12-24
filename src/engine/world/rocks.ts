@@ -1,4 +1,5 @@
 /** @central Where every rock of the world stands. Three tiers of cells cover the planet: giants, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, cacti and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. */
+import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { type Cell, type CellGrid, createCellGrid } from './cell-grid.ts';
@@ -7,7 +8,7 @@ import { type Clearance, groveAt } from './forest.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { ringAround } from './places.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
+import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModelsPatiently, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { isCactusLand, isCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
@@ -195,9 +196,11 @@ function heightOn(rock: Rock, model: RockModel, direction: Vec3): number {
   return top === NO_ROCK ? NO_ROCK : (base + top * rock.size) / dot(direction, rock.up);
 }
 
-export function createRocks(planet: Planet, isClear: Clearance): Rocks {
+export const createRocks = (planet: Planet, isClear: Clearance): Rocks => hurried(createRocksPatiently(planet, isClear));
+
+export function* createRocksPatiently(planet: Planet, isClear: Clearance): Patient<Rocks> {
   const { seed } = planet;
-  const models = rockModels(seed);
+  const models = yield* rockModelsPatiently(seed);
   const layers: { readonly grid: CellGrid; readonly slots: Map<number, Rock> }[] = [];
   const reachedBy = (direction: Vec3, metres: number, points: readonly Vec3[]): Rock | undefined => {
     for (const { grid, slots } of layers) {
@@ -220,6 +223,7 @@ export function createRocks(planet: Planet, isClear: Clearance): Rocks {
           const cell = { face, column, row };
           const rock = firstFitting({ tier, grid, cell, planet, models, isClear: isFree });
           if (rock) slots.set(grid.indexOf(cell), rock);
+          yield;
         }
       }
     }

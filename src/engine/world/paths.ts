@@ -1,5 +1,6 @@
 /** @central The paths that join the meadows to each other and wind through the sand grass. Resting places are spread over the green and over the thickest sand grass; each is joined to its closest neighbours along the easiest walk over an even net of places, and a walk may borrow one that is already trodden. The line is then smoothed and nudged around rocks, and any stretch that would still touch a structure, a rock or the water is left out, so a path that exists is always clear. */
-import { createNet, type Net } from '../math/even-net.ts';
+import { hurried, type Patient } from '../math/patience.ts';
+import { createNetPatiently, type Net } from '../math/even-net.ts';
 import { createMinHeap } from '../math/min-heap.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
@@ -73,12 +74,14 @@ function placeAt(planet: Planet, ground: PathGround, up: Vec3): Place {
   return { isOpen: true, height, dear: 1 + windingAt(up, planet.seed) + PATHS.bareSandCost * sand * (1 - grassy), rests: meadow > PATHS.greenest || (sand > PATHS.greenest && grassy > PATHS.thickest) };
 }
 
-function restingPlaces(net: Net, placeOf: (index: number) => Place): readonly number[] {
+function* restingPlaces(net: Net, placeOf: (index: number) => Place): Patient<readonly number[]> {
   const closest = Math.cos(PATHS.restMetres / PLANET.radius);
-  return net.places.slice(0, PATHS.restsAmong).reduce<number[]>((rests, up, index) => {
+  const rests: number[] = [];
+  for (const [index, up] of net.places.slice(0, PATHS.restsAmong).entries()) {
     if (rests.every((other) => dot(net.places[other]!, up) < closest) && placeOf(index).rests) rests.push(index);
-    return rests;
-  }, []);
+    yield;
+  }
+  return rests;
 }
 
 function neighbours(net: Net, rests: readonly number[]): readonly (readonly [number, number])[] {
@@ -89,7 +92,7 @@ function neighbours(net: Net, rests: readonly number[]): readonly (readonly [num
   }).map((b) => [a, b] as const));
 }
 
-function walkBetween(net: Net, placeOf: (index: number) => Place, trodden: ReadonlySet<number>, from: number, to: number): readonly number[] | undefined {
+function* walkBetween(net: Net, placeOf: (index: number) => Place, trodden: ReadonlySet<number>, from: number, to: number): Patient<readonly number[] | undefined> {
   const spent = new Map([[from, 0]]);
   const cameFrom = new Map<number, number>();
   const settled = new Set<number>();
@@ -100,6 +103,7 @@ function walkBetween(net: Net, placeOf: (index: number) => Place, trodden: Reado
   for (let place = open.pop(); place !== undefined; place = open.pop()) {
     if (settled.has(place)) continue;
     settled.add(place);
+    yield;
     if (place === to) {
       const walk = [to];
       for (let before = cameFrom.get(to); before !== undefined; before = cameFrom.get(before)) walk.unshift(before);
@@ -144,7 +148,7 @@ function chainsOf(trodden: ReadonlySet<number>): readonly (readonly number[])[] 
   return [...beside].filter(([, links]) => links.length !== 2).flatMap(([start, links]) => links.filter((next) => left.has(linkKey(start, next))).map((next) => (left.has(linkKey(start, next)) ? follow(start, next) : []))).filter((chain) => chain.length > 1);
 }
 
-function smoothed(points: readonly Vec3[], ground: PathGround): readonly Vec3[] {
+function* smoothed(points: readonly Vec3[], ground: PathGround): Patient<readonly Vec3[]> {
   let line = points.slice(1).flatMap((point, index) => {
     const before = points[index]!;
     const steps = Math.max(1, Math.round(metresBetween(before, point) / PATHS.stepMetres));
@@ -159,6 +163,7 @@ function smoothed(points: readonly Vec3[], ground: PathGround): readonly Vec3[] 
       const eased = between(point, between(before[index - 1]!, before[index + 1]!, 0.5), 0.6);
       return isLast ? ground.aside(eased, PATHS.roomMetres) : eased;
     });
+    yield;
   }
   return line;
 }
@@ -185,18 +190,22 @@ export function pathViewNear(paths: readonly Path[], planet: Planet, from: Vec3,
 
 const metresAlong = (points: readonly Vec3[]): number => points.slice(1).reduce((sum, point, index) => sum + metresBetween(points[index]!, point), 0);
 
-export function createPaths(planet: Planet, ground: PathGround): readonly Path[] {
-  const net = createNet(PATHS.netSplits);
+export const createPaths = (planet: Planet, ground: PathGround): readonly Path[] => hurried(createPathsPatiently(planet, ground));
+
+export function* createPathsPatiently(planet: Planet, ground: PathGround): Patient<readonly Path[]> {
+  const net = yield* createNetPatiently(PATHS.netSplits);
+  yield;
   const known: Place[] = [];
   const placeOf = (index: number): Place => (known[index] ??= placeAt(planet, ground, net.places[index]!));
   const trodden = new Set<number>();
-  for (const [from, to] of neighbours(net, restingPlaces(net, placeOf))) {
-    const walk = walkBetween(net, placeOf, trodden, from, to);
+  for (const [from, to] of neighbours(net, yield* restingPlaces(net, placeOf))) {
+    const walk = yield* walkBetween(net, placeOf, trodden, from, to);
     walk?.slice(1).forEach((place, index) => trodden.add(linkKey(walk[index]!, place)));
   }
   const fits = (up: Vec3): boolean => surfaceRadius(planet, up) - PLANET.radius > DRY && ground.isClear(up, PATHS.roomMetres * 0.75);
-  return chainsOf(trodden)
-    .flatMap((chain) => clearStretches(smoothed(chain.map((place) => net.places[place]!), ground), fits))
+  const stretches: (readonly Vec3[])[] = [];
+  for (const chain of chainsOf(trodden)) stretches.push(...clearStretches(yield* smoothed(chain.map((place) => net.places[place]!), ground), fits));
+  return stretches
     .map((points) => ({ points, metres: metresAlong(points) }))
     .filter(({ metres }) => metres > PATHS.shortestMetres);
 }

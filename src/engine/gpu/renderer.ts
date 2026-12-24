@@ -1,5 +1,7 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
-import type { FigureMesh } from '../body/figure-mesh.ts';
+import type { Patient } from '../math/patience.ts';
+import type { FigureShape } from './figure-shape.ts';
+import { isReady, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
@@ -55,7 +57,7 @@ import { createPortalPass } from './portal-pass.ts';
 import { createFogPass } from './fog-pass.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
-import { createViewPipeline, type Runs } from './view-pipeline.ts';
+import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
 import type { FrameView, RenderStats, PassName } from './view.ts';
 import { createStopwatch, type PartCosts } from './stopwatch.ts';
 import { createStormDebrisPass } from './storm-debris-pass.ts';
@@ -64,10 +66,12 @@ import { createWorldResources } from './world-resources.ts';
 
 
 export type { FigureShot, FrameView, PassName, PortalWindow, RenderStats } from './view.ts';
-export { PASSES } from './view.ts';
+export { FOUNDATION, PASSES, WHOLLY_OPEN } from './view.ts';
 
 export interface Renderer {
-  readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
+  readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>, veil?: Veil) => RenderStats;
+  readonly hasArrived: (name: PassName) => boolean;
+  readonly furnish: () => Patient<void>;
   readonly carry: (passage: Passage) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: (seconds: number) => void;
@@ -81,39 +85,74 @@ export interface Ways {
   readonly butterflies: Float32Array<ArrayBuffer>;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Renderer {
+const COMPILED_WITH: Partial<Record<PassName, PassName>> = { sky: 'composite', 'grass scatter': 'grass blades', 'meadow shade': 'grass blades', 'lamp light': 'grass blades' };
+
+export interface Inhabitants {
+  readonly figure: FigureShape;
+  readonly wendigo: WendigoMesh;
+  readonly giant: GiantAsset;
+  readonly whale: WhaleAsset;
+  readonly herd: readonly Whale[];
+}
+
+export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Patient<Renderer> {
+  const { seed } = planet;
+  const part = <Built>(name: PassName, build: () => Built): Built => partOf(device, name, build);
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
-  const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
+  yield;
+  const sands = part('sand', () => Array.from({ length: SAND_BEDS }, () => createSandPass(device)));
   const wind = createWindTexture(device);
   const treeShadeMap = createTreeShadeMap(device);
   const passing = createPassingShadeMaps(device);
+  yield;
   const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind, treeShadeMap, passing, ways.groundMap.texels);
-  const shelf = createForestShelf(device, planet.seed);
+  yield;
+  const terrain = part('terrain', () => createTerrainPass(device, world, planet));
+  yield;
+  const figure = part('figure', () => createFigurePass(device, world, seed, inhabitants.figure));
+  const halo = part('figure', () => createHaloPass(device, world.frame));
+  const noise = createCloudNoise(device, seed);
+  yield;
+  const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds));
+  const whales = part('whales', () => createSpaceWhalePass(device, world, noise, seed, inhabitants.whale, inhabitants.herd));
+  yield;
+  const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
+  const fog = part('fog', () => createFogPass(device, world, seed));
+  yield;
+  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, seed));
+  yield;
+  const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
+  yield;
+  const finish = part('finish', () => createFinishPass(device, format));
+  yield;
+  const shelf = createForestShelf(device, seed);
   const rockShelf = createRockShelf(device, rocks.models);
-  const forest = createForestPainter(device, world, planet.seed);
-  const treeShade = createTreeShadePass(device, treeShadeMap, shelf, createRockShade(device, treeShadeMap, rocks.all, rockShelf));
-  const rockPainter = createRockPainter(device, world, planet.seed, rocks.all, rockShelf);
-  const terrain = createTerrainPass(device, world, planet);
-  const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
-  const wendigo = createWendigoPass(device, world, planet.seed, wendigoMesh);
-  const giants = createGiantPass(device, world, planet.seed, giant);
-  const giantWater = createGiantWaterPass(device, world, planet.seed);
-  const brea = createBreaPass(device, world, planet.seed);
-  const embers = createEmberPass(device, world, planet.seed);
-  const emberDusk = createEmberDusk(planet.seed);
-  const creatures = createCreaturePass(device, world, planet.seed);
-  const noise = createCloudNoise(device, planet.seed);
-  const cloudShade = createCloudShadePass(device, world.frame, noise, passing.clouds);
-  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, herd);
-  const ships = createShipPass(device, world, planet.seed);
-  const sanctuaries = createSanctuaryPass(device, world, planet.seed);
-  const pits = createPitPass(device, world, planet.seed);
+  const forest = part('trees', () => createForestPainter(device, world, seed));
+  yield;
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, createRockShade(device, treeShadeMap, rocks.all, rockShelf)));
+  const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
+  yield;
+  const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));
+  yield;
+  const giants = part('giants', () => createGiantPass(device, world, seed, inhabitants.giant));
+  const giantWater = part('giants', () => createGiantWaterPass(device, world, seed));
+  yield;
+  const brea = part('brea', () => createBreaPass(device, world, seed));
+  const embers = part('embers', () => createEmberPass(device, world, seed));
+  const emberDusk = createEmberDusk(seed);
+  yield;
+  const creatures = part('creatures', () => createCreaturePass(device, world, seed));
+  yield;
+  const ships = part('ships', () => createShipPass(device, world, seed));
+  yield;
+  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, seed));
+  yield;
+  const pits = part('pits', () => createPitPass(device, world, seed));
+  const butterflies = part('butterflies', () => createButterflyPass(device, world, seed, ways.butterflies));
+  const debris = part('storm debris', () => createStormDebrisPass(device, world, seed, treeSite.base));
+  yield;
   let dugShown = -1;
-  const occlusion = createOcclusionPass(device, world.frame);
-  const fog = createFogPass(device, world, planet.seed);
-  const composite = createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet.seed);
-  const glowTree = createGlowTreePass(device, world.frame, treeSite);
   const casters = new Float32Array(CASTER_FLOATS);
   const stopwatch = createStopwatch(device);
   let isTimed = false;
@@ -151,6 +190,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     put('skyAway', [...skyLight.away, 0]);
     put('skyAcross', [...skyLight.across, skyLight.saturn]);
     put('groundBounce', [...skyLight.bounce, 0]);
+    put('opening', [view.opening.meadowMetres, view.opening.woodMetres, view.opening.darkMetres, 0]);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
@@ -170,15 +210,21 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     device.queue.writeBuffer(world.frame, 0, frameData);
   };
 
-  const finish = createFinishPass(device, format);
-  const pipeline = createViewPipeline(
+  const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies: createButterflyPass(device, world, planet.seed, ways.butterflies), terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo, finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
     describe,
   );
+
+  const hasArrived = (name: PassName): boolean => {
+    if (!isReady(device, COMPILED_WITH[name] ?? name)) return false;
+    if (name === 'tree shade') return shelf.isFull() && rockShelf.isFull();
+    if (name === 'trees') return shelf.isFull();
+    return name !== 'rocks' || rockShelf.isFull();
+  };
 
   const upload = (view: FrameView): void => {
     wind.write(view.wind);
@@ -202,6 +248,12 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   };
 
   return {
+    hasArrived,
+    furnish: function* () {
+      yield* shelf.fill();
+      yield* rockShelf.fill();
+      yield* pipeline.deepen();
+    },
     carry: finish.carry,
     growTree: glowTree.settle,
     settleGas: whales.settle,
@@ -210,10 +262,10 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       isTimed = isWatched;
     },
     partCosts: stopwatch.costs,
-    render: (view, output, skipped = new Set()) => {
+    render: (view, output, skipped = new Set(), veil) => {
       const runs: Runs = (name) => {
         stopwatch.part(name);
-        return !skipped.has(name);
+        return !skipped.has(name) && hasArrived(name);
       };
       stopwatch.wind(isTimed);
       frameIndex += 1;
@@ -226,7 +278,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
-      });
+      }, veil);
     },
   };
 }

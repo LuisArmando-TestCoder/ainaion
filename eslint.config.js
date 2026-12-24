@@ -76,6 +76,13 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' }],
     },
   },
+  {
+    files: ['src/engine/gpu/**'],
+    ignores: ['src/engine/gpu/late-pipeline.ts', 'src/engine/gpu/*-bake.ts', 'src/engine/gpu/cloud-noise.ts', 'src/engine/gpu/atmosphere-luts.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }],
+    },
+  },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),

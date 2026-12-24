@@ -295,7 +295,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let nearWalker = 1.0 - smoothstep(FADE_START, FADE_END, distance(root, frame.centre.xyz));
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let offLens = smoothstep(BESIDE_LENS, CLEAR_OF_LENS, distance(root + up * flower.root.w, frame.camera.xyz));
-  let grown = nearWalker * nearCamera * offLens * select(1.0, 0.0, openedAt(root));
+  let grown = nearWalker * nearCamera * offLens * select(1.0, 0.0, openedAt(root)) * sproutedWithin(root, frame.opening.x);
   let size = grown * (0.8 + 0.45 * flower.look.y) * (1.0 + EMBER_GROWTH * frame.ember.w);
   let height = flower.root.w * size * keptUnderGiant(press);
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));

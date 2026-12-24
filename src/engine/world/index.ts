@@ -91,3 +91,5 @@ export * from './sand-grass.ts';
 export * from './paths.ts';
 export * from './ground-map.ts';
 export * from './butterflies.ts';
+export * from './white-room.ts';
+export * from './figure-gathering.ts';

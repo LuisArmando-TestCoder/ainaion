@@ -2,6 +2,7 @@
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BREA_LOOK, breaWgsl, RIBBON_VERTICES } from './shaders/brea.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 
 type Point = readonly [number, number, number];
@@ -45,8 +46,8 @@ export function createBreaPass(device: GPUDevice, world: WorldResources, seed: n
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
     ],
   });
-  const pipelineOf = (label: string, vertex: string, fragment: string, primitive: GPUPrimitiveState): GPURenderPipeline =>
-    device.createRenderPipeline({
+  const pipelineOf = (label: string, vertex: string, fragment: string, primitive: GPUPrimitiveState): Late<GPURenderPipeline> =>
+    renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
       vertex: { module, entryPoint: vertex },
@@ -73,9 +74,9 @@ export function createBreaPass(device: GPUDevice, world: WorldResources, seed: n
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groupFor(scene));
-      pass.setPipeline(liquid);
+      pass.setPipeline(liquid.now);
       pass.draw(CUBE_VERTICES, count);
-      pass.setPipeline(smoke);
+      pass.setPipeline(smoke.now);
       pass.draw(RIBBON_VERTICES, count * BREA_LOOK.ribbons);
       pass.end();
     },

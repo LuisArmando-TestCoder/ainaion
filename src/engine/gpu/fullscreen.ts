@@ -1,6 +1,7 @@
 /** @central The one way to build and run a full-screen pass: a covering triangle, a bind group of what it reads and the textures it fills. */
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine } from './scene-targets.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface Part {
   readonly target: GPUTexture;
@@ -24,7 +25,7 @@ function entryOf(kind: FullscreenReads[number], binding: number): GPUBindGroupLa
 export function createFullscreenPass(device: GPUDevice, label: string, code: string, format: GPUTextureFormat, reads: FullscreenReads, blend?: GPUBlendState): FullscreenPass {
   const layout = device.createBindGroupLayout({ label, entries: reads.map(entryOf) });
   const module = device.createShaderModule({ label, code });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'vertexMain' },
@@ -35,7 +36,7 @@ export function createFullscreenPass(device: GPUDevice, label: string, code: str
     bind: (...resources) => device.createBindGroup({ label, layout, entries: resources.map((resource, binding) => ({ binding, resource })) }),
     run: (encoder, group, target, load = 'clear', part) => {
       const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: target, loadOp: load, storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, group);
       if (part) confine(pass, part.region, part.target);
       pass.draw(3);

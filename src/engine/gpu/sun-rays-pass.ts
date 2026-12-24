@@ -4,6 +4,7 @@ import { BEAM_FLOATS, packBeam, SUN_RAYS } from '../world/sun-rays.ts';
 import { type Whale, WHALES } from '../world/space-whale.ts';
 import { whaleShadeWgsl } from './shaders/sun-rays.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface WhaleGeometry {
   readonly layout: GPUBindGroupLayout;
@@ -48,7 +49,7 @@ export function createSunRaysPass(device: GPUDevice, world: WorldResources, seed
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: shades.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }] });
   const module = device.createShaderModule({ label: 'whale shade', code: whaleShadeWgsl(seed) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'whale shade',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whales.layout, beamLayout] }),
     vertex: { module, entryPoint: 'shadeVertex', buffers: [whales.vertexLayout] },
@@ -71,7 +72,7 @@ export function createSunRaysPass(device: GPUDevice, world: WorldResources, seed
     shade: (encoder) => {
       shown.forEach((slot) => {
         const pass = encoder.beginRenderPass({ label: 'whale shade', colorAttachments: [{ view: layers[slot]!, loadOp: 'clear', storeOp: 'store', clearValue: NOTHING }] });
-        pass.setPipeline(pipeline);
+        pass.setPipeline(pipeline.now);
         pass.setBindGroup(0, world.group);
         pass.setBindGroup(1, whales.group());
         pass.setBindGroup(2, beamGroup);

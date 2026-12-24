@@ -32,7 +32,7 @@ export interface SandShown {
   readonly giantPrints: Float32Array;
 }
 
-export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness'>;
+export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness' | 'opening'>;
 
 export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
