@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createFollowCamera, type CameraPose, carriedCamera } from '../src/app/follow-camera.ts';
 import { between } from '../src/app/interpolation.ts';
 import { createPointOfView } from '../src/app/point-of-view.ts';
-import { createPortalTravel } from '../src/app/portal-travel.ts';
+import { createPortalTravel, sightThrough } from '../src/app/portal-travel.ts';
 import { lensOf, withPortals } from '../src/app/portal-views.ts';
 import { JOINTS, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { carriedPast } from '../src/engine/gpu/temporal.ts';
@@ -122,6 +122,25 @@ test('in the doorway the world straight ahead is always the far one', () => {
       assert.ok(isFarAhead, `${nameOf(walk)}: the near world showed with the eye ${ahead.toFixed(2)} m before the surface`);
     }
   }
+});
+
+test('while the camera follows through, only what stands on its own side of the arch blocks its view of him', () => {
+  const stoneAt = (portal: Portal, ahead: number): Sight => {
+    const stone = add(portal.origin, scale(portal.normal, ahead));
+    const clearShare = (from: Vec3, to: Vec3): number => {
+      const span = sub(to, from);
+      const share = Math.max(0, Math.min(1, dot(sub(stone, from), span) / dot(span, span)));
+      return distanceBetween(add(from, scale(span, share)), stone) < 0.5 ? share : 1;
+    };
+    return { clearShare, clear: (from, to) => clearShare(from, to) === 1 };
+  };
+  const target = sub(near.origin, scale(near.normal, 5));
+  const eye = add(near.origin, scale(near.normal, 3));
+  const seenPast = (portal: Portal, ahead: number): number => sightThrough(stoneAt(portal, ahead), () => ({ entry: near, exit: far })).clearShare(target, eye);
+  assert.equal(seenPast(near, -2), 1, 'a stone behind the near arch is not in the way');
+  assert.ok(Math.abs(seenPast(near, 2) - 7 / 8) < 0.02, 'a stone before the near arch is');
+  assert.ok(Math.abs(seenPast(far, 2) - 3 / 8) < 0.02, 'a stone before the far arch is');
+  assert.equal(seenPast(far, -2), 1, 'a stone behind the far arch is not');
 });
 
 test('the past picture is carried through with the camera', () => {

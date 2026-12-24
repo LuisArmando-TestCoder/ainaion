@@ -3,6 +3,7 @@ import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { meanQuadWidth } from '../../world/cube-sphere.ts';
+import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
@@ -75,6 +76,47 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let world = direction * radius;
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
   return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, unpack4x8unorm(surface[slot]), unpack4x8unorm(surface[slot + 1u]));
+}
+
+const PATCH_SIDE = ${GIANT_PRINT.gridSide}u;
+const PATCH_CORNERS = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(0u, 1u), vec2u(0u, 1u), vec2u(1u, 0u), vec2u(1u, 1u));
+const PATCH_SKIRT = ${GIANT_PRINT.skirt.toFixed(4)};
+const PATCH_OWNS = 0.94;
+
+fn surfaceAt(place: GridPlace, word: u32) -> vec4f {
+  let slot = (place.chunk * HEIGHTS_PER_CHUNK + u32(place.cell.y + 1) * HEIGHT_SIDE + u32(place.cell.x + 1)) * 2u + word;
+  let top = mix(unpack4x8unorm(surface[slot]), unpack4x8unorm(surface[slot + 2u]), place.share.x);
+  let below = slot + HEIGHT_SIDE * 2u;
+  let bottom = mix(unpack4x8unorm(surface[below]), unpack4x8unorm(surface[below + 2u]), place.share.x);
+  return mix(top, bottom, place.share.y);
+}
+
+@vertex
+fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> VertexOut {
+  let quad = vertex / 6u;
+  let corner = vec2u(quad % PATCH_SIDE, quad / PATCH_SIDE) + PATCH_CORNERS[vertex % 6u];
+  let square = vec2f(corner) / f32(PATCH_SIDE) * 2.0 - 1.0;
+  let ring = max(abs(square.x), abs(square.y));
+  let round = square * ring / max(length(square), 1e-5);
+  let print = giantPrints.each[index];
+  let up = normalize(print.place.xyz);
+  let forward = print.forward.xyz;
+  let right = cross(forward, up);
+  let size = giantPrints.count.y;
+  let at = round * PRINT_REACH - vec2f(0.0, PRINT_CENTRE_BEHIND);
+  let direction = normalize(print.place.xyz + (right * at.x + forward * at.y) * size);
+  let span = 0.5 * QUAD_WIDTH / PLANET_RADIUS;
+  let east = normalize(direction + right * span);
+  let west = normalize(direction - right * span);
+  let north = normalize(direction + forward * span);
+  let south = normalize(direction - forward * span);
+  let across = east * (PLANET_RADIUS + terrainHeight(east)) - west * (PLANET_RADIUS + terrainHeight(west));
+  let along = north * (PLANET_RADIUS + terrainHeight(north)) - south * (PLANET_RADIUS + terrainHeight(south));
+  let ground = direction * (PLANET_RADIUS + terrainHeight(direction));
+  let edge = select(0.0, PATCH_SKIRT * size, ring > 0.999);
+  let world = ground + direction * (giantPress(ground) - edge);
+  let place = gridPlace(direction);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), surfaceAt(place, 0u), surfaceAt(place, 1u));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -181,11 +223,48 @@ fn sandField(p: vec3f) -> PrintField {
   return PrintField(sandHeight(cell.xy) * fade, slope * fade);
 }
 
+const PRESS_TAP = 0.12;
+const PRESS_SHADE_TAPS = 6;
+const TURF_ROUNDS = 0.65;
+const TURF_LETS_LIGHT = 0.35;
+const PRESS_SHADE_REACH = 4.0;
+
+fn pressField(p: vec3f, up: vec3f) -> PrintField {
+  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let north = cross(up, east);
+  let rise = vec2f(giantPress(p + east * PRESS_TAP) - giantPress(p - east * PRESS_TAP), giantPress(p + north * PRESS_TAP) - giantPress(p - north * PRESS_TAP)) / (2.0 * PRESS_TAP);
+  return PrintField(giantPress(p), east * rise.x + north * rise.y);
+}
+
+fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
+  let climb = max(dot(sun, up), 0.02);
+  let toward = (sun - up * dot(sun, up)) / max(length(sun - up * dot(sun, up)), 1e-4);
+  var lit = 1.0;
+  for (var tap = 1; tap <= PRESS_SHADE_TAPS; tap++) {
+    let reach = PRESS_SHADE_REACH * pow(f32(tap) / f32(PRESS_SHADE_TAPS), 1.5);
+    let ray = here + reach * climb / sqrt(max(1.0 - climb * climb, 1e-4));
+    lit = min(lit, 1.0 - smoothstep(-0.02, 0.12, giantPress(p + toward * reach) - ray));
+  }
+  return lit;
+}
+
 ${BROKEN_GROUND_WGSL}
 const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
+  if (insideGiantPrint(in.world, PATCH_OWNS)) {
+    discard;
+  }
+  return groundLook(in, false);
+}
+
+@fragment
+fn printFragment(in: VertexOut) -> @location(0) vec4f {
+  return groundLook(in, true);
+}
+
+fn groundLook(in: VertexOut, trodden: bool) -> vec4f {
   let p = in.world;
   if (cutAway(p) || openedAt(p)) {
     discard;
@@ -233,13 +312,19 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     let undisturbed = 1.0 - smoothstep(0.0, RIPPLE_ERASED_AT, abs(prints.depth));
     rippleSlope = mix(shallow, steepRipple, steep) * RIPPLE_STRENGTH * filterFade * sand * undisturbed;
   }
+  var press = PrintField(0.0, vec3f(0.0));
+  if (trodden) {
+    press = pressField(p, up);
+    sandLit *= mix(pressSelfShadow(p, up, sun, press.depth), 1.0, TURF_LETS_LIGHT * meadow);
+  }
+  let unpressed = p - up * press.depth;
   var strata = 0.0;
   if (rock > 0.01) {
     strata = ripple(length(p) * 9.0 + 2.0 * gradientNoise3(p * 0.3, SEED + 11u));
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
-  n = normalize(n - prints.slope * soft);
-  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12);
+  n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
+  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12);
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -251,7 +336,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (dot(geometric, sun) <= -0.1) {
     shadow = 0.0;
   } else if (viewDistance < SHADOW_REACH) {
-    shadow = sunVisibility(p + geometric * 0.05, sun, shadowSteps(viewDistance));
+    shadow = sunVisibility(unpressed + geometric * 0.05, sun, shadowSteps(viewDistance));
   } else {
     shadow = facing;
   }

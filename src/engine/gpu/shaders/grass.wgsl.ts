@@ -201,13 +201,14 @@ fn trampledAt(root: vec3f) -> f32 {
 @vertex
 fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> BladeOut {
   let blade = blades[instance];
-  let root = blade.root.xyz;
-  let up = normalize(root);
+  let press = giantPress(blade.root.xyz);
+  let up = normalize(blade.root.xyz);
+  let root = blade.root.xyz + up * press;
   let fromWalker = distance(root, frame.centre.xyz);
   let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker))${clumped ? ' * smoothstep(GROWS_FROM, GROWN_BY, fromWalker)' : ''};
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
-  let height = blade.root.w * fade${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
+  let height = blade.root.w * fade * keptUnderGiant(press)${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
   let level = min(f32(vertex / 2u), SEGMENTS) / SEGMENTS;
   let tip = vertex == u32(SEGMENTS) * 2u;
   let side = select(select(-0.5, 0.5, (vertex & 1u) == 1u), 0.0, tip);

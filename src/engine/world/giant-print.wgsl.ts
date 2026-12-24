@@ -1,0 +1,120 @@
+/** @central The GPU twin of giant-print.ts: how far a giant's feet have pushed the ground up or down at a place, and which way that ground now leans. */
+export interface PrintSizes {
+  readonly shown: number;
+  readonly reach: number;
+  readonly centreBehind: number;
+  readonly gone: number;
+  readonly toesMelt: number;
+  readonly grassFlatAt: number;
+  readonly grassKept: number;
+}
+
+type Part = readonly [number, number, number, number, number, number];
+
+const f = (value: number): string => value.toFixed(5);
+
+export function giantPrintWgsl(sizes: PrintSizes, soles: readonly (readonly Part[])[]): string {
+  const parts = soles.flat();
+  const each = soles[0]!.length;
+  if (soles.some((sole) => sole.length !== each)) throw new Error('every sole needs the same number of parts');
+  return `
+struct GiantPrint {
+  place: vec4f,
+  forward: vec4f,
+  look: vec4f,
+}
+
+struct GiantPrints {
+  bounds: vec4f,
+  count: vec4f,
+  each: array<GiantPrint, ${sizes.shown}>,
+}
+
+const SOLE_PARTS = ${each};
+const SOLE_LINES = array<vec4f, ${parts.length}>(${parts.map(([a, b, c, d]) => `vec4f(${[a, b, c, d].map(f).join(', ')})`).join(', ')});
+const SOLE_WIDTHS = array<vec2f, ${parts.length}>(${parts.map((part) => `vec2f(${f(part[4])}, ${f(part[5])})`).join(', ')});
+const PRINT_REACH = ${f(sizes.reach)};
+const PRINT_CENTRE_BEHIND = ${f(sizes.centreBehind)};
+const PRINT_GONE = ${f(sizes.gone)};
+
+fn meltedToes(one: f32, other: f32) -> f32 {
+  let near = max(${f(sizes.toesMelt)} - abs(one - other), 0.0) / ${f(sizes.toesMelt)};
+  return max(0.0, min(one, other) - near * near * ${f(sizes.toesMelt * 0.25)});
+}
+
+fn soleSquared(sole: i32, at: vec2f) -> f32 {
+  var nearest = 1e9;
+  for (var index = sole * SOLE_PARTS; index < (sole + 1) * SOLE_PARTS; index++) {
+    let line = SOLE_LINES[index];
+    let along = line.zw - line.xy;
+    let share = clamp(dot(at - line.xy, along) / max(dot(along, along), 1e-9), 0.0, 1.0);
+    let off = at - line.xy - along * share;
+    let width = mix(SOLE_WIDTHS[index].x, SOLE_WIDTHS[index].y, share);
+    nearest = meltedToes(nearest, dot(off, off) / (width * width));
+  }
+  return nearest;
+}
+
+fn onSole(print: GiantPrint, point: vec3f, height: f32) -> vec2f {
+  let away = (point - print.place.xyz) / height;
+  return vec2f(dot(away, cross(print.forward.xyz, normalize(print.place.xyz))), dot(away, print.forward.xyz));
+}
+
+fn insidePrint(at: vec2f, share: f32) -> bool {
+  let off = at + vec2f(0.0, PRINT_CENTRE_BEHIND);
+  return dot(off, off) <= PRINT_REACH * PRINT_REACH * share * share;
+}
+
+fn pressedBy(print: GiantPrint, point: vec3f, height: f32) -> f32 {
+  let at = onSole(print, point, height);
+  if (!insidePrint(at, 1.0)) {
+    return 0.0;
+  }
+  let squared = soleSquared(i32(print.forward.w), at);
+  if (squared > PRINT_GONE) {
+    return 0.0;
+  }
+  let change = -print.place.w * (1.0 - squared) * exp(-squared);
+  return select(change, change * print.look.x, change > 0.0);
+}
+`;
+}
+
+export function giantGroundWgsl(sizes: PrintSizes): string {
+  return `
+fn nearGiantPrints(point: vec3f) -> bool {
+  let away = point - giantPrints.bounds.xyz;
+  return giantPrints.count.x > 0.0 && dot(away, away) < giantPrints.bounds.w * giantPrints.bounds.w;
+}
+
+fn giantPress(point: vec3f) -> f32 {
+  if (!nearGiantPrints(point)) {
+    return 0.0;
+  }
+  var hole = 0.0;
+  var rim = 0.0;
+  for (var index = 0; index < i32(giantPrints.count.x); index++) {
+    let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
+    hole = min(hole, change);
+    rim = max(rim, change);
+  }
+  return hole + rim;
+}
+
+fn insideGiantPrint(point: vec3f, share: f32) -> bool {
+  if (!nearGiantPrints(point)) {
+    return false;
+  }
+  for (var index = 0; index < i32(giantPrints.count.x); index++) {
+    if (insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+fn keptUnderGiant(press: f32) -> f32 {
+  return mix(1.0, ${f(sizes.grassKept)}, clamp(-press / ${f(sizes.grassFlatAt)}, 0.0, 1.0));
+}
+`;
+}

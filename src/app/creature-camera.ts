@@ -1,6 +1,6 @@
 /** @central Cameras that stand beside a creature or fly beside a space whale, for looking at one closely while testing. */
-import { type Creature, type ShownShip, type Monster } from '../engine/life/index.ts';
-import { add, cross, normalize, scale } from '../engine/math/index.ts';
+import { type Creature, type ShownShip, type Giant, GIANT, type Monster } from '../engine/life/index.ts';
+import { add, cross, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { type Whale, whaleAt } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
@@ -43,4 +43,16 @@ export function shipView({ at, velocity }: ShownShip, [aside, above, onward]: St
   const nose = normalize(velocity);
   const offset = add(add(scale(normalize(cross(nose, up)), aside), scale(up, above)), scale(nose, onward));
   return { eye: add(at, offset), target: at, up, fieldOfView };
+}
+
+export interface GiantSight {
+  readonly from: Standpoint;
+  readonly at: Standpoint;
+}
+export const BESIDE_GIANT: GiantSight = { from: [1.25, 0.1, 0.45], at: [0, 0, 0] };
+
+export function giantView(giant: Giant, { from, at }: GiantSight, fieldOfView: number): CameraPose {
+  const { up, ahead, right } = giant.route.at(giant.travelled());
+  const beside = ([aside, above, onward]: Standpoint): Vec3 => add(giant.middle(), scale(add(add(scale(right, aside), scale(up, above)), scale(ahead, onward)), GIANT.height));
+  return { eye: beside(from), target: beside(at), up, fieldOfView };
 }

@@ -1,7 +1,7 @@
 /** @central Everything that passes through a portal is listed here. The being and the camera are separate travellers: each has a list of carriers, one per piece of state that holds world positions or directions. To make something new survive a crossing, add a carrier to the right list where the travel is created. The eye changes sides a little before it reaches the surface, because its near plane would cut the surface first; until it has come out of the exit, the arch around it shows no window. */
-import { add, scale, sub, type Vec3 } from '../engine/math/index.ts';
+import { add, mix, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedWalker, type WalkerState } from '../engine/physics/index.ts';
-import { type Crossing, crossingOf, eyeHasLeft, eyeHasPassed, eyeHasReturned, eyeLeading, eyeThroughOpening, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, reversed } from '../engine/world/index.ts';
+import { type Crossing, crossingOf, eyeHasLeft, eyeHasPassed, eyeHasReturned, eyeLeading, eyeThroughOpening, inPortal, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, reversed, type Sight } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
 
 export type Carrier = (passage: Passage) => void;
@@ -25,6 +25,23 @@ export interface PortalTravel {
   readonly squeezedEye: (pose: CameraPose, seconds: number) => Vec3;
   readonly cameraMoved: (eye: Vec3, being: Vec3) => void;
   readonly inBeingSpace: (pose: CameraPose) => CameraPose;
+}
+
+export function sightThrough(sight: Sight, lagNow: () => Crossing | null): Sight {
+  const clearShare = (from: Vec3, to: Vec3): number => {
+    const lag = lagNow();
+    const beyond = lag ? -inPortal(lag.entry, from)[2] : 0;
+    if (!lag || beyond <= 0) return sight.clearShare(from, to);
+    const before = Math.max(0, inPortal(lag.entry, to)[2]);
+    const share = beyond / (beyond + before);
+    const opening = before > 0 ? mix(from, to, share) : to;
+    const passage = passageThrough(lag.entry, lag.exit);
+    const inside = sight.clearShare(passage.point(from), passage.point(opening));
+    if (inside < 1) return inside * share;
+    const outside = sight.clearShare(opening, to);
+    return outside < 1 ? share + (1 - share) * outside : 1;
+  };
+  return { clear: (from, to) => clearShare(from, to) === 1, clearShare };
 }
 
 const UNSQUEEZED: Vec3 = [0, 0, 0];

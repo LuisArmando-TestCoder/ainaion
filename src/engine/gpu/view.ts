@@ -1,6 +1,7 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Plot } from '../world/forest.ts';
+import type { LevelShown } from '../life/giant/levels.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
@@ -29,6 +30,7 @@ export interface FrameView {
   readonly windAloft: number;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
+  readonly giantPrints: Float32Array;
   readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;
@@ -36,6 +38,8 @@ export interface FrameView {
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;
   readonly shipCount: number;
+  readonly giants: readonly GiantShown[];
+  readonly shedding: Float32Array;
   readonly blots: Float32Array;
   readonly blotCount: number;
   readonly casting: readonly CastingBody[];
@@ -59,6 +63,11 @@ export interface WendigoCopy {
   readonly bones: Float32Array;
   readonly clip: Plane;
   readonly coated: number;
+}
+
+export interface GiantShown {
+  readonly bones: Float32Array;
+  readonly levels: readonly LevelShown[];
 }
 
 export interface DugView {
@@ -88,5 +97,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'embers', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'tree shade', 'trees'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'tree shade', 'trees'] as const;
 export type PassName = (typeof PASSES)[number];

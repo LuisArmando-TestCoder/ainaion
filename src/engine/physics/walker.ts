@@ -9,6 +9,7 @@ export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
   readonly sea?: number;
+  readonly looseAt?: (direction: Vec3) => number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
 }
 
@@ -57,7 +58,7 @@ export function footingAround(ground: Ground, state: Pick<WalkerState, 'position
   const standing = length(state.position);
   const under: Ground['under'] = (direction) => {
     const radius = ground.under(direction).radius;
-    return { radius: radius > standing + STEP_UP ? standing : radius };
+    return { radius: radius - (ground.looseAt?.(direction) ?? 0) > standing + STEP_UP ? standing : radius };
   };
   return { ...ground, under };
 }
@@ -139,7 +140,7 @@ export function swimming(state: WalkerState): boolean {
 }
 
 function footingIn(ground: Ground, sea: number): Ground {
-  return { under: (direction) => ({ radius: Math.max(ground.under(direction).radius, sea - SWIM.depth) }) };
+  return { ...ground, under: (direction) => ({ radius: Math.max(ground.under(direction).radius, sea - SWIM.depth) }) };
 }
 
 function strokeRate(speed: number): number {
@@ -255,7 +256,9 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);
   const feeler = normalize(add(state.position, scale(forward, heading * ((state.blocked ? WALL_ROOM.keepsBlockedWithin : Math.abs(speed) * seconds) + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
-  const blocked = heading !== 0 && ground.under(feeler).radius > radius + STEP_UP;
+  const isWall = ground.under(feeler).radius > radius + STEP_UP;
+  const loose = (direction: Vec3): number => ground.looseAt?.(direction) ?? 0;
+  const blocked = heading !== 0 && isWall && ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP;
   const climbing = blocked && heading > 0 ? ontoLedge(state, intent, forward, ground) : null;
   if (climbing !== null) return { state: climbing };
   const direction = blocked ? up : moved;

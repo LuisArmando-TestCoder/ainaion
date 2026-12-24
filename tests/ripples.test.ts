@@ -25,8 +25,8 @@ test('ripples die out after their life and stop being drawn', () => {
 
 test('only the newest ripples are kept when many things splash at once', () => {
   const field = createRippleField();
-  for (let index = 0; index < RIPPLE.capacity + 5; index++) field.add([index, 0, 0], 1, 1);
+  for (let index = 0; index < RIPPLE.smallCapacity + 5; index++) field.add([index, 0, 0], 1, 1);
   const live = field.at(1.5);
-  assert.equal(live.length, RIPPLE.capacity);
+  assert.equal(live.length, RIPPLE.smallCapacity);
   assert.equal(live[0]?.position[0], 5);
 });
