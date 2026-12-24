@@ -4,6 +4,7 @@ import { caveAirOf } from '../src/app/audio/cave-voice.ts';
 import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
+import { CAVE_VERTEX_BYTES, mouthMesh } from '../src/engine/mesh/index.ts';
 import { CAVE_MOUTH, CAVE_SPACE, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, planCave, planGallery, PLANET, shapeCave, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
@@ -151,4 +152,13 @@ test('the caves sound of their climate, and the white rooms are almost silent', 
   assert.ok(caveAirOf(cave, climateAt)!.hush > 4 * caveAirOf(hall, climateAt)!.hush);
   assert.equal(caveAirOf(hall, climateAt)!.dripsPerSecond, 0);
   assert.equal(caveAirOf(undefined, climateAt), null);
+});
+
+test('nothing hangs over the mouth: the outcrop has no lid where its box ends', () => {
+  const mesh = mouthMesh(shape, floor, life.moss);
+  const metres = new Float32Array(mesh.vertices);
+  const stride = CAVE_VERTEX_BYTES / 4;
+  let highest = -Infinity;
+  for (const corner of mesh.triangles) highest = Math.max(highest, metres[corner * stride + 1]!);
+  assert.ok(highest < CAVE_MOUTH.centre[1] + CAVE_MOUTH.reach[1] + CAVE_MOUTH.rough, `the outcrop reaches ${highest.toFixed(1)} m up`);
 });

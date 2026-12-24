@@ -13,9 +13,10 @@ export function mouthMesh(shape: CaveShape, floor: CaveFloor, moss: readonly Mos
   const { centre, reach, buried } = CAVE_MOUTH;
   const [left, near] = [centre[0] - reach[0] - spare, centre[2] - reach[2] - spare];
   const [across, away] = [Math.ceil((2 * (reach[0] + spare)) / voxel), Math.ceil((2 * (reach[2] + spare)) / voxel)];
-  const net = netOver((x, z) => ({ rock: mouthRock(shape, x, z), low: -buried, high: centre[1] + reach[1] + spare }), left, near, across, away, voxel)!;
+  const top = centre[1] + reach[1] + spare;
+  const net = netOver((x, z) => ({ rock: mouthRock(shape, x, z), low: -buried, high: top }), left, near, across, away, voxel)!;
   const torches = moss.filter(({ at }) => at[2] < 16);
-  return skinned(net, voxel, (at) => at[1] > -buried + voxel, (at, normal) => {
+  return skinned(net, voxel, (at) => at[1] > -buried + voxel && at[1] < top - voxel, (at, normal) => {
     const inThroat = moundRock(at[0], at[1], at[2]) > 0.25 && Math.abs(at[0]) < 4;
     const deep = inThroat ? smoothstep(MOUTH_MESH.dimsFrom, MOUTH_MESH.dimsTo, at[2]) : 0;
     const open = Math.max(0.15, Math.min(1, -Math.min(0, mouthRock(shape, at[0] + normal[0] * 1.4, at[2] + normal[2] * 1.4)(at[1] + normal[1] * 1.4)) / 1.2));
