@@ -33,7 +33,7 @@ import { createJarView, type JarView } from './jar-view.ts';
 import { LOOK } from './look.ts';
 import { LABORATORY, PAGES, type PageName, type Views } from './page.ts';
 import { INKS, isDark, paintOf } from './paint.ts';
-import { celsiusText, countMarkup, escaped, formulaMarkup, notationMarkup, powerMarkup, spokenMarkup, TRAIT_WORDS, weightText, whyText } from './wording.ts';
+import { celsiusText, countMarkup, escaped, formulaMarkup, namedFromText, nameMarkup, notationMarkup, powerMarkup, spokenMarkup, TRAIT_WORDS, weightText, whyText } from './wording.ts';
 
 export interface Proof {
   readonly molecules: number;
@@ -66,7 +66,7 @@ const FULLEST_POWER = 34;
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
-const NAME_LENGTHS = { long: 14, longest: 30 } as const;
+const NAME_LENGTHS = { short: 14, long: 30, longest: 60 } as const;
 
 const FOLD = { mainSpan: 5, middleSpan: 4, middleRows: 5, innerRows: 10, innerAcross: 8 } as const;
 
@@ -86,7 +86,8 @@ const placeInTable = ({ group, period, block, number }: Element): string => {
 const cell = (element: Element, data: string, isChosen: boolean, amount: string, full: number): string =>
   `<button data-key="${element.symbol}" ${data}${amount ? '' : ' data-none'} aria-pressed="${isChosen}" aria-label="${element.name}" style="${placeInTable(element)};--full:${full.toFixed(1)}%;--fill:${paintOf(element.symbol)}"><b>${element.symbol}</b><small>${amount}</small><i class="line"></i></button>`;
 
-const heading = (name: string, under = ''): string => `<h1 data-length="${name.length > NAME_LENGTHS.longest ? 'longest' : name.length > NAME_LENGTHS.long ? 'long' : 'short'}">${escaped(name)}</h1>${under ? `<small>${under}</small>` : ''}`;
+const lengthOf = (name: string): string => Object.entries(NAME_LENGTHS).find(([, most]) => name.length <= most)?.[0] ?? 'endless';
+const heading = (name: string, under = ''): string => `<h1 data-length="${lengthOf(name)}">${nameMarkup(name)}</h1>${under ? `<small>${under}</small>` : ''}`;
 const listed = (facts: readonly (readonly [string, string])[]): string => `<dl class="facts">${facts.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('')}</dl>`;
 
 function shellRings({ shells, symbol }: Element): string {
@@ -177,9 +178,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const next = catalogue.entries().find(({ places }) => !places);
     if (!next || isStudying) return;
     isStudying = true;
-    void chemistry.study(next.molecule).then(({ places }) => {
+    void chemistry.study(next.molecule).then((study) => {
       isStudying = false;
-      catalogue.draw(next.identity, places);
+      catalogue.draw(next.identity, study);
       refresh();
     });
   };
@@ -196,10 +197,11 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   };
 
   const nameOf = (kind: string): string => (isElement(kind) ? elementOf(kind).name : (catalogue.entryOf(kind)?.title ?? kind));
-  const nameOfProduct = ({ identity, molecule }: Product): string => {
+  const nameOfProduct = ({ identity, molecule, name }: Product): string => {
     if (molecule.atoms.length === 1) return `loose ${elementOf(molecule.atoms[0]!).name.toLowerCase()}`;
     const known = names.find(identity);
-    return known ? escaped(known.name) : formulaMarkup(countAtoms(molecule.atoms));
+    if (known) return escaped(known.name);
+    return name.from === 'structure' ? nameMarkup(name.text) : formulaMarkup(countAtoms(molecule.atoms));
   };
   const listProducts = (products: readonly Product[]): string => products.map((product) => `${product.each > 1 ? `${product.each} ` : ''}${nameOfProduct(product)}`).join(' + ');
 
@@ -236,7 +238,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const known = names.find(first!.identity);
     const counts = countAtoms(molecule.atoms);
     const batch = 10n ** BigInt(bench.power());
-    const title = isOne ? (molecule.atoms.length === 1 ? 'A lone atom' : known ? titled(known.name) : 'No name yet') : 'A mixture';
+    const title = isOne ? (molecule.atoms.length === 1 ? 'A lone atom' : titled(known?.name ?? first!.name.text)) : 'A mixture';
     const facts: (readonly [string, string])[] = [];
     if (reading) {
       facts.push(['Holds with', `${Math.round(reading.holds).toLocaleString('en')} kJ/mol`]);
@@ -253,7 +255,8 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const source = known?.compound ? ` <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${known.compound}" target="_blank" rel="noopener">PubChem</a>` : '';
     const people = isOne && known && (measured || source) ? `<p>Measured by people: ${measured || 'on record'}.${source}</p>` : '';
     const amount = batch * BigInt(first!.each);
-    write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}`));
+    const naming = isOne && molecule.atoms.length > 1 ? `<br>${namedFromText(first!.name, known?.name)}` : '';
+    write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}${naming}`));
     write('result', `<div>${countMarkup(amount)}${notationMarkup(amount)}</div>${listed(facts)}${traits && `<ul class="traits">${traits}</ul>`}${falls}${ash}${people}`);
     if (!view) write('flat', reading ? drawMolecule(molecule, places, escaped(title)) : '');
   };
@@ -306,7 +309,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const isLump = isMetal(first) && isMetal(second);
     write('meeting', `${heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`)}${counts ? `<button data-recipe="${formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',')}">Make it in the jar</button>` : ''}`);
     const facts = meeting ? `${leanDrawing(first, second, meeting.lean)}${listed([['One bond holds with', `${Math.round(meeting.strength)} kJ/mol`], ['Bond length', `${Math.round(meeting.length * 100)} pm`]])}` : '';
-    const made = simplest && counts ? `<div><h2>${known ? escaped(titled(known.name)) : 'No name yet'}, ${formulaMarkup(counts)}</h2><p>${isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.'}</p></div>${drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? 'The simplest molecule'))}` : '';
+    const made = simplest && counts ? `<div><h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${namedFromText(simplest.name, known?.name)}</p><p>${isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.'}</p></div>${drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? simplest.name.text))}` : '';
     write('pair', `<p>${whyText(a, b, meeting)}</p>${facts}${made}`);
     write('pairs-note', `Every number is one bond with ${first.name.toLowerCase()}, in kJ/mol. Tap an atom to pair it. Tap the paired atom again to follow it instead.`);
   };
@@ -315,11 +318,11 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const made = catalogue.entries().filter(({ identity }) => hold.countOf(identity) > 0n);
     const named = catalogue.entries().filter(({ known }) => known).length;
     write('shelf-title', made.length ? `${made.length} ${made.length === 1 ? 'molecule' : 'molecules'} made` : 'Nothing made yet');
-    write('shelf-note', `${named} of ${names.size.toLocaleString('en')} names on record found so far. Pour a molecule back to join it with others, or take it apart to get its atoms back.`);
-    write('jars', made.map(({ identity, molecule, places, title, known }) => {
+    write('shelf-note', `${named} of ${names.size.toLocaleString('en')} common names on record found so far. Everything else goes by its scientific name. Pour a molecule back to join it with others, or take it apart to get its atoms back.`);
+    write('jars', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${known ? escaped(title) : 'No name yet'}, ${formulaMarkup(counts)}</h2><div>${countMarkup(count)}${notationMarkup(count)}</div><p>${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="jar">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
+      return `<article><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p>${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="jar">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
     }).join(''));
     drawShelf();
   };

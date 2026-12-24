@@ -1,4 +1,4 @@
-/** @central Everything in the laboratory that takes long: finding the molecule, letting its shape settle, working out what it falls into alone and in fire, and settling the shape of a molecule asked about. It answers one tick at a time and stops when the time it was given is spent. It runs in its own thread and knows nothing of the page. */
+/** @central Everything in the laboratory that takes long: finding the molecule, letting its shape settle, working out what it falls into alone and in fire, and settling the shape of a molecule asked about. It also works out the name of every molecule it finds. It answers one tick at a time and stops when the time it was given is spent. It runs in its own thread and knows nothing of the page. */
 import { elapsedMilliseconds } from '../../engine/clock/index.ts';
 import {
   type Arrangement,
@@ -16,6 +16,8 @@ import {
   identityOf,
   type Molecule,
   type Place,
+  type ScientificName,
+  scientificName,
   settledShape,
   settleFreely,
   type Shape,
@@ -29,6 +31,7 @@ export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, s
 export interface Product {
   readonly molecule: Molecule;
   readonly identity: string;
+  readonly name: ScientificName;
   readonly each: number;
 }
 
@@ -62,6 +65,7 @@ export interface Picture {
 export interface Study {
   readonly molecule: Molecule;
   readonly identity: string;
+  readonly name: ScientificName;
   readonly places: readonly Place[];
 }
 
@@ -83,12 +87,13 @@ export function productsOf(molecule: Molecule): readonly Product[] {
   const found = new Map<string, Product>();
   for (const part of splitMolecules(molecule)) {
     const identity = part.atoms.length === 1 ? part.atoms[0]! : identityOf(part);
-    found.set(identity, { molecule: part, identity, each: (found.get(identity)?.each ?? 0) + 1 });
+    const before = found.get(identity);
+    found.set(identity, before ? { ...before, each: before.each + 1 } : { molecule: part, identity, name: scientificName(part), each: 1 });
   }
   return [...found.values()].sort((a, b) => b.molecule.atoms.length - a.molecule.atoms.length);
 }
 
-const study = (molecule: Molecule): Study => ({ molecule, identity: identityOf(molecule), places: settledShape(molecule) });
+const study = (molecule: Molecule): Study => ({ molecule, identity: identityOf(molecule), name: scientificName(molecule), places: settledShape(molecule) });
 
 export function createChemist(): Chemist {
   let order: Order = { number: 0, atoms: [], staysWhole: true, celsius: 0 };

@@ -26,8 +26,9 @@ export const LOOK = `
 
 .title { display: flex; flex-direction: column; align-items: flex-start; font-size: var(--title); line-height: 1; letter-spacing: -0.04em; }
 .lab .title h1 { font-size: inherit; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
-.title [data-length="long"] { font-size: 0.68em; line-height: 1.1; }
-.title [data-length="longest"] { font-size: max(15px, 0.42em); line-height: 1.2; letter-spacing: -0.01em; }
+.lab .title [data-length="long"] { font-size: 0.68em; line-height: 1.1; }
+.lab .title [data-length="longest"] { font-size: max(16px, 0.56em); line-height: 1.2; letter-spacing: -0.01em; }
+.lab .title [data-length="endless"] { font-size: max(14px, 0.38em); line-height: 1.25; letter-spacing: 0; }
 .title small { display: block; margin: 0.5em 0 0.9em; font-size: var(--read); line-height: 1.4; letter-spacing: 0; }
 .lab .lead { max-width: 44em; margin-top: 1.2em; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 2.2em clamp(22px, 3.4vw, 56px); margin-top: 2.6em; }

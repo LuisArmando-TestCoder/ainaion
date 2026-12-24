@@ -6,7 +6,8 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 const SIZES = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [936, 780], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1080]];
 const PAGES = ['jar', 'atoms', 'pairs', 'shelf', 'method'];
 const LEAST = { target: 24, letter: 11, jarWide: 110, jarTall: 130 };
-const LONG_NAME = 'Methyl 2-(4-methylidenecyclohexa-2,5-dien-1-ylidene)propanoate';
+const TITLES = { jar: '[data-part="name"] h1', pairs: '[data-part="pair"] h2', shelf: '.jars h2' };
+const LONG_NAME = '1-Amino-3-{2-[amino(oxo)methyl]diazenyl}-2-formyl-1,3-dioxopropan-2-yl 2-(4-methylidenecyclohexa-2,5-dien-1-ylidene)propanoate';
 
 const html = await readFile('dist/laboratory.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
@@ -29,12 +30,18 @@ await page.evaluate(() => {
 await page.waitForFunction(() => window.laboratory.bench.picture().reading?.isComplete, { timeout: 60000 });
 await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
-const breaksOn = (name, least, longName) => {
+const breaksOn = (name, least, longName, title) => {
   const lab = document.querySelector('.lab');
   const room = document.querySelector(`[data-page="${name}"]`);
   const sheet = room.querySelector('.sheet');
   const broken = new Set();
-  if (name === 'jar') document.querySelector('[data-part="name"] h1').replaceChildren(longName);
+  if (title) room.querySelector(title).replaceChildren(longName);
+  if (name === 'jar') {
+    const heading = room.querySelector(title);
+    heading.dataset.length = 'endless';
+    const sizeOf = (element) => parseFloat(getComputedStyle(element).fontSize);
+    if (sizeOf(heading) > 0.6 * sizeOf(heading.closest('.title'))) broken.add('a very long name is written as large as a short one');
+  }
   const clipped = (element, rect) => {
     let { left, top, right, bottom } = rect;
     for (let holder = element.parentElement; holder && holder !== lab; holder = holder.parentElement) {
@@ -95,7 +102,8 @@ for (const [width, height] of SIZES) {
   for (const name of PAGES) {
     await page.evaluate((next) => window.laboratory.goTo(next), name);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const broken = await page.evaluate(breaksOn, name, LEAST, LONG_NAME);
+    if (TITLES[name]) await page.waitForSelector(TITLES[name], { timeout: 30000 });
+    const broken = await page.evaluate(breaksOn, name, LEAST, LONG_NAME, TITLES[name]);
     failures.push(...broken.map((each) => `${width}x${height} ${name}: ${each}`));
   }
 }

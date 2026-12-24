@@ -102,7 +102,7 @@ export function createBench(hold: Hold, catalogue: Catalogue, chemistry: Chemist
     make: () => {
       const { products } = picture;
       if (!products.length || !hold.spend(spending())) return [];
-      for (const { molecule, identity } of products) if (molecule.atoms.length > 1) catalogue.learn(molecule, identity);
+      for (const { molecule, identity, name } of products) if (molecule.atoms.length > 1) catalogue.learn(molecule, identity, name);
       hold.addAll(Object.fromEntries(products.map(({ identity, each }) => [identity, BigInt(each) * 10n ** BigInt(power)])));
       return products;
     },

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BENCH, type Bench, createBench } from '../src/app/laboratory/bench.ts';
 import { createChemistry, here } from '../src/app/laboratory/chemistry.ts';
-import { createCatalogue } from '../src/app/laboratory/catalogue.ts';
+import { createCatalogue, titled } from '../src/app/laboratory/catalogue.ts';
 import { openLocker } from '../src/app/laboratory/locker.ts';
 import { LABORATORY, PAGES } from '../src/app/laboratory/page.ts';
 import { createHold, createRecord, ELEMENTS, identityOf } from '../src/engine/matter/index.ts';
@@ -91,4 +91,20 @@ test('every page can be reached and every element has a note', () => {
   for (const name of PAGES) assert.ok(LABORATORY.includes(`data-go="${name}"`) && LABORATORY.includes(`data-page="${name}"`));
   const noted = new Set(readFileSync('assets/matter/element-notes.txt', 'utf8').trim().split('\n').map((line) => line.split('|')[0]));
   assert.deepEqual(ELEMENTS.filter(({ symbol }) => !noted.has(symbol)), []);
+});
+
+test('a molecule nobody has on record is shelved under its scientific name', () => {
+  const { catalogue, bench } = openBench();
+  bench.fill({ C: 2, H: 6, O: 3 });
+  settle(bench);
+  const [made] = bench.make();
+  const { known, title } = catalogue.entryOf(made!.identity)!;
+  assert.equal(known, undefined);
+  assert.equal(title, titled(made!.name.text));
+  assert.equal(made!.name.from, 'structure');
+});
+
+test('a title starts its first word with a capital and leaves formulas and places alone', () => {
+  const titles = ['2,4-dihydroxypentane', 'N-methylaniline', '1H-indole', 'tert-butylbenzene', 'iron(III) sulfide', 'H2O', 'NaCl'].map(titled);
+  assert.deepEqual(titles, ['2,4-Dihydroxypentane', 'N-Methylaniline', '1H-Indole', 'tert-Butylbenzene', 'Iron(III) sulfide', 'H2O', 'NaCl']);
 });

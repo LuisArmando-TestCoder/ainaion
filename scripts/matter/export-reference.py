@@ -35,7 +35,7 @@ def element_row(number):
     return {
         "number": number,
         "symbol": entry.symbol,
-        "name": entry.name.replace("Aluminum", "Aluminium"),
+        "name": entry.name.replace("Aluminum", "Aluminium").replace("Cesium", "Caesium"),
         "mass": rounded(entry.mass, 4),
         "group": entry.group_id,
         "period": entry.period,

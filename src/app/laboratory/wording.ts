@@ -1,8 +1,16 @@
 /** @central How the laboratory writes things: counts in groups of three, powers, weights, formulas and plain sentences about two atoms. */
-import { digitGroups, elementOf, formulaParts, groupsOfThree, type Counts, type Meeting, scientific, spoken, type Trait } from '../../engine/matter/index.ts';
+import { digitGroups, elementOf, formulaParts, groupsOfThree, type Counts, type Meeting, scientific, type ScientificName, spoken, type Trait } from '../../engine/matter/index.ts';
 import { titled } from './catalogue.ts';
 
 export const escaped = (text: string): string => text.replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
+const RAISED = /\^\{([\d,]+)\}|(?<=\bN'?)(\d+)(?=[,-])/g;
+export const nameMarkup = (name: string): string => escaped(name).replace(RAISED, (_, joints?: string, locant?: string) => `<sup>${joints ?? locant}</sup>`);
+
+const NAMED_FROM: Readonly<Record<ScientificName['from'], string>> = {
+  structure: 'Scientific name, worked out from its structure',
+  composition: 'Scientific name from its composition: what is inside, not how it is joined',
+};
+export const namedFromText = ({ text, from }: ScientificName, common: string | undefined): string => (common?.toLowerCase() === text.toLowerCase() || common === undefined ? `${NAMED_FROM[from]}.` : `${NAMED_FROM[from]}: <b>${nameMarkup(text)}</b>.`);
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 export function countMarkup(count: bigint): string {

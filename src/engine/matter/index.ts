@@ -7,6 +7,7 @@ export * from './elements.ts';
 export * from './hold.ts';
 export * from './identity.ts';
 export * from './molecule.ts';
+export * from './naming/index.ts';
 export * from './nature.ts';
 export * from './record.ts';
 export * from './shape.ts';

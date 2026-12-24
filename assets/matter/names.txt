@@ -78,7 +78,7 @@ BH2O2-81l2i12ozs|dihydroxyborane|139620|485.65
 BH3-usbakxsh5j|borane|6331|215.15|326.15
 BH3O3-gp99ygn8j6|boric acid|7628|444.05
 BH6N-25p9gkv5s5x|ammonia borane
-BHF2-i27hvmwx9l|ac1l3f57|139565
+BHF2-i27hvmwx9l|difluoroborane|139565
 BHO2-19kn0e4291|oxoborinic acid|24492|509.15|1663.15
 BHOF2-1pk9202oesm|difluorohydroxyborane|139635
 BHS-1xey9n9yssu|sulfanylideneborane|139763
@@ -116,7 +116,7 @@ BeO-u7540jf4qa|beryllium oxide|14775|2851.15|4173.15
 BeSe-kkqlqxnr6j|beryllium selenide (bese)|82990
 BeTe-kfv3qsecj9|beryllium telluride (bete)|82991
 BiCl-vnrq3xlqy3|chlorobismuth|6330913
-BiCl2-x8kplbz8fn|bismuth chloride (BiCl2) (9CI)|6330911
+BiCl2-x8kplbz8fn|bismuth dichloride|6330911
 BiCl3-1ykxfrqfi2f|bismuth trichloride|24591|507.15|714.15
 BiH3-57711p2efa|bih3|9242|206.15|290.15
 BiHO2-z55trjhtx2|hydroxy(oxo)bismuthane|14849493
@@ -157,7 +157,7 @@ C10H10O4-ptdzzygj93|dimethyl isophthalate|15088|341.15|558.25
 C10H10Os-t8qpmy30t6|bis(cyclopentadienyl)osmium|22391851|502.15|571
 C10H10S-15eomw8ip1y|2,3-dimethyl-1-benzothiophene|640773
 C10H10S-17y7hrp0kth|2,7-dimethylbenzo[b]thiophene|85502
-C10H10S-oa4vje5slt|surecn91157|12256126
+C10H10S-oa4vje5slt|3-ethyl-1-benzothiophene|12256126
 C10H10S-van2yukl8l|3,5-dimethylbenzo[b]thiophene|2779875
 C10H10SO2-259jdvsg52q|1-methyl-4-(1-propynyl-sulphonyl)benzene|139665
 C10H10SO2-n5ky0wmjgc|p-tolyl propadienyl sulphone|140044
@@ -191,7 +191,7 @@ C10H12O2-eh6gxzhldx|4-isopropylbenzoic acid|10820|390.15|574.15
 C10H12O2-rd1quhjxg1|benzyl glycidyl ether|94247|362.95
 C10H12O2-uj97mvwfsb|3-isopropylbenzoic acid|138552|324.7
 C10H12SO2-1qhrsu7q7fz|1-methyl-4-(1-methyl-ethnenylsulphonyl)benzene|144257
-C10H12SO2-1zw6dnfnlmd|ac1nuxde|5463123
+C10H12SO2-1zw6dnfnlmd|1-methyl-4-(prop-1-ene-1-sulfonyl)benzene|5463123
 C10H12SO2-jkw1entkd5|p-tolyl allyl sulfone|96276|323.65
 C10H13NO-1u378z0o7ee|n,n,4-trimethyl benzamide|84179
 C10H13NO-2c1x926dnhr|ethanone, 2-(dimethylamino)-1-phenyl-|137890
@@ -233,7 +233,7 @@ C10H14O-1w7h6f6bqa3|carvacrol|10364|275.65|514.65
 C10H14O-1winxi9qc2w|3-tert-butylphenol|11450|320.15|513.15
 C10H14O-20zh0zgm3nq|thymol|6989|322.75|506.15
 C10H14O-25wux0nom64|phenol, 4-methyl-3-(1-methylethyl)-|138204
-C10H14O-27byn8dmdve|surecn12006|12456385
+C10H14O-27byn8dmdve|1-methyl-3-[(propan-2-yl)oxy]benzene|12456385
 C10H14O-2fr1wp3bvjt|2-adamantanone|64151|497.65
 C10H14O-b8atw6leqn|4-sec-butylphenol|7453|333.15|516.15
 C10H14O-m1tp9zau4d|2-tert-butylphenol|6923|267.55|497.45
@@ -257,7 +257,7 @@ C10H16-1tm0rpmxx8j|terpinolene|11463||460.15
 C10H16-22tqvcp6j74|alpha-pinene|6654|199.15|429.45
 C10H16-23f0m8j3de3|beta-pinene|14896|223.15|438.95
 C10H16-2efx10muw6w|3-carene|26049||445.0436
-C10H16-2ekvb3uk6bc|agn-pc-0365cc|145442
+C10H16-2ekvb3uk6bc|5-ethylbicyclo[2.2.2]oct-2-ene|145442
 C10H16-7avcz4mczb|camphene|6616|322|380
 C10H16-jj7z3qpq06|tetrahydrodicyclopentadiene|17795|352
 C10H16-qlolu1nisi|beta-phellandrene|11142||450.15
@@ -515,10 +515,10 @@ C11H17N-1xxrwyoy709|2-tert-butyl-6-methylaniline|83155||510.65
 C11H17NO-2amh6b7080i|1-adamantanecarboxamide|21686|392.65
 C11H18-16x1rlb9w1j|2-methyladamantane|136535|414
 C11H18-25xc7ftq9t1|1-methyladamantane|136607|392
-C11H18-tw9liiqvpx|agn-pc-0365cb|145441
+C11H18-tw9liiqvpx|5-(propan-2-yl)bicyclo[2.2.2]oct-2-ene|145441
 C11H18O-18xee471deu|5-butoxy-5-methylhex-1-en-3-yne|136644
-C11H18O6-158mvggzh5q|ctk0a9054|12721609
-C11H19NO2-lwxm8trpc4|ctk2c0764|12463390
+C11H18O6-158mvggzh5q|triethyl ethane-1,1,1-tricarboxylate|12721609
+C11H19NO2-lwxm8trpc4|ethyl 2-cyano-3-methyl-2-(propan-2-yl)butanoate|12463390
 C11H20-129l51p7e4j|spiro[5.5]undecane|135983|248.664|487.15
 C11H20-1dvp7wyfujs|1-undecyne|75249|248.15|469.15
 C11H20-2ejvwgx58qz|bicyclo[3.3.3]undecane|141482
@@ -559,7 +559,7 @@ C11H24S-2dpfnjayi4q|decyl methyl sulfide|89712
 C11H24S-caorntntj7|sulfide, octyl propyl|520831
 C11H24S-voovuz67n9|3-thiadodecane|292851
 C11H6N4-c5rfqlbn8o|bicyclo[2.2.1]hept-5-ene-2,2,3,3-tetracarbonitrile|138735
-C11H7N3-1s22f0f2n35|ctk2f1074|12270646
+C11H7N3-1s22f0f2n35|2-phenylethane-1,1,1-tricarbonitrile|12270646
 C11H8-tarhik0ph5|1h-cyclopropa[b]naphthalene|136126
 C11H8N4-d57yvnx3xm|3-methyl-4-cyclohexene-1,1,2,2-tetracarbonitrile|139440
 C11H8O2-b6th2awvq9|1-naphthoic acid|6847|433.95|573.2
@@ -574,7 +574,7 @@ C12H10Hg-2byo62s5b1h|mercury, diphenyl-|11488|397.65
 C12H10N2O-265iqkxxmjb|azoxybenzene|10316|307.75
 C12H10N2O2-1ebg1tb4pud|4-nitrodiphenylamine|13271|407.15
 C12H10N2O2-1eo2nj1l76h|2-nitrodiphenylamine|8407|348.05
-C12H10N4-s3vau05tav|nsc659167|50316
+C12H10N4-s3vau05tav|4,5-dimethylcyclohex-4-ene-1,1,2,2-tetracarbonitrile|50316
 C12H10O-171zu6ep7xi|diphenyl oxide|7583|300.015|531.15
 C12H10O-1aafcunxfop|2-phenylphenol|7017|330.75|554.15
 C12H10O-flgnpvimju|4-phenylphenol|7103|443.15|578.15
@@ -608,7 +608,7 @@ C12H12N2-1uzfp3f58jj|benzidine|7111|400.15|674.15
 C12H12N2-1y8iek5uhgw|4-aminodiphenylamine|7564|348.15|627.15
 C12H12N2-2c3yw0ytp03|4,4'-dimethyl-2,2'-bipyridyl|14338|444.65
 C12H14-1zz8g8icmiy|1,2,3-trimethylindene|588778
-C12H14-e7x9mzrq3j|ac1l3nq6|143699
+C12H14-e7x9mzrq3j|tricyclo[4.4.2.0^{1,6}]dodeca-2,4,8-triene|143699
 C12H14-pta8kyoj03|1-phenyl-1-hexyne|136908||503.7
 C12H14N2O2-zlykd5jbdy|1h-imidazole,1-(dimethoxyphenylmethyl)-|145472
 C12H14O4-1y19jmsd01v|1,1-Ethanediol, 2-phenyl-, 1,1-diacetate|89388|337.65
@@ -618,13 +618,13 @@ C12H16-1hbydhtdaz1|1-ethyl-1,2,3,4-tetrahydronaphthalene|139497||512.5756
 C12H16-1tj65yfq1fi|4-isobutylstyrene|576146
 C12H16-1wtmgqzxyo1|tricyclo(4.4.2.0(1,6))dodeca-2,4-diene|141858
 C12H16-2dcs930pn3x|1,1,5-trimethylindan|589447
-C12H16-ikj5en04um|ac1mi152|3036422
+C12H16-ikj5en04um|3-(cyclohex-2-en-1-ylidene)cyclohex-1-ene|3036422
 C12H16-qn9a14fsov|4-tert-butylstyrene|15627|236.25
 C12H16-zsivtlfhok|pentacyclo(6.3.1.0(2,7).0(3,5).0(9,11))dodecane|144977
 C12H16O2-1dbjpd76iv8|pentamethylbenzoic acid|75236|483.65
 C12H16O2-u36h1fdc5i|5,5-dimethyl-2-phenyl-1,3-dioxane|69895|303.65
 C12H16Ti-1lc8k89gnzn|petasis reagent|14833055
-C12H17NO-1vkvz4apb2i|ac1l9enj|417945
+C12H17NO-1vkvz4apb2i|2-(diethylamino)-1-phenylethan-1-one|417945
 C12H18-101elugnexd|1-phenylhexane|14109|209.75|499.15
 C12H18-10st88t66cr|1,3,5-triethylbenzene|7602|206.75|488.95
 C12H18-15i9b2qtb5b|1,3-diisopropylbenzene|7450|210.15|476.15
@@ -680,7 +680,7 @@ C12H7Cl3-2gi6eoh5vwn|3,3',4-trichlorobiphenyl|37806
 C12H7Cl3-88nikb2qv2|2,3',4'-trichlorobiphenyl|38036|338.65
 C12H7Cl3-dlt43lc3u8|2,2',4-trichlorobiphenyl|37804
 C12H7Cl3-h23e3x9xp|2,4,4'-trichlorobiphenyl|23448|479.65
-C12H7Cl3-i7gm0yndf5|aroclor 1016|38037|351.65
+C12H7Cl3-i7gm0yndf5|1,3-dichloro-5-(3-chlorophenyl)benzene|38037|351.65
 C12H7Cl3-ior44n6bra|1,1'-biphenyl, 2',3,5-trichloro-|37805
 C12H7Cl3-lcce66z74q|2,3',5-trichlorobiphenyl|38033
 C12H7Cl3-srxibduwly|2,3,4-trichlorobiphenyl|41541
@@ -744,7 +744,7 @@ C13H10S-72wbto6z8x|4-methyldibenzothiophene|30364|339.65
 C13H11N-1iqexol5lvd|n-benzylideneaniline|10858|329.15|583.15
 C13H11N-7mxzrztzns|9-methylcarbazole|15142|362.47|616.95
 C13H11NO-2e8c42enrxv|benzaldehydephenylnitrone|3036381|385.15
-C13H11NO2-2gn94yyl6b3|stk044064|5368324
+C13H11NO2-2gn94yyl6b3|6-{[hydroxy(phenyl)amino]methylidene}cyclohexa-2,4-dien-1-one|5368324
 C13H12-1gn982cefaf|2-methylbiphenyl|12563|272.95|531.15
 C13H12-1xw8d6sq3zm|diphenylmethane|7580|298.37|537.35
 C13H12-22czh5ccl7w|4-methylbiphenyl|12566|321.25|546.15
@@ -755,12 +755,12 @@ C13H12O-2faqh11t458|4-benzylphenol|7563|357.15|595.15
 C13H12O-45qwjmbuoz|6,8-dimethyl-7h-benzo[7]annulen-7-one|137610
 C13H12S-nb5muf4d1a|diphenylmethanethiol|138160
 C13H14-1k4j43loa1x|2-propylnaphthalene|519754|269.5193|548
-C13H14-1ynwz6bn852|ctk0e4842|11095066
+C13H14-1ynwz6bn852|2-ethyl-7-methylnaphthalene|11095066
 C13H14-2a04xvycbo0|2-ethyl-6-methylnaphthalene|10942881|317.65|420.65
 C13H14-bgg70qppli|1-ethyl-8-methylnaphthalene|143853
 C13H14-uow07v104q|1-propylnaphthalene|33800|264.55|546.15
 C13H14O-4sud915fre|tert-butyl(phenylacetylenyl)ketone|141703||402
-C13H15N-1p2nl5xcq3q|surecn7088610|11194746
+C13H15N-1p2nl5xcq3q|tridecacarbon nitrogen pentadecahydride|11194746
 C13H15N-iljpd32f7a|n-methyl-tetrahydrocarbazole|138719
 C13H16N2-taanyvs651|2-phenyl-2-piperidinoacetonitrile|21989|333.9
 C13H18-1274v53hky|1h-indene, 2,3-dihydro-1,1,4,7-tetramethyl-|517895
@@ -838,9 +838,9 @@ C14H16-1ioy2cyivfk|2-butylnaphthalene|14339|266.15|559.15
 C14H16-9zg73dzwol|2,6-diethylnaphthalene|3017163
 C14H16O5-t8v83lp3w3|benzoyl(cyclohexyloxy)-carbonylperoxide|140736
 C14H18-1hwf9fjbu0w|1,2,3,4,5,6,7,8-octahydroanthracene|66181|345.37|580.15
-C14H18-1qzhtyg64wr|ctk2a6057|71380022
+C14H18-1qzhtyg64wr|tetradecacarbon octadecahydride|71380022
 C14H18-20o4k8g4znp|1,2,3,4,5,6,7,8-octahydrophenanthrene|79221|289.85|568.15
-C14H18-pwcj35lx8y|ccris 7437|155612
+C14H18-pwcj35lx8y|tetradecacarbon octadecahydride|155612
 C14H18O-i8r09b1ox3|diamantanone|141569
 C14H18O4-1xqt0kjj1e9|dipropyl phthalate|8559|242.15|592.15
 C14H20-18fthlzthis|congressane|123154|517.88
@@ -866,15 +866,15 @@ C15H12-zpe26h6zai|4-methylphenanthrene|13256|324.91|433.15
 C15H12O2-su7zy3py4h|dibenzoylmethane|8433|350.15|493.15
 C15H14O-1trvot0lajo|4,5,6-trimethyl-2,3-benzoxalene|139155
 C15H14SO2-1yfscx35m6v|4-methylphenyl 2-phenylvinyl sulfone|140046
-C15H15La-1sz7dmmllgp|einecs 215-049-5|73962
-C15H15Pr-1we1bp0vlsg|einecs 234-298-0|82769
-C15H15Sc-194r4btd1d6|einecs 215-074-1|102098
-C15H15Y-scg0rldhn5|einecs 215-069-4|102095
-C15H15Yb-dmqq9a0rbd|einecs 215-071-5|102096|541.65
+C15H15La-1sz7dmmllgp|pentadecacarbon lanthanum pentadecahydride|73962
+C15H15Pr-1we1bp0vlsg|pentadecacarbon praseodymium pentadecahydride|82769
+C15H15Sc-194r4btd1d6|pentadecacarbon scandium pentadecahydride|102098
+C15H15Y-scg0rldhn5|pentadecacarbon yttrium pentadecahydride|102095
+C15H15Yb-dmqq9a0rbd|pentadecacarbon ytterbium pentadecahydride|102096|541.65
 C15H16-1e4exjwi3dh|2,2-diphenylpropane|13065|302.25|554.15
 C15H16O-kcjn0bc6yg|4-cumylphenol|11742|346.35|614.35
 C15H16O2-1it3a1qxyvk|bisphenol a|6623|433.15
-C15H16S2-2fz4yzpasgj|ctk4c3168|11139867
+C15H16S2-2fz4yzpasgj|{[2-(phenylsulfanyl)propan-2-yl]sulfanyl}benzene|11139867
 C15H17NO2-onesqq1f0c|1-anilino-3-phenoxy-2-propanol|140036
 C15H18-1e9213xpwav|2-Pentylnaphthalene|523053|264.05|575.0286
 C15H18-1zsvzxj7zgg|1-Pentylnaphthalene|518732|248.65|578.15
@@ -886,7 +886,7 @@ C16H10-w40q22kkh1|acephenanthrylene|9143|413.65|652.55
 C16H10Hg-mwmelul93r|mercuric phenylacetylide|426869
 C16H10O-2f82xukrm7q|indeno[2,1-b]chromene|136051
 C16H12-goqqk4qgxh|1-phenylnaphthalene|11795|318.15|607.15
-C16H12-n21w79oiag|ac1l3kvf|142316
+C16H12-n21w79oiag|tetracyclo[11.2.1.0^{6,15}.0^{8,14}]hexadeca-1(16),2,4,6,8,10,12-heptaene|142316
 C16H12-yq31k79i1h|acephenanthrene|522045|379.15
 C16H12Ge-kp9k8mpptp|diethynyldiphenylgermane|137149|317.15|433.15
 C16H12S2-m2tuxoyv3h|3,6-diphenyl-1,2-dithiin|140047
@@ -898,7 +898,7 @@ C16H16-14jues8j421|1,2,3,6,7,8-hexahydropyrene|74417|406.15
 C16H16-23wh5tifqad|2,2-metaparacyclophane|138481
 C16H16-2gbg5lzo1ln|(2.2)metacyclophane|137543|404.15|563.15
 C16H16-td0o8zuu9z|[2.2]paracyclophane|74210|558.15
-C16H16O-1l71qkz4jqh|ac1l3ikh|141202
+C16H16O-1l71qkz4jqh|hexadecacarbon hexadecahydrogen oxide|141202
 C16H16O3-glimr9fh7s|2-phenylpropan-2-yl benzenecarboperoxoate|81524|318.15
 C16H18O-1brpe7s55z3|3-tert-butylbiphenyl-2-ol|75489
 C16H18O-9m5foh2cqw|1,1'-diphenyldiethyl ether|62342||450.15
@@ -932,7 +932,7 @@ C18H18-2gd5q39n7xp|2,5-diphenyl-1,5-hexadiene|138973
 C18H18-9a8cbn50vl|cyclooctadecanonaene|137294
 C19H16-1r9u4hg2dp0|triphenylmethane|10614|365.15|632.15
 C20H10-231negq3ekg|dicyclopenta[cd,mn]pyrene|15660750
-C20H10-d3gd8q9ujp|ctk4d4723|15267653
+C20H10-d3gd8q9ujp|hexacyclo[11.7.0.0^{16,20}.0^{4,19}.0^{2,10}.0^{3,7}]icosa-1(20),2,4,6,8,10,12,14,16,18-decaene|15267653
 C20H10-sb8hbqqhsy|dicyclopenta[cd,jk]pyrene|15267652
 C20H12-132gdd28icp|benzo[k]fluoranthene|9158|490.15|753.15
 C20H12-1bhmaai7l9|perylene|9142|549.15|770.15
@@ -943,7 +943,7 @@ C20H12-dg15s1i5b8|benzo[e]pyrene|9128|453.15|584.15
 C20H14-1uopr6m3xmc|benz(j)aceanthrene|10176|443.55
 C20H14-2dsqbuu62aj|triptycene|92764|527.14
 C20H14O-1dq05kghqp2|1,3-diphenylisobenzofuran|21649|398.15
-C20H16-1y2b8osft93|brn 2558523|9428|366.4
+C20H16-1y2b8osft93|icosacarbon hexadecahydride|9428|366.4
 C20H16-2gbseb7hkm2|triphenylethylene|6025|340.95
 C20H16-3kbhgvamqh|5,6-dimethylchrysene|19429|402.4|473.15
 C22H12-279u7uq0kuk|anthanthrene|9118|530.9
@@ -1068,7 +1068,7 @@ C2H3NO-pp329kcljo|methyl isocyanate|12228|228.15|311.45
 C2H3NO2-1ng5wvesxu7|nitroethylene|77197|218.15|371.65
 C2H3NO3-18oy79a0dmf|oxamic acid|974|482.15
 C2H3NaO2-qclykpk2u8|sodium acetate|517045|601.35
-C2H3O-1n14a5azflt|ac1l3jjh|141644
+C2H3O-1n14a5azflt|oxiran-2-yl|141644
 C2H3O-2d2z8jm91ep|acetyl radical|137849
 C2H3O-amn54jrzvc|vinyloxy radical|138861
 C2H3OF-542psqab8z|acetyl fluoride|11204|189.15|295.15
@@ -1112,7 +1112,7 @@ C2H4SO-zjhs785mxa|thioacetic acid|10484|256.15|366.15
 C2H4SO2-m6aw7xr221|mercaptoacetic acid|1133|257.15
 C2H4Se-18injtorsia|ethaneselenal|144227
 C2H4Si-1wmskw0p61n|ethynylsilane|136821||250.65
-C2H4Sn-1qkcrq2pi3v|ctk1g4957|14942693
+C2H4Sn-1qkcrq2pi3v|ethynylstannane|14942693
 C2H5AlCl2-11qv7o5pne|ethylaluminum dichloride|11237|305.15|467.15
 C2H5As-2588n9qwxgi|ethylarsine|6327579||309.15
 C2H5Br-1bi0tbrn4ov|bromoethane|6332|154.75|311.35|||1.75
@@ -1204,7 +1204,7 @@ C2HBr-rdtpm7eu5x|bromoethyne|136381||277.85
 C2HBrClF3-16l5p27zrzg|1-bromo-2-chloro-1,1,2-trifluoroethane|9628|146.2|325.55
 C2HBrClF3-jqxye99dip|halothane|3562|157.4|323.15|||162
 C2HCl-1vng1r1q4qf|chloroethyne|68975|147.15|243.15
-C2HCl2F-vhryw9nizr|ctk1b6630|10931411|164.35|311.15
+C2HCl2F-vhryw9nizr|1,1-dichloro-2-fluoroethene|10931411|164.35|311.15
 C2HCl2F3-1e0i13og253|1,2-Dichloro-1,1,2-trifluoroethane|9631|195.15|303.15|||1410
 C2HCl2F3-1yzbt1hmw3n|2,2-Dichloro-1,1,1-trifluoroethane|9385|166.15|300.95|||325
 C2HCl2F3-2bmf22gcvb9|1,1-Dichloro-1,2,2-trifluoroethane|13132||303.35
@@ -1749,7 +1749,7 @@ C4H9NO2-1jrkmicqvl0|butyl nitrite|10996||351.15
 C4H9NO2-1s8y1xmrfs5|tert-butyl nitrite|10906||337.15
 C4H9NO2-itc6wmgz3u|butane, 2-nitro-|11749|412.65|412.8
 C4H9NO2-zjt9hpk7b6|1-nitrobutane|12302|191.82|425.95
-C4HCl5-hvunkwhn1w|ac1o5wre|6442196
+C4HCl5-hvunkwhn1w|1,1,2,3,4-pentachlorobuta-1,3-diene|6442196
 C4HO2F7-pzcnusclfc|heptafluorobutyric acid|9777|255.65|394.65
 C4N2-103guavob7t|2-butynedinitrile|14068|293.15|349.65
 C4OF8-j5xh0dtvma|pentafluoroethyl trifluorovinyl ether|82672||281.15
@@ -2046,12 +2046,12 @@ C5N4-206jee6a6y0|methanetetracarbonitrile|141101|405.65
 C5NF11-tdmvjr4rci|undecafluoropiperidine|136658
 C6Br6-1uhydinzq03|hexabromobenzene|6905|600.15
 C6BrF5-1skknj8cvbd|bromopentafluorobenzene|9578|242.15|406.15
-C6Cl2F4-11to8eesq11|ctk0f9376|11085291
+C6Cl2F4-11to8eesq11|1,4-dichloro-2,3,5,6-tetrafluorobenzene|11085291
 C6Cl2F4-26tu6pijv82|1,2-dichloro-3,4,5,6-tetrafluorobenzene|612830||430.85
 C6Cl2F4-dnu265pu4m|1,3-dichlorotetrafluorobenzene|70977|276.35|424.2
 C6Cl3F3-1eltqd5te4a|1,3,5-trichloro-2,4,6-trifluorobenzene|67573|336.15|472.15
 C6Cl6-cxdeecuhyy|hexachlorobenzene|8370|503.15|598.15
-C6Cl8-197es2wez4l|brn 2215361|123192|365.15
+C6Cl8-197es2wez4l|1,2,3,3,5,5-hexachloro-4-(dichloromethylidene)cyclopent-1-ene|123192|365.15
 C6ClF5-29ed1hd4n6q|chloropentafluorobenzene|9579|258.15|391.11
 C6F10-230f52921b6|decafluorocyclohexene|67738||324.85
 C6F12-1mysr4fh63q|dodecafluorocyclohexane|9640|336.05
@@ -2082,7 +2082,7 @@ C6H10Br2-25d38wtishl|1,2-dibromocyclohexane|95314|436.9
 C6H10Cl2O2-4tw2ojh63l|isobutyl dichloroacetate|142133
 C6H10Cl2O2-qdnffxn1j1|butyl dichloroacetate|95921||466.65
 C6H10N2F4-y4hsxczpo4|n,n,n',n'-tetrafluoro-1,1-cyclohexanediamine|140363
-C6H10N2O-o1b8k2qi1z|ac1l3ioh|141252|437.9
+C6H10N2O-o1b8k2qi1z|hexacarbon dinitrogen decahydrogen oxide|141252|437.9
 C6H10N2O2-267anstvi46|nioxime|10300|465.15
 C6H10O-18rg6pirsez|2-methyl-2-pentenal|5319754|178.6|409.15
 C6H10O-1par5fvij3o|mesityl oxide|8858|220.35|402.85
@@ -2567,7 +2567,7 @@ C7H10N2-1of4gv5n1e6|1-methyl-1-phenylhydrazine|36299||502.15
 C7H10N2-1t00j2gitgc|2,3,5-trimethylpyrazine|26808|429.15|444.7
 C7H10N2-97zai24668|tert-butylmalononitrile|138154
 C7H10N2-gf9c09nh1u|2,4-diaminotoluene|7261|372.15|565.15
-C7H10N2O-8or9q8j7x4|ac1l3ion|141254|411.4
+C7H10N2O-8or9q8j7x4|heptacarbon dinitrogen decahydrogen oxide|141254|411.4
 C7H10O-10v8fpkizh2|3-cyclohexene-1-carboxaldehyde|7508|274.15|437.15
 C7H10O-1a1himnqp4k|2-norbornanone|10345|371.15|443.15
 C7H10O-1w6wiubra4o|nazarov carbinol|12723
@@ -2627,7 +2627,7 @@ C7H12O2-v815wy25e7|5-methylhexane-2,4-dione|138984
 C7H12O2-vdfjglsc0f|3-pentenoic acid, ethyl ester|138021||420.65
 C7H12O2-yatnbd7qh1|sec-butyl acrylate|92188||404.9
 C7H12O3-14v2jrekk1p|ethyl levulinate|10883||478.95
-C7H12O3-23tt578518e|brn 1280566|123426
+C7H12O3-23tt578518e|1,4-dimethyl-2,6,7-trioxabicyclo[2.2.2]octane|123426
 C7H12O3-24z5psynyov|glycidyl butyrate|137606
 C7H12O4-20twwtt09kh|dimethyl 2,2-dimethylmalonate|138651
 C7H12O4-8029z55frn|pimelic acid|385|377.55|615.15
@@ -2958,7 +2958,7 @@ C8H11N-o814i8yuft|n,n-dimethylaniline|949|275.25|466.15
 C8H11N-osdm3e2dih|2,4,6-trimethylpyridine|7953|228.85|443.15
 C8H11N-zsf9dx19je|3,4-dimethylaniline|7248|322.15|501.15
 C8H11NO-134p04xfyst|p-phenetidine|9076|277.85|527.15
-C8H11NO3-1sf3lfrs6lx|maybridge3_003123|2817200
+C8H11NO3-1sf3lfrs6lx|ethyl 2-methyl-4-oxo-4,5-dihydro-1H-pyrrole-3-carboxylate|2817200
 C8H12-15b81457svt|2,5-dimethyl (e)-1,3,5-hexatriene|21024
 C8H12-17lqhkau832|cyclohexane, 1,4-dimethylene-|21083
 C8H12-191ib84vgm|[3.2.1]propellane|140470
@@ -3054,7 +3054,7 @@ C8H16-1nu25oue16y|3-ethylhex-1-ene|103003||383.45
 C8H16-1o76poi7j64|cis-1,3-Dimethylcyclohexane|252361|197.64|397.55
 C8H16-1oy2kh2vi3|1-pentene, 3-ethyl-2-methyl-|140591|160.25|382.35
 C8H16-1x1e2gsc0ca|2,2-dimethylhex-3-ene|5357261||374.05
-C8H16-1z7tkezpgmj|ac1l1dfd|27533|160.25|390.7271
+C8H16-1z7tkezpgmj|1,2,3-trimethylcyclopentane|27533|160.25|390.7271
 C8H16-20egcktfew9|cis-3-octene|32935|147.15|396.15
 C8H16-226a5qrernk|2,4,4-trimethyl-2-pentene|7869|166.75|378.05
 C8H16-22od66wkkt7|trans-1-ethyl-2-methylcyclopentane|13598|164.15|394.15
@@ -3075,7 +3075,7 @@ C8H16-oun8p1bye7|cis-1,2-dimethylcyclohexane|16628|223.32|402.85
 C8H16Cl2-24z7oj5s6h2|1,1-dichlorooctane|30140
 C8H16F2-tyv5z04vvb|1,1-difluorooctane|43606
 C8H16N2-mykay6zacf|3,4,5,6-tetrahydro-3,3,6,6-tetramethylpyridazine|140531
-C8H16N2O-27r80sg1osi|ac1l3mj3|143133
+C8H16N2O-27r80sg1osi|octacarbon dinitrogen hexadecahydrogen oxide|143133
 C8H16O-18aqulilbs7|2-octanone|8093|252.84|446.15
 C8H16O-1b4uw46qi8f|2,2,4-trimethyl-3-pentanone|138611|244.13|419.15
 C8H16O-1kpo7xpledn|2-methylheptanal|86044||434.65
@@ -3112,11 +3112,11 @@ C8H17F-2staszc33e|1-fluorooctane|10027|209.15|419.15
 C8H17N-1z7fj5bmyr|n-(2-methylpropylidene)-butylamine|138856
 C8H17NO-1iae0lj2m08|octanamide|69414|378.15|512.15
 C8H17NO-2cwtrsbqt02|octanone-3-oxime|9576965
-C8H17NO-3ncq3l74sh|ctk2h9873|138960
+C8H17NO-3ncq3l74sh|N-hydroxyoctan-4-imine|138960
 C8H17NO-cdio7s1p8n|2-octanone oxime|81628|266.75
 C8H17NO-w0ukbffo7e|octanaloxime|136720
 C8H17NO2-1u4nyeph3dr|8-aminooctanoic acid|66085|467.15
-C8H17NO3-36scmc0feo|sbb056527|458464
+C8H17NO3-36scmc0feo|2-[2-(morpholin-4-yl)ethoxy]ethan-1-ol|458464
 C8H18-1g7g1dof4hy|2,3,3-trimethylpentane|11215|171.95|387.85
 C8H18-1iukn0ojcsi|3-ethyl-2-methylpentane|11863|158.15|388.75
 C8H18-1qqwivpizmt|2-methylheptane|11594|164.15|390.75
@@ -3211,7 +3211,7 @@ C8H4N2O2-1ibkn52e9em|benzene-1,4-dicarbonitrile oxide|520845
 C8H4O3-17oqzz8e1gs|phthalic anhydride|6811|404.55|558.45
 C8H4OF14-1tn4yri6drm|2,2,3,3,4,4,5,5-octafluoropentyl-1',1',2',3',3',3'-hexafluoropropyl ether|144096
 C8H5NO-28lvwdndfr2|benzoyl cyanide|11953|305.65|479.15
-C8H5SO2F3-23qw1rha6rn|ac1l4ony|161022
+C8H5SO2F3-23qw1rha6rn|1,1,1-trifluoro-4-hydroxy-4-(thiophen-2-yl)but-3-en-2-one|161022
 C8H6-1xlenu5i49j|phenylacetylene|10821|228.05|416.15
 C8H6ClNO-pbd27m7n13|4-chloro-3-methylphenyl isocyanate|11400996
 C8H6N2-1sfmbcapwc8|quinoxaline|7045|305.65|500.15
@@ -3330,7 +3330,7 @@ C9H10O5-2bvddmma78h|2-(diacetoxymethyl)furan|69181|325.15|493.15
 C9H10SO2-fe8u0v8twc|p-tosylethylene|79665
 C9H11N-22jhaycco69|5,6,7,8-tetrahydroquinoline|66335|222.634|496.65
 C9H11N-rgiwe0g6x0|1,2,3,4-tetrahydroquinoline|69460|289.91|523.65
-C9H11NO-1xr7yek2e2v|zinc03847093|518466
+C9H11NO-1xr7yek2e2v|1,3,5-trimethyl-2-nitrosobenzene|518466
 C9H11NO-etkzjntffw|4-(dimethylamino)benzaldehyde|7479|346.25|449.65
 C9H11NO-rmnu5wcmfq|n,n-dimethylbenzamide|11916|316.95|545.15
 C9H11NO2-1h0ixq755t3|l-phenylalanine|6140|556.15
@@ -3370,7 +3370,7 @@ C9H13N-119jlq6am7b|n-ethyl-m-toluidine|7603||494.15
 C9H13N-9mh279mq09|n,n-dimethyl-p-toluidine|7471|387.15|484.15
 C9H13N-g4v9qlqncl|n,n-dimethyl-m-toluidine|8488|345.15|467.15
 C9H14-1secwkl7und|1-allyl-1-cyclohexene|139483||432.15
-C9H14-1swfsxytg9f|ac1l3fp4|139834
+C9H14-1swfsxytg9f|5-methylbicyclo[2.2.2]oct-2-ene|139834
 C9H14-1txc9qw133m|bicyclo[4.2.1]non-1(8)-ene|140991
 C9H14-24lk7mrm572|5-ethylbicyclo[2.2.1]hept-2-ene|85837||416.75
 C9H14-275on6ciw9q|bicyclo[4.2.1]non-1(2)-ene|140992
@@ -3689,7 +3689,7 @@ CH4SN2-a3czng51pd|thiourea|2723790|449.15
 CH4SO-w2k4h2rxol|methanesulfenic acid|123554
 CH4SO3-8hj35xfzye|methanesulfonic acid|6395|293.15
 CH4SiO-1knk6f0lea8|methyl(oxo)silane|3362225
-CH4Te-2399dz9mrsd|methanetellurol(7ci,8ci,9ci)|356643
+CH4Te-2399dz9mrsd|tellanylmethane|356643
 CH5As-19q9i3a26qv|methylarsine|79054|130.15|275.15
 CH5N-6emnu4q4p1|methylamine|6329|179.73|266.75
 CH5NO-16muurek7ef|n-methylhydroxylamine|11647|360.65
@@ -3803,8 +3803,8 @@ CaSO4-gptsotcxag|calcium sulfate|24497|1733.15
 CaSe-unc8yebnr4|calcium selenide (case)|102107
 CaSi-ii6zifdzhn|calcium silicide|6336872|1597.15
 CaTe-2eq1aoak32n|calcium telluride|82797
-CdBr2-1551d6iph60|ag-h-12286|9816930|841.15|1136.15
-CdCl-oxryto9qkd|cadmium chloride (CdCl) (6CI,7CI,8CI,9CI)|-1
+CdBr2-1551d6iph60|cadmium dibromide|9816930|841.15|1136.15
+CdCl-oxryto9qkd|cadmium monochloride|-1
 CdCl2-22mxfu48su|cadmium chloride|24633|841.15|1237.15
 CdF2-qgtxpxxbji|cadmium fluoride|24634|1348.15|2023.15
 CdI2-1c90ofu6grq|cadmium iodide|24635|661.15|1017.15
@@ -4158,7 +4158,7 @@ NaF-18ncfac7rlv|sodium fluoride|5235|1269.15|1977.15
 NaH-28m6lk6pbtv|sodium hydride|24758|911.15
 NaH2N-1mz6v35fmw5|sodamide|24533|483.15|673.15
 NaHO-tvt2y6hxbz|sodium hydroxide|14798|596.15|1661.15
-NaHO2-17cly0gsk39|agn-pc-0474lr|23669912
+NaHO2-17cly0gsk39|sodium hydrogen dioxide|23669912
 NaHS-g7y7kd2hr6|sodium hydrosulfide|28015|623.15
 NaHSO3-1gbv03h3a7v|sodium bisulfite|23665763
 NaHSO4-y8gtj67dvi|sodium hydrogen sulfate|516919|588.15
@@ -4223,7 +4223,7 @@ PF3-alko2f24pn|phosphorus trifluoride|62665|121.65|171.35
 PF5-14nfxq2p6qa|pentafluorophosphorane|24295|179.35|188.55
 PH2-26cfc0hu8q7|phosphino|139579
 PH2Cl-i4bvt7kn1a|phosphonium chloride|161938
-PH2F-1ile0of01yu|phosphinous fluoride(8ci,9ci)|12056230
+PH2F-1ile0of01yu|fluorophosphane|12056230
 PH2I-2dst6pl8qqf|phosphinous iodide|17785276
 PH3-er9assmnb3|phosphine (PH3)|24404|139.35|185.4
 PH3O-zc7d8aokp1|phosphinous acid|143409
@@ -4376,7 +4376,7 @@ SiH3I-2e6ek07zhop|silane, iodo-|139512|216.15|318.75
 SiH4-6k9l3dxcub|silane|23953|88.15|161.25
 SiH4O4-jzd6zsb3mh|silicic acid
 SiH4S-19kwnx0qzjq|sulfanylsilane|139670
-SiH5N-sbpkpcispv|ctk0h9592|14094712
+SiH5N-sbpkpcispv|silanamine|14094712
 SiHCl3-4wuaa162v0|trichlorosilane|24811|144.95|306.15
 SiHI3-1v6pgfm3g80|triiodosilane|139463|281.15
 SiHNO-1wf7p5tcsin|silicon nitride oxide (si2n2o)|6336883
@@ -4473,7 +4473,7 @@ TiO2-1i3dyee3tac|titanium dioxide|26042|2116.15|3023.15
 TiP-1uef2awme7p|phosphanylidynetitanium|82856|2263.15
 TiS2-1tpbbj9yvbb|titanium(iv) sulfide|61544
 TiSe2-34n9uzny21|titanium selenide|82909
-TiSi-69dx3q7w62|einecs 234-900-1|72720436
+TiSi-69dx3q7w62|titanium silicide|72720436
 TiSi2-8m9rjvx7sq|titanium silicide|6336889|1773.15
 TiTe2-b37bh8fpbh|titanium telluride|82912
 TlAs-22v6btk0p6u|arsanylidynethallium|82785
@@ -4501,7 +4501,7 @@ USe2-r9qv3fq52g|uranium selenide (use2)|82939
 USi2-1ewh2wrjc9t|uranium silicide|6336890
 UTe2-wxtk95lvyq|uranium telluride (ute2)|82940
 VB-9eeo7z83yq|boranylidynevanadium|82883|2523.15
-VBr2-1uto0vnq73k|ctk4c5965|10285888
+VBr2-1uto0vnq73k|vanadium dibromide|10285888
 VCl2-jh3uje56vn|vanadium dichloride|66355|1623.15
 VCl4-9mu7i9qmct|vanadium tetrachloride|24273|245.15|424.15
 VI2-2egwsn58ctg|vanadium iodide (VI2)|84959
@@ -4568,5 +4568,5 @@ ZrO2-1dtn4wqe3fu|zirconia|62395|2983.15|4573.15
 ZrP-2cg2gj2d5s7|phosphanylidynezirconium|82860
 ZrSb-11seun76jpe|stibanylidynezirconium|112417
 ZrSe2-1twlicbetw9|zirconium selenide (zrse2)|82961
-ZrSi-1dzeglf3rac|einecs 235-247-5|17770518
+ZrSi-1dzeglf3rac|zirconium silicide|17770518
 ZrSi2-g4ad0sli93|zirconium silicide|6336892|1893.15
