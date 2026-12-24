@@ -21,6 +21,7 @@ export const ROCK_LAND = {
   purest: 0.65,
   greenAtRim: 0.4,
   sharedBearings: 6,
+  seat: { bearings: 24, from: 3, rims: [0.7, 0.85, 1] },
   aboveSea: 1.3,
   pillarMargin: 0.03,
   solidFrom: 0.4,
@@ -144,6 +145,12 @@ const roomBeside = (grid: CellGrid, reach: number): number => {
   return Math.max(0, 0.5 - reach / narrowest);
 };
 
+function seatOf(planet: Planet, up: Vec3, reach: number): number {
+  const rims = reach < ROCK_LAND.seat.from ? [1] : ROCK_LAND.seat.rims;
+  const heights = rims.flatMap((share) => ringAround(up, reach * share, ROCK_LAND.seat.bearings).map((point) => surfaceRadius(planet, point) * dot(point, up)));
+  return Math.min(surfaceRadius(planet, up), ...heights);
+}
+
 function rockIn({ tier, grid, cell, planet, models, isClear }: Plot, attempt: number): Rock | undefined {
   const { seed } = planet;
   const { side, smallest, largest, rarity, steepest, margin, kinds, bearings } = ROCK_TIERS[tier];
@@ -169,7 +176,7 @@ function rockIn({ tier, grid, cell, planet, models, isClear }: Plot, attempt: nu
   const [east, turn] = [anyPerpendicular(up), roll(SALT.turn, 0) * FULL_TURN];
   const north = cross(up, east);
   const ahead = normalize([0, 1, 2].map((axis) => east[axis]! * Math.cos(turn) + north[axis]! * Math.sin(turn)) as unknown as Vec3);
-  return { kind, model, foot: scale(up, lowest - ROCK_KINDS[kind].sinks * size), up, ahead, aside: cross(ahead, up), size, reach, top: models[model]!.top * size, own: roll(SALT.turn, 1) };
+  return { kind, model, foot: scale(up, seatOf(planet, up, reach) - ROCK_KINDS[kind].sinks * size), up, ahead, aside: cross(ahead, up), size, reach, top: models[model]!.top * size, own: roll(SALT.turn, 1) };
 }
 
 function firstFitting(plot: Plot): Rock | undefined {

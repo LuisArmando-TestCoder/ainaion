@@ -72,6 +72,19 @@ test('no cliff leans out over the foot of its own rock', () => {
   }
 });
 
+test('no tower hangs over a dip: its whole drawn foot is under the ground', () => {
+  for (const { kind, model, foot, up, ahead, aside, size } of towers) {
+    const { segments, out, rise } = rocks.models[model]!;
+    for (let segment = 0; segment < segments; segment++) {
+      const angle = (segment / segments) * 2 * Math.PI;
+      const parts = [Math.cos(angle) * out[segment]! * size, rise[segment]! * size, Math.sin(angle) * out[segment]! * size] as const;
+      const corner = [0, 1, 2].map((axis) => foot[axis]! + ahead[axis]! * parts[0] + up[axis]! * parts[1] + aside[axis]! * parts[2]) as unknown as Vec3;
+      const above = length(corner) - surfaceRadius(planet, normalize(corner));
+      assert.ok(above < -0.15, `${kind} ${above.toFixed(2)} m over the ground`);
+    }
+  }
+});
+
 test('a rock is ground to stand on, a wall to stop at and stone under the feet', () => {
   const ground = planetGround(planet, undefined, undefined, undefined, undefined, rocks);
   for (const mesa of towers.filter(({ kind }) => kind === 'mesa').slice(0, 20)) {
