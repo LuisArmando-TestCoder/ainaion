@@ -13,6 +13,7 @@ export interface DebugState {
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
   readonly ruins: readonly number[];
+  readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];

@@ -19,19 +19,19 @@ function eased(share: number): number {
 
 const between = (a: Vec3, b: Vec3, share: number): Vec3 => add(a, scale(add(b, scale(a, -1)), share));
 
-export function towardTheBeingsEyes(pose: CameraPose, being: Vec3, facing: Vec3, gaze: Vec3, share: number): CameraPose {
+export function towardTheBeingsEyes(pose: CameraPose, being: Vec3, facing: Vec3, gaze: Vec3, share: number, lowered = 0): CameraPose {
   if (share <= 0) {
     return pose;
   }
   const eyes = add(being, add(scale(normalize(being), POINT_OF_VIEW.eyeHeight), scale(facing, POINT_OF_VIEW.eyeAhead)));
   const pastTheShoulder = scale(cross(normalize(being), facing), POINT_OF_VIEW.roundTheHead * Math.sin(Math.PI * share ** POINT_OF_VIEW.roundsLate));
-  return { ...pose, eye: add(between(pose.eye, eyes, share), pastTheShoulder), target: between(pose.target, add(eyes, scale(gaze, POINT_OF_VIEW.looksAhead)), share) };
+  return { ...pose, eye: add(between(pose.eye, eyes, share), pastTheShoulder), target: between(pose.target, add(eyes, scale(sub(gaze, scale(normalize(being), lowered)), POINT_OF_VIEW.looksAhead)), share) };
 }
 
 export interface PointOfView {
   readonly toggle: () => void;
   readonly isFirstPerson: () => boolean;
-  readonly view: (pose: CameraPose, being: Vec3, facing: Vec3, seconds: number) => CameraPose;
+  readonly view: (pose: CameraPose, being: Vec3, facing: Vec3, seconds: number, lowered?: number) => CameraPose;
   readonly carry: (direction: (world: Vec3) => Vec3) => void;
 }
 
@@ -45,7 +45,7 @@ export function createPointOfView(): PointOfView {
       firstPerson = !firstPerson;
     },
     isFirstPerson: () => firstPerson,
-    view: (pose, being, facing, seconds) => {
+    view: (pose, being, facing, seconds, lowered) => {
       const step = seconds / POINT_OF_VIEW.switchSeconds;
       switched = Math.min(1, Math.max(0, switched + (firstPerson ? step : -step)));
       const share = eased(switched);
@@ -53,7 +53,7 @@ export function createPointOfView(): PointOfView {
       const from = share <= 0 || gaze === null ? alongTheGround(sub(pose.target, pose.eye), being) : gaze;
       const turned = share <= 0 ? 0 : 1 - Math.exp(-POINT_OF_VIEW.gazeTurnsPerSecond * seconds);
       gaze = alongTheGround(between(from, ahead, turned), being);
-      return towardTheBeingsEyes(pose, being, ahead, gaze, share);
+      return towardTheBeingsEyes(pose, being, ahead, gaze, share, lowered);
     },
     carry: (direction) => {
       gaze = gaze === null ? null : direction(gaze);

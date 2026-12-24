@@ -1,8 +1,11 @@
 import { FARTHEST_ZOOM, NEAREST_ZOOM } from './follow-camera.ts';
+import { handsFrom, type HandsCommand } from './rowing.ts';
 import { STILL, withoutDeadZone, type MoveCommand } from './steering.ts';
 
 export interface Controls {
   readonly move: MoveCommand;
+  readonly hands: HandsCommand;
+  readonly boards: boolean;
   readonly looking: boolean;
   readonly orbit: number;
   readonly pitch: number;
@@ -13,6 +16,7 @@ export interface Input {
   readonly read: (seconds: number) => Controls;
   readonly setZoom: (zoom: number) => void;
   readonly lookTo: (around: number, up: number) => void;
+  readonly stepAboard: () => void;
   readonly lockSprint: (locked: boolean) => void;
 }
 
@@ -29,8 +33,11 @@ const LOOK_LEFT_KEYS = ['ArrowLeft'];
 const LOOK_RIGHT_KEYS = ['ArrowRight'];
 const LOOK_UP_KEYS = ['ArrowUp'];
 const LOOK_DOWN_KEYS = ['ArrowDown'];
+const LEFT_OAR_KEYS = ['KeyQ'];
+const RIGHT_OAR_KEYS = ['KeyE'];
+const BOARD_KEY = 'KeyB';
 const PAGE_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11 } as const;
+const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11, board: 3, leftOar: 6, rightOar: 7, leftOarBack: 4, rightOarBack: 5 } as const;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const LOOK_RADIANS_PER_SECOND = 2.2;
 const PITCH_INPUT_LIMIT = 1.4;
@@ -46,6 +53,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   let walking = false;
   let sprintLatched = false;
   let sprintLocked = false;
+  let boards = false;
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
@@ -60,6 +68,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (!isListening()) return;
     if (PAGE_KEYS.has(event.code)) event.preventDefault();
     if (WALK_TOGGLE_KEYS.has(event.code) && !event.repeat) walking = !walking;
+    if (event.code === BOARD_KEY && !event.repeat) boards = true;
     held.add(event.code);
   }, heard);
   window.addEventListener('keyup', (event) => held.delete(event.code), heard);
@@ -83,17 +92,19 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     { passive: true, signal },
   );
 
-  const readPad = (): { readonly move: readonly [number, number]; readonly look: readonly [number, number]; readonly sprinting: boolean; readonly sliding: boolean; readonly jumping: boolean } => {
+  const readPad = (): { readonly move: readonly [number, number]; readonly look: readonly [number, number]; readonly sprinting: boolean; readonly sliding: boolean; readonly jumping: boolean; readonly oars: readonly [number, number] } => {
     const pad = connectedPad();
-    if (!pad) return { move: [0, 0], look: [0, 0], sprinting: false, sliding: false, jumping: false };
+    if (!pad) return { move: [0, 0], look: [0, 0], sprinting: false, sliding: false, jumping: false, oars: [0, 0] };
     const pressed = pad.buttons.map((button) => button.pressed);
     const justPressed = (index: number): boolean => pressed[index] === true && padButtonsBefore[index] !== true;
     if (justPressed(PAD.sprintLatch)) sprintLatched = !sprintLatched;
     if (justPressed(PAD.walkToggle)) walking = !walking;
+    if (justPressed(PAD.board)) boards = true;
     padButtonsBefore = pressed;
+    const squeezed = (forward: number, back: number): number => (pad.buttons[forward]?.value ?? 0) - (pad.buttons[back]?.value ?? 0);
     const move = withoutDeadZone(pad.axes[PAD.moveX] ?? 0, pad.axes[PAD.moveY] ?? 0);
     if (move[0] === 0 && move[1] === 0) sprintLatched = false;
-    return { move, look: withoutDeadZone(pad.axes[PAD.lookX] ?? 0, pad.axes[PAD.lookY] ?? 0), sprinting: sprintLatched || PAD.sprintButtons.some((index) => pressed[index] === true), sliding: PAD.slideButtons.some((index) => pressed[index] === true), jumping: PAD.jumpButtons.some((index) => pressed[index] === true) };
+    return { move, look: withoutDeadZone(pad.axes[PAD.lookX] ?? 0, pad.axes[PAD.lookY] ?? 0), sprinting: sprintLatched || PAD.sprintButtons.some((index) => pressed[index] === true), sliding: PAD.slideButtons.some((index) => pressed[index] === true), jumping: PAD.jumpButtons.some((index) => pressed[index] === true), oars: [squeezed(PAD.leftOar, PAD.leftOarBack), squeezed(PAD.rightOar, PAD.rightOarBack)] };
   };
 
   return {
@@ -116,7 +127,15 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         jumping: anyHeld(JUMP_KEYS) || pad.jumping,
         digging: anyHeld(DIG_KEYS),
       };
-      return { move, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
+      const both = keys[1] - pad.move[1];
+      const hands: HandsCommand = {
+        ...handsFrom(both, axis(LEFT_OAR_KEYS, LEFT_KEYS) + pad.move[0] + pad.oars[0], axis(RIGHT_OAR_KEYS, RIGHT_KEYS) - pad.move[0] + pad.oars[1]),
+        hard: sprintLocked || sprintLatched || anyHeld(SPRINT_KEYS),
+        hold: move.jumping,
+      };
+      const isBoarding = boards;
+      boards = false;
+      return { move, hands, boards: isBoarding, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
     },
     setZoom: (value) => {
       zoom = value;
@@ -124,6 +143,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     lookTo: (around, up) => {
       orbit = around;
       pitch = clampPitch(-up);
+    },
+    stepAboard: () => {
+      boards = true;
     },
     lockSprint: (locked) => {
       sprintLocked = locked;
