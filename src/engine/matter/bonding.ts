@@ -74,21 +74,31 @@ export function chargesOf(elements: readonly Element[], pairs: readonly number[]
   return owed === 0 ? charges : undefined;
 }
 
+const LARGEST_WALK = 512;
+const walk = { order: new Uint16Array(LARGEST_WALK), seen: new Uint32Array(LARGEST_WALK), round: 0 };
+
 export function smallestRing(from: number, to: number, neighbours: readonly (readonly number[])[], largest = 6): number {
-  let front = [from];
-  const seen = new Set(front);
+  const { order, seen } = walk;
+  const round = ++walk.round;
+  let first = 0;
+  let end = 1;
+  order[0] = from;
+  seen[from] = round;
   for (let size = 2; size <= largest; size++) {
-    const next: number[] = [];
-    for (const atom of front) {
-      for (const step of neighbours[atom]!) {
-        if (size === 2 && step === to) continue;
-        if (step === to) return size;
-        if (seen.has(step)) continue;
-        seen.add(step);
-        next.push(step);
+    const last = end;
+    for (; first < last; first++) {
+      const near = neighbours[order[first]!]!;
+      for (let index = 0; index < near.length; index++) {
+        const step = near[index]!;
+        if (step === to) {
+          if (size === 2) continue;
+          return size;
+        }
+        if (seen[step] === round) continue;
+        seen[step] = round;
+        order[end++] = step;
       }
     }
-    front = next;
   }
   return 0;
 }

@@ -6,15 +6,17 @@ import { MEDUSA_WATER } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { BELL_GRID, BELL_LAYERS, WING_GRID } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { add, anyPerpendicular, distanceBetween, dot, invert, length, lookAt, multiply, nearestOn, normalize, mix, perspectiveReversedInfinite, scale, sidePlanes, sphereTouches, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { stridedGridIndices } from '../src/engine/mesh/strided-grid.ts';
-import { bodyOf, createMedusaShoal, DAY_SECONDS, darkNear, FIRST_HOME, liftAt, MEDUSA, MEDUSA_DANCE, MEDUSA_FLOCKS, MEDUSA_KINDS, type MedusaPose, nightCurrentAt, PLANET, squeezeAt, sunDirection } from '../src/engine/world/index.ts';
+import { bodyOf, createMedusaShoal, DAY_SECONDS, darkNear, FIRST_HOME, liftAt, MEDUSA, MEDUSA_DANCE, MEDUSA_FLOCKS, MEDUSA_KINDS, MEDUSA_SHOAL, type MedusaPose, nightCurrentAt, PLANET, squeezeAt, sunDirection } from '../src/engine/world/index.ts';
 
 const MOST_POINTS = 0.52e6;
-const SHARES = { middle: 0.25, far: 0.07, tiny: 0.02 };
+const SHARES = { middle: 0.25, far: 0.07, tiny: 0.02, speck: 0.006 };
 const STEP = 1 / 20;
-const FASTEST = 4.8;
-const LEAST_GAP = 4;
+const FASTEST = 3.6;
+const LEAST_GAP = 0.3;
+const LEAST_BETWEEN_FLOCKS = 12;
+const CHARACTER_TALL = 1.8;
 const HOME: Vec3 = scale(FIRST_HOME, PLANET.radius);
-const hills = ([x, , z]: Vec3): number => PLANET.radius + 24 + 20 * Math.sin(x * 9) * Math.cos(z * 7);
+const hills = ([x, , z]: Vec3): number => PLANET.radius + 6 + 5 * Math.sin(x * 9) * Math.cos(z * 7);
 const newShoal = (seconds: number) => createMedusaShoal(MEDUSA_FLOCKS, { skyline: hills, closed: [] }, HOME, seconds);
 
 
@@ -40,11 +42,11 @@ test('a farther medusa uses the corners of the near one, reaches the same edge a
   };
   const lastCorner = (WING_GRID.along + 1) * (WING_GRID.across + 1) - 1;
   assert.ok(pointsOf(MEDUSA_LEVELS.near) < MOST_POINTS, `${pointsOf(MEDUSA_LEVELS.near)} points`);
-  for (const name of ['middle', 'far', 'tiny'] as const) {
+  for (const name of ['middle', 'far', 'tiny', 'speck'] as const) {
     assert.equal(stridedGridIndices(WING_GRID, ...MEDUSA_LEVELS[name].wing).reduce((most, corner) => Math.max(most, corner)), lastCorner);
     assert.ok(pointsOf(MEDUSA_LEVELS[name]) < SHARES[name] * pointsOf(MEDUSA_LEVELS.near), `${name}: ${pointsOf(MEDUSA_LEVELS[name])} points`);
   }
-  assert.deepEqual([0.3, 0.1, 0.04, 0.01].map(levelFor), ['near', 'middle', 'far', 'tiny']);
+  assert.deepEqual([0.3, 0.1, 0.04, 0.02, 0.01].map(levelFor), ['near', 'middle', 'far', 'tiny', 'speck']);
 });
 
 test('the strands take short steps, however long the frame', () => {
@@ -62,16 +64,20 @@ test('through a whole day the flocks stay in the dark, over the ground, slow, an
     const poses = shoal.poses(1);
     const bodies = poses.map(({ at, axis }, slot) => bodyOf(shoal.medusas[slot]!, at, axis));
     poses.forEach((pose, slot) => {
-      assert.ok(distanceBetween(pose.at, before[slot]!.at) / STEP < FASTEST, `medusa ${slot} raced at ${seconds}`);
+      const isInSight = distanceBetween(pose.at, HOME) < MEDUSA_SHOAL.outOfSight - 20;
+      assert.ok(!isInSight || distanceBetween(pose.at, before[slot]!.at) / STEP < FASTEST, `medusa ${slot} raced at ${seconds}`);
       assert.ok(Math.abs(dot(pose.axis, pose.side)) < 1e-6 && Math.abs(length(pose.axis) - 1) < 1e-6);
     });
     before = poses;
     if (index % 5 !== 0) continue;
     const sun = sunDirection(seconds);
+    const middles = MEDUSA_FLOCKS.map((_, flock) => shoal.middleOf(flock));
+    middles.forEach((middle, flock) => middles.slice(flock + 1).forEach((other) => assert.ok(distanceBetween(middle, other) > LEAST_BETWEEN_FLOCKS, `two flocks met at ${seconds}`)));
     bodies.forEach((body, slot) => {
       assert.equal(shownUnder(body.from, sun), 1, `medusa ${slot} met the day at ${seconds}`);
       assert.ok(length(body.to) > hills(normalize(body.to)), `medusa ${slot} dragged on the ground at ${seconds}`);
       bodies.slice(slot + 1).forEach((other) => {
+        if (distanceBetween(body.from, other.from) > 6) return;
         const gap = Math.min(...[0, 0.25, 0.5, 0.75, 1].map((share) => mix(body.from, body.to, share)).map((point) => distanceBetween(point, nearestOn(other, point)))) - body.radius - other.radius;
         assert.ok(gap > LEAST_GAP, `medusa ${slot} came within ${gap} metres at ${seconds}`);
       });
@@ -79,19 +85,44 @@ test('through a whole day the flocks stay in the dark, over the ground, slow, an
   }
 });
 
-test('no flock is larger than six, and all of them fit on the graphics card', () => {
-  assert.ok(MEDUSA_FLOCKS.every((flock) => flock.length <= 6));
+test('every kind has one flock of nine, each medusa about as tall as the character, and all of them fit on the graphics card', () => {
+  assert.deepEqual(MEDUSA_FLOCKS.map(([first]) => first!.kind).sort(), Object.keys(MEDUSA_KINDS).sort());
+  for (const flock of MEDUSA_FLOCKS) {
+    assert.equal(flock.length, 9);
+    for (const { kind, radius } of flock) {
+      assert.equal(kind, flock[0]!.kind);
+      const tall = radius * (MEDUSA_KINDS[kind].tall + MEDUSA_KINDS[kind].armsLong);
+      assert.ok(tall > CHARACTER_TALL * 0.8 && tall < CHARACTER_TALL * 1.2, `${kind} is ${tall} metres tall`);
+    }
+  }
   assert.ok(MEDUSA_FLOCKS.flat().length <= MEDUSA.mostShown);
 });
 
-test('a flock comes to whoever watches from the night, and waits at its edge for whoever is in the day', () => {
-  const night = scale(sunDirection(0), -PLANET.radius);
-  const shoal = createMedusaShoal(MEDUSA_FLOCKS, { skyline: hills, closed: [] }, HOME, 0);
-  for (let seconds = STEP; seconds < 200; seconds += STEP) shoal.step(night, seconds);
-  const middles = MEDUSA_FLOCKS.map((_, flock) => normalize(shoal.middleOf(flock)));
-  assert.ok(Math.min(...middles.map((middle) => distanceBetween(scale(middle, PLANET.radius), night))) < MEDUSA_DANCE.staysWithin);
+test('the flocks come to whoever watches from the night, and wait at its edge for whoever is in the day', () => {
+  const night = scale(sunDirection(100), -hills(scale(sunDirection(100), -1)));
+  const shoal = newShoal(0);
+  for (let seconds = STEP; seconds < 100; seconds += STEP) shoal.step(night, seconds);
+  MEDUSA_FLOCKS.forEach((_, flock) => assert.ok(distanceBetween(shoal.middleOf(flock), night) < 90, `flock ${flock} stayed away`));
   const sun = sunDirection(0);
   assert.ok(dot(darkNear(normalize(add(sun, [0.1, 0, 0])), sun), sun) <= MEDUSA_DANCE.darkEnough + 1e-9);
+});
+
+test('a flock left behind is only ever carried where nobody can see it', () => {
+  const shoal = newShoal(0);
+  const away = scale(normalize(add(FIRST_HOME, [0.9, 0.2, 0.7])), PLANET.radius);
+  let before = MEDUSA_FLOCKS.map((_, flock) => shoal.middleOf(flock));
+  let carried = 0;
+  for (let seconds = STEP; seconds < 60; seconds += STEP) {
+    shoal.step(away, seconds, [HOME]);
+    const middles = MEDUSA_FLOCKS.map((_, flock) => shoal.middleOf(flock));
+    middles.forEach((middle, flock) => {
+      if (distanceBetween(middle, before[flock]!) < 5) return;
+      carried += 1;
+      for (const eye of [away, HOME]) for (const place of [middle, before[flock]!]) assert.ok(distanceBetween(eye, place) > MEDUSA_SHOAL.outOfSight - 10);
+    });
+    before = middles;
+  }
+  assert.ok(carried <= MEDUSA_FLOCKS.length);
 });
 
 test('the night current neither piles up nor runs out anywhere, and is slower than a medusa', () => {
@@ -115,7 +146,7 @@ test('a medusa is moved and drawn only while the player or a portal looks its wa
   const shoal = newShoal(0);
   const poses = shoal.poses(1);
   const middle = shoal.middleOf(0);
-  const camera = sub(middle, scale(normalize(middle), 130));
+  const camera = sub(middle, scale(normalize(middle), 14));
   const aside = anyPerpendicular(normalize(middle));
   const nudged = add(middle, [1, 0, 0]);
   const towards = lookingAt(camera, nudged, poses, aside);

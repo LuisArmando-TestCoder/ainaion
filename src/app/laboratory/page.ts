@@ -6,7 +6,7 @@ export type PageName = (typeof PAGES)[number];
 export const PAGE_TITLES: Readonly<Record<PageName, string>> = { jar: 'Jar', atoms: 'Atoms', pairs: 'Pairs', shelf: 'Shelf', method: 'Method' };
 export type Views = Readonly<Record<PageName, string>>;
 
-const page = (name: PageName, inside: string): string => `<section class="lab-page" data-page="${name}" aria-label="${PAGE_TITLES[name]}"><img class="lab-view" data-view="${name}" alt="" decoding="async"><div class="sheet">${inside}</div></section>`;
+const page = (name: PageName, inside: string): string => `<section class="slide" data-page="${name}" aria-label="${PAGE_TITLES[name]}"><img class="lab-view" data-view="${name}" alt="" decoding="async"><div class="sheet">${inside}</div></section>`;
 
 const JAR_PAGE = `
 <div class="jar-glass"><canvas id="jar-view" aria-label="A glass jar with the molecule turning inside. Drag to turn it."></canvas><div class="lab-warning" data-part="flat"></div></div>
@@ -64,5 +64,6 @@ const METHOD_PAGE = `
 </div>`;
 
 export const LABORATORY = `
-<div class="lab-pages" tabindex="0" data-part="pages">${page('jar', JAR_PAGE)}${page('atoms', ATOMS_PAGE)}${page('pairs', PAIRS_PAGE)}${page('shelf', SHELF_PAGE)}${page('method', METHOD_PAGE)}</div>
-<header class="lab-top"><button data-act="close">Close</button><nav aria-label="Pages of the laboratory">${PAGES.map((name) => `<button data-go="${name}">${PAGE_TITLES[name]}</button>`).join('')}</nav></header>`;
+<div class="slides" tabindex="0" data-part="pages">${page('jar', JAR_PAGE)}${page('atoms', ATOMS_PAGE)}${page('pairs', PAIRS_PAGE)}${page('shelf', SHELF_PAGE)}${page('method', METHOD_PAGE)}</div>
+<button class="lab-close" data-act="close">Close</button>
+<nav class="slide-names" aria-label="Pages of the laboratory">${PAGES.map((name) => `<button data-go="${name}">${PAGE_TITLES[name]}</button>`).join('')}</nav>`;

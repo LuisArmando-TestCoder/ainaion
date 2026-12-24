@@ -1,36 +1,30 @@
-/** @central The look of the laboratory: the world's own menu, laid over the world's own meadows. White Archivo on a still of the world, large words for what can be done, small columns for what is known, no boxes. Text never shares space with the header or the jar, because each has its own place in the grid. */
+/** @central The look of the laboratory: the world's own menu, laid over the world's own meadows. White Archivo on a still of the world, large words for what can be done, small columns for what is known, no boxes. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Text never shares space with the header or the jar, because each has its own place in the grid. */
 import { INKS } from './paint.ts';
 
-export const MENU_SIZES = '--edge: clamp(14px, 2.6vmin, 30px); --label: clamp(14px, 2.5vmin, 22px); --title: clamp(28px, 6vmin, 54px); --small: clamp(11px, 1.65vmin, 13.5px);';
-
 export const LOOK = `
-.lab { ${MENU_SIZES} --deep: ${INKS.deep}; --read: max(13px, var(--small)); --top: calc(var(--edge) * 2 + 30px); position: fixed; inset: 0; z-index: 5; overflow: hidden; color-scheme: dark; background: var(--deep); color: #fff; font: 400 var(--label)/1.2 Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 125%; letter-spacing: -0.01em; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); }
+.lab { --deep: ${INKS.deep}; --title: clamp(28px, 6.4vmin, 64px); --read: max(13px, var(--small)); --top: calc(var(--edge) * 2 + 1.2 * var(--label)); --bottom: calc(var(--edge) * 2 + var(--line)); position: fixed; inset: 0; z-index: 5; overflow: hidden; color-scheme: dark; background: var(--deep); text-shadow: var(--glow); }
+.lab[data-alone] { --top: var(--edge); }
 .lab *, .lab *::before, .lab *::after { box-sizing: border-box; min-width: 0; }
-.lab button { all: unset; box-sizing: border-box; cursor: pointer; transition: opacity 0.2s; }
-.lab button:hover:not([disabled]) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.28em; }
-.lab :is(button, input, select, a, .lab-pages):focus-visible { outline: 1.5px solid #fff; outline-offset: 3px; }
-.lab .lab-pages:focus-visible { outline-offset: -3px; }
-.lab button[disabled] { opacity: 0.4; cursor: default; }
+.lab button[disabled] { opacity: 0.4; cursor: default; text-decoration: none; }
+.lab :is(input, select, a, .slides):focus-visible { outline: 1.5px solid #fff; outline-offset: 3px; }
+.lab .slides:focus-visible { outline-offset: -3px; }
 .lab :is(h1, h2, p, dl, dd, ul) { margin: 0; padding: 0; }
 .lab h2 { font-size: inherit; font-weight: 700; }
 .lab a { color: inherit; text-underline-offset: 0.28em; }
 .lab :is(sub, sup) { font-size: 0.7em; line-height: 0; }
 .lab [hidden] { display: none !important; }
 
-.lab-top { position: absolute; top: 0; left: 0; right: 0; height: var(--top); padding: 0 calc(var(--edge) - 6px); display: flex; justify-content: space-between; align-items: center; gap: 12px; pointer-events: none; }
-.lab-top button { pointer-events: auto; padding: 12px 6px; opacity: 0.8; white-space: nowrap; }
-.lab-top nav { display: flex; gap: clamp(0px, 3vmin - 11px, 22px); margin-left: auto; }
-.lab-top button:is(:hover, [aria-current="true"]) { opacity: 1; }
-.lab-top button[aria-current="true"] { font-weight: 700; }
-
-.lab-pages { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
-.lab-pages::-webkit-scrollbar { display: none; }
-.lab-page { contain: strict; position: relative; flex: 0 0 100%; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.lab .slides { inset: 0; mask: none; }
+.lab .slide { position: relative; padding: 0; contain: strict; }
+.lab .slide-names { position: absolute; }
+.lab-close { position: absolute; left: var(--edge); top: var(--edge); opacity: 0.75; }
+.lab-close::before { content: ""; position: absolute; inset: -12px; }
+.lab-close:is(:hover, :focus-visible) { opacity: 1; }
 .lab-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sheet { position: absolute; inset: var(--top) 0 0; padding: 6px var(--edge) var(--edge); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; font-size: var(--read); line-height: 1.5; letter-spacing: 0; container: sheet / inline-size; }
+.sheet { position: absolute; inset: var(--top) 0 var(--bottom); padding: 6px var(--edge) 12px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; font-size: var(--read); line-height: 1.5; letter-spacing: 0; container: sheet / inline-size; }
 .sheet > * { max-width: 100%; }
 
-.title { display: flex; flex-direction: column; align-items: flex-start; font-size: var(--title); line-height: 1.04; letter-spacing: -0.025em; }
+.title { display: flex; flex-direction: column; align-items: flex-start; font-size: var(--title); line-height: 1; letter-spacing: -0.04em; }
 .lab .title h1 { font-size: inherit; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
 .title [data-length="long"] { font-size: 0.68em; line-height: 1.1; }
 .title [data-length="longest"] { font-size: max(15px, 0.42em); line-height: 1.2; letter-spacing: -0.01em; }
@@ -40,11 +34,11 @@ export const LOOK = `
 .columns h2 { margin-bottom: 0.45em; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 1.6em; font-variant-numeric: tabular-nums; }
 .traits { list-style: none; }
-.groups { display: inline-flex; flex-wrap: wrap; gap: 2px 0.42em; font-size: clamp(17px, 2.6vmin, 24px); font-variant-numeric: tabular-nums; }
-.groups span { display: inline-flex; flex-direction: column; }
-.groups b { font-weight: 700; line-height: 1.1; }
-.groups i { font-style: normal; font-size: 11.5px; line-height: 1.25; }
-.groups .zeros b { font-weight: 400; }
+.digits { display: inline-flex; flex-wrap: wrap; gap: 2px 0.42em; font-size: clamp(17px, 2.6vmin, 24px); font-variant-numeric: tabular-nums; }
+.digits span { display: inline-flex; flex-direction: column; }
+.digits b { font-weight: 700; line-height: 1.1; }
+.digits i { font-style: normal; font-size: 11.5px; line-height: 1.25; }
+.digits .zeros b { font-weight: 400; }
 .notes { font-stretch: 100%; display: flex; flex-wrap: wrap; gap: 0 1.6em; font-variant-numeric: tabular-nums; }
 
 [data-page="jar"] .sheet { display: grid; padding: 0; overflow: hidden; container-type: normal; grid-template: "made glass recipe" minmax(0, 1fr) "foot foot foot" auto "strip strip strip" auto / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); }
@@ -53,6 +47,7 @@ export const LOOK = `
 #jar-view:active { cursor: grabbing; }
 .jar-text, .jar-made { display: contents; }
 .jar-made, .jar-recipe { padding: 6px var(--edge) 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
+:is(.jar-made, [data-page="atoms"], [data-page="pairs"]) .title { font-size: max(28px, min(var(--title), 4.4vw)); }
 .jar-made { grid-area: made; display: flex; flex-direction: column; gap: 1.6em; }
 .jar-recipe { grid-area: recipe; }
 .jar-facts { display: grid; gap: 1.1em; align-content: start; }
@@ -118,7 +113,7 @@ export const LOOK = `
 .lab[data-drawn="flat"] #jar-view { visibility: hidden; }
 .lab-warning svg { width: min(90%, 420px); height: auto; max-height: 80%; }
 
-@container table (max-width: 620px) {
+@container table (max-width: 540px) {
   .table { grid-template-columns: repeat(40, minmax(0, 1fr)); }
   .table button { grid-column: var(--fold-column); grid-row: var(--fold-row); }
 }
@@ -140,7 +135,7 @@ export const LOOK = `
 }
 @media (max-width: 480px) { .lab { font-stretch: 105%; } }
 @media (pointer: coarse) {
-  .lab :is(.choice, .under, .lab-top) button { min-height: 44px; padding-block: 11px; }
+  .lab :is(.choice, .under) button { min-height: 44px; padding-block: 11px; }
   .steps button { width: 46px; height: 44px; line-height: 44px; }
   .lab input[type=range] { height: 44px; }
   .title button { padding: 5px 0; }

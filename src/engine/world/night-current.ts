@@ -3,8 +3,8 @@ import type { Vec3 } from '../math/vec3.ts';
 
 export const NIGHT_CURRENT = {
   eddies: [
-    { metres: 210, pace: 0.46, turnsIn: 190 },
-    { metres: 84, pace: 0.3, turnsIn: 97 },
+    { metres: 31, pace: 0.13, turnsIn: 83 },
+    { metres: 12, pace: 0.08, turnsIn: 41 },
   ],
   strengths: [1, 0.82, 0.64],
 } as const;

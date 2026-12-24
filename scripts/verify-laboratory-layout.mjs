@@ -20,6 +20,8 @@ await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduc
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.laboratory?.bench.picture().reading?.isComplete, { timeout: 30000 });
 await page.evaluate(() => {
+  document.querySelector('.lab').removeAttribute('data-alone');
+  document.querySelector('.lab-close').hidden = false;
   const { bench } = window.laboratory;
   bench.make();
   for (const kind of ['C', 'N', 'S', 'Fe']) bench.change(kind, 1);
@@ -56,7 +58,7 @@ const breaksOn = (name, least, longName) => {
     }
     return words;
   };
-  const header = wordsIn(lab.querySelector('.lab-top'));
+  const header = [...lab.querySelectorAll('.lab-close, .slide-names')].flatMap(wordsIn);
   const scrollers = [sheet, ...sheet.querySelectorAll('.jar-text, .jar-made, .jar-recipe')].filter((each) => each.scrollHeight > each.clientHeight + 1);
   const edge = room.getBoundingClientRect();
   for (const share of [0, 0.5, 1]) {
@@ -77,7 +79,7 @@ const breaksOn = (name, least, longName) => {
     });
   }
   for (const each of [sheet, ...sheet.querySelectorAll('.jar-text, .jar-made, .jar-recipe, .table-room')]) if (each.scrollWidth > each.clientWidth + 1) broken.add(`${each.className} is ${each.scrollWidth - each.clientWidth}px wider than its place`);
-  for (const button of [...lab.querySelectorAll('.lab-top button'), ...sheet.querySelectorAll('button, select, input')]) {
+  for (const button of [...sheet.querySelectorAll('button, select, input')]) {
     const { width, height } = button.getBoundingClientRect();
     if (button.checkVisibility() && (width < least.target || height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(width)} by ${Math.round(height)}, too small to tap`);
   }

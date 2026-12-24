@@ -3,7 +3,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 
 export const MEDUSA = {
-  mostShown: 15,
+  mostShown: 45,
   arms: 5,
   wings: 3,
   threads: 40,

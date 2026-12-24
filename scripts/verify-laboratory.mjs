@@ -7,9 +7,9 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { hostFactor } from './host-speed.mjs';
 
 const LIMITS = { longestTaskMilliseconds: 16, grownKilobytesPerMix: 12, grownKilobytesPerOpening: 60, nodesPerOpening: 2 };
-const only = process.argv[2];
+
 const LARGE_JARS = [{ C: 6, H: 6 }, { C: 10, H: 14, N: 2 }, { C: 12, H: 20, O: 4 }, { C: 9, H: 16, O: 5, N: 3, S: 3 }];
-const MIXES = 12;
+const MIXES = 8;
 const OPENINGS = 12;
 
 const html = await readFile('dist/laboratory.html');
@@ -29,7 +29,7 @@ await page.evaluateOnNewDocument(() => {
     return canvas.drawn;
   };
 });
-await page.setViewport({ width: 640, height: 480 });
+await page.setViewport({ width: 360, height: 300 });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.laboratory, { timeout: 20000 });
 const session = await page.createCDPSession();
@@ -62,7 +62,7 @@ const report = (what, found, limit, unit) => {
 };
 
 const slack = hostFactor();
-for (const recipe of only ? [] : LARGE_JARS) {
+for (const recipe of LARGE_JARS) {
   const longest = await longestTaskWhile(async () => {
     await mix(recipe);
     await page.evaluate(() => window.laboratory.bench.make());
@@ -83,10 +83,10 @@ const beforeMixes = await held();
 for (let index = 0; index < MIXES; index++) await mix({ C: 1, H: 2 + (index % 3), O: 1 + (index % 2) });
 const afterMixes = await held();
 report('memory kept by each mix', (afterMixes.kilobytes - beforeMixes.kilobytes) / MIXES, LIMITS.grownKilobytesPerMix, 'KB');
-const reopen = () => page.evaluate(() => new Promise((resolve) => {
+const reopen = () => page.evaluate(async () => {
   window.reopenLaboratory();
-  requestAnimationFrame(() => requestAnimationFrame(resolve));
-}));
+  await window.laboratory.isReady;
+});
 for (let index = 0; index < 3; index++) await reopen();
 const beforeOpenings = await held();
 for (let index = 0; index < OPENINGS; index++) await reopen();

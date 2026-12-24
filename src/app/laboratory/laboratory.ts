@@ -23,6 +23,7 @@ import {
   type Molecule,
   type Place,
 } from '../../engine/matter/index.ts';
+import { bindSlides, slideAt } from '../slides.ts';
 import { type Bench, createBench } from './bench.ts';
 import { type Catalogue, titled } from './catalogue.ts';
 import type { Product, Study } from './chemist.ts';
@@ -58,6 +59,7 @@ export interface Laboratory {
   readonly bench: Bench;
   readonly goTo: (page: PageName) => void;
   readonly draw: () => void;
+  readonly isReady: Promise<void>;
 }
 
 const FULLEST_POWER = 34;
@@ -114,7 +116,7 @@ function leanDrawing(a: Element, b: Element, lean: number): string {
 
 function proofDrawing({ points }: Proof): string {
   const most = 14000;
-  const [wide, tall, left, low] = [520, 330, 52, 292];
+  const [wide, tall, left, low] = [520, 330, 68, 292];
   const x = (value: number): number => left + (value / most) * (wide - left - 12);
   const y = (value: number): number => low - (value / most) * (low - 14);
   const dots = points.filter(([real]) => real! < most).map(([real, found]) => `<circle cx="${x(real!).toFixed(1)}" cy="${y(found!).toFixed(1)}" r="3.4" fill="${INKS.ember}" fill-opacity=".62"/>`);
@@ -202,6 +204,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const listProducts = (products: readonly Product[]): string => products.map((product) => `${product.each > 1 ? `${product.each} ` : ''}${nameOfProduct(product)}`).join(' + ');
 
   const showPortions = (): void => {
+    write('says', says);
     const spending = bench.spending();
     const rows = bench.ingredients().map(({ kind, portions }) => {
       const wanted = spending[kind]!;
@@ -262,12 +265,14 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     write('strip', [...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol))), ...made.map(({ identity, molecule }) => tile(identity, formulaMarkup(countAtoms(molecule.atoms)), INKS.sand))].join('') || `<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`);
   };
 
-  const showAtoms = (): void => {
+  const showTable = (): void => {
     write('table', ELEMENTS.map((element) => {
       const count = hold.countOf(element.symbol);
       const { power } = scientific(count);
       return cell(element, `data-about="${element.symbol}"`, element.symbol === about, count ? `10<sup>${power}</sup>` : '', count ? Math.max(6, (power / FULLEST_POWER) * 100) : 0);
     }).join(''));
+  };
+  const showAtom = (): void => {
     const element = elementOf(about);
     const count = hold.countOf(about);
     const outer = element.shells[element.shells.length - 1]!;
@@ -284,12 +289,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     write('about', `<p>${escaped(notes.get(about) ?? '')}</p><div>${countMarkup(count)}${notationMarkup(count)}</div>${listed(facts)}${shellRings(element)}`);
   };
 
-  const showPairs = (): void => {
+  const showStrengths = (): void => {
     const [a, b] = pair;
     write('pairs', ELEMENTS.map((element) => {
       const strength = meetingOf(a, element.symbol)?.strength;
       return cell(element, `data-with="${element.symbol}"`, element.symbol === b, strength === undefined ? '' : `${Math.round(strength)}`, Math.min(100, ((strength ?? 0) / TIGHTEST) * 100));
     }).join(''));
+  };
+  const showPair = (): void => {
+    const [a, b] = pair;
     const [first, second] = [elementOf(a), elementOf(b)];
     const meeting = meetingOf(a, b);
     const simplest = meeting && simplestOf(`${a}-${b}`, meeting.atoms);
@@ -324,29 +332,19 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     write('built', proof.built.filter(([, name]) => name).map(([, name]) => `<li>${escaped(titled(name!))}</li>`).join(''));
   };
 
+  const PAGE_DUTIES: Readonly<Record<PageName, readonly (() => void)[]>> = { jar: [], atoms: [showTable, showAtom], pairs: [showStrengths, showPair], shelf: [showShelf], method: [showMethod] };
+  const duties: (() => void)[] = [];
   const show = (): void => {
+    if (isStale) duties.splice(0, duties.length, ...PAGE_DUTIES[shown], showResult, showPortions, showStrip);
     isStale = false;
-    showPortions();
-    showResult();
-    showStrip();
-    write('says', says);
-    if (shown === 'atoms') showAtoms();
-    if (shown === 'pairs') showPairs();
-    if (shown === 'shelf') showShelf();
-    if (shown === 'method') showMethod();
+    duties.shift()?.();
   };
   const refresh = (): void => {
     isStale = true;
   };
-  const turnTo = (name: PageName): void => {
-    shown = name;
-    lab.querySelectorAll<HTMLElement>('[data-go]').forEach((button) => button.setAttribute('aria-current', String(button.dataset.go === name)));
-    refresh();
-  };
-  const goTo = (name: PageName): void => {
-    pages.scrollTo({ left: PAGES.indexOf(name) * pages.clientWidth, behavior: isCalm() ? 'instant' : 'smooth' });
-    turnTo(name);
-  };
+  const tabs = [...lab.querySelectorAll<HTMLElement>('[data-go]')];
+  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !document.activeElement?.matches('input, select'), isCalm }, signal);
+  const goTo = (name: PageName): void => slides.turn(PAGES.indexOf(name) - tabs.findIndex((each) => each.getAttribute('aria-current') === 'true'));
   const add = (kind: string): void => {
     says = bench.change(kind, 1) ? '' : 'The jar is full. Thirty-six atoms is the most one molecule can have here.';
     refresh();
@@ -368,10 +366,8 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { act, go, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart } = button.dataset;
+      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart } = button.dataset;
       if (act) acts[act]?.();
-      const target = PAGES.find((name) => name === go);
-      if (target) goTo(target);
       if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'The jar is full. Thirty-six atoms is the most one molecule can have here.';
       if (added) add(added);
       if (then) goTo('jar');
@@ -402,33 +398,30 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   pages.addEventListener(
     'scroll',
     () => {
-      const name = PAGES[Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth))];
-      if (name && name !== shown) turnTo(name);
+      const name = PAGES[slideAt(pages.scrollLeft, pages.clientWidth, PAGES.length)];
+      if (!name || name === shown) return;
+      shown = name;
+      refresh();
     },
     { signal, passive: true },
   );
-  lab.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
-      const turn = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-      const next = PAGES[PAGES.indexOf(shown) + turn];
-      if (!turn || !next) return;
-      event.preventDefault();
-      goTo(next);
-    },
-    { signal },
-  );
+  const scrollsItself = (place: EventTarget): boolean => place instanceof HTMLElement && place.scrollHeight > place.clientHeight + 1 && getComputedStyle(place).overflowY === 'auto';
+  pages.addEventListener('wheel', (event) => {
+    if (event.composedPath().some(scrollsItself)) event.stopImmediatePropagation();
+  }, { signal, passive: true, capture: true });
+  pages.addEventListener('pointerdown', (event) => {
+    if (event.target instanceof Element && event.target.closest('canvas, input, select, .strip')) event.stopImmediatePropagation();
+  }, { signal, capture: true });
 
   find('[data-act="close"]').hidden = !parts.onClose;
+  lab.toggleAttribute('data-alone', !parts.onClose);
   part('mine').hidden = !parts.canMine;
   bench.watch(refresh);
   const unwatch = hold.watch(refresh);
   signal.addEventListener('abort', unwatch, { once: true, signal: new AbortController().signal });
   bench.fill(FIRST_RECIPE);
-  turnTo('jar');
   pages.focus({ preventScroll: true });
-  createJarView(canvas, lab.querySelector<HTMLImageElement>('[data-view="jar"]')!, bench, isCalm, signal).then(
+  const isReady = createJarView(canvas, lab.querySelector<HTMLImageElement>('[data-view="jar"]')!, bench, isCalm, signal).then(
     (ready) => {
       if (signal.aborted) return ready.release();
       view = ready;
@@ -441,14 +434,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   );
   startFixedStepLoop(
     {
-      step: bench.step,
+      step: () => undefined,
       draw: (_, frameSeconds) => {
-        if (isStale) show();
+        bench.step(frameSeconds);
+        show();
         if (pages.scrollLeft < pages.clientWidth) view?.draw(frameSeconds);
       },
     },
     signal,
   );
-  return { bench, goTo, draw: () => view?.draw(1) };
+  return { bench, goTo, isReady, draw: () => view?.draw(1) };
 }
 

@@ -3,7 +3,7 @@ import { createRng, type Rng } from '../rng/rng.ts';
 import { holdingOf } from './bonding.ts';
 import { elementOf } from './elements.ts';
 import { identityOf } from './identity.ts';
-import { type Bond, type Molecule, splitMolecules } from './molecule.ts';
+import { type Bond, type Molecule } from './molecule.ts';
 import { mostPairs, restingPairs } from './valence.ts';
 
 export const ASSEMBLY = { hottest: 420, coldest: 6, stepsPerAtom: 520, fewestSteps: 1500, partingCost: 900, attempts: 7, mostKept: 8 } as const;
@@ -56,7 +56,23 @@ export function createAssembly(atoms: readonly string[], { staysWhole, celsius =
     for (let from = 0; from < size; from++) for (let to = from + 1; to < size; to++) if (pairs[from * size + to]) bonds.push([from, to, pairs[from * size + to]!]);
     return { atoms, bonds };
   };
-  const partsOf = (molecule: Molecule): number => splitMolecules(molecule).length;
+  const joinedTo = new Int32Array(size);
+  const partsOf = ({ bonds }: Molecule): number => {
+    joinedTo.fill(-1);
+    const rootOf = (atom: number): number => {
+      let root = atom;
+      while (joinedTo[root]! >= 0) root = joinedTo[root]!;
+      return root;
+    };
+    let parts = size;
+    for (const [from, to] of bonds) {
+      const [a, b] = [rootOf(from), rootOf(to)];
+      if (a === b) continue;
+      joinedTo[b] = a;
+      parts--;
+    }
+    return parts;
+  };
   const partWorth = staysWhole ? -ASSEMBLY.partingCost : freedomAt(celsius);
   const worthOf = (molecule: Molecule): number => holdingOf(molecule).total + partWorth * (partsOf(molecule) - 1);
   const change = (from: number, to: number, by: number): boolean => {

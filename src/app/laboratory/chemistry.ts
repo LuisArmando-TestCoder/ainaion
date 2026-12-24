@@ -1,21 +1,21 @@
-/** @central How the page talks to the chemist. The chemist gets its own thread, one question in flight at a time, so the page never waits. Where a browser refuses the thread, the same chemist works here in small slices. */
+/** @central How the page talks to the chemist. The chemist gets its own thread, always with one more slice waiting so it never idles, and the page never waits. Where a browser refuses the thread, the same chemist works here in small slices. */
 import { type Answer, type Ask, createChemist, type Order, type Picture, type Study } from './chemist.ts';
 import type { Molecule } from '../../engine/matter/index.ts';
 
-export const CHEMISTRY = { threadMilliseconds: 11, sliceMilliseconds: 4 } as const;
+export const CHEMISTRY = { inFlight: 2, frameShare: 0.8, longestTick: 100, sliceMilliseconds: 4 } as const;
 
 export interface Chemistry {
   readonly start: (order: Order) => void;
   readonly choose: (index: number) => void;
   readonly study: (molecule: Molecule) => Promise<Study>;
   readonly join: (atoms: readonly string[]) => Promise<Study>;
-  readonly tick: () => void;
+  readonly tick: (frameSeconds: number) => void;
   readonly watch: (seen: (picture: Picture) => void) => void;
 }
 
 interface Line {
   readonly say: (ask: Ask) => void;
-  readonly milliseconds: number;
+  readonly longestTick: () => number;
 }
 
 type OpenLine = (hear: (answer: Answer) => void) => Line;
@@ -23,7 +23,7 @@ type OpenLine = (hear: (answer: Answer) => void) => Line;
 export const here: OpenLine = (hear) => {
   const chemist = createChemist();
   return {
-    milliseconds: CHEMISTRY.sliceMilliseconds,
+    longestTick: () => CHEMISTRY.sliceMilliseconds,
     say: (ask) => {
       const answer = chemist.hear(ask);
       if (answer) hear(answer);
@@ -53,9 +53,7 @@ export function inThread(source: string, signal: AbortSignal): OpenLine {
       URL.revokeObjectURL(address);
     }, { once: true });
     return {
-      get milliseconds() {
-        return fallback?.milliseconds ?? CHEMISTRY.threadMilliseconds;
-      },
+      longestTick: () => fallback?.longestTick() ?? CHEMISTRY.longestTick,
       say: (ask) => {
         if (fallback) return fallback.say(ask);
         unanswered.push(ask);
@@ -70,7 +68,7 @@ export function createChemistry(openLine: OpenLine): Chemistry {
   let asked = 0;
   let inFlight = 0;
   let isAtRest = true;
-  let seen = (_: Picture): void => undefined;
+  let seen: (picture: Picture) => void = () => undefined;
   const line = openLine((answer) => {
     inFlight--;
     if (answer.kind === 'picture') {
@@ -101,8 +99,9 @@ export function createChemistry(openLine: OpenLine): Chemistry {
     },
     study: (molecule) => answerTo((number) => ({ kind: 'study', number, molecule })),
     join: (atoms) => answerTo((number) => ({ kind: 'join', number, atoms })),
-    tick: () => {
-      if (!isAtRest && inFlight === 0) say({ kind: 'tick', milliseconds: line.milliseconds });
+    tick: (frameSeconds) => {
+      if (isAtRest || inFlight >= CHEMISTRY.inFlight) return;
+      say({ kind: 'tick', milliseconds: Math.min(line.longestTick(), Math.max(CHEMISTRY.sliceMilliseconds, frameSeconds * 1000 * CHEMISTRY.frameShare)) });
     },
     watch: (next) => {
       seen = next;

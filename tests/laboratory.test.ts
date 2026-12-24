@@ -3,35 +3,55 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BENCH, type Bench, createBench } from '../src/app/laboratory/bench.ts';
+import { createChemistry, here } from '../src/app/laboratory/chemistry.ts';
 import { createCatalogue } from '../src/app/laboratory/catalogue.ts';
 import { openLocker } from '../src/app/laboratory/locker.ts';
 import { LABORATORY, PAGES } from '../src/app/laboratory/page.ts';
 import { createHold, createRecord, ELEMENTS, identityOf } from '../src/engine/matter/index.ts';
 
 const record = createRecord(readFileSync('assets/matter/names.txt', 'utf8'));
+const FRAME = 1 / 60;
 const MOST_STEPS = 4000;
 
 const settle = (bench: Bench): void => {
-  for (let step = 0; step < MOST_STEPS && !bench.reading()?.isComplete; step++) bench.step();
-  assert.ok(bench.reading()?.isComplete, 'the jar never came to rest');
+  for (let step = 0; step < MOST_STEPS && !bench.picture().reading?.isComplete; step++) bench.step(FRAME);
+  assert.ok(bench.picture().reading?.isComplete, 'the jar never came to rest');
 };
 
 function openBench() {
   const hold = createHold({ H: 10n ** 9n, O: 10n ** 9n, C: 10n ** 9n });
   const catalogue = createCatalogue(record);
-  return { hold, catalogue, bench: createBench(hold, catalogue) };
+  return { hold, catalogue, bench: createBench(hold, catalogue, createChemistry(here)) };
 }
 
 test('making water spends its atoms, shelves it, and lets it be poured back', () => {
   const { hold, catalogue, bench } = openBench();
   bench.fill({ H: 2, O: 1 });
   settle(bench);
-  const water = identityOf(bench.molecule());
+  const water = identityOf(bench.picture().molecule);
   bench.make();
   assert.deepEqual([hold.countOf('H'), hold.countOf('O'), hold.countOf(water)], [998_000_000n, 999_000_000n, 1_000_000n]);
-  assert.equal(catalogue.moleculeOf(water)?.atoms.length, 3);
+  assert.equal(catalogue.entryOf(water)?.molecule.atoms.length, 3);
   bench.fill({ [water]: 1, C: 1 });
   assert.equal(bench.atoms().length, 4);
+});
+
+test('a molecule that comes back to an emptied or changed jar is ignored', () => {
+  const { bench } = openBench();
+  bench.fill({ H: 2, O: 1 });
+  bench.fill({ C: 1, H: 4 });
+  settle(bench);
+  assert.equal(bench.picture().molecule.atoms.length, 5);
+  bench.empty();
+  assert.deepEqual(bench.picture().products, []);
+  assert.equal(bench.canMake(), false);
+});
+
+test('a page without a thread of its own still gets its answers in small slices', async () => {
+  const chemistry = createChemistry(here);
+  const water = await chemistry.join(['H', 'H', 'O']);
+  assert.equal(water.places.length, 3);
+  assert.equal((await chemistry.study(water.molecule)).identity, water.identity);
 });
 
 test('the jar gives nothing when the hold is short', () => {

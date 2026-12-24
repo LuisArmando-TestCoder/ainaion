@@ -27,7 +27,7 @@ export interface Bench {
   readonly setRules: (staysWhole: boolean, celsius: number) => void;
   readonly rearrange: () => void;
   readonly make: () => readonly Product[];
-  readonly step: () => void;
+  readonly step: (frameSeconds: number) => void;
   readonly watch: (changed: () => void) => void;
 }
 

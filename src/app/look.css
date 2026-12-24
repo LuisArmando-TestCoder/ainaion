@@ -1,0 +1,21 @@
+:root { --edge: clamp(14px, 2.6vmin, 30px); --label: clamp(14px, 2.5vmin, 22px); --small: clamp(11px, 1.65vmin, 13.5px); --fade: 16px; --line: calc(1.45 * var(--small)); --aside: calc(var(--edge) + 1.2 * var(--label)); --glow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font: 400 var(--label)/1.2 Archivo, "Helvetica Neue", Arial, sans-serif; font-stretch: 125%; letter-spacing: -0.01em; }
+button { all: unset; cursor: pointer; transition: opacity 0.2s; }
+button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.28em; }
+button:focus-visible { outline: 1.5px solid #fff; outline-offset: 5px; }
+.slides { position: fixed; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; text-shadow: var(--glow); mask: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 max(var(--fade), 2.4vw); scroll-snap-align: start; scroll-snap-stop: always; container-type: size; }
+.spread { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: min(6cqh, 44px); --entry: clamp(11.5px, min(3.9cqh, 2.7cqw), 25px); font-size: var(--entry); line-height: 1.42; }
+.spread h1, .spread h2 { margin: 0; font-weight: 700; font-size: clamp(30px, min(17cqh, 12.5cqw), 168px); line-height: 0.9; letter-spacing: -0.045em; margin-left: -0.05em; }
+.spread h3 { margin: 0 0 0.35em; font-size: inherit; font-weight: 700; }
+.spread p { margin: 0; }
+.groups { display: flex; flex-wrap: wrap; align-items: flex-start; gap: min(4cqh, 1.6em) clamp(16px, 6cqw, 96px); }
+.entries { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), auto); justify-items: start; gap: 0 clamp(14px, 3.6cqw, 56px); }
+.figures { font-size: min(var(--entry), 17px); font-variant-numeric: tabular-nums; }
+.slide-names { position: fixed; left: 0; right: 0; bottom: var(--edge); display: flex; justify-content: center; gap: clamp(9px, 2.6vmin, 34px); font-size: var(--small); line-height: 1.45; text-shadow: var(--glow); }
+.slide-names button { position: relative; opacity: 0.7; }
+.slide-names button::before { content: ""; position: absolute; inset: -12px -4px; }
+.slide-names button[aria-current="true"] { opacity: 1; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.4em; }
+@container (max-width: 430px) { .spread { --rows: 11; } }
+@container (max-height: 260px) { .spread { gap: 0; } .spread h2 { position: absolute; clip-path: inset(50%); } }

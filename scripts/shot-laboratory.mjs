@@ -37,7 +37,10 @@ for (const name of wanted.split(',')) {
     }
   }
   await page.evaluate((next) => window.laboratory.goTo(next), name);
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+  });
+  if (name === 'shelf') await page.waitForFunction(() => [...document.querySelectorAll('.picture')].every((each) => each.firstElementChild), { timeout: 30000 });
   if (name === 'jar') {
     await page.evaluate(async () => {
       const canvas = document.querySelector('#jar-view');

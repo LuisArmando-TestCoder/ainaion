@@ -7,7 +7,7 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 
 export function countMarkup(count: bigint): string {
   const groups = digitGroups(count).map(({ digits, prefix }) => `<span class="${/^0+$/.test(digits) && count > 0n ? 'zeros' : ''}"><b>${digits}</b><i>${prefix || 'ones'}</i></span>`);
-  return `<span class="groups" aria-label="${count}">${groups.join('')}</span>`;
+  return `<span class="digits" aria-label="${count}">${groups.join('')}</span>`;
 }
 
 export function powerMarkup(count: bigint): string {

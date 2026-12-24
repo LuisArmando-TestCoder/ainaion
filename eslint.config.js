@@ -17,6 +17,12 @@ const THROUGH_LAYER_ENTRIES = {
   message: 'Outside the engine, import a layer only through its entry, engine/<layer>/index.ts.',
 };
 
+const SLOW_CHEMISTRY = {
+  group: ['**/engine/matter/index.ts'],
+  importNames: ['assemble', 'createAssembly', 'settleFreely', 'createShape', 'settledShape'],
+  message: 'These take many frames and would freeze the page. Ask the chemist, who works in its own thread: src/app/laboratory/chemistry.ts.',
+};
+
 const layer = (files, allowed, message) => ({
   files,
   rules: {
@@ -74,6 +80,13 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
       'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' }],
+    },
+  },
+  {
+    files: ['src/app/**'],
+    ignores: ['src/app/laboratory/chemist.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN, SLOW_CHEMISTRY] }],
     },
   },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),

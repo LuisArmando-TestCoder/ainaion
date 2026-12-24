@@ -55,7 +55,7 @@ function write(element: HTMLElement | null, [first, ...rest]: readonly string[])
   );
 }
 
-export function createReadout(clockElement: HTMLElement | null, speedElement: HTMLElement | null): Readout {
+export function createReadout(clockElement: HTMLElement | null, speedElements: readonly (HTMLElement | null)[]): Readout {
   let frames = 0;
   let seconds = 0;
   let wasShown = false;
@@ -68,7 +68,8 @@ export function createReadout(clockElement: HTMLElement | null, speedElement: HT
       if (!isDue) return;
       if (isShown) {
         write(clockElement, clockLines(clock));
-        write(speedElement, speedLines(stats, seconds / frames));
+        const speeds = speedLines(stats, seconds / frames);
+        for (const element of speedElements) write(element, speeds);
       }
       frames = 0;
       seconds = 0;
