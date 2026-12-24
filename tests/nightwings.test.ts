@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_ORBIT, NIGHTWING_SKIN, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
-import { blockOfRod, blocksOf, distanceBetween, dot, gapTo, normalize, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { NIGHTWINGS, nightwingGardens, nightwingLight, gardenAt, PLANET, STREET_LAMP, TORII, WORLD_SEED } from '../src/engine/world/index.ts';
-import { creatureBeside, EMPTY_AIR, fly, GARDEN, heightOf, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/nightwing-air.ts';
+import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_JOURNEY, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
+import { blockOfRod, distanceBetween, dot, gapTo, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { NIGHTWINGS, nightwingGardens, nightwingLight, nightwingStops, gardenAt, PLANET, STREET_LAMP, TORII, WORLD_SEED } from '../src/engine/world/index.ts';
+import { EMPTY_AIR, fly, GARDEN, groundRadius, heightOf, JOURNEY, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/nightwing-air.ts';
 
 const WATCHED = { ...EMPTY_AIR, scares: [visitor] };
 
@@ -107,32 +107,17 @@ test('left alone, the flock goes home and every butterfly settles on its own per
   assert.ok(flock.isStill());
 });
 
-test('a flock in the air is drawn to a large creature and surrounds its whole body as it walks', () => {
-  const flock = scared(4);
-  const drift: Vec3 = GARDEN.site.north.map((value) => value * 5) as unknown as Vec3;
-  let seconds = 0;
-  const hostNow = () => {
-    const host = creatureBeside(90, drift);
-    const moved = (at: Vec3): Vec3 => at.map((value, axis) => value + drift[axis]! * seconds) as unknown as Vec3;
-    return { ...host, middle: moved(host.middle), blocks: () => host.blocks().map((block) => ({ ...block, centre: moved(block.centre) })) };
-  };
-  for (; seconds < 24; seconds += STEP) flock.step({ ...WATCHED, hosts: [hostNow()] }, STEP);
-  assert.equal(flock.mood(), 'circling');
-  const body = blocksOf(hostNow().blocks());
-  const gaps = places(flock).map((at) => body.each.map((_, limb) => body.gap(limb, ...at)));
-  const nearest = gaps.map((each) => Math.min(...each));
-  const inside = nearest.filter((gap) => gap < NIGHTWING_SKIN.room / 2).length;
-  assert.equal(inside, 0, `${inside} fly through the creature`);
-  assert.ok(nearest.filter((gap) => gap < NIGHTWING_ORBIT.clearance[1] + 3).length > flock.count * 0.95, 'some were left behind');
-  body.each.forEach((_, limb) => assert.ok(gaps.filter((each) => each[limb] === Math.min(...each)).length > flock.count * 0.04, `limb ${limb} is bare`));
-});
-
-test('when the creature is gone the flock goes home', () => {
-  const flock = scared(3);
-  fly(flock, { ...EMPTY_AIR, hosts: [creatureBeside(70)] }, 10);
-  assert.equal(flock.mood(), 'circling');
-  fly(flock, EMPTY_AIR, 60);
+test('a flock sets out on its own, passes every garden on its way and comes home to its perches', () => {
+  const flock = newFlock();
+  flock.setOut();
+  const stops = nightwingStops(GARDEN, nightwingGardens(WORLD_SEED)).slice(1, -1).map(normalize).map((up) => scale(up, groundRadius(up)));
+  const closest = stops.map(() => Infinity);
+  fly(flock, EMPTY_AIR, 6);
+  assert.equal(flock.mood(), 'travelling');
+  fly(flock, EMPTY_AIR, (JOURNEY.metres / NIGHTWING_JOURNEY.pace) * 1.4 + 40, () => stops.forEach((stop, index) => (closest[index] = Math.min(closest[index]!, distanceBetween(stop, flock.middle())))));
+  closest.forEach((metres, index) => assert.ok(metres < 30, `stop ${index} was passed ${metres.toFixed(0)} m away`));
   assert.equal(flock.mood(), 'resting');
+  PERCHES.forEach(({ at }, index) => assert.ok(distanceBetween(at, flock.placeOf(index)) < 1e-9));
 });
 
 test('the same seed always flies the same flight', () => {

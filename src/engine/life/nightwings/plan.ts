@@ -40,29 +40,26 @@ export const NIGHTWING_WHIM = {
   eachToItself: 0.3,
 } as const;
 
-export const NIGHTWING_ORBIT = {
-  lostBeyond: 1.9,
-  clearance: [1.2, 6.5],
-  circles: 6,
-  closesIn: 1.3,
-  rushes: 15,
-  strays: 7,
-  returns: 0.9,
-  streamsAlong: 0.02,
-  holds: 2.4,
-  wishesEverySteps: 3,
-  minds: 9,
+export const NIGHTWING_JOURNEY = {
+  pace: 5.5,
+  leads: 9,
+  waitsBeyond: 26,
+  farOut: [0, 7],
+  highUp: [7, 22],
+  shiftsAfter: [0.5, 1.4],
+  leavesWithin: 3,
+  startsWide: 9,
 } as const;
 
 export const NIGHTWING_SIGHT = {
   rays: 90,
-  looksAhead: 4.5,
-  looks: 3,
+  looksAhead: 6,
+  looks: 4,
   elbowRoom: 0.55,
   avoids: 3,
 } as const;
 
-export const NIGHTWING_SKIN = { room: 0.8, tries: 4, seatingTries: 40, slack: 2 } as const;
+export const NIGHTWING_SKIN = { room: 0.8, tries: 4 } as const;
 
 export const NIGHTWING_DANCE = { begins: 0.5, ends: 0.9, over: 0.999 } as const;
 

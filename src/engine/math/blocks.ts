@@ -24,7 +24,6 @@ export interface Blocks {
   readonly each: readonly Block[];
   readonly gap: (block: number, x: number, y: number, z: number) => number;
   readonly within: (at: Vec3, metres: number) => readonly number[];
-  readonly closest: (at: Vec3, metres: number, slack: number) => readonly number[];
   readonly nearest: (at: Vec3, among: readonly number[]) => Nearest | undefined;
   readonly wayOut: (at: Vec3, block: number) => Vec3;
 }
@@ -70,19 +69,6 @@ export function blocksOf(each: readonly Block[]): Blocks {
       const near: number[] = [];
       for (let block = 0; block < each.length; block++) if (isAround(block, x, y, z, metres) && gap(block, x, y, z) < metres) near.push(block);
       return near;
-    },
-    closest: ([x, y, z], metres, slack) => {
-      const near: number[] = [];
-      const gaps: number[] = [];
-      let least = metres;
-      for (let block = 0; block < each.length; block++) {
-        if (!isAround(block, x, y, z, Math.min(metres, least + slack))) continue;
-        const here = gap(block, x, y, z);
-        near.push(block);
-        gaps.push(here);
-        least = Math.min(least, here);
-      }
-      return near.filter((_, index) => gaps[index]! < Math.min(metres, least + slack));
     },
     nearest: ([x, y, z], among) => {
       let best = -1;

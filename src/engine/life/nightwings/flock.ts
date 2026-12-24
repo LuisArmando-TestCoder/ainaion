@@ -1,13 +1,13 @@
-/** @central One flock of night butterflies. It sleeps on its perches and costs nothing until something comes near; then a fright runs through it and it rises as one, darting after a whim that keeps shifting. A large creature close by draws it in, and it circles that body until the creature is gone. When all is calm it glides home and settles. Flying follows the three rules of boids, and rays at ever wider angles keep it off the ground and out of solid things. */
-import { type Block, type Blocks, blocksOf, type Nearest } from '../../math/blocks.ts';
+/** @central One flock of night butterflies. It rests in its garden and costs nothing until something comes near; then a fright runs through it and it rises as one, darting after a whim that keeps shifting. Now and then it leaves on a journey of its own from garden to garden. It never seeks or follows a creature: a giant in its way is a solid thing like a tree, which it parts around and leaves behind. When all is calm it glides home and settles. Flying follows the three rules of boids, and rays at ever wider angles keep it off the ground and out of solid things. */
+import { type Block, type Blocks, blocksOf } from '../../math/blocks.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createRng } from '../../rng/rng.ts';
 import { clearWay } from './clear-way.ts';
 import { flockmatesOf } from './flockmates.ts';
-import { type Host, orbitWish, type Seat, seatedAt, seatsOn } from './orbit.ts';
-import { NIGHTWING_FLIGHT, NIGHTWING_FLOCK, NIGHTWING_FRIGHT, NIGHTWING_DANCE, NIGHTWING_LANDING, NIGHTWING_ORBIT, NIGHTWING_SIGHT, NIGHTWING_SKIN, NIGHTWING_WHIM } from './plan.ts';
+import type { Journey } from './journey.ts';
+import { NIGHTWING_FLIGHT, NIGHTWING_FLOCK, NIGHTWING_FRIGHT, NIGHTWING_DANCE, NIGHTWING_JOURNEY, NIGHTWING_LANDING, NIGHTWING_SIGHT, NIGHTWING_SKIN, NIGHTWING_WHIM } from './plan.ts';
 
-export type FlockMood = 'resting' | 'roaming' | 'circling' | 'homing';
+export type FlockMood = 'resting' | 'roaming' | 'travelling' | 'homing';
 
 export interface RestingPlace {
   readonly at: Vec3;
@@ -19,7 +19,6 @@ export interface NightwingAir {
   readonly holds: (point: Vec3) => boolean;
   readonly solids: readonly Block[];
   readonly scares: readonly Vec3[];
-  readonly hosts: readonly Host[];
 }
 
 export interface NightwingFlock {
@@ -32,8 +31,11 @@ export interface NightwingFlock {
   readonly calmOf: (index: number) => number;
   readonly danceOf: (index: number) => number;
   readonly step: (air: NightwingAir, seconds: number) => void;
-  readonly surround: (host: Host) => void;
+  readonly setOut: () => void;
+  readonly flyFrom: (metres: number, groundRadius: NightwingAir['groundRadius']) => void;
 }
+
+type Whims = Readonly<Record<'farOut' | 'highUp' | 'shiftsAfter', readonly [number, number]>>;
 
 const NOWHERE: Vec3 = [0, 0, 0];
 const NEVER = Infinity;
@@ -49,11 +51,7 @@ function steering(toward: Vec3, speed: Vec3): Vec3 {
   return clamped(sub(scale(normalize(toward), NIGHTWING_FLIGHT.fastest), speed), NIGHTWING_FLIGHT.hardestSteer);
 }
 
-export const gapToHost = (at: Vec3, { middle, reach }: Host): number => Math.max(0, distanceBetween(at, middle) - reach);
-
-const nearSideOf = ({ middle, reach }: Host, from: Vec3): Vec3 => add(middle, clamped(sub(from, middle), reach));
-
-export function createNightwingFlock(perches: readonly RestingPlace[], seed: number): NightwingFlock {
+export function createNightwingFlock(perches: readonly RestingPlace[], seed: number, journey: Journey): NightwingFlock {
   const count = perches.length;
   const rng = createRng(seed);
   const between = ([least, most]: readonly [number, number]): number => least + (most - least) * rng();
@@ -64,9 +62,7 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
   const isFlying = new Uint8Array(count);
   const calm = new Float64Array(count).fill(1);
   const dance = new Float64Array(count).fill(1);
-  const wishes: Vec3[] = Array.from({ length: count }, () => NOWHERE);
   const near: (readonly number[])[] = Array.from({ length: count }, () => []);
-  const skins: (Nearest | undefined)[] = Array.from({ length: count });
   const leavesAt = new Float64Array(count).fill(NEVER);
   const read = (from: Float64Array, index: number): Vec3 => [from[index * 3]!, from[index * 3 + 1]!, from[index * 3 + 2]!];
   const write = (into: Float64Array, index: number, value: Vec3): void => into.set(value, index * 3);
@@ -82,7 +78,7 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
   let calmAt = 0;
   let middle = garden;
   let whim: { readonly at: Vec3; readonly until: number } = { at: garden, until: 0 };
-  let seats: readonly Seat[] = [];
+  let travelled = 0;
 
   const nearestScare = (at: Vec3, scares: readonly Vec3[]): Vec3 | undefined =>
     scares.reduce<Vec3 | undefined>((nearest, scare) => (nearest && distanceBetween(nearest, at) <= distanceBetween(scare, at) ? nearest : scare), undefined);
@@ -93,47 +89,48 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
       leavesAt[index] = now + distanceBetween(scare, read(places, index)) / NIGHTWING_FRIGHT.spreadsAt + rng() * NIGHTWING_FRIGHT.dawdles;
     }
     calmAt = now + between(NIGHTWING_FRIGHT.fliesFor);
-    if (mood !== 'circling') mood = 'roaming';
+    mood = 'roaming';
   };
 
-  const feelScares = ({ scares, hosts }: NightwingAir): void => {
-    if (mood === 'roaming' || mood === 'circling') return;
+  const feelScares = ({ scares }: NightwingAir): void => {
+    if (mood === 'roaming' || mood === 'travelling') return;
     const close = scares.filter((scare) => distanceBetween(scare, garden) < NIGHTWING_FRIGHT.gardenReach + NIGHTWING_FRIGHT.scaredWithin);
     const scare = close.find((each) => perches.some(({ at }, index) => !isFlying[index] && distanceBetween(at, each) < NIGHTWING_FRIGHT.scaredWithin));
-    const giant = hosts.find((host) => gapToHost(garden, host) < host.startles);
     if (scare) frighten(scare);
-    else if (giant) frighten(nearSideOf(giant, garden));
   };
 
-  const decide = ({ hosts, scares }: NightwingAir): Host | undefined => {
-    if (mood === 'resting') return undefined;
-    const patience = mood === 'circling' ? NIGHTWING_ORBIT.lostBeyond : 1;
-    const host = hosts.find((each) => gapToHost(middle, each) < each.draws * patience);
-    if (host && mood === 'roaming') {
-      seats = seatsOn(host.blocks(), count, rng);
-      mood = 'circling';
-      skins.fill(undefined);
-      wishes.forEach((_, index) => (wishes[index] = read(speeds, index)));
-    }
-    if (!host && mood === 'circling') mood = 'homing';
-    if (mood === 'roaming' && now > calmAt) {
-      const isWatched = scares.some((scare) => distanceBetween(scare, garden) < NIGHTWING_FRIGHT.gardenReach);
-      if (isWatched) calmAt = now + NIGHTWING_FRIGHT.asksAgainAfter;
-      else mood = 'homing';
-    }
-    return mood === 'circling' ? host : undefined;
+  const decide = ({ scares }: NightwingAir): void => {
+    if (mood === 'travelling' && travelled >= journey.metres) mood = 'homing';
+    if (mood !== 'roaming' || now <= calmAt) return;
+    const isWatched = scares.some((scare) => distanceBetween(scare, garden) < NIGHTWING_FRIGHT.gardenReach);
+    if (isWatched) calmAt = now + NIGHTWING_FRIGHT.asksAgainAfter;
+    else mood = 'homing';
   };
 
-  const shiftWhim = ({ groundRadius, scares }: NightwingAir): void => {
-    if (mood !== 'roaming' || now < whim.until) return;
-    const visitor = nearestScare(garden, scares);
-    const around = visitor && distanceBetween(visitor, garden) < NIGHTWING_WHIM.followsWithin ? visitor : garden;
+  const whimRound = (around: Vec3, { farOut, highUp, shiftsAfter }: Whims, groundRadius: NightwingAir['groundRadius']): void => {
     const up = normalize(around);
     const east = anyPerpendicular(up);
     const turn = rng() * 2 * Math.PI;
     const aside = add(scale(east, Math.cos(turn)), scale(cross(up, east), Math.sin(turn)));
-    const over = normalize(add(around, scale(aside, between(NIGHTWING_WHIM.farOut))));
-    whim = { at: scale(over, groundRadius(over) + between(NIGHTWING_WHIM.highUp)), until: now + between(NIGHTWING_WHIM.shiftsAfter) };
+    const over = normalize(add(around, scale(aside, between(farOut))));
+    whim = { at: scale(over, groundRadius(over) + between(highUp)), until: now + between(shiftsAfter) };
+  };
+
+  const shiftWhim = ({ groundRadius, scares }: NightwingAir): void => {
+    if (now < whim.until) return;
+    if (mood === 'travelling') {
+      const ahead = journey.at(travelled + NIGHTWING_JOURNEY.leads);
+      whimRound(scale(ahead, groundRadius(ahead)), NIGHTWING_JOURNEY, groundRadius);
+    }
+    if (mood !== 'roaming') return;
+    const visitor = nearestScare(garden, scares);
+    whimRound(visitor && distanceBetween(visitor, garden) < NIGHTWING_WHIM.followsWithin ? visitor : garden, NIGHTWING_WHIM, groundRadius);
+  };
+
+  const travel = ({ groundRadius }: NightwingAir, seconds: number): void => {
+    if (mood !== 'travelling') return;
+    const mark = journey.at(travelled);
+    if (distanceBetween(scale(mark, groundRadius(mark)), middle) < NIGHTWING_JOURNEY.waitsBeyond) travelled += NIGHTWING_JOURNEY.pace * seconds;
   };
 
   const flockPush = (index: number, speed: Vec3): Vec3 => {
@@ -159,11 +156,7 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
     return way ? scale(steering(way, speed), avoids) : NOWHERE;
   };
 
-  const goalPush = (index: number, place: Vec3, speed: Vec3, host: Host | undefined, solids: Blocks): Vec3 => {
-    if (host) {
-      if ((index + steps) % NIGHTWING_ORBIT.wishesEverySteps === 0) wishes[index] = orbitWish(place, seats[index]!, solids, skins[index], host.drift, now);
-      return scale(sub(wishes[index]!, speed), NIGHTWING_ORBIT.holds);
-    }
+  const goalPush = (index: number, place: Vec3, speed: Vec3): Vec3 => {
     if (mood === 'homing') {
       const offset = sub(perches[index]!.at, place);
       const wish = scale(normalize(offset), Math.max(NIGHTWING_LANDING.slowest, NIGHTWING_FLIGHT.cruise * Math.min(1, length(offset) / NIGHTWING_LANDING.slowsWithin)));
@@ -177,9 +170,9 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
     return scare ? scale(steering(sub(place, scare), speed), NIGHTWING_FRIGHT.shuns) : NOWHERE;
   };
 
-  const paced = (speed: Vec3, host: Host | undefined): Vec3 => {
-    const most = host ? NIGHTWING_ORBIT.rushes + length(host.drift) : NIGHTWING_FLIGHT.fastest;
-    const least = mood === 'roaming' ? NIGHTWING_FLIGHT.slowest : 0;
+  const paced = (speed: Vec3): Vec3 => {
+    const most = NIGHTWING_FLIGHT.fastest;
+    const least = mood !== 'homing' ? NIGHTWING_FLIGHT.slowest : 0;
     const size = length(speed);
     return size > most ? scale(speed, most / size) : size < least && size > 0 ? scale(speed, least / size) : speed;
   };
@@ -208,29 +201,28 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
     write(speeds, index, perches[index]!.ahead);
   };
 
-  const keptOff = (index: number, place: Vec3, solids: Blocks, close: readonly number[], tries: number): Vec3 => {
+  const keptOff = (place: Vec3, solids: Blocks, close: readonly number[]): Vec3 => {
     let kept = place;
-    for (let tried = 0; tried < tries; tried++) {
+    for (let tried = 0; tried < NIGHTWING_SKIN.tries; tried++) {
       const skin = solids.nearest(kept, close);
-      skins[index] = skin;
       if (!skin || skin.gap >= NIGHTWING_SKIN.room) return kept;
       kept = add(kept, scale(solids.wayOut(kept, skin.block), NIGHTWING_SKIN.room - skin.gap));
     }
     return kept;
   };
 
-  const fly = (index: number, air: NightwingAir, solids: Blocks, host: Host | undefined, seconds: number): void => {
+  const fly = (index: number, air: NightwingAir, solids: Blocks, seconds: number): void => {
     const place = read(places, index);
     const isTurning = (index + steps) % NIGHTWING_FLIGHT.turnsEverySteps === 0;
     const isLanding = mood === 'homing' && distanceBetween(place, perches[index]!.at) < NIGHTWING_LANDING.slowsWithin;
     const speed = isTurning && !isLanding ? liftedOff(place, read(speeds, index), air.groundRadius) : read(speeds, index);
     if (isTurning) {
-      near[index] = host ? solids.closest(place, NIGHTWING_ORBIT.minds, NIGHTWING_SKIN.slack) : solids.within(place, NIGHTWING_SIGHT.looksAhead + NIGHTWING_SIGHT.elbowRoom);
-      write(pushes, index, isLanding ? NOWHERE : host ? wayRound(place, speed, air, solids, []) : add(flockPush(index, speed), wayRound(place, speed, air, solids, near[index]!)));
+      near[index] = solids.within(place, NIGHTWING_SIGHT.looksAhead + NIGHTWING_SIGHT.elbowRoom);
+      write(pushes, index, isLanding ? NOWHERE : add(flockPush(index, speed), wayRound(place, speed, air, solids, near[index]!)));
     }
-    const push = add(add(read(pushes, index), goalPush(index, place, speed, host, solids)), shunning(place, speed, air.scares));
-    const faster = paced(add(speed, scale(push, seconds)), host);
-    const next = isLanding ? add(place, scale(faster, seconds)) : keptOff(index, add(place, scale(faster, seconds)), solids, near[index]!, NIGHTWING_SKIN.tries);
+    const push = add(add(read(pushes, index), goalPush(index, place, speed)), shunning(place, speed, air.scares));
+    const faster = paced(add(speed, scale(push, seconds)));
+    const next = isLanding ? add(place, scale(faster, seconds)) : keptOff(add(place, scale(faster, seconds)), solids, near[index]!);
     write(speeds, index, faster);
     write(places, index, next);
     if (isLanding && distanceBetween(next, perches[index]!.at) < NIGHTWING_LANDING.lands) land(index);
@@ -267,22 +259,29 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
     aheadOf: (index) => normalize(read(speeds, index)),
     calmOf: (index) => calm[index]!,
     danceOf: (index) => dance[index]!,
-    surround: (host) => {
-      const body = blocksOf(host.blocks());
-      const whole = body.each.map((_, block) => block);
-      seats = seatsOn(body.each, count, rng);
-      mood = 'circling';
+    setOut: () => {
+      if (mood !== 'resting') return;
+      mood = 'travelling';
+      travelled = 0;
+      whim = { at: garden, until: now };
+      for (let index = 0; index < count; index++) leavesAt[index] = now + rng() * NIGHTWING_JOURNEY.leavesWithin;
+    },
+    flyFrom: (metres, groundRadius) => {
+      mood = 'travelling';
+      travelled = metres;
+      const from = journey.at(metres);
+      const start = scale(from, groundRadius(from) + between(NIGHTWING_JOURNEY.highUp));
+      const ahead = normalize(sub(journey.at(metres + 1), from));
       for (let index = 0; index < count; index++) {
-        const place = keptOff(index, seatedAt(seats[index]!, body, rng() * 2 * Math.PI), body, whole, NIGHTWING_SKIN.seatingTries);
-        near[index] = body.closest(place, NIGHTWING_ORBIT.minds, NIGHTWING_SKIN.slack);
+        const scatter: Vec3 = [rng() - 0.5, rng() - 0.5, rng() - 0.5];
         isFlying[index] = 1;
         leavesAt[index] = NEVER;
         calm[index] = 0;
         dance[index] = 0;
-        write(places, index, place);
-        wishes[index] = orbitWish(place, seats[index]!, body, skins[index], host.drift, now);
-        write(speeds, index, wishes[index]!);
+        write(places, index, add(start, scale(scatter, NIGHTWING_JOURNEY.startsWide)));
+        write(speeds, index, scale(ahead, NIGHTWING_JOURNEY.pace));
       }
+      whim = { at: start, until: now };
       findMiddle();
       isStill = false;
     },
@@ -291,14 +290,15 @@ export function createNightwingFlock(perches: readonly RestingPlace[], seed: num
       steps += 1;
       feelScares(air);
       if (isStill && mood === 'resting') return;
-      const host = decide(air);
+      decide(air);
       isStill = mood === 'resting' && calm.every((share) => share > NIGHTWING_DANCE.over) && dance.every((share) => share > NIGHTWING_DANCE.over);
       if (isStill) return;
       shiftWhim(air);
-      const solids = blocksOf(host ? [...host.blocks(), ...air.solids] : air.solids);
+      travel(air, seconds);
+      const solids = blocksOf(air.solids);
       for (let index = 0; index < count; index++) {
         if (leavesAt[index]! <= now) leave(index, air.scares);
-        if (isFlying[index]) fly(index, air, solids, host, seconds);
+        if (isFlying[index]) fly(index, air, solids, seconds);
       }
       settle(seconds);
       findMiddle();

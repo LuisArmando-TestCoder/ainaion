@@ -42,6 +42,7 @@ export interface Giant {
 }
 
 export interface GiantPair {
+  readonly skip: (metres: number) => void;
   readonly giants: readonly Giant[];
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
 }
@@ -53,6 +54,7 @@ export function hiddenByPlanet(middle: Vec3, eye: Vec3): boolean {
 }
 
 interface WalkingGiant extends Giant {
+  readonly skip: (metres: number) => void;
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
 }
 
@@ -115,6 +117,10 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
       });
       return out;
     },
+    skip: (metres) => {
+      travelled += metres;
+      placed = undefined;
+    },
     step: (seconds, windAt, eyes) => {
       const before = travelled;
       travelled += giantSpeed * seconds;
@@ -138,5 +144,5 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
 export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, route: Route): GiantPair {
   const blocksOn = createSkinBlocks(asset);
   const giants = [route, mirroredRoute(route)].map((each) => createGiant(asset, each, terrain, blocksOn));
-  return { giants, step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };
+  return { giants, skip: (metres) => giants.forEach((giant) => giant.skip(metres)), step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };
 }

@@ -1,5 +1,5 @@
 /** @central The glowing butterflies of the night, as the world knows them: which gardens hold a flock, the red it glows, and the leaf, flower or stone each butterfly keeps to. Most sleep there; the rest dance in the air above it, higher than any lamp or gate, so a garden with a flock is seen from afar. All of it follows from the world seed, so a garden keeps its flock. How they fly is life/nightwings. */
-import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { type Colour, linearOf } from './colour.ts';
 import { gardenGround, type GardenGround } from './garden.ts';
 import { GARDENS, gardenSites, type GardenSite } from './garden-sites.ts';
@@ -14,6 +14,7 @@ export const NIGHTWINGS = {
   gatheringMetres: 2.6,
   gatheringsWithin: 0.8,
   keepsInside: 1.6,
+  visits: 2,
   danceShare: 0.6,
   dances: [5, 12],
   danceDips: 0.14,
@@ -53,6 +54,15 @@ export function nightwingGardens(seed: number): readonly NightwingGarden[] {
   return gardenSites(seed)
     .filter((site) => !liesInWater(site, seed) && unitOf(hash3(site.id, SALT.flock, 0, seed)) < NIGHTWINGS.share)
     .map((site) => ({ site, up: normalize(site.centre) }));
+}
+
+export function nightwingStops(garden: NightwingGarden, gardens: readonly NightwingGarden[]): readonly Vec3[] {
+  const visited = gardens
+    .filter(({ site }) => site.id !== garden.site.id)
+    .sort((a, b) => dot(b.up, garden.up) - dot(a.up, garden.up))
+    .slice(0, NIGHTWINGS.visits)
+    .map(({ site }) => site.centre);
+  return [garden.site.centre, ...visited, garden.site.centre];
 }
 
 export const hasDarkNights = (up: Vec3): boolean => midnightSun(up) < NIGHTWINGS.darkBelowSun;

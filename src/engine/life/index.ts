@@ -40,5 +40,5 @@ export * from './wendigo-body.ts';
 export * from './wendigo-rig.ts';
 export * from './nightwings/clear-way.ts';
 export * from './nightwings/flock.ts';
-export { type Host } from './nightwings/orbit.ts';
+export * from './nightwings/journey.ts';
 export * from './nightwings/plan.ts';

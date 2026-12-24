@@ -43,6 +43,7 @@ export interface GiantHeard {
 }
 
 export interface Giants {
+  readonly skip: (metres: number) => void;
   readonly each: readonly Giant[];
   readonly step: (seconds: number, now: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
   readonly shedding: (secondsAgo: number) => readonly SheddingFoot[];
@@ -96,6 +97,7 @@ export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripp
 
   return {
     each: pair.giants,
+    skip: pair.skip,
     step: (seconds, now, windAt, eyes) => {
       pair.step(seconds, windAt, eyes);
       pair.giants.forEach((giant, index) => giant.isAwake() && waveOf(giant.legsInWater(), giant.steps(), dragged[index]!, now));

@@ -7,10 +7,10 @@ import { SWIM } from '../engine/anim/index.ts';
 import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
 import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
-import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
+import { FLOCK, giantSpeed, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoute, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, butterfliesOver, createPaths, pathViewNear, createGroundMap, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, midnightSun, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, butterfliesOver, createPaths, pathViewNear, createGroundMap, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -28,7 +28,8 @@ import { createSkyFlock } from './sky-flock.ts';
 import { createShipAdventure } from './ship-adventure.ts';
 import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
-import { createNightwingHosts } from './nightwing-hosts.ts';
+import { createNightwingObstacles } from './nightwing-obstacles.ts';
+import { NIGHTWING_CROSSING } from './nightwing-crossing.ts';
 import { createNightwings } from './nightwings.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
@@ -173,7 +174,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
-  const hosts = createNightwingHosts(giants, wendigo);
+  const obstacles = createNightwingObstacles(giants, wendigo);
   const nightwings = createNightwings({ seed, groundRadius: radiusUnder, holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const input = createInput(canvas, START_ZOOM, CAMERA_SIDE_ANGLE, () => !menu.isOpen(), signal);
@@ -346,11 +347,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(normalize(add(at, scaled(ahead, MONSTER_VIEW_METRES))), scaled(ahead, -1));
           return true;
         }
-        if (place === 'giant' || place === 'nightwing-giant') {
-          if (place === 'nightwing-giant') nightwings.gatherRoundCreature();
-          const giant = place === 'giant' ? giants.each[0] : giants.each.reduce((darkest, each) => (midnightSun(normalize(each.middle())) < midnightSun(normalize(darkest.middle())) ? each : darkest));
-          const { up, right } = giant!.route.at(giant!.travelled());
-          arriveAt(normalize(add(up, scaled(right, GIANT_VIEW_METRES / PLANET.radius))), scaled(right, -1));
+        const crossing = place === 'nightwing-giant' ? nightwings.crossing(giants.each.map(({ route }) => route), giants.each[0]!.travelled() + NIGHTWING_CROSSING.meetsAfter * giantSpeed) : undefined;
+        if (crossing) giants.skip(crossing.at - giants.each[0]!.travelled() - NIGHTWING_CROSSING.meetsAfter * giantSpeed);
+        if (place === 'giant' || crossing) {
+          const giant = giants.each[crossing?.track ?? 0]!;
+          const { up, right, ahead } = giant.route.at(crossing?.at ?? giant.travelled());
+          arriveAt(normalize(add(up, scaled(right, GIANT_VIEW_METRES / PLANET.radius))), add(scaled(right, -1), scaled(ahead, crossing ? NIGHTWING_CROSSING.lookAside : 0)));
           input.lookTo(0, GIANT_LOOK_UP);
           return true;
         }
@@ -412,8 +414,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     shoal.step(simulation.walker().position, simulation.seconds(), [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
     skyFlock.step(simulation.walker().position, simulation.seconds(), seconds, adventure.strays());
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
-    hosts.step(seconds);
-    nightwings.step({ walker: simulation.walker().position, beyond: pair?.far.origin, sun: simulation.sun(), now: simulation.seconds(), scares: [simulation.walker().position, ...hosts.scares()], hosts: hosts.all }, seconds);
+    nightwings.step({ walker: simulation.walker().position, beyond: pair?.far.origin, sun: simulation.sun(), now: simulation.seconds(), scares: [simulation.walker().position, ...obstacles.scares()], obstacles: obstacles.near }, seconds);
     trodden.step(giants.each, simulation.walker().position);
     shownGiants.look(cameraPose().eye, cameraPose().fieldOfView, seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);

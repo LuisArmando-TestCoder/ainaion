@@ -1,11 +1,12 @@
-/** @central The night's butterflies in the player's world. It wakes the flocks of the gardens near the player, or near the garden a portal looks into, once the sun is down there, tells each what is close enough to scare it or to be circled, and hands their shapes to the picture. By day, and far away, no flock exists and nothing is spent on them. */
+/** @central The night's butterflies in the player's world. It wakes the flocks of the gardens near the player, or near the garden a portal looks into, once the sun is down there, sends one at a time off on its own journey, tells each what is solid or frightening close by, and hands their shapes to the picture. By day, and far away, no flock exists and nothing is spent on them. */
 import { NIGHTWING_FLOATS, type NightwingsShown, MOST_NIGHTWING_FLOCKS } from '../engine/gpu/index.ts';
-import { type NightwingFlock, createNightwingFlock, gapToHost, type Host } from '../engine/life/index.ts';
+import { type NightwingFlock, createNightwingFlock, createJourney } from '../engine/life/index.ts';
 import { add, type Block, blockOfRod, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { type NightwingGarden, nightwingGardens, nightwingLight, nightwingPerches, type Forest, type GardenGate, gateOf, hasDarkNights, KINDS, NIGHTWINGS, type Perch } from '../engine/world/index.ts';
+import { type NightwingGarden, nightwingGardens, nightwingLight, nightwingPerches, nightwingStops, type Forest, type GardenGate, gateOf, hasDarkNights, KINDS, NIGHTWINGS, type Perch } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
+import { nextCrossingOf, type NightwingCrossing, type Track } from './nightwing-crossing.ts';
 
-export const NIGHTWING_NIGHTS = { wakesWithin: 300, keptWithin: 400, treesWithin: 45, treeTrunk: 0.62, farthestMove: 2 } as const;
+export const NIGHTWING_NIGHTS = { wakesWithin: 300, keptWithin: 400, restsBetween: 60, treesWithin: 45, treeTrunk: 0.62, farthestMove: 2 } as const;
 
 export interface NightLand {
   readonly seed: number;
@@ -20,12 +21,12 @@ export interface NightMoment {
   readonly sun: Vec3;
   readonly now: number;
   readonly scares: readonly Vec3[];
-  readonly hosts: () => readonly Host[];
+  readonly obstacles: (at: Vec3) => readonly Block[];
 }
 
 export interface Nightwings {
   readonly step: (moment: NightMoment, seconds: number) => void;
-  readonly gatherRoundCreature: () => void;
+  readonly crossing: (tracks: readonly Track[], travelled: number) => NightwingCrossing | undefined;
   readonly wayIn: (from: Vec3) => GardenGate | undefined;
   readonly shown: (blend: number) => readonly NightwingsShown[];
   readonly flocks: () => readonly NightwingFlock[];
@@ -50,16 +51,19 @@ const PLASTIC = 0.7548776662;
 
 export function createNightwings({ seed, groundRadius, holds, trees }: NightLand): Nightwings {
   const gardens = nightwingGardens(seed);
+  const journeys = gardens.map((garden) => createJourney(nightwingStops(garden, gardens)));
   let awake: readonly Awake[] = [];
   let revisions = 0;
   let steppedAt = 0;
-  let isGathering = false;
+  let joining: NightwingCrossing | undefined;
+  let departsAt = NIGHTWING_NIGHTS.restsBetween;
+  let departures = 0;
 
   const nearestOf = (from: Vec3, among: readonly NightwingGarden[]): NightwingGarden | undefined => among.reduce<NightwingGarden | undefined>((best, garden) => (best && dot(best.up, from) >= dot(garden.up, from) ? best : garden), undefined);
 
   const wake = (garden: NightwingGarden, taken: readonly Awake[]): Awake => {
     const perches = nightwingPerches(garden, groundRadius);
-    const flock = createNightwingFlock(perches, garden.site.id);
+    const flock = createNightwingFlock(perches, garden.site.id, journeys[gardens.indexOf(garden)]!);
     const slot = Array.from({ length: MOST_NIGHTWING_FLOCKS }, (_, index) => index).find((index) => taken.every((each) => each.slot !== index))!;
     const size = flock.count * NIGHTWING_FLOATS;
     return { garden, flock, perches, slot, fresh: new Float32Array(size), glide: createInBetween(size, { stride: NIGHTWING_FLOATS, farthestMove: NIGHTWING_NIGHTS.farthestMove }), own: Array.from({ length: flock.count }, (_, index) => unitOf(index, GOLDEN)), revision: 0, settledAs: undefined, reach: 0 };
@@ -118,28 +122,34 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
     return each.settledAs ?? each.glide.mix(pack(each), each.flock.count, steppedAt, blend);
   };
 
-  const gatherRound = (host: Host, walker: Vec3): void => {
-    const nearest = nearestOf(walker, gardens);
-    if (!nearest) return;
-    const others = awake.filter(({ garden }) => garden !== nearest).slice(0, MOST_NIGHTWING_FLOCKS - 1);
-    const gathered = awake.find(({ garden }) => garden === nearest) ?? wake(nearest, others);
-    gathered.flock.surround(host);
-    awake = [gathered, ...others];
+  const setAFlockGoing = ({ now }: NightMoment): void => {
+    const isBusy = awake.some(({ flock }) => flock.mood() !== 'resting');
+    if (isBusy || awake.length === 0) departsAt = now + NIGHTWING_NIGHTS.restsBetween;
+    if (now < departsAt) return;
+    departures += 1;
+    awake[departures % awake.length]!.flock.setOut();
+  };
+
+  const joinOnItsWay = ({ journey, from }: NightwingCrossing): void => {
+    const garden = gardens[journey]!;
+    const others = awake.filter((each) => each.garden !== garden).slice(0, MOST_NIGHTWING_FLOCKS - 1);
+    const joined = awake.find((each) => each.garden === garden) ?? wake(garden, others);
+    joined.flock.flyFrom(from, groundRadius);
+    awake = [joined, ...others];
   };
 
   return {
     step: (moment, seconds) => {
       steppedAt = moment.now;
-      const host = isGathering ? moment.hosts().find((each) => gapToHost(moment.walker, each) < each.draws) : undefined;
-      if (host) gatherRound(host, moment.walker);
-      isGathering &&= !host;
+      if (joining) joinOnItsWay(joining);
+      joining = undefined;
       awake = chosen(moment);
-      if (awake.length === 0) return;
-      const hosts = moment.hosts();
-      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, solids: flock.isStill() ? [] : treeTrunks(flock.middle()), scares: moment.scares, hosts }, seconds));
+      setAFlockGoing(moment);
+      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, solids: flock.isStill() ? [] : [...moment.obstacles(flock.middle()), ...treeTrunks(flock.middle())], scares: moment.scares }, seconds));
     },
-    gatherRoundCreature: () => {
-      isGathering = true;
+    crossing: (tracks, travelled) => {
+      joining = nextCrossingOf(journeys, tracks, travelled, hasDarkNights);
+      return joining;
     },
     wayIn: (from) => {
       const nearest = nearestOf(from, gardens.filter(({ up }) => hasDarkNights(up)));
