@@ -1,6 +1,7 @@
 /** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. FINISH holds every number that decides the look. */
 import { defineStruct } from '../struct-layout.ts';
 import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
+import { TREE_FLARE_WGSL } from './tree-flare.wgsl.ts';
 import { COVER_WGSL, INTERLEAVED_WGSL } from './screen.wgsl.ts';
 
 export const FINISH = {
@@ -34,6 +35,7 @@ export const FINISH = {
   lightTint: [1.025, 1.0, 0.965],
   vignette: 0.24,
   grain: 0.012,
+  heartLight: [70, 66, 72],
 } as const;
 
 export const FINISH_LENS = defineStruct('FinishLens', [
@@ -42,6 +44,7 @@ export const FINISH_LENS = defineStruct('FinishLens', [
   { name: 'camera', type: 'vec4f' },
   { name: 'sun', type: 'vec4f' },
   { name: 'eye', type: 'vec4f' },
+  { name: 'tree', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -220,6 +223,7 @@ ${COVER_WGSL}
 ${LUMINANCE_WGSL}
 ${INTERLEAVED_WGSL}
 ${FLARE_WGSL}
+${TREE_FLARE_WGSL}
 fn openSky(uv: vec2f) -> vec3f {
   let size = vec2f(textureDimensions(picture));
   if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) {
@@ -245,11 +249,12 @@ fn sunInTheClear(aspect: f32) -> f32 {
 
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
-  if (lens.sun.z <= 0.0) {
-    return vec4f(0.0, 0.0, 0.0, 1.0);
-  }
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy * ${FINISH.shaftDownscale}.0 / size;
+  let tree = treeFlare(uv, lens.tree, size.x / size.y);
+  if (lens.sun.z <= 0.0) {
+    return vec4f(tree, 1.0);
+  }
   let toSun = (lens.sun.xy - uv) * ${f(FINISH.shaftReach)};
   let start = interleaved(clip.xy, lens.sun.w);
   var gathered = vec3f(0.0);
@@ -259,7 +264,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let aside = length((lens.sun.xy - uv) * vec2f(size.x / size.y, 1.0)) / ${f(FINISH.shaftWidth)};
   let flare = flareLight(uv, lens.sun.xy, size.x / size.y) * sunInTheClear(size.x / size.y);
-  return vec4f((gathered / ${FINISH.shaftSteps}.0 * exp(-aside * aside) * ${f(FINISH.shaftStrength)} + flare) * lens.sun.z, 1.0);
+  return vec4f((gathered / ${FINISH.shaftSteps}.0 * exp(-aside * aside) * ${f(FINISH.shaftStrength)} + flare) * lens.sun.z + tree, 1.0);
 }
 `;
 
@@ -331,7 +336,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let here = textureLoad(picture, vec2i(clip.xy), 0);
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let light = sharpened(vec2i(clip.xy), here.rgb) + glow * here.a;
-  let mapped = toned(light * ${f(FINISH.exposure)} * textureLoad(eye, vec2i(0), 0).r);
+  let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
+  let mapped = toned(swallowed * ${f(FINISH.exposure)} * textureLoad(eye, vec2i(0), 0).r);
   let level = luminance(mapped);
   let tint = mix(${rgb(FINISH.shadowTint)}, ${rgb(FINISH.lightTint)}, smoothstep(0.0, 0.7, level));
   let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;

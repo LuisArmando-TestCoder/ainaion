@@ -43,6 +43,7 @@ export interface WalkerIntent {
   readonly slide?: boolean;
   readonly jump?: boolean;
   readonly aim?: number;
+  readonly headwind?: number;
 }
 
 export interface WalkerStep {
@@ -52,6 +53,7 @@ export interface WalkerStep {
 export const WALK_SPEED = 1.25;
 export const PACES = { stroll: 0.5, walk: 1, jog: 1.7, sprint: 3.3 } as const;
 export type Pace = keyof typeof PACES;
+export const HEADWIND = { slows: 0.68, drift: 0.42, holdsBelow: 0.3 } as const;
 export const STEP_UP = 0.55;
 
 export function footingAround(ground: Ground, state: Pick<WalkerState, 'position'>): Ground {
@@ -239,6 +241,16 @@ function featAfter(state: WalkerState, leap: Leap | null, landedAt: number, spee
   return progress >= 1 ? { feat: 'none', featProgress: 0 } : { feat: state.feat, featProgress: progress };
 }
 
+function againstWind(headwind: number): number {
+  return 1 - HEADWIND.slows * Math.max(0, headwind);
+}
+
+function driftIn(headwind: number, state: WalkerState): number {
+  if (!state.grounded || state.blocked || swimming(state)) return 0;
+  const past = Math.max(0, (Math.abs(headwind) - HEADWIND.holdsBelow) / (1 - HEADWIND.holdsBelow));
+  return -Math.sign(headwind) * HEADWIND.drift * past;
+}
+
 export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: number, land: Ground, sea = -Infinity): WalkerStep {
   const ground = footingIn(land, sea);
   if (state.ledge !== null) return { state: overLedge(state, state.ledge, intent, seconds, ground) };
@@ -246,7 +258,8 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const radius = length(state.position);
   const forward = normalize(tangentPart(rotateAround(state.forward, up, -intent.turn * TURN_RATE * seconds), up));
   const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
-  const strolling = WALK_SPEED * intent.forward * pace * (1 - WADING_DRAG * state.wading) * (state.blocked ? 0 : 1);
+  const headwind = intent.headwind ?? 0;
+  const strolling = intent.forward === 0 ? driftIn(headwind, state) : WALK_SPEED * intent.forward * againstWind(headwind) * pace * (1 - WADING_DRAG * state.wading) * (state.blocked ? 0 : 1);
   const targetSpeed = swimming(state) ? Math.max(-SWIM.speed, Math.min(SWIM.speed, strolling)) : strolling;
   const gliding = keepsSliding(state, intent);
   const driven = gliding ? boostedInto(state, slidSpeed(state, seconds)) : drivenSpeed(state, targetSpeed, seconds);

@@ -44,6 +44,12 @@
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }
   body[data-state="failed"] .corner { display: none; }
+  body:not([data-ending="free"]) #menu :is([data-place], [data-cheat="sprint"]) { opacity: 0.3; pointer-events: none; }
+  #farewell { position: fixed; bottom: 9vh; left: 0; right: 0; text-align: center; font-size: var(--small); opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 1.5s; }
+  body[data-ending="led"] #farewell { animation: farewell 16s 5s both; }
+  body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
+  body[data-menu="open"] #farewell { visibility: hidden; }
+  @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
   body[data-state="loading"] #loading { opacity: 1; transition: none; }
   body[data-state="loading"] .corner { visibility: hidden; }
@@ -52,7 +58,7 @@
   @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu, #loading { transition: none; } }
 </style>
 </head>
-<body data-state="loading">
+<body data-state="loading" data-ending="free">
 <canvas id="world"></canvas>
 <button id="open" class="corner top left" aria-controls="menu" aria-expanded="false">Menu</button>
 <div id="stats" class="corner top right lines"></div>
@@ -79,6 +85,7 @@
   </div>
   <div class="foot" data-status role="status">Vrikshavalliyam ha, soya re vanachare</div>
 </div>
+<div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
 <div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>

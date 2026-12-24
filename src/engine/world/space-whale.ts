@@ -1,4 +1,4 @@
-/** @central Space whales: shining giants that swim slow rings around the planet, above the clouds and below the moon. WHALES lists each one's path and size; `whaleAt` gives where it is, which way it heads and which way its back points. The body is a model read by whale-rig.ts and swum by whale-swim.ts, one whale long to a unit with its nose towards +z. */
+/** @central Space whales: shining giants that swim slow rings around the planet, above the clouds and below the moon. WHALES lists each one's ring and size; a living whale of whale-herd.ts brings its own way of swimming in `swims`; `whaleAt` gives where it is, which way it heads and which way its back points. The body is a model read by whale-rig.ts and swum by whale-swim.ts, one whale long to a unit with its nose towards +z. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { FIRST_HOME, SKY_FRAME } from './sky.ts';
 
@@ -54,12 +54,13 @@ export interface Whale {
   readonly courseDegrees: number;
   readonly aside: number;
   readonly tint: number;
+  readonly swims?: (seconds: number) => Vec3;
 }
 
 export const WHALES: readonly Whale[] = [
-  { lengthMetres: 150, altitude: 570, lapSeconds: 780, startsAt: 0.02, courseDegrees: 20, aside: 0.12, tint: 0 },
+  { lengthMetres: 150, altitude: 559, lapSeconds: 780, startsAt: 0.02, courseDegrees: 20, aside: 0.12, tint: 0 },
   { lengthMetres: 52, altitude: 604, lapSeconds: 780, startsAt: -0.012, courseDegrees: 20, aside: 0.2, tint: 0.25 },
-  { lengthMetres: 120, altitude: 650, lapSeconds: 960, startsAt: 0.42, courseDegrees: 112, aside: -0.18, tint: 0.6 },
+  { lengthMetres: 120, altitude: 637, lapSeconds: 960, startsAt: 0.42, courseDegrees: 112, aside: -0.18, tint: 0.6 },
   { lengthMetres: 84, altitude: 700, lapSeconds: 870, startsAt: 0.7, courseDegrees: 66, aside: 0.05, tint: 1 },
 ];
 
@@ -75,7 +76,11 @@ const TAU = 2 * Math.PI;
 const sideOfHome = normalize(cross(SKY_FRAME.axis, FIRST_HOME));
 const aheadOfHome = cross(FIRST_HOME, sideOfHome);
 
-function placeOf(whale: Whale, seconds: number): Vec3 {
+export function ringPace(whale: Whale): number {
+  return (TAU * whale.altitude) / whale.lapSeconds;
+}
+
+function ringPlace(whale: Whale, seconds: number): Vec3 {
   const course = (whale.courseDegrees * Math.PI) / 180;
   const onward = add(scale(sideOfHome, Math.cos(course)), scale(aheadOfHome, Math.sin(course)));
   const across = cross(FIRST_HOME, onward);
@@ -85,8 +90,12 @@ function placeOf(whale: Whale, seconds: number): Vec3 {
   return scale(direction, whale.altitude + SPACE_WHALE.risesMetres * Math.sin(4 * lap + whale.tint * 9));
 }
 
+export function whalePlace(whale: Whale, seconds: number): Vec3 {
+  return whale.swims ? whale.swims(seconds) : ringPlace(whale, seconds);
+}
+
 export function whaleAt(whale: Whale, seconds: number): WhalePose {
-  const [before, at, after] = [placeOf(whale, seconds - 1), placeOf(whale, seconds), placeOf(whale, seconds + 1)];
+  const [before, at, after] = [whalePlace(whale, seconds - 1), whalePlace(whale, seconds), whalePlace(whale, seconds + 1)];
   const heading = normalize(sub(after, before));
   const turning = sub(sub(after, at), sub(at, before));
   const up = normalize(at);
@@ -95,13 +104,13 @@ export function whaleAt(whale: Whale, seconds: number): WhalePose {
   return { at, heading, back: normalize(sub(back, scale(heading, dot(back, heading)))) };
 }
 
-export function farthestFirst(seconds: number, eye: Vec3): readonly number[] {
-  const away = WHALES.map((whale) => distanceBetween(whaleAt(whale, seconds).at, eye));
-  return WHALES.map((_, index) => index).sort((a, b) => away[b]! - away[a]!);
+export function farthestFirst(whales: readonly Whale[], seconds: number, eye: Vec3): readonly number[] {
+  const away = whales.map((whale) => distanceBetween(whaleAt(whale, seconds).at, eye));
+  return whales.map((_, index) => index).sort((a, b) => away[b]! - away[a]!);
 }
 
-export function packWhale(index: number, seconds: number, target: Float32Array, slot: number): void {
-  const whale = WHALES[index]!;
+export function packWhale(whales: readonly Whale[], index: number, seconds: number, target: Float32Array, slot: number): void {
+  const whale = whales[index]!;
   const { at, heading, back } = whaleAt(whale, seconds);
   target.set([...at, whale.lengthMetres, ...heading, index * 0.37, ...back, whale.tint, index, 0, 0, 0], slot * WHALE_FLOATS);
 }

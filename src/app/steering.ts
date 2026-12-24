@@ -41,6 +41,12 @@ export function paceOf(command: MoveCommand): number {
   return command.walking ? Math.min(tiltPace(tilt), PACES.walk) : tiltPace(tilt);
 }
 
+export function intentToward(wanted: Vec3, pace: number, walker: WalkerState): Pick<WalkerIntent, 'forward' | 'turn'> {
+  const error = Math.atan2(dot(wanted, rightOf(walker)), dot(wanted, walker.forward));
+  const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
+  return { forward: pace * Math.max(0, Math.cos(error)), turn };
+}
+
 export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState): WalkerIntent {
   const pace = paceOf(command);
   const up = upOf(walker);
@@ -49,9 +55,7 @@ export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: W
   const ahead = normalize(tangentPart(cameraForward, up));
   const aside = cross(ahead, up);
   const wanted = normalize(add(scale(ahead, command.ahead), scale(aside, command.aside)));
-  const error = Math.atan2(dot(wanted, rightOf(walker)), dot(wanted, walker.forward));
-  const turn = Math.max(-STEERING.quickestTurn, Math.min(STEERING.quickestTurn, error * STEERING.turnGain));
-  return { forward: pace * Math.max(0, Math.cos(error)), turn, ...acrobatics };
+  return { ...intentToward(wanted, pace, walker), ...acrobatics };
 }
 
 export interface HeadingLatch {

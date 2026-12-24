@@ -2,7 +2,7 @@
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { farthestFirst, packWhale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
+import { farthestFirst, packWhale, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
 import { WHALE_BONES, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
 import { packSwum, swumBones } from '../world/whale-swim.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -44,8 +44,8 @@ const WHALE_VERTEX: GPUVertexAttribute[] = [
 ];
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 
-export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, whale: WhaleAsset): SpaceWhalePass {
-  const fluid = createWhaleFluid(device, whale.bones);
+export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, whale: WhaleAsset, herd: readonly Whale[]): SpaceWhalePass {
+  const fluid = createWhaleFluid(device, whale.bones, herd);
   const meteorites = createMeteoritePass(device, world, seed);
   const label = 'space whales';
   const filled = (data: Float32Array | Uint16Array | Uint8Array, usage: GPUBufferUsageFlags): GPUBuffer => {
@@ -103,7 +103,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     whales = whalesWith(picture);
   });
   const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
-  const rays = createSunRaysPass(device, world, seed, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
+  const rays = createSunRaysPass(device, world, seed, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
   const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
   const skinPipeline = device.createRenderPipeline({
     label,
@@ -165,10 +165,10 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     rays,
     showRays: rays.show,
     upload: (seconds, eye, sun) => {
-      order = farthestFirst(seconds, eye);
+      order = farthestFirst(herd, seconds, eye);
       order.forEach((index, slot) => {
-        packWhale(index, seconds, poses, slot);
-        packSwum(swumBones(WHALES[index]!, whale.bones, seconds), whale.bones, swum, slot * WHALE_BONES * DUAL_QUATERNION_FLOATS);
+        packWhale(herd, index, seconds, poses, slot);
+        packSwum(swumBones(herd[index]!, whale.bones, seconds), whale.bones, swum, slot * WHALE_BONES * DUAL_QUATERNION_FLOATS);
       });
       device.queue.writeBuffer(uniform, 0, poses);
       device.queue.writeBuffer(bones, 0, swum);

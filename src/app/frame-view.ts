@@ -1,6 +1,6 @@
 /** @central Builds the plain picture of one frame from the simulation: camera lens, body, sky and wind. Portal rules are added afterwards by portal-views.ts. */
 import { type BodyPose, boneDualQuaternions, capsulesOf } from '../engine/body/index.ts';
-import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, type PrismShown, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
+import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
@@ -32,13 +32,15 @@ export interface SandShown {
   readonly giantPrints: Float32Array;
 }
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
+export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness'>;
+
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, giants, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
-  return withPortals({ ...view, ...ships, dug, sanctuaries, prism, trees }, shot, gateways);
+  return withPortals({ ...view, ...ships, dug, sanctuaries, ...mood, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'prism' | 'trees' | keyof ShipsShown> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | keyof Mood | keyof ShipsShown> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

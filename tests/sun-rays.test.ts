@@ -5,7 +5,9 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../sr
 import { waterDepthAt } from '../src/engine/world/places.ts';
 import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
 import { sunDirection } from '../src/engine/world/sky.ts';
+import { groundKindAt } from '../src/engine/world/ground-kind.ts';
 import { whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
+import { createWhaleHerd } from '../src/engine/world/whale-herd.ts';
 import { beamOf, beamShows, beforeSun, CROSSING, nextCrossing, SUN_RAYS } from '../src/engine/world/sun-rays.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
@@ -33,27 +35,31 @@ test('the rays reach only those near the beam', () => {
   assert.equal(beamShows(whale, beam, sun, away(SUN_RAYS.shownWithin[1])), 0);
 });
 
-test('from any moment there is a crossing soon: the largest whale before a sun that is up, seen from dry land', () => {
+const HERE = normalize([0.3, 0.8, 0.2]);
+const isSand = (place: Vec3): boolean => groundKindAt(planet, place) === 'sand';
+
+test('from any moment there is an open place that sees the largest whale before a low sun', () => {
   for (const now of [0, 200, 700, 1400, 5000]) {
-    const crossing = nextCrossing(planet, now);
+    const crossing = nextCrossing(planet, HERE, now);
     assert.ok(crossing, `none after ${now} s`);
     assert.ok(crossing.seconds >= now + CROSSING.leadSeconds);
-    assert.ok(waterDepthAt(planet, crossing.direction) < 0);
+    assert.ok(waterDepthAt(planet, crossing.direction) < 0 && isSand(crossing.direction));
     const eye = scale(crossing.direction, groundUnder(planet, crossing.direction).radius + 2);
-    const toWhale = normalize(sub(whaleAt(WHALES[0]!, crossing.seconds).at, eye));
-    assert.ok(dot(toWhale, crossing.sun) > 0.99, 'the whale is not before the sun');
-    assert.ok(dot(crossing.direction, crossing.sun) > 0.3);
+    const [whale] = createWhaleHerd(planet, eye, crossing.seconds - CROSSING.leadSeconds).whales;
+    assert.equal(beforeSun(whaleAt(whale!, crossing.seconds), whale!.lengthMetres, crossing.sun, eye), 1, 'the whale is not before the sun');
+    const height = dot(crossing.direction, crossing.sun);
+    assert.ok(height > 0.1 && height < 0.25, `the sun stands at ${height}`);
   }
 });
 
 test('a whale is before the sun for the viewer it shades, and for nobody aside, behind or in the night', () => {
-  const crossing = nextCrossing(planet, 0)!;
   const whale = WHALES[0]!;
-  const pose = whaleAt(whale, crossing.seconds);
-  const seenFrom = (at: Vec3): number => beforeSun(pose, whale.lengthMetres, crossing.sun, at);
-  const inItsShade = sub(pose.at, scale(crossing.sun, 160));
+  const sun = sunDirection(0);
+  const pose = whaleAt(whale, 0);
+  const seenFrom = (at: Vec3): number => beforeSun(pose, whale.lengthMetres, sun, at);
+  const inItsShade = sub(pose.at, scale(sun, 160));
   assert.equal(seenFrom(inItsShade), 1);
-  assert.equal(seenFrom(add(inItsShade, scale(normalize(cross(crossing.sun, crossing.direction)), whale.lengthMetres * 1.5))), 0);
-  assert.equal(seenFrom(add(pose.at, scale(crossing.sun, 160))), 0);
-  assert.equal(beforeSun(pose, whale.lengthMetres, scale(crossing.sun, -1), add(pose.at, scale(crossing.sun, 160))), 0);
+  assert.equal(seenFrom(add(inItsShade, scale(normalize(cross(sun, pose.at)), whale.lengthMetres * 1.5))), 0);
+  assert.equal(seenFrom(add(pose.at, scale(sun, 160))), 0);
+  assert.equal(beforeSun(pose, whale.lengthMetres, scale(sun, -1), add(pose.at, scale(sun, 160))), 0);
 });

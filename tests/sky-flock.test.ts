@@ -5,13 +5,14 @@ import { createSkyFlock } from '../src/app/sky-flock.ts';
 import { SHIP_FLOATS, TRAIL_FLOATS } from '../src/engine/life/index.ts';
 import { distanceBetween, length, type Vec3 } from '../src/engine/math/vec3.ts';
 import { HOME, STEP } from './support/ship-sky.ts';
+import { WHALES } from '../src/engine/world/space-whale.ts';
 
 const PICTURES_A_STEP = 10;
 
 const pointAt = (floats: Float32Array, start: number): Vec3 => [floats[start]!, floats[start + 1]!, floats[start + 2]!];
 
 test('in slow motion every picture moves the ships and their light by the same small amount', () => {
-  const sky = createSkyFlock(HOME, 0, []);
+  const sky = createSkyFlock(HOME, 0, [], WHALES);
   let last: { readonly ship: Vec3; readonly nose: Vec3; readonly light: Vec3 } | undefined;
   for (let step = 1; step <= 120; step++) {
     sky.step(HOME, step * STEP, STEP);

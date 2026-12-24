@@ -6,7 +6,7 @@ import { glowTreeDrawWgsl, glowTreeStepWgsl } from './shaders/glow-tree.wgsl.ts'
 export const GLOW_FORMAT: GPUTextureFormat = 'rgba16float';
 
 export interface GlowTreePass {
-  readonly grow: (encoder: GPUCommandEncoder, seconds: number, detail: number) => void;
+  readonly grow: (encoder: GPUCommandEncoder, seconds: number, detail: number, rage: number) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, glow: GPUTexture, region?: ScreenRegion) => void;
   readonly settle: (seconds: number) => void;
 }
@@ -15,8 +15,8 @@ const TREE_FLOATS = 16;
 const WORKGROUP = 64;
 const VERTICES_PER_STRAND = 2;
 
-export function treeUniform(site: TreeSite, seconds: number, step: number, detail: number): Float32Array<ArrayBuffer> {
-  return new Float32Array([...site.base, seconds, ...site.east, step, ...site.up, glowGain(detail), ...site.north, 0]);
+export function treeUniform(site: TreeSite, seconds: number, step: number, detail: number, rage: number): Float32Array<ArrayBuffer> {
+  return new Float32Array([...site.base, seconds, ...site.east, step, ...site.up, glowGain(detail), ...site.north, rage]);
 }
 
 export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: TreeSite): GlowTreePass {
@@ -73,17 +73,17 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
     pass.end();
   };
   return {
-    grow: (encoder, seconds, detail) => {
+    grow: (encoder, seconds, detail, rage) => {
       shown = strandsShown(detail);
       const step = Math.max(0, Math.min(GLOW_TREE.longestStep, seconds - (grownTo ?? seconds - GLOW_TREE.longestStep)));
       grownTo = seconds;
-      device.queue.writeBuffer(tree, 0, treeUniform(site, seconds, step, detail));
+      device.queue.writeBuffer(tree, 0, treeUniform(site, seconds, step, detail, rage));
       if (step > 0) advance(encoder);
     },
     settle: (seconds) => {
       for (let settled = 0; settled < seconds; settled += GLOW_TREE.longestStep) {
         const encoder = device.createCommandEncoder();
-        device.queue.writeBuffer(tree, 0, treeUniform(site, (grownTo ?? 0) + settled, GLOW_TREE.longestStep, 1));
+        device.queue.writeBuffer(tree, 0, treeUniform(site, (grownTo ?? 0) + settled, GLOW_TREE.longestStep, 1, 0));
         advance(encoder);
         device.queue.submit([encoder.finish()]);
       }

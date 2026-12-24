@@ -72,7 +72,7 @@ const RAISES = Array.from({ length: 20 }, (_, index) => (index + 1) / 20);
 test('halfway up or down the forearm and the hand keep their length, in any wind', () => {
   for (const angle of WIND_ANGLES) {
     for (const raise of RAISES) {
-      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R' }, windFrom(angle, 17));
+      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R', other: 0 }, windFrom(angle, 17));
       const forearm = length(sub(shielded.wristR, shielded.elbowR));
       const hand = length(sub(shielded.handR, shielded.wristR));
       assert.ok(Math.abs(forearm - LIMB.forearm) < 0.02, `forearm ${forearm.toFixed(3)} m at ${raise} in wind from ${angle}`);
@@ -85,7 +85,7 @@ test('the shielding arm asks for no angle its joints cannot reach, so nothing fi
   const arm = JOINT_LIMITS.filter((limit) => /^(shoulder|elbow|wrist)R$/.test(limit.pivot));
   for (const angle of WIND_ANGLES) {
     for (const raise of RAISES) {
-      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R' }, windFrom(angle, 17));
+      const shielded = shieldedPose(pose, { raise, braced: true, side: 'R', other: 0 }, windFrom(angle, 17));
       arm.forEach((limit) => assert.ok(limitExcess(shielded, limit) < 0.01, `${limit.pivot} past its limit at ${raise} in wind from ${angle}`));
     }
   }
@@ -126,11 +126,28 @@ function armSwung(angle: number): BodyPose {
 test('wherever a walking arm hangs, the hand is raised along one unbroken path', () => {
   for (const swing of [-40, -20, 0, 20, 40]) {
     for (const angle of WIND_ANGLES) {
-      const handAt = (raise: number): Vec3 => shieldedPose(armSwung(swing), { raise, braced: true, side: 'R' }, windFrom(angle, 17)).handR;
+      const handAt = (raise: number): Vec3 => shieldedPose(armSwung(swing), { raise, braced: true, side: 'R', other: 0 }, windFrom(angle, 17)).handR;
       for (let raise = 0.01; raise < 0.99; raise += 0.01) {
         const moved = length(sub(handAt(raise + 0.01), handAt(raise)));
         assert.ok(moved < 0.03, `${(moved * 1000).toFixed(0)} mm at ${raise.toFixed(2)}, arm swung ${swing}, wind from ${angle}`);
       }
     }
   }
+});
+
+test('against the storm of the tree both hands go up, one like the other, and both come down again', () => {
+  const wind = from(1, 0.1, 20);
+  let state = UNSHIELDED;
+  let before = shieldedPose(pose, state, wind);
+  for (let elapsed = 0; elapsed < 8; elapsed += STEP) {
+    state = stepShield(state, elapsed < 4 ? wind : from(1, 0.1, 3), pose, true, STEP, true);
+    const now = shieldedPose(pose, state, wind);
+    for (const hand of ['handL', 'handR'] as const) assert.ok(length(sub(now[hand], before[hand])) < 0.09, `${hand} jumped`);
+    before = now;
+    if (Math.abs(elapsed - 3.9) > STEP) continue;
+    assert.ok(state.raise > 0.95 && state.other > 0.95);
+    JOINT_LIMITS.filter((limit) => /^(shoulder|elbow|wrist)[LR]$/.test(limit.pivot)).forEach((limit) => assert.ok(limitExcess(now, limit) < 0.01, `${limit.pivot} past its limit`));
+    for (const side of ['L', 'R'] as const) assert.ok(Math.abs(now[`wrist${side}`][1] - pose.head[1]) < 0.2, `hand ${side} is not at the face`);
+  }
+  assert.ok(state.raise < 0.02 && state.other < 0.02);
 });
