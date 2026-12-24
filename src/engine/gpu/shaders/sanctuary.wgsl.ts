@@ -326,6 +326,7 @@ fn bristles(in: StrokeOut) -> f32 {
   let body = across * across + pow(max(abs(ahead) / ragged, 0.0), 3.0);
   if (body > 1.0) {
     discard;
+    return 0.0;
   }
   return 0.82 + 0.34 * ownRoll(in.own + floor(in.stroke.x * 5.0) * 0.271, 4.0);
 }
@@ -403,12 +404,14 @@ fn fallingWater(in: StrokeOut) -> vec3f {
 fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let up = normalize(in.world);
   if (in.stuff == EMBER) {
     let away = length(in.stroke * 2.0 - 1.0);
     if (away > 1.0) {
       discard;
+      return vec4f(0.0, 0.0, 0.0, 1.0);
     }
     return vec4f(EMBER_LIGHT * in.light.y * (1.25 - away), 1.0);
   }
@@ -423,6 +426,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
       water = fallingWater(in);
     } else if (length(in.stroke * 2.0 - 1.0) > 1.0) {
       discard;
+      return vec4f(0.0, 0.0, 0.0, 1.0);
     }
     return vec4f(water * (sunLightAt(in.world, sun, frame.sun.w) * 0.55 + skyAmbient(up, sun) * 1.2), 1.0);
   }
@@ -433,6 +437,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     let edge = torn - gone() * 3.4 + 0.25;
     if (gone() > 0.0 && edge < 0.0) {
       discard;
+      return vec4f(0.0, 0.0, 0.0, 1.0);
     }
     let ember = select(0.0, 1.0 - smoothstep(0.0, 0.12, edge), gone() > 0.0);
     return vec4f(litSurface(in.world, n, in.color * (0.6 + 0.8 * grain), 0.85) + vec3f(1.0, 0.45, 0.5) * ember, 1.0);

@@ -319,12 +319,14 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
 fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   ${clumped ? `let rise = tuftRise(in.card);
   if (rise < 0.0) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }` : 'let rise = in.height;'}
   let faceNormal = select(-in.normal, in.normal, front);
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));

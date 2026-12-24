@@ -109,6 +109,7 @@ fn splashTop(in: ShedOut) -> f32 {
 fn shedFragment(in: ShedOut) -> @location(0) vec4f {
   if (in.amount < ${f(POURED_WATER.dripsFrom)} || length(in.world) < SEA_RADIUS + splashTop(in) || cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let drop = 0.5 * ${f(POURED_WATER.gravity)} * in.seconds * in.seconds / LARGER;
   let water = pouredColour(vec3f(${SHED_LOOK.color.map(f).join(', ')}), in.across, drop, in.own, in.amount, frame.camera.w / sqrt(LARGER));

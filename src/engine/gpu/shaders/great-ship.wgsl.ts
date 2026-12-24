@@ -91,6 +91,7 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let placeDy = dpdy(in.place);
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let face = faceOf(in.along, in.normal);
   let up = normalize(in.world);
@@ -102,6 +103,7 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let ahead = in.local.z + grain * 1.2 - sweepAt;
   if (in.state.w > 1.5 && ahead > 0.0) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let isGreat = 1.0 - smoothstep(-0.05, 0.05, ahead);
   let sweeping = exp(-pow(max(abs(ahead) / ${f(GREAT_LOOK.sweepWide)}, 0.0), 1.5)) * step(0.001, in.state.x) * step(in.state.x, 0.999);

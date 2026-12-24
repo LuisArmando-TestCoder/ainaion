@@ -55,6 +55,7 @@ fn workVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) p
 fn workFragment(in: WorkOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);

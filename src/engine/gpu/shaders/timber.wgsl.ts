@@ -156,6 +156,7 @@ fn ropeAt(in: VertexOut, close: f32) -> vec3f {
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let close = 1.0 - smoothstep(9.0, 34.0, distance(frame.camera.xyz, in.world));
   let up = normalize(in.world);

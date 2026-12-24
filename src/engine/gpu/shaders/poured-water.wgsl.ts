@@ -110,6 +110,7 @@ fn pouredColour(paint: vec3f, across: f32, drop: f32, own: f32, amount: f32, tim
   let gap = waterGap(across, drop, own, amount, time);
   if (gap > 0.0) {
     discard;
+    return vec3f(0.0);
   }
   let depth = 1.0 - exp(gap / ${f(POURED_WATER.clearMetres)});
   let rim = 1.0 - smoothstep(0.0, 0.6, depth);

@@ -96,6 +96,7 @@ fn debrisFragment(in: DebrisOut) -> @location(0) vec4f {
   let soft = 1.0 - smoothstep(0.6, 1.0, abs(in.local.x) / max(leaf, 0.02));
   if (soft <= 0.0) {
     discard;
+    return vec4f(0.0);
   }
   return vec4f(in.color, in.cover) * soft;
 }

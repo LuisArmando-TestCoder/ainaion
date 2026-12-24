@@ -384,13 +384,14 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
 
 @fragment
 fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   let frozen = in.light.w * in.light.z;
-  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   let smoothNormal = select(-in.normal, in.normal, front);
   let faceNormal = normalize(mix(smoothNormal, facet * sign(dot(facet, view) + 1e-5), frozen));
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT * (1.0 - frozen)));

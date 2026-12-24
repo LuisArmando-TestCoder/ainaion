@@ -43,6 +43,7 @@ fn pitFragment(in: PitVertex) -> @location(0) vec4f {
   let depth = max(in.earth.y, 0.0);
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let damp = smoothstep(0.0, ${PIT.dampBy}, depth);
   let strata = 1.0 - ${PIT.strataDepth} * smoothstep(0.35, 0.5, abs(fract(depth / ${PIT.strataEvery}) - 0.5));

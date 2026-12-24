@@ -284,24 +284,22 @@ const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
-  if (insideGiantPrint(in.world, PATCH_OWNS)) {
-    discard;
-  }
-  return groundLook(in, false);
+  return groundLook(in, false, insideGiantPrint(in.world, PATCH_OWNS));
 }
 
 @fragment
 fn printFragment(in: VertexOut) -> @location(0) vec4f {
-  return groundLook(in, true);
+  return groundLook(in, true, false);
 }
 
-fn groundLook(in: VertexOut, trodden: bool) -> vec4f {
+fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
-  if (cutAway(p) || openedAt(p)) {
+  let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
+  if (isPrintedOver || cutAway(p) || openedAt(p)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let up = normalize(p);
-  let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
   let toCamera = frame.camera.xyz - p;
   let viewDistance = length(toCamera);
   let view = toCamera / viewDistance;

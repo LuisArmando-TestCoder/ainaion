@@ -1,4 +1,4 @@
-/** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. Bricks are worn into hollows where generations of monks have trained, beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. TEMPLE_LOOK holds the strengths. */
+/** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. Bricks are worn into hollows where generations of monks have trained, beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
 import { WORK_MATTERS, type WorkMatter } from '../../mesh/work-shapes.ts';
 import { SHRINE } from '../../world/shrine.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -166,6 +166,7 @@ fn paneGlass(p: vec3f, away: f32) -> vec4f {
 fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let p = in.at;
   let made = in.matter;
@@ -173,6 +174,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   let isFace = abs(p.x) > ${f(hall.front + hall.wall - 0.001)} || abs(p.z) > ${f(hall.side + hall.wall - 0.001)} || made == ${matter('mural')} || (p.y > ${f(hall.tall)} && (abs(p.x) > ${f(well.front + well.wall - 0.001)} || abs(p.z) > ${f(well.side + well.wall - 0.001)}));
   if (isWall && isFace && paneHere(p).x > 0.0) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let away = distance(frame.camera.xyz, in.world);
   let view = normalize(frame.camera.xyz - in.world);
@@ -231,6 +233,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   let mayHide = made == ${matter('silk')} || (length(abs(p.xz) - COLUMN_AT) < ${f(SHRINE.column.reach + 0.3)} && isLow && p.y > 0.02);
   if (mayHide && isEyeIn && dither >= smoothstep(${f(TEMPLE_LOOK.goneByLens)}, ${f(TEMPLE_LOOK.clearOfLens)}, away)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   if (made == ${matter('glass')}) {
     let glass = paneGlass(p, away);

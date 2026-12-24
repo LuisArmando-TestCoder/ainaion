@@ -55,6 +55,7 @@ fn liquidFragment(in: LiquidOut) -> @location(0) vec4f {
   let p = unproject(ndc, max(depth, 1e-7));
   if (depth <= 0.0 || cutAway(p)) {
     discard;
+    return vec4f(0.0);
   }
   let blot = blots[in.which];
   let along = blot.tip.xyz - blot.tail.xyz;
@@ -120,6 +121,7 @@ fn smokeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
 fn smokeFragment(in: SmokeOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0);
   }
   let depth = textureLoad(sceneDepth, vec2i(in.clip.xy), 0);
   let ndc = vec2f(in.clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - in.clip.y / frame.screen.y * 2.0);

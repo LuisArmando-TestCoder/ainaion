@@ -328,6 +328,7 @@ fn veilFragment(in: TreeOut, @builtin(front_facing) isInnerSide: bool) -> @locat
   let kept = select(greenAt(in.world), veilAt(in.world), isWood);
   if ((isWood && isInnerSide) || kept < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return litTree(in);
 }

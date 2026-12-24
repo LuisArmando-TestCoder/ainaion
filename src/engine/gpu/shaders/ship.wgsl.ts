@@ -99,6 +99,7 @@ fn prismFragment(in: PrismOut) -> @location(0) vec4f {
   let placeDy = dpdy(in.place);
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let face = faceOf(in.along, in.normal);
   let up = normalize(in.world);
@@ -276,6 +277,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(clip.xy);
   if (max(textureLoad(sceneDepth, pixel, 0), textureLoad(spaceDepth, pixel, 0)) > drag.depth) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let step = drag.moved * vec2f(0.5, -0.5);
   let start = fract(52.9829189 * fract(dot(clip.xy, vec2f(0.06711056, 0.00583715))));

@@ -126,6 +126,7 @@ fn bellFragment(in: BellOut, @builtin(front_facing) isFront: bool) -> @location(
   var cover = 0.0;
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0);
   }
   if (in.which.y == 0u) {
     let deep = min(1.0 / max(facing, 0.16), 6.0) - 1.0;
@@ -236,6 +237,7 @@ fn wingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
 fn wingFragment(in: WingOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0);
   }
   let body = medusas[in.which.x];
   let view = normalize(frame.camera.xyz - in.world);
@@ -291,6 +293,7 @@ fn threadVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
 fn threadFragment(in: ThreadOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0);
   }
   let body = medusas[in.which.x];
   let s = in.spot.y;

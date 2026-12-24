@@ -283,12 +283,13 @@ fn landmarkVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i
 
 @fragment
 fn landmarkFragment(in: LandmarkOut) -> @location(0) vec4f {
+  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
-  let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   let n = facet * sign(dot(facet, view) + 1e-5);
   let up = normalize(in.world);
   let facing = clamp((dot(n, sun) + ${f(LANDMARK_LIGHT.wrap)}) / ${f(1 + LANDMARK_LIGHT.wrap)}, 0.0, 1.0) * in.light.x;

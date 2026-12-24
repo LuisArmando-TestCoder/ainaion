@@ -111,6 +111,7 @@ fn butterflyFragment(in: ButterflyOut) -> @location(0) vec4f {
   let inside = max(fore, hind);
   if (inside < 0.0 || cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let angle = atan2(in.wing.x, in.wing.y + 0.05);
   let vein = smoothstep(0.05, 0.22, abs(fract(angle * ${f(BUTTERFLY_LOOK.veins / Math.PI)}) - 0.5));

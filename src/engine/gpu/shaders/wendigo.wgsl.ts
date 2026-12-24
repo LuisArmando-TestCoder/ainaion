@@ -88,6 +88,7 @@ fn wendigoFragment(in: SkinOut) -> @location(0) vec4f {
   let base = textureSample(colour, skinSampler, in.uv).rgb * ${f(WENDIGO_LOOK.lift)};
   if (dot(in.world, copy.clip.xyz) + copy.clip.w < 0.0 || cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let running = gradientNoise3(in.rest * vec3f(9.0, 2.2, 9.0), 131u) * ${f(WENDIGO_LOOK.coatRunsMetres)};
   let coatedTo = copy.look.x * (${f(WENDIGO_LOOK.tallest)} + ${f(2 * WENDIGO_LOOK.coatRunsMetres)}) - ${f(WENDIGO_LOOK.coatRunsMetres)};

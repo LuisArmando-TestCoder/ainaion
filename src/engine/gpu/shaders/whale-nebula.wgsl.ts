@@ -178,6 +178,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   }
   if (end <= start) {
     discard;
+    return vec4f(0.0);
   }
   var skinAt = 1e9;
   let skinZ = textureLoad(skinDepth, pixel, 0);
@@ -187,6 +188,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   var skin = textureLoad(skinLight, pixel, 0);
   if (skinAt < start && skin.a > 0.5) {
     discard;
+    return vec4f(0.0);
   }
   if (skinAt < start || skinAt > end) {
     skin = vec4f(0.0);

@@ -159,6 +159,7 @@ fn flameLight(in: SolidOut) -> vec3f {
   let burnt = smoothstep(${f(FIRE.tornFrom)}, 1.0, in.rise);
   if (torn < burnt * 0.8) {
     discard;
+    return vec3f(0.0);
   }
   let heat = in.rise + 0.35 * (0.5 - torn);
   let color = mix(mix(${vec3(FIRE_COLOURS.core)}, ${vec3(FIRE_COLOURS.body)}, smoothstep(0.05, 0.5, heat)), ${vec3(FIRE_COLOURS.tip)}, smoothstep(0.5, 1.0, heat));
@@ -170,6 +171,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   if (in.matter == FLAME) {
     return vec4f(flameLight(in), 1.0);

@@ -76,8 +76,10 @@ fn skinStars(local: vec3f, scale: f32, pixel: f32, salt: u32) -> vec3f {
 @fragment
 fn whaleFragment(in: WhaleOut) -> @location(0) vec4f {
   let pixel = length(fwidth(in.local));
+  let painted = textureSample(skinPicture, skinSampler, in.uv).rgb;
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0);
   }
   let view = normalize(frame.camera.xyz - in.world);
   var n = normalize(in.normal);
@@ -97,7 +99,6 @@ fn whaleFragment(in: WhaleOut) -> @location(0) vec4f {
   let tipped = smoothstep(0.2, 0.42, length(p.xy) + ragged * 0.6) * isFin;
   let cover = 0.96 * (1.0 - 0.55 * intoGas) * (1.0 - 0.45 * intoTail) * (1.0 - 0.45 * tipped) * (1.0 - 0.2 * isRidge);
 
-  let painted = textureSample(skinPicture, skinSampler, in.uv).rgb;
   let shine = smoothstep(${f(W.shineFrom)}, ${f(W.shineFull)}, min(painted.g, painted.b) - painted.r * 0.8);
   let light = spaceLightAt(in.world);
   let skin = painted * mix(vec3f(1.0), hues.main * 2.4, 0.18) * (0.75 + 0.5 * mottle.r);

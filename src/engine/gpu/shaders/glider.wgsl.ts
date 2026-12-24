@@ -154,6 +154,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let blur = max(length(fwidth(in.lies.xy * vec2f(1.0, max(in.lies.x, 0.05) * 0.45))) * 0.7, 0.0006);
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let view = normalize(frame.camera.xyz - in.world);
   let sun = frame.sun.xyz;

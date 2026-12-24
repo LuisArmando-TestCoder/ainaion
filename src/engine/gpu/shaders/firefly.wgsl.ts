@@ -133,6 +133,7 @@ fn fireflyFragment(in: FireflyOut) -> @location(0) vec4f {
   let away = length(in.local);
   if (away > 1.0) {
     discard;
+    return vec4f(0.0);
   }
   let core = 1.0 - smoothstep(0.0, ${f(FIREFLIES.coreShare)}, away);
   let halo = pow(max(1.0 - away, 0.0), 3.0) * ${f(FIREFLIES.haloLight)};

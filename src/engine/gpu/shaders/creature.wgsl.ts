@@ -58,6 +58,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let occlusion = groundShade(in.world);
   if (dot(in.world, in.cut.xyz) + in.cut.w < 0.0 || cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return vec4f(litSurface(in.world, normalize(in.normal), in.albedo * occlusion, occlusion) + in.albedo * in.glow, 1.0);
 }

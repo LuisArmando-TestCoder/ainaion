@@ -87,6 +87,7 @@ fn lineFragment(in: PortalOut) -> @location(0) vec4f {
   let arch = archLight(in);
   if (arch.isWindow) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return vec4f(arch.light, 0.0);
 }
@@ -96,6 +97,7 @@ fn windowFragment(in: PortalOut) -> @location(0) vec4f {
   let arch = archLight(in);
   if (!arch.isWindow) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0);
   return vec4f(seen.rgb + arch.light, seen.a);

@@ -100,11 +100,12 @@ fn rockVertex(@location(0) way: vec3f, @builtin(instance_index) number: u32) -> 
 
 @fragment
 fn rockFragment(in: RockOut) -> @location(0) vec4f {
-  if (cutAway(in.world) || textureLoad(sceneDepth, vec2i(in.clip.xy), 0) > in.clip.z) {
-    discard;
-  }
   let grainAt = in.local * 5.0 + vec3f(in.salt * 19.0);
   let fine = 1.0 - smoothstep(0.1, 0.6, length(fwidth(grainAt)));
+  if (cutAway(in.world) || textureLoad(sceneDepth, vec2i(in.clip.xy), 0) > in.clip.z) {
+    discard;
+    return vec4f(0.0);
+  }
   let grain = vec3f(gradientNoise3(grainAt, 305u), gradientNoise3(grainAt + 7.0, 306u), gradientNoise3(grainAt + 13.0, 307u));
   let n = normalize(in.normal + 0.55 * fine * spun(grain, in.turn.xyz, in.turn.w));
   let hollow = smoothstep(1.12, 0.78, length(in.local)) * 0.6 + 0.5 * grain.x * fine;

@@ -115,6 +115,7 @@ fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let owner = ownedPixel(in.clip.xy);
   if (owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let nearness = 1.0 - smoothstep(${f(GIANT_LOOK.grainFadesFrom)}, ${f(GIANT_LOOK.grainFadesTo)}, distance(in.world, frame.camera.xyz));
   let grain = gradientNoise3(in.rest * vec3f(1.0, 0.25, 1.0) / ${f(GIANT_LOOK.grainMetres)}, 151u) + 0.5 * gradientNoise3(in.rest / ${f(GIANT_LOOK.grainMetres * 0.31)}, 152u);

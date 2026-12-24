@@ -24,6 +24,7 @@ fn vertexMain(in: VertexIn) -> VertexOut {
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   return vec4f(0.0, 0.0, 0.0, VOID_MARK);
 }

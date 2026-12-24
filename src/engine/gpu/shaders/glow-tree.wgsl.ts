@@ -193,6 +193,7 @@ fn fragmentMain(in: StrandOut) -> @location(0) vec4f {
   let behind = textureLoad(sceneDepth, vec2i(in.clip.xy * ${GLOW_DOWNSCALE}.0), 0);
   if (in.clip.z < behind) {
     discard;
+    return vec4f(0.0);
   }
   return vec4f(in.light, 1.0);
 }

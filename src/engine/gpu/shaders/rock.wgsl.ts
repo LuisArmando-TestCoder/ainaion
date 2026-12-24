@@ -210,6 +210,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let n = rockBulge(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near);
   if (cutAway(in.world)) {
     discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let facing = clamp((dot(n, sun) + 0.08) / 1.08, 0.0, 1.0) * smoothstep(-0.12, 0.1, dot(smoothed, sun));
   var shadow = 0.0;
