@@ -1,11 +1,11 @@
 /** @central The night's butterflies in the player's world. It wakes the flocks of the gardens near the player, or near the garden a portal looks into, once the sun is down there, tells each what is close enough to scare it or to be circled, and hands their shapes to the picture. By day, and far away, no flock exists and nothing is spent on them. */
 import { NIGHTWING_FLOATS, type NightwingsShown, MOST_NIGHTWING_FLOCKS } from '../engine/gpu/index.ts';
-import { type NightwingFlock, createNightwingFlock, gapToHost, type Host, type Room } from '../engine/life/index.ts';
-import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { type NightwingGarden, nightwingGardens, nightwingLight, nightwingPerches, type Forest, type GardenGate, gateOf, hasDarkNights, KINDS } from '../engine/world/index.ts';
+import { type NightwingFlock, createNightwingFlock, gapToHost, type Host } from '../engine/life/index.ts';
+import { add, type Block, blockOfRod, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
+import { type NightwingGarden, nightwingGardens, nightwingLight, nightwingPerches, type Forest, type GardenGate, gateOf, hasDarkNights, KINDS, NIGHTWINGS, type Perch } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 
-export const NIGHTWING_NIGHTS = { wakesWithin: 170, keptWithin: 340, treesWithin: 45, treeTrunk: 0.62, farthestMove: 2 } as const;
+export const NIGHTWING_NIGHTS = { wakesWithin: 300, keptWithin: 400, treesWithin: 45, treeTrunk: 0.62, farthestMove: 2 } as const;
 
 export interface NightLand {
   readonly seed: number;
@@ -34,6 +34,7 @@ export interface Nightwings {
 interface Awake {
   readonly garden: NightwingGarden;
   readonly flock: NightwingFlock;
+  readonly perches: readonly Perch[];
   readonly slot: number;
   readonly fresh: Float32Array;
   readonly glide: ReturnType<typeof createInBetween>;
@@ -57,10 +58,11 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
   const nearestOf = (from: Vec3, among: readonly NightwingGarden[]): NightwingGarden | undefined => among.reduce<NightwingGarden | undefined>((best, garden) => (best && dot(best.up, from) >= dot(garden.up, from) ? best : garden), undefined);
 
   const wake = (garden: NightwingGarden, taken: readonly Awake[]): Awake => {
-    const flock = createNightwingFlock(nightwingPerches(garden, groundRadius), garden.site.id);
+    const perches = nightwingPerches(garden, groundRadius);
+    const flock = createNightwingFlock(perches, garden.site.id);
     const slot = Array.from({ length: MOST_NIGHTWING_FLOCKS }, (_, index) => index).find((index) => taken.every((each) => each.slot !== index))!;
     const size = flock.count * NIGHTWING_FLOATS;
-    return { garden, flock, slot, fresh: new Float32Array(size), glide: createInBetween(size, { stride: NIGHTWING_FLOATS, farthestMove: NIGHTWING_NIGHTS.farthestMove }), own: Array.from({ length: flock.count }, (_, index) => unitOf(index, GOLDEN)), revision: 0, settledAs: undefined, reach: 0 };
+    return { garden, flock, perches, slot, fresh: new Float32Array(size), glide: createInBetween(size, { stride: NIGHTWING_FLOATS, farthestMove: NIGHTWING_NIGHTS.farthestMove }), own: Array.from({ length: flock.count }, (_, index) => unitOf(index, GOLDEN)), revision: 0, settledAs: undefined, reach: 0 };
   };
 
   const chosen = ({ walker, beyond, sun }: NightMoment): readonly Awake[] => {
@@ -74,24 +76,24 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
     return waking.reduce<readonly Awake[]>((all, garden) => [...all, wake(garden, all)], kept);
   };
 
-  const treeRooms = (middle: Vec3): readonly Room[] =>
+  const treeTrunks = (middle: Vec3): readonly Block[] =>
     trees()
       .filter(({ centre, reach }) => distanceBetween(centre, middle) < reach + NIGHTWING_NIGHTS.treesWithin)
       .flatMap((plot) => plot.trees)
       .filter(({ foot }) => distanceBetween(foot, middle) < NIGHTWING_NIGHTS.treesWithin)
       .map(({ kind, foot, up, size }) => {
         const { tall, collar } = KINDS[kind];
-        return { from: foot, to: add(foot, scale(up, tall * size * NIGHTWING_NIGHTS.treeTrunk)), fromRadius: collar * size, toRadius: collar * size };
+        return blockOfRod({ from: foot, to: add(foot, scale(up, tall * size * NIGHTWING_NIGHTS.treeTrunk)), fromRadius: collar * size, toRadius: collar * size });
       });
 
-  const pack = ({ flock, garden, fresh, own }: Awake): Float32Array => {
+  const pack = ({ flock, perches, fresh, own }: Awake): Float32Array => {
     for (let index = 0; index < flock.count; index++) {
       const at = index * NIGHTWING_FLOATS;
       fresh.set(flock.placeOf(index), at);
       fresh[at + 3] = own[index]!;
       fresh.set(flock.aheadOf(index), at + 4);
       fresh[at + 7] = flock.calmOf(index);
-      fresh[at + 8] = garden.paint;
+      fresh[at + 8] = perches[index]!.dances * flock.danceOf(index);
       fresh[at + 9] = unitOf(index, PLASTIC);
     }
     return fresh;
@@ -101,7 +103,7 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
     const middle = flock.middle();
     let reach = 0;
     for (let index = 0; index < flock.count; index++) reach = Math.max(reach, distanceBetween(middle, flock.placeOf(index)));
-    return reach + 1;
+    return reach + NIGHTWINGS.dances[1];
   };
 
   const posesOf = (each: Awake, blend: number): Float32Array => {
@@ -134,7 +136,7 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
       awake = chosen(moment);
       if (awake.length === 0) return;
       const hosts = moment.hosts();
-      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, rooms: flock.isStill() ? [] : treeRooms(flock.middle()), scares: moment.scares, hosts }, seconds));
+      awake.forEach(({ flock }) => flock.step({ groundRadius, holds, solids: flock.isStill() ? [] : treeTrunks(flock.middle()), scares: moment.scares, hosts }, seconds));
     },
     gatherRoundCreature: () => {
       isGathering = true;

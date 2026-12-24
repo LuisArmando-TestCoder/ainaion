@@ -46,9 +46,12 @@ export const NIGHTWING_ORBIT = {
   circles: 6,
   closesIn: 1.3,
   rushes: 15,
-  likesGirth: 1.5,
+  strays: 7,
+  returns: 0.9,
   streamsAlong: 0.02,
   holds: 2.4,
+  wishesEverySteps: 3,
+  minds: 9,
 } as const;
 
 export const NIGHTWING_SIGHT = {
@@ -58,5 +61,9 @@ export const NIGHTWING_SIGHT = {
   elbowRoom: 0.55,
   avoids: 3,
 } as const;
+
+export const NIGHTWING_SKIN = { room: 0.8, tries: 4, seatingTries: 40, slack: 2 } as const;
+
+export const NIGHTWING_DANCE = { begins: 0.5, ends: 0.9, over: 0.999 } as const;
 
 export const NIGHTWING_LANDING = { slowsWithin: 3, lands: 0.05, slowest: 0.25, eases: 5 } as const;

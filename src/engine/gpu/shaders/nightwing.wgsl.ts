@@ -1,5 +1,5 @@
-/** @central Draws the night butterflies: two flat wings that beat about the body, or open and close slowly on a perch, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
-import { NIGHTWINGS, NIGHTWING_PAINT_NAMES, nightwingColours } from '../../world/nightwings.ts';
+/** @central Draws the night butterflies: two flat wings that beat about the body, or open and close slowly on a perch, and a soft halo that faces the viewer. A dancer flies slow loops over its perch, worked out here from the time alone, so a sleeping flock still costs the processor nothing. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
+import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -7,11 +7,11 @@ export const NIGHTWING_LOOK = {
   span: 0.17,
   chord: 0.13,
   smallest: 0.75,
-  leastAngle: 0.0036,
-  farFades: 0.7,
-  brightness: 9,
+  leastAngle: 0.0045,
+  farFades: 0.35,
+  brightness: 3.2,
   haloReach: 3.4,
-  haloLight: 0.11,
+  haloLight: 0.3,
   beatsPerSecond: 6.5,
   beatSwing: 1.05,
   beatRaise: 0.25,
@@ -19,9 +19,10 @@ export const NIGHTWING_LOOK = {
   restSwing: 0.42,
   restRaise: 0.72,
   bobs: 0.07,
+  dancePace: 0.5,
   fadeStart: 260,
   fadeEnd: 380,
-  covers: 0.85,
+  covers: 1,
   airMetres: 420,
 } as const;
 
@@ -29,7 +30,7 @@ export const NIGHTWING_VERTICES = 18;
 
 const LOOK = NIGHTWING_LOOK;
 const TAU = 2 * Math.PI;
-const coloursOf = (part: 'heart' | 'rim'): string => `array<vec3f, ${NIGHTWING_PAINT_NAMES.length}>(${NIGHTWING_PAINT_NAMES.map((name) => vec3(nightwingColours(name)[part])).join(', ')})`;
+const COLOURS = nightwingColours();
 
 export function nightwingWgsl(seed: number): string {
   return `
@@ -44,8 +45,8 @@ struct Nightwing {
 
 @group(1) @binding(0) var<storage, read> nightwings: array<Nightwing>;
 
-const HEARTS = ${coloursOf('heart')};
-const RIMS = ${coloursOf('rim')};
+const HEART = ${vec3(COLOURS.heart)};
+const RIM = ${vec3(COLOURS.rim)};
 const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
 
 struct NightwingOut {
@@ -54,25 +55,36 @@ struct NightwingOut {
   @location(1) @interpolate(flat) isWing: f32,
   @location(2) @interpolate(flat) bright: f32,
   @location(3) @interpolate(flat) far: f32,
-  @location(4) @interpolate(flat) heart: vec3f,
-  @location(5) @interpolate(flat) rim: vec3f,
+}
+
+fn danceAt(time: f32, height: f32, own: f32, up: vec3f) -> vec3f {
+  let east = normalize(cross(up, vec3f(0.31, 0.83, 0.47)));
+  let north = cross(up, east);
+  let turn = time * ${f(LOOK.dancePace)} * (0.8 + 0.6 * own) + own * 60.0;
+  let wide = ${f(NIGHTWINGS.danceWidth / Math.SQRT2)} * smoothstep(${f(NIGHTWINGS.danceWidensFrom)}, ${f(NIGHTWINGS.dances[0])}, height);
+  return up * height * (1.0 + ${f(NIGHTWINGS.danceDips)} * sin(turn * 0.9 + own * 31.0)) + (east * sin(turn * 2.3) + north * cos(turn * 1.7 + own * 13.0)) * wide;
 }
 
 @vertex
 fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> NightwingOut {
   let fly = nightwings[instance];
   let own = fly.place.w;
-  let calm = fly.ahead.w;
   let up = normalize(fly.place.xyz);
-  let right = normalize(cross(fly.ahead.xyz + up * 0.001, up));
-  let level = cross(up, right);
-  let ahead = normalize(level + up * clamp(dot(fly.ahead.xyz, up), -0.7, 0.7) * (1.0 - calm));
-  let above = cross(right, ahead);
   let time = frame.camera.w;
+  let height = fly.traits.x;
+  let airy = smoothstep(0.0, 1.0, height);
+  let calm = fly.ahead.w * (1.0 - airy);
+  let danced = danceAt(time, height, own, up);
+  let swaying = danceAt(time + 0.05, height, own, up) - danced;
+  let nose = mix(fly.ahead.xyz, normalize(swaying + fly.ahead.xyz * 0.0001), airy * fly.ahead.w);
+  let right = normalize(cross(nose + up * 0.001, up));
+  let level = cross(up, right);
+  let ahead = normalize(level + up * clamp(dot(nose, up), -0.7, 0.7) * (1.0 - calm));
+  let above = cross(right, ahead);
   let beat = sin((time * ${f(LOOK.beatsPerSecond)} * (0.8 + 0.4 * own) + own * 17.0) * ${f(TAU)});
   let breath = sin((time / ${f(LOOK.restSeconds)} * (0.7 + 0.6 * own) + own * 11.0) * ${f(TAU)});
   let raised = mix(${f(LOOK.beatRaise)} + ${f(LOOK.beatSwing)} * beat, ${f(LOOK.restRaise)} + ${f(LOOK.restSwing)} * breath, calm);
-  let centre = fly.place.xyz - up * beat * ${f(LOOK.bobs)} * (1.0 - calm);
+  let centre = fly.place.xyz + danced - up * beat * ${f(LOOK.bobs)} * (1.0 - calm);
   let away = distance(centre, frame.camera.xyz);
   let size = mix(${f(LOOK.smallest)}, 1.0, fly.traits.y);
   let widened = max(1.0, away * ${f(LOOK.leastAngle)} / (${f(LOOK.span)} * size));
@@ -101,9 +113,6 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   out.isWing = select(1.0, 0.0, part == 0u);
   out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(max(widened, 0.0), ${f(LOOK.farFades)});
   out.far = smoothstep(1.0, 2.0, widened);
-  let paint = u32(fly.traits.x + 0.5);
-  out.heart = HEARTS[paint];
-  out.rim = RIMS[paint];
   return out;
 }
 
@@ -120,15 +129,15 @@ fn nightwingFragment(in: NightwingOut) -> @location(0) vec4f {
   let blur = max(fwidth(edge), 0.02);
   if (in.isWing < 0.5) {
     let fall = max(1.0 - length(in.local), 0.0);
-    return vec4f(mix(in.heart, in.rim, fall * 0.6) * in.bright * fall * fall * fall * ${f(LOOK.haloLight * LOOK.brightness)}, 0.0);
+    return vec4f(mix(HEART, RIM, fall * 0.6) * in.bright * fall * fall * fall * ${f(LOOK.haloLight * LOOK.brightness)}, 0.0);
   }
   let shape = 1.0 - smoothstep(1.0 - blur, 1.0, edge);
   let vein = smoothstep(0.0, 0.16, abs(fract(atan2(in.local.y, in.local.x + 0.08) * 2.6) - 0.5));
   let band = smoothstep(0.45, 0.8, edge) * (1.0 - smoothstep(0.86, 0.96, edge));
-  let painted = mix(in.heart * mix(0.35, 0.8, vein), in.rim, band);
+  let painted = mix(HEART * mix(0.35, 0.8, vein), RIM, band);
   let spark = max(1.0 - length(in.local - vec2f(0.35, 0.0)), 0.0);
   let near = painted * shape;
-  let far = mix(in.heart, in.rim, 0.45) * spark;
+  let far = mix(HEART, RIM, 0.45) * spark;
   let cover = mix(shape, spark, in.far) * min(in.bright, 1.0) * ${f(LOOK.covers)};
   return vec4f(mix(near, far, in.far) * in.bright * ${f(LOOK.brightness)}, cover);
 }

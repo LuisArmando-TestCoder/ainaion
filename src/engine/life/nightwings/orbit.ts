@@ -1,60 +1,58 @@
-/** @central How a flock surrounds a large creature. Every butterfly takes a seat somewhere along the creature's limbs, more of them where a limb is long or stout, and circles that limb at its own distance while the seat streams slowly along it. The wish it returns carries the creature's own walk, so the ring moves with the body. */
-import { add, cross, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+/** @central How a flock surrounds a large creature. Every butterfly takes a seat somewhere on the creature's body, more of them where a part is big, and keeps its own distance from the skin that is nearest to it, whichever part that is. Along the skin it streams round the length of its seat, so it follows wings and legs as they are and never cuts through them. The wish it returns carries the creature's own walk, so the ring moves with the body. */
+import type { Block, Blocks, Nearest } from '../../math/blocks.ts';
+import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Rng } from '../../rng/rng.ts';
 import { NIGHTWING_ORBIT } from './plan.ts';
-import type { Room } from './rooms.ts';
 
 export interface Host {
-  readonly limbs: readonly Room[];
+  readonly middle: Vec3;
+  readonly reach: number;
   readonly drift: Vec3;
   readonly draws: number;
   readonly startles: number;
+  readonly blocks: () => readonly Block[];
 }
 
 export interface Seat {
-  readonly limb: number;
+  readonly block: number;
   readonly along: number;
   readonly clearance: number;
 }
 
-const roomRound = ({ from, to, fromRadius, toRadius }: Room): number => length(sub(to, from)) + NIGHTWING_ORBIT.likesGirth * (fromRadius + toRadius);
+const roomOn = ({ half, round }: Block): number => half[0] + half[1] + 2 * round;
+const atMost = (wish: Vec3, most: number): Vec3 => (length(wish) > most ? scale(wish, most / length(wish)) : wish);
 
-export function seatsAround({ limbs }: Host, count: number, rng: Rng): readonly Seat[] {
-  const whole = limbs.reduce((sum, limb) => sum + roomRound(limb), 0);
+export function seatsOn(blocks: readonly Block[], count: number, rng: Rng): readonly Seat[] {
+  const whole = blocks.reduce((sum, block) => sum + roomOn(block), 0);
   const [nearest, farthest] = NIGHTWING_ORBIT.clearance;
   return Array.from({ length: count }, () => {
     let left = rng() * whole;
-    const limb = limbs.findIndex((each) => (left -= roomRound(each)) <= 0);
-    return { limb: Math.max(0, limb), along: rng(), clearance: nearest + (farthest - nearest) * rng() ** 2 };
+    const block = blocks.findIndex((each) => (left -= roomOn(each)) <= 0);
+    return { block: Math.max(0, block), along: rng(), clearance: nearest + (farthest - nearest) * rng() ** 2 };
   });
 }
 
-interface Spot {
-  readonly at: Vec3;
-  readonly axis: Vec3;
-  readonly far: number;
+function spotOf({ block, along }: Seat, { each }: Blocks, now: number): Vec3 {
+  const { centre, axes, half } = each[block]!;
+  const there = Math.abs(((along + now * NIGHTWING_ORBIT.streamsAlong) % 1) * 2 - 1) * 2 - 1;
+  return add(centre, scale(axes[0], half[0] * there));
 }
 
-function spotOf({ limb, along, clearance }: Seat, { limbs }: Host, now: number): Spot {
-  const { from, to, fromRadius, toRadius } = limbs[limb]!;
-  const there = Math.abs(((along + now * NIGHTWING_ORBIT.streamsAlong) % 1) * 2 - 1);
-  return { at: mix(from, to, there), axis: normalize(sub(to, from)), far: fromRadius + (toRadius - fromRadius) * there + clearance };
+export function orbitWish(place: Vec3, seat: Seat, body: Blocks, skin: Nearest | undefined, drift: Vec3, now: number): Vec3 {
+  const toSeat = sub(spotOf(seat, body, now), place);
+  if (!skin) return add(scale(normalize(toSeat), NIGHTWING_ORBIT.rushes), drift);
+  const axis = body.each[seat.block]!.axes[0];
+  const out = body.wayOut(place, skin.block);
+  const round = scale(cross(axis, out), NIGHTWING_ORBIT.circles);
+  const keep = scale(out, (seat.clearance - skin.gap) * NIGHTWING_ORBIT.closesIn);
+  const along = scale(axis, dot(toSeat, axis) * NIGHTWING_ORBIT.closesIn);
+  const strayed = Math.max(0, 1 - NIGHTWING_ORBIT.strays / Math.max(length(toSeat), NIGHTWING_ORBIT.strays));
+  const back = scale(tangentPart(toSeat, out), strayed * NIGHTWING_ORBIT.returns);
+  return add(atMost(add(add(round, keep), add(tangentPart(along, out), back)), NIGHTWING_ORBIT.rushes), drift);
 }
 
-export function orbitWish(place: Vec3, seat: Seat, host: Host, now: number): Vec3 {
-  const { at, axis, far } = spotOf(seat, host, now);
-  const offset = sub(place, at);
-  const along = dot(offset, axis);
-  const outward = sub(offset, scale(axis, along));
-  const away = length(outward);
-  const out = normalize(outward);
-  const wish = add(add(scale(cross(axis, out), NIGHTWING_ORBIT.circles), scale(out, (far - away) * NIGHTWING_ORBIT.closesIn)), scale(axis, -along * NIGHTWING_ORBIT.closesIn));
-  const speed = length(wish);
-  return add(speed > NIGHTWING_ORBIT.rushes ? scale(wish, NIGHTWING_ORBIT.rushes / speed) : wish, host.drift);
-}
-
-export function seatedAt(seat: Seat, host: Host, turn: number): Vec3 {
-  const { at, axis, far } = spotOf(seat, host, 0);
-  const side = normalize(cross(axis, Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
-  return add(at, add(scale(side, Math.cos(turn) * far), scale(cross(axis, side), Math.sin(turn) * far)));
+export function seatedAt(seat: Seat, body: Blocks, turn: number): Vec3 {
+  const { axes, half, round } = body.each[seat.block]!;
+  const far = Math.max(half[1], half[2]) + round + seat.clearance;
+  return add(spotOf(seat, body, 0), add(scale(axes[1], Math.cos(turn) * far), scale(axes[2], Math.sin(turn) * far)));
 }

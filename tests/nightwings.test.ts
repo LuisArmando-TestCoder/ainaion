@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_ORBIT, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
-import { distanceBetween, dot, gapTo, normalize, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { NIGHTWINGS, NIGHTWING_PAINT_NAMES, nightwingGardens, nightwingLight, gardenAt, PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
+import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_ORBIT, NIGHTWING_SKIN, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
+import { blockOfRod, blocksOf, distanceBetween, dot, gapTo, normalize, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { NIGHTWINGS, nightwingGardens, nightwingLight, gardenAt, PLANET, STREET_LAMP, TORII, WORLD_SEED } from '../src/engine/world/index.ts';
 import { creatureBeside, EMPTY_AIR, fly, GARDEN, heightOf, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/nightwing-air.ts';
 
 const WATCHED = { ...EMPTY_AIR, scares: [visitor] };
@@ -20,10 +20,9 @@ test('butterflies glow at night, are gone by day and fade in between', () => {
   assert.ok(between > 0 && between < 1);
 });
 
-test('some gardens hold a flock, not all, and the flocks come in every colour', () => {
+test('some gardens hold a flock, not all, and always the same ones', () => {
   const gardens = nightwingGardens(WORLD_SEED);
   assert.ok(gardens.length > 20 && gardens.length < 60, `${gardens.length} gardens hold a flock`);
-  assert.equal(new Set(gardens.map(({ paint }) => paint)).size, NIGHTWING_PAINT_NAMES.length);
   assert.deepEqual(nightwingGardens(WORLD_SEED), gardens);
 });
 
@@ -115,17 +114,17 @@ test('a flock in the air is drawn to a large creature and surrounds its whole bo
   const hostNow = () => {
     const host = creatureBeside(90, drift);
     const moved = (at: Vec3): Vec3 => at.map((value, axis) => value + drift[axis]! * seconds) as unknown as Vec3;
-    return { ...host, limbs: host.limbs.map((limb) => ({ ...limb, from: moved(limb.from), to: moved(limb.to) })) };
+    return { ...host, middle: moved(host.middle), blocks: () => host.blocks().map((block) => ({ ...block, centre: moved(block.centre) })) };
   };
   for (; seconds < 24; seconds += STEP) flock.step({ ...WATCHED, hosts: [hostNow()] }, STEP);
   assert.equal(flock.mood(), 'circling');
-  const { limbs } = hostNow();
-  const gaps = places(flock).map((at) => limbs.map(({ from, to, fromRadius }) => gapTo({ from, to, radius: fromRadius }, at)));
+  const body = blocksOf(hostNow().blocks());
+  const gaps = places(flock).map((at) => body.each.map((_, limb) => body.gap(limb, ...at)));
   const nearest = gaps.map((each) => Math.min(...each));
-  const inside = nearest.filter((gap) => gap < -0.3).length;
+  const inside = nearest.filter((gap) => gap < NIGHTWING_SKIN.room / 2).length;
   assert.equal(inside, 0, `${inside} fly through the creature`);
   assert.ok(nearest.filter((gap) => gap < NIGHTWING_ORBIT.clearance[1] + 3).length > flock.count * 0.95, 'some were left behind');
-  limbs.forEach((_, limb) => assert.ok(gaps.filter((each) => each[limb] === Math.min(...each)).length > flock.count * 0.04, `limb ${limb} is bare`));
+  body.each.forEach((_, limb) => assert.ok(gaps.filter((each) => each[limb] === Math.min(...each)).length > flock.count * 0.04, `limb ${limb} is bare`));
 });
 
 test('when the creature is gone the flock goes home', () => {
@@ -157,9 +156,19 @@ test('a tree in the way is flown round, not through', () => {
   const capsule = { ...trunk, radius: 1.2 };
   let through = 0;
   let looked = 0;
-  fly(flock, { ...WATCHED, rooms: [trunk] }, 15, () => {
+  fly(flock, { ...WATCHED, solids: [blockOfRod(trunk)] }, 15, () => {
     looked += flock.count;
     through += places(flock).filter((at) => gapTo(capsule, at) < -0.1).length;
   });
   assert.ok(through / looked < 0.002, `${((100 * through) / looked).toFixed(2)}% of the time inside the trunk`);
+});
+
+test('more than half of a resting flock dances over the garden, clear of every lamp and gate, so it is seen from afar', () => {
+  const dancers = PERCHES.map(({ dances }) => dances).filter((metres) => metres > 0);
+  const share = dancers.length / PERCHES.length;
+  assert.ok(Math.abs(share - NIGHTWINGS.danceShare) < 0.08, `${(share * 100).toFixed(0)}% dance`);
+  const lowest = Math.min(...dancers) * (1 - NIGHTWINGS.danceDips);
+  assert.ok(lowest > Math.max(STREET_LAMP.lanternEaves, TORII.lintelHeight + TORII.sweepMetres) + 0.5, `one dips to ${lowest.toFixed(1)} m`);
+  const flock = scared(4);
+  assert.ok(PERCHES.every((_, index) => flock.danceOf(index) < 0.2), 'a frightened flock still dances');
 });
