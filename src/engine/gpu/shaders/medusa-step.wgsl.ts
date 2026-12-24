@@ -23,7 +23,7 @@ export const MEDUSA_WATER = {
   armStraightens: 3.4,
   threadStraightens: 2.2,
   pullsBack: 0.9,
-  fastest: 4,
+  fastest: 14,
   lostBeyond: 2.5,
   mostSteps: 12,
   longestStep: 1 / 40,
