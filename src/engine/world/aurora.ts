@@ -169,7 +169,7 @@ fn auroraLight(origin: vec3f, direction: vec3f, greenLine: vec3f, redLine: vec3f
   var light = vec3f(0.0);
   var below = 0.0;
   for (var layer = 0; layer < ${AURORA.layers}; layer++) {
-    let above = pow((f32(layer) + jitter) / ${AURORA.layers}.0, ${f(AURORA.layersCrowdLow)}) * depth;
+    let above = pow(max((f32(layer) + jitter) / ${AURORA.layers}.0, 0.0), ${f(AURORA.layersCrowdLow)}) * depth;
     let thickness = above - below;
     below = above;
     let reach = raySphere(origin, direction, PLANET_RADIUS + border + above).y;

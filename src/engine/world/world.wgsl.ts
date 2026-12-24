@@ -57,7 +57,7 @@ fn fbm3(p: vec3f, seed: u32, octaves: u32) -> f32 {
 
 fn ridge3(p: vec3f, seed: u32) -> f32 {
   let crest = max(1.0 - abs(gradientNoise3(p, seed)) * ${f32(T.ridgeSharpness)}, 0.0);
-  return pow(crest, ${f32(T.ridgeExponent)});
+  return pow(max(crest, 0.0), ${f32(T.ridgeExponent)});
 }
 
 fn gradientNoiseDerivative3(p: vec3f, seed: u32) -> vec4f {

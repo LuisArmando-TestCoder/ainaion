@@ -147,7 +147,7 @@ fn prismFragment(in: PrismOut) -> @location(0) vec4f {
   let air = skyAmbient(up, sun) * (1.1 - 0.5 * dot(n, up));
   let direct = light.sun * max(dot(n, sun), 0.0) + light.saturn * towardLight(n, SPACE_TO_SATURN) + light.hole * towardLight(n, SPACE_TO_HOLE);
   let shine = pow(max(dot(reflect(-look, n), sun), 0.0), 40.0) * gloss * 0.8 + 0.12 * worn * max(dot(n, sun), 0.0);
-  let edge = pow(1.0 - max(dot(n, look), 0.0), 4.0) * gloss * 0.4;
+  let edge = pow(max(1.0 - max(dot(n, look), 0.0), 0.0), 4.0) * gloss * 0.4;
   let localNormal = normalize((transpose(poses[in.ship].frame) * vec4f(n, 0.0)).xyz);
   let heat = smoothstep(-4.2, -5.9, in.local.z);
   let hot = mix(COLORS[in.paint], vec3f(1.6, 0.12, 0.03), heat * 0.6) * LOOKS[in.paint].y * (0.35 + 0.65 * heat) * ${f(SHIP_LOOK.nozzleLight)};
@@ -232,7 +232,7 @@ fn flameVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) insta
 
 fn thread(r: f32, wide: f32, pixel: f32) -> f32 {
   let shown = max(wide, pixel * ${f(SHIP_LOOK.corePixels)});
-  return exp(-pow(r / shown, 2.0)) * wide / shown;
+  return exp(-pow(max(r / shown, 0.0), 2.0)) * wide / shown;
 }
 
 @fragment
@@ -243,15 +243,15 @@ fn flameFragment(in: FlameOut) -> @location(0) vec4f {
     let r = away * in.halfWidth;
     let rim = 1.0 - smoothstep(0.55, 1.0, away);
     let shown = max(0.3, in.pixel);
-    let ball = exp(-pow(r / shown, 4.0)) * 0.09 / (shown * shown);
+    let ball = exp(-pow(max(r / shown, 0.0), 4.0)) * 0.09 / (shown * shown);
     let halo = rim * 0.035 / (0.05 + r * r);
     return vec4f((vec3f(5.0, 3.4, 2.7) * ball + vec3f(2.2, 0.3, 0.1) * halo) * power, min(ball, 1.0) * 0.8);
   }
   let r = abs(in.at.x) * in.halfWidth;
   let along = in.at.y;
-  let fade = pow(1.0 - along, 1.7);
+  let fade = pow(max(1.0 - along, 0.0), 1.7);
   let core = thread(r, mix(0.085, 0.05, along), in.pixel) * fade;
-  let sheath = thread(r, mix(0.19, 0.13, along), in.pixel) * pow(1.0 - along, 1.1);
+  let sheath = thread(r, mix(0.19, 0.13, along), in.pixel) * pow(max(1.0 - along, 0.0), 1.1);
   let halo = exp(-r * 4.5) * (1.0 - smoothstep(0.6, 1.0, abs(in.at.x))) * fade;
   let hot = mix(vec3f(4.6, 3.6, 3.1), vec3f(3.4, 0.16, 0.06), smoothstep(0.1, 0.75, along));
   let color = hot * core + vec3f(2.4, 0.11, 0.03) * sheath + vec3f(0.55, 0.05, 0.03) * halo;

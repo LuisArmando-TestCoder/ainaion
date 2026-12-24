@@ -43,7 +43,7 @@ fn rayleighPhase(cosine: f32) -> f32 {
 fn cornetteShanksPhase(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
   let k = 3.0 / (8.0 * PI) * (1.0 - g2) / (2.0 + g2);
-  return k * (1.0 + cosine * cosine) / pow(1.0 + g2 - 2.0 * g * cosine, 1.5);
+  return k * (1.0 + cosine * cosine) / pow(max(1.0 + g2 - 2.0 * g * cosine, 0.0), 1.5);
 }
 
 fn transmittanceUv(r: f32, mu: f32) -> vec2f {

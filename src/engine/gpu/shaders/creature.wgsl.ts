@@ -45,7 +45,7 @@ fn vertexMain(@location(0) sphere: vec4f, @builtin(instance_index) index: u32) -
   let radius = select(capsule.tail.w, capsule.tip.w, upper);
   let normal = capsuleBasis(capsule.tip.xyz - capsule.tail.xyz) * sphere.xyz;
   let world = centre + normal * radius;
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, pow(select(capsule.tailColor.rgb, capsule.tipColor.rgb, upper), vec3f(2.2)), capsule.tailColor.w, capsule.cut);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, pow(max(select(capsule.tailColor.rgb, capsule.tipColor.rgb, upper), vec3f(0.0)), vec3f(2.2)), capsule.tailColor.w, capsule.cut);
 }
 
 fn groundShade(world: vec3f) -> f32 {

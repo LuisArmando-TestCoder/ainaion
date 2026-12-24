@@ -172,7 +172,7 @@ fn atEmberDusk(color: vec3f, surface: vec3f, direction: vec3f, metres: f32, isSk
   let isPetal = smoothstep(-0.22, -0.06, (max(paint.r, paint.b) - paint.g) / peak);
   let shown = dot(paint, vec3f(0.3, 0.4, 0.3));
   let tone = shown / (shown + ${f(EMBER_DUSK.inkKnee)});
-  let backlit = 0.55 + 0.9 * pow(0.5 + 0.5 * dot(direction, frame.ember.xyz), 2.0);
+  let backlit = 0.55 + 0.9 * pow(max(0.5 + 0.5 * dot(direction, frame.ember.xyz), 0.0), 2.0);
   let lit = mix(mix(${f(EMBER_DUSK.nearLight)}, ${f(EMBER_DUSK.nearPetalLight)}, isPetal), 1.0, smoothstep(${EMBER_DUSK.darkWithin.map(f).join(', ')}, metres));
   let petal = mix(${rgb(EMBER_DUSK.warmInk)}, ${rgb(EMBER_DUSK.redInk)}, smoothstep(0.9, 1.4, paint.b / max(paint.r, 1e-5)));
   let own = mix(${rgb(EMBER_DUSK.greenInk)}, petal, isPetal) * tone * tone * backlit * lit;
