@@ -3,7 +3,7 @@ import type { GrassLayout } from '../../world/grass-field.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SNOW_BUSHES, SNOW_TREES, SNOW_WILD, SNOW_WILD_SOLIDS, type SnowWildKind } from '../../world/snow-flora.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
-import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { solidScatterWgsl } from './solid-scatter.wgsl.ts';
@@ -19,7 +19,7 @@ export function snowWildScatterWgsl(seed: number, layout: GrassLayout): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}

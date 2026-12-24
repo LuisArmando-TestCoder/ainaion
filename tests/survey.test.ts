@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freeGroundOn, packSurvey, sitesOn, surveyPatiently, unpackSurvey } from '../src/app/survey.ts';
+import { freeGroundOn, mayTowerOn, packSurvey, sitesOn, surveyPatiently, unpackSurvey } from '../src/app/survey.ts';
 import { routeThrough } from '../src/engine/life/index.ts';
 import { hurried } from '../src/engine/math/index.ts';
 import { giantRoute } from '../src/engine/physics/index.ts';
@@ -19,7 +19,7 @@ test('the surveyed world is the one that planning each part finds', () => {
   const route = giantRoute(planet, sites.tree.up);
   assert.deepEqual(survey.route, route.points);
   const isFree = freeGroundOn(planet, sites, routeThrough(survey.route));
-  const planned = createRocks(planet, isFree);
+  const planned = createRocks(planet, isFree, mayTowerOn(planet, sites.home));
   const surveyed = rocksFrom(planet, models, survey.rocks, isFree);
   assert.deepEqual(surveyed.all, planned.all);
   planned.all.filter((_, index) => index % 40 === 0).forEach(({ up }) => assert.equal(surveyed.topAt(up), planned.topAt(up)));

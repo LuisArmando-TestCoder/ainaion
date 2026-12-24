@@ -1,4 +1,4 @@
-import { BIOME_WGSL } from '../src/engine/gpu/shaders/biome.wgsl.ts';
+import { biomeWgsl } from '../src/engine/gpu/shaders/biome.wgsl.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { biomeAt, type Point } from '../src/engine/world/biome.ts';
 import { surfaceHeight } from '../src/engine/world/ground.ts';
@@ -25,7 +25,7 @@ async function gpuBiomes(device: GPUDevice, points: Float32Array, seed: number):
   const module = device.createShaderModule({
     code: `${WORLD_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 @group(0) @binding(0) var<storage, read> points: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> results: array<vec4f>;
 @compute @workgroup_size(64)

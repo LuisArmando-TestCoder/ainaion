@@ -12,7 +12,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createTimbers, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
+import { createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -53,6 +53,7 @@ import { createPortalTravel, sightThrough } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { type BoatHelp, createBoatHint, createRowersEyes, createRowingHands } from './rowing.ts';
 import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
+import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
@@ -65,6 +66,7 @@ const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 84;
 const PORTAL_VIEW_METRES = 7;
 const VIEW_ROOM = { grounds: 8, rocks: 24 } as const;
+const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.2, sierra: 0.06 };
 const FORMATION_LOOK_UP = -0.12;
 const isGround = (place: CheatPlace): place is Place => (PLACES as readonly string[]).includes(place);
 const MONSTER_VIEW_METRES = 10;
@@ -182,8 +184,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const freeGround = freeGroundOn(planet, sites, route);
   const rocks = await built('rocks', atOnce(() => rocksFrom(planet, models, survey.rocks, freeGround)));
   const timberwork = await built('timber', atOnce(() => buildTimber(survey.timber, rocks.all, models, landRadius(planet, rocks))));
-  const groundMap = await built('ground map', createGroundMapPatiently(paths, [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
-  const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99))));
+  const trails = await built('sierra trails', atOnce(() => sierraTrails(planet)));
+  const fences = createFences(planet, trails);
+  const groundMap = await built('ground map', createGroundMapPatiently([...paths, ...trails.map(({ path }) => path)], [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
+  const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks))));
   const stairsAt = stairsViews(timberwork.feet, landRadius(planet, rocks), SEA_RADIUS);
   const opensAtStairs = document.body.dataset.opens === 'stairs' && opensBySun ? stairsAt(0) : undefined;
   const start = opensAtStairs?.at ?? startFrom(params, home);
@@ -199,7 +203,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   };
   const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)] }, scaled(start, surfaceRadius(planet, start)), 0)));
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies, timber: timberwork }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies, timber: timberwork }, trails));
   const meshing = built('meshing', renderer.furnish());
   const dug = createDugVolume();
   const trodden = createTrodden();
@@ -213,7 +217,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const tree = forest.treeAt(direction);
     return tree ? KINDS[tree.kind].tall * tree.size * CROWN_CLEARED : 0;
   };
-  const land = planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), wrecks.topAt(direction)) });
+  const land = planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), wrecks.topAt(direction)) });
   const boating = createBoating(moorings, land, sanctuaryWaters(seed, SANCTUARY_WATER_METRES));
   const timbers = createTimbers(timberwork);
   const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers);
@@ -451,10 +455,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(wood);
           return true;
         }
-        const formation = place === 'canyon' || place === 'mountain' ? rocks.viewOf(place, here) : place === 'path' || place === 'sand-grass' ? pathViewNear(paths, planet, here, place === 'path' ? 'meadow' : 'sand') : undefined;
+        const formation = place === 'canyon' || place === 'mountain' || place === 'temple' ? rocks.viewOf(place, here) : place === 'sierra' ? sierraViewNear(trails, here) : place === 'path' || place === 'sand-grass' ? pathViewNear(paths, planet, here, place === 'path' ? 'meadow' : 'sand') : undefined;
         if (formation) {
           arriveAt(formation.at, sub(formation.toward, formation.at));
-          input.lookTo(0, FORMATION_LOOK_UP);
+          input.lookTo(0, FORMATION_LOOKS_UP[place] ?? FORMATION_LOOK_UP);
           return true;
         }
         const garden = place === 'garden' ? nearestGardenGate(here, planet.seed) : undefined;
@@ -563,6 +567,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const step = (seconds: number): void => {
     stepMilliseconds = elapsedMilliseconds(() => advance(seconds));
   };
+  const wayKeeper = createWayKeeper(rocks.all, trails);
+  const alongTheWay = (wanted: Vec3): Vec3 => {
+    const { position } = simulation.walker();
+    const bent = wayKeeper.bent(wanted, position);
+    if (bent !== wanted) latch.carry(turnedFrom(wanted, bent, normalize(position)));
+    return bent;
+  };
   const advance = (seconds: number): void => {
     previous = snapshot();
     forest.plantFrom(normalize(simulation.walker().position));
@@ -582,7 +593,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       ending.step(seconds);
       if (controls.boards && ending.phase() === 'free') simulation.stepAboard();
       const oars = hands.oars(controls.hands, cameraForward, simulation.walker().forward);
-      simulation.step(ending.intent({ ...steerIntent(controls.move, steerBy, simulation.walker()), oars }, seconds), seconds);
+      simulation.step(ending.intent({ ...steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay), oars }, seconds), seconds);
     }
     document.body.toggleAttribute('data-aboard', isPiloting);
     const isRowing = simulation.isAboard();

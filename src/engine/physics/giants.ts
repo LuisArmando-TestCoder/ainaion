@@ -14,6 +14,7 @@ import { clearingsOf } from '../world/ground.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
 import { type GroundKind, groundKindAt } from '../world/ground-kind.ts';
 import { inPillarField } from '../world/sand-landmarks.ts';
+import { sierraLift } from '../world/sierra.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { RippleField } from './ripples.ts';
 import { giantPrintIn } from './trodden.ts';
@@ -81,7 +82,7 @@ const waterRadius = PLANET.radius + TERRAIN.seaLevel;
 export const giantRoute = (planet: Planet, tree: Vec3): Route => hurried(giantRoutePatiently(planet, tree));
 
 export function* giantRoutePatiently(planet: Planet, tree: Vec3): Patient<Route> {
-  return yield* planRoutePatiently({ under: (up) => ({ radius: surfaceRadius(planet, up) }), waterRadius }, yield* structuresPatiently(planet, tree), PLANET.radius, planet.seed);
+  return yield* planRoutePatiently({ under: (up) => ({ radius: surfaceRadius(planet, up) - sierraLift(up, planet.seed) }), waterRadius }, yield* structuresPatiently(planet, tree), PLANET.radius, planet.seed);
 }
 
 export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripples: RippleField, route: Route = giantRoute(planet, tree)): Giants {

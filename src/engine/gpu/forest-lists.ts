@@ -75,11 +75,12 @@ export function createTreeLists(): TreeLists {
       for (const { models } of lists) for (const list of models) list.trees.length = list.shares.length = 0;
       for (const plot of plots) {
         if (overHorizon(plot, eye, eyeUp) || !sphereTouches(planes, plot.centre, plot.reach)) continue;
+        const { looksFarther = 1 } = plot;
         for (const tree of plot.trees) {
           const metres = distanceBetween(tree.foot, eye);
           if (metres > FARTHEST || !isSeen(tree, planes)) continue;
           for (const { band, models } of lists) {
-            const share = bandOf(metres, band);
+            const share = bandOf(metres * looksFarther, band);
             if (share <= 0) continue;
             const list = models[modelOf(tree)]!;
             list.trees.push(tree);

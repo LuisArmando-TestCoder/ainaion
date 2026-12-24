@@ -1,16 +1,19 @@
-/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, crags climb in many broken steps to a peak, meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
+/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, pillars and bluffs of the meadow stand straight up with narrow shelves and uneven heads, a temple rock has a stairway cut round it (stair-rock.ts), meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
 import { hurried, type Patient } from '../math/patience.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
+import { CARVED_STAIR, STAIR_RINGS, stairRockSweep } from './stair-rock.ts';
 import { FULL_TURN } from './turns.ts';
 
 export const ROCK_KINDS = {
   mesa: { reach: 19, tall: 25, rings: 44, segments: 96, sinks: 0.8 },
   butte: { reach: 12.5, tall: 34, rings: 44, segments: 72, sinks: 0.8 },
   spire: { reach: 6, tall: 24, rings: 40, segments: 40, sinks: 0.6 },
-  crag: { reach: 20, tall: 40, rings: 56, segments: 96, sinks: 1.2 },
+  pillar: { reach: 6.4, tall: 36, rings: 54, segments: 48, sinks: 1.1 },
   meteor: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
   boulder: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
+  bluff: { reach: 8.2, tall: 34, rings: 50, segments: 64, sinks: 1.1 },
+  temple: { reach: 13, tall: CARVED_STAIR.tall, rings: STAIR_RINGS, segments: 128, sinks: 0.9 },
 } as const;
 
 export type RockKind = keyof typeof ROCK_KINDS;
@@ -23,7 +26,7 @@ interface Band {
   readonly to: number;
 }
 
-export const CLIFFS: Readonly<Record<'mesa' | 'butte' | 'spire' | 'crag', readonly Band[]>> = {
+export const CLIFFS: Readonly<Record<'mesa' | 'butte' | 'spire' | 'pillar' | 'bluff', readonly Band[]>> = {
   mesa: [
     { rises: 0.2, from: 1, to: 0.86 },
     { rises: 0.17, from: 0.84, to: 0.83 },
@@ -54,23 +57,38 @@ export const CLIFFS: Readonly<Record<'mesa' | 'butte' | 'spire' | 'crag', readon
     { rises: 0.12, from: 0.36, to: 0.33 },
     { rises: 0.08, from: 0.26, to: 0.1 },
   ],
-  crag: [
-    { rises: 0.12, from: 1, to: 0.86 },
-    { rises: 0.12, from: 0.83, to: 0.78 },
-    { rises: 0.1, from: 0.76, to: 0.64 },
-    { rises: 0.17, from: 0.6, to: 0.53 },
-    { rises: 0.1, from: 0.51, to: 0.4 },
-    { rises: 0.19, from: 0.36, to: 0.27 },
-    { rises: 0.09, from: 0.25, to: 0.16 },
-    { rises: 0.11, from: 0.13, to: 0.04 },
+  pillar: [
+    { rises: 0.05, from: 1, to: 0.86 },
+    { rises: 0.17, from: 0.8, to: 0.74 },
+    { rises: 0.02, from: 0.76, to: 0.68 },
+    { rises: 0.21, from: 0.66, to: 0.63 },
+    { rises: 0.015, from: 0.68, to: 0.6 },
+    { rises: 0.2, from: 0.58, to: 0.57 },
+    { rises: 0.02, from: 0.62, to: 0.55 },
+    { rises: 0.17, from: 0.54, to: 0.51 },
+    { rises: 0.03, from: 0.56, to: 0.46 },
+    { rises: 0.085, from: 0.48, to: 0.45 },
+    { rises: 0.03, from: 0.43, to: 0.3 },
+  ],
+  bluff: [
+    { rises: 0.06, from: 1, to: 0.9 },
+    { rises: 0.24, from: 0.86, to: 0.83 },
+    { rises: 0.02, from: 0.85, to: 0.76 },
+    { rises: 0.26, from: 0.75, to: 0.72 },
+    { rises: 0.02, from: 0.75, to: 0.66 },
+    { rises: 0.21, from: 0.64, to: 0.61 },
+    { rises: 0.03, from: 0.62, to: 0.46 },
+    { rises: 0.12, from: 0.45, to: 0.41 },
+    { rises: 0.04, from: 0.39, to: 0.26 },
   ],
 };
 
 export const OUTLINES = {
-  mesa: { lobes: 1.1, deep: 0.36, buttresses: 4.2, buttressDeep: 0.16, flutes: 9, fluteDeep: 0.04, leans: 0, turns: 0.15, ragged: 0 },
-  butte: { lobes: 0.8, deep: 0.2, buttresses: 3.4, buttressDeep: 0.12, flutes: 10, fluteDeep: 0.035, leans: 0.02, turns: 0.15, ragged: 0 },
-  spire: { lobes: 0.7, deep: 0.18, buttresses: 2.2, buttressDeep: 0.1, flutes: 6, fluteDeep: 0.04, leans: 0.1, turns: 0.7, ragged: 0 },
-  crag: { lobes: 1.4, deep: 0.34, buttresses: 3.6, buttressDeep: 0.26, flutes: 9, fluteDeep: 0.07, leans: 0.12, turns: 1.1, ragged: 0.045 },
+  mesa: { lobes: 1.1, deep: 0.36, buttresses: 4.2, buttressDeep: 0.16, flutes: 9, fluteDeep: 0.04, leans: 0, turns: 0.15, ragged: 0, uneven: 0, unevenAcross: 1 },
+  butte: { lobes: 0.8, deep: 0.2, buttresses: 3.4, buttressDeep: 0.12, flutes: 10, fluteDeep: 0.035, leans: 0.02, turns: 0.15, ragged: 0, uneven: 0, unevenAcross: 1 },
+  spire: { lobes: 0.7, deep: 0.18, buttresses: 2.2, buttressDeep: 0.1, flutes: 6, fluteDeep: 0.04, leans: 0.1, turns: 0.7, ragged: 0, uneven: 0, unevenAcross: 1 },
+  pillar: { lobes: 0.9, deep: 0.26, buttresses: 2.4, buttressDeep: 0.2, flutes: 6, fluteDeep: 0.09, leans: 0.05, turns: 0.12, ragged: 0.05, uneven: 0.12, unevenAcross: 1.2 },
+  bluff: { lobes: 1.2, deep: 0.34, buttresses: 3.2, buttressDeep: 0.3, flutes: 8, fluteDeep: 0.08, leans: 0.04, turns: 0.1, ragged: 0.045, uneven: 0.42, unevenAcross: 2.1 },
 } as const;
 
 export const LUMPS = {
@@ -133,7 +151,8 @@ function cliffSweep(kind: keyof typeof OUTLINES, salt: number): { readonly sweep
     const ragged = look.ragged * (gradientNoise3(Math.cos(angle) * 5, height * 11, Math.sin(angle) * 5, salt + 3) - 0.3);
     const kept = 1 - look.deep * lobes - look.buttressDeep * (1 - buttresses) * smoothstep(0, 0.2, height) - look.fluteDeep * flutes;
     const lean = look.leans * height * Math.cos(angle - leanToward) * smoothstep(1, 0.3, width);
-    return [reach * Math.max(0.01, width * Math.min(1, kept) + (ragged + lean) * width), tall * (height + ragged * 0.35 * smoothstep(0, 0.2, height))];
+    const crown = 1 - look.uneven * around(angle, look.unevenAcross, 3, 4) * smoothstep(0.45, 1, height) * smoothstep(0.05, 0.3, width);
+    return [reach * Math.max(0.01, width * Math.min(1, kept) + (ragged + lean) * width), tall * (height * crown + ragged * 0.35 * smoothstep(0, 0.2, height))];
   };
   return { sweep, rings: levels.length + 1 };
 }
@@ -161,9 +180,14 @@ function lumpSweep(kind: 'meteor' | 'boulder', salt: number): { readonly sweep: 
   return { sweep, rings: ROCK_KINDS[kind].rings };
 }
 
+function sweepOf(kind: RockKind, salt: number): { readonly sweep: Sweep; readonly rings: number } {
+  if (kind === 'temple') return stairRockSweep(salt);
+  return kind === 'meteor' || kind === 'boulder' ? lumpSweep(kind, salt) : cliffSweep(kind, salt);
+}
+
 export function rockModel(kind: RockKind, variant: number, seed: number): RockModel {
   const salt = hash3(ROCK_NAMES.indexOf(kind), variant, 0, seed + SHAPE_SALT) & 0xfffff;
-  const { sweep, rings } = kind === 'meteor' || kind === 'boulder' ? lumpSweep(kind, salt) : cliffSweep(kind, salt);
+  const { sweep, rings } = sweepOf(kind, salt);
   const { segments } = ROCK_KINDS[kind];
   const [out, rise] = [new Float32Array(rings * segments), new Float32Array(rings * segments)];
   for (let ring = 0; ring < rings; ring++) {

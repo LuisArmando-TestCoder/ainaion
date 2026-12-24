@@ -3,7 +3,7 @@ import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../w
 import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import type { GrassLayout } from '../../world/grass-field.ts';
-import { BIOME_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { solidScatterWgsl } from './solid-scatter.wgsl.ts';
@@ -29,7 +29,7 @@ export function gardenObjectScatterWgsl(seed: number, layout: GrassLayout): stri
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, GARDEN_FURNITURE, O.aboveSea)}

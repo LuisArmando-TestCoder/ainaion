@@ -1,0 +1,102 @@
+/** @central The green of the sandstone pillars: small crooked trees that hold on to every shelf and head wide enough for their roots. Each pillar is one plot of the forest, so its trees are drawn, sway and cast shade like any other tree of the meadow. HANGING holds how many there are and how small they stay. */
+import { hash3 } from './noise.ts';
+import { FOREST, type PlantedTree, type Plot, type TreeKind } from './forest.ts';
+import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { placeOn, type Rock, type Rocks } from './rocks.ts';
+import type { RockModel } from './rock-shapes.ts';
+import { FULL_TURN } from './turns.ts';
+
+export const HANGING = {
+  tries: { pillar: 90, bluff: 130, temple: 60 },
+  most: { pillar: 15, bluff: 22, temple: 11 },
+  apart: 1.5,
+  lowest: 0.24,
+  lowestCrack: 7.4,
+  shelf: 0.32,
+  steepestShelf: 1.7,
+  smallest: 0.26,
+  largest: 0.62,
+  headGrows: 1.4,
+  sinks: 0.12,
+  headSinks: 0.55,
+  looksFarther: 2.2,
+} as const;
+
+type Hung = keyof typeof HANGING.most;
+const GROWS: readonly TreeKind[] = ['umbrella', 'umbrella', 'crown', 'sapling', 'umbrella', 'crown'];
+const SALT = 270;
+const isHung = (kind: string): kind is Hung => kind in HANGING.most;
+
+interface Shelf {
+  readonly at: Vec3;
+  readonly isHead: boolean;
+}
+
+function shelvesOf({ rings, segments, out, rise, top, kind }: RockModel): readonly Shelf[] {
+  const shelves: Shelf[] = [];
+  for (let segment = 0; segment < segments; segment += 1) {
+    const angle = (segment / segments) * FULL_TURN;
+    for (let ring = 0; ring + 1 < rings; ring++) {
+      const [outer, inner] = [out[ring * segments + segment]!, out[(ring + 1) * segments + segment]!];
+      const [low, high] = [rise[ring * segments + segment]!, rise[(ring + 1) * segments + segment]!];
+      if (outer - inner < HANGING.shelf || Math.abs(high - low) > (outer - inner) * HANGING.steepestShelf || low < top * HANGING.lowest) continue;
+      const isHead = ring + 3 >= rings;
+      if (kind === 'temple' || (isHead && inner <= 0.01)) {
+        if (kind !== 'temple' && isHead) shelves.push({ at: [Math.cos(angle) * outer * 0.55, low + (high - low) * 0.45, Math.sin(angle) * outer * 0.55], isHead });
+        continue;
+      }
+      const middle = (outer + inner) / 2;
+      shelves.push({ at: [Math.cos(angle) * middle, (low + high) / 2, Math.sin(angle) * middle], isHead: low > top * 0.8 });
+    }
+  }
+  return kind === 'temple' ? cracksOf({ segments, out, rise }, rings / 3, 4) : [...shelves, ...shelves, ...cracksOf({ segments, out, rise }, rings - 8, 1)];
+}
+
+function cracksOf({ segments, out, rise }: Pick<RockModel, 'segments' | 'out' | 'rise'>, below: number, headroom: number): readonly Shelf[] {
+  const cracks: Shelf[] = [];
+  for (let segment = 0; segment < segments; segment += 2) {
+    const angle = (segment / segments) * FULL_TURN;
+    for (let ring = 3; ring < below; ring++) {
+      const [reach, height] = [out[ring * segments + segment]!, rise[ring * segments + segment]!];
+      const above = rise[(ring + headroom) * segments + segment]!;
+      if (height > HANGING.lowestCrack && above > height + 0.6 * headroom) cracks.push({ at: [Math.cos(angle) * (reach - 0.1), height, Math.sin(angle) * (reach - 0.1)], isHead: false });
+    }
+  }
+  return cracks;
+}
+
+function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung): Plot | undefined {
+  const name = Math.round(rock.own * 0xffffff);
+  const roll = (index: number, which: number): number => (hash3(name, index, which, SALT) >>> 8) / 0x1000000;
+  const trees: PlantedTree[] = [];
+  const chosen: Vec3[] = [];
+  for (let index = 0; index < HANGING.tries[kind] && trees.length < HANGING.most[kind] && shelves.length > 0; index++) {
+    const shelf = shelves[Math.floor(roll(index, 0) * shelves.length)]!;
+    if (chosen.some((other) => Math.hypot(other[0] - shelf.at[0], other[1] - shelf.at[1], other[2] - shelf.at[2]) * rock.size < HANGING.apart)) continue;
+    chosen.push(shelf.at);
+    const foot = placeOn(rock, [shelf.at[0], shelf.at[1] - (shelf.isHead ? HANGING.headSinks : HANGING.sinks), shelf.at[2]]);
+    const turn = roll(index, 1) * FULL_TURN;
+    trees.push({
+      kind: GROWS[Math.floor(roll(index, 2) * GROWS.length)]!,
+      variant: Math.floor(roll(index, 3) * FOREST.variants),
+      foot,
+      up: normalize(foot),
+      ahead: normalize([0, 1, 2].map((axis) => rock.ahead[axis]! * Math.cos(turn) + rock.aside[axis]! * Math.sin(turn)) as unknown as Vec3),
+      size: (HANGING.smallest + (HANGING.largest - HANGING.smallest) * roll(index, 4)) * (shelf.isHead ? HANGING.headGrows : 1),
+      wide: 1 + FOREST.widens * (roll(index, 5) * 2 - 1),
+      own: roll(index, 6),
+    });
+  }
+  if (trees.length === 0) return undefined;
+  const heights = trees.map(({ foot }) => length(foot));
+  const [bottom, top] = [Math.min(...heights), Math.max(...heights)];
+  return { middle: rock.up, centre: scale(rock.up, (bottom + top) / 2), top, reach: (top - bottom) / 2 + rock.reach + 4, trees, looksFarther: HANGING.looksFarther };
+}
+
+export function hangingWoods({ all, models }: Pick<Rocks, 'all' | 'models'>): readonly Plot[] {
+  const shelves = new Map(models.flatMap((model, index) => (isHung(model.kind) ? [[index, shelvesOf(model)] as const] : [])));
+  return all.flatMap((rock) => {
+    const wood = isHung(rock.kind) ? woodOn(rock, shelves.get(rock.model)!, rock.kind) : undefined;
+    return wood ? [wood] : [];
+  });
+}

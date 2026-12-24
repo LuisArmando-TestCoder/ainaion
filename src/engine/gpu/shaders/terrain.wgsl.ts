@@ -11,11 +11,12 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
+import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
@@ -30,7 +31,7 @@ ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SUN_VISIBILITY_WGSL}
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${GROUND_PALETTE_WGSL}
@@ -61,6 +62,7 @@ struct VertexOut {
   @location(2) weights: vec4f,
   @location(3) climate: vec4f,
   @location(4) sandGrass: f32,
+  @location(5) sierra: f32,
 }
 
 const DETAIL_REACH = 70.0;
@@ -78,6 +80,13 @@ fn sandGrassOn(direction: vec3f, weights: vec4f) -> f32 {
   return sandy * sandGrassAt(direction);
 }
 
+fn sierraOn(direction: vec3f) -> f32 {
+  if (!sierraNear(direction)) {
+    return 0.0;
+  }
+  return bareAt(direction);
+}
+
 @vertex
 fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk: u32) -> VertexOut {
   let gridVertices = GRID_SIDE * GRID_SIDE;
@@ -93,7 +102,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let world = direction * radius;
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
   let weights = unpack4x8unorm(surface[slot]);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights), sierraOn(direction));
 }
 
 ${IN_PICTURE_WGSL}
@@ -137,7 +146,7 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let world = ground + direction * (giantPress(ground) - edge);
   let place = gridPlace(direction);
   let weights = surfaceAt(place, 0u);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights), sierraOn(direction));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -269,6 +278,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
   return lit;
 }
 
+${STRIPED_EARTH_WGSL}
 ${BROKEN_GROUND_WGSL}
 const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
 
@@ -367,13 +377,16 @@ fn groundLook(in: VertexOut, trodden: bool) -> vec4f {
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6);
   let contrast = clamp(sharpness * (1.0 + ${LONG_SHADOWS.lifts} * lowSunOver(p, sun)) * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
   let tone = in.climate.w;
-  let rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
+  var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
   var grassColor = MEADOW;
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
   }
   let mapped = groundMapAt(up);
   let grown = untrodden(up, mapped.x);
+  if (in.sierra > 0.0) {
+    rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance), 0.25 + 0.75 * grown), in.sierra);
+  }
   grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown);
   let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));
   let drySand = mix(SAND * (0.92 + 0.16 * tone), ${vec3(DUNE_GRASS_LOOK.ground)}, underGrass);

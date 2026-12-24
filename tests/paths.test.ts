@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mayTowerOn, sitesOn } from '../src/app/survey.ts';
 import { distanceBetween, length, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeAt, BUTTERFLIES, BUTTERFLY_FLOATS, butterfliesOver, buildPlanet, clearOfGrounds, createGroundMap, createPaths, createRocks, GROUND_MAP, pathViewNear, PATHS, PLANET, ringAround, sandGrassAt, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(WORLD_SEED);
 const isClear = clearOfGrounds(planet);
-const rocks = createRocks(planet, isClear);
+const rocks = createRocks(planet, isClear, mayTowerOn(planet, sitesOn(planet).home));
 const paths = createPaths(planet, { isClear: (up, metres) => isClear(up, metres) && !rocks.near(up, metres), aside: rocks.clearOf });
 const points = paths.flatMap((path) => path.points);
 const map = createGroundMap(paths, rocks.all.map(({ up, reach }) => ({ up, radius: reach })));

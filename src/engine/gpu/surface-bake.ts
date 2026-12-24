@@ -1,6 +1,6 @@
 import { CHUNK_COUNT, HEIGHTS_PER_CHUNK } from '../world/cube-sphere.ts';
 import { WORLD_WGSL } from '../world/world.wgsl.ts';
-import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './shaders/biome.wgsl.ts';
+import { biomeWgsl, BROAD_NORMAL_WGSL } from './shaders/biome.wgsl.ts';
 import { CUBE_SPHERE_WGSL, TERRAIN_FIELD_WGSL } from './shaders/terrain-field.wgsl.ts';
 
 const WORKGROUP = 64;
@@ -19,7 +19,7 @@ ${CUBE_SPHERE_WGSL}
 @group(0) @binding(0) var<storage, read> heights: array<f32>;
 @group(0) @binding(1) var<storage, read_write> surface: array<u32>;
 ${TERRAIN_FIELD_WGSL}
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 ${BROAD_NORMAL_WGSL}
 ${TONE_WGSL}
 

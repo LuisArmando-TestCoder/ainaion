@@ -1,4 +1,4 @@
-/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far. */
+/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
@@ -79,6 +79,7 @@ export interface Plot {
   readonly top: number;
   readonly reach: number;
   readonly trees: readonly PlantedTree[];
+  readonly looksFarther?: number;
 }
 
 export type Clearance = (direction: Vec3, metres: number) => boolean;
@@ -179,12 +180,12 @@ export function treetopOf({ kind, foot, size }: PlantedTree): number {
   return length(foot) + KINDS[kind].tall * size;
 }
 
-export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds(planet)): Forest {
+export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds(planet), hanging: readonly Plot[] = []): Forest {
   const middles = Array.from({ length: PLOT_COUNT }, (_, plot) => middleOf(plot));
   const halfPlot = (cellMetres * FOREST.cellsPerPlot) / Math.SQRT2;
   const cells: (Int16Array | undefined)[] = new Array(PLOT_COUNT);
   const planted: (Plot | undefined)[] = new Array(PLOT_COUNT);
-  let standing: readonly Plot[] = [];
+  let standing: readonly Plot[] = hanging;
   const unplanted = new Set(middles.keys());
   const bedOf = (plot: number): Bed => ({ plot, row: 0, slots: new Int16Array(FOREST.cellsPerPlot ** 2).fill(NOTHING), trees: [] });
   const plantRow = (bed: Bed): boolean => {

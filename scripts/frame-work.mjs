@@ -14,6 +14,9 @@ const BUDGET = {
   medusas: { points: 2.6e6, passes: 42 },
   evening: { points: 5.2e6, passes: 42 },
   stairs: { points: 2.8e6, passes: 42, hour: 'noon' },
+  mountain: { points: 7.1e6, passes: 42 },
+  temple: { points: 7.1e6, passes: 42 },
+  sierra: { points: 7.1e6, passes: 42 },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;

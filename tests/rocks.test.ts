@@ -10,11 +10,12 @@ const planet = buildPlanet(WORLD_SEED);
 const isClear = clearOfGrounds(planet);
 const rocks = createRocks(planet, isClear);
 const apart = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, dot(a, b))) * PLANET.radius;
-const TOWERS = ['mesa', 'butte', 'spire', 'crag'];
+const MEADOW = ['boulder', 'pillar', 'bluff', 'temple'];
+const TOWERS = ['mesa', 'butte', 'spire', 'pillar', 'bluff', 'temple'];
 const towers = rocks.all.filter(({ kind }) => TOWERS.includes(kind));
 
 test('the world has every kind of rock, from pebbles to mountains', () => {
-  for (const kind of ROCK_NAMES) assert.ok(rocks.all.filter((rock) => rock.kind === kind).length >= 12, kind);
+  for (const kind of ROCK_NAMES) assert.ok(rocks.all.filter((rock) => rock.kind === kind).length >= (kind === 'temple' ? 4 : 12), kind);
   const loose = rocks.all.filter(({ kind }) => kind === 'meteor').map(({ reach }) => reach);
   assert.ok(Math.max(...loose) > 20 * Math.min(...loose), 'meteors differ greatly in size');
 });
@@ -25,7 +26,7 @@ test('no rock meets a garden, a sanctuary, water, a pillar, a cactus or another 
     assert.ok(kept.every(({ up, metres }) => apart(up, rock.up) > metres + rock.reach), `${rock.kind} in a ground`);
     for (const point of [rock.up, ...ringAround(rock.up, rock.reach, 6)]) {
       assert.ok(surfaceRadius(planet, point) > PLANET.radius + TERRAIN.seaLevel, `${rock.kind} in water`);
-      if (rock.kind === 'boulder' || rock.kind === 'crag') continue;
+      if (MEADOW.includes(rock.kind)) continue;
       assert.ok(!inPillarField(point, WORLD_SEED) && !isCactusLand(point, WORLD_SEED), `${rock.kind} among pillars or cacti`);
     }
   }
@@ -36,13 +37,13 @@ test('no rock meets a garden, a sanctuary, water, a pillar, a cactus or another 
 test('meadow rock stands in the meadow and canyon rock in the sand', () => {
   for (const { kind, up } of rocks.all) {
     const { meadow, sand } = biomeAt(scale(up, surfaceRadius(planet, up)), up, WORLD_SEED);
-    assert.ok((kind === 'boulder' || kind === 'crag' ? meadow : sand) > ROCK_LAND.purest, kind);
+    assert.ok((MEADOW.includes(kind) ? meadow : sand) > ROCK_LAND.purest, kind);
   }
 });
 
 test('no tree grows into a rock', () => {
   const forest = createForest(planet, (direction, metres) => isClear(direction, metres) && !rocks.near(direction, metres));
-  for (const { up } of towers.filter(({ kind }) => kind === 'crag').slice(0, 4)) forest.plantFrom(up, 60);
+  for (const { up } of towers.filter(({ kind }) => kind === 'temple').slice(0, 4)) forest.plantFrom(up, 60);
   const trees = forest.plots().flatMap((plot) => plot.trees);
   assert.ok(trees.length > 50);
   for (const tree of trees) assert.ok(!rocks.near(tree.up, 0), 'a tree inside a rock');

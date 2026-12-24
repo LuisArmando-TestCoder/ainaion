@@ -6,7 +6,7 @@ import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES, paintOf } from '../../world/palettes.ts';
 import { CACTI, LANDMARK_GROUND, LANDMARK_KINDS, LANDMARK_LIGHT, LANDMARK_TUBES, PILLAR_FIELD_SALT, PILLARS } from '../../world/sand-landmarks.ts';
 import { SAND_LAND_WGSL } from '../../world/sand-land.ts';
-import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -43,7 +43,7 @@ ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
-${BIOME_WGSL}
+${biomeWgsl(seed)}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}

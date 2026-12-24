@@ -1,9 +1,10 @@
 /** @central The survey of the planet: where the giants walk, where every rock stands, where the paths run and where the boats lie. Planning it takes seconds, so the build plans it once for the world that everyone opens and packs it into the page; any other seed is planned while the white room is shown. */
 import { keepsOffTrail, type Route } from '../engine/life/index.ts';
-import type { Patient, Vec3 } from '../engine/math/index.ts';
+import { dot, normalize, type Patient, type Vec3 } from '../engine/math/index.ts';
 import { giantRoutePatiently, planetGround } from '../engine/physics/index.ts';
-import { type Clearance, clearOfGrounds, createPathsPatiently, FIRST_HOME, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimber, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, type TimberPlan, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
+import { type Clearance, clearOfGrounds, createPathsPatiently, FIRST_HOME, gardenSites, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimber, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, type TimberPlan, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
 
+export const TOWERS_KEEP_OFF = { home: 290, gardens: 50 } as const;
 const GLADES = { home: 7, glowTree: 24 } as const;
 
 export interface Survey {
@@ -32,12 +33,17 @@ export function freeGroundOn(planet: Planet, { home, tree }: Sites, route: Route
 
 export const landRadius = (planet: Planet, rocks: Rocks) => (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
 
+export function mayTowerOn(planet: Planet, home: Vec3): (up: Vec3) => boolean {
+  const kept = [{ up: home, metres: TOWERS_KEEP_OFF.home }, ...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), metres: TOWERS_KEEP_OFF.gardens }))];
+  return (direction) => kept.every(({ up, metres }) => Math.acos(Math.min(1, dot(direction, up))) * PLANET.radius > metres);
+}
+
 const besideRocks = (rocks: Rocks): Clearance => (direction, metres) => !rocks.near(direction, metres);
 
 export function* surveyPatiently(planet: Planet, sites: Sites, models: readonly RockModel[]): Patient<Survey> {
   const route = yield* giantRoutePatiently(planet, sites.tree.up);
   const isFree = freeGroundOn(planet, sites, route);
-  const strewn = yield* strewRocksPatiently(planet, models, isFree);
+  const strewn = yield* strewRocksPatiently(planet, models, isFree, mayTowerOn(planet, sites.home));
   const rocks = rocksFrom(planet, models, strewn, isFree);
   const offRocks = besideRocks(rocks);
   const offTree = clearOfGrounds(planet, [{ up: sites.tree.up, metres: GLADES.glowTree }]);

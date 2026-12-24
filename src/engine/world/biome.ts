@@ -1,4 +1,5 @@
 import { gradientNoise3, smoothstep } from './noise.ts';
+import { bareAt } from './sierra.ts';
 import { dryness } from './terrain.ts';
 import { BIOME as B, PLANET, TERRAIN } from './terrain-params.ts';
 
@@ -21,7 +22,8 @@ export function biomeAt(p: Point, normal: Point, seed: number): Biome {
   const up: Point = [p[0] / radius, p[1] / radius, p[2] / radius];
   const steepness = 1 - (normal[0] * up[0] + normal[1] * up[1] + normal[2] * up[2]);
   const height = radius - PLANET.radius;
-  const rocky = smoothstep(B.rockSteepStart, B.rockSteepEnd, steepness + B.rockNoise * noiseAt(p, B.rockNoiseFrequency, seed + 12));
+  const striped = bareAt(up, seed);
+  const rocky = Math.max(striped, smoothstep(B.rockSteepStart, B.rockSteepEnd, steepness + B.rockNoise * noiseAt(p, B.rockNoiseFrequency, seed + 12)));
   const dry = dryness(up[0] * PLANET.radius, up[1] * PLANET.radius, up[2] * PLANET.radius, seed);
   const snowLine = Math.abs(up[1]) + TERRAIN.snowLapse * (height - B.snowReferenceHeight) + B.snowNoise * noiseAt(p, B.snowNoiseFrequency, seed + 14);
   const snowy = smoothstep(TERRAIN.snowLatitude, TERRAIN.snowLatitude + B.snowBand, snowLine) * (1 - smoothstep(B.snowSteepStart, B.snowSteepEnd, steepness));

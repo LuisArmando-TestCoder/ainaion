@@ -1,4 +1,4 @@
-/** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow rock is silver and blue-grey under deep moss. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
+/** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -13,6 +13,10 @@ export const ROCK_PAINT = {
   meteor: [[0.36, 0.2, 0.12], [0.24, 0.05, 0.035]],
   silver: [[0.52, 0.57, 0.65], [0.23, 0.28, 0.37]],
   moss: [0.13, 0.2, 0.045],
+  pillar: [[0.56, 0.46, 0.34], [0.42, 0.36, 0.29], [0.62, 0.49, 0.33], [0.5, 0.38, 0.27], [0.47, 0.43, 0.37]],
+  pillarStain: [0.13, 0.11, 0.095],
+  pillarFresh: [0.68, 0.46, 0.29],
+  pillarGreen: [0.115, 0.185, 0.04],
 } as const;
 
 export const ROCK_LOOK = {
@@ -26,6 +30,9 @@ export const ROCK_LOOK = {
   sandUntil: 1.1,
   shelfSand: 0.75,
   mossUntil: 34,
+  pillarBed: 1.7,
+  slabMetres: 2.3,
+  jointDeep: 0.55,
   wet: 0.12,
 } as const;
 
@@ -57,6 +64,7 @@ ${MOSS_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 @group(1) @binding(0) var<storage, read> rocks: array<RockInstance>;
 
+const PILLAR_BEDS = array<vec3f, ${ROCK_PAINT.pillar.length}>(${ROCK_PAINT.pillar.map(rgb).join(', ')});
 const BEDS = array<vec3f, ${ROCK_PAINT.beds.length}>(${ROCK_PAINT.beds.map(rgb).join(', ')});
 
 struct RockOut {
@@ -138,6 +146,38 @@ fn silverStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
   return Stone(mix(stone, moss.paint, moss.share), (grain * 0.6 + 0.3 * grit - cracks) * (1.0 - moss.share) + moss.relief * 1.2);
 }
 
+fn pillarBed(index: f32) -> vec3f {
+  let pick = hash3(vec3i(i32(index), 11, 5), SEED);
+  return PILLAR_BEDS[pick % ${ROCK_PAINT.pillar.length}u] * (0.9 + 0.2 * unitOf(pick >> 6u));
+}
+
+fn pillarStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
+  let away = distance(in.world, frame.camera.xyz);
+  let height = in.local.y;
+  let broad = gradientNoise3(in.local * 0.12, 261u);
+  let bend = broad * 1.4 + gradientNoise3(in.local * 0.7, 262u) * 0.16;
+  let bed = (height + bend) / ${f(ROCK_LOOK.pillarBed)};
+  let within = fract(bed);
+  let soft = clamp(away * 3.0 / (frame.screen.y * ${f(ROCK_LOOK.pillarBed)}), 0.08, 0.5);
+  let layered = mix(pillarBed(floor(bed)), pillarBed(floor(bed) + 1.0), smoothstep(1.0 - soft, 1.0, within));
+  let steep = 1.0 - smoothstep(0.3, 0.75, abs(dot(n, up)));
+  let slab = gradientNoise3(vec3f(in.local.x * ${f(1 / ROCK_LOOK.slabMetres)}, height * 0.045, in.local.z * ${f(1 / ROCK_LOOK.slabMetres)}), 263u);
+  let joint = (1.0 - smoothstep(0.0, 0.055 + 0.0009 * away, abs(slab))) * steep;
+  let seam = (1.0 - smoothstep(0.0, 0.09, min(within, 1.0 - within))) * steep * (1.0 - smoothstep(60.0, 160.0, away));
+  let rain = smoothstep(0.02, 0.55, gradientNoise3(vec3f(in.local.x * 0.75, height * 0.05, in.local.z * 0.75), 264u)) * steep;
+  let fresh = smoothstep(0.12, 0.45, gradientNoise3(in.local * vec3f(0.22, 0.11, 0.22), 265u)) * steep;
+  let grit = gradientNoise3(in.local * 3.1, 266u);
+  let fine = gradientNoise3(in.local * vec3f(7.0, 16.0, 7.0), 267u) * near;
+  var paint = mix(layered, ${rgb(ROCK_PAINT.pillarFresh)}, 0.45 * fresh) * (1.0 + 0.15 * grit + 0.1 * fine);
+  paint = mix(paint, ${rgb(ROCK_PAINT.pillarStain)}, clamp(0.48 * rain + ${f(ROCK_LOOK.jointDeep)} * joint + 0.1 * seam, 0.0, 0.8));
+  let shelf = smoothstep(0.42, 0.8, dot(n, up) + 0.16 * grit);
+  let hung = smoothstep(-0.02, 0.26, gradientNoise3(in.local * vec3f(0.42, 0.15, 0.42), 268u) + 0.16 * grit + 0.2 * broad) * 0.62;
+  let walked = select(1.0, 0.18, in.kind == ${kind('temple')}u);
+  let green = clamp(max(shelf * walked, hung), 0.0, 1.0);
+  let moss = mossOver(in.local, dot(n, up), in.rise, mix(0.12, 0.9, green), near, ${rgb(ROCK_PAINT.pillarGreen)});
+  return Stone(mix(paint, moss.paint, moss.share), (grit * 0.3 + fine * 0.5 - joint * 1.6 - seam * 0.5 + slab * 0.8) * (1.0 - moss.share) + moss.relief * 1.2);
+}
+
 @diagnostic(off, derivative_uniformity)
 fn rockBulge(world: vec3f, n: vec3f, relief: f32) -> vec3f {
   let across = dpdxFine(world);
@@ -160,8 +200,10 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   var stone: Stone;
   if (in.kind == ${kind('meteor')}u) {
     stone = meteorStone(in);
-  } else if (in.kind == ${kind('crag')}u || in.kind == ${kind('boulder')}u) {
+  } else if (in.kind == ${kind('boulder')}u) {
     stone = silverStone(in, up, smoothed, near);
+  } else if (in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u || in.kind == ${kind('temple')}u) {
+    stone = pillarStone(in, up, smoothed, near);
   } else {
     stone = canyonStone(in, up, smoothed, near);
   }

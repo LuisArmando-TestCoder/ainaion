@@ -9,6 +9,8 @@ import type { Planet } from '../world/planet.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
+import type { SierraTrail } from '../world/sierra-trails.ts';
+import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
 import { castingTogether, createTimberPass, createTimberShade } from './timber-pass.ts';
@@ -109,7 +111,7 @@ export interface Inhabitants {
   readonly medusas: readonly Medusa[];
 }
 
-export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Patient<Renderer> {
+export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways, trails: readonly SierraTrail[] = []): Patient<Renderer> {
   const { seed } = planet;
   const part = <Built>(name: PassName, build: () => Built): Built => (ARRIVE_LATER.has(name) ? partLater : partOf)(device, name, build);
   const frameData = new Float32Array(FRAME.floats);
@@ -148,7 +150,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const forest = part('trees', () => createForestPainter(device, world, seed));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites)])));
+  const worksShelf = createWorksShelf(device, { rocks: rocks.all, trails });
+  yield;
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf)])));
+  const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));
@@ -242,7 +247,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,

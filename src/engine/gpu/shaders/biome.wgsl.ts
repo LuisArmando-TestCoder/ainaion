@@ -1,8 +1,10 @@
+import { sierraWgsl } from '../../world/sierra.ts';
 import { BIOME as B, TERRAIN } from '../../world/terrain-params.ts';
 
 const f = (value: number): string => value.toFixed(6);
 
-export const BIOME_WGSL = `
+export const biomeWgsl = (seed: number): string => `
+${sierraWgsl(seed)}
 const MEADOW = vec3f(0.2, 0.44, 0.1);
 const MEADOW_SUN = vec3f(0.36, 0.58, 0.13);
 const STRAW = vec3f(0.66, 0.58, 0.34);
@@ -24,7 +26,7 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let up = p / radius;
   let steepness = 1.0 - dot(normal, up);
   let height = radius - PLANET_RADIUS;
-  let rocky = smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u));
+  let rocky = max(bareAt(up), smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
   let dry = dryness(up * PLANET_RADIUS, SEED);
   let snowLine = abs(up.y) + ${f(TERRAIN.snowLapse)} * (height - ${f(B.snowReferenceHeight)}) + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
   let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + ${f(B.snowBand)}, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));

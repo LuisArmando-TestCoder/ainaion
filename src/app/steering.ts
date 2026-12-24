@@ -52,7 +52,7 @@ export function intentToward(wanted: Vec3, pace: number, walker: WalkerState): P
   return { forward: pace * Math.max(0, Math.cos(error)), turn };
 }
 
-export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState): WalkerIntent {
+export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: WalkerState, bent: (wanted: Vec3) => Vec3 = (wanted) => wanted): WalkerIntent {
   const pace = paceOf(command);
   const up = upOf(walker);
   const acrobatics = { slide: command.sliding, jump: command.jumping, aim: Math.asin(Math.max(-1, Math.min(1, dot(normalize(cameraForward), up)))) };
@@ -60,7 +60,7 @@ export function steerIntent(command: MoveCommand, cameraForward: Vec3, walker: W
   const ahead = normalize(tangentPart(cameraForward, up));
   const aside = cross(ahead, up);
   const wanted = normalize(add(scale(ahead, command.ahead), scale(aside, command.aside)));
-  return { ...intentToward(wanted, pace, walker), ...acrobatics };
+  return { ...intentToward(bent(wanted), pace, walker), ...acrobatics };
 }
 
 export interface HeadingLatch {

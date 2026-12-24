@@ -1,0 +1,142 @@
+/** @central Draws what stands on the mountains: the steps and temple of every stair rock, and the fences of the coloured ranges. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { templeWorks, trailWorks, WORK_VERTEX_FLOATS } from '../mesh/mountain-works.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
+import type { Rock } from '../world/rocks.ts';
+import type { SierraTrail } from '../world/sierra-trails.ts';
+import { PLANET } from '../world/terrain-params.ts';
+import { renderPipeline } from './late-pipeline.ts';
+import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
+import type { ShadeCaster } from './rock-shade.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { mountainWorksWgsl } from './shaders/mountain-works.wgsl.ts';
+import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
+import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
+import type { TreeShadeMap } from './tree-shade.ts';
+import type { FrameView } from './view.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const WORKS_SEEN = { temple: { within: 420, reach: 24 }, trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
+
+export interface MountainWorks {
+  readonly rocks: readonly Rock[];
+  readonly trails: readonly SierraTrail[];
+}
+
+export interface MountainWorksPass {
+  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
+}
+
+interface Work {
+  readonly middle: Vec3;
+  readonly within: number;
+  readonly reach: number;
+  readonly first: number;
+  readonly count: number;
+}
+
+export interface WorksShelf {
+  readonly works: readonly Work[];
+  readonly vertices: GPUBuffer;
+  readonly placed: GPUBuffer;
+}
+
+const VERTEX_BUFFER: GPUVertexBufferLayout = {
+  arrayStride: WORK_VERTEX_FLOATS * 4,
+  attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
+};
+
+export function createWorksShelf(device: GPUDevice, { rocks, trails }: MountainWorks): WorksShelf {
+  const temples = rocks.filter(({ kind }) => kind === 'temple');
+  const temple = templeWorks();
+  const meshes = [temple, ...trails.map(trailWorks)];
+  const label = 'mountain works';
+  const vertices = device.createBuffer({ label, size: meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  let offset = 0;
+  const ranges = meshes.map((mesh) => {
+    device.queue.writeBuffer(vertices, offset, mesh);
+    const range = { first: offset / (WORK_VERTEX_FLOATS * 4), count: mesh.length / WORK_VERTEX_FLOATS };
+    offset += mesh.byteLength;
+    return range;
+  });
+  const placedWorks = [
+    ...temples.map(({ foot, up, ahead, own, top }) => ({ foot, ahead, own, middle: add(foot, scale(up, top * 0.6)), ...WORKS_SEEN.temple, ...ranges[0]! })),
+    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + 1]! })),
+  ];
+  const rows = new Float32Array(Math.max(1, placedWorks.length) * ROCK_INSTANCE_FLOATS);
+  placedWorks.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));
+  const placed = device.createBuffer({ label: 'placed mountain works', size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(placed, 0, rows);
+  return { works: placedWorks, vertices, placed };
+}
+
+function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, isShown: (work: Work) => boolean): number {
+  let triangles = 0;
+  pass.setVertexBuffer(0, vertices);
+  works.forEach((work, index) => {
+    if (!isShown(work)) return;
+    pass.draw(work.count, 1, work.first, index);
+    triangles += work.count / 3;
+  });
+  return triangles;
+}
+
+export function createMountainWorksPass(device: GPUDevice, world: WorldResources, seed: number, shelf: WorksShelf): MountainWorksPass {
+  const label = 'mountain works';
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const module = device.createShaderModule({ label, code: mountainWorksWgsl(seed) });
+  const pipeline = renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    vertex: { module, entryPoint: 'workVertex', buffers: [VERTEX_BUFFER] },
+    fragment: { module, entryPoint: 'workFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
+  return {
+    draw: (pass, view) => {
+      const planes = sidePlanes(view.viewProjection);
+      const isShown = ({ middle, within, reach }: Work): boolean => distanceBetween(middle, view.camera) - reach < within && sphereTouches(planes, middle, reach) && isOverHorizon(view.camera, middle, reach);
+      if (!shelf.works.some(isShown)) return 0;
+      pass.setPipeline(pipeline.now);
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, group);
+      return drawWorks(pass, shelf, isShown);
+    },
+  };
+}
+
+export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: WorksShelf): ShadeCaster {
+  const label = 'mountain works cast';
+  const layout = device.createBindGroupLayout({
+    label,
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const module = device.createShaderModule({ label, code: ROCK_CAST_WGSL });
+  const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [VERTEX_BUFFER] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  }));
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: shelf.placed } }] });
+  let around: Vec3 = [0, 0, 0];
+  const isCasting = ({ middle, reach }: Work): boolean => distanceBetween(middle, around) - reach < WORKS_SEEN.castsWithin;
+  return {
+    gather: (at) => {
+      around = at;
+    },
+    draw: (pass, layer) => {
+      if (!shelf.works.some(isCasting)) return;
+      pass.setPipeline(pipelines[layer]!.now);
+      pass.setBindGroup(0, group);
+      drawWorks(pass, shelf, isCasting);
+    },
+  };
+}

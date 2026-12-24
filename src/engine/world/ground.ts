@@ -4,6 +4,7 @@ import { normalize, type Vec3 } from '../math/vec3.ts';
 import { GARDENS, gardenSites, type GardenSite } from './garden-sites.ts';
 import { levelledBy, type Mesas, mesasWgsl, metresOverSea, planMesasPatiently } from './mesas.ts';
 import { hash3, smoothMin } from './noise.ts';
+import { sierraLift, sierraWgsl } from './sierra.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { wildHeight } from './terrain.ts';
 
@@ -69,7 +70,7 @@ function clearedHeight(x: number, y: number, z: number, direction: Vec3, seed: n
   return clearingsOf(seed).reduce((height, { up, radius }) => {
     const past = metresOverSea(direction, up) - radius;
     return past > FARTHEST_CUT ? height : smoothMin(height, SHORE + SANCTUARY_ROOM.slope * Math.max(0, past), SANCTUARY_ROOM.eases);
-  }, wildHeight(x, y, z, seed));
+  }, wildHeight(x, y, z, seed) + sierraLift(direction, seed));
 }
 
 const settled = new Map<number, Mesas>();
@@ -95,6 +96,7 @@ const f = (value: number): string => value.toFixed(6);
 export function groundWgsl(seed: number): string {
   const cuts = clearingsOf(seed).map(({ up, radius }) => `  height = clearedFor(height, direction, vec4f(${up.map(f).join(', ')}, ${f(radius)}));`);
   return `
+${sierraWgsl(seed)}
 fn clearedFor(height: f32, direction: vec3f, clearing: vec4f) -> f32 {
   let past = 2.0 * asin(min(1.0, 0.5 * distance(direction, clearing.xyz))) * SEA_RADIUS - clearing.w;
   if (past > ${f(FARTHEST_CUT)}) {
@@ -105,7 +107,7 @@ fn clearedFor(height: f32, direction: vec3f, clearing: vec4f) -> f32 {
 ${mesasWgsl(mesasOf(seed))}
 fn surfaceHeight(p: vec3f) -> f32 {
   let direction = normalize(p);
-  var height = wildHeight(p, ${seed >>> 0}u);
+  var height = raisedBySierras(wildHeight(p, ${seed >>> 0}u), direction);
 ${cuts.join('\n')}
   return levelledByMesas(height, direction);
 }
