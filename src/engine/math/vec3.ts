@@ -21,7 +21,7 @@ export function cross(a: Vec3, b: Vec3): Vec3 {
 }
 
 export function length(a: Vec3): number {
-  return Math.hypot(a[0], a[1], a[2]);
+  return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 }
 
 export function normalize(a: Vec3): Vec3 {
@@ -48,5 +48,5 @@ export function anyPerpendicular(n: Vec3): Vec3 {
 }
 
 export function distanceBetween(a: Vec3, b: Vec3): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 }

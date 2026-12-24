@@ -9,6 +9,7 @@ import { hostFactor } from '../scripts/host-speed.mjs';
 
 const BUDGET = {
   meanStepMilliseconds: 4,
+  groundLookupsPerStep: 650,
   heightEvaluationsPerWalkedStep: 12,
   heightEvaluationsStandingStill: 0,
   skyPixelShare: 0.25,
@@ -25,6 +26,19 @@ test('a simulation step on the real planet stays inside its time budget', () => 
   const budget = BUDGET.meanStepMilliseconds * hostFactor();
   assert.ok(mean < budget, `a step took ${mean.toFixed(2)} ms on average against ${budget.toFixed(2)} ms`);
   assert.ok(mean * MAX_STEPS_PER_FRAME < STEP_SECONDS * 1000 * MAX_STEPS_PER_FRAME * BUDGET.worstFrameSimulationShare, 'catch-up steps alone could eat the frame');
+});
+
+test('the body asks for the ground again only where it has moved', () => {
+  const ground = planetGround(buildPlanet(WORLD_SEED));
+  let lookups = 0;
+  const counted: typeof ground.under = (direction) => {
+    lookups++;
+    return ground.under(direction);
+  };
+  const simulation = createSimulation({ ...ground, under: counted, beneathTrees: counted });
+  const steps = 300;
+  for (let i = 0; i < steps; i++) simulation.step({ forward: 1, turn: 0.1 }, STEP_SECONDS);
+  assert.ok(lookups / steps < BUDGET.groundLookupsPerStep, `${(lookups / steps).toFixed(0)} ground lookups a step`);
 });
 
 test('terrain noise is evaluated once per grid point, never again', () => {

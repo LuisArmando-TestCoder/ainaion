@@ -1,3 +1,4 @@
+import type { FaceSpot } from './cube-sphere.ts';
 import type { Point } from './biome.ts';
 import { createHeightGrid, type HeightGrid } from './height-grid.ts';
 import { PLANET } from './terrain-params.ts';
@@ -16,12 +17,12 @@ export function buildPlanet(seed: number): Planet {
   return { seed, heights: createHeightGrid(seed) };
 }
 
-export function surfaceRadius(planet: Planet, direction: Point): number {
-  return PLANET.radius + planet.heights.heightAt(direction);
+export function surfaceRadius(planet: Planet, direction: Point, spot?: FaceSpot): number {
+  return PLANET.radius + planet.heights.heightAt(direction, spot);
 }
 
-export function groundUnder(planet: Planet, direction: Point): GroundHit {
-  return { radius: surfaceRadius(planet, direction) };
+export function groundUnder(planet: Planet, direction: Point, spot?: FaceSpot): GroundHit {
+  return { radius: surfaceRadius(planet, direction, spot) };
 }
 
 export function solidAt(planet: Planet, point: Point): boolean {
