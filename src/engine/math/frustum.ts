@@ -9,11 +9,26 @@ function normalized(plane: Plane): Plane {
   return [plane[0] / length, plane[1] / length, plane[2] / length, plane[3] / length];
 }
 
-export function sidePlanes(viewProjection: ArrayLike<number>): Plane[] {
+export interface ScreenPart {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+const ALL: ScreenPart = { left: 0, top: 0, right: 1, bottom: 1 };
+
+export function sidePlanes(viewProjection: ArrayLike<number>, { left, top, right, bottom }: ScreenPart = ALL): Plane[] {
   const w = row(viewProjection, 3);
-  return [0, 1].flatMap((axis) => {
+  const edges = [
+    { axis: 0, sign: 1, reach: 1 - 2 * left },
+    { axis: 0, sign: -1, reach: 2 * right - 1 },
+    { axis: 1, sign: 1, reach: 2 * bottom - 1 },
+    { axis: 1, sign: -1, reach: 1 - 2 * top },
+  ];
+  return edges.map(({ axis, sign, reach }) => {
     const r = row(viewProjection, axis);
-    return [1, -1].map((sign) => normalized([w[0] + sign * r[0], w[1] + sign * r[1], w[2] + sign * r[2], w[3] + sign * r[3]]));
+    return normalized([reach * w[0] + sign * r[0], reach * w[1] + sign * r[1], reach * w[2] + sign * r[2], reach * w[3] + sign * r[3]]);
   });
 }
 

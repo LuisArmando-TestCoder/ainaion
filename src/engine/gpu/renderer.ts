@@ -39,6 +39,8 @@ import { createFigurePass } from './figure-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
+import { createMedusaPass } from './medusa-pass.ts';
+import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
 import { FRAME } from './frame-layout.ts';
@@ -81,7 +83,12 @@ export interface Ways {
   readonly butterflies: Float32Array<ArrayBuffer>;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Renderer {
+export interface SkyDwellers {
+  readonly whales: readonly Whale[];
+  readonly medusas: readonly Medusa[];
+}
+
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, sky: SkyDwellers, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -105,7 +112,8 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
   const cloudShade = createCloudShadePass(device, world.frame, noise, passing.clouds);
-  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, herd);
+  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, sky.whales);
+  const medusas = createMedusaPass(device, world.frame, noise, sky.medusas);
   const ships = createShipPass(device, world, planet.seed);
   const sanctuaries = createSanctuaryPass(device, world, planet.seed);
   const pits = createPitPass(device, world, planet.seed);
@@ -173,7 +181,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const finish = createFinishPass(device, format);
   const pipeline = createViewPipeline(
     device,
-    { butterflies: createButterflyPass(device, world, planet.seed, ways.butterflies), terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
+    { butterflies: createButterflyPass(device, world, planet.seed, ways.butterflies), terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, brea, embers, medusas, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -225,6 +233,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
         if (runs('cloud shade')) cloudShade(encoder, view);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
+        if (runs('medusas')) medusas.step(encoder, view);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
       });
     },

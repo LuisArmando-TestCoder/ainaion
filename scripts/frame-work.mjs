@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer-core';
+import { browserArgs, browserPath } from './browser-path.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
@@ -9,6 +10,7 @@ const BUDGET = {
   garden: { points: 7.1e6, passes: 42 },
   'far-portal': { points: 6.9e6, passes: 52 },
   'sand-grass': { points: 2.9e6, passes: 42, hour: 'noon' },
+  medusas: { points: 2.6e6, passes: 42 },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
@@ -83,9 +85,9 @@ const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({
-  executablePath: '/usr/bin/google-chrome',
+  executablePath: browserPath(),
   headless: 'new',
-  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist'],
+  args: browserArgs,
   protocolTimeout: 900000,
 });
 const page = await browser.newPage();

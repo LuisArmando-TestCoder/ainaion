@@ -47,6 +47,8 @@ import { giantWgsl } from '../src/engine/gpu/shaders/giant.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
+import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
+import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { rockWgsl } from '../src/engine/gpu/shaders/rock.wgsl.ts';
@@ -66,6 +68,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   creatures: creatureWgsl(SEED),
   wendigo: wendigoWgsl(SEED),
   embers: emberWgsl(SEED, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
+  medusas: medusaWgsl(),
+  'medusa sway': medusaStepWgsl(),
   giants: giantWgsl(SEED, GIANT.height),
   'giant water': shedWaterWgsl(SEED),
   brea: breaWgsl(SEED, MOST_BLOTS),
