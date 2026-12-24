@@ -1,4 +1,5 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
+import { MOTION_WGSL } from './sway-motion.wgsl.ts';
 import { toOklab, type Colour } from '../../world/colour.ts';
 import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, shadeHue, type FlowerKind } from '../../world/flora.ts';
 import { EMBER_DUSK } from '../../world/ember-dusk.ts';
@@ -242,12 +243,14 @@ struct FlowerOut {
   @location(3) color: vec3f,
   @location(4) light: vec4f,
   @location(5) shade: vec3f,
+  @location(6) moved: vec2f,
 }
 
 fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
   return v - up * dot(v, up);
 }
 
+${MOTION_WGSL}
 fn swayOf(flow: vec3f, seconds: f32, seed: f32) -> vec3f {
   let speed = length(flow);
   if (speed < 1e-3) {
@@ -294,7 +297,9 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let height = flower.root.w * size;
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
-  let bend = swayOf(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w) + pushFromWalker(root, up);
+  let flow = tangentPart(windOver(root), up);
+  let sway = swayOf(flow, frame.camera.w, flower.ground.w);
+  let bend = sway + pushFromWalker(root, up);
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   var out: FlowerOut;
   var world = root;
@@ -307,6 +312,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   var shade = color;
   var rise = 0.0;
   var part = 0.0;
+  var climb = 1.0;
   let fullness = 1.0 - smoothstep(FULL_WITHIN, FULL_GONE, distance(root, frame.centre.xyz));
   let spired = step(0.01, kind.form.y);
   let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
@@ -316,6 +322,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     world = root + (up * place.y + bend * place.y * place.y) * height * shortening + across * 0.5 * place.z * STEM_WIDTH * size;
     normal = normalize(cross(across, up + bend * 2.0 * place.y));
     rise = place.y;
+    climb = place.y;
   } else if (place.x < STEM) {
     let axis = normalize(up + bend * 2.0);
     let turn = place.z * 2.0 * PI;
@@ -333,6 +340,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     let layer = floor(place.x / kind.shape.x);
     let share = (slot + layer / kind.tip.a) / kind.shape.x;
     let level = 1.0 - kind.form.y * share;
+    climb = level;
     let top = root + (up * level + bend * level * level) * height * shortening;
     let axis = normalize(up + bend * 2.0 * level);
     let wild = kind.heart.a;
@@ -364,6 +372,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     part = 1.0;
   }
   out.clip = clipOf(world);
+  out.moved = pixelsMoved(world, (sway - swayOf(flow, frame.camera.w - frame.walker.w, flower.ground.w)) * climb * climb * height * shortening);
   if (grown < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
@@ -402,7 +411,7 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let blink = floor(frame.camera.w * SPARKLE_BLINKS + dot(view, vec3f(31.0, 17.0, 23.0)));
   let twinkle = step(0.965, fract(sin(dot(grain, vec3f(12.9898, 78.233, 37.719)) + blink * 4.137) * 43758.5453)) * SPARKLE * frozen;
   let color = albedo * (sunLight * (wrap + through) + ambient * (1.0 + rim)) + sunLight * (glint + twinkle) + ambient * twinkle * 0.3;
-  return vec4f(color, 1.0);
+  return vec4f(color, motionMark(in.moved));
 }
 `;
 }

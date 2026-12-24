@@ -1,4 +1,5 @@
 /** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out. Only a trunk that stands between the lens and the being is drawn see-through, by its own fragment entry. FOREST_LOOK holds the tunable parts. */
+import { MOTION_WGSL } from './sway-motion.wgsl.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
@@ -164,12 +165,13 @@ struct TreeOut {
   @location(4) local: vec3f,
   @location(5) traits: vec4f,
   @location(6) @interpolate(flat) kinds: vec2u,
+  @location(7) moved: vec2f,
 }
 
-fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState) -> vec3f {
+${MOTION_WGSL}
+fn swayOf(root: vec3f, tree: TreeInstance, state: TreeState, time: f32) -> vec3f {
   let up = normalize(tree.foot.xyz);
   let share = clamp(root.y * tree.foot.w * state.light.z, 0.0, 1.3);
-  let time = frame.camera.w;
   let phase = tree.ahead.w * 40.0 + dot(tree.foot.xyz, vec3f(0.11, 0.07, 0.13));
   let rock = sin(time * ${f(FIRST_SECONDS / FOREST_WIND.rockSeconds)} + phase) + 0.4 * sin(time * ${f((FIRST_SECONDS / FOREST_WIND.rockSeconds) * 2.3)} + phase * 1.7);
   let lean = state.wind.xyz * (state.wind.w * ${f(FOREST_WIND.leans)} * (1.0 + 0.35 * rock));
@@ -215,7 +217,8 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let matter = in.traits.x;
   let own = in.paint.a;
   let up = normalize(tree.foot.xyz);
-  let root = tree.foot.xyz + treeScaled(tree, in.root) + swayOf(in.root, tree, state);
+  let sway = swayOf(in.root, tree, state, frame.camera.w);
+  let root = tree.foot.xyz + treeScaled(tree, in.root) + sway;
   let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
   let world = root + offset * size;
@@ -223,6 +226,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   var out: TreeOut;
   out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), clip, size > 0.01);
   out.world = world;
+  out.moved = pixelsMoved(world, sway - swayOf(in.root, tree, state, frame.camera.w - frame.walker.w));
   out.normal = treeTurned(tree, in.normal.xyz);
   out.local = in.root + in.offset.xyz * OFFSET_SPAN + vec3f(tree.ahead.w * 60.0);
   out.traits = vec4f(vec3f(in.traits.yzw) / 255.0, own);
@@ -281,14 +285,14 @@ fn litTree(in: TreeOut) -> vec4f {
     let n = skin.normal;
     let shade = treeShade(in.world + normalize(in.normal) * 0.06) * passingShade(in.world, sun);
     let lit = in.sunLight * shade * clamp((dot(n, sun) + 0.12) / 1.12, 0.0, 1.0);
-    return vec4f(skin.color * (lit + ambient * (0.65 + 0.45 * dot(n, up)) + bounced * GROUND_WARMTH * (0.6 - 0.4 * dot(n, up))), 1.0);
+    return vec4f(skin.color * (lit + ambient * (0.65 + 0.45 * dot(n, up)) + bounced * GROUND_WARMTH * (0.6 - 0.4 * dot(n, up))), motionMark(in.moved));
   }
   let n = normalize(in.normal);
   let wrap = clamp((dot(n, sun) + ${f(FOREST_LOOK.wraps)}) / ${f(1 + FOREST_LOOK.wraps)}, 0.0, 1.0);
   let through = pow(max(dot(-view, sun), 0.0), 4.0) * GLOW[in.kinds.x];
   let color = in.paint.rgb * (1.0 - ${f(FOREST_LOOK.veinDark)} * (1.0 - in.traits.y));
   let glowing = color * vec3f(1.12, 1.08, 0.6);
-  return vec4f(color * (in.sunLight * wrap + ambient * (0.75 + 0.35 * dot(n, up)) + bounced) + glowing * in.sunLight * through, 1.0);
+  return vec4f(color * (in.sunLight * wrap + ambient * (0.75 + 0.35 * dot(n, up)) + bounced) + glowing * in.sunLight * through, motionMark(in.moved));
 }
 
 fn veilAt(world: vec3f) -> f32 {
