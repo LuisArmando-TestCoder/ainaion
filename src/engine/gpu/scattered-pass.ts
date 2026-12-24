@@ -28,7 +28,7 @@ export interface ScatteredSolids {
   readonly addsLight: readonly boolean[];
   readonly vertexLayout: GPUVertexBufferLayout;
   readonly instancesEach: number;
-  readonly table: Float32Array;
+  readonly table?: Float32Array;
 }
 
 export const SOLID_ARGS = 5;
@@ -73,16 +73,16 @@ function bareDrawing(device: GPUDevice, shape: ScatteredShape): Drawing {
 
 function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: ScatteredSolids): Drawing {
   const stretch = solids.instancesEach * shape.instanceFloats * 4;
-  const table = filled(device, 'solid table', solids.table, GPUBufferUsage.STORAGE);
+  const table = solids.table && filled(device, 'solid table', solids.table, GPUBufferUsage.STORAGE);
   const buffers = solids.meshes.map((mesh) => ({ vertices: filled(device, 'solid vertices', mesh.vertices, GPUBufferUsage.VERTEX), indices: filled(device, 'solid indices', mesh.indices, GPUBufferUsage.INDEX) }));
   let groups: readonly GPUBindGroup[] = [];
   return {
     startArgs: new Uint32Array(solids.meshes.flatMap((mesh) => [mesh.indices.length, 0, 0, 0, 0])),
     instanceBytes: stretch * solids.meshes.length,
-    tableEntry: [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }],
+    tableEntry: table ? [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] : [],
     vertexLayouts: [solids.vertexLayout],
     bind: (layout, instances) => {
-      groups = solids.meshes.map((_, index) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances, offset: index * stretch, size: stretch } }, { binding: 1, resource: { buffer: table } }] }));
+      groups = solids.meshes.map((_, index) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances, offset: index * stretch, size: stretch } }, ...(table ? [{ binding: 1, resource: { buffer: table } }] : [])] }));
     },
     draw: (pass, args, pipelineFor) =>
       buffers.forEach(({ vertices, indices }, index) => {
