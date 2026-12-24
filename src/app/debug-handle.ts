@@ -30,7 +30,7 @@ export interface DebugHandle {
   readonly showFrame: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
-  readonly standAt: (place: readonly [number, number, number]) => void;
+  readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
@@ -70,7 +70,7 @@ export interface DebugHooks {
   readonly showFrame: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
-  readonly standAt: (place: readonly [number, number, number]) => void;
+  readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;

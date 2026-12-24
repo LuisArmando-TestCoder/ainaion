@@ -9,6 +9,7 @@ export const DIG = {
   scoop: 0.6,
   scoopBelowFeet: 0.1,
   deepest: 2.5,
+  sandyFrom: 0.15,
   scoopsPerSecond: 5,
   reposeRise: 0.75,
   scoopFloor: 0.25,

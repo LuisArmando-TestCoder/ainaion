@@ -11,7 +11,7 @@ export const TREE_SHADE = {
   castsMiddleWithin: 24,
   castsFrom: 20,
   looksFrom: 30,
-  sunAtLeast: 0.02,
+  sunAtLeast: -0.02,
   bias: 0.14,
   blurTexels: 1.6,
   stirs: 0.05,

@@ -1,4 +1,5 @@
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
+import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
@@ -12,7 +13,7 @@ import { CUT_WGSL } from './cut.wgsl.ts';
 import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
-import { f } from './wgsl-values.ts';
+import { f, vec3 } from './wgsl-values.ts';
 import { DRY_MARK } from './rowboat.wgsl.ts';
 import { UNDERWATER, UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
@@ -59,6 +60,7 @@ const STAR_GAIN = 1.0;
 const STAR_CELLS = 260.0;
 
 ${LUT_BINDINGS_WGSL}
+${EVENING_SKY_WGSL}
 @group(0) @binding(5) var cloudShape: texture_3d<f32>;
 @group(0) @binding(6) var cloudDetail: texture_3d<f32>;
 @group(0) @binding(7) var cloudSampler: sampler;
@@ -108,6 +110,9 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
   let stepLength = (end - start) / f32(steps);
   let cosine = dot(direction, sun);
   let phase = mix(henyeyGreenstein(cosine, 0.7), henyeyGreenstein(cosine, -0.2), 0.35);
+  let evening = eveningShare(origin, sun);
+  let sunPaint = mix(vec3f(1.0), ${vec3(EVENING_SKY.cloudSun)}, evening);
+  let shadePaint = mix(vec3f(1.0), ${vec3(EVENING_SKY.cloudShade)}, evening);
   for (var i = 0; i < steps; i++) {
     let p = origin + direction * (start + (f32(i) + jitter) * stepLength);
     let density = cloudDensity(p);
@@ -115,7 +120,7 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
       let reached = cloudLightMarch(p, sun);
       let sunlight = sunLightAt(p, sun, frame.sun.w) * reached;
       let powder = 1.0 - exp(-density * stepLength * 2.0);
-      let lit = (sunlight * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * 1.4) * painted(reached + cloudDab(p));
+      let lit = (sunlight * sunPaint * phase * (0.3 + 0.7 * powder) + skyAmbient(normalize(p), sun) * shadePaint * 1.4) * painted(reached + cloudDab(p));
       let absorbed = exp(-density * stepLength);
       layer.light += lit * layer.transmittance * (1.0 - absorbed);
       layer.transmittance *= absorbed;
@@ -206,7 +211,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
     fogMetres = max(limit - start, 0.0);
   }
   let reach = max(limit - start, 0.0);
-  let air = marchAtmosphere(entry, toward, reach, sun, 0.5);
+  var air = marchAtmosphere(entry, toward, reach, sun, 0.5);
+  let aired = select(1.0 - exp(-reach / ${f(EVENING_SKY.airMetres)}), 1.0, depth <= 0.0);
+  air.light = mix(air.light, eveningSky(toward, normalize(origin), sun) * aired, eveningShare(origin, sun));
   let clouds = marchClouds(entry, toward, reach, sun, jitter);
   let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);
@@ -223,6 +230,7 @@ const STAR_GAIN = 1.0;
 const STAR_CELLS = 260.0;
 ${VOID_MARK_WGSL}
 ${LUT_BINDINGS_WGSL}
+${EVENING_SKY_WGSL}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
 @group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
@@ -296,8 +304,11 @@ fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, uncovere
   } else {
     let hole = holeSky(direction, seconds);
     let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
-    beyond = hole.light + SUN_COLOR * disk;
-    faint = stars(hole.direction) * STAR_GAIN * hole.passes;
+    let evening = eveningShare(origin, sun);
+    let sunk = transmittanceToSpace(origin, sun);
+    let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
+    beyond = hole.light + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening);
+    faint = stars(hole.direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
   }
   let rings = ringsAt(origin, direction, sun, sunLight, seconds, pixel, saturn.x);
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);

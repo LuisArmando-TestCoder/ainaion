@@ -1,3 +1,4 @@
+/** @central The air: what it is made of, and how much of it a low sun shines through. The planet is so small that its own horizon hides very little air, which would leave every sunset pale. LONG_AIR lets sunlight cross the air of a wide planet instead: the horizon stays where it is seen, a high sun is unchanged, and a setting sun turns gold, then red. `longAir`, and its twin of the same name on the GPU, lay a ray into that wider air. */
 import { PLANET } from './terrain-params.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -48,6 +49,28 @@ export function scaleMedia(media: AtmosphereMedia, unitsPerKm: number): Atmosphe
 }
 
 export const ATMOSPHERE = scaleMedia(EARTH_MEDIA_PER_KM, PLANET.atmosphereHeight / EARTH_ATMOSPHERE_KM);
+
+export const LONG_AIR = { planetRadius: 5200 } as const;
+
+export interface AirRay {
+  readonly along: number;
+  readonly length: number;
+  readonly heightAt: (metres: number) => number;
+}
+
+export function longAir(height: number, sine: number): AirRay {
+  const wide = LONG_AIR.planetRadius;
+  const horizonOver = (radius: number): number => -Math.sqrt(1 - (radius / (radius + height)) ** 2);
+  const [near, far] = [horizonOver(PLANET.radius), horizonOver(wide)];
+  const along = far + ((Math.max(sine, near) - near) / (1 - near)) * (1 - far);
+  const from = wide + height;
+  const top = wide + PLANET.atmosphereHeight;
+  return {
+    along,
+    length: -from * along + Math.sqrt(Math.max(from * from * (along * along - 1) + top * top, 0)),
+    heightAt: (metres) => Math.max(Math.sqrt(from * from + 2 * from * along * metres + metres * metres) - wide, 0),
+  };
+}
 
 export const NIGHT_SKY = {
   ambient: [0.1, 0.12, 0.3] as Rgb,

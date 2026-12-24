@@ -1,7 +1,7 @@
 /** @central The colour of the light that comes from the sky and the ground rather than straight from the sun. The air is summed toward the sun, once for each height of the sun, so shade turns warm on the side of a low sun; the side away from it cools as much as the other warms; at noon it is what it always was. SKY_LIGHT holds how strongly it colours. */
 import { add, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { ATMOSPHERE } from './atmosphere.ts';
+import { ATMOSPHERE, longAir } from './atmosphere.ts';
 import { biomeAt } from './biome.ts';
 import { brightnessOf, type Colour } from './colour.ts';
 import { TO_SATURN } from './saturn.ts';
@@ -10,7 +10,7 @@ import { PLANET } from './terrain-params.ts';
 export const SKY_LIGHT = {
   looksUp: 0.12,
   viewSteps: 12,
-  sunSteps: 6,
+  sunSteps: 24,
   heights: 65,
   colours: 1,
   awayFromLowSun: [0.8, 0.96, 1.42],
@@ -62,8 +62,7 @@ interface Air {
   readonly ozone: number;
 }
 
-function airAt(point: Vec3): Air {
-  const height = Math.max(Math.hypot(...point) - GROUND, 0);
+function airAt(height: number): Air {
   return {
     rayleigh: Math.exp(-height / ATMOSPHERE.rayleighHeight),
     mie: Math.exp(-height / ATMOSPHERE.mieHeight),
@@ -71,12 +70,15 @@ function airAt(point: Vec3): Air {
   };
 }
 
+const heightOf = (point: Vec3): number => Math.max(Math.hypot(...point) - GROUND, 0);
+
 const thicknessOf = (air: Air, channel: number): number => air.rayleigh * ATMOSPHERE.rayleighScattering[channel]! + air.mie * (ATMOSPHERE.mieScattering + ATMOSPHERE.mieAbsorption) + air.ozone * ATMOSPHERE.ozoneAbsorption[channel]!;
 
 function thicknessToward(origin: Vec3, sun: Vec3): Colour {
   if (strikesGround(origin, sun)) return [NEVER, NEVER, NEVER];
-  const stride = exitOf(origin, sun) / SKY_LIGHT.sunSteps;
-  const airs = Array.from({ length: SKY_LIGHT.sunSteps }, (_, step) => airAt(add(origin, scale(sun, (step + 0.5) * stride))));
+  const ray = longAir(heightOf(origin), dot(origin, sun) / Math.hypot(...origin));
+  const stride = ray.length / SKY_LIGHT.sunSteps;
+  const airs = Array.from({ length: SKY_LIGHT.sunSteps }, (_, step) => airAt(ray.heightAt((step + 0.5) * stride)));
   return mapped((channel) => stride * airs.reduce((sum, air) => sum + thicknessOf(air, channel), 0));
 }
 
@@ -87,7 +89,7 @@ function skyToward(direction: Vec3, sun: Vec3): Colour {
   const passed = [0, 0, 0];
   for (let step = 0; step < SKY_LIGHT.viewSteps; step++) {
     const point = add(eye, scale(direction, (step + 0.5) * stride));
-    const air = airAt(point);
+    const air = airAt(heightOf(point));
     const fromSun = thicknessToward(point, sun);
     for (let channel = 0; channel < 3; channel++) {
       const crossed = thicknessOf(air, channel) * stride;

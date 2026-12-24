@@ -38,6 +38,7 @@ export interface ShipEvent {
 
 export interface JourneyWorld {
   readonly landing: LandingWorld;
+  readonly isOnSand: () => boolean;
   readonly touchesStone: (direction: Vec3, metres: number) => boolean;
   readonly isWading: (position: Vec3) => boolean;
   readonly nearestOf: (need: Exclude<Need, 'part'>, from: Vec3) => Vec3 | null;

@@ -15,7 +15,7 @@ const viewer: Vec3 = scale(UP, GROUND);
 function played(): { readonly run: (seconds: number, hands?: Partial<Hands>) => void; readonly kinds: () => readonly ShipEventKind[]; readonly now: () => number; readonly journey: ReturnType<typeof createShipJourney>; readonly wades: (is: boolean) => void; readonly stone: (is: boolean) => void } {
   let [isWading, isStone, now] = [false, false, 0];
   const heard: ShipEventKind[] = [];
-  const journey = createShipJourney({ landing: { isFree: () => true, isOpenWay: () => true, groundRadius: () => GROUND, seaRadius: PLANET.radius + 5 }, touchesStone: () => isStone, isWading: () => isWading, nearestOf: () => UP, chance: createRng(3) });
+  const journey = createShipJourney({ landing: { isFree: () => true, isOpenWay: () => true, groundRadius: () => GROUND, seaRadius: PLANET.radius + 5 }, isOnSand: () => false, touchesStone: () => isStone, isWading: () => isWading, nearestOf: () => UP, chance: createRng(3) });
   const run = (seconds: number, hands: Partial<Hands> = {}): void => {
     for (let t = 0; t < seconds; t += STEP) {
       now += STEP;

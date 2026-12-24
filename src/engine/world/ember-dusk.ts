@@ -7,8 +7,8 @@ import { hash3, smoothstep } from './noise.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const EMBER_DUSK = {
-  comesBelowSun: 0.02,
-  fullBelowSun: -0.06,
+  comesBelowSun: -0.02,
+  fullBelowSun: -0.1,
   fadesBelowSun: -0.22,
   goneBelowSun: -0.45,
   meadowFrom: 0.35,

@@ -11,7 +11,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, createSight, createVolume, groundKindAt, localClock, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
+import { buildPlanet, eveningViewAt, createDugVolume, createSight, createVolume, groundKindAt, localClock, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -67,6 +67,7 @@ const GIANT_VIEW_METRES = 95;
 const GIANT_LOOK_UP = 0.3;
 const CROWN_CLEARED = 0.7;
 const WRECK_SEED = 17;
+const EVENING_LOOK_UP = 0;
 const MEETING_LOOK = { aside: 0.3, up: 0.9 } as const;
 const WRECK_VIEW_METRES = 24;
 const WADING_METRES = 0.25;
@@ -224,6 +225,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         groundRadius: radiusUnder,
         seaRadius: SEA_RADIUS,
       },
+      isOnSand: () => digging.atHand(simulation.walker()) === 'sand',
       touchesStone: (direction, metres) => rocks.near(direction, metres) || kindUnder(direction) === 'rock',
       isWading: (position) => radiusUnder(normalize(position)) < SEA_RADIUS - WADING_METRES,
       nearestOf: (need, from) => {
@@ -351,6 +353,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     input.lookTo(aside, up);
     return true;
   };
+  const watchEvening = (): boolean => {
+    const view = eveningViewAt(planet, simulation.seconds(), (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
+    if (!view) return false;
+    arriveAt(view.at, view.toward);
+    input.lookTo(0, EVENING_LOOK_UP);
+    return true;
+  };
   const boatElement = document.getElementById('boat');
   boatElement?.addEventListener('click', () => {
     input.stepAboard();
@@ -384,6 +393,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           return true;
         }
         if (place === 'whale-rays') return watchCrossing();
+        if (place === 'evening') return watchEvening();
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {
           const under = normalize(shoal.middleOf(0));
@@ -567,10 +577,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       pair = pairInPlay();
       arches = archesInPlay();
     }
-    const dugBefore = dug.revision();
     digging.step(simulation.walker(), !isCarried && controls.move.digging && ending.phase() === 'free', seconds);
-    const scooped = dug.revision() !== dugBefore && kindUnder(simulation.walker().position) === 'sand';
-    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: controls.helm, scooped, mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
+    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: controls.helm, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
@@ -644,7 +652,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     enterWorld: () => enterFromRoom(crossing),
     stepSeconds: STEP_SECONDS,
     skip: simulation.skip,
-    standAt: (place) => arriveAt(normalize(place)),
+    standAt: (place, facing) => arriveAt(normalize(place), facing),
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
       camera.snap();
