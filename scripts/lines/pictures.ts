@@ -147,12 +147,12 @@ const snowGate = (): Form => {
 const swim = (size: number, turn = Math.PI / 2, at: Vec3 = [0, 0, 0], target?: number): Form => placed(whale(target), { size, turn, at });
 const beforeSun = (): Form => joined(sun([0, 0, -0.55], 0.62, { rays: 14, from: 1.16, to: 1.5 }), swim(1.75));
 const flying = (form: Form, at: Vec3, size: number, phase: number, roll = 0): Form => moving(placed(form, { size, roll }), (share) => ([x, y, z]) => [x + at[0], y + at[1] + 0.05 * wave(share + phase), z + at[2]]);
-const craft = (share: number): Form => centred(tailward(ship(share)), 1.25);
-const fleet = (): Form => joined(flying(craft(0.34), [0, 0, 0.28], 1.05, 0), flying(craft(0.1), [0.62, 0.5, -0.4], 0.6, 0.3, 0.2), flying(craft(0.1), [-0.62, 0.42, -0.45], 0.6, 0.6, -0.2));
-const formation = (): Form => joined(...[[0, 0.7], [0.48, 0.18], [-0.48, 0.18], [0.94, -0.36], [-0.94, -0.36]].map(([x, z], index) => flying(craft(0.1), [x!, 0.05 * index, z!], 0.62, index / 5)));
+const craft = (least: number): Form => centred(tailward(ship(least)), 1.25);
+const fleet = (): Form => joined(flying(craft(2), [0, 0, 0.28], 1.05, 0), flying(craft(3.4), [0.62, 0.5, -0.4], 0.6, 0.3, 0.2), flying(craft(3.4), [-0.62, 0.42, -0.45], 0.6, 0.6, -0.2));
+const formation = (): Form => joined(...[[0, 0.7], [0.48, 0.18], [-0.48, 0.18], [0.94, -0.36], [-0.94, -0.36]].map(([x, z], index) => flying(craft(3.4), [x!, 0.05 * index, z!], 0.62, index / 5)));
 const stunt = (): Form => {
   const loop = (share: number): Vec3 => [0.12 * wave(share), 0.72 * Math.sin(TURN * share), 0.72 * Math.cos(TURN * share)];
-  const looping = moving(placed(craft(0.2), { size: 0.8 }), (share) => {
+  const looping = moving(placed(craft(2.6), { size: 0.8 }), (share) => {
     const [turn, middle] = [TURN * share, loop(share)];
     return ([x, y, z]) => {
       const [ahead, up] = [z, y];
@@ -286,7 +286,7 @@ const dig = (): Form => {
   }));
 };
 const hand = (): Form => joined(placed(centred(figurePart('^(hand|thumb|index|middle|ring|pinky).*R$', 420), 1.7), { roll: 1.25 }), star([0, 1.02, 0], 0.14), star([0.28, 0.9, 0.1], 0.07, 0.4), star([-0.26, 0.92, -0.1], 0.07, 0.7));
-const faster = (): Form => joined(placed(craft(0.3), { size: 1.7 }), ...listed(16, (_, index) => {
+const faster = (): Form => joined(placed(craft(2), { size: 1.7 }), ...listed(16, (_, index) => {
   const pair = index % 8;
   const [turn, out] = [pair * 2.39996 + (index < 8 ? 0 : Math.PI), 0.34 + 0.3 * scattered(pair, 1)];
   return streak((along) => [out * Math.cos(turn), out * Math.sin(turn) * 0.8, 1.3 - 2.6 * along], pair * 5, 0.5, 2);

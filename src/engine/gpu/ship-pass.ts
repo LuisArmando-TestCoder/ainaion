@@ -7,6 +7,7 @@ import { SHIP, SHIP_FLAMES, SHIP_PAINTS, type ShipPaint } from '../world/ship.ts
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { MOTION_FLOATS, packMotion } from './ship-motion.ts';
 import { flameWgsl, MOST_SHIPS, shipDragWgsl, shipWgsl } from './shaders/ship.wgsl.ts';
+import type { ShipSkin } from './ship-skin.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline } from './late-pipeline.ts';
@@ -45,12 +46,14 @@ export function prismFloats(shapes: readonly Prism<ShipPaint>[]): Float32Array<A
   return new Float32Array(shapes.flatMap(({ from, to, across, paint }) => [...from.at, from.half[0], ...to.at, to.half[0], from.half[1], to.half[1], across === 'x' ? 0 : 1, PAINT_NAMES.indexOf(paint)]));
 }
 
-export function createShipPass(device: GPUDevice, world: WorldResources, seed: number): ShipPass {
+export function createShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, seed: number): ShipPass {
   const label = 'ships';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const poses = device.createBuffer({ label, size: MOST_SHIPS * POSE_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const trails = device.createBuffer({ label: 'ship trails', size: MOST_SHIPS * TRAIL_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [VERTEX | FRAGMENT, VERTEX].map((visibility, binding) => ({ binding, visibility, buffer: { type: 'read-only-storage' as const } })) });
+  const hullLayout = device.createBindGroupLayout({ label: 'ship hulls', entries: [...[VERTEX | FRAGMENT, VERTEX].map((visibility, binding) => ({ binding, visibility, buffer: { type: 'read-only-storage' as const } })), ...skin.layout] });
+  const hullWorldLayout = device.createPipelineLayout({ bindGroupLayouts: [world.layout, hullLayout] });
   const worldLayout = device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] });
   const module = device.createShaderModule({ label, code: shipWgsl(seed) });
   const hulls = FORMS.map((form) => {
@@ -60,13 +63,13 @@ export function createShipPass(device: GPUDevice, world: WorldResources, seed: n
     device.queue.writeBuffer(shapes, 0, floats);
     const pipeline = renderPipeline(device, {
       label: `ship ${form}s`,
-      layout: worldLayout,
+      layout: hullWorldLayout,
       vertex: { module, entryPoint: 'prismVertex', constants: { sides: PRISM_SIDES[form], shapeCount: count } },
       fragment: { module, entryPoint: 'prismFragment', targets: [{ format: SCENE_FORMAT }] },
       primitive: { topology: 'triangle-list', cullMode: 'back' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
-    const group = device.createBindGroup({ label, layout, entries: [poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    const group = device.createBindGroup({ label, layout: hullLayout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
     return { pipeline, group, count, vertices: verticesOf(PRISM_SIDES[form]) };
   });
   const flameModule = device.createShaderModule({ label: 'ship flames', code: flameWgsl(seed) });

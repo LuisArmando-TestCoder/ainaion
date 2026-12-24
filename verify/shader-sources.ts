@@ -37,6 +37,7 @@ import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
+import { SKIN_BAKE_WGSL, SKIN_SHRINK_WGSL } from '../src/engine/gpu/shaders/ship-skin.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
 import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
@@ -72,6 +73,8 @@ const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  'ship skin': SKIN_BAKE_WGSL,
+  'ship skin copies': SKIN_SHRINK_WGSL,
   hyperdrive: hyperdriveWgsl(SEED),
   'hyperdrive sky': farSkyWgsl(SEED),
   rocks: rockWgsl(SEED),

@@ -3,9 +3,9 @@ import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, packPieces, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
 import { COLLISION, type ShownShip, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
-import { add, distanceBetween, length, normalize, placedBy, rotateByQuaternion, scale, type Vec3 } from '../engine/math/index.ts';
+import { add, distanceBetween, length, normalize, placedBy, type Pose, rotateByQuaternion, scale, type Vec3 } from '../engine/math/index.ts';
 import { asRoom, createStarHunt, type FlightSpace, type Helm, type HuntShown, isLeaping, noseOf, SPACEFLIGHT, STAR_HUNT } from '../engine/physics/index.ts';
-import { type Rush, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, nearestLanding, PLANET, ringAround } from '../engine/world/index.ts';
+import { type Rush, GREAT_MUZZLES, GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, nearestLanding, PLANET, ringAround } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
 import type { ShipHeard } from './audio/ship-voice.ts';
@@ -23,7 +23,6 @@ export const ADVENTURE = {
   calledWithin: 340,
   callsAgainSeconds: 12,
   greatShipFrom: 16,
-  muzzles: [[-4.6, 0.2, 5], [4.6, 0.2, 5]],
   inSpaceFrom: 260,
   aimMetres: 900,
   homeFrom: 2500,
@@ -74,6 +73,8 @@ export interface ShipAdventure {
   readonly forceCollision: () => void;
   readonly wreckAt: () => Vec3 | null;
   readonly greatShipNear: (being: Vec3) => Vec3 | null;
+  readonly greatShipPose: () => Pose | null;
+  readonly raiseGreatShip: (metres: number) => void;
   readonly abandonSeat: () => void;
   readonly launch: () => void;
   readonly rush: () => Rush;
@@ -157,7 +158,7 @@ export function createShipAdventure({ hold, flock, world, space, stepOutAt, boar
     } else {
       spaceSeconds += seconds;
       const pose = cockpit.pose(1);
-      hunt.step({ at: craft.at, nose: noseOf(craft), velocity: craft.velocity, muzzles: ADVENTURE.muzzles.map((at) => placedBy(pose, at as Vec3)), fires: hands.fires }, hands.worldSeconds, now, seconds);
+      hunt.step({ at: craft.at, nose: noseOf(craft), velocity: craft.velocity, muzzles: GREAT_MUZZLES.map((at) => placedBy(pose, at)), fires: hands.fires }, hands.worldSeconds, now, seconds);
     }
     for (const { rock, atoms } of hunt.gathered()) {
       hold.take(atoms);
@@ -269,6 +270,12 @@ export function createShipAdventure({ hold, flock, world, space, stepOutAt, boar
         cockpit.own(journey.site());
       }
       return cockpit.craft()!.at;
+    },
+    greatShipPose: () => (cockpit.isOwned() ? cockpit.pose(1) : null),
+    raiseGreatShip: (metres) => {
+      if (!cockpit.isOwned()) return;
+      const pose = cockpit.pose(1);
+      cockpit.own({ ...pose, at: scale(normalize(pose.at), space.seaRadius + metres) });
     },
     abandonSeat: cockpit.abandon,
     launch: () => {

@@ -1,14 +1,15 @@
-/** @central The look of the great ship and of the wrecks it is made from. Every prism belongs to a piece, and every piece has a pose, a tone, a heat and a power of its own: the tone carries the paint from the old ships to the great one as a bright line that sweeps along the piece, the heat is what the fall left glowing under the soot, and the power lights the engines. */
+/** @central The look of the great ship and of the wrecks it is made from. Every prism belongs to a piece, and every piece has a pose, a tone, a heat and a power of its own: the tone carries the paint from the old ships to the great one as a bright line that sweeps along the piece, the heat is what the fall left glowing under the soot, and the power lights the engines. Panes of glass that face backwards are left out, so the pilot looks through one window after another. */
 import { GREAT_PAINTS } from '../../world/great-ship.ts';
-import { SHIP_PAINTS } from '../../world/ship.ts';
+import { paintAt, SHIP_PAINTS } from '../../world/ship.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
+import { SHIP_SKIN_WGSL, SKIN_WEAR } from './ship-skin.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export const GREAT_LOOK = { ownShadowFrom: 1.5, sweepWide: 0.7, sweepLight: 9, sweepReach: 11, soot: 0.8, embers: 7, hotLight: 7, jetLeast: 0.3, shine: 1.5, sheen: 0.5 } as const;
+export const GREAT_LOOK = { ownShadowFrom: 1.5, sweepWide: 0.7, sweepLight: 9, sweepReach: 11, soot: 0.8, embers: 7, hotLight: 7, jetLeast: 0.3, shine: 2.2, sheen: 1.5 } as const;
 export const PAINTS_EACH = 8;
 
 const [old, great] = [Object.values(SHIP_PAINTS), Object.values(GREAT_PAINTS)];
@@ -23,6 +24,7 @@ ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
 ${spaceLightWgsl()}
 ${PRISM_SHAPE_WGSL}
+${SHIP_SKIN_WGSL}
 struct PiecePose {
   frame: mat4x4f,
   state: vec4f,
@@ -34,6 +36,11 @@ const OLD_LOOKS = array<vec2f, ${old.length}>(${traits(old)});
 const GREAT_COLORS = array<vec3f, ${great.length}>(${colors(great)});
 const GREAT_LOOKS = array<vec2f, ${great.length}>(${traits(great)});
 
+const PLATE = ${paintAt('plate')}u;
+const MARK = ${paintAt('mark')}u;
+const GLASS = ${paintAt('glass')}u;
+const BOARD = ${paintAt('board')}u;
+
 struct PieceOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -41,6 +48,10 @@ struct PieceOut {
   @location(2) edges: vec4f,
   @location(3) @interpolate(flat) paint: u32,
   @location(4) @interpolate(flat) state: vec4f,
+  @location(5) @interpolate(flat) along: vec3f,
+  @location(6) @interpolate(flat) normal: vec3f,
+  @location(7) place: vec2f,
+  @location(8) @interpolate(flat) about: vec2f,
 }
 
 @vertex
@@ -57,25 +68,31 @@ fn pieceVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) insta
   var out: PieceOut;
   out.world = (piece.frame * vec4f(point.local, 1.0)).xyz;
   out.clip = frame.viewProjection * vec4f(out.world, 1.0);
-  if (piece.state.w < 0.0) {
+  let isInnerPane = tag % ${PAINTS_EACH}u == GLASS && point.normal.z < -0.99;
+  if (piece.state.w < 0.0 || isInnerPane) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.local = point.local;
   out.edges = point.edges;
   out.paint = tag % ${PAINTS_EACH}u;
   out.state = piece.state;
+  out.along = (piece.frame * vec4f(point.along, 0.0)).xyz;
+  out.normal = (piece.frame * vec4f(point.normal, 0.0)).xyz;
+  out.place = vec2f(dot(point.local, point.along), dot(point.local, cross(point.normal, point.along)));
+  out.about = point.normal.xy * 3.0 + point.normal.z;
   return out;
 }
 
 @fragment
 fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let look = normalize(frame.camera.xyz - in.world);
-  let slope = normalize(cross(dpdx(in.world), dpdy(in.world)));
   let pixel = max(length(fwidth(in.local)), 0.003);
+  let placeDx = dpdx(in.place);
+  let placeDy = dpdy(in.place);
   if (cutAway(in.world)) {
     discard;
   }
-  let n = slope * sign(dot(slope, look));
+  let face = faceOf(in.along, in.normal);
   let up = normalize(in.world);
   let sun = frame.sun.xyz;
   let detail = 1.0 - smoothstep(0.08, 0.3, pixel);
@@ -93,19 +110,16 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
 
   let nearest = min(min(in.edges.x, in.edges.y), min(in.edges.z, in.edges.w));
   let worn = (1.0 - smoothstep(0.015, 0.015 + pixel, nearest)) * detail;
-  let tile = vec2f(in.local.z / 0.9 + step(0.0, in.local.x) * 0.3, in.local.x / 0.7);
-  let toSeam = abs(fract(tile) - 0.5) * vec2f(0.9, 0.7);
-  let seam = (1.0 - smoothstep(0.01, 0.01 + pixel, min(toSeam.x, toSeam.y))) * detail;
-  let patchwork = fract(sin(dot(floor(tile), vec2f(12.99, 78.23))) * 43758.5);
-  let bolts = (1.0 - smoothstep(0.018, 0.018 + pixel, length(toSeam - vec2f(0.07)))) * detail;
-
   let burnt = gradientNoise3(in.local * 0.55 + 7.0, SEED + 402u) + 0.5 * gradientNoise3(in.local * 2.1, SEED + 403u);
   let soot = (1.0 - isGreat) * smoothstep(-0.25, 0.35, burnt) * ${f(GREAT_LOOK.soot)};
   let isJet = step(0.001, traits.y);
-  let base = paint * mix(1.0, 0.04, isJet) * (1.0 - 0.5 * seam) * (1.0 - 0.3 * bolts) * mix(1.0, 0.84 + 0.32 * patchwork, detail) * (1.0 - soot) + 0.05 * worn * (1.0 - soot);
-  let gloss = traits.x * (1.0 - 0.8 * soot) * mix(1.0, 0.75 + 0.5 * patchwork, detail);
+  let skin = skinAt(in.place, placeDx, placeDy, in.local, nearest, detail, in.paint, in.about, paint, mix(OLD_COLORS[PLATE], GREAT_COLORS[PLATE], isGreat), mix(OLD_COLORS[MARK], GREAT_COLORS[MARK], isGreat));
+  let n = offFace(face, skin.leans);
+  let clean = 1.0 - soot;
+  let base = skin.base * mix(1.0, 0.04, isJet) * clean + 0.05 * worn * clean;
+  let gloss = traits.x * (1.0 - 0.8 * soot) * skin.shines;
 
-  let start = in.world + n * 0.02;
+  let start = in.world + face.normal * 0.02;
   let open = standingVisibility(start, sun, SHADOW_STEPS_NEAR) * bodiesShadow(start + sun * ${f(GREAT_LOOK.ownShadowFrom)}, sun) * cloudShade(start);
   let shining = sunLightAt(in.world, sun, frame.sun.w);
   let sunLight = shining * open;
@@ -113,15 +127,15 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let height = length(in.world) - PLANET_RADIUS;
   let far = smoothstep(90.0, 320.0, height);
   let nearGround = mix(0.55, 1.0, smoothstep(0.0, 1.4, length(in.world) - PLANET_RADIUS - terrainHeight(up)));
-  let air = skyFacing(n, up, sun) * (0.6 + 0.4 * dot(n, up)) * nearGround * (1.0 - 0.85 * far) + groundLight(n, up, sun, shining) * nearGround;
+  let bounced = groundLight(n, up, sun, shining);
+  let air = skyFacing(n, up, sun) * (0.6 + 0.4 * dot(n, up)) * nearGround * (1.0 - 0.85 * far) + mix(vec3f(dot(bounced, vec3f(0.3333))), bounced, ${f(SKIN_WEAR.groundTint)}) * nearGround;
   let away = space.saturn * towardLight(n, SPACE_TO_SATURN) + space.hole * towardLight(n, SPACE_TO_HOLE) + STARLIGHT;
   let diffuse = base * (sunLight * max(dot(n, sun), 0.0) + air + away * mix(0.25, 1.0, far));
 
   let mirrored = reflect(-look, n);
   let fresnel = 0.05 + 0.95 * pow(max(1.0 - max(dot(n, look), 0.0), 0.0), 5.0);
-  let halfway = normalize(sun + look);
-  let glint = pow(max(dot(n, halfway), 0.0), mix(30.0, 260.0, gloss)) * gloss * (0.25 + 0.75 * fresnel) * ${f(GREAT_LOOK.shine)};
-  let sheen = skyFacing(mirrored, up, sun) * mix(0.35, 1.0, smoothstep(-0.2, 0.5, dot(mirrored, up))) * (1.0 - 0.8 * far) + away * 0.5 * far;
+  let glint = pow(max(dot(n, normalize(sun + look)), 0.0), mix(18.0, 320.0, gloss)) * gloss * (0.25 + 0.75 * fresnel) * ${f(GREAT_LOOK.shine)};
+  let sheen = skyFacing(mirrored, up, sun) * mix(0.4, 1.0 + 0.7 * exp(-6.0 * max(dot(mirrored, up), 0.0)), smoothstep(-0.08, 0.1, dot(mirrored, up))) * (1.0 - 0.8 * far) + away * 0.5 * far;
   let shiny = (1.0 - isJet) * sunLight * glint + sheen * fresnel * gloss * ${f(GREAT_LOOK.sheen)} + paint * sheen * gloss * 0.25;
 
   let coals = gradientNoise3(in.local * 1.1, SEED + 404u) + 0.6 * gradientNoise3(in.local * 4.3 + vec3f(0.0, 0.0, frame.camera.w * 0.1), SEED + 405u) + 0.35 * gradientNoise3(in.local * 11.0, SEED + 406u) * detail;
@@ -132,7 +146,11 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let burn = max(in.state.z, 0.0) * flicker;
   let engines = mix(OLD_COLORS[in.paint] * vec3f(1.6, 0.6, 0.5), mix(GREAT_COLORS[in.paint] * vec3f(0.5, 0.6, 1.0), vec3f(0.75, 0.95, 1.1), core), isGreat) * traits.y * burn * (0.35 + 1.4 * core) * ${f(GREAT_LOOK.hotLight)};
   let line = vec3f(0.35, 0.85, 1.0) * sweeping * ${f(GREAT_LOOK.sweepLight)};
-  return vec4f(diffuse + shiny + glowing + engines + line, 1.0);
+  var lamps = vec3f(0.0);
+  if (in.paint == BOARD) {
+    lamps = boardLamps(in.place, frame.camera.w) * detail * isGreat * clamp(in.state.z * 8.0, 0.25, 1.0) * ${f(SKIN_WEAR.lampLight)};
+  }
+  return vec4f(diffuse + lamps + shiny + glowing + engines + line, 1.0);
 }
 `;
 }

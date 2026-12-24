@@ -13,13 +13,13 @@ import type { GardenPart } from '../../src/engine/world/garden-part.ts';
 import { GARDEN_FURNITURE, type GardenObjectKind } from '../../src/engine/world/garden-objects.ts';
 import { MEDUSA_KINDS, squeezeAt } from '../../src/engine/world/medusa.ts';
 import { PORTAL } from '../../src/engine/world/portal.ts';
-import type { Prism } from '../../src/engine/world/prism.ts';
+import { type Prism, prismChain, prismEnd } from '../../src/engine/world/prism.ts';
 import { type RockKind, rockModel } from '../../src/engine/world/rock-shapes.ts';
 import { OAR } from '../../src/engine/world/rowboat.ts';
 import { CACTI, PILLARS } from '../../src/engine/world/sand-landmarks.ts';
 import { diceOf, floorAt, type WallRing, wallTop } from '../../src/engine/world/sanctuary-plan.ts';
 import { sanctuariesOf } from '../../src/engine/world/sanctuary-site.ts';
-import { SHIP, SHIP_BREAKS, type ShipBreak } from '../../src/engine/world/ship.ts';
+import { CANNON, SHIP, SHIP_BREAKS, type ShipBreak } from '../../src/engine/world/ship.ts';
 import { SNOW_WILD_SOLIDS, type SnowWildKind } from '../../src/engine/world/snow-flora.ts';
 import type { TreeKind } from '../../src/engine/world/forest.ts';
 import { type Face, type Form, joined, listed, moved, moving, outward, placed, round, strand, strandMoving, strided, welded, withCreases } from './form.ts';
@@ -76,7 +76,7 @@ export function rock(kind: RockKind, variant: number, target: number): Form {
 }
 
 function prismForm({ form, across, from, to }: Prism<string>): Form {
-  const sides = form === 'block' ? 4 : 5;
+  const sides = form === 'tube' ? 5 : 4;
   const along = sub(to.at, from.at);
   const u: Vec3 = (across as unknown) === 'z' ? [0, 0, 1] : [1, 0, 0];
   const v = normalize(cross(along, u));
@@ -97,15 +97,20 @@ function prismForm({ form, across, from, to }: Prism<string>): Form {
 const hull = (shapes: readonly Prism<string>[]): Form => joined(...shapes.map(prismForm));
 const tailward = (form: Form): Form => moved(form, ([x, y, z]) => [-x, y, -z]);
 
-const biggest = (shapes: readonly Prism<string>[], share: number): readonly Prism<string>[] => {
-  const size = ({ from, to }: Prism<string>): number => Math.hypot(...sub(from.at, to.at)) + 2 * Math.max(...from.half, ...to.half);
-  const least = [...shapes].sort((a, b) => size(b) - size(a))[Math.min(shapes.length - 1, Math.floor(shapes.length * share))]!;
-  return shapes.filter((shape) => size(shape) >= size(least));
-};
+const prismSize = ({ from, to }: Prism<string>): number => Math.hypot(...sub(from.at, to.at)) + 2 * Math.max(...from.half, ...to.half);
+const isCannon = ({ from, to }: Prism<string>): boolean => [from, to].every(({ at: [x] }) => Math.abs(x) === CANNON.x);
 
-export const ship = (share = 1): Form => hull(biggest(SHIP, share));
-export const shipPart = (name: ShipBreak): Form => hull(biggest(SHIP_BREAKS[name], 0.3));
-export const greatShip = (): Form => joined(...GREAT_PIECES.map(({ shapes, mount }) => moved(hull(biggest(shapes, 0.24)), (point) => add(mount.at, scale(rotateByQuaternion(mount.turn, point), mount.size)))));
+function outlined(shapes: readonly Prism<string>[], least: number): readonly Prism<string>[] {
+  const cannons = [1, -1].flatMap((side): readonly Prism<string>[] => {
+    const parts = shapes.filter((shape) => isCannon(shape) && shape.from.at[0] * side > 0);
+    return parts.length > 0 ? prismChain('block', 'x', 'metal', [prismEnd(CANNON.x * side, CANNON.y, CANNON.from, 0.2), prismEnd(CANNON.x * side, CANNON.y, CANNON.to, 0.06)]) : [];
+  });
+  return [...shapes.filter((shape) => !isCannon(shape) && (shape.paint === 'hull' || shape.paint === 'glass') && prismSize(shape) >= least), ...cannons];
+}
+
+export const ship = (least = 1): Form => hull(outlined(SHIP, least));
+export const shipPart = (name: ShipBreak): Form => hull(outlined(SHIP_BREAKS[name], 2));
+export const greatShip = (): Form => joined(...GREAT_PIECES.filter(({ name }) => name !== 'legs').map(({ shapes, centre, mount }) => moved(hull(outlined(shapes, 2.4)), (point) => add(mount.at, scale(rotateByQuaternion(mount.turn, sub(point, centre)), mount.size)))));
 export { tailward };
 
 export function boat(target = 190): Form {

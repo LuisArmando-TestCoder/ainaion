@@ -1,4 +1,4 @@
-/** @central Builds the corners of a prism from its two ends, with no vertex data, for every pass that draws a list of prisms. `edges` tells how far a point on a block lies from each of its edges. */
+/** @central Builds the corners of a prism from its two ends, with no vertex data, for every pass that draws a list of prisms. `edges` tells how far a point on a block or a hull lies from each of the edges of its face, and `along` and `normal` give the flat face it lies on, the same for all of its corners. */
 export const PRISM_SHAPE_WGSL = `
 struct Prism {
   start: vec4f,
@@ -34,6 +34,8 @@ fn cornerOf(index: u32) -> Corner {
 struct PrismPoint {
   local: vec3f,
   edges: vec4f,
+  along: vec3f,
+  normal: vec3f,
 }
 
 fn prismPoint(prism: Prism, index: u32) -> PrismPoint {
@@ -46,11 +48,22 @@ fn prismPoint(prism: Prism, index: u32) -> PrismPoint {
   let half = mix(vec2f(prism.start.w, prism.rest.x), vec2f(prism.stop.w, prism.rest.y), corner.end);
   let local = mix(prism.start.xyz, prism.stop.xyz, corner.end) + u * around.x * half.x + v * around.y * half.y;
   let far = length(along);
-  let wide = 2.0 * select(half.x, half.y, (corner.side + u32(corner.across)) % 2u == 1u);
   var edges = vec4f(1.0);
-  if (corner.onSide && sides == 4u) {
+  if (corner.onSide && sides < 10u) {
+    let first = (f32(index / 6u) + 0.5) * TURN / f32(sides);
+    let second = first + TURN / f32(sides);
+    let wide = length((vec2f(cos(second), sin(second)) - vec2f(cos(first), sin(first))) * half) / cos(TURN * 0.5 / f32(sides));
     edges = vec4f(corner.end * far, (1.0 - corner.end) * far, corner.across * wide, (1.0 - corner.across) * wide);
   }
-  return PrismPoint(local, edges);
+  if (!corner.onSide) {
+    return PrismPoint(local, edges, u, select(-1.0, 1.0, corner.end > 0.5) * along / far);
+  }
+  let facing = (f32(index / 6u) + 1.0) * TURN / f32(sides);
+  let level = normalize(v * cos(facing) * prism.rest.x - u * sin(facing) * prism.start.w);
+  let middle = u * cos(facing) * (prism.stop.w - prism.start.w) + v * sin(facing) * (prism.rest.y - prism.rest.x);
+  let slant = along + middle;
+  let faceAlong = normalize(slant - level * dot(slant, level));
+  let normal = cross(level, faceAlong);
+  return PrismPoint(local, edges, faceAlong, normal * sign(dot(normal, u * cos(facing) * prism.start.w + v * sin(facing) * prism.rest.x)));
 }
 `;

@@ -28,6 +28,7 @@ import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
 import { createCompositePass } from './composite-pass.ts';
 import { createCreaturePass } from './creature-pass.ts';
 import { createShipPass } from './ship-pass.ts';
+import { createShipSkin } from './ship-skin.ts';
 import { createGreatShipPass } from './great-ship-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createSpaceWhalePass } from './space-whale-pass.ts';
@@ -100,7 +101,7 @@ export interface Ways {
   readonly timber: Timberwork;
 }
 
-const COMPILED_WITH: Partial<Record<PassName, PassName>> = { sky: 'composite', 'grass scatter': 'grass blades', 'meadow shade': 'grass blades', 'lamp light': 'grass blades' };
+const COMPILED_WITH: Partial<Record<PassName, PassName>> = { sky: 'composite', 'grass scatter': 'grass blades', 'meadow shade': 'grass blades', 'lamp light': 'grass blades', 'great ship': 'ships' };
 
 export interface Inhabitants {
   readonly figure: FigureShape;
@@ -172,9 +173,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const boats = part('boats', () => createRowboatPass(device, world, seed));
   const timber = part('timber', () => createTimberPass(device, world, seed, timberShelf, ways.timber.sites));
   yield;
-  const ships = part('ships', () => createShipPass(device, world, seed));
+  const shipSkin = part('ships', () => createShipSkin(device));
+  const ships = part('ships', () => createShipPass(device, world, shipSkin, seed));
   yield;
-  const greatShip = part('great ship', () => createGreatShipPass(device, world, seed));
+  const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, seed));
   const plumes = part('plumes', () => createPlumePass(device, world, seed));
   yield;
   const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, seed));
@@ -315,6 +317,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
+        if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
         if (runs('cloud shade')) cloudShade(encoder, view);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);

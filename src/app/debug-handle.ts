@@ -39,6 +39,8 @@ export interface DebugHandle {
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
+  readonly watchGreatShip: (from: Standpoint | null, at?: Standpoint) => void;
+  readonly raiseGreatShip: (metres: number) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly state: () => DebugState;
@@ -80,6 +82,8 @@ export interface DebugHooks {
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
   readonly watchShip: (index: number | null, standpoint: Standpoint) => void;
+  readonly watchGreatShip: (from: Standpoint | null, at?: Standpoint) => void;
+  readonly raiseGreatShip: (metres: number) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly perchAt: DebugHandle['perchAt'];
@@ -112,6 +116,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,
+    watchGreatShip: hooks.watchGreatShip,
+    raiseGreatShip: hooks.raiseGreatShip,
     watchMonster: hooks.watchMonster,
     watchGiant: hooks.watchGiant,
     state: hooks.state,

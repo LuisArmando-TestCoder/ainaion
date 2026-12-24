@@ -9,7 +9,7 @@ import { AHEAD, glanced, type GlanceHands, turnedView } from './glance.ts';
 import { standingPose } from './ship-journey.ts';
 
 export const COCKPIT = {
-  boardWithin: 14.5,
+  boardWithin: 17,
   stepsOut: 13,
   looksAlong: 0.35,
   blendSeconds: 1.3,

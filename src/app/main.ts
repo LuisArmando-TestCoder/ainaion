@@ -31,7 +31,7 @@ import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween } from './in-between.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
-import { BESIDE_GIANT, BESIDE_WHALE, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
+import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
 import { type CameraPose, carriedCamera, createFollowCamera } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
@@ -720,6 +720,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     watchCreature: (index) => watch(index === null ? null : () => creatureView(simulation.creatures()[index]!, camera.pose().fieldOfView)),
     watchWhale: (index, standpoint = BESIDE_WHALE) => watch(index === null ? null : () => whaleView(herd.whales[index]!, simulation.seconds(), standpoint, camera.pose().fieldOfView)),
     watchShip: (index, standpoint) => watch(index === null ? null : () => shipView(skyFlock.flock().ships[index]!, standpoint, camera.pose().fieldOfView)),
+    watchGreatShip: (from, at = [0, 0, 0]) => {
+      const pose = adventure.greatShipPose();
+      watch(from === null || !pose ? null : () => besideGreatShip(pose, from, at, camera.pose().fieldOfView));
+    },
+    raiseGreatShip: adventure.raiseGreatShip,
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     watchGiant: (index, sight = BESIDE_GIANT) => watch(index === null ? null : () => giantView(giants.each[index]!, sight, camera.pose().fieldOfView)),
     drawInto: (output) => scene.draw(output, 1),

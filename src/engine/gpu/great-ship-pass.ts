@@ -8,6 +8,7 @@ import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { greatShipWgsl, PAINTS_EACH } from './shaders/great-ship.wgsl.ts';
 import { PRISM_FLOATS, prismFloats, verticesOf } from './ship-pass.ts';
+import type { ShipSkin } from './ship-skin.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const PIECE_FLOATS = 20;
@@ -42,11 +43,11 @@ export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Flo
 
 const isShown = (pieces: Float32Array): boolean => GREAT_PIECES.some((_, index) => pieces[index * PIECE_FLOATS + PIECE_FLOATS - 1]! > 0);
 
-export function createGreatShipPass(device: GPUDevice, world: WorldResources, seed: number): GreatShipPass {
+export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, seed: number): GreatShipPass {
   const label = 'great ship';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const poses = device.createBuffer({ label, size: GREAT_PIECES.length * PIECE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const layout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' as const } })) });
+  const layout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' as const } })), ...skin.layout] });
   const module = device.createShaderModule({ label, code: greatShipWgsl(seed) });
   const forms = (Object.keys(PRISM_SIDES) as PrismForm[]).map((form) => {
     const floats = Float32Array.from(GREAT_PIECES.flatMap(({ shapes }, piece) => [...prismFloats(shapes.filter((shape) => shape.form === form))].map((value, at) => (at % PRISM_FLOATS === PRISM_FLOATS - 1 ? value + piece * PAINTS_EACH : value))));
@@ -60,7 +61,7 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, se
       primitive: { topology: 'triangle-list', cullMode: 'back' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
-    const group = device.createBindGroup({ label, layout, entries: [poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    const group = device.createBindGroup({ label, layout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
     return { pipeline, group, count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
   });
   let isDrawn = false;

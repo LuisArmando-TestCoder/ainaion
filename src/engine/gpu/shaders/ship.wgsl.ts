@@ -1,10 +1,11 @@
 /** @central The look of the ships. The hull is built from the list of prisms with no vertex data, lit by the lights of space, the air below and its own engines. Each flame is a ball at the nozzle and a thin ribbon of light along the path that nozzle has just flown, so it bends and twists with the ship, white at the core and red at the end, brighter the faster the ship, never thinner than a pixel. The drag blurs each ship along its flight, more the faster it crosses the picture. */
 import { FLOCK, TRAIL_LIGHT } from '../../life/index.ts';
-import { SHIP_FLAMES, SHIP_PAINTS } from '../../world/ship.ts';
+import { paintAt, SHIP_FLAMES, SHIP_PAINTS } from '../../world/ship.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
+import { SHIP_SKIN_WGSL } from './ship-skin.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -42,6 +43,7 @@ ${spaceLightWgsl()}
 ${POSES_WGSL}
 ${PRISM_SHAPE_WGSL}
 @group(1) @binding(1) var<storage, read> prisms: array<Prism>;
+${SHIP_SKIN_WGSL}
 override shapeCount: u32 = 1u;
 ${FLAMES_WGSL}
 const COLORS = array<vec3f, ${paints.length}>(${paints.map(({ color }) => vec3(color)).join(', ')});
@@ -54,6 +56,10 @@ struct PrismOut {
   @location(2) edges: vec4f,
   @location(3) @interpolate(flat) paint: u32,
   @location(4) @interpolate(flat) ship: u32,
+  @location(5) @interpolate(flat) along: vec3f,
+  @location(6) @interpolate(flat) normal: vec3f,
+  @location(7) place: vec2f,
+  @location(8) @interpolate(flat) about: vec2f,
 }
 
 @vertex
@@ -68,6 +74,10 @@ fn prismVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) insta
   out.edges = point.edges;
   out.paint = u32(prism.rest.w);
   out.ship = ship;
+  out.along = (poses[ship].frame * vec4f(point.along, 0.0)).xyz;
+  out.normal = (poses[ship].frame * vec4f(point.normal, 0.0)).xyz;
+  out.place = vec2f(dot(point.local, point.along), dot(point.local, cross(point.normal, point.along)));
+  out.about = point.normal.xy * 3.0 + point.normal.z;
   return out;
 }
 
@@ -84,30 +94,29 @@ fn engineLight(at: vec3f, n: vec3f) -> vec3f {
 @fragment
 fn prismFragment(in: PrismOut) -> @location(0) vec4f {
   let look = normalize(frame.camera.xyz - in.world);
-  let slope = normalize(cross(dpdx(in.world), dpdy(in.world)));
   let pixel = max(length(fwidth(in.local)), 0.004);
+  let placeDx = dpdx(in.place);
+  let placeDy = dpdy(in.place);
   if (cutAway(in.world)) {
     discard;
   }
-  let n = slope * sign(dot(slope, look));
-  let gloss = LOOKS[in.paint].x;
+  let face = faceOf(in.along, in.normal);
   let up = normalize(in.world);
   let light = spaceLightAt(in.world);
   let sun = frame.sun.xyz;
 
   let nearest = min(min(in.edges.x, in.edges.y), min(in.edges.z, in.edges.w));
   let worn = 1.0 - smoothstep(0.02, 0.02 + pixel, nearest);
-  let tile = vec2f(in.local.z / 0.9 + step(0.0, in.local.x) * 0.3, in.local.x / 0.7);
   let detail = 1.0 - smoothstep(0.08, 0.3, pixel);
-  let toSeam = abs(fract(tile) - 0.5) * vec2f(0.9, 0.7);
-  let seam = (1.0 - smoothstep(0.012, 0.012 + pixel, min(toSeam.x, toSeam.y))) * detail;
-  let patchwork = fract(sin(dot(floor(tile), vec2f(12.99, 78.23))) * 43758.5);
-  let base = COLORS[in.paint] * (1.0 - 0.55 * seam) * mix(1.0, 0.72 + 0.56 * patchwork, detail);
+  let skin = skinAt(in.place, placeDx, placeDy, in.local, nearest, detail, in.paint, in.about, COLORS[in.paint], COLORS[${paintAt('plate')}], COLORS[${paintAt('mark')}]);
+  let n = offFace(face, skin.leans);
+  let base = skin.base;
+  let gloss = LOOKS[in.paint].x * skin.shines;
 
   let air = skyAmbient(up, sun) * (1.1 - 0.5 * dot(n, up));
   let direct = light.sun * max(dot(n, sun), 0.0) + light.saturn * towardLight(n, SPACE_TO_SATURN) + light.hole * towardLight(n, SPACE_TO_HOLE);
-  let shine = pow(max(dot(reflect(-look, n), sun), 0.0), 40.0) * gloss * 0.8 + 0.12 * worn * max(dot(n, sun), 0.0);
-  let edge = pow(max(1.0 - max(dot(n, look), 0.0), 0.0), 4.0) * gloss * 0.4;
+  let shine = pow(max(dot(reflect(-look, n), sun), 0.0), mix(12.0, 90.0, clamp(gloss, 0.0, 1.0))) * gloss * 0.5 + 0.05 * worn * max(dot(n, sun), 0.0);
+  let edge = (0.03 + 0.97 * pow(max(1.0 - max(dot(n, look), 0.0), 0.0), 5.0)) * gloss * 0.7;
   let localNormal = normalize((transpose(poses[in.ship].frame) * vec4f(n, 0.0)).xyz);
   let heat = smoothstep(-4.2, -5.9, in.local.z);
   let hot = mix(COLORS[in.paint], vec3f(1.6, 0.12, 0.03), heat * 0.6) * LOOKS[in.paint].y * (0.35 + 0.65 * heat) * ${f(SHIP_LOOK.nozzleLight)};
