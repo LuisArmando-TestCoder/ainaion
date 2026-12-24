@@ -134,6 +134,7 @@ async function reportsOf(sizes) {
           return ink;
         };
         const measures = [];
+        const pixelRow = 1;
         const compare = (what, before, after, size, slack = share) => {
           measures.push({ what, before, after, allowed: Math.max(pixels, slack * size) });
         };
@@ -148,7 +149,7 @@ async function reportsOf(sizes) {
           const drawn = inkIn(place);
           compare(`the picture of "${name}", side to side,`, drawn.left - box.left, box.right - drawn.right, box.width);
           measures.push({ what: `the picture of "${name}"`, fills: (drawn.bottom - drawn.top) / place.height });
-          const words = tile.textContent.trim() ? inkIn({ left: box.left, right: box.right, top: place.bottom, bottom: box.bottom }) : { left: box.left, right: box.right, top: box.bottom, bottom: box.bottom };
+          const words = tile.textContent.trim() ? inkIn({ left: box.left, right: box.right, top: Math.ceil(place.bottom) + pixelRow, bottom: box.bottom }) : { left: box.left, right: box.right, top: box.bottom, bottom: box.bottom };
           compare(`the picture of "${name}", between the top and its name,`, drawn.top - box.top, words.top - drawn.bottom, box.height);
           compare(`the name "${name}"`, words.left - box.left, box.right - words.right, box.width);
           if (tile.textContent.trim()) compare(`"${name}" as a whole`, place.top + 0.04 * place.height - box.top, box.bottom - words.bottom, box.height);
