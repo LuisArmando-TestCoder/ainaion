@@ -11,12 +11,13 @@ button:focus-visible { outline: 1.5px solid #fff; outline-offset: 5px; }
 .spread h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .spread p { position: relative; margin: auto 0 0; text-align: center; font-size: var(--name); }
 .entries { box-sizing: border-box; position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: var(--gap, 8px); padding-inline: calc((100% - min(100%, var(--wide, 100%))) / 2); font-size: var(--name); line-height: 1.3; letter-spacing: 0; font-stretch: 112%; font-weight: 550; }
-.entries > * { flex: 0 0 var(--cell, 90px); box-sizing: border-box; min-width: 0; padding: var(--pad, 6px) 0; display: flex; flex-direction: column; align-items: center; white-space: nowrap; user-select: none; }
+.entries > * { flex: 0 0 var(--cell, 90px); box-sizing: border-box; min-width: 0; padding: var(--pad, 6px) 0; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; user-select: none; }
 .entries > *, .slide-names button { opacity: 0; translate: 0 18px; transition: opacity 0.2s, translate 0.2s; }
 body[data-menu="open"] :is(.entries > *, .slide-names button) { opacity: 1; translate: 0 0; transition: opacity 0.35s calc(var(--at, 0) * 14ms), translate 0.5s calc(var(--at, 0) * 14ms) cubic-bezier(0.2, 0.8, 0.2, 1); }
 .entries > :hover { text-decoration: none; }
+.entries .picture { margin-bottom: 0.3em; }
 .entries kbd { font: inherit; font-weight: 700; }
-.picture { display: block; flex: none; width: var(--picture, 64px); height: var(--picture, 64px); margin-bottom: 0.3em; transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.picture { display: block; flex: none; width: var(--across, var(--picture, 64px)); height: var(--picture, 64px); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 :is(button, [data-key]):hover > .picture { transform: scale(1.07); }
 button:active > .picture { transform: scale(0.95); }
 .beside { position: relative; flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: clamp(12px, 5cqw, 90px); }
@@ -25,12 +26,12 @@ button:active > .picture { transform: scale(0.95); }
 .slide-names { position: fixed; left: 50%; translate: -50% 0; bottom: var(--edge); display: flex; justify-content: center; gap: clamp(5px, 1.6vmin, 18px); padding: var(--rim) calc(8px + 3 * var(--rim)) calc(var(--rim) + var(--line)); font-size: var(--small); line-height: 1.45; text-shadow: var(--glow); --picture: var(--dock); }
 .slide-names button { position: relative; }
 .slide-names button::before { content: ""; position: absolute; inset: -8px -3px; }
-.slide-names .picture { margin: 0; opacity: 0.72; transform: scale(0.8); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.35s; }
+.slide-names .picture { opacity: 0.72; transform: scale(0.8); translate: 0 calc(var(--line) / 2); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.35s; }
 .slide-names button:hover > .picture { opacity: 1; transform: scale(0.94); }
-.slide-names button[aria-current="true"] > .picture { opacity: 1; transform: none; }
+.slide-names button[aria-current="true"] > .picture { opacity: 1; transform: none; translate: 0 0; }
 .slide-names span { position: absolute; top: 100%; left: 50%; translate: -50% 0; opacity: 0; transition: opacity 0.25s; }
 .slide-names button[aria-current="true"] span { opacity: 1; font-weight: 700; }
-@media (hover: hover) { .slide-names:has(button:hover) span { opacity: 0; } .slide-names button:hover span { opacity: 1; } }
+@media (hover: hover) { .slide-names:has(button:hover) button:not(:hover) > .picture { translate: 0 calc(var(--line) / 2); } .slide-names:has(button:hover) span { opacity: 0; } .slide-names button:hover > .picture { translate: 0 0; } .slide-names button:hover span { opacity: 1; } }
 @supports (animation-timeline: view()) {
   .slide { view-timeline: --turn inline; }
   .entries > *, .figures { animation: pass linear both; animation-timeline: --turn; }

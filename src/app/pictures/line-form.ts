@@ -1,6 +1,6 @@
 /** @central Turns any points, faces and edges into a picture of turning fine lines. A form is what a picture is made of: corners that may move through a round of frames, the faces between them and the lines worth drawing. `lineModel` fits a form to its place and readies it for drawing, so a page can draw a mesh, a graph or a molecule it only knows while it runs. */
 import { add, normalize, scale, type Vec3 } from '../../engine/math/index.ts';
-import { type Beat, LINE_LOOK, type LineModel, packLineModels, type PackedPicture, POINT_SPAN, seenAt, unpackLineModels } from './line-models.ts';
+import { type Beat, LINE_LOOK, type LineModel, middleOf, packLineModels, type PackedPicture, POINT_SPAN, seenAt, unpackLineModels } from './line-models.ts';
 
 export type Face = readonly [number, number, number];
 export type Line = readonly [number, number];
@@ -24,6 +24,7 @@ export interface Ball {
 }
 
 const NOBODY = 0xffff;
+const LEAP = 0.2;
 const LOOKS = 24;
 const FITTINGS = 4;
 const TURNING: Movement = { seconds: 6, sways: false, beat: 'time', pitch: 0.3 };
@@ -82,37 +83,54 @@ export function ballsAndEdges(balls: readonly Ball[], edges: readonly Line[], sp
   };
 }
 
-function fitted({ frames }: Form, { pitch, sways }: Movement): readonly (readonly Vec3[])[] {
+type Reach = PackedPicture['reach'];
+
+function anchorsOf({ frames, faces }: Form, size: number): readonly number[] {
+  const solid = new Set(faces.flat());
+  const every = frames[0]!.map((_, point) => point);
+  const leaps = (point: number): boolean => frames.some((each, index) => Math.hypot(...add(each[point]!, scale(frames[(index + 1) % frames.length]![point]!, -1))) * size > LEAP);
+  const kept = every.filter((point) => solid.has(point) || !leaps(point));
+  return kept.length > 0 ? kept : every;
+}
+
+function fitted(form: Form, { pitch, sways }: Movement): { readonly frames: readonly (readonly Vec3[])[]; readonly reach: Reach; readonly anchors: readonly number[] } {
+  const { frames } = form;
   const points = frames.flat();
-  const heights = points.reduce(([least, most], [, y]) => [Math.min(least, y), Math.max(most, y)] as const, [Infinity, -Infinity] as const);
-  const spread = points.reduce((most, point) => Math.max(most, Math.hypot(...point)), 1e-6);
+  const middle = [0, 1, 2].map((axis) => points.reduce(([least, most], point) => [Math.min(least, point[axis]!), Math.max(most, point[axis]!)] as const, [Infinity, -Infinity] as const)).map(([least, most]) => (least + most) / 2) as unknown as Vec3;
+  const around = frames.map((each) => each.map((point) => add(point, scale(middle, -1))));
   const turns = Array.from({ length: LOOKS }, (_, look) => (sways ? LINE_LOOK.swayTurn * ((2 * look) / (LOOKS - 1) - 1) : (2 * Math.PI * look) / LOOKS));
-  let [middle, size] = [(heights[0] + heights[1]) / 2, 1 / spread];
+  let size = 1 / around.flat().reduce((most, point) => Math.max(most, Math.hypot(...point)), 1e-6);
+  const anchors = anchorsOf(form, size);
+  let reach: Reach = [1, 1];
   for (let fitting = 0; fitting < FITTINGS; fitting++) {
-    const reach = { across: 1e-6, over: -Infinity, under: Infinity };
+    let [across, up] = [1e-6, 1e-6];
     for (const turn of turns) {
       const view = { ct: Math.cos(turn), st: Math.sin(turn), cp: Math.cos(pitch), sp: Math.sin(pitch) };
-      for (const [x, y, z] of points) {
-        const [across, up] = seenAt(view, x * size, (y - middle) * size, z * size);
-        reach.across = Math.max(reach.across, Math.abs(across));
-        reach.over = Math.max(reach.over, up);
-        reach.under = Math.min(reach.under, up);
+      for (const each of around) {
+        const places = each.flatMap((point) => seenAt(view, ...scale(point, size)));
+        const middleNow = middleOf(places, anchors);
+        places.forEach((place, index) => (index % 2 === 0 ? (across = Math.max(across, Math.abs(place - middleNow[0]))) : (up = Math.max(up, Math.abs(place - middleNow[1])))));
       }
     }
-    middle += (reach.over + reach.under) / 2 / size / Math.cos(pitch);
-    size /= Math.max(reach.across, (reach.over - reach.under) / 2);
+    const most = Math.max(across, up);
+    size /= most;
+    reach = [across / most, up / most];
   }
-  const most = points.reduce((far, [x, y, z]) => Math.max(far, Math.abs(x), Math.abs(y - middle), Math.abs(z)), 0) * size;
-  if (most > POINT_SPAN) throw new Error(`A picture reaches ${most.toFixed(2)}, further than its points can be packed.`);
-  return frames.map((each) => each.map(([x, y, z]): Vec3 => [x * size, (y - middle) * size, z * size]));
+  const placed = around.map((each) => each.map((point) => scale(point, size)));
+  const furthest = placed.flat(2).reduce((far, value) => Math.max(far, Math.abs(value)), 0);
+  if (furthest > POINT_SPAN) throw new Error(`A picture reaches ${furthest.toFixed(2)}, further than its points can be packed.`);
+  return { frames: placed, reach, anchors };
 }
 
 export function packedPicture(name: string, form: Form, movement: Movement): PackedPicture {
   const edges = edgesOf(form.faces);
+  const { frames, reach, anchors } = fitted(form, movement);
   return {
     name,
     ...movement,
-    frames: fitted(form, movement).map((points) => points.flat()),
+    reach,
+    anchors,
+    frames: frames.map((points) => points.flat()),
     faces: form.faces.flat(),
     lines: form.lines.flatMap(([a, b]) => {
       const [one, other] = edges.get(a < b ? `${a},${b}` : `${b},${a}`)?.sides ?? [];

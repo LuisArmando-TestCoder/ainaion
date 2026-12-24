@@ -1,4 +1,4 @@
-/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, or when the first slide covers the standing figure. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. */
+/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. */
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -16,6 +16,7 @@ const LEAST_PIECES = 4;
 const LEAST_PICTURE = 44;
 const LEAST_SWITCHER = 20;
 const FIGURE_STANDS = { left: -0.1, right: 0.02, top: 0.405, bottom: 0.79 };
+const CENTRED = { brightest: 90, pixels: 2.5, share: 0.035, dockShare: 0.11, leastTall: 0.36 };
 const PICTURES = process.argv[2];
 
 const parts = [...new Set([...(await readFile('src/engine/gpu/view-pipeline.ts', 'utf8')).matchAll(/(?:stopwatch\.part|runs)\('([^']+)'/g)].map(([, name]) => name))];
@@ -110,6 +111,68 @@ async function reportsOf(sizes) {
       return [...document.querySelectorAll('[data-beside="figure"] > *')].filter((tile) => isOver(tile.getBoundingClientRect())).map((tile) => `"${tile.textContent.trim()}" covers the standing figure`);
     }, FIGURE_STANDS);
 
+  const offCentre = async () => {
+    await page.evaluate(() => {
+      const status = document.querySelector('[data-status]');
+      [status.dataset.kept, status.textContent] = [status.textContent, ''];
+    });
+    const shot = await page.screenshot({ encoding: 'base64' });
+    return page.evaluate(
+      async (picture, { brightest, pixels, share, dockShare, leastTall }) => {
+        const status = document.querySelector('[data-status]');
+        status.textContent = status.dataset.kept;
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+        const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        pen.drawImage(image, 0, 0);
+        const { data, width } = pen.getImageData(0, 0, image.width, image.height);
+        const inkIn = ({ left, right, top, bottom }) => {
+          const ink = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+          for (let y = Math.max(0, Math.round(top)); y < Math.min(image.height, Math.round(bottom)); y++)
+            for (let x = Math.max(0, Math.round(left)); x < Math.min(width, Math.round(right)); x++)
+              if (data[(y * width + x) * 4] > brightest) Object.assign(ink, { left: Math.min(ink.left, x), right: Math.max(ink.right, x + 1), top: Math.min(ink.top, y), bottom: Math.max(ink.bottom, y + 1) });
+          return ink;
+        };
+        const problems = [];
+        const compare = (what, before, after, size, slack = share) => {
+          const off = (before - after) / 2;
+          if (!(Math.abs(off) <= Math.max(pixels, slack * size))) problems.push(`${what} lies ${off.toFixed(1)} off the middle`);
+        };
+        const frame = document.querySelector('[data-slides]').getBoundingClientRect();
+        const tiles = [...document.querySelectorAll('.entries > *')].filter((tile) => {
+          const { left, right } = tile.getBoundingClientRect();
+          return left >= frame.left - 1 && right <= frame.right + 1;
+        });
+        for (const tile of tiles) {
+          const [box, place] = [tile, tile.querySelector('canvas')].map((element) => element.getBoundingClientRect());
+          const name = tile.textContent.trim() || 'the speedometer';
+          const drawn = inkIn(place);
+          compare(`the picture of "${name}", side to side,`, drawn.left - box.left, box.right - drawn.right, box.width);
+          if (drawn.bottom - drawn.top < leastTall * place.height) problems.push(`the picture of "${name}" fills only ${((drawn.bottom - drawn.top) / place.height).toFixed(2)} of its height`);
+          const words = tile.textContent.trim() ? inkIn({ left: box.left, right: box.right, top: place.bottom, bottom: box.bottom }) : { left: box.left, right: box.right, top: box.bottom, bottom: box.bottom };
+          compare(`the picture of "${name}", between the top and its name,`, drawn.top - box.top, words.top - drawn.bottom, box.height);
+          compare(`the name "${name}"`, words.left - box.left, box.right - words.right, box.width);
+          if (tile.textContent.trim()) compare(`"${name}" as a whole`, place.top + 0.04 * place.height - box.top, box.bottom - words.bottom, box.height);
+        }
+        for (const pill of document.querySelectorAll('#open, #sky, .slide .spread p span')) {
+          const box = pill.getBoundingClientRect();
+          if (box.left < frame.left - 1 && pill.closest('.slide') || box.right > innerWidth || box.left < 0) continue;
+          const ink = inkIn(box);
+          compare(`"${pill.textContent.trim()}", side to side,`, ink.left - box.left, box.right - ink.right, box.width);
+          compare(`"${pill.textContent.trim()}", up and down,`, ink.top - box.top, box.bottom - ink.bottom, box.height);
+        }
+        const dock = document.querySelector('.slide-names').getBoundingClientRect();
+        for (const button of document.querySelectorAll('[data-slide]')) {
+          const { left, right } = button.getBoundingClientRect();
+          const ink = inkIn({ left, right, top: dock.top, bottom: dock.bottom });
+          compare(`"${button.textContent}" in the row of slides`, ink.top - dock.top, dock.bottom - ink.bottom, dock.height, dockShare);
+        }
+        return problems;
+      },
+      shot,
+      CENTRED,
+    );
+  };
+
   const unreadyPictures = () =>
     page.evaluate(
       async (frames, paints) => {
@@ -157,7 +220,7 @@ async function reportsOf(sizes) {
       await page.evaluate((at) => document.querySelectorAll('[data-slide]').forEach((name, each) => name.setAttribute('aria-current', String(each === at))), slide);
       await settle();
       if (slide === 0) problems.push(...(await tilesOverFigure()));
-      problems.push(...(await picturesNow()));
+      problems.push(...(await picturesNow()), ...(await offCentre()));
       const { count, shared, cut } = await wordsNow();
       pieces += count;
       problems.push(...shared, ...cut);
