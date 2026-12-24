@@ -1,6 +1,7 @@
 /** @central The marks a pilot sees over the picture: where the nose points, which rock the cannons follow and how far off it is, and the way home when the planet is small or behind. They are placed from the same camera as the picture. */
 import type { CameraPose } from '../engine/camera/index.ts';
-import { length, type Vec3 } from '../engine/math/index.ts';
+import { add, length, normalize, scale, sub, type Vec3 } from '../engine/math/index.ts';
+import { type Rush, seenFrom } from '../engine/world/index.ts';
 import { lensOf } from './portal-views.ts';
 
 export interface Marked {
@@ -11,7 +12,7 @@ export interface Marked {
 }
 
 export interface FlightMarks {
-  readonly show: (marked: Marked | null, camera: CameraPose, width: number, height: number) => void;
+  readonly show: (marked: Marked | null, camera: CameraPose, rush: Rush, width: number, height: number) => void;
 }
 
 export const MARKS = { edge: 0.88, leastRock: 26, widest: 0.6, turnsLabel: 0.6 } as const;
@@ -27,6 +28,11 @@ export function placedOn(matrix: Float32Array, [x, y, z]: Vec3): { readonly x: n
   return { x: across / kept, y: up / kept, isAhead };
 }
 
+export function bentTo(at: Vec3, eye: Vec3, { toward, beta }: Rush): Vec3 {
+  const away = sub(at, eye);
+  return beta > 0 ? add(eye, scale(seenFrom(normalize(away), toward, beta), length(away))) : at;
+}
+
 export const farOff = (metres: number): string => (metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`);
 
 export function createFlightMarks(element: HTMLElement | null): FlightMarks {
@@ -36,7 +42,7 @@ export function createFlightMarks(element: HTMLElement | null): FlightMarks {
     if (mark && mark.dataset.words !== words) mark.dataset.words = words;
   };
   return {
-    show: (marked, camera, width, height) => {
+    show: (marked, camera, rush, width, height) => {
       if (!element) return;
       element.hidden = marked === null;
       if (!marked) return;
@@ -50,8 +56,8 @@ export function createFlightMarks(element: HTMLElement | null): FlightMarks {
       };
       put(aim, marked.aim);
       put(rock, marked.rock?.at ?? null);
-      put(toward, marked.toward?.at ?? null);
-      put(home, marked.home?.at ?? null);
+      put(toward, marked.toward && bentTo(marked.toward.at, camera.eye, rush));
+      put(home, marked.home && bentTo(marked.home.at, camera.eye, rush));
       if (marked.rock) {
         const away = Math.max(1, length([marked.rock.at[0] - camera.eye[0], marked.rock.at[1] - camera.eye[1], marked.rock.at[2] - camera.eye[2]]));
         const seen = (marked.rock.radius * 1.5 * height) / (away * Math.tan(camera.fieldOfView / 2));

@@ -18,7 +18,7 @@ const NOTHING_DUG = 0;
 
 export function diggableAt(planet: Planet, direction: Vec3, kind: GroundKind): Diggable | undefined {
   if (kind === 'sand' || kind === 'snow') return kind;
-  return kind !== 'rock' && biomeOnGround(planet, direction).sand >= DIG.sandyFrom ? 'sand' : undefined;
+  return kind !== 'rock' && kind !== 'wood' && biomeOnGround(planet, direction).sand >= DIG.sandyFrom ? 'sand' : undefined;
 }
 
 export function createDigging(planet: Planet, dug: DugVolume, sight: Volume, kindAt: (direction: Vec3) => GroundKind): Digging {

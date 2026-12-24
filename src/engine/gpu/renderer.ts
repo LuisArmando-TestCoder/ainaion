@@ -11,6 +11,9 @@ import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
+import { castingTogether, createTimberPass, createTimberShade } from './timber-pass.ts';
+import { createTimberShelf } from './timber-shelf.ts';
+import type { Timberwork } from '../world/timberwork.ts';
 import { createRockPainter } from './rock-pass.ts';
 import { createRockShade } from './rock-shade.ts';
 import { createRockShelf } from './rock-shelf.ts';
@@ -36,6 +39,9 @@ import { impressionOver } from '../world/impressionism.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 import { bedHolding, SAND_BEDS } from '../world/sand-bed.ts';
 import { SAND_RIPPLE } from '../world/sand-params.ts';
+import { createHyperdrivePass } from './hyperdrive-pass.ts';
+import { AT_REST, isRushing } from '../world/hyperdrive.ts';
+import { seenFrom } from '../world/relativity.ts';
 import { createHaloPass } from './halo-pass.ts';
 import { createFinishPass } from './finish-pass.ts';
 import { createOcclusionPass } from './occlusion-pass.ts';
@@ -89,6 +95,7 @@ export interface Renderer {
 export interface Ways {
   readonly groundMap: Pick<GroundMap, 'texels'>;
   readonly butterflies: Float32Array<ArrayBuffer>;
+  readonly timber: Timberwork;
 }
 
 const COMPILED_WITH: Partial<Record<PassName, PassName>> = { sky: 'composite', 'grass scatter': 'grass blades', 'meadow shade': 'grass blades', 'lamp light': 'grass blades' };
@@ -130,6 +137,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, seed));
   yield;
+  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, seed));
+  yield;
   const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
   yield;
   const finish = part('finish', () => createFinishPass(device, format));
@@ -138,7 +147,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const rockShelf = createRockShelf(device, rocks.models);
   const forest = part('trees', () => createForestPainter(device, world, seed));
   yield;
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, createRockShade(device, treeShadeMap, rocks.all, rockShelf)));
+  const timberShelf = createTimberShelf(device, ways.timber);
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites)])));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));
@@ -155,6 +165,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const nightwings = part('nightwings', () => createNightwingPass(device, world, seed));
   yield;
   const boats = part('boats', () => createRowboatPass(device, world, seed));
+  const timber = part('timber', () => createTimberPass(device, world, seed, timberShelf, ways.timber.sites));
   yield;
   const ships = part('ships', () => createShipPass(device, world, seed));
   yield;
@@ -206,6 +217,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('skyAcross', [...skyLight.across, skyLight.saturn]);
     put('groundBounce', [...skyLight.bounce, 0]);
     put('opening', [view.opening.meadowMetres, view.opening.woodMetres, 0, 0]);
+    const { rush } = view;
+    put('rush', [...rush.toward, isRushing(rush) ? 1 : 0]);
+    put('rushOver', [...rush.over, rush.beta]);
+    put('rushDrawn', [rush.stretch, rush.shown, rush.travelled, 0]);
     put('auroraLow', [...aurora.low, aurora.strength]);
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
@@ -227,7 +242,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -261,6 +276,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boats.upload(view.boats);
+    timberShelf.upload(view.timber);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
     device.queue.writeTexture({ texture: world.dug }, view.dug.cells() as Uint8Array<ArrayBuffer>, { bytesPerRow: DUG_WINDOW_CELLS, rowsPerImage: DUG_WINDOW_CELLS }, [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS]);
@@ -282,7 +298,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       isTimed = isWatched;
     },
     partCosts: stopwatch.costs,
-    render: (view, output, skipped = new Set(), veil) => {
+    render: (asked, output, skipped = new Set(), veil) => {
+      const view = hasArrived('hyperdrive') ? asked : { ...asked, rush: AT_REST };
       const runs: Runs = (name) => {
         stopwatch.part(name);
         return !skipped.has(name) && hasArrived(name);
@@ -290,7 +307,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);

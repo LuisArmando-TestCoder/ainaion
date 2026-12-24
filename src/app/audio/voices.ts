@@ -1,4 +1,4 @@
-/** @central What each noise in the world sounds like. A dry one is a burst of filtered noise with grains that fit the ground. Near the water the ground turns damp, and the dry step gives way to a wet one. Water insulates: once a foot is in it the ground is silent, and only the water speaks, through water-voice.ts. SHORE says where each begins. */
+/** @central What each noise in the world sounds like. A dry one is a burst of filtered noise with grains that fit the ground. Every step, whoever takes it and on whatever ground, is softened in one place, SOFT_STEP: it swells instead of snapping, and its highs are taken off, so it never rattles like a snare. Near the water the ground turns damp, and the dry step gives way to a wet one. Water insulates: once a foot is in it the ground is silent, and only the water speaks, through water-voice.ts. SHORE says where each begins. */
 import { type Noise } from '../../engine/physics/index.ts';
 import { type GroundKind } from '../../engine/world/index.ts';
 
@@ -10,6 +10,11 @@ export interface Grains {
   readonly level: number;
 }
 
+export interface Softness {
+  readonly hertz: number;
+  readonly risesInSeconds: number;
+}
+
 export interface Burst {
   readonly filter: 'lowpass' | 'bandpass' | 'highpass';
   readonly hertz: number;
@@ -17,7 +22,10 @@ export interface Burst {
   readonly seconds: number;
   readonly level: number;
   readonly grains: Grains;
+  readonly soft?: Softness;
 }
+
+export const SOFT_STEP: Softness = { hertz: 1150, risesInSeconds: 0.009 };
 
 const NO_GRAINS: Grains = { count: 0, hertz: 1000, spread: 0, seconds: 0.01, level: 0 };
 
@@ -27,19 +35,21 @@ const DRY: Readonly<Record<Noise['kind'], Burst>> = {
   stroke: SILENT,
   footstep: { filter: 'lowpass', hertz: 520, endHertz: 260, seconds: 0.09, level: 0.5, grains: NO_GRAINS },
   knock: { filter: 'lowpass', hertz: 240, endHertz: 110, seconds: 0.24, level: 0.8, grains: NO_GRAINS },
-  patter: { filter: 'highpass', hertz: 1400, endHertz: 1400, seconds: 0.035, level: 0.4, grains: NO_GRAINS },
+  plank: { filter: 'bandpass', hertz: 620, endHertz: 290, seconds: 0.13, level: 0.75, grains: { count: 3, hertz: 1500, spread: 0.4, seconds: 0.02, level: 0.3 } },
+  patter: { filter: 'bandpass', hertz: 1000, endHertz: 620, seconds: 0.05, level: 0.42, grains: NO_GRAINS },
 };
 
-const DAMP_STEP: Burst = { filter: 'bandpass', hertz: 2600, endHertz: 900, seconds: 0.3, level: 0.5, grains: NO_GRAINS };
+const DAMP_STEP: Burst = { filter: 'bandpass', hertz: 1250, endHertz: 520, seconds: 0.3, level: 0.6, grains: NO_GRAINS };
 
 export const SHORE = { dampFromHeight: 0.16, fullyDampHeight: 0.04, drownedDepth: 0.02 } as const;
 
 export const FOOTSTEP_ON: Readonly<Record<GroundKind, Burst>> = {
-  rock: { ...DRY.footstep, grains: { count: 1, hertz: 2400, spread: 0.1, seconds: 0.012, level: 0.25 } },
-  gravel: { filter: 'bandpass', hertz: 1500, endHertz: 900, seconds: 0.11, level: 0.4, grains: { count: 10, hertz: 4200, spread: 0.45, seconds: 0.014, level: 0.3 } },
-  sand: { filter: 'bandpass', hertz: 900, endHertz: 420, seconds: 0.13, level: 0.42, grains: { count: 6, hertz: 2600, spread: 0.3, seconds: 0.02, level: 0.12 } },
-  grass: { filter: 'bandpass', hertz: 3000, endHertz: 1800, seconds: 0.14, level: 0.36, grains: { count: 4, hertz: 5200, spread: 0.35, seconds: 0.018, level: 0.14 } },
-  snow: { filter: 'lowpass', hertz: 700, endHertz: 300, seconds: 0.17, level: 0.45, grains: { count: 14, hertz: 2400, spread: 0.4, seconds: 0.016, level: 0.26 } },
+  rock: { ...DRY.footstep, grains: { count: 1, hertz: 1300, spread: 0.1, seconds: 0.016, level: 0.2 } },
+  gravel: { filter: 'bandpass', hertz: 820, endHertz: 460, seconds: 0.12, level: 0.5, grains: { count: 10, hertz: 1700, spread: 0.45, seconds: 0.02, level: 0.3 } },
+  sand: { filter: 'bandpass', hertz: 620, endHertz: 300, seconds: 0.14, level: 0.5, grains: { count: 6, hertz: 1400, spread: 0.3, seconds: 0.02, level: 0.12 } },
+  grass: { filter: 'bandpass', hertz: 1150, endHertz: 620, seconds: 0.16, level: 0.5, grains: { count: 4, hertz: 1900, spread: 0.35, seconds: 0.024, level: 0.14 } },
+  snow: { filter: 'lowpass', hertz: 460, endHertz: 230, seconds: 0.18, level: 0.5, grains: { count: 14, hertz: 1450, spread: 0.4, seconds: 0.016, level: 0.26 } },
+  wood: { filter: 'bandpass', hertz: 430, endHertz: 210, seconds: 0.12, level: 0.62, grains: { count: 2, hertz: 1300, spread: 0.3, seconds: 0.02, level: 0.14 } },
 };
 
 export interface Wind {
@@ -54,6 +64,7 @@ export const WIND_OVER: Readonly<Record<GroundKind, Wind>> = {
   gravel: { hertz: 900, sharpness: 2.5, level: 0.04 },
   rock: { hertz: 650, sharpness: 3.5, level: 0.045 },
   snow: { hertz: 260, sharpness: 4.5, level: 0.06 },
+  wood: { hertz: 520, sharpness: 3, level: 0.055 },
 };
 
 const SOFTEST = 0.35;
@@ -70,6 +81,8 @@ export function groundHeard(waterDepth: number): GroundHeard {
   return { dry: 1 - damp, damp: damp * (1 - ramp(waterDepth, 0, SHORE.drownedDepth)) };
 }
 
+const isStep = ({ kind }: Noise): boolean => kind === 'footstep' || kind === 'patter';
+
 export function burstsFor(noise: Noise): readonly Burst[] {
   const heard = groundHeard(noise.waterDepth);
   const loudness = SOFTEST + (1 - SOFTEST) * noise.strength;
@@ -77,7 +90,8 @@ export function burstsFor(noise: Noise): readonly Burst[] {
     [noise.kind === 'footstep' ? FOOTSTEP_ON[noise.ground] : DRY[noise.kind], heard.dry],
     [noise.kind === 'footstep' ? DAMP_STEP : SILENT, heard.damp],
   ];
-  return voices.map(([burst, share]) => ({ ...burst, level: burst.level * share * loudness })).filter((burst) => burst.level > 0);
+  const soft = isStep(noise) ? { soft: SOFT_STEP } : {};
+  return voices.map(([burst, share]) => ({ ...burst, ...soft, level: burst.level * share * loudness })).filter((burst) => burst.level > 0);
 }
 
 export function splashesAround(noise: Noise): boolean {

@@ -6,6 +6,8 @@ import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FogPass } from './fog-pass.ts';
+import type { HyperdrivePass } from './hyperdrive-pass.ts';
+import { isRushing } from '../world/hyperdrive.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
@@ -32,6 +34,7 @@ import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import type { RowboatPass } from './rowboat-pass.ts';
+import type { TimberPass } from './timber-pass.ts';
 import type { RockPass } from './rock-pass.ts';
 import { giantPrintsIn } from '../world/giant-print.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
@@ -52,6 +55,7 @@ export interface ScenePasses {
   readonly debris: StormDebrisPass;
   readonly creatures: CreaturePass;
   readonly boats: RowboatPass;
+  readonly timber: TimberPass;
   readonly wendigo: WendigoPass;
   readonly giants: GiantPass;
   readonly giantWater: GiantWaterPass;
@@ -70,6 +74,7 @@ export interface ScenePasses {
   readonly butterflies: ButterflyPass;
   readonly occlusion: OcclusionPass;
   readonly halo: HaloPass;
+  readonly hyperdrive: HyperdrivePass;
   readonly finish: FinishPass;
 }
 
@@ -118,7 +123,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -203,6 +208,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     const boatTriangles = runs('boats') ? boats.draw(pass, view) : 0;
+    const timberTriangles = runs('timber') ? timber.draw(pass, view) : 0;
     if (runs('wendigo')) wendigo.draw(pass);
     const shipTriangles = runs('great ship') ? greatShip.draw(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
@@ -211,7 +217,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles + boatTriangles };
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles + boatTriangles + timberTriangles };
   };
 
   const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
@@ -232,7 +238,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('glow tree')) glowTree.draw(encoder(), view, scene, composite.glowFor(scene), region);
     if (runs('whales')) whales.draw(encoder(), view, scene, composite.spaceFor(scene), region);
     if (runs('ships')) ships.draw(encoder(), view, scene, { layer: composite.spaceFor(scene), depth: whales.depthFor(scene) }, region);
-    if (runs('composite')) composite.draw(encoder(), scene, output, region);
+    const bends = isRushing(view.rush);
+    if (runs('composite')) composite.draw(encoder(), scene, bends ? hyperdrive.pictureFor(output) : output, region);
+    if (bends && runs('hyperdrive')) hyperdrive.draw(encoder(), scene, composite.spaceFor(scene), output);
     return {};
   };
 
@@ -303,6 +311,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const picture = finish.pictureFor(output);
       describe(view, picture);
       oncePerFrame(encoder());
+      if (!isRushing(view.rush)) hyperdrive.rest();
       const stats = drawAt(view, picture, undefined, runs, 0);
       stopwatch.part('finish');
       if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);

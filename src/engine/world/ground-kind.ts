@@ -3,9 +3,9 @@ import { biomeAt, type Biome } from './biome.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { BIOME, PLANET } from './terrain-params.ts';
 
-export type GroundKind = 'sand' | 'grass' | 'gravel' | 'rock' | 'snow';
+export type GroundKind = 'sand' | 'grass' | 'gravel' | 'rock' | 'snow' | 'wood';
 
-export const GROUND_KINDS: readonly GroundKind[] = ['sand', 'grass', 'gravel', 'rock', 'snow'];
+export const GROUND_KINDS: readonly GroundKind[] = ['sand', 'grass', 'gravel', 'rock', 'snow', 'wood'];
 
 export interface GroundMatter {
   readonly youngMegapascals: number;
@@ -20,6 +20,7 @@ export const MATTER: Readonly<Record<GroundKind, GroundMatter>> = {
   grass: { youngMegapascals: 1.25, poisson: 0.35, cover: 0.4, creep: 0 },
   gravel: { youngMegapascals: 20, poisson: 0.3, cover: 1, creep: 0.5 },
   rock: { youngMegapascals: Infinity, poisson: 0, cover: 0, creep: 0 },
+  wood: { youngMegapascals: Infinity, poisson: 0, cover: 0, creep: 0 },
 };
 
 export const DEEPEST_PRINT = 2.5;

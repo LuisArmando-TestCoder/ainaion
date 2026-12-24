@@ -4,7 +4,8 @@ import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type Puff } from '../engine/life/index.ts';
 import { add, cross, distanceBetween, facingTurn, length, mix, normalize, placedBy, type Pose, poseBetween, rotateByQuaternion, scale, smoothstep, type Vec3 } from '../engine/math/index.ts';
 import { beginLanding, type Craft, type FlightSpace, type Helm, heightOver, HANDS_OFF, isLeaping, noseOf, shownPose, SPACEFLIGHT, standingCraft, stepCraft, topOf } from '../engine/physics/index.ts';
-import { GREAT_FLAMES, GREAT_SHIP, type Landing } from '../engine/world/index.ts';
+import { AT_REST, GREAT_FLAMES, GREAT_SHIP, type Landing, type Rush, rushBetween, rushOn } from '../engine/world/index.ts';
+import { AHEAD, glanced, type GlanceHands, turnedView } from './glance.ts';
 import { standingPose } from './ship-journey.ts';
 
 export const COCKPIT = {
@@ -19,10 +20,11 @@ export const COCKPIT = {
   eyesClear: 2.2,
   jet: { idle: 0.5, cruise: 3.1, boost: 8.5, wide: 0.34 },
   streaks: { count: 54, from: 45, full: 190, around: 46, long: 0.05, wide: 0.018, strength: 0.32 },
-  leap: { fieldOfView: 0.42, streaks: 420, around: [9, 85], ahead: 420, behind: 60, metresPerSecond: 620, long: [14, 70], wide: 0.16, strength: 2.6 },
+  leap: { fieldOfView: 0.3 },
   legsFold: [4, 14],
   sorrySeconds: 3,
   jumpMetres: 20,
+  launch: { height: 900, climbs: 0.7 },
 } as const;
 
 export interface Cockpit {
@@ -35,14 +37,16 @@ export interface Cockpit {
   readonly enter: (from: CameraPose) => void;
   readonly leave: (from: CameraPose) => { readonly at: Vec3; readonly facing: Vec3 } | null;
   readonly abandon: () => void;
+  readonly launch: () => void;
   readonly step: (helm: Helm, wantsOut: boolean, seconds: number) => void;
-  readonly look: (walking: CameraPose, zoom: number, inside: boolean, seconds: number) => CameraPose;
+  readonly look: (walking: CameraPose, zoom: number, inside: boolean, hands: GlanceHands, seconds: number) => CameraPose;
   readonly pose: (blend: number) => Pose;
   readonly power: () => number;
   readonly legs: () => number;
   readonly seatedFor: () => number;
   readonly hasFlown: () => boolean;
   readonly foundNoGround: () => boolean;
+  readonly rush: (blend: number) => Rush;
   readonly puffs: (blend: number, eye: Vec3) => readonly Puff[];
 }
 
@@ -56,23 +60,6 @@ const widened = (ship: Craft, fieldOfView: number): number => fieldOfView - 0.12
 function blendedView(from: CameraPose, to: CameraPose, share: number): CameraPose {
   const s = eased(share);
   return { eye: mix(from.eye, to.eye, s), target: mix(from.target, to.target, s), up: normalize(mix(from.up, to.up, s)), fieldOfView: between(from.fieldOfView, to.fieldOfView, s) };
-}
-
-function tunnel(ship: Vec3, flow: Vec3, turn: ReturnType<typeof facingTurn>, far: number, clock: number): readonly Puff[] {
-  if (far <= 0) return [];
-  const { streaks, around, ahead, behind, metresPerSecond, long, wide, strength } = COCKPIT.leap;
-  const whole = ahead + behind;
-  return Array.from({ length: streaks }, (_, index): Puff => {
-    const chance = (salt: number): number => {
-      const mixed = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
-      return mixed - Math.floor(mixed);
-    };
-    const past = (chance(1) + (clock * metresPerSecond * (0.7 + 0.6 * chance(2))) / whole) % 1;
-    const [angle, out] = [chance(3) * Math.PI * 2, between(around[0], around[1], chance(4) ** 0.7)];
-    const place = add(scale(flow, ahead - past * whole), rotateByQuaternion(turn, [Math.cos(angle) * out, Math.sin(angle) * out, 0]));
-    const shows = clamped(past * 4) * clamped((1 - past) * 6);
-    return { kind: 'streak', at: add(ship, place), along: rotateByQuaternion(turn, [0, 0, between(long[0], long[1], far)]), wide: wide * (0.5 + chance(5)), strength: strength * far * shows * (0.35 + chance(6)), heat: chance(7) < 0.75 ? -1 : 0, own: chance(8) };
-  });
 }
 
 export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => { readonly landing: Landing; readonly normal: Vec3 } | null): Cockpit {
@@ -89,6 +76,9 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
   let from: CameraPose | null = null;
   let blended = 1;
   let shown: CameraPose | null = null;
+  let glance = AHEAD;
+  let isGlancing = false;
+  let [rush, rushBefore] = [AT_REST, AT_REST];
 
   const chaseView = (ship: Craft, zoom: number, seconds: number): CameraPose => {
     const chase = COCKPIT.chase;
@@ -145,10 +135,21 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       if (!isSeated) return;
       craft = craft?.mode === 'standing' ? craft : parked;
       [before, isSeated, blended] = [craft, false, 1];
+      [rush, rushBefore] = [AT_REST, AT_REST];
+    },
+    launch: () => {
+      if (!craft) return;
+      const up = normalize(craft.at);
+      const nose = normalize(add(noseOf(craft), scale(up, COCKPIT.launch.climbs)));
+      const velocity = scale(nose, SPACEFLIGHT.speed.space);
+      const at = scale(up, space.seaRadius + COCKPIT.launch.height);
+      craft = { ...craft, mode: 'flying', at, turn: facingTurn(nose, up), velocity, pace: SPACEFLIGHT.speed.space, throttle: 1, spool: 1, floor: length(at) - SPACEFLIGHT.liftMetres, since: 0 };
+      [before, isSeated, seatedFor, hasFlown, wantedOut, swung, blended] = [craft, true, 0, true, true, null, 1];
     },
     step: (helm, wantsOut, seconds) => {
       if (!craft) return;
       before = craft;
+      rushBefore = rush;
       sorry = Math.max(0, sorry - seconds);
       if (!isSeated) {
         craft = stepCraft(craft, HANDS_OFF, space, seconds);
@@ -163,13 +164,21 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
         craft = beginLanding(craft, pose.at, spot.normal);
       } else if (asksToLand) sorry = COCKPIT.sorrySeconds;
       const wasFlying = craft.mode;
-      craft = stepCraft(craft, helm, space, seconds);
+      craft = stepCraft(craft, isGlancing ? { ...helm, pitch: 0, yaw: 0 } : helm, space, seconds);
       hasFlown ||= craft.mode === 'flying';
+      rush = craft.mode === 'flying' ? rushOn(rush, craft.velocity, craft.leap, seconds) : AT_REST;
       if (craft.mode === 'standing') parked = craft;
       if (wasFlying === 'landing' && craft.mode === 'standing') seatedFor = 0;
     },
-    look: (walking, zoom, inside, seconds) => {
-      const wished = isSeated && craft ? (inside ? insideView(craft) : chaseView(craft, zoom, seconds)) : walking;
+    look: (walking, zoom, inside, hands, seconds) => {
+      const isFlying = isSeated && craft?.mode === 'flying';
+      isGlancing = isFlying && isLeaping(craft!) && hands.isDragging;
+      glance = glanced(glance, hands, isGlancing, isFlying, seconds);
+      const seated = (ship: Craft): CameraPose => {
+        const straight = inside ? insideView(ship) : chaseView(ship, zoom, seconds);
+        return turnedView(straight, inside ? straight.eye : ship.at, topOf(ship), glance);
+      };
+      const wished = isSeated && craft ? seated(craft) : walking;
       blended = Math.min(1, blended + seconds / COCKPIT.blendSeconds);
       shown = from && blended < 1 ? blendedView(from, wished, blended) : wished;
       return shown;
@@ -184,6 +193,7 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
     seatedFor: () => seatedFor,
     hasFlown: () => hasFlown,
     foundNoGround: () => sorry > 0,
+    rush: (blend) => rushBetween(rushBefore, rush, blend),
     puffs: (blend, eye) => {
       if (!craft || craft.spool <= 0.02) return [];
       const pose = poseAt(blend);
@@ -199,13 +209,13 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
         ];
       });
       const speed = length(craft.velocity);
-      const rush = clamped((speed - streaks.from) / (streaks.full - streaks.from)) * (1 - 0.6 * smoothstep(200, 600, heightOver(craft, space)));
+      const rushing = clamped((speed - streaks.from) / (streaks.full - streaks.from)) * (1 - 0.6 * smoothstep(200, 600, heightOver(craft, space)));
       const far = outOfAir(craft);
-      if (rush <= 0 && far <= 0) return jets;
+      if (rushing <= 0) return jets;
       const flow = normalize(craft.velocity);
       const turn = facingTurn(flow, Math.abs(flow[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]);
       const cell = streaks.around;
-      const air = Array.from({ length: rush > 0 ? streaks.count : 0 }, (_, index): Puff => {
+      const air = Array.from({ length: streaks.count }, (_, index): Puff => {
         const chance = (salt: number): number => {
           const mixed = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
           return mixed - Math.floor(mixed);
@@ -213,9 +223,9 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
         const wrapped = (salt: number, coordinate: number): number => ((((chance(salt) * 2 * cell - coordinate) % (2 * cell)) + 2 * cell) % (2 * cell)) - cell;
         const place: Vec3 = [wrapped(1, eye[0]), wrapped(2, eye[1]), wrapped(3, eye[2])];
         const fade = clamped(2.5 - (2.5 * length(place)) / cell);
-        return { kind: 'streak', at: add(eye, place), along: rotateByQuaternion(turn, [0, 0, Math.min(speed, SPACEFLIGHT.speed.spaceBoost) * streaks.long * 0.5]), wide: streaks.wide, strength: streaks.strength * rush * (1 - far) * fade, heat: 0, own: chance(4) };
+        return { kind: 'streak', at: add(eye, place), along: rotateByQuaternion(turn, [0, 0, Math.min(speed, SPACEFLIGHT.speed.spaceBoost) * streaks.long * 0.5]), wide: streaks.wide, strength: streaks.strength * rushing * (1 - far) * fade, heat: 0, own: chance(4) };
       });
-      return [...jets, ...air, ...tunnel(pose.at, flow, turn, far, seatedFor + blend * STEP_SECONDS)];
+      return [...jets, ...air];
     },
   };
 }

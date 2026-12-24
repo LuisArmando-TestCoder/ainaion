@@ -1,0 +1,395 @@
+/** @central Turns the planned stairs and bridges into timber: every plank, beam, post and rope as one box, and the decks one can walk on. The wood is old, so no two pieces lie quite straight, some rails hang and some boards are already gone. Boards that will give way are kept apart in `loose`, because they move. TIMBER holds how thick everything is and how worn. */
+import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
+import { joined, turnAbout, turnToBasis } from '../math/quaternion.ts';
+import { add, cross, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { RockModel } from './rock-shapes.ts';
+import type { Rock } from './rocks.ts';
+import { alongOf, type BridgePlan, chanceOf, levelAcross, outwardOf, type RadiusAt, rockShapes, stairAt, type StairPlan, TIMBER_PLAN, type TimberPlan } from './stair-plan.ts';
+
+export const TIMBER = {
+  board: { thick: 0.056, deep: 0.33, longer: 0.16, skews: 0.035, tilts: 0.022 },
+  stringer: { wide: 0.08, tall: 0.17, inset: 0.14, under: 0.2, treads: 4 },
+  post: { wide: 0.1, above: 1.02, below: 0.42, every: 4, leans: 0.035, reachesGround: 6.5 },
+  rail: { wide: 0.055, tall: 0.09, height: 0.94, midHeight: 0.5, midThere: 0.62, broken: 0.13 },
+  joist: { wide: 0.11, tall: 0.13, into: 0.45, strutDrop: 1.35, strut: 0.085 },
+  bridge: { wide: 1.15, pitch: 0.31, deep: 0.265, thick: 0.045, sag: 0.065, onRock: 0.9, clears: 7, above: 0.07, gone: 0.06, handHeight: 1.02, handSag: 0.35, handOut: 0.1, handRope: 0.03, footRope: 0.026, tie: 0.011, tieEvery: 4, ropeEvery: 2, postTall: 1.32, post: 0.15, peg: 2.1 },
+  loose: { stair: 0.13, bridge: 0.16, firstTread: 6 },
+  fallen: { perStair: 7, from: 0.8, to: 4.2 },
+  fineWithin: 95,
+} as const;
+
+export const MATTER_OF = { board: 0, beam: 1, rope: 2 } as const;
+export type TimberMatter = keyof typeof MATTER_OF;
+
+export interface Piece {
+  readonly at: Vec3;
+  readonly turn: Quaternion;
+  readonly half: Vec3;
+  readonly matter: TimberMatter;
+  readonly tone: number;
+  readonly sways: number;
+  readonly share: number;
+  readonly isFine: boolean;
+}
+
+export type DeckKind = 'stair' | 'landing' | 'bridge';
+
+export interface Deck {
+  readonly kind: DeckKind;
+  readonly at: readonly Vec3[];
+  readonly along: readonly Vec3[];
+  readonly across: readonly Vec3[];
+  readonly half: number;
+  readonly isStepped: boolean;
+  readonly keeps: { readonly right: readonly boolean[]; readonly left: readonly boolean[]; readonly start: boolean; readonly end: boolean };
+  readonly sways: number;
+}
+
+export interface LooseBoard {
+  readonly piece: Piece;
+  readonly deck: number;
+  readonly station: number;
+  readonly hasFallen: boolean;
+}
+
+export interface StairFoot {
+  readonly at: Vec3;
+  readonly toward: Vec3;
+  readonly rock: Vec3;
+  readonly turns: number;
+}
+
+export interface TimberSite {
+  readonly middle: Vec3;
+  readonly reach: number;
+  readonly first: number;
+  readonly firstFine: number;
+  readonly end: number;
+}
+
+export interface Timberwork {
+  readonly decks: readonly Deck[];
+  readonly pieces: readonly Piece[];
+  readonly sites: readonly TimberSite[];
+  readonly loose: readonly LooseBoard[];
+  readonly feet: readonly StairFoot[];
+  readonly swaying: number;
+}
+
+const { stair: STAIR, landing: LANDING } = TIMBER_PLAN;
+const AT_REST = -1;
+
+interface Yard {
+  readonly pieces: Piece[];
+  readonly put: (piece: Partial<Piece> & Pick<Piece, 'at' | 'turn' | 'half' | 'matter'>) => Piece;
+  readonly chance: () => number;
+}
+
+function openYard(which: number): Yard {
+  const pieces: Piece[] = [];
+  let drawn = 0;
+  const chance = (): number => chanceOf(which, drawn++, 3);
+  return {
+    pieces,
+    chance,
+    put: (piece) => {
+      const whole = { tone: chance(), sways: AT_REST, share: 0, isFine: false, ...piece };
+      pieces.push(whole);
+      return whole;
+    },
+  };
+}
+
+const basis = (x: Vec3, y: Vec3): Quaternion => turnToBasis(x, y, cross(x, y));
+
+function levelled(along: Vec3, up: Vec3): Quaternion {
+  const z = normalize(along);
+  const x = normalize(cross(up, z));
+  return basis(x, cross(z, x));
+}
+
+type Beam = Pick<Piece, 'at' | 'turn' | 'half'>;
+
+export function beamBetween(from: Vec3, to: Vec3, wide: number, tall: number, up: Vec3): Beam {
+  const along = sub(to, from);
+  return { at: mix(from, to, 0.5), turn: levelled(along, up), half: [wide / 2, tall / 2, length(along) / 2] };
+}
+
+const jitter = (yard: Yard, most: number): number => (yard.chance() * 2 - 1) * most;
+
+function boardAt(yard: Yard, on: Vec3, along: Vec3, half: readonly [wide: number, thick: number, deep: number]): Beam {
+  const up = normalize(on);
+  const { skews, tilts } = TIMBER.board;
+  const flat = levelled(tangentPart(along, up), up);
+  const turn = joined(joined(flat, turnAbout([0, 1, 0], jitter(yard, skews))), turnAbout([0, 0, 1], jitter(yard, tilts)));
+  return { at: add(on, scale(up, -half[1] - yard.chance() * 0.008)), turn, half };
+}
+
+interface Built {
+  readonly decks: readonly Omit<Deck, 'sways'>[];
+  readonly yard: Yard;
+  readonly loose: readonly Omit<LooseBoard, 'hasFallen'>[];
+}
+
+function runsOf(count: number, chance: () => number, share: number, longest: number): readonly boolean[] {
+  const kept = new Array<boolean>(count).fill(true);
+  for (let index = 0; index < count; index += longest) {
+    if (chance() >= share) continue;
+    for (let beside = index; beside < Math.min(count, index + longest); beside++) kept[beside] = false;
+  }
+  return kept;
+}
+
+function looseAmong(count: number, chance: () => number, share: number, from: number): ReadonlySet<number> {
+  const chosen = new Set<number>();
+  for (let index = from; index < count - 2; index++) if (!chosen.has(index - 1) && chance() < share) chosen.add(index);
+  return chosen;
+}
+
+function stairTimber(plan: StairPlan, which: number, radiusAt: RadiusAt): Built {
+  const yard = openYard(which);
+  const { shape, hand, treads } = plan;
+  const { board, stringer, post, rail, joist } = TIMBER;
+  const at = treads.map(({ bearing, out, height }) => shape.pointOn(bearing, out, height));
+  const ups = at.map(normalize);
+  const along = treads.map(({ bearing }, index) => normalize(tangentPart(index > 0 && index < at.length - 1 ? sub(at[index + 1]!, at[index - 1]!) : alongOf(shape, bearing, hand), ups[index]!)));
+  const across = along.map((toward, index) => levelAcross(toward, ups[index]!));
+  const outward = across.map((aside, index) => scale(aside, dot(aside, outwardOf(shape, treads[index]!.bearing)) > 0 ? 1 : -1));
+  const half = STAIR.wide / 2;
+  const count = at.length;
+  const beside = (index: number, side: number, over: number): Vec3 => add(at[index]!, add(scale(outward[index]!, side), scale(ups[index]!, over)));
+  const landUnder = (point: Vec3): number => length(point) - radiusAt(normalize(point));
+  const loose = looseAmong(count, yard.chance, TIMBER.loose.stair, TIMBER.loose.firstTread);
+  const looseBoards: Omit<LooseBoard, 'hasFallen'>[] = [];
+
+  at.forEach((on, index) => {
+    const laid = boardAt(yard, add(on, scale(outward[index]!, jitter(yard, 0.05))), along[index]!, [half + board.longer * (0.2 + 0.5 * yard.chance()), board.thick / 2, board.deep / 2]);
+    if (!loose.has(index)) yard.put({ ...laid, matter: 'board' });
+    else looseBoards.push({ deck: 0, station: index, piece: { ...laid, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false } });
+  });
+  for (let index = 0; index < count - 1; index += stringer.treads) {
+    const next = Math.min(count - 1, index + stringer.treads);
+    [-1, 0, 1].forEach((side) => {
+      const reach = side * (half - stringer.inset);
+      const [from, to] = [beside(index, reach, -stringer.under), beside(next, reach, -stringer.under)];
+      yard.put({ ...beamBetween(from, add(to, scale(normalize(sub(to, from)), 0.12)), stringer.wide, stringer.tall, ups[index]!), matter: 'beam', isFine: side === 0 });
+    });
+  }
+
+  const railed = runsOf(Math.ceil(count / post.every) + 1, yard.chance, rail.broken, 1);
+  const posts: { readonly index: number; readonly top: Vec3; readonly foot: Vec3 }[] = [];
+  const postIndices = Array.from({ length: Math.ceil(count / post.every) }, (_, step) => step * post.every).filter((index) => index < count - 2);
+  postIndices.forEach((index) => {
+    const outer = half + post.wide * 0.6;
+    const over = landUnder(beside(index, outer, 0));
+    const isGrounded = over < post.reachesGround;
+    const lean = add(scale(along[index]!, jitter(yard, post.leans)), scale(outward[index]!, jitter(yard, post.leans)));
+    const top = add(beside(index, outer, post.above + jitter(yard, 0.05)), scale(lean, post.above));
+    const foot = beside(index, outer, isGrounded ? -over - 0.35 : -post.below);
+    posts.push({ index, top, foot });
+    yard.put({ ...beamBetween(foot, top, post.wide, post.wide * (0.9 + 0.2 * yard.chance()), along[index]!), matter: 'beam' });
+    yard.put({ ...beamBetween(beside(index, outer, rail.height - 0.09), beside(index, outer, rail.height + 0.05), post.wide * 1.22, post.wide * 1.22, along[index]!), matter: 'rope', isFine: true });
+    const { height, bearing, out } = treads[index]!;
+    const stoneAt = shape.outFrom(Math.max(0, height - 0.3), bearing);
+    const under = -stringer.under - stringer.tall / 2 - joist.tall / 2;
+    const reachIn = Math.min(half + 1.2, out - stoneAt + joist.into);
+    yard.put({ ...beamBetween(beside(index, outer + 0.12, under), beside(index, -reachIn, under + jitter(yard, 0.04)), joist.wide, joist.tall, ups[index]!), matter: 'beam' });
+    const lower = shape.outFrom(Math.max(0, height - joist.strutDrop - 0.5), bearing);
+    if (!isGrounded) yard.put({ ...beamBetween(beside(index, half - 0.2, under - 0.05), beside(index, -Math.min(half + 1, out - lower + 0.3), under - joist.strutDrop), joist.strut, joist.strut, ups[index]!), matter: 'beam', isFine: false });
+    else if (landUnder(beside(index, -half, 0)) > 0.6) yard.put({ ...beamBetween(beside(index, -half + 0.05, -landUnder(beside(index, -half, 0)) - 0.3), beside(index, -half + 0.05, under), post.wide, post.wide, along[index]!), matter: 'beam' });
+  });
+  posts.slice(1).forEach((lower, step) => {
+    const upper = posts[step]!;
+    const onPost = ({ index, top }: (typeof posts)[number], height: number): Vec3 => add(beside(index, half + post.wide * 0.6 - post.wide * 0.55, height), scale(sub(top, beside(index, half + post.wide * 0.6, post.above)), height / post.above));
+    const whole = railed[step]!;
+    const drop = whole ? jitter(yard, 0.03) : -0.5 - 0.25 * yard.chance();
+    const [from, to] = [onPost(upper, rail.height + 0.02), add(onPost(lower, rail.height + drop), scale(along[lower.index]!, 0.08))];
+    yard.put({ ...beamBetween(from, whole ? to : mix(from, to, 0.72), rail.wide, rail.tall, ups[lower.index]!), matter: 'beam' });
+    if (whole && yard.chance() < rail.midThere) yard.put({ ...beamBetween(onPost(upper, rail.midHeight + jitter(yard, 0.05)), onPost(lower, rail.midHeight + jitter(yard, 0.05)), rail.wide * 0.8, rail.tall * 0.8, ups[lower.index]!), matter: 'beam', isFine: true });
+  });
+
+  const outerIsRight = dot(outward[0]!, across[0]!) > 0;
+  const lowTreads = count - 5;
+  const guarded = at.map((_, index) => index < lowTreads && (railed[Math.min(posts.length - 2, Math.floor(index / post.every))] ?? true));
+  const walled = at.map((_, index) => index < lowTreads);
+  const stairs: Omit<Deck, 'sways'> = { kind: 'stair', at, along, across, half, isStepped: true, keeps: { right: outerIsRight ? guarded : walled, left: outerIsRight ? walled : guarded, start: false, end: false } };
+  return { decks: [stairs, landingTimber(plan, yard)], yard, loose: looseBoards };
+}
+
+function landingTimber({ shape, hand, landing }: StairPlan, yard: Yard): Omit<Deck, 'sways'> {
+  const { board, post, rail, joist } = TIMBER;
+  const middle = (landing.outer + landing.inner) / 2;
+  const half = (landing.outer - landing.inner) / 2;
+  const centre = shape.pointOn(landing.bearing, middle, landing.height);
+  const up = normalize(centre);
+  const along = normalize(tangentPart(alongOf(shape, landing.bearing, hand), up));
+  const outward = normalize(tangentPart(outwardOf(shape, landing.bearing), up));
+  const spot = (onward: number, out: number, over: number): Vec3 => add(centre, add(add(scale(along, onward), scale(outward, out)), scale(up, over)));
+  const reach = LANDING.along / 2;
+  const boards = Math.round(LANDING.along / 0.29);
+  for (let index = 0; index < boards; index++) {
+    const onward = -reach + ((index + 0.5) * LANDING.along) / boards;
+    yard.put({ ...boardAt(yard, spot(onward, jitter(yard, 0.06), 0), along, [half + 0.05 * yard.chance(), board.thick / 2, 0.128]), matter: 'board' });
+  }
+  [-0.8, 0, 0.8].forEach((share) => {
+    const under = -board.thick - joist.tall / 2;
+    yard.put({ ...beamBetween(spot(share * reach, -half + 0.3, under), spot(share * reach, half + 0.12, under), joist.wide, joist.tall, up), matter: 'beam' });
+    yard.put({ ...beamBetween(spot(share * reach, half - 0.25, under - 0.05), spot(share * reach, half - STAIR.wide - 0.75, under - joist.strutDrop * 1.2), joist.strut, joist.strut, up), matter: 'beam' });
+  });
+  const corners = [spot(-reach + 0.05, landing.inner + 1.1 - middle, 0), spot(-reach + 0.05, half - 0.05, 0), spot(reach - 0.05, half - 0.05, 0), spot(reach - 0.05, landing.inner + 1.1 - middle, 0)];
+  const tops = corners.map((corner) => add(corner, add(scale(up, post.above + 0.08), add(scale(along, jitter(yard, 0.04)), scale(outward, jitter(yard, 0.04))))));
+  corners.forEach((corner, index) => {
+    yard.put({ ...beamBetween(add(corner, scale(up, -0.45)), tops[index]!, post.wide * 1.1, post.wide * 1.1, along), matter: 'beam' });
+    yard.put({ ...beamBetween(add(corner, scale(up, rail.height - 0.08)), add(corner, scale(up, rail.height + 0.05)), post.wide * 1.35, post.wide * 1.35, along), matter: 'rope', isFine: true });
+  });
+  [0, 1, 2].forEach((from) => [rail.height, rail.midHeight].forEach((height) => yard.put({ ...beamBetween(add(corners[from]!, scale(up, height)), add(corners[from + 1]!, scale(up, height + jitter(yard, 0.04))), rail.wide, rail.tall, up), matter: 'beam', isFine: height === rail.midHeight })));
+  const across = levelAcross(along, up);
+  const isOuterRight = dot(across, outward) > 0;
+  const stations = [-1, 0, 1].map((side) => spot(side * reach, 0, 0));
+  const all = stations.map(() => true);
+  const none = stations.map(() => false);
+  return { kind: 'landing', at: stations, along: stations.map(() => along), across: stations.map(() => across), half, isStepped: false, keeps: { right: isOuterRight ? all : none, left: isOuterRight ? none : all, start: true, end: true } };
+}
+
+function bridgeTimber({ from, to }: BridgePlan, which: number, sways: number, radiusAt: RadiusAt): Built {
+  const yard = openYard(which);
+  const { bridge } = TIMBER;
+  const flat = normalize(sub(to, from));
+  const rests = [add(add(from, scale(flat, -bridge.onRock)), scale(normalize(from), bridge.above)), add(add(to, scale(flat, bridge.onRock)), scale(normalize(to), bridge.above))] as const;
+  const metres = length(sub(rests[1], rests[0]));
+  const count = Math.max(8, Math.round(metres / bridge.pitch));
+  const half = bridge.wide / 2;
+  const deep = bridge.sag * metres;
+  const spanBetween = (ends: readonly [Vec3, Vec3], share: number): Vec3 => {
+    const between = mix(ends[0], ends[1], share);
+    return scale(normalize(between), length(ends[0]) + (length(ends[1]) - length(ends[0])) * share - 4 * deep * share * (1 - share));
+  };
+  const sinksBy = (ends: readonly [Vec3, Vec3], side: 0 | 1): number => Math.max(0, ...Array.from({ length: bridge.clears }, (_, index) => {
+    const on = spanBetween(ends, side === 0 ? index / count : 1 - index / count);
+    const aside = scale(levelAcross(flat, normalize(on)), half);
+    return Math.max(...[-1, 0, 1].map((edge) => radiusAt(normalize(add(on, scale(aside, edge)))))) + bridge.above - length(on);
+  }));
+  const liftedOff = (ends: readonly [Vec3, Vec3]): readonly [Vec3, Vec3] => [add(ends[0], scale(normalize(ends[0]), sinksBy(ends, 0))), add(ends[1], scale(normalize(ends[1]), sinksBy(ends, 1)))];
+  const ends = liftedOff(liftedOff(rests));
+  const at = Array.from({ length: count + 1 }, (_, index) => spanBetween(ends, index / count));
+  const ups = at.map(normalize);
+  const along = at.map((_, index) => normalize(tangentPart(sub(at[Math.min(count, index + 1)]!, at[Math.max(0, index - 1)]!), ups[index]!)));
+  const slope = at.map((_, index) => normalize(sub(at[Math.min(count, index + 1)]!, at[Math.max(0, index - 1)]!)));
+  const across = along.map((toward, index) => levelAcross(toward, ups[index]!));
+  const loose = looseAmong(count, yard.chance, TIMBER.loose.bridge, 3);
+  const looseBoards: Omit<LooseBoard, 'hasFallen'>[] = [];
+  at.forEach((on, index) => {
+    const isGone = index > 2 && index < count - 2 && !loose.has(index) && !loose.has(index - 1) && yard.chance() < bridge.gone;
+    if (isGone) return;
+    const wide = half + 0.08 * yard.chance();
+    const x = across[index]!;
+    const turn = joined(joined(basis(scale(x, -1), cross(slope[index]!, scale(x, -1))), turnAbout([0, 1, 0], jitter(yard, 0.05))), turnAbout([0, 0, 1], jitter(yard, 0.02)));
+    const laid = { at: add(on, add(scale(ups[index]!, -bridge.thick / 2), scale(x, jitter(yard, 0.05)))), turn, half: [wide, bridge.thick / 2, bridge.deep / 2] as Vec3, matter: 'board' as const, sways, share: index / count };
+    if (loose.has(index)) looseBoards.push({ deck: 0, station: index, piece: { ...laid, tone: yard.chance(), isFine: false } });
+    else yard.put(laid);
+  });
+  const hand = (side: number, index: number): Vec3 => {
+    const share = index / count;
+    const over = bridge.handHeight + bridge.handSag * 0.35 * (1 - 4 * share * (1 - share));
+    return add(at[index]!, add(scale(across[index]!, side * (half + bridge.handOut)), scale(ups[index]!, over)));
+  };
+  const foot = (side: number, index: number): Vec3 => add(at[index]!, add(scale(across[index]!, side * (half - 0.1)), scale(ups[index]!, -bridge.thick - bridge.footRope * 0.4)));
+  const rope = (a: Vec3, b: Vec3, thick: number, share: number, up: Vec3, isFine = false): void => {
+    yard.put({ ...beamBetween(a, b, thick * 2, thick * 2, up), matter: 'rope', sways, share, isFine });
+  };
+  [-1, 1].forEach((side) => {
+    for (let index = 0; index < count; index += bridge.ropeEvery) {
+      const next = Math.min(count, index + bridge.ropeEvery);
+      const share = (index + next) / 2 / count;
+      rope(hand(side, index), hand(side, next), bridge.handRope, share, ups[index]!);
+      rope(foot(side, index), foot(side, next), bridge.footRope, share, ups[index]!);
+    }
+    for (let index = bridge.tieEvery; index < count - 1; index += bridge.tieEvery) {
+      rope(foot(side, index), hand(side, index), bridge.tie, index / count, along[index]!, true);
+      if (yard.chance() < 0.55) rope(foot(side, index), hand(side, Math.min(count, index + bridge.tieEvery)), bridge.tie, (index + bridge.tieEvery / 2) / count, along[index]!, true);
+    }
+    [0, count].forEach((index) => {
+      const back = scale(along[index]!, index === 0 ? -1 : 1);
+      const root = add(at[index]!, scale(across[index]!, side * (half + bridge.handOut)));
+      const top = add(root, add(scale(ups[index]!, bridge.postTall), scale(back, 0.16)));
+      yard.put({ ...beamBetween(add(root, scale(ups[index]!, -0.7)), top, bridge.post, bridge.post, back), matter: 'beam' });
+      [bridge.handHeight + bridge.handSag * 0.35, 0.02].forEach((height) => yard.put({ ...beamBetween(add(root, scale(ups[index]!, height - 0.08)), add(root, add(scale(ups[index]!, height + 0.09), scale(back, 0.02))), bridge.post * 1.25, bridge.post * 1.25, back), matter: 'rope' }));
+      const peg = add(root, add(scale(back, bridge.peg), scale(ups[index]!, 0.1)));
+      yard.put({ ...beamBetween(add(root, scale(ups[index]!, bridge.handHeight + 0.14)), peg, bridge.footRope * 2, bridge.footRope * 2, ups[index]!), matter: 'rope' });
+      yard.put({ ...beamBetween(add(peg, scale(ups[index]!, -0.6)), add(peg, add(scale(ups[index]!, 0.22), scale(back, 0.12))), 0.08, 0.08, back), matter: 'beam' });
+    });
+  });
+  const kept = at.map(() => true);
+  return { decks: [{ kind: 'bridge', at, along, across, half, isStepped: false, keeps: { right: kept, left: kept, start: false, end: false } }], yard, loose: looseBoards };
+}
+
+const roundTurns = (treads: StairPlan['treads']): number => treads.slice(1).reduce((sum, { bearing }, index) => sum + Math.abs(Math.atan2(Math.sin(bearing - treads[index]!.bearing), Math.cos(bearing - treads[index]!.bearing))), 0) / (2 * Math.PI);
+
+function footOf({ shape, treads, hand }: StairPlan): StairFoot {
+  const last = treads.at(-1)!;
+  const at = shape.pointOn(last.bearing, last.out, last.height);
+  const away = alongOf(shape, last.bearing, hand);
+  return { at: normalize(add(at, scale(away, STAIR.footRoom * 1.6))), toward: scale(away, -1), rock: shape.rock.up, turns: roundTurns(treads) };
+}
+
+function fallenBoards(plan: StairPlan, which: number, radiusAt: RadiusAt): readonly LooseBoard[] {
+  const yard = openYard(which + 5000);
+  const { shape, treads, hand } = plan;
+  return Array.from({ length: TIMBER.fallen.perStair }, (): LooseBoard => {
+    const tread = treads[treads.length - 1 - Math.floor(yard.chance() * 34)]!;
+    const out = tread.out + STAIR.wide / 2 + TIMBER.fallen.from + (TIMBER.fallen.to - TIMBER.fallen.from) * yard.chance();
+    const direction = normalize(shape.pointOn(tread.bearing + hand * 0.25 * yard.chance(), out, 0));
+    const heading = alongOf(shape, tread.bearing + 6 * yard.chance(), 1);
+    const ahead = normalize(tangentPart(heading, direction));
+    const aside = cross(ahead, direction);
+    const onGround = (onward: number, side: number): Vec3 => {
+      const spot = normalize(add(scale(direction, radiusAt(direction)), add(scale(ahead, onward), scale(aside, side))));
+      return scale(spot, radiusAt(spot));
+    };
+    const [z, x] = [sub(onGround(0.12, 0), onGround(-0.12, 0)), sub(onGround(0, 0.6), onGround(0, -0.6))];
+    const y = normalize(cross(z, x));
+    const up = dot(y, direction) < 0 ? scale(y, -1) : y;
+    const half: Vec3 = [STAIR.wide / 2, TIMBER.board.thick / 2, TIMBER.board.deep / 2];
+    return { deck: AT_REST, station: 0, hasFallen: true, piece: { at: add(mix(onGround(0, 0.6), onGround(0, -0.6), 0.5), scale(up, half[1])), turn: levelled(z, up), half, matter: 'board', tone: yard.chance(), sways: AT_REST, share: 0, isFine: false } };
+  });
+}
+
+function siteOf(pieces: readonly Piece[], first: number): TimberSite {
+  const middle = scale(pieces.reduce<Vec3>((sum, { at }) => add(sum, at), [0, 0, 0]), 1 / pieces.length);
+  const reach = Math.max(...pieces.map(({ at, half }) => length(sub(at, middle)) + length(half)));
+  return { middle, reach, first, firstFine: first + pieces.filter(({ isFine }) => !isFine).length, end: first + pieces.length };
+}
+
+export function buildTimber(plan: TimberPlan, rocks: readonly Rock[], models: readonly RockModel[], radiusAt: RadiusAt): Timberwork {
+  const shapeOf = rockShapes(models);
+  const stairs = plan.stairs.map((seat) => stairAt(shapeOf(rocks[seat.rock]!), seat));
+  const built = [...stairs.map((stair, index) => stairTimber(stair, index, radiusAt)), ...plan.bridges.map((bridge, index) => bridgeTimber(bridge, 1000 + index, index, radiusAt))];
+  const decks: Deck[] = [];
+  const pieces: Piece[] = [];
+  const sites: TimberSite[] = [];
+  const loose: LooseBoard[] = [];
+  built.forEach((work, index) => {
+    const sways = index < stairs.length ? AT_REST : index - stairs.length;
+    loose.push(...work.loose.map((board) => ({ ...board, deck: board.deck + decks.length, hasFallen: false })));
+    decks.push(...work.decks.map((deck) => ({ ...deck, sways })));
+    const sorted = [...work.yard.pieces.filter(({ isFine }) => !isFine), ...work.yard.pieces.filter(({ isFine }) => isFine)];
+    sites.push(siteOf(sorted, pieces.length));
+    pieces.push(...sorted);
+  });
+  loose.push(...stairs.flatMap((stair, index) => fallenBoards(stair, index, radiusAt)));
+  return { decks, pieces, sites, loose, feet: stairs.map(footOf), swaying: plan.bridges.length };
+}
+
+export const PIECE_FLOATS = 16;
+
+export function packPiece({ at, turn, half, matter, tone, sways, share }: Piece, target: Float32Array, row: number): void {
+  target.set([...at, tone, ...turn, ...half, MATTER_OF[matter], sways, share, 0, 0], row * PIECE_FLOATS);
+}
+
+export function packPieces(pieces: readonly Piece[]): Float32Array<ArrayBuffer> {
+  const packed = new Float32Array(pieces.length * PIECE_FLOATS);
+  pieces.forEach((piece, row) => packPiece(piece, packed, row));
+  return packed;
+}
+
+export const cornerOf = ({ at, turn, half }: Beam, x: number, y: number, z: number): Vec3 => add(at, rotateByQuaternion(turn, [half[0] * x, half[1] * y, half[2] * z]));

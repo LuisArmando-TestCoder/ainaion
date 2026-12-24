@@ -1,4 +1,4 @@
-/** @central The ending runs in one direction: at the heart of the tree the controls stop, light covers the wake-up far away, and the being finds the Wendigo by itself, stays beside it and crosses every door it crosses. No input ever gives the controls back. */
+/** @central The ending runs in one direction: at the heart of the tree the controls stop, light covers the wake-up far away, and the being finds the Wendigo by itself, stays beside it and crosses every door it crosses. Only picking another place in the menu gives the controls back. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEnding, ENDING, farAwayWay } from '../src/app/ending.ts';

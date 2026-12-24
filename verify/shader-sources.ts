@@ -13,6 +13,7 @@ import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, 
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
+import { TIMBER_CAST_WGSL, timberWgsl } from '../src/engine/gpu/shaders/timber.wgsl.ts';
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
@@ -37,6 +38,7 @@ import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
+import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
@@ -69,6 +71,8 @@ const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  hyperdrive: hyperdriveWgsl(SEED),
+  'hyperdrive sky': farSkyWgsl(SEED),
   rocks: rockWgsl(SEED),
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
@@ -77,6 +81,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   rowboats: rowboatWgsl(SEED),
+  timber: timberWgsl(SEED),
+  'timber cast': TIMBER_CAST_WGSL,
   wendigo: wendigoWgsl(SEED),
   embers: emberWgsl(SEED, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
   medusas: medusaWgsl(),

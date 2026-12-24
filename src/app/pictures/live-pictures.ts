@@ -1,4 +1,4 @@
-/** @central Gives every entry of a page its living picture. It puts a small canvas before the name of each entry, keeps only the ones that can be seen turning, and readies each of the others once, so a turning page never shows an empty place and what is off the screen costs nothing. Any page with a table of pictures can use it; a page that writes its entries anew calls `renew`, and a page with ever more of them is bound thriftily: what is far from the screen rests and keeps neither mesh nor pixels, and the others are drawn in turns, every second frame. */
+/** @central Gives every entry of a page its living picture. It puts a small canvas before the name of each entry, keeps only the ones that can be seen turning, and readies each of the others once, so a turning page never shows an empty place and what is off the screen costs nothing. An entry marked `data-added` starts its turn after all the others, so putting one in the middle of a menu leaves the others where they were. Any page with a table of pictures can use it; a page that writes its entries anew calls `renew`, and a page with ever more of them is bound thriftily: what is far from the screen rests and keeps neither mesh nor pixels, and the others are drawn in turns, every second frame. */
 import { drawLines, type LineModel } from './line-models.ts';
 
 export type Drawable = LineModel | (() => LineModel);
@@ -33,6 +33,7 @@ export function pictureOf(entry: EntryData, groups: PictureGroups): Drawable | u
 
 export const entriesOf = (root: ParentNode, groups: PictureGroups): readonly HTMLElement[] => [...root.querySelectorAll<HTMLElement>(Object.keys(groups).map((group) => `[data-${group}]`).join())];
 
+const isAdded = ({ dataset }: HTMLElement): number => Number(dataset.added !== undefined);
 const keyOf = ({ dataset }: HTMLElement): string => JSON.stringify({ ...dataset });
 const isOn = (entry: HTMLElement): boolean => (entry.getAttribute('aria-pressed') ?? entry.getAttribute('aria-expanded') ?? 'true') === 'true';
 
@@ -94,7 +95,7 @@ export function bindPictures(root: ParentNode, groups: PictureGroups, isCalm: ()
     const gone = [...living.values()].filter(({ canvas, entry }) => !entry.isConnected || canvas.parentElement !== entry);
     const left = new Map(gone.map((each) => [keyOf(each.entry), each]));
     const kept = new Set([...living.values()].filter((each) => !gone.includes(each)).map(({ entry }) => entry));
-    entriesOf(root, groups).forEach((entry, index) => {
+    [...entriesOf(root, groups)].sort((a, b) => isAdded(a) - isAdded(b)).forEach((entry, index) => {
       if (kept.has(entry)) return;
       const drawable = pictureOf(entry.dataset, groups);
       if (!drawable) throw new Error(`The entry "${entry.textContent?.trim()}" has no picture.`);

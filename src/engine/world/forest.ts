@@ -85,6 +85,7 @@ export type Clearance = (direction: Vec3, metres: number) => boolean;
 
 export interface Forest {
   readonly plots: () => readonly Plot[];
+  readonly plotsFrom: (direction: Vec3) => Iterable<Plot>;
   readonly plantFrom: (direction: Vec3, atOnceMetres?: number) => boolean;
   readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
@@ -220,6 +221,10 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
   let growing: Bed | undefined;
   return {
     plots: () => standing,
+    plotsFrom: function* (direction) {
+      const facing = middles.map((middle) => dot(middle, direction));
+      for (const plot of [...middles.keys()].sort((one, other) => facing[other]! - facing[one]!)) yield plant(plot);
+    },
     plantAround: function* (direction, metres) {
       const closest = Math.cos((metres + halfPlot) / PLANET.radius);
       for (const plot of [...unplanted]) if (dot(middles[plot]!, direction) > closest) yield* plantPatiently(plot);
@@ -268,13 +273,14 @@ export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): V
   return normalize(add(tree.foot, scale(tree.ahead, reach)));
 }
 
-export function nearestMossyWood(forest: Pick<Forest, 'plots' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
-  const leaners = new Map(forest.plots().map((plot) => [plot, plot.trees.filter(({ kind }) => kind === 'leaner').length]));
-  const thickest = Math.max(...leaners.values());
-  if (!(thickest > 0)) return undefined;
-  const mossy = [...leaners].filter(([, count]) => count >= Math.min(FOREST.mossyWoodLeaners, thickest)).map(([plot]) => plot);
-  const nearest = mossy.reduce((best, plot) => (dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot));
-  return clearOfTrunk(forest, nearest.middle);
+export function nearestMossyWood(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
+  let [thickest, middle]: [number, Vec3 | undefined] = [0, undefined];
+  for (const plot of forest.plotsFrom(direction)) {
+    const leaners = plot.trees.filter(({ kind }) => kind === 'leaner').length;
+    if (leaners > thickest) [thickest, middle] = [leaners, plot.middle];
+    if (thickest >= FOREST.mossyWoodLeaners) break;
+  }
+  return middle && clearOfTrunk(forest, middle);
 }
 
 export function bandShare(band: Band, metres: number): number {

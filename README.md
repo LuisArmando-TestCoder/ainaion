@@ -16,6 +16,7 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - Footprints are volume-conserving stamps in the walker's tangent frame and slowly fill back in.
 - Two white giants walk around the planet, always on opposite sides, so only one is ever near enough to be drawn in full. `scripts/import-giant.mjs` rebuilds the skeleton of the source model and writes `assets/giant.bin`; `GIANT` in `src/engine/life/giant/plan.ts` sets how tall they are; `scripts/film-giant.mjs` films the walk and names every frame that flashes.
 - At night some gardens hold a flock of glowing red butterflies: some asleep on the ground, more than half dancing above it, so the flock is seen from afar. Come near and they rise as one flock. Now and then a flock flies a round of its own from garden to garden. It knows nothing of the white giants; one that is in the way is only parted around, by its real body: `src/engine/life/giant/skin-blocks.ts` fits a box to the skin of every bone, and `tests/nightwing-giant.test.ts` fails when a butterfly comes inside one, or when a flock notices a giant before it is close enough to touch. `src/engine/life/nightwings/plan.ts` holds every knob of the flight, `NIGHTWINGS` in `src/engine/world/nightwings.ts` which gardens and how many, `NIGHTWING_LOOK` in `src/engine/gpu/shaders/nightwing.wgsl.ts` the glow. The rules follow Craig Reynolds' boids and Sebastian Lague's MIT-licensed Boids; the code is our own.
+- Every garden on dry land stands on a mesa: level ground out past its hedge, blending into the land around it, so both sides of a garden portal meet on even ground. `MESA` in `src/engine/world/mesas.ts` holds the measures, `ground.ts` joins the mesas into `surfaceHeight` for the CPU and the GPU, and `tests/mesas.test.ts` fails when a garden tilts, a portal shows a step or the edge of a mesa has a seam. Anything that changes the wild terrain goes into `wildHeight`, underneath the mesas.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
 ## Menu pictures
@@ -28,6 +29,14 @@ Every entry of the menu is a tile of glass that holds a slowly turning picture i
 - `npm run pictures -- out.png 4` draws all of them on one sheet; `npm run shot:menu -- folder` photographs the menu over the living world.
 - Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
 - The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
+
+## Hyperdrive
+
+- `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.
+- `world/hyperdrive.ts` turns the ship's speed into the bend. `HYPERDRIVE.lightShare` is the share of light speed shown at full speed.
+- `gpu/hyperdrive-pass.ts` draws it over the finished picture, and nothing at all in plain flight. `HYPERDRIVE_LOOK` in its shader holds the threads, the gas and how far things are drawn out.
+- `app/glance.ts` lets the pilot look round in hyperdrive: drag, or hold C to look back.
+- A page with `data-opens="hyperdrive"` on its body starts in the ship and leaps by itself.
 
 ## Layout
 

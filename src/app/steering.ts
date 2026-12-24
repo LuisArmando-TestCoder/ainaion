@@ -11,6 +11,11 @@ export interface MoveCommand {
   readonly digging: boolean;
 }
 
+export interface Look {
+  readonly aside: number;
+  readonly up: number;
+}
+
 export const STILL: MoveCommand = { ahead: 0, aside: 0, sprinting: false, walking: false, sliding: false, jumping: false, digging: false };
 
 export const STEERING = {
