@@ -16,10 +16,10 @@ __LOOK__
   .right { right: var(--edge); text-align: right; }
   .middle { left: 50%; transform: translateX(-50%); text-align: center; }
   .lines small { display: block; font-size: var(--small); line-height: 1.45; }
-  #open, #sky { --picture: var(--dock); display: flex; align-items: center; gap: 0.6em; height: var(--dock); padding: var(--rim) 1.1em var(--rim) 0.7em; }
+  #open, #sky { --picture: var(--dock); display: flex; align-items: center; gap: 0.6em; height: var(--dock); padding: var(--rim) min(1em, 2.6vw); }
   #open { opacity: 0.85; }
   #open:hover, #open:focus-visible { opacity: 1; text-decoration: none; }
-  #clock { text-align: left; font-variant-numeric: tabular-nums; }
+  #clock { text-align: left; line-height: 1.08; font-variant-numeric: tabular-nums; }
   #stats { visibility: hidden; pointer-events: none; font-variant-numeric: tabular-nums; }
   body:not([data-menu="open"]) #stats[data-pinned] { visibility: visible; }
   #menu { outline: none; position: fixed; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.45s, visibility 0s 0.45s; }
@@ -29,6 +29,7 @@ __LOOK__
   #menu .slides { pointer-events: auto; inset: calc(var(--head) + 12px) var(--edge) var(--base); }
   .status { position: absolute; bottom: var(--rim); left: 0; right: 0; text-align: center; font-weight: 700; }
   .slide-names:has(.status:not(:empty)) button span { opacity: 0 !important; }
+  .slide-names:has(.status:not(:empty)) button > .picture { translate: 0 0 !important; }
   .spread p span { display: inline-block; padding: 0.5em 1.5em; }
   #notice { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font-size: 16px; line-height: 1.6; }
   body[data-state="failed"] #notice { display: grid; }

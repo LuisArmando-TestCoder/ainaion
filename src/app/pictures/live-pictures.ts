@@ -46,9 +46,9 @@ export function bindPictures(root: ParentNode, groups: PictureGroups, isCalm: ()
   const sizes = new ResizeObserver((changes) => {
     for (const { target, contentRect } of changes) {
       const found = living.get(target);
-      const side = Math.round(contentRect.width * Math.min(devicePixelRatio, LIVE_PICTURES.finest));
-      if (!found || side <= 0 || found.canvas.width === side) continue;
-      found.canvas.width = found.canvas.height = side;
+      const [width, height] = [contentRect.width, contentRect.height].map((pixels) => Math.round(pixels * Math.min(devicePixelRatio, LIVE_PICTURES.finest))) as [number, number];
+      if (!found || width <= 0 || height <= 0 || (found.canvas.width === width && found.canvas.height === height)) continue;
+      Object.assign(found.canvas, { width, height });
       blank.add(found);
     }
   });
@@ -93,7 +93,7 @@ export function bindPictures(root: ParentNode, groups: PictureGroups, isCalm: ()
         const { canvas, entry, model } = each;
         const pen = canvas.getContext('2d');
         each.on += (Number(isOn(entry)) - each.on) * follow;
-        if (pen) drawLines(pen, canvas.width, model, { seconds: each.seconds, on: each.on, hour, pace });
+        if (pen) drawLines(pen, canvas.height, model, { seconds: each.seconds, on: each.on, hour, pace }, canvas.width);
         blank.delete(each);
       };
       for (const each of seen) {

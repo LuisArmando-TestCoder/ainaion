@@ -9,7 +9,7 @@ import { SWITCHES } from '../src/app/menu-panel.ts';
 import { linePictures } from '../scripts/lines/pack.ts';
 import { menuPictures } from '../src/app/pictures/catalogue.ts';
 import { ballsAndEdges, lineModel } from '../src/app/pictures/line-form.ts';
-import { LINE_LOOK, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
+import { LINE_LOOK, middleOf, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
 import { pictureOf } from '../src/app/pictures/live-pictures.ts';
 import { bestGrid } from '../src/app/pictures/picture-grid.ts';
 import { createWheelTurn, slideAt, SLIDES } from '../src/app/slides.ts';
@@ -51,18 +51,23 @@ test('an entry without a picture is found out', () => {
 
 test('every picture is light enough to turn, fills its tile and never leaves it', () => {
   const LINES = { fewest: 1, most: 1900 };
-  for (const { name, frames, faces, lines, pitch, sways } of drawn) {
+  for (const { name, frames, faces, lines, pitch, sways, reach, anchors } of drawn) {
     const count = frames[0]!.length / 3;
     assert.ok(lines.length / 4 >= LINES.fewest && lines.length / 4 <= LINES.most, `${name} has ${lines.length / 4} lines`);
     assert.ok(frames.every((points) => points.length === count * 3 && points.every(Number.isFinite)), `${name} is torn`);
     assert.ok(faces.every((corner) => corner < count) && lines.every((value, index) => index % 4 > 1 || value < count), `${name} joins corners it does not have`);
-    let far = 0;
+    let [across, up] = [0, 0];
     for (let look = 0; look < 40; look++) {
       const turn = sways ? LINE_LOOK.swayTurn * Math.sin(look) : (2 * Math.PI * look) / 40;
       const view = { ct: Math.cos(turn), st: Math.sin(turn), cp: Math.cos(pitch), sp: Math.sin(pitch) };
-      for (const points of frames) for (let at = 0; at < points.length; at += 3) far = Math.max(far, ...seenAt(view, points[at]!, points[at + 1]!, points[at + 2]!).map(Math.abs));
+      for (const points of frames) {
+        const places = Array.from({ length: count }, (_, point) => seenAt(view, points[point * 3]!, points[point * 3 + 1]!, points[point * 3 + 2]!)).flat();
+        const middle = middleOf(places, anchors);
+        places.forEach((place, index) => (index % 2 === 0 ? (across = Math.max(across, Math.abs(place - middle[0]))) : (up = Math.max(up, Math.abs(place - middle[1])))));
+      }
     }
-    assert.ok(far > 0.9 && far * LINE_LOOK.fills < 1, `${name} reaches ${far.toFixed(2)} of its half tile`);
+    assert.equal(Math.max(...reach).toFixed(6), '1.000000', `${name} does not fill its tile`);
+    assert.ok(across * LINE_LOOK.fills < reach[0] && up * LINE_LOOK.fills < reach[1], `${name} reaches ${across.toFixed(2)} by ${up.toFixed(2)} of ${reach.map((far) => far.toFixed(2)).join(' by ')}`);
   }
 });
 

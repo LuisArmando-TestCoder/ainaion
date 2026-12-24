@@ -190,7 +190,7 @@ const running = (): Form => standing(walking(6.4), 1.7);
 const blowing = (): Form => {
   const ground = meadow();
   const bent = moving(placed(standing(tree('sapling', 8, { boughs: 6, clumps: 6 }), 1.25), { at: on(ground, 0, 0, 0.01) }), (share) => ([x, y, z]) => [x + (0.34 + 0.07 * wave(share)) * Math.max(0, y) ** 1.7, y - 0.12 * Math.max(0, y) ** 2, z]);
-  return joined(ground.form, bent, grassOn(ground, 22, 1, 0.2, 0.3), ...listed(8, (share, index) => streak((along) => [2.2 * (along - 0.5), 0.35 + 0.95 * share + 0.09 * Math.sin(along * 7 + index), 0.7 * Math.cos(index * 2.4)], index * 5, 0.34)));
+  return joined(ground.form, bent, grassOn(ground, 22, 1, 0.2, 0.3), ...listed(8, (share, index) => streak((along) => [2.2 * (along - 0.5), 0.02 + 0.8 * share + 0.09 * Math.sin(along * 7 + index), 0.7 * Math.cos(index * 2.4)], index * 5, 0.34)));
 };
 const rays = (): Form => joined(sun([0, 0, -0.4], 0.42, { rays: 18, from: 1.25, to: 2.3 }), swim(0.85, Math.PI / 2, [0, -0.02, 0.35], 220));
 const eyes = (): Form => {
@@ -259,11 +259,12 @@ const dig = (): Form => {
   }));
 };
 const hand = (): Form => joined(placed(centred(figurePart('^(hand|thumb|index|middle|ring|pinky).*R$', 420), 1.7), { roll: 1.25 }), star([0, 1.02, 0], 0.14), star([0.28, 0.9, 0.1], 0.07, 0.4), star([-0.26, 0.92, -0.1], 0.07, 0.7));
-const faster = (): Form => joined(placed(craft(0.3), { size: 1.4 }), ...listed(16, (_, index) => {
-  const [turn, out] = [index * 2.39996, 0.45 + 0.5 * scattered(index, 1)];
-  return streak((along) => [out * Math.cos(turn), out * Math.sin(turn) * 0.8, 1.3 - 2.6 * along], index * 5, 0.5, 2);
+const faster = (): Form => joined(placed(craft(0.3), { size: 1.7 }), ...listed(16, (_, index) => {
+  const pair = index % 8;
+  const [turn, out] = [pair * 2.39996 + (index < 8 ? 0 : Math.PI), 0.34 + 0.3 * scattered(pair, 1)];
+  return streak((along) => [out * Math.cos(turn), out * Math.sin(turn) * 0.8, 1.3 - 2.6 * along], pair * 5, 0.5, 2);
 }));
-const pulling = (): Form => joined(placed(oars(90), { size: 0.42 }), ...[-0.98, 0.98].flatMap((x) => [0.12, 0.24].map((size) => placed(circle([0, 0, 0], size, 16, 'y'), { at: [x, 0.02, -0.08] }))));
+const pulling = (): Form => placed(joined(placed(oars(90), { size: 0.42 }), ...[-0.98, 0.98].flatMap((x) => [0.12, 0.24].map((size) => placed(circle([0, 0, 0], size, 16, 'y'), { at: [x, 0.02, -0.08] })))), { turn: 0.6 });
 const look = (): Form => {
   const lid = (side: number): Form => strandMoving((share) => listed(17, (along): Vec3 => [2 * along - 1, side * (0.52 - 0.08 * Math.max(0, wave(share))) * Math.sin(Math.PI * along) ** 0.9, 0.25 * Math.sin(Math.PI * along)]));
   const iris = moving(joined(circle([0, 0, 0.3], 0.34, 24), circle([0, 0, 0.34], 0.15, 16), ...listed(12, (_, index) => strand([[0.17 * Math.cos((TURN * index) / 12), 0.17 * Math.sin((TURN * index) / 12), 0.34], [0.31 * Math.cos((TURN * index) / 12), 0.31 * Math.sin((TURN * index) / 12), 0.3]]))), (share) => ([x, y, z]) => [x + 0.2 * wave(share), y, z]);
@@ -291,7 +292,7 @@ export const PICTURES = {
     gravel: () => picture(tundra(), land),
     rock: () => picture(boulders(), land),
     water: () => picture(water(), land),
-    boat: () => picture(boatOut(), land),
+    boat: () => picture(boatOut(), { ...land, pitch: 0.62 }),
     evening: () => picture(valley(), { pitch: 0.3, sways: true }),
     garden: () => picture(garden(), land),
     ruins: () => picture(sanctuary(), { pitch: 0.5 }),
@@ -305,11 +306,11 @@ export const PICTURES = {
     'nightwing-giant': () => picture(joined(placed(giant(420), { size: 2 }), crossing(12, 1, 0.5, 1.9, 1.5)), { ...alive, seconds: 9 }),
     'whale-rays': () => picture(beforeSun(), { ...sky, seconds: 9 }),
     medusas: () => picture(shoal(), { pitch: 0.1, seconds: 5 }),
-    ships: () => picture(fleet(), { pitch: 0.36 }),
-    'ship-formation': () => picture(formation(), { pitch: 0.55 }),
+    ships: () => picture(fleet(), { pitch: 0.62 }),
+    'ship-formation': () => picture(formation(), { pitch: 0.8 }),
     'ship-stunt': () => picture(stunt(), { pitch: 0.2, seconds: 8 }),
-    'ship-crash': () => picture(crash(), { pitch: 0.3, seconds: 7 }),
-    'great-ship': () => picture(tailward(greatShip()), { pitch: 0.36 }),
+    'ship-crash': () => picture(crash(), { pitch: 0.6, seconds: 7 }),
+    'great-ship': () => picture(tailward(greatShip()), { pitch: 0.65 }),
   },
   night: {
     sand: () => picture(inNight(sand(), 1.15), { ...land, sways: true }),
@@ -319,7 +320,7 @@ export const PICTURES = {
   },
   hour: { dawn: () => picture(dawn(), sky), noon: () => picture(noon(), sky), dusk: () => picture(dusk(), sky), midnight: () => picture(midnight(), sky) },
   cheat: {
-    sprint: () => picture(running(), { ...alive, seconds: 1.3 }),
+    sprint: () => picture(running(), { ...alive, seconds: 1.6 }),
     wind: () => picture(blowing(), { ...land, sways: true, seconds: 3 }),
     rays: () => picture(rays(), { ...sky, seconds: 7 }),
     eyes: () => picture(eyes(), { pitch: 0.12 }),
@@ -330,15 +331,15 @@ export const PICTURES = {
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
-    sprint: () => picture(running(), { ...alive, seconds: 1.3 }),
+    sprint: () => picture(running(), { ...alive, seconds: 1.6 }),
     jump: () => picture(jump(), { pitch: 0.16, seconds: 2.4 }),
     slide: () => picture(slide(), { pitch: 0.16, seconds: 1.6 }),
     pace: () => picture(pace(), { ...alive, seconds: 1.7 }),
     dig: () => picture(dig(), { pitch: 0.5, seconds: 2.6 }),
     use: () => picture(hand(), { ...alive, seconds: 4 }),
-    hyperdrive: () => picture(faster(), { pitch: 0.2, seconds: 1.4, sways: true }),
-    boat: () => picture(rowing(), { pitch: 0.42, seconds: 5 }),
-    oars: () => picture(pulling(), { pitch: 0.5, seconds: 3, sways: true }),
+    hyperdrive: () => picture(faster(), { pitch: 0.55, seconds: 1.4, sways: true }),
+    boat: () => picture(rowing(), { pitch: 0.7, seconds: 5 }),
+    oars: () => picture(pulling(), { pitch: 0.85, seconds: 3, sways: true }),
     look: () => picture(look(), { ...sky, seconds: 5 }),
     rise: () => picture(rise(), { ...alive, seconds: 4 }),
   },

@@ -1,5 +1,5 @@
 /** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. */
-export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.5, besideFigure: 0.24 } as const;
+export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, besideFigure: 0.24 } as const;
 
 export interface Room {
   readonly count: number;
@@ -44,7 +44,7 @@ function fit(entries: HTMLElement, width: number, height: number): void {
   const isBesideFigure = entries.dataset.beside === 'figure' && innerWidth > innerHeight;
   const pad = PICTURE_GRID.padEms * parseFloat(fontSize);
   const { columns, picture, cell, gap } = bestGrid({ pad, count: each.length, width, height, nameHeight: lines * parseFloat(lineHeight) + 0.3 * parseFloat(fontSize), narrowest: longest * PICTURE_GRID.letterEms * parseFloat(fontSize) + 0.8 * pad, ...(isBesideFigure && { between: PICTURE_GRID.besideFigure * innerHeight }) });
-  const sizes = { '--picture': picture, '--cell': cell, '--gap': gap, '--pad': pad, '--wide': columns * cell + (columns - 1) * gap + 1 };
+  const sizes = { '--picture': picture, '--across': cell - 2 * pad, '--cell': cell, '--gap': gap, '--pad': pad, '--wide': columns * cell + (columns - 1) * gap + 1 };
   Object.entries(sizes).forEach(([name, pixels]) => entries.style.setProperty(name, `${pixels}px`));
   each.forEach((entry, index) => {
     if (!(entry instanceof HTMLElement)) return;
