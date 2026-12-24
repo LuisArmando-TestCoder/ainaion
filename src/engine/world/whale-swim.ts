@@ -56,7 +56,7 @@ export function heaveAt(behind: number, strokes: number): number {
 
 function bendOf(whale: Whale, seconds: number): readonly [aside: number, upward: number] {
   const [before, now, after] = [whaleAt(whale, seconds - 1), whaleAt(whale, seconds), whaleAt(whale, seconds + 1)];
-  const metres = length(sub(after.at, before.at));
+  const metres = length(sub(after.at, before.at)) || 1;
   const turned = scale(sub(after.heading, before.heading), whale.lengthMetres / metres);
   return [dot(turned, cross(now.back, now.heading)), dot(turned, now.back)];
 }

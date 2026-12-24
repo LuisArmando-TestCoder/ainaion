@@ -11,6 +11,7 @@ const PRINT_TOLERANCE = 2e-3;
 const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const SEEDS = [7, 1, 2024];
+const LEAP = { seconds: 360, whale: 2, from: [0.4, -1, -0.1], neonShare: 0.02 };
 
 const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
@@ -71,6 +72,30 @@ const stopped = await world.evaluate(async () => {
 });
 failed ||= stopped !== '';
 console.log(stopped ? `FAIL the built world stops: ${stopped}` : 'ok the built world starts and draws without a GPU error');
+const neonShare = await world.evaluate(async ({ seconds, whale, from }) => {
+  const [width, height] = [320, 180];
+  window.ainaion.watchWhale(whale, from);
+  window.ainaion.skip(seconds);
+  for (let frame = 0; frame < 6; frame++) {
+    await window.ainaion.capture(64, 36);
+    window.ainaion.advance(0.1);
+  }
+  const picture = new Image();
+  picture.src = await window.ainaion.capture(width, height);
+  await picture.decode();
+  const pen = new OffscreenCanvas(width, height).getContext('2d');
+  pen.drawImage(picture, 0, 0);
+  const { data } = pen.getImageData(0, 0, width, height);
+  let neon = 0;
+  for (let at = 0; at < data.length; at += 4) {
+    const colours = [data[at], data[at + 1], data[at + 2]];
+    if (Math.max(...colours) > 150 && Math.max(...colours) - Math.min(...colours) > 90) neon += 1;
+  }
+  return neon / (width * height);
+}, LEAP);
+const nebulaOk = neonShare > LEAP.neonShare;
+failed ||= !nebulaOk;
+console.log(`${nebulaOk ? 'ok' : 'FAIL'} after the clock leaps, a whale's nebula still shines over ${(100 * neonShare).toFixed(1)}% of the picture`);
 await browser.close();
 server.close();
 process.exit(failed ? 1 : 0);

@@ -1,4 +1,4 @@
-/** @central The living herd. Two whales chase the sun for whoever watches, one at dawn and one at dusk, and a calf swims in the first one's wake; the others keep their rings. A chaser is steered, never placed: it always swims at its own pace, turns no tighter than its body allows and leans into turns slowly, aiming at a point a little ahead on the eight of whale-chase.ts. It widens or narrows its eight a little so that it is in the crossing when the sun is. Each path is planned a minute ahead and planned again while the watcher moves; what comes in the next few seconds never changes, so nothing jumps. Only a leap of the clock lays the herd down anew. */
+/** @central The living herd. Two whales chase the sun for whoever watches, one at dawn and one at dusk, and a calf swims in the first one's wake; the others keep their rings. A chaser is steered, never placed: it always swims at its own pace, turns no tighter than its body allows and leans into turns slowly, aiming at a point a little ahead on the eight of whale-chase.ts. It widens or narrows its eight a little so that it is in the crossing when the sun is. Each path is planned a minute ahead and planned again while the watcher moves; what comes in the next few seconds never changes, so nothing jumps. Only a leap of the clock lays the herd down anew; a moment outside the plan is swum straight on, because a whale that stood still would have no heading and would break the fluid around it for good. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Planet } from './planet.ts';
 import { PLANET } from './terrain-params.ts';
@@ -126,8 +126,10 @@ function createChaser(whale: Whale, twilight: Twilight, horizon: Horizon) {
     planFrom(Math.ceil((seconds + WHALE_HERD.settledSeconds) / stepSeconds) - first, viewer);
   };
   const placeAt = (index: number): Vec3 => {
-    const { up, altitude } = track[clamped(index, 0, track.length - 1)]!;
-    return scale(up, altitude);
+    const planned = clamped(index, 0, track.length - 1);
+    const { up, altitude, heading } = track[planned]!;
+    const beyond = ((index - planned) * pace * stepSeconds) / altitude;
+    return scale(add(scale(up, Math.cos(beyond)), scale(heading, Math.sin(beyond))), altitude);
   };
   const swims = (seconds: number): Vec3 => {
     const at = seconds / stepSeconds - first;

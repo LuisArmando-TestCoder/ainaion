@@ -1,5 +1,6 @@
 /** @central The chasing whales: wherever someone stands, one is before the sun at their dawn and one at their dusk. They are only ever steered: always at their own pace, never tighter than their body turns, never jumping, whatever the watcher does, and the path a minute ahead can be trusted while the watcher stands still. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
@@ -8,6 +9,8 @@ import { ringPace, type Whale, whaleAt } from '../src/engine/world/space-whale.t
 import { beforeSun } from '../src/engine/world/sun-rays.ts';
 import { roomOf } from '../src/engine/world/whale-room.ts';
 import { HALF_EIGHT, horizonOver, lengthBefore, phaseBefore, sunMeeting, type Twilight, WHALE_CHASE } from '../src/engine/world/whale-chase.ts';
+import { parseWhale } from '../src/engine/world/whale-rig.ts';
+import { packPushers, PUSHER_FLOATS } from '../src/engine/world/whale-swim.ts';
 import { createWhaleHerd, WHALE_HERD, type WhaleHerd } from '../src/engine/world/whale-herd.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
@@ -99,4 +102,18 @@ test('the length along the eight and the phase are each other the other way roun
   for (let phase = -9; phase < 9; phase += 0.37) assert.ok(Math.abs(phaseBefore(lengthBefore(phase)) - phase) < 1e-6);
   assert.ok(Math.abs(lengthBefore(Math.PI) - HALF_EIGHT) < 1e-9 && lengthBefore(0) === 0);
   assert.ok(WHALE_HERD.plannedSeconds > 60);
+});
+
+test('when the clock leaps before the herd is laid anew, every whale still swims at its own pace and stirs its gas', () => {
+  const { bones } = parseWhale(readFileSync(new URL('../assets/whale.bin', import.meta.url)));
+  const herd = createWhaleHerd(planet, standAt(PLACES[3]!), 0);
+  const pushing = new Float32Array(bones.length * PUSHER_FLOATS);
+  for (const leap of [-DAY_SECONDS, -60, -31, 41, 42, 71, 72, 73, 90, 360, DAY_SECONDS - 1]) {
+    herd.whales.forEach((whale, index) => {
+      const metres = distanceBetween(whale.swims?.(leap + 1) ?? whaleAt(whale, leap + 1).at, whaleAt(whale, leap).at);
+      assert.ok(metres > 1, `whale ${index} swims ${metres.toFixed(2)} m in a second after a leap of ${leap} s`);
+      packPushers(whale, bones, leap, pushing);
+      assert.ok(pushing.every(Number.isFinite), `whale ${index} pushes its gas by no number after a leap of ${leap} s`);
+    });
+  }
 });
