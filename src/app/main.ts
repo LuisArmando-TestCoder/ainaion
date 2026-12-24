@@ -442,7 +442,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     stats = renderer.render(viewFor(output, detail), output, adventure.isSeated() ? new Set([...skipped, 'figure' as const]) : skipped);
   };
 
-  const readout = createReadout(document.getElementById('clock'), speedElement);
+  const readout = createReadout(document.getElementById('clock'), [speedElement, document.querySelector('[data-speed]')]);
   let scale = startingScale();
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = stepBlend;
