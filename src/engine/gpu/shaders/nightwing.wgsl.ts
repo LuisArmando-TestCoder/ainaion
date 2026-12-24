@@ -99,7 +99,7 @@ fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.isWing = select(1.0, 0.0, part == 0u);
-  out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(widened, ${f(LOOK.farFades)});
+  out.bright = night * reach * exp(-away / ${f(LOOK.airMetres)}) / pow(max(widened, 0.0), ${f(LOOK.farFades)});
   out.far = smoothstep(1.0, 2.0, widened);
   let paint = u32(fly.traits.x + 0.5);
   out.heart = HEARTS[paint];
