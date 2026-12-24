@@ -104,3 +104,5 @@ export * from './paths.ts';
 export * from './ground-map.ts';
 export * from './butterflies.ts';
 export * from './white-room.ts';
+export * from './relativity.ts';
+export * from './hyperdrive.ts';

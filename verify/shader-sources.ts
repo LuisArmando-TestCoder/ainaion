@@ -37,6 +37,7 @@ import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
+import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
@@ -69,6 +70,8 @@ const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  hyperdrive: hyperdriveWgsl(SEED),
+  'hyperdrive sky': farSkyWgsl(SEED),
   rocks: rockWgsl(SEED),
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),

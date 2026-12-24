@@ -12,7 +12,7 @@ import { PLANET } from '../src/engine/world/terrain-params.ts';
 import type { Sight } from '../src/engine/world/voxel-sight.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 
-const COVERS_A_PICTURE = ['glass', 'glass light', 'portal', 'composite', 'sky', 'screen cover', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'prism lights', 'prism flares', 'prism', 'void mask', 'halo', 'whale nebula', 'whale shade', 'sand bed', 'ship drag', 'cloud shade', 'white room', 'white room being', 'molecule', 'moleculeMirror'];
+const COVERS_A_PICTURE = ['glass', 'glass light', 'portal', 'composite', 'hyperdrive', 'hyperdrive sky', 'sky', 'screen cover', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'prism lights', 'prism flares', 'prism', 'void mask', 'halo', 'whale nebula', 'whale shade', 'sand bed', 'ship drag', 'cloud shade', 'white room', 'white room being', 'molecule', 'moleculeMirror'];
 const RAYS_FROM_THE_EXIT = ['composite', 'sky', 'whale nebula'];
 
 const near = portalOn([0, PLANET.radius, 0], [0, PLANET.radius, 10]);

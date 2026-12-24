@@ -44,7 +44,7 @@ export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants:
   return withPortals({ ...view, ...sky, ...wrecks, casting: [...(isAboard ? [] : [being!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | 'boats' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck'> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | 'boats' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
