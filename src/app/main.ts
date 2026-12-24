@@ -695,7 +695,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     sound.slow(motion.openness());
     const clock = localClock(simulation.walker().position, simulation.seconds());
     menu.paint(frameSeconds, clock.hour);
-    if (motion.openness() > 0) glass = laboratory.isOpen() ? [] : menu.glass(frameSeconds);
+    if (motion.openness() > 0) glass = laboratory.isOpen() ? laboratory.glass(frameSeconds) : menu.glass(frameSeconds);
     if (!opening) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;

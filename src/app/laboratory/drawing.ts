@@ -1,6 +1,5 @@
-/** @central The flat drawing of a molecule, seen from the side that shows most of it. Nearer atoms cover farther ones. */
+/** @central The flat drawing of a molecule in fine white lines, for a page that cannot draw it turning. It is seen from the side that shows most of it. Nearer atoms cover farther ones. */
 import { elementOf, type Molecule, type Place } from '../../engine/matter/index.ts';
-import { isDark, paintOf } from './paint.ts';
 
 type Axis = readonly [number, number, number];
 const dot = (a: Axis, b: Axis): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -44,14 +43,14 @@ export function drawMolecule({ atoms, bonds }: Molecule, places: readonly Place[
     const side = { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
     return Array.from({ length: Math.min(3, pairs) }, (_, index) => {
       const shift = (index - (Math.min(3, pairs) - 1) / 2) * 6;
-      return { z: Math.min(a.z, b.z) - 0.01, mark: `<line x1="${(a.x + side.x * shift).toFixed(1)}" y1="${(a.y + side.y * shift).toFixed(1)}" x2="${(b.x + side.x * shift).toFixed(1)}" y2="${(b.y + side.y * shift).toFixed(1)}" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>` };
+      return { z: Math.min(a.z, b.z) - 0.01, mark: `<line x1="${(a.x + side.x * shift).toFixed(1)}" y1="${(a.y + side.y * shift).toFixed(1)}" x2="${(b.x + side.x * shift).toFixed(1)}" y2="${(b.y + side.y * shift).toFixed(1)}" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>` };
     });
   });
   const balls = seen.map(({ x, y, z }, atom) => {
     const symbol = atoms[atom]!;
-    const paint = paintOf(symbol);
     const radius = radiusOf(symbol);
-    return { z, mark: `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius.toFixed(1)}" fill="${paint}" stroke="rgba(18,20,43,.35)"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${isDark(paint) ? '#fdeadd' : '#12142b'}">${symbol}</text>` };
+    const [across, down] = [x.toFixed(1), y.toFixed(1)];
+    return { z, mark: `<circle cx="${across}" cy="${down}" r="${radius.toFixed(1)}" fill="#12142b" stroke="currentColor" stroke-width="1.4"/><text x="${across}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${symbol}</text>` };
   });
   const marks = [...rods, ...balls].sort((a, b) => a.z - b.z).map(({ mark }) => mark).join('');
   return `<svg role="img" aria-label="${label}" viewBox="${-reachX} ${-reachY} ${2 * reachX} ${2 * reachY}" style="--w:${Math.round(2 * reachX)}">${marks}</svg>`;

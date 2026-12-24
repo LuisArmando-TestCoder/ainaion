@@ -25,6 +25,7 @@ export interface Ball {
 
 const NOBODY = 0xffff;
 const LEAP = 0.2;
+const SOLID_LEAP = 0.65;
 const LOOKS = 24;
 const FITTINGS = 4;
 const TURNING: Movement = { seconds: 6, sways: false, beat: 'time', pitch: 0.3 };
@@ -88,8 +89,8 @@ type Reach = PackedPicture['reach'];
 function anchorsOf({ frames, faces }: Form, size: number): readonly number[] {
   const solid = new Set(faces.flat());
   const every = frames[0]!.map((_, point) => point);
-  const leaps = (point: number): boolean => frames.some((each, index) => Math.hypot(...add(each[point]!, scale(frames[(index + 1) % frames.length]![point]!, -1))) * size > LEAP);
-  const kept = every.filter((point) => solid.has(point) || !leaps(point));
+  const leapOf = (point: number): number => frames.reduce((most, each, index) => Math.max(most, Math.hypot(...add(each[point]!, scale(frames[(index + 1) % frames.length]![point]!, -1))) * size), 0);
+  const kept = every.filter((point) => leapOf(point) <= (solid.has(point) ? SOLID_LEAP : LEAP));
   return kept.length > 0 ? kept : every;
 }
 

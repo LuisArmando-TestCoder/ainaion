@@ -1,7 +1,8 @@
 import { bundled } from './bundling.mjs';
+import { lineModels } from './line-models.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const script = await bundled('preview/laboratory.ts');
+const script = await bundled('preview/laboratory.ts', [lineModels]);
 const shell = await readFile('preview/laboratory.html', 'utf8');
 const look = await readFile('src/app/look.css', 'utf8');
 const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');

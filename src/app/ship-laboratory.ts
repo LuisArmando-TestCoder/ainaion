@@ -9,6 +9,7 @@ export interface ShipLaboratory {
   readonly isOpen: () => boolean;
   readonly open: () => void;
   readonly mirror: (world: GPUTexture) => void;
+  readonly glass: Laboratory['glass'];
 }
 
 export function createShipLaboratory(page: HTMLElement, cabinet: Pick<Cabinet, 'open'>, how: Pick<LaboratoryParts, 'canMine' | 'world'>, mayOpen: () => boolean, signal: AbortSignal): ShipLaboratory {
@@ -39,5 +40,5 @@ export function createShipLaboratory(page: HTMLElement, cabinet: Pick<Cabinet, '
     { signal, capture: true },
   );
   signal.addEventListener('abort', close, { once: true });
-  return { isOpen: () => visit !== undefined, open, mirror: (world) => shown?.mirror(world) };
+  return { isOpen: () => visit !== undefined, open, mirror: (world) => shown?.mirror(world), glass: (frameSeconds) => shown?.glass(frameSeconds) ?? [] };
 }

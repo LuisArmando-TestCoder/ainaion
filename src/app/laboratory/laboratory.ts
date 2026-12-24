@@ -3,6 +3,7 @@ import { startFixedStepLoop } from '../../engine/clock/index.ts';
 import {
   atomsIn,
   ROCKS,
+  type RockKind,
   ELEMENTS,
   type Element,
   elementOf,
@@ -34,8 +35,12 @@ import { drawMolecule } from './drawing.ts';
 import { createMoleculeView, type MoleculeView } from './molecule-view.ts';
 import { layPage, type PageRoom, roomFor } from './leaves.ts';
 import { LOOK } from './look.ts';
+import { bindGlass, type GlassPanels } from '../pictures/glass-panels.ts';
+import { bindPictures } from '../pictures/live-pictures.ts';
 import { LABORATORY, PAGES, type PageName } from './page.ts';
-import { INKS, isDark, paintOf } from './paint.ts';
+import { createWireShelf, wireAtom, wireMolecule, wirePair } from './wire-forms.ts';
+import { atomBall, atomPaint, sign, type Sign, type SignModels, signs } from './sign.ts';
+import type { SignName } from './signs.ts';
 import type { Sized } from './pour.ts';
 import { celsiusText, countMarkup, escaped, formulaMarkup, namedFromText, nameMarkup, notationMarkup, powerMarkup, spokenMarkup, TRAIT_WORDS, weightText, whyText } from './wording.ts';
 
@@ -54,6 +59,7 @@ export interface LaboratoryParts {
   readonly names: Names;
   readonly notes: ReadonlyMap<string, string>;
   readonly proof: Proof;
+  readonly pictures: SignModels;
   readonly world: GPUDevice | undefined;
   readonly canMine: boolean;
   readonly onClose: (() => void) | undefined;
@@ -68,16 +74,22 @@ export interface Laboratory {
   readonly goTo: (page: PageName) => void;
   readonly mirror: (world: GPUTexture) => void;
   readonly draw: () => void;
+  readonly glass: GlassPanels['shown'];
   readonly isReady: Promise<void>;
 }
 
+const NOON = 12;
+const FIRST_ROCK = { kind: 'stone', across: 10 } as const satisfies { kind: RockKind; across: number };
 const FULLEST_POWER = 34;
+const SIGNS_IN_A_ROW = 3;
+const DOT = 3.4;
+const CENTRED_LEAN = 0.04;
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
 const NAME_LENGTHS = { short: 14, long: 30, longest: 60 } as const;
 
-const NAMES_PER_PIECE = 14;
+const NAMES_PER_PIECE = 10;
 
 const BLOCKS = [['main', 8], ['middle', 10], ['inner', 8]] as const;
 type Block = (typeof BLOCKS)[number][0];
@@ -95,48 +107,26 @@ const placeInTable = (element: Element): string => {
 };
 
 const cell = (element: Element, data: string, isChosen: boolean, amount: string, full: number): string =>
-  `<button data-key="${element.symbol}" ${data}${amount ? '' : ' data-none'} aria-pressed="${isChosen}" aria-label="${element.name}" style="${placeInTable(element)};--full:${full.toFixed(1)}%;--fill:${paintOf(element.symbol)}"><b>${element.symbol}</b><small>${amount}</small><i class="line"></i></button>`;
-const tableOf = (cellOf: (element: Element) => string): readonly string[] => BLOCKS.map(([block, across]) => `<div class="piece block" style="--across:${across}">${ELEMENTS.filter((element) => blockOf(element) === block).map(cellOf).join('')}</div>`);
+  `<button data-key="${element.symbol}" ${data}${amount ? '' : ' data-none'} aria-pressed="${isChosen}" aria-label="${element.name}" style="${placeInTable(element)};--full:${full.toFixed(1)}%;${atomPaint(element.symbol)}">${atomBall(element.symbol)}<small>${amount}</small><i class="line"></i></button>`;
+const tableOf = (cellOf: (element: Element) => string): readonly string[] => BLOCKS.map(([block, across]) => `<div data-glass="card" class="piece block" style="--across:${across}">${ELEMENTS.filter((element) => blockOf(element) === block).map(cellOf).join('')}</div>`);
 
-const piece = (markup: string, lane = '', kind = ''): string => (markup ? `<div class="piece ${kind}"${lane && ` data-lane="${lane}"`}>${markup}</div>` : '');
+const piece = (markup: string, lane = '', kind = ''): string => (markup ? `<div data-glass="card" class="piece ${kind}"${lane && ` data-lane="${lane}"`}>${markup}</div>` : '');
 
 const lengthOf = (name: string): string => Object.entries(NAME_LENGTHS).find(([, most]) => name.length <= most)?.[0] ?? 'endless';
 const heading = (name: string, under = ''): string => `<h1 data-length="${lengthOf(name)}">${nameMarkup(name)}</h1>${under ? `<small>${under}</small>` : ''}`;
-const listed = (facts: readonly (readonly [string, string])[]): string => `<dl class="facts">${facts.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('')}</dl>`;
-
-function shellRings({ shells, symbol }: Element): string {
-  const reach = 22 + shells.length * 11;
-  const rings = shells.map((count, shell) => {
-    const radius = 26 + shell * 11;
-    const isOuter = shell === shells.length - 1;
-    const dots = Array.from({ length: count }, (_, index) => {
-      const turn = (index / count) * Math.PI * 2 - Math.PI / 2;
-      return `<circle cx="${(Math.cos(turn) * radius).toFixed(1)}" cy="${(Math.sin(turn) * radius).toFixed(1)}" r="${isOuter ? 3.4 : 1.7}" fill="${isOuter ? INKS.ember : 'currentColor'}"/>`;
-    });
-    return `<circle r="${radius}" fill="none" stroke="currentColor" stroke-opacity=".6"/>${dots.join('')}`;
-  });
-  const paint = paintOf(symbol);
-  return `<svg viewBox="${-reach - 6} ${-reach - 6} ${2 * reach + 12} ${2 * reach + 12}" role="img" aria-label="${shells.length} shells holding ${shells.join(', ')} electrons">${rings.join('')}<circle r="19" fill="${paint}"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="${isDark(paint) ? INKS.pale : INKS.deep}">${symbol}</text></svg>`;
-}
-
-function leanDrawing(a: Element, b: Element, lean: number): string {
-  const shift = lean * 74;
-  const ball = (element: Element, x: number, pull: number): string => {
-    const paint = paintOf(element.symbol);
-    const radius = 20 + element.radii[0]! * 9 + pull * 7;
-    return `<circle cx="${x}" cy="46" r="${radius.toFixed(1)}" fill="${paint}"/><text x="${x}" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="${isDark(paint) ? INKS.pale : INKS.deep}">${element.symbol}</text>`;
-  };
-  return `<svg viewBox="22 0 256 92" role="img" aria-label="The shared pair sits ${Math.abs(lean) < 0.04 ? 'in the middle' : `toward ${lean > 0 ? b.name : a.name}`}"><line x1="60" y1="46" x2="240" y2="46" stroke="currentColor" stroke-width="3"/>${ball(a, 60, -lean)}${ball(b, 240, lean)}<circle cx="${150 + shift - 6}" cy="46" r="6" fill="#fff" stroke="${INKS.deep}"/><circle cx="${150 + shift + 8}" cy="46" r="6" fill="#fff" stroke="${INKS.deep}"/></svg>`;
-}
+const signsOf = (all: readonly (Sign | false | undefined | 0)[]): string => signs(all.filter((each): each is Sign => Boolean(each)));
+const wire = (name: string, label: string): string => `<div class="wire" data-wire="${name}" role="img" aria-label="${label}"></div>`;
+const atomBallOf = ({ symbol }: Element): string => `<span style="${atomPaint(symbol)}">${atomBall(symbol)}</span>`;
+const pictured = (picture: SignName, words: string): string => `<div class="told">${sign({ picture, name: '' })}<p>${words}</p></div>`;
 
 function proofDrawing({ points }: Proof): string {
   const most = 14000;
   const [wide, tall, left, low] = [390, 330, 68, 288];
   const x = (value: number): number => left + (value / most) * (wide - left - 12);
   const y = (value: number): number => low - (value / most) * (low - 14);
-  const dots = points.filter(([real]) => real! < most).map(([real, found]) => `<circle cx="${x(real!).toFixed(1)}" cy="${y(found!).toFixed(1)}" r="3.4" fill="${INKS.ember}" fill-opacity=".62"/>`);
+  const dots = points.filter(([real]) => real! < most).map(([real, found]) => `M${(x(real!) - DOT).toFixed(1)} ${y(found!).toFixed(1)}a${DOT} ${DOT} 0 1 0 ${2 * DOT} 0a${DOT} ${DOT} 0 1 0 ${-2 * DOT} 0`);
   const marks = [0, 4000, 8000, 12000].map((value) => `<text x="${x(value)}" y="${low + 18}" text-anchor="middle">${value.toLocaleString('en')}</text><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end">${value ? value.toLocaleString('en') : ''}</text>`);
-  return `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Energy worked out here against energy measured in laboratories. The dots lie along the diagonal."><line x1="${x(0)}" y1="${y(0)}" x2="${x(most)}" y2="${y(most)}" stroke="currentColor"/>${dots.join('')}${marks.join('')}<text x="${wide - 12}" y="${tall - 4}" text-anchor="end">measured, kJ/mol</text><text x="${left + 6}" y="16">worked out here, kJ/mol</text></svg>`;
+  return `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Energy worked out here against energy measured in laboratories. The dots lie along the diagonal."><line x1="${x(0)}" y1="${y(0)}" x2="${x(most)}" y2="${y(most)}" stroke="currentColor"/><path d="${dots.join('')}" fill="none" stroke="currentColor" stroke-opacity=".7"/>${marks.join('')}<text x="${wide - 12}" y="${tall - 4}" text-anchor="end">measured, kJ/mol</text><text x="${left + 6}" y="16">worked out here, kJ/mol</text></svg>`;
 }
 
 function widestBend(molecule: Molecule, places: readonly Place[]): { readonly atoms: string; readonly degrees: number } | undefined {
@@ -154,6 +144,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   lab.className = 'lab';
   lab.setAttribute('role', 'dialog');
   lab.setAttribute('aria-label', 'Atom laboratory');
+  lab.toggleAttribute('data-plain', !parts.world);
   lab.innerHTML = `<style>${LOOK}</style>${LABORATORY}`;
   host.append(lab);
   signal.addEventListener('abort', () => lab.remove(), { once: true, signal: new AbortController().signal });
@@ -168,9 +159,11 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const unlaid = new Set<PageName>(PAGES);
   const lengths = new Map<PageName, number>(PAGES.map((name) => [name, 1]));
   let room: PageRoom | undefined;
+  let isRewritten = false;
   const keepingFocus = (place: HTMLElement, change: () => void): void => {
     const focused = document.activeElement instanceof HTMLElement && place.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
     change();
+    isRewritten = true;
     const page = place.closest<HTMLElement>('[data-page]')?.dataset.page;
     if (page) unlaid.add(page as PageName);
     if (focused) place.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -201,6 +194,10 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const pages = part('pages');
   const canvas = find<HTMLCanvasElement>('#molecule-view');
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wires = createWireShelf();
+  const pictures = bindPictures(lab, { picture: parts.pictures, wire: wires.models }, isCalm, signal, true);
+  const glass = bindGlass(lab);
+  let rock: { readonly kind: RockKind; readonly across: number } = FIRST_ROCK;
   let shown: PageName = 'molecule';
   let about = 'O';
   let pair: readonly [string, string] = ['H', 'O'];
@@ -233,12 +230,16 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   };
 
   const nameOf = (kind: string): string => (isElement(kind) ? elementOf(kind).name : (catalogue.entryOf(kind)?.title ?? kind));
+  const ballOf = (kind: string): string => (isElement(kind) ? atomBall(kind) : `<b class="ball made">${formulaMarkup(countAtoms(catalogue.entryOf(kind)?.molecule.atoms ?? []))}</b>`);
+  const paintsOf = (kind: string): string => (isElement(kind) ? atomPaint(kind) : '');
   const nameOfProduct = ({ identity, molecule, name }: Product): string => {
     if (molecule.atoms.length === 1) return `loose ${elementOf(molecule.atoms[0]!).name.toLowerCase()}`;
     const known = names.find(identity);
     if (known) return escaped(known.name);
     return name.from === 'structure' ? nameMarkup(name.text) : formulaMarkup(countAtoms(molecule.atoms));
   };
+  const wireOf = (identity: string, molecule: Molecule, places: readonly Place[], name: string): string => wire(wires.keep(`molecule ${escaped(identity)}`, () => wireMolecule(molecule, places)), escaped(name));
+  const leanOf = (one: Element, other: Element, lean: number): string => `${wire(wires.keep(`pair ${one.symbol} ${other.symbol}`, () => wirePair(one, other, lean), { sways: true }), `The shared pair sits ${Math.abs(lean) < CENTRED_LEAN ? 'in the middle' : `toward ${lean > 0 ? other.name : one.name}`}`)}<div class="ends">${atomBallOf(one)}${atomBallOf(other)}</div>`;
   const listProducts = (products: readonly Product[]): string => products.map((product) => `${product.each > 1 ? `${product.each} ` : ''}${nameOfProduct(product)}`).join(' + ');
 
   const showPortions = (): void => {
@@ -247,14 +248,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const rows = bench.ingredients().map(({ kind, portions }) => {
       const wanted = spending[kind]!;
       const have = hold.countOf(kind);
-      const paint = isElement(kind) ? paintOf(kind) : INKS.sand;
-      return `<div class="piece portion" data-lane="recipe"><h2><i class="swatch" style="--fill:${paint}"></i>${escaped(nameOf(kind))}</h2><span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Less ${escaped(nameOf(kind))}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="More ${escaped(nameOf(kind))}">+</button></span>${countMarkup(wanted)}${notationMarkup(wanted)}${have < wanted ? `<span class="short">The hold has ${have ? spokenMarkup(have) : 'none'}</span>` : ''}</div>`;
+      const name = escaped(nameOf(kind));
+      const steps = `<span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Less ${name}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="More ${name}">+</button></span>`;
+      const short = have < wanted ? `<span class="short">The hold has ${have ? spokenMarkup(have) : 'none'}</span>` : '';
+      return `<div data-glass="card" class="piece portion" data-lane="recipe" style="${paintsOf(kind)}"><div class="sign">${ballOf(kind)}<small>${name}</small></div>${steps}<div>${countMarkup(wanted)}${notationMarkup(wanted)}${short}</div></div>`;
     });
-    writeEach('portions', rows.length ? rows : [piece('Pick atoms from the row below. Each tap drops in one step.', 'recipe')]);
+    writeEach('portions', rows.length ? rows : [piece('Tap an atom below to drop it in.', 'recipe')]);
     write('step', spokenMarkup(10n ** BigInt(bench.power())));
     find<HTMLInputElement>('#lab-power').value = String(bench.power());
     lab.querySelectorAll<HTMLElement>('[data-join]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.join === 'whole') === bench.staysWhole())));
-    write('join', bench.staysWhole() ? 'Every atom stays in one molecule, if it can.' : 'Atoms settle however they like. Heat pulls them apart.');
     if (part('heat').hidden !== bench.staysWhole()) unlaid.add('molecule');
     part('heat').hidden = bench.staysWhole();
     write('degrees', `${bench.celsius().toLocaleString('en')} °C`);
@@ -276,25 +278,34 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const counts = countAtoms(molecule.atoms);
     const batch = 10n ** BigInt(bench.power());
     const title = isOne ? (molecule.atoms.length === 1 ? 'A lone atom' : titled(known?.name ?? first!.name.text)) : 'A mixture';
-    const facts: (readonly [string, string])[] = [];
-    if (reading) {
-      facts.push(['Holds with', `${Math.round(reading.holds).toLocaleString('en')} kJ/mol`]);
-      const bend = isOne ? widestBend(molecule, places) : undefined;
-      if (bend) facts.push([`Bend ${bend.atoms}`, `${Math.round(bend.degrees)}°`]);
-      if (isOne) facts.push(['Charge leaning', `${reading.dipole.toFixed(2)} D`]);
-      facts.push(['This much weighs', weightText(gramsOf(batch, massOf(counts)))]);
-      if (reading.traits.includes('fuel')) facts.push(['Burning gives', `${perKilogram(reading.heats.burning ?? 0, counts).toFixed(1)} MJ/kg`]);
-    }
-    const falls = reading?.settled.length && (reading.heats.settling ?? 0) > CLEAR_FALL ? `Left to itself it would rather be ${listProducts(reading.settled)}.` : '';
-    const ash = reading?.burnt.length && reading.traits.includes('fuel') ? `Burns to ${listProducts(reading.burnt)}.` : '';
-    const traits = isOne ? (reading?.traits ?? []).map((trait) => piece(`<b>${TRAIT_WORDS[trait][0]}.</b> ${TRAIT_WORDS[trait][1]}`, 'made')) : [];
-    const measured = [known?.melts && `melts at ${celsiusText(known.melts)}`, known?.boils && `boils at ${celsiusText(known.boils)}`, known?.ignites && `catches fire at ${celsiusText(known.ignites)}`, known?.warming && known.warming > 1 && `warms the air ${known.warming.toLocaleString('en')} times as much as carbon dioxide`].filter(Boolean).join(', ');
-    const source = known?.compound ? ` <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${known.compound}" target="_blank" rel="noopener">PubChem</a>` : '';
-    const people = isOne && known && (measured || source) ? `Measured by people: ${measured || 'on record'}.${source}` : '';
+    const bend = isOne ? widestBend(molecule, places) : undefined;
+    const traits = reading?.traits ?? [];
+    const found: readonly (Sign | false | undefined)[] = reading
+      ? [
+          { picture: 'holds', name: 'Holds with', value: `${Math.round(reading.holds).toLocaleString('en')} kJ/mol` },
+          bend && { picture: 'bend', name: `Bend ${bend.atoms}`, value: `${Math.round(bend.degrees)}°` },
+          isOne && { picture: 'lean', name: 'Charge leaning', value: `${reading.dipole.toFixed(2)} D` },
+          { picture: 'weighs', name: 'Weighs', value: weightText(gramsOf(batch, massOf(counts))) },
+          traits.includes('fuel') && { picture: 'burning', name: 'Burning gives', value: `${perKilogram(reading.heats.burning ?? 0, counts).toFixed(1)} MJ/kg` },
+          ...(isOne ? traits.map((trait): Sign => ({ picture: trait, name: TRAIT_WORDS[trait][0], tells: TRAIT_WORDS[trait][1] })) : []),
+        ]
+      : [];
+    const falls = reading?.settled.length && (reading.heats.settling ?? 0) > CLEAR_FALL ? pictured('falls', `Would rather be ${listProducts(reading.settled)}`) : '';
+    const ash = reading?.burnt.length && traits.includes('fuel') ? pictured('ash', `Burns to ${listProducts(reading.burnt)}`) : '';
+    const measured: readonly (Sign | false | undefined | 0)[] = isOne && known
+      ? [
+          known.melts && { picture: 'melts', name: 'Melts', value: celsiusText(known.melts) },
+          known.boils && { picture: 'boils', name: 'Boils', value: celsiusText(known.boils) },
+          known.ignites && { picture: 'ignites', name: 'Catches fire', value: celsiusText(known.ignites) },
+          known.warming && known.warming > 1 && { picture: 'warming', name: 'Warms the air', value: `${known.warming.toLocaleString('en')} × CO<sub>2</sub>` },
+        ]
+      : [];
+    const source = known?.compound ? `, <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${known.compound}" target="_blank" rel="noopener">PubChem</a>` : '';
+    const people = measured.some(Boolean) ? `<p>Measured by people${source}</p>${signsOf(measured)}` : '';
     const amount = batch * BigInt(first!.each);
     const naming = isOne && molecule.atoms.length > 1 ? `<br>${namedFromText(first!.name, known?.name)}` : '';
     write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}${naming}`));
-    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(listed(facts), 'made'), ...traits, ...[falls, ash, people].map((told) => piece(told, 'made'))]);
+    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(signsOf(found), 'made'), ...[falls, ash, people].map((told) => piece(told, 'made'))]);
     if (!view) write('flat', reading ? drawMolecule(molecule, places, escaped(title)) : '');
   };
 
@@ -302,14 +313,14 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const owned = ELEMENTS.filter(({ symbol }) => hold.countOf(symbol) > 0n).sort((a, b) => Number(hold.countOf(b.symbol) / 1000n - hold.countOf(a.symbol) / 1000n));
     const made = catalogue.entries().filter(({ identity }) => hold.countOf(identity) > 0n);
     if (!room) return;
-    const tile = (kind: string, label: string, paint: string, letters: number): Tile => {
+    const tile = (kind: string, letters: number): Tile => {
       const units = letters < 5 ? 1 : letters < 11 ? 2 : 3;
-      return { units, markup: `<button data-key="tile-${kind}" data-add="${kind}" data-units="${units}" aria-label="Add ${escaped(nameOf(kind))}" style="--units:${units};--fill:${paint};--full:100%"><b>${label}</b><small>${powerMarkup(hold.countOf(kind)).replace(/^[\d.]+ × /, '')}</small><i class="line"></i></button>` };
+      return { units, markup: `<button data-key="tile-${kind}" data-add="${kind}" data-units="${units}" aria-label="Add ${escaped(nameOf(kind))}" style="--units:${units};${paintsOf(kind)}">${ballOf(kind)}<small>${powerMarkup(hold.countOf(kind)).replace(/^[\d.]+ × /, '')}</small></button>` };
     };
     const lettersIn = (counts: Counts): number => formulaParts(counts).reduce((sum, [symbol, count]) => sum + symbol.length + (count > 1 ? String(count).length : 0), 0);
     const tiles = [
-      ...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol), symbol.length)),
-      ...made.map(({ identity, molecule }) => tile(identity, formulaMarkup(countAtoms(molecule.atoms)), INKS.sand, lettersIn(countAtoms(molecule.atoms)))),
+      ...owned.map(({ symbol }) => tile(symbol, symbol.length)),
+      ...made.map(({ identity, molecule }) => tile(identity, lettersIn(countAtoms(molecule.atoms)))),
     ];
     const shape = pickerShape(room.wide - 2 * room.edge, room.tall);
     const all = pickerSlides(tiles, shape);
@@ -323,36 +334,47 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     picker.settle();
   };
 
+  const writeTable = (name: string, blocks: readonly string[], again: () => void): void => {
+    const next = (written.get(name)?.length ?? 0) + 1;
+    writeEach(name, blocks.slice(0, next));
+    if (next < blocks.length) duties.push(again);
+  };
   const showTable = (): void => {
-    writeEach('table', tableOf((element) => {
+    writeTable('table', tableOf((element) => {
       const count = hold.countOf(element.symbol);
       const { power } = scientific(count);
       return cell(element, `data-about="${element.symbol}"`, element.symbol === about, count ? `10<sup>${power}</sup>` : '', count ? Math.max(6, (power / FULLEST_POWER) * 100) : 0);
-    }));
+    }), showTable);
   };
   const showAtom = (): void => {
     const element = elementOf(about);
     const count = hold.countOf(about);
     const outer = element.shells[element.shells.length - 1]!;
     const most = mostPairs(element);
-    write('atom', `${heading(element.name)}<button data-add="${about}" data-then="molecule">Add to the molecule</button><button data-meet="${about}">See its pairs</button>`);
-    const facts: readonly (readonly [string, string])[] = [
-      ['In the hold', weightText(gramsOf(count, element.mass))],
-      ['One atom weighs', `${element.mass} u`],
-      ['Outer electrons', `${outer}`],
-      ['Can share', most ? `up to ${most} pair${most > 1 ? 's' : ''}` : 'nothing'],
-      ['Pull on electrons', `${element.guessed.includes('pull') ? 'about ' : ''}${element.pull.toFixed(2)}`],
-      ['Radius', `${Math.round(element.radii[0]! * 100)} pm`],
+    write('atom', heading(element.name));
+    const doors: readonly Sign[] = [
+      { picture: 'add', name: 'Add it', does: `data-key="add" data-add="${about}" data-then="molecule"` },
+      { picture: 'pairs', name: 'Its pairs', does: `data-key="meet" data-meet="${about}"` },
     ];
-    writeEach('about', [escaped(notes.get(about) ?? ''), `${countMarkup(count)}${notationMarkup(count)}`, listed(facts), shellRings(element)].map((told) => piece(told)));
+    const facts: readonly Sign[] = [
+      { picture: 'outer', name: 'Outer electrons', value: `${outer}` },
+      { picture: 'share', name: most === 1 ? 'Pair to share' : 'Pairs to share', value: `${most}` },
+      { picture: 'pull', name: 'Pull', value: `${element.guessed.includes('pull') ? '≈ ' : ''}${element.pull.toFixed(2)}` },
+      { picture: 'radius', name: 'Radius', value: `${Math.round(element.radii[0]! * 100)} pm` },
+      { picture: 'oneWeighs', name: 'One weighs', value: `${element.mass} u` },
+      { picture: 'hold', name: 'In the hold', value: weightText(gramsOf(count, element.mass)) },
+    ];
+    writeEach('about', [wire(wires.keep(`atom ${about}`, () => wireAtom(element), { sways: true, pitch: 0.35 }), `${element.shells.length} shells holding ${element.shells.join(', ')} electrons`), signs(doors), signs(facts.slice(0, SIGNS_IN_A_ROW)), signs(facts.slice(SIGNS_IN_A_ROW)), `${countMarkup(count)}${notationMarkup(count)}`, escaped(notes.get(about) ?? '')].map((told) => piece(told)));
+    lab.querySelectorAll<HTMLElement>('[data-rock]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.rock === rock.kind)));
+    lab.querySelectorAll<HTMLElement>('[data-across]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.across) === rock.across)));
   };
 
   const showStrengths = (): void => {
     const [a, b] = pair;
-    writeEach('pairs', tableOf((element) => {
+    writeTable('pairs', tableOf((element) => {
       const strength = meetingOf(a, element.symbol)?.strength;
       return cell(element, `data-with="${element.symbol}"`, element.symbol === b, strength === undefined ? '' : `${Math.round(strength)}`, Math.min(100, ((strength ?? 0) / TIGHTEST) * 100));
-    }));
+    }), showStrengths);
   };
   const showPair = (): void => {
     const [a, b] = pair;
@@ -362,22 +384,27 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const counts = meeting && countAtoms(meeting.atoms);
     const known = simplest && names.find(simplest.identity);
     const isLump = isMetal(first) && isMetal(second);
-    write('meeting', `${heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`)}${counts ? `<button data-recipe="${formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',')}">Join these atoms</button>` : ''}`);
-    const facts = meeting ? [leanDrawing(first, second, meeting.lean), listed([['One bond holds with', `${Math.round(meeting.strength)} kJ/mol`], ['Bond length', `${Math.round(meeting.length * 100)} pm`]])] : [];
-    const made = simplest && counts ? [`<h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${namedFromText(simplest.name, known?.name)}</p>`, isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.', drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? simplest.name.text))] : [];
-    writeEach('pair', [whyText(a, b, meeting), ...facts, ...made].map((told) => piece(told)));
-    write('pairs-note', `Every number is one bond with ${first.name.toLowerCase()}, in kJ/mol. Tap an atom to pair it. Tap the paired atom again to follow it instead.`);
+    write('meeting', heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`));
+    const recipe = counts && formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',');
+    const facts = signsOf([
+      recipe !== undefined && { picture: 'make', name: 'Join them', does: `data-key="join" data-recipe="${recipe}"` },
+      meeting && { picture: 'holds', name: 'One bond', value: `${Math.round(meeting.strength)} kJ/mol` },
+      meeting && { picture: 'length', name: 'Bond length', value: `${Math.round(meeting.length * 100)} pm` },
+    ]);
+    const made = simplest && counts ? `${wireOf(simplest.identity, simplest.molecule, simplest.places, known?.name ?? simplest.name.text)}<h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${isLump ? 'Two metals rarely stop at one molecule. Many pack into an alloy.' : namedFromText(simplest.name, known?.name)}</p>` : '';
+    writeEach('pair', [meeting ? leanOf(first, second, meeting.lean) : '', whyText(a, b, meeting), facts, made].map((told) => piece(told)));
+    write('pairs-note', `Numbers are one bond with ${first.name.toLowerCase()}, in kJ/mol. Tap the paired atom again to follow it.`);
   };
 
   const showShelf = (): void => {
     const made = catalogue.entries().filter(({ identity }) => hold.countOf(identity) > 0n);
     const named = catalogue.entries().filter(({ known }) => known).length;
     write('shelf-title', made.length ? `${made.length} ${made.length === 1 ? 'molecule' : 'molecules'} made` : 'Nothing made yet');
-    write('shelf-note', `${named} of ${names.size.toLocaleString('en')} common names on record found so far. Everything else goes by its scientific name. Pour a molecule back to join it with others, or take it apart to get its atoms back.`);
+    write('shelf-note', `${named} of ${names.size.toLocaleString('en')} common names on record found so far.`);
     writeEach('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article class="piece shelved"><div class="drawn">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
+      return `<article data-glass="card" class="piece shelved">${places ? wireOf(identity, molecule, places, title) : '<div class="wire"></div>'}<h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p>${signs([{ picture: 'pour', name: 'Pour in', does: `data-key="pour-${identity}" data-add="${identity}" data-then="molecule"` }, { picture: 'apart', name: 'Take apart', does: `data-key="apart-${identity}" data-apart="${identity}"` }])}</article>`;
     }));
     drawShelf();
   };
@@ -400,7 +427,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const strip = part('strip');
   let atomSlides = 1;
   const picker = bindAtomPicker({ strip, track: part('picker'), isCalm, slides: () => atomSlides, turned: (leaf) => showLeaf('picked', 'picker-progress', leaf) }, signal);
-  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !isPicking(strip) && !document.activeElement?.matches('input, select'), isCalm, lengths: lengthsNow, turned: (leaf) => showLeaf('count', 'progress', leaf) }, signal);
+  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !isPicking(strip) && !document.activeElement?.matches('input'), isCalm, lengths: lengthsNow, turned: (leaf) => showLeaf('count', 'progress', leaf) }, signal);
   const goTo = (name: PageName): void => slides.goTo(PAGES.indexOf(name));
 
   const measureRoom = (): void => {
@@ -425,14 +452,20 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     slides.settle();
   };
   const duties: (() => void)[] = PAGES.flatMap((name) => PAGE_DUTIES[name]);
-  const show = (): void => {
+  const show = (): boolean => {
     if (isStale) duties.unshift(...PAGE_DUTIES[shown], showResult, showPortions, showStrip);
     isStale = false;
     const next = duties.shift();
-    next?.();
     for (let index = duties.indexOf(next!); index >= 0; index = duties.indexOf(next!)) duties.splice(index, 1);
+    next?.();
+    if (isRewritten) {
+      pictures.renew();
+      glass.renew();
+    }
+    isRewritten = false;
     const waiting = unlaid.has(shown) ? shown : PAGES.find((name) => unlaid.has(name));
     if (waiting) layOut(waiting);
+    return waiting !== undefined;
   };
   const refresh = (): void => {
     isStale = true;
@@ -446,11 +479,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     says = products.length ? `Made ${listProducts(products)}, ${spokenMarkup(10n ** BigInt(bench.power()))} of each group. On the shelf.` : '';
     refresh();
   };
-  const mine = (): void => {
-    const kind = ROCKS.find((each) => each === find<HTMLSelectElement>('#lab-rock').value) ?? 'stone';
-    const across = Number(find<HTMLSelectElement>('#lab-size').value);
-    hold.take(atomsIn(kind, across / 2));
-  };
+  const mine = (): void => hold.take(atomsIn(rock.kind, rock.across / 2));
 
   const acts: Readonly<Record<string, () => void>> = { make, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
   lab.addEventListener(
@@ -458,7 +487,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart, turn, pick } = button.dataset;
+      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart, turn, pick, rock: kindOfRock, across } = button.dataset;
       if (turn) return slides.turn(Number(turn));
       if (pick) return picker.turn(Number(pick));
       if (act) acts[act]?.();
@@ -467,6 +496,8 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       if (then) goTo('molecule');
       if (join) bench.setRules(join === 'whole', bench.celsius());
       if (chosen) about = chosen;
+      if (across) rock = { ...rock, across: Number(across) };
+      if (kindOfRock) rock = { ...rock, kind: ROCKS.find((each) => each === kindOfRock) ?? rock.kind };
       if (meet) {
         pair = [meet, meet === 'O' ? 'H' : 'O'];
         goTo('pairs');
@@ -500,7 +531,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     { signal, passive: true },
   );
   pages.addEventListener('pointerdown', (event) => {
-    if (event.target instanceof Element && event.target.closest('canvas, input, select')) event.stopImmediatePropagation();
+    if (event.target instanceof Element && event.target.closest('#molecule-view, input')) event.stopImmediatePropagation();
   }, { signal, capture: true });
 
   find('[data-act="close"]').hidden = !parts.onClose;
@@ -530,7 +561,8 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       step: () => undefined,
       draw: (_, frameSeconds) => {
         bench.step(frameSeconds);
-        show();
+        const isBusy = show();
+        if (!isBusy) pictures.paint(frameSeconds, NOON);
         if (pages.scrollLeft < pages.clientWidth) view?.draw(frameSeconds);
       },
       stopped: (error) => {
@@ -540,6 +572,6 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     },
     signal,
   );
-  return { bench, goTo, isReady, mirror: (world) => view?.mirror(world), draw: () => view?.draw(1) };
+  return { bench, goTo, isReady, mirror: (world) => view?.mirror(world), draw: () => view?.draw(1), glass: glass.shown };
 }
 

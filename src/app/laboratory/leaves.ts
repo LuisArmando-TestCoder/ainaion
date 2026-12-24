@@ -21,10 +21,12 @@ export const LEAVES = {
   leastCell: 25,
   mostCell: 50,
   tightCell: 40,
-  leastLetter: 12,
+  leastLetter: 11,
   mostLetter: 21,
-  letterTall: 0.42,
-  letterWide: 0.46,
+  letterShare: 0.46,
+  ballRoom: 5,
+  amountTall: 15,
+  tablePad: 36,
 } as const;
 
 export interface PageRoom {
@@ -88,12 +90,15 @@ function tableSlide(sheet: HTMLElement, room: PageRoom): FirstSlide {
   const wide = wideOf(room, room.columns - from);
   const table = sheet.querySelector<HTMLElement>('.table')!;
   const isWhole = wide >= LEAVES.tableWide && room.tall >= LEAVES.tableTall;
-  const cell = Math.floor(Math.max(LEAVES.leastCell, Math.min(LEAVES.mostCell, isWhole ? (room.tall * (from ? 1 : LEAVES.tableShare)) / LEAVES.tableRows : room.tall / 7.4)));
+  const cell = Math.floor(Math.max(LEAVES.leastCell, Math.min(LEAVES.mostCell, isWhole ? (room.tall * (from ? 1 : LEAVES.tableShare) - LEAVES.tablePad) / LEAVES.tableRows : (room.tall - LEAVES.tablePad) / 7.4)));
   const kind = isWhole ? 'whole' : 'split';
   if (sheet.dataset.table !== kind) sheet.dataset.table = kind;
-  sheet.toggleAttribute('data-tight', cell < LEAVES.tightCell);
   setOnce(sheet, '--cell', `${cell}px`);
-  setOnce(sheet, '--letter', `${Math.max(LEAVES.leastLetter, Math.min(LEAVES.mostLetter, cell * LEAVES.letterTall, (isWhole ? wide / 18 : room.columnWide / 10) * LEAVES.letterWide))}px`);
+  const isTight = cell < LEAVES.tightCell;
+  sheet.toggleAttribute('data-tight', isTight);
+  const ball = Math.floor(Math.min(cell - LEAVES.ballRoom - (isTight ? 0 : LEAVES.amountTall), (isWhole ? (wide - LEAVES.tablePad) / 18 : (room.columnWide - LEAVES.tablePad) / 10) - 2));
+  setOnce(sheet, '--ball', `${ball}px`);
+  setOnce(sheet, '--letter', `${Math.max(LEAVES.leastLetter, Math.min(LEAVES.mostLetter, ball * LEAVES.letterShare))}px`);
   setOnce(table, 'width', isWhole ? `${wide}px` : 'auto');
   if (!isWhole) return FLOWING;
   const top = table.offsetHeight + room.gap;

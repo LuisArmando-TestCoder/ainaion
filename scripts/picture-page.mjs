@@ -1,16 +1,17 @@
-/** @central Opens a real browser with every line picture of the menu ready to draw, switched on and, for the switches, switched off. */
+/** @central Opens a real browser with every line picture of the menu and the laboratory ready to draw, switched on and, for the switches, switched off. */
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { lineModels } from './line-models.mjs';
 
 const ENTRY = `
-import bytes from './assets/line-models.bin';
+import menu from './assets/line-models.bin';
+import laboratory from './assets/laboratory-models.bin';
 import { drawLines, unpackLineModels } from './src/app/pictures/line-models.ts';
 import { elapsedMilliseconds } from './src/engine/clock/index.ts';
 window.elapsedMilliseconds = elapsedMilliseconds;
 const moment = { on: 1, hour: 15, pace: 0.6 };
-window.pictures = [...unpackLineModels(bytes).values()].flatMap((model) => (model.name.startsWith('cheat') ? [1, 0] : [1]).map((on) => ({
+window.pictures = [menu, laboratory].flatMap((bytes) => [...unpackLineModels(bytes).values()]).flatMap((model) => (model.name.startsWith('cheat') ? [1, 0] : [1]).map((on) => ({
   name: on ? model.name : model.name + ' off',
   isHeld: model.beat !== 'time',
   paint: (pen, side, seconds) => drawLines(pen, side, model, { ...moment, on, seconds }),
