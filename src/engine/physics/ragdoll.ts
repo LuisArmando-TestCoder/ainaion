@@ -1,7 +1,7 @@
 import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } from '../body/anatomy.ts';
 import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
-import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { GRAVITY, STEP_UP, type Ground } from './walker.ts';
 
 export const RAGDOLL = {
@@ -73,17 +73,44 @@ interface Contact {
   readonly approach: number;
 }
 
+export const ALOFT = { above: 0.25, moved: 0.004 } as const;
 export const WALLS = { retreats: 8, retreatBy: 0.06 } as const;
 const CARRIES_THE_BODY: readonly Joint[] = ['pelvis', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR'];
 
-const sunkUnder = (point: Vec3, ground: Ground): number => ground.under(normalize(point)).radius - length(point);
+interface Placed {
+  readonly point: Vec3;
+  readonly up: Vec3;
+  readonly height: number;
+  readonly floor: number;
+}
 
-export function outOfWalls(point: Vec3, body: Vec3, ground: Ground): Vec3 {
-  const back = tangentPart(sub(body, point), normalize(point));
+type Place = (point: Vec3) => Placed;
+
+const placedOn = (ground: Ground): Place => (point) => {
+  const up = normalize(point);
+  return { point, up, height: length(point), floor: ground.under(up).radius };
+};
+
+function placedAloft(ground: Ground): Place {
+  const onGround = placedOn(ground);
+  let known: Placed | undefined;
+  return (point) => {
+    const isAloft = known && length(point) - known.floor > ALOFT.above && distanceBetween(point, known.point) < ALOFT.moved;
+    if (known && isAloft) return { point, up: normalize(point), height: length(point), floor: known.floor };
+    known = onGround(point);
+    return known;
+  };
+}
+
+const sunkBy = ({ floor, height }: Placed): number => floor - height;
+
+export function outOfWalls(point: Vec3, body: Vec3, place: Place): Placed {
+  let moved = place(point);
+  if (sunkBy(moved) <= STEP_UP) return moved;
+  const back = tangentPart(sub(body, point), moved.up);
   const reach = length(back);
-  let moved = point;
-  for (let retreat = 1; retreat <= WALLS.retreats && sunkUnder(moved, ground) > STEP_UP && reach > 0; retreat++) {
-    moved = add(point, scale(back, Math.min(1, (retreat * WALLS.retreatBy) / reach)));
+  for (let retreat = 1; retreat <= WALLS.retreats && sunkBy(moved) > STEP_UP && reach > 0; retreat++) {
+    moved = place(add(point, scale(back, Math.min(1, (retreat * WALLS.retreatBy) / reach))));
   }
   return moved;
 }
@@ -93,13 +120,13 @@ function onOrAbove(point: Vec3, ground: Ground, radius: number): Vec3 {
   return scale(up, Math.max(length(point), ground.under(up).radius + radius));
 }
 
-function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, approachOf: (joint: Joint) => number): Contact[] {
+function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, placeOf: Readonly<Record<Joint, Place>>, approachOf: (joint: Joint) => number): Contact[] {
   return JOINTS.flatMap((joint) => {
-    predicted[joint] = outOfWalls(predicted[joint], predicted.pelvis, ground);
-    const up = normalize(predicted[joint]);
-    const floor = ground.under(up).radius + CONTACT_RADIUS[joint];
-    if (length(predicted[joint]) >= floor) return [];
-    const depth = floor - length(predicted[joint]);
+    const { point, up, height, floor: bare } = outOfWalls(predicted[joint], predicted.pelvis, placeOf[joint]);
+    predicted[joint] = point;
+    const floor = bare + CONTACT_RADIUS[joint];
+    if (height >= floor) return [];
+    const depth = floor - height;
     const lifted = scale(up, floor);
     const slide = tangentPart(sub(lifted, previous[joint]), up);
     const distance = length(slide);
@@ -110,10 +137,11 @@ function collide(previous: BodyPose, predicted: MutablePose, ground: Ground, app
 }
 
 export function liftedClearOfGround(pose: BodyPose, ground: Ground): BodyPose {
-  const clear = mapJoints((joint) => outOfWalls(pose[joint], pose.pelvis, ground));
-  const sunk = Math.max(0, ...CARRIES_THE_BODY.map((joint) => sunkUnder(clear[joint], ground)));
+  const place = placedOn(ground);
+  const clear = Object.fromEntries(JOINTS.map((joint) => [joint, outOfWalls(pose[joint], pose.pelvis, place)])) as Record<Joint, Placed>;
+  const sunk = Math.max(0, ...CARRIES_THE_BODY.map((joint) => sunkBy(clear[joint])));
   const lift = scale(normalize(pose.pelvis), sunk);
-  return mapJoints((joint) => onOrAbove(add(clear[joint], lift), ground, 0));
+  return mapJoints((joint) => (sunk === 0 && sunkBy(clear[joint]) <= 0 ? clear[joint].point : onOrAbove(add(clear[joint].point, lift), ground, 0)));
 }
 
 function carriedWith(from: BodyPose, to: BodyPose): { readonly point: (point: Vec3) => Vec3; readonly direction: (vector: Vec3) => Vec3 } {
@@ -137,6 +165,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
   const keep = Math.exp(-RAGDOLL.damping * h);
   let pose: MutablePose = mapJoints((joint) => state.pose[joint]);
   let velocity: MutablePose = mapJoints((joint) => state.velocity[joint]);
+  const placeOf = Object.fromEntries(JOINTS.map((joint) => [joint, placedAloft(ground)])) as Record<Joint, Place>;
   const strongest = new Map<Joint, number>();
 
   for (let substep = 1; substep <= RAGDOLL.substeps; substep++) {
@@ -150,7 +179,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
     for (let i = 0; i < RAGDOLL.iterations; i++) {
       solveBones(predicted);
       enforceLimits(predicted, true);
-      const contacts = collide(before, predicted, ground, (joint) => -dot(velocity[joint], normalize(before[joint])));
+      const contacts = collide(before, predicted, ground, placeOf, (joint) => -dot(velocity[joint], normalize(before[joint])));
       contacts.forEach((contact) => strongest.set(contact.joint, Math.max(strongest.get(contact.joint) ?? 0, contact.approach)));
     }
     velocity = mapJoints((joint) => scale(sub(predicted[joint], before[joint]), keep / h));

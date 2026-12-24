@@ -39,7 +39,7 @@ export function faceDirection(face: number, s: number, t: number): Direction {
   const x = normal[0] + right[0] * a + down[0] * b;
   const y = normal[1] + right[1] * a + down[1] * b;
   const z = normal[2] + right[2] * a + down[2] * b;
-  const length = Math.hypot(x, y, z);
+  const length = Math.sqrt(x * x + y * y + z * z);
   return [x / length, y / length, z / length];
 }
 
@@ -80,14 +80,27 @@ export function meanQuadWidth(): number {
 }
 
 export function dominantFace(direction: Direction): number {
-  let best = 0;
-  let facing = -Infinity;
-  FACES.forEach((face, index) => {
-    const cosine = face.normal[0] * direction[0] + face.normal[1] * direction[1] + face.normal[2] * direction[2];
-    if (cosine > facing) {
-      facing = cosine;
-      best = index;
-    }
-  });
-  return best;
+  const [x, y, z] = direction;
+  const [acrossX, acrossY, acrossZ] = [Math.abs(x), Math.abs(y), Math.abs(z)];
+  if (acrossX >= acrossY && acrossX >= acrossZ) return x >= 0 ? 0 : 1;
+  if (acrossY >= acrossZ) return y >= 0 ? 2 : 3;
+  return z >= 0 ? 4 : 5;
+}
+
+export interface FaceSpot {
+  readonly face: number;
+  readonly across: number;
+  readonly along: number;
+}
+
+export function faceSpotOf(direction: Direction): FaceSpot {
+  const face = dominantFace(direction);
+  const { normal, right, down } = FACES[face]!;
+  const [x, y, z] = direction;
+  const facing = normal[0] * x + normal[1] * y + normal[2] * z;
+  return {
+    face,
+    across: unwarp((right[0] * x + right[1] * y + right[2] * z) / facing) * 0.5 + 0.5,
+    along: unwarp((down[0] * x + down[1] * y + down[2] * z) / facing) * 0.5 + 0.5,
+  };
 }

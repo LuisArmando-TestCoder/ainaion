@@ -2,6 +2,7 @@
 import { anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { type Cell, type CellGrid, createCellGrid } from './cell-grid.ts';
+import { faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { type Clearance, groveAt } from './forest.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { ringAround } from './places.ts';
@@ -79,7 +80,7 @@ export interface Rock {
 export interface Rocks {
   readonly all: readonly Rock[];
   readonly models: readonly RockModel[];
-  readonly topAt: (direction: Vec3) => number;
+  readonly topAt: (direction: Vec3, spot?: FaceSpot) => number;
   readonly holds: (point: Vec3) => boolean;
   readonly near: Clearance;
   readonly crowdsTrees: Clearance;
@@ -224,10 +225,10 @@ export function createRocks(planet: Planet, isClear: Clearance): Rocks {
     }
     layers.push({ grid, slots });
   }
-  const topAt = (direction: Vec3): number => {
+  const topAt = (direction: Vec3, spot: FaceSpot = faceSpotOf(direction)): number => {
     let highest = NO_ROCK;
     for (const { grid, slots } of layers) {
-      const rock = slots.get(grid.indexOf(grid.cellOf(direction)));
+      const rock = slots.get(grid.indexAt(spot));
       if (rock && rock.reach >= ROCK_LAND.solidFrom && metresBetween(rock.up, direction) < rock.reach) highest = Math.max(highest, heightOn(rock, models[rock.model]!, direction));
     }
     return highest;
