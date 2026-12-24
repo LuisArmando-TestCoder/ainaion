@@ -18,11 +18,12 @@ const CRUST_PER_MILLION = 1e6;
 const GRAMS_PER_KILOGRAM = 1000;
 
 export function atomsMined(kind: AsteroidKind, kilograms: number): Load {
-  const shares: Shares = ASTEROIDS[kind];
+  const listed: Shares = ASTEROIDS[kind];
+  const shares = ELEMENTS.map(({ symbol, crust }) => listed[symbol] ?? (kind === 'icy' ? 0 : crust / CRUST_PER_MILLION / 10));
+  const whole = shares.reduce((sum, share) => sum + share, 0);
   return Object.fromEntries(
-    ELEMENTS.flatMap(({ symbol, mass, crust }) => {
-      const share = shares[symbol] ?? (kind === 'icy' ? 0 : crust / CRUST_PER_MILLION / 10);
-      const atoms = atomsInGrams(kilograms * GRAMS_PER_KILOGRAM * share, mass);
+    ELEMENTS.flatMap(({ symbol, mass }, index) => {
+      const atoms = atomsInGrams((kilograms * GRAMS_PER_KILOGRAM * shares[index]!) / whole, mass);
       return atoms > 0n ? [[symbol, atoms]] : [];
     }),
   );

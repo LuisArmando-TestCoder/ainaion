@@ -14,7 +14,7 @@ const LOOSEST_ERROR = 25;
 const ROUNDS = 40;
 const EVERY_LARGE_ONE = 5;
 const NUDGE = 1e-3;
-const EVERYDAY_WEIGHT = 16;
+const EVERYDAY_WEIGHT = 12;
 const PRIOR_WEIGHT = 40;
 const BROKEN_WEIGHT = 0.25;
 
@@ -32,7 +32,7 @@ for (const { atoms } of learned) for (const symbol of new Set(atoms)) commonness
 const isWhole = ({ atoms, bonds }: Measured): boolean => atoms.every((symbol, atom) => bonds.reduce((sum, [from, to, pairs]) => sum + (from === atom || to === atom ? pairs : 0), 0) >= restingPairs(elementOf(symbol)) || elementOf(symbol).block === 'd');
 const weightOf = (molecule: Measured): number => {
   const { atoms } = molecule;
-  return  Math.min(1, Math.sqrt(80 / Math.min(...atoms.map((symbol) => commonness.get(symbol) ?? 1)))) * (atoms.length < 6 ? 1.6 : 1) * (isEveryday(atoms) ? EVERYDAY_WEIGHT : 1) * (isWhole(molecule) ? 1 : BROKEN_WEIGHT);
+  return Math.min(1, Math.sqrt(80 / Math.min(...atoms.map((symbol) => commonness.get(symbol) ?? 1)))) * (atoms.length < 6 ? 1.6 : 1) * (isEveryday(atoms) ? EVERYDAY_WEIGHT : 1) * (isWhole(molecule) ? 1 : BROKEN_WEIGHT);
 };
 
 const names = Object.keys(BONDING) as (keyof BondingConstants)[];

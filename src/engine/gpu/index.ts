@@ -35,3 +35,5 @@ export * from './brea-pass.ts';
 export * from './wendigo-pass.ts';
 export * from './wind-texture.ts';
 export * from './world-resources.ts';
+export * from './jar-pass.ts';
+export { JAR } from './shaders/jar.wgsl.ts';

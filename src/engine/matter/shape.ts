@@ -5,7 +5,7 @@ import { elementOf } from './elements.ts';
 import { type Molecule, neighboursOf } from './molecule.ts';
 import { outerElectrons, restingPairs } from './valence.ts';
 
-export const SHAPE = { spring: 11, push: 45, lonePush: 1.32, heavyLonePush: 1.5, straighten: 25, loneDistance: 0.75, flatten: 5, crowd: 1.6, crowdReach: 0.82, gather: 0.12, loneStride: 0.05, partGap: 1.1, stride: 0.035, longestStride: 0.12 } as const;
+export const SHAPE = { spring: 11, push: 45, lonePush: 1.32, heavyLonePush: 1.5, straighten: 14, loosensAt: 0.2, unfold: 7, hop: 1.32, loneDistance: 0.75, flatten: 5, crowd: 1.6, crowdReach: 0.82, gather: 0.12, loneStride: 0.05, partGap: 1.1, stride: 0.035, longestStride: 0.12 } as const;
 
 type Point = [number, number, number];
 export type Place = readonly [number, number, number];
@@ -60,16 +60,34 @@ export function lonePairsOf(molecule: Molecule): readonly number[] {
   return elements.map((element, atom) => (element.block === 'p' ? Math.max(0, outerElectrons(element) - pairs[atom]! - charges[atom]!) / 2 : 0));
 }
 
+function hopsFrom(start: number, neighbours: readonly (readonly number[])[]): number[] {
+  const hops = neighbours.map(() => 0);
+  const front = [start];
+  const seen = new Set(front);
+  for (const atom of front) {
+    for (const next of neighbours[atom]!) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      hops[next] = hops[atom]! + 1;
+      front.push(next);
+    }
+  }
+  return hops;
+}
+
 function linesThrough(symbol: string, shared: readonly number[]): number {
   const element = elementOf(symbol);
   if (element.block !== 'p' || element.period === 2 || shared.some((pairs) => pairs > 1)) return 0;
-  return Math.max(0, Math.floor((shared.length - restingPairs(element)) / 2));
+  return shared.length === 6 ? 3 : Math.max(0, Math.floor((shared.length - restingPairs(element)) / 2));
 }
 
-export function createShape(molecule: Molecule, seed = 1): Shape {
+export function createShape(molecule: Molecule, seed = 1, from: readonly (Place | undefined)[] = []): Shape {
   const random = createRng(seed);
   const anyPoint = (reach: number): Point => [(random() - 0.5) * reach, (random() - 0.5) * reach, (random() - 0.5) * reach];
-  const places = molecule.atoms.map(() => anyPoint(2 + 1.6 * Math.cbrt(molecule.atoms.length)));
+  const places = molecule.atoms.map((_, atom): Point => {
+    const known = from[atom];
+    return known ? [...known] : anyPoint(2 + 1.6 * Math.cbrt(molecule.atoms.length));
+  });
   const pushes: Point[] = places.map(() => [0, 0, 0]);
   let bonds = molecule.bonds;
   let lengths: number[] = [];
@@ -78,6 +96,7 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
   let loneAt: LonePair[][] = [];
   let sides: SidePair[] = [];
   let partOf: number[] = [];
+  let hops: number[][] = [];
   let lines: number[] = [];
 
   const rebond = (next: Molecule): void => {
@@ -88,6 +107,7 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
     loneAt = places.map((_, atom) => lone.filter((pair) => pair.atom === atom));
     sides = bonds.flatMap(([from, to, pairs]) => (pairs === 2 && neighbours[from]!.length > 1 && neighbours[to]!.length > 1 ? [{ from, to, normal: anyPoint(1) }] : []));
     lines = next.atoms.map((symbol, atom) => linesThrough(symbol, next.bonds.filter(([from, to]) => from === atom || to === atom).map(([, , pairs]) => pairs)));
+    hops = places.map((_, atom) => hopsFrom(atom, neighbours));
     partOf = places.map(() => 0);
     let part = 0;
     const reached = new Set<number>();
@@ -115,6 +135,7 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
       return { other, length, aim: [arm[0] / length, arm[1] / length, arm[2] / length] as Point, pair: undefined as LonePair | undefined };
     });
     const all = [...arms, ...loneAt[atom]!.map((pair) => ({ other: -1, length: SHAPE.loneDistance, aim: pair.aim, pair }))];
+    const crowded = Math.max(1, all.length - 3);
     const lonePush = elementOf(molecule.atoms[atom]!).period > 2 ? SHAPE.heavyLonePush : SHAPE.lonePush;
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
@@ -122,7 +143,7 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
         const b = all[j]!;
         const gap = subtract(a.aim, b.aim);
         const apart = Math.max(1.05, lengthOf(gap));
-        const strength = (SHAPE.push * (a.pair ? lonePush : 1) * (b.pair ? lonePush : 1)) / apart ** 8;
+        const strength = (SHAPE.push * (a.pair ? lonePush : 1) * (b.pair ? lonePush : 1)) / apart ** 8 / crowded;
         for (const [arm, sign] of [[a, 1], [b, -1]] as const) {
           const along = dot(gap, arm.aim);
           const turn: Point = [gap[0] - along * arm.aim[0], gap[1] - along * arm.aim[1], gap[2] - along * arm.aim[2]];
@@ -133,6 +154,11 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
           }
         }
       }
+    }
+    const [above, below] = loneAt[atom]!;
+    if (above && below && lines[atom] === 2) {
+      const bend: Point = [above.aim[0] + below.aim[0], above.aim[1] + below.aim[1], above.aim[2] + below.aim[2]];
+      for (const pair of [above, below]) addTo(pair.aim, bend, -SHAPE.straighten * SHAPE.loneStride);
     }
     for (const pair of loneAt[atom]!) normalize(pair.aim);
     const taken = new Set<number>();
@@ -146,21 +172,21 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
       addTo(pushes[atom]!, bend, 2 * SHAPE.straighten);
     }
   };
-  const flatten = ({ from, to, normal }: SidePair): void => {
+  const flatten = ({ from, to, normal }: SidePair, firmness: number): void => {
     const pull: Point = [0, 0, 0];
     for (const middle of [from, to]) {
       for (const other of neighbours[middle]!) {
         const arm = subtract(places[other]!, places[middle]!);
         const above = dot(arm, normal);
-        addTo(pushes[other]!, normal, -SHAPE.flatten * above * 0.5);
-        addTo(pushes[middle]!, normal, SHAPE.flatten * above * 0.5);
+        addTo(pushes[other]!, normal, -SHAPE.flatten * firmness * above * 0.5);
+        addTo(pushes[middle]!, normal, SHAPE.flatten * firmness * above * 0.5);
         addTo(pull, arm, -above);
       }
     }
     addTo(normal, pull, 0.15);
     normalize(normal);
   };
-  const keepRoom = (): void => {
+  const keepRoom = (firmness: number): void => {
     for (let a = 0; a < places.length; a++) {
       for (let b = a + 1; b < places.length; b++) {
         if (neighbours[a]!.includes(b)) continue;
@@ -169,12 +195,26 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
         const isSamePart = partOf[a] === partOf[b];
         const room = SHAPE.crowdReach * (elementOf(molecule.atoms[a]!).radii[0]! + elementOf(molecule.atoms[b]!).radii[0]!) + (isSamePart ? 0.5 : SHAPE.partGap);
         if (apart >= room) continue;
-        const strength = (SHAPE.crowd * (room - apart)) / apart;
+        const strength = (SHAPE.crowd * firmness * (room - apart)) / apart;
         addTo(pushes[a]!, gap, strength);
         addTo(pushes[b]!, gap, -strength);
       }
     }
   };
+  const unfold = (looseness: number): void => {
+    for (let a = 0; a < places.length; a++) {
+      for (let b = a + 1; b < places.length; b++) {
+        const steps = hops[a]![b]!;
+        if (steps < 2) continue;
+        const gap = subtract(places[a]!, places[b]!);
+        const apart = lengthOf(gap);
+        const strength = (SHAPE.unfold * looseness * (SHAPE.hop * steps ** 0.9 - apart)) / apart / steps;
+        addTo(pushes[a]!, gap, strength);
+        addTo(pushes[b]!, gap, -strength);
+      }
+    }
+  };
+  const spans = (): number[] => places.flatMap((a, index) => places.slice(index + 1).map((b) => lengthOf(subtract(a, b))));
 
   rebond(molecule);
   return {
@@ -193,29 +233,42 @@ export function createShape(molecule: Molecule, seed = 1): Shape {
         if (neighbours[atom]!.length > 1) pushApartAround(atom);
       });
       if (warmth > 0) for (const pair of lone) addTo(pair.aim, anyPoint(1), warmth * 0.7);
-      sides.forEach(flatten);
-      keepRoom();
-      let farthest = 0;
+      const firmness = Math.max(0, 1 - warmth / SHAPE.loosensAt);
+      for (const side of sides) flatten(side, firmness);
+      keepRoom(firmness);
+      if (firmness < 1) unfold(1 - firmness);
+      const before = spans();
       const middle: Point = [0, 0, 0];
       places.forEach((place, atom) => {
         const push = pushes[atom]!;
         if (partOf.some((part) => part > 0)) addTo(push, place, -SHAPE.gather);
         if (warmth > 0) addTo(push, anyPoint(1), warmth * 40);
-        const stride = Math.min(SHAPE.stride, SHAPE.longestStride / lengthOf(push));
+        const stride = Math.min(SHAPE.stride / Math.max(1, neighbours[atom]!.length / 1.6), SHAPE.longestStride / lengthOf(push));
         addTo(place, push, stride);
-        farthest = Math.max(farthest, lengthOf(push) * stride);
         addTo(middle, place, 1 / places.length);
       });
       for (const place of places) addTo(place, middle, -1);
-      return farthest;
+      return spans().reduce((most, span, index) => Math.max(most, Math.abs(span - before[index]!)), 0);
     },
   };
 }
 
+const TRIES = 3;
+
+function strainOf(molecule: Molecule, places: readonly Place[]): number {
+  const neighbours = neighboursOf(molecule);
+  const stretched = molecule.bonds.reduce((sum, [from, to, pairs]) => sum + (lengthOf(subtract(places[from]!, places[to]!)) / bondLength(molecule.atoms[from]!, molecule.atoms[to]!, pairs) - 1) ** 2 * 20, 0);
+  const bent = neighbours.reduce((sum, near, atom) => sum + near.reduce((all, from, index) => all + near.slice(index + 1).reduce((most, to) => most + Math.max(0, 100 - angleBetween(places, from, atom, to)) / 100, 0), 0), 0);
+  return stretched + bent;
+}
+
 export function settledShape(molecule: Molecule, seed = 1): readonly Place[] {
-  const shape = createShape(molecule, seed);
-  for (let step = 0; step < 900; step++) shape.step(step < 300 ? 0.5 * (1 - step / 300) : 0);
-  return shape.places;
+  const tries = Array.from({ length: TRIES }, (_, index) => {
+    const shape = createShape(molecule, seed + index);
+    for (let step = 0; step < 900; step++) shape.step(step < 300 ? 0.5 * (1 - step / 300) : 0);
+    return { places: shape.places, strain: strainOf(molecule, shape.places) };
+  });
+  return tries.sort((a, b) => a.strain - b.strain)[0]!.places;
 }
 
 export function angleBetween(places: readonly Place[], from: number, middle: number, to: number): number {

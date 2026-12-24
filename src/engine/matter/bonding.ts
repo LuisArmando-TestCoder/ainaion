@@ -49,7 +49,7 @@ export function pairStrength(a: Element, b: Element, k: BondingConstants = BONDI
 const loneElectrons = (element: Element, pairs: number): number => (element.block === 'p' ? Math.max(0, outerElectrons(element) - pairs) / 2 : 0);
 
 export function chargesOf(elements: readonly Element[], pairs: readonly number[], neighbours: readonly (readonly number[])[]): readonly number[] | undefined {
-  const charges = elements.map((element, atom) => {
+  const charges = elements.map((element, atom): number => {
     if (element.period !== 2 || element.block !== 'p') return 0;
     const extra = pairs[atom]! - restingPairs(element);
     if (extra <= 0) return 0;
@@ -193,7 +193,8 @@ export function holdingOf(molecule: Molecule, k: BondingConstants = BONDING, pai
     if (element.block === 'p' && element.period > 2 && pairs[atom]! > restingPairs(element)) total -= UNWILLING * Math.max(0, meekPairs(atom) - restingPairs(element));
     if (charges[atom] !== 1) return;
     const isNear = neighbours[atom]!.some((other) => charges[other] === -1);
-    total -= sideways[atom] && isNear ? k.apartSpread : isNear ? k.apart : k.apart * 2;
+    const isWilling = isNear && (sideways[atom]! > 1 || neighbours[atom]!.some((other) => charges[other] === -1 && elements[other]!.pull >= element.pull));
+    total -= sideways[atom] && isWilling ? k.apartSpread : isNear ? k.apart : k.apart * 2;
   });
   return { total, perBond, charges };
 }

@@ -67,6 +67,7 @@ const holdsOxygen = (): number => (oxygenHolds ??= assemble(['O', 'O'], { staysW
 const FEW_ATOMS = 14;
 export const copiesToSettle = (molecule: Molecule): number => (molecule.atoms.length <= FEW_ATOMS ? 2 : 1);
 
+export const FLAME_CELSIUS = 1200;
 export const settleFreely = (atoms: readonly string[], celsius = ROOM_CELSIUS): Assembly => createAssembly(atoms, { staysWhole: false, celsius });
 
 const megajoulesPerKilogram = (kilojoulesPerMole: number, grams: number): number => kilojoulesPerMole / grams;

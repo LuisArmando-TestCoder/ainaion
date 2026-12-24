@@ -15,6 +15,7 @@
     "listen:whales": "node scripts/listen-whales.mjs",
     "listen:giants": "node scripts/listen-giants.mjs",
     "preview:whales": "node scripts/build-whale-preview.mjs",
+    "preview:laboratory": "node scripts/build-laboratory.mjs",
     "shot": "node scripts/shot.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu && npm run verify:work && npm run verify:perf"
   },

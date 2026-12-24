@@ -1,7 +1,7 @@
 /** @central The jar on its table: the room, the glass, and the molecule turning inside. Atoms are true spheres and bonds true rods, met by each ray of light. */
 export const JAR = { mostAtoms: 72, mostBonds: 88, radius: 1, height: 1.28, shoulder: 0.42, glass: 0.03 } as const;
 
-export const jarShader = /* wgsl */ `
+export const jarShader = `
 struct Scene {
   size: vec2f,
   seconds: f32,
@@ -54,9 +54,9 @@ fn jarNormal(p: vec3f) -> vec3f {
 
 fn room(direction: vec3f) -> vec3f {
   let rise = smoothstep(-0.12, 0.75, direction.y);
-  var colour = mix(scene.sand.rgb * 0.5, scene.dusk.rgb, pow(rise, 0.42));
-  let toSun = max(dot(direction, normalize(vec3f(-0.75, 0.12, -0.65))), 0.0);
-  colour += scene.ember.rgb * (0.55 * pow(toSun, 7.0) + 0.2 * pow(toSun, 2.0));
+  var colour = mix(scene.sand.rgb * 0.16 + scene.ember.rgb * 0.05, scene.dusk.rgb, pow(max(rise, 0.0), 0.36));
+  let toSun = dot(direction, normalize(vec3f(-0.75, 0.12, -0.65)));
+  colour += scene.ember.rgb * (0.34 * pow(max(toSun, 0.0), 9.0) + 0.05 * pow(max(toSun, 0.0), 2.0));
   return colour;
 }
 
@@ -145,7 +145,7 @@ fn shadeMolecule(p: vec3f, ray: vec3f, met: Met) -> vec3f {
   let above = 0.5 + 0.5 * met.normal.y;
   var colour = met.paint * (mix(scene.sand.rgb * 0.34, scene.dusk.rgb * 1.5 + 0.1, above) * open + vec3f(1.0, 0.9, 0.8) * lit * 1.12);
   let bounced = reflect(ray, met.normal);
-  let edge = pow(1.0 - max(dot(-ray, met.normal), 0.0), 4.0);
+  let edge = pow(1.0 - clamp(dot(-ray, met.normal), 0.0, 1.0), 4.0);
   colour += room(bounced) * (0.05 + 0.5 * edge) * open;
   colour += vec3f(1.0, 0.95, 0.88) * windowLight(bounced) * 0.55;
   return colour;
@@ -159,7 +159,8 @@ fn table(origin: vec3f, ray: vec3f) -> vec4f {
   let toLight = normalize(SUN);
   let up = p + toLight * ((0.0 - FLOOR) / toLight.y);
   let inShadow = smoothstep(1.25, 0.72, length(up.xz * vec2f(1.0, 0.8)));
-  let caustic = exp(-pow((length((up.xz - vec2f(0.12, -0.1)) * vec2f(1.0, 0.8)) - 0.5) * 6.0, 2.0)) * 0.55 + exp(-dot(up.xz, up.xz) * 9.0) * 0.5;
+  let fromRing = (length((up.xz - vec2f(0.12, -0.1)) * vec2f(1.0, 0.8)) - 0.5) * 6.0;
+  let caustic = exp(-fromRing * fromRing) * 0.55 + exp(-dot(up.xz, up.xz) * 9.0) * 0.5;
   let contact = smoothstep(1.35, 0.8, reach);
   let ripple = sin(p.z * 9.0 + sin(p.x * 1.7) * 1.4 + sin(p.x * 0.6 + p.z) * 2.0) * 0.5 + 0.5;
   let grain = hash(floor(p.xz * 160.0)) * 0.05;
@@ -167,6 +168,7 @@ fn table(origin: vec3f, ray: vec3f) -> vec4f {
   colour *= mix(vec3f(1.0), scene.dusk.rgb * 1.6 + 0.12, inShadow * 0.72);
   colour += vec3f(1.0, 0.78, 0.6) * caustic * inShadow * 0.8;
   colour *= 1.0 - 0.45 * contact * (1.0 - caustic * inShadow);
+  colour *= mix(scene.dusk.rgb * 1.5 + 0.03, vec3f(1.0), exp(-reach * reach * 0.14));
   let far = smoothstep(2.4, 11.0, reach);
   return vec4f(colour, 1.0 - far);
 }
@@ -218,9 +220,10 @@ fn tone(colour: vec3f) -> vec3f {
     } else if (isMet) {
       let p = eye + ray * t;
       let normal = jarNormal(p);
-      let facing = max(dot(-ray, normal), 0.0);
-      let edge = pow(1.0 - facing, 3.2);
-      let bent = normalize(ray - normal * 0.34 * pow(1.0 - facing, 2.0));
+      let facing = clamp(dot(-ray, normal), 0.0, 1.0);
+      let slant = 1.0 - facing;
+      let edge = pow(max(slant, 0.0), 3.2);
+      let bent = normalize(ray - normal * 0.34 * pow(max(slant, 0.0), 2.0));
       let inside = p + ray * 0.01;
       let met = meetMolecule(inside, ray, 6.0);
       var within = behindGlass(p, bent) * vec3f(0.93, 0.97, 0.98);
@@ -230,15 +233,17 @@ fn tone(colour: vec3f) -> vec3f {
       within += scene.busy.x * scene.sand.rgb * 0.05 * mote;
       let bounced = reflect(ray, normal);
       let shine = 0.04 + 0.86 * edge;
-      let inner = pow(1.0 - facing, 1.4) * 0.16;
+      let inner = pow(max(slant, 0.0), 1.4) * 0.16;
       colour = within * (1.0 - shine * 0.8 - inner) + room(bounced) * shine + scene.ember.rgb * edge * 0.22;
-      colour += vec3f(1.0, 0.94, 0.86) * windowLight(bounced) * 0.5;
+      colour += vec3f(1.0, 0.94, 0.86) * windowLight(bounced) * 0.3;
       colour += vec3f(1.0, 0.85, 0.72) * pow(max(dot(bounced, normalize(SUN)), 0.0), 90.0) * 1.4;
       colour += vec3f(0.6, 0.75, 1.0) * pow(max(dot(bounced, normalize(vec3f(0.85, 0.25, 0.3))), 0.0), 24.0) * 0.28;
+    } else {
+      colour += scene.ember.rgb * 0.16 * smoothstep(0.02, 0.0, nearest);
     }
   }
   let vignette = 1.0 - 0.32 * dot(view, view);
   let dither = (hash(at.xy + fract(scene.seconds)) - 0.5) / 255.0;
-  return vec4f(pow(tone(colour * vignette * 0.92), vec3f(1.0 / 2.2)) + dither, 1.0);
+  return vec4f(pow(max(tone(colour * vignette * 0.92), vec3f(0.0)), vec3f(1.0 / 2.2)) + dither, 1.0);
 }
 `;
