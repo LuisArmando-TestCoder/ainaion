@@ -19,12 +19,10 @@ export interface RoomShot {
   readonly up: Vec3;
   readonly ahead: Vec3;
   readonly walked: readonly [number, number];
-  readonly openedAt: readonly [number, number];
+  readonly spreadsFrom: readonly [number, number];
   readonly shadows: readonly RoomShadow[];
   readonly seconds: number;
-  readonly being: { readonly presence: number; readonly tear: number; readonly beat: number };
   readonly opening: number;
-  readonly pulse: number;
 }
 
 export interface WhiteRoomPass {
@@ -93,11 +91,11 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
     put('inverseViewProjection', shot.inverseViewProjection);
     put('camera', [...shot.camera, shot.seconds]);
     put('feet', [...shot.feet, shot.opening]);
-    put('right', [...shot.right, shot.being.presence]);
-    put('up', [...shot.up, shot.being.tear]);
-    put('ahead', [...shot.ahead, shot.being.beat]);
-    put('walked', [...shot.walked, ...shot.openedAt]);
-    put('screen', [width, height, 0, shot.pulse]);
+    put('right', [...shot.right, 0]);
+    put('up', [...shot.up, 0]);
+    put('ahead', [...shot.ahead, 0]);
+    put('walked', [...shot.walked, ...shot.spreadsFrom]);
+    put('screen', [width, height, 0, 0]);
     Array.from({ length: MOST_ROOM_SHADOWS }, (_, index) => shot.shadows[index]).forEach((shadow, index) => put(`shadow${index}`, shadow ? [...shadow.at, shadow.radius] : [0, 0, 0, 0]));
     device.queue.writeBuffer(uniform, 0, data);
   };
@@ -135,7 +133,7 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
     draw: (encoder, output, shot, marked) => {
       describe(shot, output);
       const isAlone = shot.opening < 0;
-      const own = isAlone && being && canShowBeing() && shot.being.presence > 0 ? markBeing(encoder, output, being) : nobody;
+      const own = isAlone && being && canShowBeing() ? markBeing(encoder, output, being) : nobody;
       const pass = encoder.beginRenderPass({ label: WALLS, colorAttachments: [{ view: output.createView(), loadOp: isAlone ? 'clear' : 'load', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       pass.setPipeline(walls.now);
       pass.setBindGroup(0, device.createBindGroup({ label: WALLS, layout: wallsLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: (marked ?? own).createView() }] }));

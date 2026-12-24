@@ -12,13 +12,14 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { buildPlanet, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
+import { buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
 import { freeGroundOn, sitesOn, surveyPatiently, unpackSurvey } from './survey.ts';
 import { createOpening, leanLeft, type Opening } from './opening.ts';
+import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWhiteRoom, OPEN_SIGHT, passageBetween, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
@@ -50,7 +51,7 @@ import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel, sightThrough } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { type BoatHelp, createBoatHint, createRowersEyes, createRowingHands } from './rowing.ts';
-import { createHeadingLatch, steerIntent } from './steering.ts';
+import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
@@ -92,11 +93,6 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-interface Look {
-  readonly aside: number;
-  readonly up: number;
-}
-
 function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   const at = params.get('at')?.split(',').map(Number);
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
@@ -128,15 +124,17 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
 
   const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
-  const room = createWhiteRoom(roomPass, sunDirection(0));
+  const firstLook: Look = opensBySun ? { aside: CROSSING.lookAside, up: CROSSING.lookAbove + (CROSSING.horizon[0] + CROSSING.horizon[1]) / 2 } : { aside: CAMERA_SIDE_ANGLE, up: 0 };
+  const entrance = createEntrance(scaled(FIRST_HOME, PLANET.radius), sunDirection(0), firstLook);
+  const room = createWhiteRoom(roomPass, entrance);
   let isPageOpen = (): boolean => false;
-  const input = createInput(canvas, START_ZOOM, opensBySun ? CROSSING.lookAside : CAMERA_SIDE_ANGLE, () => !isPageOpen(), signal);
+  const input = createInput(canvas, START_ZOOM, firstLook.aside, () => !isPageOpen(), signal);
   let seeing = OPEN_SIGHT;
   const clearShare: Sight['clearShare'] = (from, to) => seeing.clearShare(from, to);
   const camera = createFollowCamera({ clearShare, clear: (from, to) => clearShare(from, to) === 1 }, START_ZOOM);
-  const view = createViewHeading(room.simulation.walker().forward);
+  const view = createViewHeading(entrance.facing);
   const latch = createHeadingLatch();
-  const roomScene = createRoomScene(gpu.device, roomPass, room, { input, camera, view, latch });
+  const roomScene = createRoomScene(gpu.device, roomPass, room, entrance, { input, camera, view, latch });
   let scene: Scene = roomScene;
   let paceOfTime = (): number => 1;
   let scale = startingScale();
@@ -520,7 +518,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const enterFromRoom = (crossing: WhaleCrossing | null): void => {
     const roomHeading = roomScene.heading();
     if (crossing) goToCrossing(crossing, standAt);
-    const look = crossing ? lookAtCrossing(crossing) : { aside: CAMERA_SIDE_ANGLE, up: 0 };
+    const look = crossing ? lookAtCrossing(crossing) : firstLook;
     const { orbit, pitch } = input.looks();
     const walker = simulation.walker();
     const passage = passageBetween({ at: room.simulation.walker().position, facing: roomHeading }, { at: walker.position, facing: rotateAround(walker.forward, upOf(walker), look.aside - orbit) });
@@ -728,7 +726,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (!signal.aborted) showFailure(reasonOf(error));
   };
   Promise.all([meshing, compiled(gpu.device)]).catch(failed);
-  while (!signal.aborted && !(room.isWhole() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
+  while (!signal.aborted && !(roomScene.isBeingSteered() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
   if (!signal.aborted) enterFromRoom(crossing);
 }
 
