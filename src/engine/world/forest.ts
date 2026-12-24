@@ -86,6 +86,7 @@ export interface Forest {
   readonly plots: () => readonly Plot[];
   readonly plantFrom: (direction: Vec3, atOnceMetres?: number) => boolean;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
+  readonly grownAt: (direction: Vec3) => PlantedTree | undefined;
 }
 
 const SIDE = FOREST.plotsPerSide * FOREST.cellsPerPlot;
@@ -171,6 +172,10 @@ interface Bed {
   readonly trees: PlantedTree[];
 }
 
+export function treetopOf({ kind, foot, size }: PlantedTree): number {
+  return length(foot) + KINDS[kind].tall * size;
+}
+
 export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds(planet)): Forest {
   const middles = Array.from({ length: PLOT_COUNT }, (_, plot) => middleOf(plot));
   const halfPlot = (cellMetres * FOREST.cellsPerPlot) / Math.SQRT2;
@@ -226,6 +231,11 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
         growing = undefined;
       }
       return unplanted.size > 0;
+    },
+    grownAt: (direction) => {
+      const cell = cellAt(faceSpotOf(direction));
+      const plot = plotOf(cell);
+      return planted[plot]?.trees[cells[plot]![cellInPlot(cell)]!];
     },
     treeAt: (direction, spot = faceSpotOf(direction)) => {
       const cell = cellAt(spot);

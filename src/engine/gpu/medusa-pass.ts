@@ -16,7 +16,8 @@ import type { FrameView } from './view.ts';
 export const MEDUSA_DETAIL = {
   nearFrom: 0.14,
   middleFrom: 0.06,
-  farFrom: 0.025,
+  farFrom: 0.02,
+  tinyFrom: 0.011,
   staysAwake: 4,
   darkFrom: 0.05,
   darkFull: -0.15,
@@ -35,6 +36,7 @@ export const MEDUSA_LEVELS = {
   middle: { bell: [2, 3], wing: [2, 2], threads: 30, motes: 160 },
   far: { bell: [4, 6], wing: [4, 4], threads: 20, motes: 90 },
   tiny: { bell: [6, 12], wing: [8, 8], threads: 9, motes: 24 },
+  speck: { bell: [12, 24], wing: [32, 8], threads: 3, motes: 8 },
 } as const satisfies Readonly<Record<string, MedusaLevel>>;
 
 type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'medusas' | 'sun'>;
@@ -55,7 +57,8 @@ const COLOURS = ['crown', 'veil', 'rim', 'heart', 'armRoot', 'armMiddle', 'armTi
 export function levelFor(size: number): keyof typeof MEDUSA_LEVELS {
   if (size > MEDUSA_DETAIL.nearFrom) return 'near';
   if (size > MEDUSA_DETAIL.middleFrom) return 'middle';
-  return size > MEDUSA_DETAIL.farFrom ? 'far' : 'tiny';
+  if (size > MEDUSA_DETAIL.farFrom) return 'far';
+  return size > MEDUSA_DETAIL.tinyFrom ? 'tiny' : 'speck';
 }
 
 export function stepsFor(passed: number): number {
@@ -174,7 +177,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
     return { buffer, count: indices.length };
   };
   const drawnAs = ({ bell, wing, threads: threadCount, motes: moteCount }: MedusaLevel) => ({ bell: cornersOf(stridedGridIndices(BELL_GRID, ...bell)), wing: cornersOf(stridedGridIndices(WING_GRID, ...wing)), threads: threadCount, motes: moteCount });
-  const levels = { near: drawnAs(MEDUSA_LEVELS.near), middle: drawnAs(MEDUSA_LEVELS.middle), far: drawnAs(MEDUSA_LEVELS.far), tiny: drawnAs(MEDUSA_LEVELS.tiny) };
+  const levels = { near: drawnAs(MEDUSA_LEVELS.near), middle: drawnAs(MEDUSA_LEVELS.middle), far: drawnAs(MEDUSA_LEVELS.far), tiny: drawnAs(MEDUSA_LEVELS.tiny), speck: drawnAs(MEDUSA_LEVELS.speck) };
 
   let shown: readonly MedusaPose[] = [];
   let steppedTo = -Infinity;

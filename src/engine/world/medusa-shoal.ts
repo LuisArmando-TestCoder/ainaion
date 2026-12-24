@@ -1,67 +1,59 @@
-/** @central Where the medusas swim. They live in small flocks that chase the night: every flock has a place in the dark that moves with it, and the flock nearest to the watcher makes for the sky around them, as far as the dark reaches. No path is laid out. Each medusa is carried by the night current, keeps loosely with its flock, wheels around its middle, winds a slow spiral around its own course, and gives way before its strands touch a neighbour, a landmark or the ground. The body turns towards its course like a soft spring, and the bell bends after it. Only a leap of the clock lays the flocks down anew. */
+/** @central Where the medusas swim. Each kind has one flock, and every medusa is about as tall as the being that watches them. The flocks chase the night: each has a place around the watcher, or at the nearest edge of the dark while the watcher stands in the day, and drifts there with the turning planet. No path is laid out. Each medusa is carried by the night current, keeps loosely with its flock, wheels around its middle, winds a slow spiral around its own course, and gives way before its strands touch a neighbour, the watcher or the tree of light. Flocks steer around each other as a whole, and over trees and rocks. The body turns towards its course like a soft spring, and the bell bends after it. A flock left far behind, under the horizon of everyone who looks, is carried to a nearer place that is still under it. Only a leap of the clock lays the flocks down anew. */
 import { type Capsule, nearestOn } from '../math/capsule.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { liftAt, type Medusa, type MedusaPose } from './medusa.ts';
+import { liftAt, type Medusa, MEDUSA_KINDS, type MedusaKindName, type MedusaPose } from './medusa.ts';
 import { nightCurrentAt } from './night-current.ts';
-import { SKY_FRAME, sunDirection } from './sky.ts';
+import { sunDirection } from './sky.ts';
 import { PLANET } from './terrain-params.ts';
 
-export const MEDUSA_FLOCKS: readonly (readonly Medusa[])[] = [
-  [
-    { kind: 'blossom', radius: 6.4, beatSeconds: 4.6, startsAt: 0 },
-    { kind: 'violet', radius: 4.4, beatSeconds: 3.7, startsAt: 0.4 },
-    { kind: 'lagoon', radius: 5, beatSeconds: 4.1, startsAt: 0.7 },
-    { kind: 'ember', radius: 3.8, beatSeconds: 3.4, startsAt: 0.2 },
-    { kind: 'rose', radius: 4.6, beatSeconds: 4.3, startsAt: 0.55 },
-    { kind: 'blossom', radius: 3.4, beatSeconds: 3.2, startsAt: 0.85 },
-  ],
-  [
-    { kind: 'lagoon', radius: 6, beatSeconds: 4.5, startsAt: 0.1 },
-    { kind: 'blossom', radius: 4.6, beatSeconds: 3.9, startsAt: 0.5 },
-    { kind: 'lagoon', radius: 3.6, beatSeconds: 3.3, startsAt: 0.8 },
-    { kind: 'violet', radius: 5, beatSeconds: 4.2, startsAt: 0.3 },
-    { kind: 'rose', radius: 3.8, beatSeconds: 3.5, startsAt: 0.65 },
-  ],
-  [
-    { kind: 'ember', radius: 5.6, beatSeconds: 4.4, startsAt: 0.6 },
-    { kind: 'rose', radius: 4.8, beatSeconds: 4, startsAt: 0.15 },
-    { kind: 'ember', radius: 3.6, beatSeconds: 3.3, startsAt: 0.45 },
-    { kind: 'blossom', radius: 4.2, beatSeconds: 3.8, startsAt: 0.9 },
-  ],
-];
+export const MEDUSA_FLOCK = { size: 9, bodyMetres: 1.85, smallest: 0.84, largest: 1.12, beatSeconds: 2.4 } as const;
+
+const GOLDEN_SHARE = 0.618034;
+const F = MEDUSA_FLOCK;
+
+function flockOf(kind: MedusaKindName): readonly Medusa[] {
+  const { tall, armsLong } = MEDUSA_KINDS[kind];
+  return Array.from({ length: F.size }, (_, index) => {
+    const share = (index * GOLDEN_SHARE + 0.9) % 1;
+    const size = F.smallest + (F.largest - F.smallest) * share;
+    return { kind, radius: (F.bodyMetres * size) / (tall + armsLong), beatSeconds: F.beatSeconds * size, startsAt: (index * GOLDEN_SHARE) % 1 };
+  });
+}
+
+export const MEDUSA_FLOCKS: readonly (readonly Medusa[])[] = (Object.keys(MEDUSA_KINDS) as MedusaKindName[]).map(flockOf);
 
 export const MEDUSA_DANCE = {
-  homes: [0, 0.8, -0.8],
+  places: { nearest: 11, apart: 12, turnsIn: 900 },
   darkEnough: -0.42,
-  duskFrom: -0.3,
-  duskPace: 3,
-  circles: { metres: 40, seconds: 260 },
-  staysWithin: 110,
-  chase: { pace: 2.8, from: 6, fullAt: 80 },
-  gathers: { from: 20, fullAt: 52, pace: 1.6 },
-  wheels: { pace: 0.55, at: 22, turnsIn: 170 },
-  spirals: { least: 0.5, most: 1.2, seconds: 23, swellsIn: 73, courseSeconds: 7 },
-  gapMetres: 16,
-  foresees: 1.6,
+  duskFrom: -0.25,
+  duskPace: 2.4,
+  chase: { pace: 0.8, from: 2.5, fullAt: 10, hurries: 1.8, hurriesFrom: 22, hurriesAt: 55 },
+  gathers: { from: 2.4, fullAt: 6.5, pace: 0.6 },
+  room: { metres: 22, pace: 3.2, stepsAside: 0.7, foresees: 2.5 },
+  wheels: { pace: 0.24, at: 3, turnsIn: 97 },
+  spirals: { least: 0.14, most: 0.4, seconds: 10, swellsIn: 47, courseSeconds: 4 },
+  gapMetres: 1.8,
+  foresees: 1.1,
   girth: 1,
   trails: 5.6,
-  pushes: 5,
-  fastest: 3.3,
-  easeSeconds: 2.1,
-  height: { above: 58, apart: 11, eases: 0.16, fastest: 1.3, looksAhead: 26, smooths: 0.4 },
-  leansPerPace: 0.2,
-  mostLean: 0.65,
-  turnSpring: 0.7,
-  turnDamping: 1.05,
-  spins: 0.09,
-  bendSeconds: 1.5,
+  pushes: 2.2,
+  fastest: 2.8,
+  easeSeconds: 1.2,
+  height: { above: 4.5, apart: 0.7, eases: 1, rises: 2.6, sinks: 0.5, looksAhead: [0, 3, 8], smooths: 0.12, slowsBelow: 0.9, slows: 1.6 },
+  leansPerPace: 0.42,
+  mostLean: 0.7,
+  turnSpring: 1.3,
+  turnDamping: 1.45,
+  spins: 0.13,
+  bendSeconds: 1.1,
   sways: 0.13,
   mostBend: 0.42,
   livelier: 0.3,
+  walker: { tall: 1.8, wide: 0.5 },
 } as const;
 
-export const MEDUSA_SHOAL = { leapSeconds: 0.5, settledSeconds: 40, settlingStep: 0.1 } as const;
+export const MEDUSA_SHOAL = { leapSeconds: 0.5, settledSeconds: 30, settlingStep: 0.1, thinksEvery: 3, feelsPerStep: 4, leftBehind: 150, outOfSight: 112 } as const;
 
 export interface Night {
   readonly skyline: (direction: Vec3) => number;
@@ -71,9 +63,14 @@ export interface Night {
 export interface MedusaShoal {
   readonly medusas: readonly Medusa[];
   readonly lay: (viewer: Vec3, seconds: number) => void;
-  readonly step: (viewer: Vec3, seconds: number) => void;
+  readonly step: (viewer: Vec3, seconds: number, eyes?: readonly Vec3[]) => void;
   readonly poses: (blend: number) => readonly MedusaPose[];
   readonly middleOf: (flock: number) => Vec3;
+}
+
+interface Wish {
+  readonly velocity: Vec3;
+  readonly hurry: number;
 }
 
 interface Swimmer {
@@ -89,6 +86,7 @@ interface Swimmer {
   readonly bend: Vec3;
   readonly beat: number;
   readonly floor: number;
+  readonly wanted: Wish;
 }
 
 const TAU = 2 * Math.PI;
@@ -110,18 +108,24 @@ export function darkNear(direction: Vec3, sun: Vec3): Vec3 {
   return normalize(add(scale(outward, Math.sqrt(1 - D.darkEnough ** 2)), scale(sun, D.darkEnough)));
 }
 
-function homeOf(flock: number, sun: Vec3): Vec3 {
-  return rotateAround(scale(sun, -1), SKY_FRAME.axis, D.homes[flock % D.homes.length]!);
-}
-
-function circling(around: Vec3, seconds: number): Vec3 {
-  const turn = (TAU * seconds) / D.circles.seconds;
+function placeOf(flock: number, watcher: Vec3, seconds: number): Vec3 {
+  const around = darkNear(normalize(watcher), sunDirection(seconds));
+  const turn = flock * GOLDEN + (TAU * seconds) / D.places.turnsIn;
   const aside = anyPerpendicular(around);
   const offset = add(scale(aside, Math.cos(turn)), scale(cross(around, aside), Math.sin(turn)));
-  return normalize(add(around, scale(offset, D.circles.metres / PLANET.radius)));
+  return normalize(add(around, scale(offset, (D.places.nearest + D.places.apart * flock) / PLANET.radius)));
+}
+
+const spanOf = ({ from, to, radius }: Capsule): number => distanceBetween(from, to) / 2 + radius;
+
+function isApart(body: Capsule, other: Capsule): boolean {
+  const room = spanOf(body) + spanOf(other) + D.gapMetres;
+  const [x, y, z] = [0, 1, 2].map((axis) => (body.from[axis]! + body.to[axis]! - other.from[axis]! - other.to[axis]!) / 2) as [number, number, number];
+  return x * x + y * y + z * z > room * room;
 }
 
 function givesWay(body: Capsule, other: Capsule): Vec3 {
+  if (isApart(body, other)) return NOWHERE;
   let nearest = Infinity;
   let away = NOWHERE;
   for (const share of [0, 0.25, 0.5, 0.75, 1]) {
@@ -138,33 +142,39 @@ function givesWay(body: Capsule, other: Capsule): Vec3 {
 
 export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyline, closed }: Night, viewer: Vec3, now: number): MedusaShoal {
   const medusas = flocks.flat();
-  const flockOf = flocks.flatMap((flock, index) => flock.map(() => index));
+  const flockAt = flocks.flatMap((flock, index) => flock.map(() => index));
   let swimmers: readonly Swimmer[] = [];
   let before: readonly Swimmer[] = [];
   let last = now;
-  let nearestFlock = 0;
-  let measured = 0;
+  let tick = 0;
 
   const middleOf = (flock: number): Vec3 => {
     const members = swimmers.filter((swimmer) => swimmer.flock === flock);
     return scale(members.reduce<Vec3>((sum, { at }) => add(sum, at), NOWHERE), 1 / members.length);
   };
-  const goalOf = (flock: number, watcher: Vec3, seconds: number): Vec3 => {
-    const sun = sunDirection(seconds);
-    return darkNear(flock === nearestFlock ? circling(darkNear(normalize(watcher), sun), seconds) : homeOf(flock, sun), sun);
+  const driftOf = (flock: number): Vec3 => {
+    const members = swimmers.filter((swimmer) => swimmer.flock === flock);
+    return scale(members.reduce<Vec3>((sum, { velocity }) => add(sum, velocity), NOWHERE), 1 / members.length);
   };
-  const chooseNearest = (middles: readonly Vec3[], watcher: Vec3): void => {
-    const metres = middles.map((middle) => distanceBetween(middle, watcher));
-    const closest = metres.indexOf(Math.min(...metres));
-    if (metres[closest]! + D.staysWithin < metres[nearestFlock]!) nearestFlock = closest;
+  const makingRoom = (middles: readonly Vec3[], soon: readonly Vec3[], flock: number): Vec3 => {
+    const own = middles[flock]!;
+    const up = normalize(own);
+    const pushed = middles.reduce<Vec3>((sum, other, index) => {
+      const metres = Math.min(distanceBetween(own, other), distanceBetween(soon[flock]!, soon[index]!));
+      if (index === flock || metres >= D.room.metres) return sum;
+      const away = normalize(tangentPart(sub(own, other), up));
+      return add(sum, scale(add(away, scale(cross(up, away), D.room.stepsAside)), D.room.pace * (1 - metres / D.room.metres)));
+    }, NOWHERE);
+    return pushed;
   };
 
-  const steered = (swimmer: Swimmer, index: number, middle: Vec3, goal: Vec3, sun: Vec3, bodies: readonly Capsule[], seconds: number): { readonly velocity: Vec3; readonly hurry: number } => {
+  const steered = (swimmer: Swimmer, index: number, middle: Vec3, goal: Vec3, room: Vec3, sun: Vec3, bodies: readonly Capsule[], seconds: number): Wish => {
     const { at, own, course, floor, flock } = swimmer;
     const height = length(at);
     const up = scale(at, 1 / height);
     const toGoal = tangentPart(sub(scale(goal, length(middle)), middle), up);
-    const chase = scale(normalize(toGoal), D.chase.pace * smoothstep(D.chase.from, D.chase.fullAt, length(toGoal)));
+    const left = length(toGoal);
+    const chase = scale(normalize(toGoal), D.chase.pace * smoothstep(D.chase.from, D.chase.fullAt, left) + D.chase.hurries * smoothstep(D.chase.hurriesFrom, D.chase.hurriesAt, left));
     const inward = tangentPart(sub(middle, at), up);
     const apart = length(inward);
     const gathers = scale(normalize(inward), D.gathers.pace * smoothstep(D.gathers.from, D.gathers.fullAt, apart));
@@ -176,11 +186,13 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     const spirals = scale(add(scale(across, Math.cos(winding)), scale(up, 0.75 * Math.sin(winding))), D.spirals.least + (D.spirals.most - D.spirals.least) * swell);
     const dusk = scale(normalize(tangentPart(scale(sun, -1), up)), D.duskPace * smoothstep(D.duskFrom, D.duskFrom + 0.1, dot(up, sun)));
     const wantedHeight = floor + D.height.above + D.height.apart * Math.sin(own * 40 + index);
-    const climbs = scale(up, Math.max(-D.height.fastest, Math.min(2 * D.height.fastest, (wantedHeight - height) * D.height.eases)));
-    const roomed = [...bodies.filter((_, other) => other !== index), ...closed].reduce<Vec3>((sum, other) => add(sum, givesWay(bodies[index]!, other)), NOWHERE);
-    const played = [chase, gathers, wheels, spirals, dusk, climbs, nightCurrentAt(at, seconds)].reduce(add);
+    const climbs = scale(up, Math.max(-D.height.sinks, Math.min(D.height.rises, (wantedHeight - height) * D.height.eases)));
+    const roomed = bodies.reduce<Vec3>((sum, other, at) => (at === index ? sum : add(sum, givesWay(bodies[index]!, other))), NOWHERE);
+    const tooLow = Math.max(0, wantedHeight - height - D.height.slowsBelow);
+    const onward = scale([chase, gathers, wheels, dusk].reduce(add), 1 / (1 + tooLow * D.height.slows));
+    const played = [onward, spirals, climbs, nightCurrentAt(at, seconds)].reduce(add);
     const hurry = length(roomed);
-    return { velocity: atMost(add(scale(atMost(played, D.fastest), 1 / (1 + hurry)), roomed), D.fastest), hurry };
+    return { velocity: atMost(add(scale(atMost(played, D.fastest), 1 / (1 + hurry + length(room))), add(room, roomed)), D.fastest), hurry };
   };
 
   const turned = (swimmer: Swimmer, velocity: Vec3, up: Vec3, hurry: number, seconds: number, passed: number): Pick<Swimmer, 'axis' | 'side' | 'turning' | 'bend'> => {
@@ -200,51 +212,77 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     return { axis, side, turning, bend: atMost(mix(swimmer.bend, lags, easing(passed, 0.8)), D.mostBend) };
   };
 
+  const roofOver = (at: Vec3, velocity: Vec3): number => Math.max(...D.height.looksAhead.map((metres) => skyline(normalize(add(at, scale(normalize(velocity), metres))))));
+  const felt = (swimmer: Swimmer, index: number, at: Vec3, velocity: Vec3): number => {
+    if ((index + tick * MEDUSA_SHOAL.feelsPerStep) % swimmers.length >= MEDUSA_SHOAL.feelsPerStep) return swimmer.floor;
+    const roof = roofOver(at, velocity);
+    return roof > swimmer.floor ? roof : swimmer.floor + (roof - swimmer.floor) * D.height.smooths;
+  };
+
   const swum = (watcher: Vec3, seconds: number, passed: number): readonly Swimmer[] => {
+    tick += 1;
+    const thinksAll = passed > 1 / 30;
     const middles = flocks.map((_, flock) => middleOf(flock));
-    chooseNearest(middles, watcher);
-    const goals = flocks.map((_, flock) => goalOf(flock, watcher, seconds));
+    const goals = flocks.map((_, flock) => placeOf(flock, watcher, seconds));
+    const soon = middles.map((middle, flock) => add(middle, scale(driftOf(flock), D.room.foresees)));
+    const rooms = flocks.map((_, flock) => makingRoom(middles, soon, flock));
     const sun = sunDirection(seconds);
-    const bodies = swimmers.map(({ medusa, at, axis, velocity, turning }) => bodyOf(medusa, add(at, scale(velocity, D.foresees)), normalize(add(axis, scale(cross(turning, axis), D.foresees)))));
-    measured = (measured + 1) % swimmers.length;
+    const foreseen = swimmers.map(({ medusa, at, axis, velocity, turning }) => bodyOf(medusa, add(at, scale(velocity, D.foresees)), normalize(add(axis, scale(cross(turning, axis), D.foresees)))));
+    const being: Capsule = { from: watcher, to: add(watcher, scale(normalize(watcher), D.walker.tall)), radius: D.walker.wide };
+    const bodies = [...foreseen, being, ...closed];
     return swimmers.map((swimmer, index) => {
       const { medusa, flock, course } = swimmer;
-      const wanted = steered(swimmer, index, middles[flock]!, goals[flock]!, sun, bodies, seconds);
+      const thinks = thinksAll || index % MEDUSA_SHOAL.thinksEvery === tick % MEDUSA_SHOAL.thinksEvery;
+      const wanted = thinks ? steered(swimmer, index, middles[flock]!, goals[flock]!, rooms[flock]!, sun, bodies, seconds) : swimmer.wanted;
       const velocity = mix(swimmer.velocity, wanted.velocity, easing(passed, D.easeSeconds / (1 + wanted.hurry)));
       const at = add(swimmer.at, scale(velocity, passed));
       const up = normalize(at);
       const effort = Math.min(1, length(velocity) / D.fastest);
-      const floor = index === measured ? swimmer.floor + (groundAhead(at, velocity) - swimmer.floor) * D.height.smooths : swimmer.floor;
       return {
         ...swimmer,
         ...turned(swimmer, velocity, up, wanted.hurry, seconds, passed),
         at,
         velocity,
+        wanted,
         course: mix(course, velocity, easing(passed, D.spirals.courseSeconds)),
         beat: swimmer.beat + (passed / medusa.beatSeconds) * (1 - D.livelier / 2 + D.livelier * effort),
-        floor,
+        floor: felt(swimmer, index, at, velocity),
       };
     });
   };
-  const groundAhead = (at: Vec3, velocity: Vec3): number => {
-    const ahead = add(at, scale(normalize(velocity), D.height.looksAhead));
-    return Math.max(skyline(normalize(at)), skyline(normalize(ahead)));
+
+  const fetched = (watcher: Vec3, eyes: readonly Vec3[], seconds: number): void => {
+    const everyone = [watcher, ...eyes];
+    const nearestTo = (place: Vec3): number => Math.min(...everyone.map((eye) => distanceBetween(eye, place)));
+    flocks.forEach((_, flock) => {
+      const middle = middleOf(flock);
+      const goal = scale(placeOf(flock, watcher, seconds), length(middle));
+      if (distanceBetween(middle, goal) < MEDUSA_SHOAL.leftBehind || nearestTo(middle) < MEDUSA_SHOAL.leftBehind) return;
+      const outward = normalize(tangentPart(sub(middle, goal), normalize(goal)));
+      const others = flocks.map((_, index) => middleOf(index)).filter((_, index) => index !== flock);
+      const isFree = (place: Vec3): boolean => nearestTo(place) >= MEDUSA_SHOAL.outOfSight && others.every((other) => distanceBetween(place, scale(normalize(other), length(place))) > D.room.metres);
+      const offsets = [NOWHERE, ...[0, 0.35, -0.35, 0.7, -0.7].map((turn) => scale(rotateAround(outward, normalize(goal), turn), MEDUSA_SHOAL.outOfSight + D.places.apart))];
+      const place = offsets.map((offset) => darkNear(normalize(add(goal, offset)), sunDirection(seconds))).find((up) => isFree(scale(up, length(middle))));
+      if (!place) return;
+      const fresh = laid(watcher, seconds, place);
+      swimmers = swimmers.map((swimmer, index) => (swimmer.flock === flock ? fresh[index]! : swimmer));
+      before = before.map((swimmer, index) => (swimmer.flock === flock ? fresh[index]! : swimmer));
+    });
   };
 
-  const laid = (watcher: Vec3, seconds: number): readonly Swimmer[] =>
+  const laid = (watcher: Vec3, seconds: number, place?: Vec3): readonly Swimmer[] =>
     medusas.map((medusa, index) => {
-      const flock = flockOf[index]!;
-      const place = index - flockOf.indexOf(flock);
-      const middle = goalOf(flock, watcher, seconds);
+      const flock = flockAt[index]!;
+      const seat = index - flockAt.indexOf(flock);
+      const middle = place ?? placeOf(flock, watcher, seconds);
       const aside = anyPerpendicular(middle);
-      const out = rotateAround(aside, middle, place * GOLDEN);
-      const floor = skyline(middle);
-      const at = add(scale(middle, floor + D.height.above), scale(out, 12 + 14 * Math.sqrt(place)));
-      const up = normalize(at);
-      return { medusa, flock, own: (index * 0.618034 + 0.31) % 1, at, velocity: NOWHERE, course: out, axis: up, side: normalize(tangentPart(out, up)), turning: NOWHERE, bend: NOWHERE, beat: medusa.startsAt, floor };
+      const out = rotateAround(aside, middle, seat * GOLDEN);
+      const up = normalize(add(middle, scale(out, (1.9 * Math.sqrt(seat + 0.4)) / PLANET.radius)));
+      const floor = roofOver(scale(up, PLANET.radius), out);
+      const at = scale(up, floor + D.height.above);
+      return { medusa, flock, own: (index * GOLDEN_SHARE + 0.31) % 1, at, velocity: NOWHERE, course: out, axis: up, side: normalize(tangentPart(out, up)), turning: NOWHERE, bend: NOWHERE, beat: medusa.startsAt, floor, wanted: { velocity: NOWHERE, hurry: 0 } };
     });
   const lay = (watcher: Vec3, seconds: number): void => {
-    nearestFlock = 0;
     const start = seconds - MEDUSA_SHOAL.settledSeconds;
     swimmers = laid(watcher, start);
     for (let at = start; at < seconds; at += MEDUSA_SHOAL.settlingStep) swimmers = swum(watcher, at, MEDUSA_SHOAL.settlingStep);
@@ -257,13 +295,14 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     medusas,
     lay,
     middleOf,
-    step: (watcher, seconds) => {
+    step: (watcher, seconds, eyes = []) => {
       const passed = seconds - last;
       if (passed < 0 || passed > MEDUSA_SHOAL.leapSeconds) return lay(watcher, seconds);
       if (passed === 0) return;
       before = swimmers;
       swimmers = swum(watcher, seconds, passed);
       last = seconds;
+      fetched(watcher, eyes, seconds);
     },
     poses: (blend) =>
       swimmers.map((now, index) => {
