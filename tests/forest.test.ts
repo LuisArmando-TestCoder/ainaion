@@ -62,10 +62,10 @@ test('where no wood is thick with leaners, the way to the mossy wood leads to th
   const count = (list: readonly PlantedTree[]): number => list.filter(({ kind }) => kind === 'leaner').length;
   const thin = forest.plots().filter((plot) => count(plot.trees) < FOREST.mossyWoodLeaners);
   const most = Math.max(...thin.map((plot) => count(plot.trees)));
-  const found = nearestMossyWood({ plots: () => thin, treeAt: forest.treeAt }, FIRST_HOME)!;
+  const found = nearestMossyWood({ plotsFrom: () => thin, treeAt: forest.treeAt }, FIRST_HOME)!;
   const mossiest = thin.filter((plot) => count(plot.trees) === most);
   assert.ok(mossiest.some((plot) => distanceBetween(plot.middle, found) * PLANET.radius < 6));
-  assert.equal(nearestMossyWood({ plots: () => [], treeAt: forest.treeAt }, FIRST_HOME), undefined);
+  assert.equal(nearestMossyWood({ plotsFrom: () => [], treeAt: forest.treeAt }, FIRST_HOME), undefined);
 });
 
 test('trunks leave the being room to walk between them', () => {

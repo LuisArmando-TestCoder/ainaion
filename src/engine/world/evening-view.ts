@@ -4,12 +4,13 @@ import { FOREST, groveAt } from './forest.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { smoothstep } from './noise.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { sunDirection } from './sky.ts';
+import { DAY_SECONDS, sunDirection } from './sky.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const EVENING_VIEW = {
   sunHeights: [0.1, 0.13, 0.16],
   places: 260,
+  looksAgainSeconds: 12,
   looksMetres: 104,
   stepMetres: 8,
   eyeMetres: 2.4,
@@ -81,4 +82,12 @@ export function eveningViewAt(planet: Planet, seconds: number, isFree: (directio
     if (found && found.worth > (best?.worth ?? 0) && isFree(at)) best = { view: { at, toward: found.toward }, worth: found.worth };
   }
   return best?.view;
+}
+
+export function nextEveningView(planet: Planet, seconds: number, isFree: (direction: Vec3) => boolean): (EveningView & { readonly seconds: number }) | undefined {
+  for (let later = 0; later < DAY_SECONDS; later += EVENING_VIEW.looksAgainSeconds) {
+    const view = eveningViewAt(planet, seconds + later, isFree);
+    if (view) return { ...view, seconds: seconds + later };
+  }
+  return undefined;
 }

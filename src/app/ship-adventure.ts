@@ -5,7 +5,7 @@ import { type CastingBody, GREAT_PIECE_FLOATS, packPieces, packPuffs, plumeFloat
 import { COLLISION, type ShownShip, STORY, STUNTS, type Told, toldBy } from '../engine/life/index.ts';
 import { add, distanceBetween, length, normalize, placedBy, rotateByQuaternion, scale, type Vec3 } from '../engine/math/index.ts';
 import { asRoom, createStarHunt, type FlightSpace, type Helm, type HuntShown, isLeaping, noseOf, SPACEFLIGHT, STAR_HUNT } from '../engine/physics/index.ts';
-import { GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, PLANET, ringAround } from '../engine/world/index.ts';
+import { GREAT_SHIP, groundNormal, type Landing, landingAt, landingPoint, nearestLanding, PLANET, ringAround } from '../engine/world/index.ts';
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
 import type { ShipHeard } from './audio/ship-voice.ts';
@@ -19,7 +19,7 @@ export const ADVENTURE = {
   landingBearings: 9,
   quakes: { blast: 0.16, lands: 0.34, fullWithin: 14 },
   asksAgainSeconds: 3,
-  greatShipMetres: [16, 80],
+  greatShipFrom: 16,
   muzzles: [[-4.6, 0.2, 5], [4.6, 0.2, 5]],
   inSpaceFrom: 260,
   aimMetres: 900,
@@ -252,8 +252,7 @@ export function createShipAdventure({ hold, flock, world, space, stepOutAt, boar
     wreckAt: () => (journey.story().chapter === 'calm' || journey.story().chapter === 'meeting' ? null : cockpit.craft()?.at ?? journey.hullAt()),
     greatShipNear: (from) => {
       if (!cockpit.isOwned()) {
-        const [nearest, farthest] = ADVENTURE.greatShipMetres;
-        const landing = Array.from({ length: 5 }, (_, ring) => nearest + ((farthest - nearest) * ring) / 4).flatMap((metres) => ringAround(normalize(from), metres, ADVENTURE.landingBearings)).map((direction) => landingAt(world.landing, direction, GREAT_SHIP.room, false)).find((found) => found !== null);
+        const landing = nearestLanding(world.landing, from, GREAT_SHIP.room, ADVENTURE.greatShipFrom);
         if (!landing) return null;
         journey.completeAt(landing, scale(normalize(from), length(landingPoint(landing))), now);
         cockpit.own(journey.site());
