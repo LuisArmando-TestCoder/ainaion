@@ -33,6 +33,7 @@ export interface Soundscape {
   readonly walls: Surroundings;
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
+  readonly windOver: (position: Vec3) => Vec3;
 }
 
 export interface Sound {
@@ -161,7 +162,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     follow(whistleLevel.gain, here.whistleLevel, now);
     windRing(scape.mouth, scape.ears.forward).forEach((spot, index) => {
       const rustle = rustles[index]!;
-      const voice = windVoice(length(scape.windAt(spot)), scape.ground);
+      const voice = windVoice(length(scape.windOver(spot)), scape.ground);
       follow(rustle.tone.frequency, voice.hissHertz, now, WIND_CHANGE_SECONDS);
       follow(rustle.tone.Q, voice.hissSharpness, now, WIND_CHANGE_SECONDS);
       follow(rustle.level.gain, voice.hissLevel, now);

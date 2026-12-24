@@ -6,6 +6,7 @@ import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, rollsOnLandin
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
+import type { Shelter } from '../world/shelter.ts';
 
 export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
@@ -13,6 +14,7 @@ export interface Ground {
   readonly sea?: number;
   readonly looseAt?: (direction: Vec3) => number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
+  readonly shelter?: Shelter;
 }
 
 export interface WalkerState {

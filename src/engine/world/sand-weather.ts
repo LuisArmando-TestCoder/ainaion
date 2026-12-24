@@ -28,11 +28,11 @@ export function windAcrossBed(face: number, centre: readonly [number, number]): 
   return [x / size, y / size];
 }
 
-export function weatherFor(ticks: number, wind: readonly [number, number], creep: number): SandWeather {
+export function weatherFor(ticks: number, wind: readonly [number, number], creep: number, blows = 1): SandWeather {
   if (ticks <= 0) return CALM;
-  const blown = Math.min(ticks * creep, SAND.weatherBurst);
+  const blown = blows * Math.min(ticks * creep, SAND.weatherBurst);
   return {
-    keep: Math.exp(-(ticks * SAND.weatherSeconds) / FOOTPRINT.fillSeconds),
+    keep: Math.exp(-(blows * ticks * SAND.weatherSeconds) / FOOTPRINT.fillSeconds),
     wind,
     spread: blown * SAND.windSpread,
     drift: blown * SAND.windDrift,

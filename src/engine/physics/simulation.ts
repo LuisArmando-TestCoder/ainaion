@@ -36,6 +36,7 @@ import { createTurnState, steered, stepTurning, type TurnState } from './turning
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
+import { OPEN_AIR } from '../world/shelter.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
@@ -235,7 +236,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
-  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position));
+  const shelter = land.shelter ?? OPEN_AIR;
+  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter);
   let isFriend = false;
   let isOnFoot = true;
   let elapsed = 0;
@@ -307,7 +309,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const strokesBefore = strokesOf(walker);
     timbers?.attend(walker);
     const storm = stormAt(stormHeart, walker.position);
-    const headwind = -storm.share * dot(storm.outward, walker.forward);
+    const stormHere = storm.share * (1 - shelter.shutAt(walker.position));
+    const headwind = -stormHere * dot(storm.outward, walker.forward);
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
@@ -318,7 +321,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const footing = footingAround(floor, walker);
     const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
     const gust = wind.at(walker.position);
-    shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, storm.share > 0);
+    shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const nextTarget = shieldedPose(turned.pose, shield, gust);
     turning = turned.state;
     headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));

@@ -13,6 +13,7 @@ export * from './rocks.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';
 export * from './shrine.ts';
+export * from './shelter.ts';
 export * from './stair-rock.ts';
 export * from './rowboat.ts';
 export * from './glider.ts';

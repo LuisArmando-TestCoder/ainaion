@@ -43,6 +43,7 @@ export interface Wader {
   readonly swim: number;
   readonly wading: number;
   readonly feet: readonly FootDrag[];
+  readonly wind?: number;
 }
 
 export interface SandFeed {
@@ -97,7 +98,7 @@ export function createSandFeed(): SandFeed {
       face = cell.face;
       centre = [Math.floor(cell.x), Math.floor(cell.y)];
       weatheredAt = wiped || seconds < weatheredAt ? seconds : weatheredAt + ticks * SAND.weatherSeconds;
-      const weather = wiped ? WIPED : weatherFor(ticks, windAcrossBed(face, centre), creep);
+      const weather = wiped ? WIPED : weatherFor(ticks, windAcrossBed(face, centre), creep, wader.wind);
       const fresh = prints.slice(first - oldest).map((print) => pressedInto(print, printResponse(kindAt(print.position))));
       return { face, centre, previousCentre, previousFace, radius: Math.hypot(...wader.position), weather, creep, prints: fresh, furrows };
     },
