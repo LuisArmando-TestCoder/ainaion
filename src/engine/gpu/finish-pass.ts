@@ -1,6 +1,6 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism and glass, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
-import { length, scale, type Vec3 } from '../math/vec3.ts';
+import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createGlassPass } from './glass-pass.ts';
@@ -18,6 +18,7 @@ export interface FinishShot {
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
   readonly ember: number;
+  readonly noon: number;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
 }
@@ -45,6 +46,13 @@ interface Bound {
 }
 
 const HISTORIES = [0, 1] as const;
+
+export function noonUnder(camera: Vec3, sun: Vec3, metresAboveGround: number, sheltered: number): number {
+  const [low, high] = FINISH.noonSun;
+  const risen = Math.min(1, Math.max(0, (dot(normalize(camera), sun) - low) / (high - low)));
+  const surfaced = Math.min(1, Math.max(0, 1 + metresAboveGround / FINISH.noonFadesDownMetres));
+  return risen * risen * (3 - 2 * risen) * surfaced * (1 - sheltered);
+}
 
 export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): readonly [x: number, y: number, strength: number] {
   const clip = (row: number): number => viewProjection[row]! * sun[0] + viewProjection[4 + row]! * sun[1] + viewProjection[8 + row]! * sun[2];
@@ -78,7 +86,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const smooth = device.createSampler({ label: 'finish', magFilter: 'linear', minFilter: 'linear' });
   const adding: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
   const settle = createFullscreenPass(device, 'settle', SETTLE_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler']);
-  const gatherBright = createFullscreenPass(device, 'bloom bright', bloomGatherWgsl(true), SCENE_FORMAT, ['color', 'sampler']);
+  const gatherBright = createFullscreenPass(device, 'bloom bright', bloomGatherWgsl(true), SCENE_FORMAT, ['color', 'sampler', 'uniform', 'color']);
   const gather = createFullscreenPass(device, 'bloom gather', bloomGatherWgsl(false), SCENE_FORMAT, ['color', 'sampler']);
   const spread = createFullscreenPass(device, 'bloom spread', BLOOM_SPREAD_WGSL, SCENE_FORMAT, ['color', 'sampler'], { color: adding, alpha: adding });
   const shafts = createFullscreenPass(device, 'sun shafts', SHAFTS_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color']);
@@ -107,7 +115,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       picture,
       owned: [picture, ...settledTextures, ...bloom, shaft, pooled],
       settled,
-      levels: settled.map((source) => views.map((view, level) => ({ view, gather: level === 0 ? gatherBright.bind(source, smooth) : gather.bind(views[level - 1]!, smooth) }))),
+      levels: settled.map((source, now) => views.map((view, level) => ({ view, gather: level === 0 ? gatherBright.bind(source, smooth, { buffer: lens }, eyes[1 - now]!) : gather.bind(views[level - 1]!, smooth) }))),
       spreads: views.slice(1).map((view) => spread.bind(view, smooth)),
       shaftView,
       pooledShafts: pooled.createView(),
@@ -141,7 +149,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('previousViewProjection', previousViewProjection);
     put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
     put('sun', [...sunOnScreen(shot.steady.viewProjection, shot.camera, shot.sun), shot.frameIndex % 64]);
-    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, 0]);
+    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     device.queue.writeBuffer(lens, 0, lensData);
   };

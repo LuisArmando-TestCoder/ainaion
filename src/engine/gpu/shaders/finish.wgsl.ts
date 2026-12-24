@@ -1,4 +1,4 @@
-/** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. FINISH holds every number that decides the look. */
+/** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. Under a high sun and an open sky the glow is stronger and starts just above the light around it, so highlights shine and shade stays clean. FINISH holds every number that decides the look. */
 import { defineStruct } from '../struct-layout.ts';
 import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
 import { TREE_FLARE_WGSL } from './tree-flare.wgsl.ts';
@@ -16,6 +16,12 @@ export const FINISH = {
   bloomStrength: 0.055,
   bloomSpread: 0.8,
   emberBloomStrength: 0.22,
+  noonSun: [0.35, 0.75],
+  noonFadesDownMetres: 3,
+  noonBloomStrength: 1.1,
+  noonShadeKeeps: 0.3,
+  noonBloomFrom: 1.6,
+  noonBloomLimits: [0.3, 1.6],
   emberVignette: 0.5,
   emberGrain: 0.03,
   shaftDownscale: 4,
@@ -165,14 +171,20 @@ ${LUMINANCE_WGSL}
 
 export function bloomGatherWgsl(first: boolean): string {
   return `
+${first ? `${FINISH_LENS.wgsl}
+@group(0) @binding(2) var<uniform> lens: FinishLens;
+@group(0) @binding(3) var eyeBefore: texture_2d<f32>;` : ''}
 ${GATHER_WGSL}
 fn bright(uv: vec2f) -> vec3f {
   let sampled = textureSampleLevel(source, smoothSampler, uv, 0.0);
   ${first ? `let color = min(sampled.rgb, vec3f(${f(FINISH.bloomBrightest)}));
   let level = luminance(color) * ${f(FINISH.exposure)};
-  let over = max(level - ${f(FINISH.bloomFrom - FINISH.bloomKnee)}, 0.0);
-  let share = min(over * over / ${f(4 * FINISH.bloomKnee)}, max(level - ${f(FINISH.bloomFrom)}, 0.0) + ${f(FINISH.bloomKnee)}) / max(level, 1e-4);
-  return color * min(share, 1.0) / (1.0 + level * 0.25);` : 'return sampled.rgb;'}
+  let around = textureLoad(eyeBefore, vec2i(0), 0).g;
+  let bloomFrom = mix(${f(FINISH.bloomFrom)}, clamp(around * ${f(FINISH.noonBloomFrom)}, ${FINISH.noonBloomLimits.map(f).join(', ')}), lens.eye.w);
+  let knee = bloomFrom * ${f(FINISH.bloomKnee / FINISH.bloomFrom)};
+  let over = max(level - bloomFrom + knee, 0.0);
+  let share = min(over * over / (4.0 * knee), max(level - bloomFrom, 0.0) + knee) / max(level, 1e-4);
+  return color * min(share, 1.0) / (1.0 + level * mix(0.25, 1.0 / max(around, 0.05), lens.eye.w));` : 'return sampled.rgb;'}
 }
 
 @fragment
@@ -296,9 +308,10 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       weights += weight;
     }
   }
-  let wanted = clamp(pow(max(${f(FINISH.eyeKey)} / exp2(total / weights), 0.0), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, ${f(FINISH.eyeBrightest)});
-  let before = textureLoad(eyeBefore, vec2i(0), 0).r;
-  return vec4f(mix(wanted, before, lens.eye.x), 0.0, 0.0, 1.0);
+  let around = exp2(total / weights);
+  let wanted = clamp(pow(max(${f(FINISH.eyeKey)} / around, 0.0), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, ${f(FINISH.eyeBrightest)});
+  let before = textureLoad(eyeBefore, vec2i(0), 0).rg;
+  return vec4f(mix(vec2f(wanted, around), before, lens.eye.x), 0.0, 1.0);
 }
 `;
 
@@ -339,10 +352,12 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy / size;
   let here = textureLoad(picture, vec2i(clip.xy), 0);
-  let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
-  let light = sharpened(vec2i(clip.xy), here.rgb) + glow * here.a;
+  let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
+  let adapted = textureLoad(eye, vec2i(0), 0).rg;
+  let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
+  let light = sharpened(vec2i(clip.xy), here.rgb) + glow * here.a * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
-  let mapped = toned(swallowed * ${f(FINISH.exposure)} * textureLoad(eye, vec2i(0), 0).r);
+  let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);
   let tint = mix(${rgb(FINISH.shadowTint)}, ${rgb(FINISH.lightTint)}, smoothstep(0.0, 0.7, level));
   let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;

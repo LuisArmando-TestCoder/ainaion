@@ -13,6 +13,39 @@ const LAMP_TOLERANCE = 0.01;
 const SEEDS = [7, 1, 2024];
 const LEAP = { seconds: 360, whale: 2, from: [0.4, -1, -0.1], neonShare: 0.02 };
 
+const NOON = { places: ['opening', 'grass', 'sand', 'canyon'], leastGlow: 0.05, mostGlow: 0.35, whiteShare: 0.01 };
+
+function keepFinishTextures() {
+  const { createTexture } = GPUDevice.prototype;
+  const kept = {};
+  GPUDevice.prototype.createTexture = function (descriptor) {
+    const isKept = ['bloom 0', 'settled picture'].includes(descriptor.label);
+    const texture = createTexture.call(this, isKept ? { ...descriptor, usage: descriptor.usage | GPUTextureUsage.COPY_SRC } : descriptor);
+    if (isKept) kept[descriptor.label] = { device: this, texture };
+    return texture;
+  };
+  window.meanLight = async (label) => {
+    const { device, texture } = kept[label];
+    const bytesPerRow = Math.ceil((texture.width * 8) / 256) * 256;
+    const buffer = device.createBuffer({ size: bytesPerRow * texture.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [texture.width, texture.height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const halves = new Uint16Array(buffer.getMappedRange());
+    const wide = (half) => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
+    let sum = 0;
+    for (let y = 0; y < texture.height; y++) {
+      for (let x = 0; x < texture.width; x++) {
+        const at = (y * bytesPerRow) / 2 + x * 4;
+        sum += 0.2126 * wide(halves[at]) + 0.7152 * wide(halves[at + 1]) + 0.0722 * wide(halves[at + 2]);
+      }
+    }
+    buffer.destroy();
+    return sum / (texture.width * texture.height);
+  };
+}
+
 const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
@@ -61,6 +94,7 @@ for (const seed of SEEDS) {
   console.log(`${gardensOk ? 'ok' : 'FAIL'} seed ${seed}: ${gardens.samples} garden points, ${gardens.inGardens} inside a garden, ${gardens.disagreeing} laid out differently on the GPU`);
 }
 const world = await browser.newPage();
+await world.evaluateOnNewDocument(keepFinishTextures);
 await world.goto(`http://127.0.0.1:${server.address().port}/world?frozen`);
 await world.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
 const stopped = await world.evaluate(async () => {
@@ -96,6 +130,33 @@ const neonShare = await world.evaluate(async ({ seconds, whale, from }) => {
 const nebulaOk = neonShare > LEAP.neonShare;
 failed ||= !nebulaOk;
 console.log(`${nebulaOk ? 'ok' : 'FAIL'} after the clock leaps, a whale's nebula still shines over ${(100 * neonShare).toFixed(1)}% of the picture`);
+await world.evaluate(() => window.ainaion.watchWhale(null));
+for (const place of NOON.places) {
+  const { glow, white } = await world.evaluate(async (at) => {
+    const [width, height] = [320, 180];
+    document.querySelector(`[data-place="${at}"]`)?.click();
+    window.ainaion.advance(0.2);
+    document.querySelector('[data-hour="noon"]').click();
+    window.ainaion.advance(1.3);
+    for (let frame = 0; frame < 20; frame++) {
+      window.ainaion.advance(0.1);
+      await window.ainaion.capture(width, height);
+    }
+    const picture = new Image();
+    picture.src = await window.ainaion.capture(width, height);
+    await picture.decode();
+    const pen = new OffscreenCanvas(width, height).getContext('2d');
+    pen.drawImage(picture, 0, 0);
+    const { data } = pen.getImageData(0, 0, width, height);
+    let burnt = 0;
+    for (let pixel = 0; pixel < data.length; pixel += 4) if (Math.min(data[pixel], data[pixel + 1], data[pixel + 2]) > 250) burnt += 1;
+    const strength = window.ainaion.settings.picture.FINISH.noonBloomStrength;
+    return { glow: (strength * (await window.meanLight('bloom 0'))) / (await window.meanLight('settled picture')), white: burnt / (width * height) };
+  }, place);
+  const noonOk = glow > NOON.leastGlow && glow < NOON.mostGlow && white < NOON.whiteShare;
+  failed ||= !noonOk;
+  console.log(`${noonOk ? 'ok' : 'FAIL'} at noon the glow over ${place} is ${(100 * glow).toFixed(1)}% of its light, and ${(100 * white).toFixed(2)}% of the picture is burnt white`);
+}
 await browser.close();
 server.close();
 process.exit(failed ? 1 : 0);

@@ -5,7 +5,8 @@ import { isReady, partLater, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
-import type { Planet } from '../world/planet.ts';
+import { type Planet, surfaceRadius } from '../world/planet.ts';
+import { length as metres, normalize } from '../math/vec3.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
@@ -49,7 +50,7 @@ import { createHyperdrivePass } from './hyperdrive-pass.ts';
 import { AT_REST, isRushing } from '../world/hyperdrive.ts';
 import { seenFrom } from '../world/relativity.ts';
 import { createHaloPass } from './halo-pass.ts';
-import { createFinishPass } from './finish-pass.ts';
+import { createFinishPass, noonUnder } from './finish-pass.ts';
 import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
@@ -322,7 +323,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);

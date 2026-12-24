@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { sunOnScreen } from '../src/engine/gpu/finish-pass.ts';
+import { noonUnder, sunOnScreen } from '../src/engine/gpu/finish-pass.ts';
 import { offsetInView, offsetLens, pixelOffset, sameShot, TEMPORAL, wayBack } from '../src/engine/gpu/temporal.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite, type Mat4 } from '../src/engine/math/mat4.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
@@ -66,4 +66,13 @@ test('shafts appear only toward a risen sun', () => {
   assert.ok(ahead[2] > 0.9 && ahead[1] < 0.5);
   assert.equal(sunOnScreen(viewProjection, EYE, [0.3, 0, 0.95])[2], 0);
   assert.equal(sunOnScreen(viewProjection, EYE, [-0.3, 0, -0.95])[2], 0);
+});
+
+test('the stronger glow of noon needs a high sun, open ground and no roof', () => {
+  const [eye, noon, dusk, night] = [[0, 422, 0], [0, 1, 0], [Math.sqrt(0.99), 0.1, 0], [0, -1, 0]] as const;
+  assert.equal(noonUnder(eye, noon, 2, 0), 1);
+  for (const sun of [dusk, night]) assert.equal(noonUnder(eye, sun, 2, 0), 0);
+  assert.equal(noonUnder(eye, noon, -4, 0), 0);
+  assert.equal(noonUnder(eye, noon, 2, 1), 0);
+  assert.ok(noonUnder(eye, noon, -1, 0) > 0.5);
 });
