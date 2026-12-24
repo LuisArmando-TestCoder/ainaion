@@ -1,0 +1,161 @@
+/** @central The rowing boat as triangles. The planks lap over each other, each one its own strip with its own lower edge, outside and in; everything else comes from the lofts in world/rowboat.ts. A vertex holds its place, its paint, its normal, how open to the sky it is, and where it lies along and across the grain of its wood. */
+import { cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { BOAT_PAINTS, floorboardAt, insideAt, keelAt, OAR_PARTS, ROWBOAT, ROWBOAT_FITTINGS, sectionPoint, sheerAt, TRANSOM, type BoatPaint, type BoatPart } from '../world/rowboat.ts';
+import type { SolidMesh } from './solid-mesh.ts';
+import { loftSurface, stitchedRings } from './solid-mesh.ts';
+
+export const BOAT_VERTEX_FLOATS = 10;
+
+const PAINT_NAMES = Object.keys(BOAT_PAINTS) as BoatPaint[];
+
+export const BOAT_DETAIL = {
+  near: { stations: 26, acrossPlank: 2, hasLaps: true, leaves: [] },
+  far: { stations: 9, acrossPlank: 1, hasLaps: false, leaves: ['bronze', 'cedar'] },
+} as const satisfies Record<string, { readonly stations: number; readonly acrossPlank: number; readonly hasLaps: boolean; readonly leaves: readonly BoatPaint[] }>;
+
+export type BoatDetail = (typeof BOAT_DETAIL)[keyof typeof BOAT_DETAIL];
+const DARKEST_INSIDE = 0.42;
+const BESIDE_PLANK = 0.6;
+
+interface Corner {
+  readonly at: Vec3;
+  readonly paint: BoatPaint;
+  readonly normal: Vec3;
+  readonly open: number;
+  readonly grain: readonly [along: number, across: number];
+}
+
+interface Builder {
+  readonly vertices: number[];
+  readonly indices: number[];
+}
+
+const count = ({ vertices }: Builder): number => vertices.length / BOAT_VERTEX_FLOATS;
+
+function push({ vertices }: Builder, { at, paint, normal, open, grain }: Corner): void {
+  vertices.push(...at, PAINT_NAMES.indexOf(paint), ...normal, open, ...grain);
+}
+
+function openInside(at: Vec3): number {
+  const [x, y, z] = at;
+  const floor = floorboardAt(z);
+  const isInside = z > ROWBOAT.stern + 0.02 && Math.abs(x) < insideAt(z, Math.max(y, floor)) + 0.005 && y < sheerAt(z) - 0.02 && y > keelAt(z);
+  if (!isInside) return 1;
+  const share = Math.min(1, Math.max(0, (y - floor) / (sheerAt(z) - floor)));
+  return DARKEST_INSIDE + (1 - DARKEST_INSIDE) * share ** 0.8;
+}
+
+function loftInto(builder: Builder, { paint, shape }: BoatPart, open: (at: Vec3) => number): void {
+  const { points, normals } = loftSurface(shape);
+  const first = count(builder);
+  const { sides, rings } = shape;
+  let run = 0;
+  const runs = rings.map((ring, index) => (run += index === 0 ? 0 : length(sub(ring.at, rings[index - 1]!.at))));
+  points.forEach((at, index) => {
+    const ring = Math.floor(index / sides);
+    const away = sub(at, rings[ring]!.at);
+    push(builder, { at, paint, normal: normals[index]!, open: open(at), grain: [runs[ring]!, away[0] * 0.8 + away[1] * 0.45 + away[2] * 0.6 + rings[ring]!.at[0]] });
+  });
+  builder.indices.push(...stitchedRings(shape, first));
+}
+
+type Skin = (z: number, up: number) => Vec3;
+
+interface Strip {
+  readonly skin: Skin;
+  readonly from: number;
+  readonly to: number;
+  readonly side: number;
+  readonly facing: number;
+  readonly look: (at: Vec3) => Pick<Corner, 'paint' | 'open'>;
+  readonly grainAt: number;
+  readonly stations: number;
+  readonly across: number;
+}
+
+function stripInto(builder: Builder, { skin, from, to, side, facing, look, grainAt, stations, across }: Strip): void {
+  const first = count(builder);
+  const zAt = (station: number): number => ROWBOAT.stern + (ROWBOAT.bow - ROWBOAT.stern) * (1 - (1 - station / stations) ** 1.25);
+  const upAt = (step: number): number => from + ((to - from) * step) / across;
+  const [dz, du] = [0.004, 0.004];
+  for (let station = 0; station <= stations; station++) {
+    for (let step = 0; step <= across; step++) {
+      const [z, up] = [zAt(station), upAt(step)];
+      const place = skin(z, up);
+      const lengthwise = sub(skin(Math.min(ROWBOAT.bow, z + dz), up), skin(Math.max(ROWBOAT.stern, z - dz), up));
+      const upward = sub(skin(z, Math.min(to, up + du)), skin(z, Math.max(from, up - du)));
+      const outward = normalize(cross(upward, lengthwise));
+      const signed = scale(outward, facing * (dot(outward, [1, -0.3, 0]) < 0 ? -1 : 1));
+      push(builder, { at: [place[0] * side, place[1], place[2]], normal: [signed[0] * side, signed[1], signed[2]], ...look(place), grain: [z, grainAt + step * 0.03] });
+    }
+  }
+  const row = across + 1;
+  for (let station = 0; station < stations; station++) {
+    for (let step = 0; step < across; step++) {
+      const [a, b, c, d] = [0, 1, row, row + 1].map((offset) => first + station * row + step + offset) as [number, number, number, number];
+      builder.indices.push(a, b, d, a, d, c);
+    }
+  }
+}
+
+const offsetSkin = (metres: (up: number) => number): Skin => (z, up) => {
+  const [x, y] = sectionPoint(z, up);
+  const [x1, y1] = sectionPoint(z, Math.min(1, up + 0.01));
+  const [x0, y0] = sectionPoint(z, Math.max(0, up - 0.01));
+  const size = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const push = metres(up);
+  return [Math.max(0, x + ((y1 - y0) / size) * push), y - ((x1 - x0) / size) * push, z];
+};
+
+function hullInto(builder: Builder, { stations, acrossPlank, hasLaps }: BoatDetail): void {
+  const { strakes, plank } = ROWBOAT;
+  for (const side of [1, -1]) {
+    for (let strake = 0; strake < strakes; strake++) {
+      const [from, to] = [strake / strakes, (strake + 1) / strakes];
+      const lapped = (up: number): number => plank * (1 - (up - from) * strakes * 0.95);
+      const paint = strake === strakes - 1 ? 'sheer' : 'hull';
+      const strip = { from, to, side, stations, across: acrossPlank, grainAt: strake * 0.37 + side * 0.11 };
+      stripInto(builder, { ...strip, skin: offsetSkin(lapped), facing: 1, look: () => ({ paint, open: 1 }) });
+      stripInto(builder, { ...strip, skin: offsetSkin((up) => lapped(up) - plank), facing: -1, look: (at) => ({ paint: 'cedar', open: openInside(at) }) });
+      if (hasLaps) stripInto(builder, { ...strip, across: 1, skin: (z, up) => offsetSkin(() => plank * (up - from) * strakes)(z, from), facing: 1, look: () => ({ paint, open: BESIDE_PLANK }) });
+    }
+  }
+}
+
+function transomInto(builder: Builder): void {
+  const { sides, rings } = TRANSOM.shape;
+  const outline = Array.from({ length: sides + 1 }, (_, step) => {
+    const share = (step / sides) * 2 - 1;
+    const [x, y] = sectionPoint(ROWBOAT.stern, Math.abs(share));
+    return [Math.sign(share) * x, y] as const;
+  });
+  const crown = sheerAt(ROWBOAT.stern) + 0.035;
+  rings.forEach(({ at }, face) => {
+    const first = count(builder);
+    outline.forEach(([x, y]) => {
+      const top = crown - 0.09 * (x / ROWBOAT.transomHalfBeam) ** 2 * 0.4;
+      [y, Math.max(y, top)].forEach((height) => push(builder, { at: [x, height, at[2]], paint: 'oak', normal: [0, 0, face === 0 ? -1 : 1], open: face === 0 ? 1 : openInside([x * 0.9, height, at[2] + 0.04]), grain: [x, height] }));
+    });
+    for (let step = 0; step < sides; step++) {
+      const at0 = first + step * 2;
+      builder.indices.push(at0, at0 + 1, at0 + 3, at0, at0 + 3, at0 + 2);
+    }
+  });
+}
+
+const meshOf = ({ vertices, indices }: Builder): SolidMesh => ({ vertices: new Float32Array(vertices), indices: new Uint32Array(indices) });
+
+export function rowboatMesh(detail: BoatDetail): SolidMesh {
+  const builder: Builder = { vertices: [], indices: [] };
+  const leaves: readonly BoatPaint[] = detail.leaves;
+  hullInto(builder, detail);
+  transomInto(builder);
+  ROWBOAT_FITTINGS.filter(({ paint }) => !leaves.includes(paint)).forEach((part) => loftInto(builder, part, openInside));
+  return meshOf(builder);
+}
+
+export function oarMesh(): SolidMesh {
+  const builder: Builder = { vertices: [], indices: [] };
+  OAR_PARTS.forEach((part) => loftInto(builder, part, () => 1));
+  return meshOf(builder);
+}

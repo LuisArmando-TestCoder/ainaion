@@ -127,6 +127,8 @@ test('legs keep their length while the feet hold their ground', () => {
   });
 });
 
+const SETTLES = 1;
+
 interface Creep {
   readonly slide: number;
   readonly spin: number;
@@ -137,6 +139,7 @@ function bodyCreep(seconds: number, intentAt: (t: number) => WalkerIntent): Cree
   const anchors = new Map<Side, { readonly toe: Vec3; readonly yaw: Vec3 }>();
   let slide = 0;
   let spin = 0;
+  for (let t = 0; t < SETTLES; t += STEP) simulation.step({ forward: 0, turn: 0 }, STEP);
   for (let t = 0; t < seconds; t += STEP) {
     simulation.step(intentAt(t), STEP);
     const pose = simulation.body();
