@@ -6,9 +6,11 @@ import { CHEAT_HOURS, CHEAT_PLACES } from '../src/app/cheats.ts';
 import { createInBetween } from '../src/app/in-between.ts';
 import { createMenuMotion, MENU_MOTION } from '../src/app/menu-motion.ts';
 import { SWITCHES } from '../src/app/menu-panel.ts';
-import { linePictures } from '../scripts/lines/pack.ts';
+import { laboratoryPictures, linePictures } from '../scripts/lines/pack.ts';
 import { menuPictures } from '../src/app/pictures/catalogue.ts';
 import { ballsAndEdges, lineModel } from '../src/app/pictures/line-form.ts';
+import { createWireShelf, wireAtom, wireMolecule, wirePair } from '../src/app/laboratory/wire-forms.ts';
+import { ELEMENTS, elementOf } from '../src/engine/matter/index.ts';
 import { LINE_LOOK, middleOf, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
 import { pictureOf } from '../src/app/pictures/live-pictures.ts';
 import { bestGrid } from '../src/app/pictures/picture-grid.ts';
@@ -19,9 +21,9 @@ import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 const page = readFileSync('src/app/index.html', 'utf8');
 const look = readFileSync('src/app/look.css', 'utf8');
 const FRAME = 1 / 60;
-const drawn = linePictures();
+const drawn = [...linePictures(), ...laboratoryPictures()];
 const models = unpackLineModels(packLineModels(drawn));
-const MENU_PICTURES = menuPictures(models);
+const MENU_PICTURES = menuPictures(new Map([...models].filter(([name]) => !name.startsWith('laboratory'))));
 
 test('the page offers every place, every hour, every switch, resume and restart', () => {
   for (const place of CHEAT_PLACES) assert.ok(page.includes(`data-place="${place}"`), `no way to ${place}`);
@@ -78,6 +80,15 @@ test('pictures are packed without losing their shape', () => {
     assert.equal(model.points, frames[0]!.length / 3);
     assert.equal(model.still.length + (model.frames[0]?.length ?? 0), frames[0]!.length);
   }
+});
+
+test('every atom, pair and molecule the laboratory meets becomes a turning picture', () => {
+  const shelf = createWireShelf();
+  for (const element of ELEMENTS) assert.ok(shelf.models[shelf.keep(element.symbol, () => wireAtom(element))]!().lines.length > 0);
+  const [one, other] = [elementOf('H'), elementOf('O')];
+  assert.equal(shelf.models[shelf.keep('pair', () => wirePair(one, other, 0.3), { sways: true })]!().sways, true);
+  const oxygen = wireMolecule({ atoms: ['O', 'O'], bonds: [[0, 1, 2]] }, [[-0.6, 0, 0], [0.6, 0, 0]]);
+  assert.equal(oxygen.lines.length, 2 * 120 + 2);
 });
 
 test('any balls and edges a page knows only while it runs become a picture', () => {

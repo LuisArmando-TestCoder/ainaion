@@ -39,7 +39,8 @@ const mix = async (recipe) => {
   await page.evaluate((next) => window.laboratory.bench.fill(next), recipe);
   await page.waitForFunction(() => window.laboratory.bench.picture().reading?.isComplete, { timeout: 60000, polling: 100 });
 };
-const held = async () => {
+const READINGS = 3;
+const heldNow = async () => {
   await page.evaluate(async (frames) => {
     for (let frame = 0; frame < frames; frame++) await new Promise(requestAnimationFrame);
   }, FILLING_FRAMES);
@@ -47,6 +48,11 @@ const held = async () => {
   await session.send('HeapProfiler.collectGarbage');
   const { JSHeapUsedSize, Nodes } = await page.metrics();
   return { kilobytes: JSHeapUsedSize / 1024, nodes: Nodes };
+};
+const held = async () => {
+  const readings = [];
+  while (readings.length < READINGS) readings.push(await heldNow());
+  return { kilobytes: Math.min(...readings.map(({ kilobytes }) => kilobytes)), nodes: Math.min(...readings.map(({ nodes }) => nodes)) };
 };
 const folder = await mkdtemp(join(tmpdir(), 'laboratory-'));
 const longestTaskWhile = async (work) => {

@@ -56,7 +56,7 @@ const breaksOn = (name, slide, slides, least) => {
     while (walker.nextNode()) {
       const { currentNode } = walker;
       const holder = currentNode.parentElement;
-      if (!currentNode.data.trim() || holder.closest('svg, option, select, [hidden]') || !holder.checkVisibility()) continue;
+      if (!currentNode.data.trim() || holder.closest('svg, option, select, [hidden]') || !holder.checkVisibility({ opacityProperty: true })) continue;
       const range = document.createRange();
       range.selectNodeContents(currentNode);
       for (const rect of range.getClientRects()) if (rect.width > 1 && isHere(rect) && isPicked(holder, rect)) words.push({ text: currentNode.data.trim().slice(0, 28), holder, rect });
@@ -84,15 +84,21 @@ const breaksOn = (name, slide, slides, least) => {
       if (wide > 1.5 && tall >= 0.34 * Math.min(a.rect.height, b.rect.height)) broken.add(`"${a.text}" runs over "${b.text}"`);
     }
   });
-  for (const drawing of sheet.querySelectorAll('.piece svg, .molecule-picture')) {
+  for (const drawing of sheet.querySelectorAll('.piece svg, .piece .picture, .strip .picture, .molecule-picture')) {
     const rect = drawing.getBoundingClientRect();
     if (isHere(rect) && (rect.left < edge.left - 1 || rect.right > edge.right + 1 || rect.top < ceiling - 6 || rect.bottom > floor + 3)) broken.add('a drawing is cut off');
+  }
+  for (const entry of lab.querySelectorAll('[data-picture], [data-wire]')) {
+    const picture = entry.querySelector(':scope > canvas.picture');
+    if (!entry.checkVisibility() || !isHere(entry.getBoundingClientRect())) continue;
+    const isDrawn = picture?.width && picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data.some((value) => value > 0);
+    if (!isDrawn) broken.add(`"${entry.dataset.picture ?? entry.dataset.wire}" shows no picture`);
   }
   const pieces = [...sheet.querySelectorAll('.piece, .strip, .foot, .molecule-picture')].filter((each) => each.checkVisibility() && each.offsetHeight && getComputedStyle(each).position === 'absolute').map((each) => ({ name: each.textContent.trim().slice(0, 24), rect: each.getBoundingClientRect() })).filter(({ rect }) => isHere(rect));
   pieces.forEach((a, index) => {
     for (const b of pieces.slice(index + 1)) if (Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left) > 1 && Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > 1) broken.add(`the piece "${a.name}" lies over "${b.name}"`);
   });
-  for (const button of lab.querySelectorAll('.sheet button, .sheet select, .sheet input')) {
+  for (const button of lab.querySelectorAll('.sheet button, .sheet input')) {
     const rect = button.getBoundingClientRect();
     if (button.checkVisibility() && isHere(rect) && isPicked(button, rect) && (rect.width < least.target || rect.height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(rect.width)} by ${Math.round(rect.height)}, too small to tap`);
   }

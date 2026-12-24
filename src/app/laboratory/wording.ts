@@ -7,10 +7,10 @@ const RAISED = /\^\{([\d,]+)\}|(?<=\bN'?)(\d+)(?=[,-])/g;
 export const nameMarkup = (name: string): string => escaped(name).replace(RAISED, (_, joints?: string, locant?: string) => `<sup>${joints ?? locant}</sup>`);
 
 const NAMED_FROM: Readonly<Record<ScientificName['from'], string>> = {
-  structure: 'Scientific name, worked out from its structure',
-  composition: 'Scientific name from its composition: what is inside, not how it is joined',
+  structure: 'Scientific name',
+  composition: 'Named by its composition alone',
 };
-export const namedFromText = ({ text, from }: ScientificName, common: string | undefined): string => (common?.toLowerCase() === text.toLowerCase() || common === undefined ? `${NAMED_FROM[from]}.` : `${NAMED_FROM[from]}: <b>${nameMarkup(text)}</b>.`);
+export const namedFromText = ({ text, from }: ScientificName, common: string | undefined): string => (common === undefined || common.toLowerCase() === text.toLowerCase() ? NAMED_FROM[from] : `${NAMED_FROM[from]}: <b>${nameMarkup(text)}</b>`);
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 export function countMarkup(count: bigint): string {
@@ -72,12 +72,12 @@ export function whyText(a: string, b: string, meeting: Meeting | undefined): str
   const [first, second] = [elementOf(a), elementOf(b)];
   if (!meeting) {
     const closed = [first, second].filter(({ group, symbol }) => group === 18 || symbol === 'He').map(({ name }) => name);
-    return `${titled([...new Set(closed)].join(' and '))} has a full outer shell. It has nothing to share and nothing to gain, so no bond forms.`;
+    return `${titled([...new Set(closed)].join(' and '))} has a full outer shell. Nothing to share, so no bond.`;
   }
   const lean = Math.abs(meeting.lean);
   const [giver, taker] = meeting.lean > 0 ? [first, second] : [second, first];
-  if (a === b || lean < 0.04) return `Both pull on electrons equally hard, so the pair they share stays in the middle.`;
+  if (a === b || lean < 0.04) return 'Both pull equally hard. The shared pair stays in the middle.';
   const share = Math.round(lean * 100);
-  if (lean >= 0.6) return `${taker.name} pulls far harder than ${giver.name.toLowerCase()} and all but takes the electron, about ${share}% of it. What holds them is charge against charge, as in a salt.`;
-  return `${taker.name} pulls harder than ${giver.name.toLowerCase()}, so the pair they share sits about ${share}% of an electron toward it. That end turns negative, the other positive.`;
+  if (lean >= 0.6) return `${taker.name} all but takes the electron, about ${share}% of it. Charge holds them together, as in a salt.`;
+  return `${taker.name} pulls harder than ${giver.name.toLowerCase()}. About ${share}% of an electron leans its way, and its end turns negative.`;
 }

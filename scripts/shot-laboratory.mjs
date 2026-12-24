@@ -32,7 +32,7 @@ for (const name of wanted.split(',')) {
   await page.evaluate(async () => {
     for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
   });
-  if (name === 'shelf') await page.waitForFunction(() => [...document.querySelectorAll('.drawn')].every((each) => each.firstElementChild), { timeout: 30000 });
+  if (name === 'shelf') await page.waitForFunction(() => [...document.querySelectorAll('.shelved .wire')].every((each) => each.firstElementChild), { timeout: 30000 });
   if (name === 'molecule') {
     await page.evaluate(() => window.laboratory.draw());
     await page.evaluate(showStill, '#molecule-view');
