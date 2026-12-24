@@ -11,8 +11,8 @@ import { surfaceRadius, type Planet } from './planet.ts';
 import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { isCactusLand, isCanyon } from './sand-land.ts';
-import { shrineTopAt } from './shrine.ts';
-import { CARVED_STAIR, stairMiddle, treadAt } from './stair-rock.ts';
+import { fromShrine, shrineOn, shrineTopAt } from './shrine.ts';
+import { CARVED_STAIR, treadAt } from './stair-rock.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 
@@ -36,7 +36,7 @@ export const ROCK_LAND = {
   shrinks: 0.9,
 } as const;
 
-export const ROCK_VIEW = { towers: 9, crowdMetres: 85, crowd: 4, pillars: 6, backMetres: { canyon: [26], mountain: [38, 31, 24] }, openMetres: 4, thinWood: 0.35, beforeStair: [30, 26, 21, 15], wayStep: 3, stairBuried: 3 } as const;
+export const ROCK_VIEW = { towers: 9, crowdMetres: 85, crowd: 4, pillars: 6, backMetres: { canyon: [26], mountain: [58, 70, 48, 38, 31, 24] }, openMetres: 4, thinWood: 0.35, openShare: 0.4, beforeDoor: 10.4, wayStep: 3 } as const;
 
 type Land = 'canyon' | 'sand' | 'meadow';
 type Weights = Partial<Readonly<Record<RockKind, number>>>;
@@ -209,9 +209,9 @@ export function placeOn({ foot, up, ahead, aside, size }: Pick<Rock, 'foot' | 'u
   return [0, 1, 2].map((axis) => foot[axis]! + (ahead[axis]! * x + up[axis]! * y + aside[axis]! * z) * size) as unknown as Vec3;
 }
 
-function footOfStair(rock: Rock, before: number): { readonly at: Vec3; readonly toward: Vec3 } {
-  const middle = stairMiddle(0);
-  return { at: normalize(placeOn(rock, [middle, 0, -before])), toward: normalize(placeOn(rock, [middle, 0, 1])) };
+function atTheDoor(rock: Rock): { readonly at: Vec3; readonly toward: Vec3 } {
+  const shrine = shrineOn(rock);
+  return { at: normalize(fromShrine(shrine, [ROCK_VIEW.beforeDoor, 0, 0])), toward: normalize(shrine.floor) };
 }
 
 interface Layer {
@@ -290,17 +290,12 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
       const pillars = strewn[TIER_NAMES.indexOf('pillar')]!;
       const crowd = ({ up }: Rock, others: readonly Rock[]): number => others.filter((other) => metresBetween(up, other.up) < ROCK_VIEW.crowdMetres).length;
       const nearest = towering.filter((rock) => (scenery === 'canyon' ? rock.kind === 'mesa' && crowd(rock, towering) >= ROCK_VIEW.crowd : rock.kind === 'temple' && crowd(rock, pillars) >= ROCK_VIEW.pillars)).sort((a, b) => dot(b.up, from) - dot(a.up, from));
-      const suits = (point: Vec3, rock: Rock): boolean => landAt(point, seed, surfaceRadius(planet, point)) === landAt(rock.up, seed) && (scenery === 'canyon' || groveAt(point, seed) < ROCK_VIEW.thinWood) && !rockNear(point, ROCK_VIEW.openMetres) && isClear(point, ROCK_VIEW.openMetres) && surfaceRadius(planet, point) > AT_THE_SHORE;
+      const suits = (point: Vec3, rock: Rock): boolean => (scenery === 'canyon' ? landAt(point, seed, surfaceRadius(planet, point)) === landAt(rock.up, seed) : groveAt(point, seed) < ROCK_VIEW.thinWood) && !rockNear(point, ROCK_VIEW.openMetres) && isClear(point, ROCK_VIEW.openMetres) && surfaceRadius(planet, point) > AT_THE_SHORE;
       const isOpenWay = (from: Vec3, to: Vec3): boolean => {
         const steps = Math.ceil(metresBetween(from, to) / ROCK_VIEW.wayStep);
-        return Array.from({ length: steps }, (_, step) => normalize(add(scale(from, 1 - step / steps), scale(to, step / steps)))).every((point) => !rockNear(point, 1) && (scenery === 'temple' || groveAt(point, seed) < ROCK_VIEW.thinWood) && surfaceRadius(planet, point) > AT_THE_SHORE);
+        return Array.from({ length: steps }, (_, step) => normalize(add(scale(from, 1 - step / steps), scale(to, step / steps)))).every((point, step) => !rockNear(point, 1) && (step > steps * ROCK_VIEW.openShare || groveAt(point, seed) < ROCK_VIEW.thinWood) && surfaceRadius(planet, point) > AT_THE_SHORE);
       };
-      const stairIsOpen = (rock: Rock): boolean => surfaceRadius(planet, footOfStair(rock, 2).at) - length(rock.foot) < ROCK_VIEW.stairBuried;
-      if (scenery === 'temple') {
-        const ways = ROCK_VIEW.beforeStair.flatMap((metres) => nearest.filter(stairIsOpen).map((rock) => ({ ...footOfStair(rock, metres), before: footOfStair(rock, ROCK_VIEW.beforeStair.at(-1)!).at })));
-        const [nearestFoot] = nearest.map((rock) => footOfStair(rock, ROCK_VIEW.beforeStair.at(-1)!));
-        return ways.find(({ at, before }) => isOpenWay(at, before)) ?? nearestFoot;
-      }
+      if (scenery === 'temple') return nearest[0] && atTheDoor(nearest[0]);
       const views = ROCK_VIEW.backMetres[scenery].flatMap((back) => nearest.flatMap((rock) => ringAround(rock.up, rock.reach + back).filter((point) => suits(point, rock)).map((at) => ({ at, toward: rock.up }))));
       return views.find(({ at, toward }) => scenery === 'canyon' || isOpenWay(at, normalize(add(scale(at, 0.4), scale(toward, 0.6))))) ?? views[0];
     },

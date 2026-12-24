@@ -1,7 +1,9 @@
-/** @central Draws what stands on the mountains: the steps and temple of every stair rock, and the fences of the coloured ranges. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the steps, stupas and flags of every stair rock, and the fences of the coloured ranges. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
-import { templeWorks, trailWorks, WORK_VERTEX_FLOATS } from '../mesh/mountain-works.ts';
+import { templeWorks, trailWorks } from '../mesh/mountain-works.ts';
+import { templeShell } from '../mesh/temple-shell.ts';
+import { onPlaza, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import type { Rock } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
@@ -17,7 +19,7 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const WORKS_SEEN = { temple: { within: 420, reach: 24 }, trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
+export const WORKS_SEEN = { temple: { within: 420, reach: 28 }, trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
 
 export interface MountainWorks {
   readonly rocks: readonly Rock[];
@@ -34,6 +36,7 @@ interface Work {
   readonly reach: number;
   readonly first: number;
   readonly count: number;
+  readonly onlyCasts: boolean;
 }
 
 export interface WorksShelf {
@@ -42,7 +45,7 @@ export interface WorksShelf {
   readonly placed: GPUBuffer;
 }
 
-const VERTEX_BUFFER: GPUVertexBufferLayout = {
+export const workVertexBuffer: GPUVertexBufferLayout = {
   arrayStride: WORK_VERTEX_FLOATS * 4,
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
@@ -50,7 +53,7 @@ const VERTEX_BUFFER: GPUVertexBufferLayout = {
 export function createWorksShelf(device: GPUDevice, { rocks, trails }: MountainWorks): WorksShelf {
   const temples = rocks.filter(({ kind }) => kind === 'temple');
   const temple = templeWorks();
-  const meshes = [temple, ...trails.map(trailWorks)];
+  const meshes = [temple, templeShell(onPlaza), ...trails.map(trailWorks)];
   const label = 'mountain works';
   const vertices = device.createBuffer({ label, size: meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   let offset = 0;
@@ -60,9 +63,11 @@ export function createWorksShelf(device: GPUDevice, { rocks, trails }: MountainW
     offset += mesh.byteLength;
     return range;
   });
+  const standing = (range: number, onlyCasts: boolean) => temples.map(({ foot, up, ahead, own, top }) => ({ foot, ahead, own, middle: add(foot, scale(up, top * 0.6)), ...WORKS_SEEN.temple, ...ranges[range]!, onlyCasts }));
   const placedWorks = [
-    ...temples.map(({ foot, up, ahead, own, top }) => ({ foot, ahead, own, middle: add(foot, scale(up, top * 0.6)), ...WORKS_SEEN.temple, ...ranges[0]! })),
-    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + 1]! })),
+    ...standing(0, false),
+    ...standing(1, true),
+    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + 2]!, onlyCasts: false })),
   ];
   const rows = new Float32Array(Math.max(1, placedWorks.length) * ROCK_INSTANCE_FLOATS);
   placedWorks.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));
@@ -89,7 +94,7 @@ export function createMountainWorksPass(device: GPUDevice, world: WorldResources
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: { module, entryPoint: 'workVertex', buffers: [VERTEX_BUFFER] },
+    vertex: { module, entryPoint: 'workVertex', buffers: [workVertexBuffer] },
     fragment: { module, entryPoint: 'workFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
@@ -98,7 +103,7 @@ export function createMountainWorksPass(device: GPUDevice, world: WorldResources
   return {
     draw: (pass, view) => {
       const planes = sidePlanes(view.viewProjection);
-      const isShown = ({ middle, within, reach }: Work): boolean => distanceBetween(middle, view.camera) - reach < within && sphereTouches(planes, middle, reach) && isOverHorizon(view.camera, middle, reach);
+      const isShown = ({ middle, within, reach, onlyCasts }: Work): boolean => !onlyCasts && distanceBetween(middle, view.camera) - reach < within && sphereTouches(planes, middle, reach) && isOverHorizon(view.camera, middle, reach);
       if (!shelf.works.some(isShown)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
@@ -121,7 +126,7 @@ export function createWorksShade(device: GPUDevice, map: TreeShadeMap, shelf: Wo
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [VERTEX_BUFFER] },
+    vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [workVertexBuffer] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));

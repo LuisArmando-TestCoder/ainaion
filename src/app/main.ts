@@ -12,7 +12,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createTimbers, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
+import { shrineOn, shrineUnder, sightInShrines, createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -67,7 +67,7 @@ const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 84;
 const PORTAL_VIEW_METRES = 7;
 const VIEW_ROOM = { grounds: 8, rocks: 24 } as const;
-const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.2, sierra: 0.06 };
+const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.08, sierra: 0.06 };
 const FORMATION_LOOK_UP = -0.12;
 const isGround = (place: CheatPlace): place is Place => (PLACES as readonly string[]).includes(place);
 const MONSTER_VIEW_METRES = 10;
@@ -275,7 +275,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let heading = simulation.walker().forward;
   const standing = solidGround(planet);
   const volume = createVolume((point) => (standing(point) && !dug.dugAt(point)) || rocks.holds(point));
-  const sight = sightAmong(createSight(volume), sanctuaries.standing);
+  const shrines = rocks.all.filter(({ kind }) => kind === 'temple').map(shrineOn);
+  const sight = sightInShrines(sightAmong(createSight(volume), sanctuaries.standing), shrines);
   const walls = createWalls(sight);
   const digging = createDigging(planet, dug, volume, kindUnder);
   const pointOfView = createPointOfView();
@@ -324,7 +325,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   });
   const standAt = (direction: Vec3, facing?: Vec3): void => {
     forest.plantFrom(direction, FOREST.onArrivalMetres);
-    simulation.teleport(clearOfTrunk(forest, rocks.clearOf(direction)), facing);
+    simulation.teleport(shrineUnder(shrines, direction) ? direction : clearOfTrunk(forest, rocks.clearOf(direction)), facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
     travel.rejoin();

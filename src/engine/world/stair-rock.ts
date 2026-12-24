@@ -4,11 +4,11 @@ import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { FULL_TURN, turned } from './turns.ts';
 
 export const CARVED_STAIR = {
-  tall: 31,
+  tall: 34,
   turn: 0.9 * FULL_TURN,
   climbs: 0.945,
-  outerFoot: 12.2,
-  outerTop: 10.1,
+  outerFoot: 16.6,
+  outerTop: 14.4,
   wide: 2.7,
   parapet: 0.36,
   parapetTall: 0.86,

@@ -10,6 +10,7 @@ import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
+import { createTemplePass } from './temple-pass.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
@@ -36,6 +37,7 @@ import { createPitPass } from './pit-pass.ts';
 import { createSanctuaryPass } from './sanctuary-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
 import { createEmberDusk } from '../world/ember-dusk.ts';
+import { shareInHall, shrineOn } from '../world/shrine.ts';
 import { midnightOver } from '../world/midnight-look.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { impressionOver } from '../world/impressionism.ts';
@@ -155,6 +157,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf)])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
+  const shrines = rocks.all.filter(({ kind }) => kind === 'temple').map(shrineOn);
+  const temples = part('temples', () => createTemplePass(device, world, seed, rocks.all, worksShelf.placed));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));
@@ -207,7 +211,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('lightTint', [...impression.light, impression.veil]);
     put('shadeTint', [...impression.shade, impression.snow]);
     const midnight = midnightOver(view.camera, view.centre, view.sun, planet.seed);
-    put('midnightDark', [...midnight.dark, midnight.strength]);
+    put('midnightDark', [...midnight.dark, midnight.strength * (1 - shareInHall(shrines, view.camera))]);
     put('midnightMiddle', [...midnight.middle, midnight.flare]);
     put('midnightPale', [...midnight.pale, 0]);
     put('midnightToward', [...midnight.toward, 0]);
@@ -249,7 +253,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, timber, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,

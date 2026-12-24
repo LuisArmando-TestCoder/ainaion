@@ -1,5 +1,5 @@
-/** @central How stairs, temples and fences on the mountains are painted: carved stone with worn grit, lime plaster with rain streaks below the roofs, wood with grain along it, gold that catches the sun, and cloth that moves in the wind and lets light through. WORK_LOOK holds the strengths. */
-import { WORK_MATTERS } from '../../mesh/mountain-works.ts';
+/** @central How stairs, stupas, flags and fences on the mountains are painted: carved stone with worn grit, lime plaster with rain streaks below the roofs, wood with grain along it, gold that catches the sun, and cloth that moves in the wind and lets light through. WORK_LOOK holds the strengths. */
+import { WORK_MATTERS } from '../../mesh/work-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';

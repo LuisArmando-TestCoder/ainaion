@@ -4,7 +4,8 @@ import { createHeadingLatch, steerIntent, STILL } from '../src/app/steering.ts';
 import { mayTowerOn, sitesOn, TOWERS_KEEP_OFF } from '../src/app/survey.ts';
 import { createWayKeeper, turnedFrom } from '../src/app/way-keeping.ts';
 import { distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { templeWorks, trailWorks, WORK_MATTERS, WORK_VERTEX_FLOATS } from '../src/engine/mesh/mountain-works.ts';
+import { templeWorks, trailWorks } from '../src/engine/mesh/mountain-works.ts';
+import { WORK_MATTERS, WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { createSimulation, type Ground } from '../src/engine/physics/index.ts';
 import { bareAt, buildPlanet, CARVED_STAIR, createFences, FENCE, gardenSites, hangingWoods, onStair, placeOn, PLANET, ringAround, rockModels, rocksFrom, ROCK_KINDS, type Rock, sierraLift, sierrasOf, SIERRA, SIERRA_SITES, sierraTrails, stairHeight, surfaceRadius, treadAt } from '../src/engine/world/index.ts';
 

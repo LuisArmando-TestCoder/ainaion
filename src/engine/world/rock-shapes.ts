@@ -13,7 +13,7 @@ export const ROCK_KINDS = {
   meteor: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
   boulder: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
   bluff: { reach: 8.2, tall: 34, rings: 50, segments: 64, sinks: 1.1 },
-  temple: { reach: 13, tall: CARVED_STAIR.tall, rings: STAIR_RINGS, segments: 128, sinks: 0.9 },
+  temple: { reach: 17.4, tall: CARVED_STAIR.tall, rings: STAIR_RINGS, segments: 144, sinks: 0.9 },
 } as const;
 
 export type RockKind = keyof typeof ROCK_KINDS;

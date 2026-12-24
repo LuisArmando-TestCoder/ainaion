@@ -63,6 +63,8 @@ import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { rockWgsl } from '../src/engine/gpu/shaders/rock.wgsl.ts';
+import { templeWgsl } from '../src/engine/gpu/shaders/temple.wgsl.ts';
+import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl.ts';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
@@ -79,6 +81,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'hyperdrive sky': farSkyWgsl(SEED),
   rocks: rockWgsl(SEED),
   'mountain works': mountainWorksWgsl(SEED),
+  temples: templeWgsl(SEED),
+  'stained glass': STAINED_GLASS_WGSL,
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
   'white room': WHITE_ROOM_BOX_WGSL,
