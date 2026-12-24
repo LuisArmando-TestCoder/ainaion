@@ -31,9 +31,9 @@ const f = (value: number): string => value.toFixed(4);
 const [CLOSE, WIDE] = TREE_SHADE.reaches;
 
 export const TREE_SHADE_WGSL = `
-fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32) -> f32 {
+fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32, wide: f32) -> f32 {
   let uv = flat / reach * vec2f(0.5, -0.5) + 0.5;
-  let blur = ${f(TREE_SHADE.blurTexels / TREE_SHADE.pixels)};
+  let blur = max(${f(TREE_SHADE.blurTexels / TREE_SHADE.pixels)}, wide / (2.0 * reach));
   var lit = textureSampleCompareLevel(treeShadeMap, treeShadeSampler, uv, layer, depth) * 2.0;
   lit += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, uv + vec2f(blur, blur * 0.4), layer, depth);
   lit += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, uv + vec2f(-blur * 0.4, blur), layer, depth);
@@ -42,7 +42,7 @@ fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32) -> f32 {
   return lit / 6.0;
 }
 
-fn treeShade(p: vec3f) -> f32 {
+fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
   let away = p - treeShadeLens.middle.xyz;
   let beat = frame.camera.w * ${f((2 * Math.PI) / TREE_SHADE.stirSeconds)} + dot(p, vec3f(0.6, 0.8, 0.5));
   let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz)) + ${f(TREE_SHADE.stirs)} * vec2f(sin(beat), cos(beat * 0.8));
@@ -54,11 +54,15 @@ fn treeShade(p: vec3f) -> f32 {
   let toWide = smoothstep(${f(CLOSE * TREE_SHADE.handsOver)}, ${f(CLOSE)}, edge);
   var lit = 0.0;
   if (toWide < 1.0) {
-    lit += (1.0 - toWide) * treeShadeTap(flat, depth, 0, ${f(CLOSE)});
+    lit += (1.0 - toWide) * treeShadeTap(flat, depth, 0, ${f(CLOSE)}, wide);
   }
   if (toWide > 0.0) {
-    lit += toWide * mix(treeShadeTap(flat, depth, 1, ${f(WIDE)}), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, edge));
+    lit += toWide * mix(treeShadeTap(flat, depth, 1, ${f(WIDE)}, wide), 1.0, smoothstep(${f(WIDE * TREE_SHADE.handsOver)}, ${f(WIDE)}, edge));
   }
   return mix(${f(TREE_SHADE.darkest)}, 1.0, lit);
+}
+
+fn treeShade(p: vec3f) -> f32 {
+  return treeShadeWithin(p, 0.0);
 }
 `;

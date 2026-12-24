@@ -254,7 +254,7 @@ fn swayOf(flow: vec3f, seconds: f32, seed: f32) -> vec3f {
     return vec3f(0.0);
   }
   let lean = windBend(speed);
-  let nod = 0.3 * lean * sin(seconds * (2.0 + 5.0 * lean) + seed * 40.0);
+  let nod = 0.3 * lean * sin(seconds * 3.4 + seed * 40.0);
   return flow / speed * SWAY * (lean + nod);
 }
 

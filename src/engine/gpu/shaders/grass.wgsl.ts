@@ -157,7 +157,7 @@ fn windAt(flow: vec3f, seconds: f32, seed: f32) -> vec3f {
     return vec3f(0.0);
   }
   let lean = windBend(speed);
-  let flutter = FLUTTER * lean * sin(seconds * (5.0 + 9.0 * lean) + seed * 40.0);
+  let flutter = FLUTTER * lean * sin(seconds * 7.0 + seed * 40.0);
   return flow / speed * LEAN_REACH * (lean + flutter);
 }
 
