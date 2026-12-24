@@ -10,3 +10,4 @@ export * from './cave/cave-mesh.ts';
 export * from './cave/cave-growth.ts';
 export * from './cave/gallery-mesh.ts';
 export * from './cave/mouth-mesh.ts';
+export { GROWTH_FLOATS } from './cave/growth-shapes.ts';

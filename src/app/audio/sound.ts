@@ -11,6 +11,7 @@ import { createGiantVoice } from './giant-voice.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
 import { type CaveAir, CAVE_VOICE, dripIn } from './cave-voice.ts';
+import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
@@ -31,6 +32,7 @@ export interface Soundscape {
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
   readonly cave: CaveAir | null;
+  readonly echo: EchoMix | null;
   readonly whales: readonly HeardWhale[];
   readonly walls: Surroundings;
   readonly ground: GroundKind;
@@ -87,7 +89,18 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   master.gain.value = MASTER_LEVEL;
   const softening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
   const slowing = context.createGain();
-  master.connect(softening).connect(slowing).connect(context.destination);
+  const dry = context.createGain();
+  const sent = new GainNode(context, { gain: 0 });
+  const ringing = context.createGain();
+  const echo = createEnclosedEcho(context, ringing);
+  master.connect(dry).connect(softening).connect(slowing).connect(context.destination);
+  master.connect(sent).connect(echo.input);
+  ringing.connect(softening);
+  const ringOff = (mix: EchoMix | null, now: number): void => {
+    if (mix) echo.open();
+    dry.gain.setTargetAtTime(mix?.dry ?? 1, now, HALL_ECHO.followSeconds);
+    sent.gain.setTargetAtTime(mix?.wet ?? 0, now, HALL_ECHO.followSeconds);
+  };
   const loops: AudioBufferSourceNode[] = [];
   const loopOf = (offset = 0): AudioBufferSourceNode => {
     const loop = startLoop(context, noise, offset);
@@ -226,13 +239,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const hushTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 600, Q: CAVE_VOICE.sharpness });
   const hush = new GainNode(context, { gain: 0 });
   loopOf(random() * NOISE_SECONDS).connect(hushTone).connect(hush).connect(master);
-  const drips = new GainNode(context);
-  const ring = new DelayNode(context, { delayTime: CAVE_VOICE.echo.seconds, maxDelayTime: 1 });
-  const again = new GainNode(context, { gain: CAVE_VOICE.echo.again });
-  drips.connect(master);
-  drips.connect(ring).connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: CAVE_VOICE.echo.hertz })).connect(new GainNode(context, { gain: CAVE_VOICE.echo.level })).connect(master);
-  ring.connect(again).connect(ring);
-  const echoCave = (air: CaveAir | null, seconds: number, now: number): void => {
+  const hearCave = (air: CaveAir | null, seconds: number, now: number): void => {
     hush.gain.setTargetAtTime(air?.hush ?? 0, now, CAVE_VOICE.followSeconds);
     if (air) hushTone.frequency.setTargetAtTime(air.hertz, now, CAVE_VOICE.followSeconds);
     const drip = dripIn(air, seconds, random);
@@ -244,7 +251,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     level.gain.setValueAtTime(0, now);
     level.gain.linearRampToValueAtTime(drip.level, now + 0.004);
     level.gain.exponentialRampToValueAtTime(1e-4, ends);
-    tone.connect(level).connect(new StereoPannerNode(context, { pan: drip.aside })).connect(drips);
+    tone.connect(level).connect(new StereoPannerNode(context, { pan: drip.aside })).connect(master);
     tone.start(now);
     tone.stop(ends);
   };
@@ -345,13 +352,17 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       hearWhales(scape, seconds, now);
       blow(scape, now);
       spill(scape.pouring, seconds, now);
-      echoCave(scape.cave, seconds, now);
+      hearCave(scape.cave, seconds, now);
+      ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);
       shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
-    setMuted: (isMuted) => void master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS),
+    setMuted: (isMuted) => {
+      master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS);
+      ringing.gain.setTargetAtTime(isMuted ? 0 : 1, context.currentTime, GLIDE_SECONDS);
+    },
     slow: (openness) => {
       if (openness === slowed) return;
       slowed = openness;

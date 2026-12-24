@@ -38,7 +38,7 @@ const sceneOf = (name) => {
   const [, kind, number] = /^([a-z]+?)(\d*)$/.exec(name);
   const index = Number(number || 0);
   if (kind === 'mouth') return { eye: onLand([9 - index * 7, 3.2, -17 + index * 2]), target: onLand([0, 2.4, 0]), day: true };
-  if (kind === 'far') return { eye: onLand([24, 9, -55]), target: onLand([0, 2, 0]), day: true };
+  if (kind === 'far') return { eye: onLand([5, 3.5, -22]), target: onLand([0, 2, 0]), day: true };
   if (kind === 'throat') return { land: true, stand: onLand([0, 0, -6 + index]), face: [0, 0, 1], day: true };
   if (kind === 'out') return { stand: [0, 0, 9], face: [0, 0, -1], day: true };
   if (kind === 'room') return enteringRoom(index);

@@ -6,7 +6,7 @@ import { CAVE_MOUTH, moundRock } from './cave-mouth.ts';
 import type { CaveSpace } from './cave-space.ts';
 import type { CaveShape } from './cave-shape.ts';
 
-export const CAVE_SHELTER = { throatReach: 8, blowsUntil: -3.4, stillFrom: -0.6, underRock: 0.6, roomToSpare: 40 } as const;
+export const CAVE_SHELTER = { throatReach: 8, blowsUntil: -2.6, stillFrom: -0.6, underRock: 1.9, roomToSpare: 40 } as const;
 
 export function caveShelters(space: CaveSpace, { bounds }: CaveShape): readonly ShelteredPlace[] {
   const { throatReach, blowsUntil, stillFrom, underRock, roomToSpare } = CAVE_SHELTER;

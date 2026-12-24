@@ -1,6 +1,6 @@
-/** @central The bodies of the cave's plants and creatures, one still mesh for each kind, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. */
+/** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
+import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { flat, GROWTH_FLOATS, leaf, needle, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -20,12 +20,15 @@ const stalk = (points: readonly Vec3[], thick: (along: number) => number, glow: 
     return { at, radius: thick(along), glow: glow(along), loose: loose(along) };
   });
 
-const PLANTS: Readonly<Record<PlantKind, (growth: Growth) => void>> = {
-  fern: (growth) => {
+type Roll = (index: number, salt: number) => number;
+const astray = (turn: number, roll: number): number => turn + (roll - 0.5) * 2 * CAVE_WILD.strays * CAVE_WILD.amount;
+
+const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> = {
+  fern: (growth, roll) => {
     for (let frond = 0; frond < 8; frond++) {
-      const turn = frond * GOLDEN;
-      const reach = 0.55 + 0.3 * share(frond, 1);
-      const spine = bend([0, 0, 0], round(turn, reach, 0), 1.25 + 0.4 * share(frond, 2), 0.95 + 0.4 * share(frond, 3), 9);
+      const turn = astray(frond * GOLDEN, roll(frond, 12));
+      const reach = 0.55 + 0.3 * roll(frond, 1);
+      const spine = bend([0, 0, 0], round(turn, reach, 0), 1.25 + 0.4 * roll(frond, 2), 0.95 + 0.4 * roll(frond, 3), 9);
       const side = round(turn + Math.PI / 2, 1, 0);
       tube(growth, stalk(spine, (along) => 0.013 * (1 - 0.8 * along), (along) => 0.15 + 0.85 * along ** 3, (along) => along), 3);
       for (let pair = 1; pair < 9; pair++) {
@@ -38,21 +41,21 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth) => void>> = {
       }
     }
   },
-  reed: (growth) => {
+  reed: (growth, roll) => {
     for (let stem = 0; stem < 7; stem++) {
-      const turn = stem * GOLDEN;
-      const tall = 0.55 + 0.45 * share(stem, 4);
-      const spine = bend(round(turn, 0.1, 0), round(turn, 0.16 * share(stem, 5), 0), tall, 0, 5);
+      const turn = astray(stem * GOLDEN, roll(stem, 12));
+      const tall = 0.42 + 0.58 * roll(stem, 4);
+      const spine = bend(round(turn, 0.1, 0), round(turn, 0.16 * roll(stem, 5), 0), tall, 0, 5);
       tube(growth, stalk(spine, (along) => 0.013 - 0.005 * along, (along) => 0.05 + 0.3 * along, (along) => along * along), 4);
       const top = spine.at(-1)!;
       turned(growth, top, [{ radius: 0.004, y: -0.01, glow: 0.6, loose: 1 }, { radius: 0.03, y: 0.03, glow: 1, loose: 1 }, { radius: 0.034, y: 0.07, glow: 1, loose: 1 }, { radius: 0.016, y: 0.12, glow: 1, loose: 1 }, { radius: 0, y: 0.16, glow: 0.8, loose: 1 }], 6);
     }
   },
-  tendril: (growth) => {
+  tendril: (growth, roll) => {
     for (let strand = 0; strand < 5; strand++) {
-      const turn = strand * GOLDEN;
-      const long = 0.45 + 0.55 * share(strand, 6);
-      const foot = round(turn, 0.05 + 0.06 * share(strand, 7), 0);
+      const turn = astray(strand * GOLDEN, roll(strand, 12));
+      const long = 0.45 + 0.55 * roll(strand, 6);
+      const foot = round(turn, 0.05 + 0.06 * roll(strand, 7), 0);
       const spine = Array.from({ length: 9 }, (_, index): Vec3 => add(foot, [0.03 * Math.sin(index * 1.1 + strand), (long * index) / 8, 0.03 * Math.cos(index * 0.9 + strand)]));
       tube(growth, stalk(spine, (along) => 0.009 - 0.005 * along, (along) => 0.12 + 0.5 * along, (along) => along), 3);
       for (const bead of [4, 6, 8]) {
@@ -61,9 +64,9 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth) => void>> = {
       }
     }
   },
-  mushroom: (growth) => {
+  mushroom: (growth, roll) => {
     const stool = (foot: Vec3, tall: number, wide: number): void => {
-      const spine = bend(foot, [0.05 * tall, 0, 0.03 * tall], tall, 0, 4);
+      const spine = bend(foot, round(9 * tall, 0.13 * tall, 0), tall, 0, 4);
       tube(growth, stalk(spine, (along) => 0.055 * tall * (1.35 - along), (along) => 0.08 + 0.22 * along, (along) => along * 0.25), 7);
       const top = spine.at(-1)!;
       const frill = (turn: number, index: number): number => 1 + (index > 1 && index < 5 ? 0.05 * Math.sin(5 * turn + tall * 9) : 0);
@@ -77,36 +80,62 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth) => void>> = {
         { radius: 0, y: 0.42 * wide, glow: 0.16, loose: 0.25 },
       ], 14, frill);
     };
-    stool([0, 0, 0], 0.84, 0.36);
-    stool([0.3, 0, 0.12], 0.42, 0.19);
-    stool([-0.17, 0, 0.27], 0.26, 0.13);
+    stool([0, 0, 0], 0.72 + 0.2 * roll(0, 14), 0.28 + 0.13 * roll(1, 14));
+    const first = roll(2, 14) * 2 * Math.PI;
+    stool(round(first, 0.32, 0), 0.32 + 0.26 * roll(3, 14), 0.14 + 0.1 * roll(4, 14));
+    stool(round(first + 1.4 + 2 * roll(5, 14), 0.3, 0), 0.18 + 0.2 * roll(6, 14), 0.1 + 0.07 * roll(7, 14));
   },
-  crystal: (growth) => {
-    needle(growth, [0, -0.05, 0], [0.06, 1, 0.04], 1, 0.1, 6, [0.12, 0.75]);
+  crystal: (growth, roll) => {
+    needle(growth, [0, -0.05, 0], [0.3 * roll(0, 13) - 0.15, 1, 0.3 * roll(1, 13) - 0.15], 1, 0.075 + 0.05 * roll(2, 13), 6, [0.12, 0.75]);
     for (let spike = 0; spike < 8; spike++) {
-      const [turn, lean] = [spike * GOLDEN, 0.35 + 0.5 * share(spike, 8)];
-      const long = 0.28 + 0.42 * share(spike, 9);
-      needle(growth, round(turn, 0.05, -0.05), round(turn, lean, 1), long, 0.035 + 0.045 * share(spike, 10), 6, [0.1, 0.85]);
+      const [turn, lean] = [astray(spike * GOLDEN, roll(spike, 12)), 0.3 + 0.7 * roll(spike, 8)];
+      const long = 0.2 + 0.55 * roll(spike, 9);
+      needle(growth, round(turn, 0.05, -0.05), round(turn, lean, 1), long, 0.035 + 0.045 * roll(spike, 10), 6, [0.1, 0.85]);
     }
   },
-  frostflower: (growth) => {
+  frostflower: (growth, roll) => {
     tube(growth, stalk(bend([0, -0.04, 0], [0.04, 0, 0.02], 0.6, 0, 3), (along) => 0.022 - 0.008 * along, () => 0.12, (along) => along * 0.5), 5);
     const heart: Vec3 = [0.04, 0.56, 0.02];
     for (const [petals, tilt, long] of [[9, 0.35, 0.42], [7, 0.9, 0.34], [5, 1.9, 0.24]] as const) {
       for (let petal = 0; petal < petals; petal++) {
-        const turn = (petal / petals) * 2 * Math.PI + tilt * 2;
-        const way = normalize(round(turn, 1, tilt));
+        const turn = astray((petal / petals) * 2 * Math.PI + tilt * 2, roll(petal, 15 + petals) * 0.6 + 0.2);
+        const way = scale(normalize(round(turn, 1, tilt + 0.35 * roll(petal, 16 + petals))), 0.75 + 0.45 * roll(petal, 17 + petals));
         leaf(growth, [heart, add(heart, scale(way, long * 0.45)), add(heart, scale(way, long))], (along) => 0.055 * Math.sin(Math.PI * Math.min(0.98, along * 0.8 + 0.16)), round(turn + Math.PI / 2, 1, 0), (along) => 0.95 - 0.75 * along, () => 0.6, 0.45);
       }
     }
     turned(growth, heart, [{ radius: 0, y: -0.02, glow: 1 }, { radius: 0.035, y: 0.02, glow: 1 }, { radius: 0, y: 0.06, glow: 1 }], 6);
   },
-  spire: (growth) => {
+  spire: (growth, roll) => {
     const bowls = Array.from({ length: 10 }, (_, index) => {
       const along = index / 9;
-      return { radius: 0.19 * (1 - along) ** 1.35 * (1 + 0.16 * Math.sin(index * 2.4)) + 0.008 * (1 - along), y: along, glow: 0 };
+      return { radius: 0.19 * (1 - along) ** 1.35 * (1 + 0.2 * Math.sin(index * (1.8 + 1.4 * roll(0, 18)))) + 0.008 * (1 - along), y: along, glow: 0 };
     });
-    turned(growth, [0, 0, 0], [{ radius: 0.27, y: -0.12, glow: 0 }, ...bowls], 9, (turn, index) => 1 + 0.12 * Math.sin(3 * turn + index * 0.7));
+    turned(growth, [0, 0, 0], [{ radius: 0.27, y: -0.12, glow: 0 }, ...bowls], 9, (turn, index) => 1 + 0.15 * Math.sin(3 * turn + index * (0.4 + roll(1, 18))));
+  },
+  bracket: (growth, roll) => {
+    const [spokes, rings] = [9, [0, 0.6, 0.9, 1]];
+    for (let shelf = 0; shelf < 5; shelf++) {
+      const reach = 0.3 + 0.55 * roll(shelf, 19) * (1 - shelf * 0.09);
+      const wide = 0.62 + 0.4 * roll(shelf, 20);
+      const [aside, up] = [0.5 * (roll(shelf, 21) - 0.5), (shelf - 2) * 0.21 + 0.1 * roll(shelf, 22)];
+      const spot = (ring: number, spoke: number, isOver: boolean): Vec3 => {
+        const turn = (spoke / spokes) * Math.PI;
+        const far = rings[ring]! * reach * (1 + 0.11 * Math.sin(spoke * 1.9 + shelf * 2 + 7 * roll(shelf, 23)));
+        const curl = 0.16 * reach * rings[ring]! ** 2 - (isOver ? 0 : 0.2 * reach * (1 - rings[ring]! ** 2));
+        return [aside + Math.cos(turn) * far * wide, Math.sin(turn) * far, up + curl];
+      };
+      for (let ring = 1; ring < rings.length; ring++) {
+        for (let spoke = 0; spoke < spokes; spoke++) {
+          for (const isOver of [true, false]) {
+            const [a, b, c, d] = [spot(ring - 1, spoke, isOver), spot(ring, spoke, isOver), spot(ring, spoke + 1, isOver), spot(ring - 1, spoke + 1, isOver)];
+            const [inner, outer] = [ring - 1, ring].map((at) => (isOver ? 0.03 + 0.6 * rings[at]! ** 9 : 0.1 + 0.5 * rings[at]! ** 2)) as [number, number];
+            const normal: Vec3 = normalize([0, isOver ? 0.25 : 0.35, isOver ? 1 : -1]);
+            flat(growth, [a, b, c], [inner, outer, outer], [0, 0, 0], normal);
+            if (ring > 1) flat(growth, [a, c, d], [inner, outer, inner], [0, 0, 0], normal);
+          }
+        }
+      }
+    }
   },
   lantern: (growth) => {
     const spine = Array.from({ length: 10 }, (_, index): Vec3 => {
@@ -175,20 +204,25 @@ const CREATURES: Readonly<Record<CreatureKind, (growth: Growth) => void>> = {
   },
 };
 
+export interface GrowthBody {
+  readonly first: number;
+  readonly count: number;
+}
+
 export interface GrowthMeshes {
   readonly vertices: Float32Array<ArrayBuffer>;
-  readonly plants: Readonly<Record<PlantKind, { readonly first: number; readonly count: number }>>;
-  readonly creatures: Readonly<Record<CreatureKind, { readonly first: number; readonly count: number }>>;
+  readonly plants: readonly GrowthBody[];
+  readonly creatures: Readonly<Record<CreatureKind, GrowthBody>>;
 }
 
 export function caveGrowths(): GrowthMeshes {
   const all = newGrowth();
-  const placed = <Kind extends string>(kinds: readonly Kind[], shapes: Readonly<Record<Kind, (growth: Growth) => void>>): Record<Kind, { first: number; count: number }> =>
-    Object.fromEntries(kinds.map((kind) => {
-      const first = all.data.length / GROWTH_FLOATS;
-      shapes[kind](all);
-      return [kind, { first, count: all.data.length / GROWTH_FLOATS - first }];
-    })) as Record<Kind, { first: number; count: number }>;
-  const [plants, creatures] = [placed(PLANT_KINDS, PLANTS), placed(CREATURE_KINDS, CREATURES)];
+  const placed = (shape: () => void): GrowthBody => {
+    const first = all.data.length / GROWTH_FLOATS;
+    shape();
+    return { first, count: all.data.length / GROWTH_FLOATS - first };
+  };
+  const plants = PLANT_KINDS.flatMap((kind) => Array.from({ length: CAVE_WILD.bodies }, (_, body) => placed(() => PLANTS[kind](all, (index, salt) => share(index + body * 31, salt)))));
+  const creatures = Object.fromEntries(CREATURE_KINDS.map((kind) => [kind, placed(() => CREATURES[kind](all))])) as Record<CreatureKind, GrowthBody>;
   return { vertices: new Float32Array(all.data), plants, creatures };
 }

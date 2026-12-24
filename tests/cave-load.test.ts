@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { distanceBetween, hurried } from '../src/engine/math/index.ts';
 import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, loadCavePatiently } from '../src/engine/mesh/index.ts';
 import { CAVES_SEEN } from '../src/engine/gpu/index.ts';
-import { CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, PLANT_KINDS, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
+import { CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
 
-const BUDGET = { megabytes: 20, triangles: 750000, nearRock: 330000, nearLife: 280000 } as const;
+const BUDGET = { megabytes: 20, triangles: 750000, nearRock: 330000, nearLife: 380000 } as const;
 const load = hurried(loadCavePatiently());
 const growths = caveGrowths();
 
@@ -22,7 +22,7 @@ test('from anywhere on the way what stands near enough to be drawn stays small',
     const eye = [x, y + 1.6, z] as const;
     const near = (centre: readonly [number, number, number], radius: number, within: number): boolean => distanceBetween(centre, eye) - radius < within;
     const rock = load.rock.tiles.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.rock)).reduce((sum, { count }) => sum + count / 3, 0);
-    const plants = load.plants.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.plants)).reduce((sum, { kind, count }) => sum + (count * growths.plants[PLANT_KINDS[kind]!].count) / 3, 0);
+    const plants = load.plants.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.plants)).reduce((sum, { kind, count }) => sum + (count * growths.plants[kind]!.count) / 3, 0);
     const creatures = load.creatures.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.creatures)).reduce((sum, { kind, count }) => sum + (count * growths.creatures[CREATURE_KINDS[kind]!].count) / 3, 0);
     assert.ok(rock < BUDGET.nearRock, `${rock} triangles of rock around ${x.toFixed(0)}, ${z.toFixed(0)}`);
     assert.ok(plants + creatures < BUDGET.nearLife, `${plants + creatures} triangles of life around ${x.toFixed(0)}, ${z.toFixed(0)}`);

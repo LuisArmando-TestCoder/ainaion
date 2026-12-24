@@ -227,14 +227,14 @@ fn galleryFragment(in: GalleryOut) -> @location(0) vec4f {
   let picture = textureSample(pictures, pictureSampler, in.uv, i32(in.what >> 8u)).rgb;
   if (cutAway(in.world)) {
     discard;
-    return vec4f(0.0, 0.0, 0.0, 1.0);
+    return vec4f(0.0);
   }
   let p = in.local;
   let away = cave.eye.xyz - cave.gallery.xyz - p;
   let whole = smoothstep(-${f(L.wornFrom)}, -${f(L.wornTo)}, p.z);
   if (whole < 1.0 && dot(textureSampleLevel(grain, grainSampler, in.local / ${f(L.wornMetres)}, 0.0), vec4f(0.0, 0.5, 0.3, 0.2)) + whole * 1.1 < 0.95) {
     discard;
-    return vec4f(0.0, 0.0, 0.0, 1.0);
+    return vec4f(0.0);
   }
   let view = normalize(away);
   let n = normalize(in.normal);

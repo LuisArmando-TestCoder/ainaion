@@ -1,12 +1,12 @@
-/** @central The mouth of the caves on the land: a rough outcrop of rock with one dark opening in it. Its throat is cut by the very formula that shapes the caves, so the rock runs on unbroken where the land ends and the caves begin. */
+/** @central The mouth of the caves on the land: a dark cleft in the flank of a mountain, in the foot of a cliff, framed by a thin lip of the same stone. Its throat is cut by the very formula that shapes the caves, so the rock runs on unbroken where the land ends and the caves begin. */
 import { fbm3, smoothstep } from '../noise.ts';
 import type { CaveShape } from './cave-shape.ts';
 
 export const CAVE_MOUTH = {
-  centre: [0.6, -0.5, 4.6],
-  reach: [9.4, 9.2, 8.6],
-  roughMetres: 5.5,
-  rough: 2.7,
+  centre: [0.2, -1, 2.4],
+  reach: [4.9, 6.9, 4.3],
+  roughMetres: 3.4,
+  rough: 1,
   fineMetres: 1.6,
   fine: 0.45,
   noise: 311,
@@ -15,10 +15,10 @@ export const CAVE_MOUTH = {
   closesTo: 1.8,
   floorDropsFrom: -2.8,
   floorDropsTo: -5.4,
-  floorDrops: 1.2,
-  arch: { width: 7.2, height: 5.6 },
+  floorDrops: 0.8,
+  arch: { width: 4.3, height: 4.5 },
   clears: 15,
-  bare: 10.5,
+  bare: 5.5,
   approach: 7,
 } as const;
 

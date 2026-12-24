@@ -12,7 +12,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveSiteNear, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrineOn, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrineOn, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -60,7 +60,7 @@ import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
 import caveThread from './caves/cave-thread.ts?thread';
-import { caveAirOf } from './audio/cave-voice.ts';
+import { CAVE_ECHO, caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { loadCaves } from './caves/cave-loader.ts';
 import { CAVE_PLAY, createCavePlay } from './caves/cave-play.ts';
 import { GALLERY_PIECES } from './gallery/pieces.ts';
@@ -194,7 +194,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const timberwork = await built('timber', atOnce(() => buildTimber(survey.timber, rocks.all, models, landRadius(planet, rocks))));
   const trails = await built('sierra trails', atOnce(() => sierraTrails(planet)));
   const fences = createFences(planet, trails);
-  const caveSite = await built('cave site', atOnce(() => caveSiteNear(home, { radiusAt: radiusUnder, sea: SEA_RADIUS, isFree: (direction, metres) => freeGround(direction, metres) && !rocks.near(direction, metres) && fences.topAt(direction) < radiusUnder(direction) && keepsOff(direction, metres, [...paths.flatMap(({ points }) => points), ...moorings.map(({ up }) => up), ...timberwork.feet.map(({ at }) => at)]) })));
+  const caveSite = await built('cave site', caveSiteNearPatiently(home, {
+    radiusAt: radiusUnder,
+    sea: SEA_RADIUS,
+    mountains: rocks.all.filter(({ kind }, index) => (kind === 'mesa' || kind === 'butte') && !survey.timber.stairs.some(({ rock }) => rock === index)),
+    rockAt: (direction) => rocks.topAt(direction),
+    isFree: (direction, metres) => freeGround(direction, metres) && !rocks.near(direction, metres) && fences.topAt(direction) < radiusUnder(direction) && keepsOff(direction, metres + 2, [...paths.flatMap(({ points }) => points), ...moorings.map(({ up }) => up), ...timberwork.feet.map(({ at }) => at)]),
+  }));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -707,7 +713,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const treading = giants.heard();
     const { head } = simulation.body();
     const feltIn = (wind: (position: Vec3) => Vec3) => (isFlying ? (position: Vec3): Vec3 => sub(wind(position), simulation.gliding.flight()?.velocity ?? [0, 0, 0]) : wind);
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caverns.isOpen() ? caveAirOf(caveView.seenFrom(ears.eye, walker.position), climateAt) : null, whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: kindUnder(walker.position), windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
+    const caveHeard = caverns.isOpen() ? caveView.seenFrom(ears.eye, walker.position) : undefined;
+    const isByCaves = caveHeard !== undefined || length(sub(ears.eye, caveRoom.mouthFoot)) < CAVE_ECHO.opensWithin;
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: kindUnder(walker.position), windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);

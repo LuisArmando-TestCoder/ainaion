@@ -1,4 +1,4 @@
-/** @central Everything that lives in the caves. Moss is sparse: a patch glows on the wall every few strides of the way down, now on one side and now on the other, like torches, and side ways get fewer and dimmer ones. Each climate grows its own plants, listed in GROWTH, and keeps its own creatures, listed in CREATURES. Every nook to rest in has a warm lantern plant, stone seats and a soft ring of moss. */
+/** @central Everything that lives in the caves. Moss is sparse: a patch glows on the wall every few strides of the way down, now on one side and now on the other, like torches, and side ways get fewer and dimmer ones. Each climate grows its own plants, listed in GROWTH, and keeps its own creatures, listed in CREATURES. Walls carry more of it than the floor, so the light and the shapes close in from every side. CAVE_WILD is the knob for how far each one strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every nook to rest in has a warm lantern plant, stone seats and a soft ring of moss. */
 import { diceOf } from '../sanctuary-plan.ts';
 import { linearOf, type Colour } from '../colour.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
@@ -34,15 +34,20 @@ export interface MossTorch {
   readonly onWay: boolean;
 }
 
-export const PLANT_KINDS = ['fern', 'reed', 'tendril', 'mushroom', 'crystal', 'frostflower', 'spire', 'lantern', 'seat'] as const;
+export const PLANT_KINDS = ['fern', 'reed', 'tendril', 'mushroom', 'crystal', 'frostflower', 'spire', 'bracket', 'lantern', 'seat'] as const;
 export type PlantKind = (typeof PLANT_KINDS)[number];
+
+export const CAVE_WILD = { amount: 1, bodies: 3, strays: 0.55, lean: 0.24, twist: 1, uneven: 0.24, warp: 0.06, waves: 3.2 } as const;
+
+export type Perch = 'floor' | 'roof' | 'wall';
 
 export interface CavePlant {
   readonly kind: PlantKind;
   readonly at: Spot;
   readonly size: number;
   readonly yaw: number;
-  readonly hangs: boolean;
+  readonly on: Perch;
+  readonly along: Spot;
   readonly depth: number;
   readonly phase: number;
 }
@@ -65,34 +70,46 @@ interface Growth {
   readonly perChamber: number;
   readonly perTunnel: number;
   readonly size: readonly [number, number];
-  readonly hangs: boolean;
+  readonly on: Perch;
 }
 
 export const GROWTH: Readonly<Record<ClimateName, readonly Growth[]>> = {
   rain: [
-    { kind: 'fern', perChamber: 54, perTunnel: 5, size: [0.5, 1.5], hangs: false },
-    { kind: 'tendril', perChamber: 30, perTunnel: 2, size: [1, 3], hangs: true },
-    { kind: 'spire', perChamber: 14, perTunnel: 1, size: [0.8, 2.2], hangs: true },
+    { kind: 'fern', perChamber: 30, perTunnel: 3, size: [0.5, 1.5], on: 'floor' },
+    { kind: 'fern', perChamber: 46, perTunnel: 5, size: [0.35, 1.1], on: 'wall' },
+    { kind: 'bracket', perChamber: 34, perTunnel: 4, size: [0.35, 1], on: 'wall' },
+    { kind: 'tendril', perChamber: 30, perTunnel: 2, size: [1, 3], on: 'roof' },
+    { kind: 'tendril', perChamber: 30, perTunnel: 2, size: [0.7, 2], on: 'wall' },
+    { kind: 'spire', perChamber: 14, perTunnel: 1, size: [0.8, 2.2], on: 'roof' },
   ],
   lagoon: [
-    { kind: 'reed', perChamber: 70, perTunnel: 4, size: [0.7, 1.9], hangs: false },
-    { kind: 'tendril', perChamber: 44, perTunnel: 3, size: [1.4, 4.2], hangs: true },
-    { kind: 'spire', perChamber: 18, perTunnel: 1, size: [1, 3], hangs: true },
+    { kind: 'reed', perChamber: 35, perTunnel: 3, size: [0.7, 1.9], on: 'floor' },
+    { kind: 'fern', perChamber: 18, perTunnel: 2, size: [0.35, 1], on: 'wall' },
+    { kind: 'bracket', perChamber: 48, perTunnel: 5, size: [0.35, 1.2], on: 'wall' },
+    { kind: 'tendril', perChamber: 26, perTunnel: 3, size: [1.4, 4.2], on: 'roof' },
+    { kind: 'tendril', perChamber: 31, perTunnel: 3, size: [0.9, 2.8], on: 'wall' },
+    { kind: 'spire', perChamber: 18, perTunnel: 1, size: [1, 3], on: 'roof' },
   ],
   spores: [
-    { kind: 'mushroom', perChamber: 60, perTunnel: 6, size: [0.35, 3.4], hangs: false },
-    { kind: 'fern', perChamber: 16, perTunnel: 1, size: [0.4, 0.9], hangs: false },
-    { kind: 'tendril', perChamber: 18, perTunnel: 1, size: [1, 2.4], hangs: true },
+    { kind: 'mushroom', perChamber: 40, perTunnel: 4, size: [0.35, 3.4], on: 'floor' },
+    { kind: 'mushroom', perChamber: 50, perTunnel: 5, size: [0.25, 1.2], on: 'wall' },
+    { kind: 'bracket', perChamber: 72, perTunnel: 7, size: [0.4, 1.7], on: 'wall' },
+    { kind: 'fern', perChamber: 10, perTunnel: 1, size: [0.4, 0.9], on: 'floor' },
+    { kind: 'tendril', perChamber: 18, perTunnel: 1, size: [1, 2.4], on: 'roof' },
   ],
   ember: [
-    { kind: 'crystal', perChamber: 46, perTunnel: 4, size: [0.4, 2.3], hangs: false },
-    { kind: 'crystal', perChamber: 22, perTunnel: 1, size: [0.5, 1.8], hangs: true },
-    { kind: 'spire', perChamber: 14, perTunnel: 1, size: [0.7, 1.9], hangs: false },
+    { kind: 'crystal', perChamber: 32, perTunnel: 3, size: [0.4, 2.3], on: 'floor' },
+    { kind: 'crystal', perChamber: 86, perTunnel: 8, size: [0.3, 1.6], on: 'wall' },
+    { kind: 'bracket', perChamber: 22, perTunnel: 2, size: [0.3, 0.8], on: 'wall' },
+    { kind: 'crystal', perChamber: 22, perTunnel: 1, size: [0.5, 1.8], on: 'roof' },
+    { kind: 'spire', perChamber: 14, perTunnel: 1, size: [0.7, 1.9], on: 'floor' },
   ],
   frost: [
-    { kind: 'frostflower', perChamber: 58, perTunnel: 5, size: [0.35, 1.2], hangs: false },
-    { kind: 'spire', perChamber: 34, perTunnel: 3, size: [0.6, 3], hangs: true },
-    { kind: 'crystal', perChamber: 10, perTunnel: 0, size: [0.4, 1.4], hangs: false },
+    { kind: 'frostflower', perChamber: 36, perTunnel: 3, size: [0.35, 1.2], on: 'floor' },
+    { kind: 'frostflower', perChamber: 76, perTunnel: 7, size: [0.3, 1.05], on: 'wall' },
+    { kind: 'crystal', perChamber: 44, perTunnel: 4, size: [0.3, 1.3], on: 'wall' },
+    { kind: 'spire', perChamber: 34, perTunnel: 3, size: [0.6, 3], on: 'roof' },
+    { kind: 'crystal', perChamber: 10, perTunnel: 0, size: [0.4, 1.4], on: 'floor' },
   ],
 };
 
@@ -104,7 +121,7 @@ export const CREATURES: Readonly<Record<ClimateName, Readonly<Record<CreatureKin
   frost: { newt: 2, jelly: 7, moth: 7 },
 };
 
-export const PLANTING = { seed: 97, roomInTheMiddle: 1.15, wallGap: 0.3, tallBlocks: 1.4, blockedRadius: 0.2, blockHeight: 3, seatRadius: 0.62, seatHeight: 0.44, waterGap: 0.4 } as const;
+export const PLANTING = { seed: 97, wallFrom: 0.35, wallTo: 5.5, wallShare: 0.72, keepsFromGallery: 5, reachesUp: { fern: 0.55, mushroom: 1.1, frostflower: 0.3, crystal: 0.15, tendril: -3 }, roomInTheMiddle: 1.15, wallGap: 0.3, tallBlocks: 1.4, blockedRadius: 0.2, blockHeight: 3, seatRadius: 0.62, seatHeight: 0.44, waterGap: 0.4 } as const;
 
 export interface CaveLife {
   readonly moss: readonly MossTorch[];
@@ -113,6 +130,8 @@ export interface CaveLife {
 }
 
 const between = (dice: Dice, [low, high]: readonly [number, number]): number => low + (high - low) * dice();
+const UP: Spot = [0, 1, 0];
+const DOWN: Spot = [0, -1, 0];
 const climateOf = (depth: number): ClimateName => CHAMBERS[Math.max(0, Math.min(CHAMBERS.length - 1, Math.round(depth)))]!.climate;
 
 interface Stretch {
@@ -142,11 +161,17 @@ function wallBeside(shape: CaveShape, from: Spot, way: readonly [number, number]
     const column = shape.column(x, z);
     return column ? shape.rock(column, y) : 1;
   };
-  const step = 0.12;
+  const step = 0.24;
   if (rockAt(...from) > 0) return undefined;
   for (let metres = step; metres < farthest; metres += step) {
-    const at: Spot = [from[0] + way[0] * metres, from[1], from[2] + way[1] * metres];
-    if (rockAt(...at) <= 0) continue;
+    if (rockAt(from[0] + way[0] * metres, from[1], from[2] + way[1] * metres) <= 0) continue;
+    let [open, shut] = [metres - step, metres];
+    for (let halving = 0; halving < 3; halving++) {
+      const middle = (open + shut) / 2;
+      if (rockAt(from[0] + way[0] * middle, from[1], from[2] + way[1] * middle) > 0) shut = middle;
+      else open = middle;
+    }
+    const at: Spot = [from[0] + way[0] * shut, from[1], from[2] + way[1] * shut];
     const e = 0.35;
     const slope: Spot = [rockAt(at[0] - e, at[1], at[2]) - rockAt(at[0] + e, at[1], at[2]), rockAt(at[0], at[1] - e, at[2]) - rockAt(at[0], at[1] + e, at[2]), rockAt(at[0], at[1], at[2] - e) - rockAt(at[0], at[1], at[2] + e)];
     const size = Math.hypot(...slope) || 1;
@@ -207,25 +232,40 @@ function restIn(plan: CavePlan, floor: CaveFloor, dice: Dice): Pick<CaveLife, 'm
     const lamp = spotAt(turned, 0.9);
     moss.push({ at: [lamp[0], lamp[1] + 1.35, lamp[2]], out: [0, 1, 0], reach: 0, power: CAVE_MOSS.restPower, colour: warm, depth, onWay: false });
     moss.push({ at: lamp, out: [0, 1, 0], reach: 2.1, power: 0.4, colour: warm, depth, onWay: false });
-    plants.push({ kind: 'lantern', at: lamp, size: 1.35, yaw: turned, hangs: false, depth, phase: dice() });
+    plants.push({ kind: 'lantern', at: lamp, size: 1.35, yaw: turned, on: 'floor', along: UP, depth, phase: dice() });
     for (const share of [0.8, 1.5, 2.3]) {
       const angle = turned + share * 2;
-      plants.push({ kind: 'seat', at: spotAt(angle, radius * 0.56), size: 1, yaw: angle, hangs: false, depth, phase: dice() });
+      plants.push({ kind: 'seat', at: spotAt(angle, radius * 0.56), size: 1, yaw: angle, on: 'floor', along: UP, depth, phase: dice() });
     }
   }
   return { moss, plants };
 }
 
-function plantsIn(plan: CavePlan, floor: CaveFloor, dice: Dice): CavePlant[] {
+function plantsIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice): CavePlant[] {
   const plants: CavePlant[] = [];
   const put = (growth: Growth, x: number, z: number, depth: number, water: number): void => {
     const [low, high] = [caveFloorAt(floor, x, z), caveRoofAt(floor, x, z)];
     if (low === undefined || high === undefined || high - low < 2) return;
-    if (growth.kind !== 'reed' && !growth.hangs && low < water - PLANTING.waterGap) return;
+    if (growth.kind !== 'reed' && growth.on === 'floor' && low < water - PLANTING.waterGap) return;
     const share = dice() ** 2.2;
-    const size = Math.min((high - low) * (growth.hangs ? 0.42 : 0.5), growth.size[0] + (growth.size[1] - growth.size[0]) * share);
-    const at: Spot = [x, growth.hangs ? high + 0.05 : low - 0.04, z];
-    plants.push({ kind: growth.kind, at, size, yaw: dice() * Math.PI * 2, hangs: growth.hangs, depth, phase: dice() });
+    const size = Math.min((high - low) * (growth.on === 'roof' ? 0.42 : 0.5), growth.size[0] + (growth.size[1] - growth.size[0]) * share);
+    const at: Spot = [x, growth.on === 'roof' ? high + 0.05 : low - 0.04, z];
+    plants.push({ kind: growth.kind, at, size, yaw: dice() * Math.PI * 2, on: growth.on, along: growth.on === 'roof' ? DOWN : UP, depth, phase: dice() });
+  };
+  const cling = (growth: Growth, from: Spot, way: readonly [number, number], farthest: number, depth: number): void => {
+    const [low, high] = [caveFloorAt(floor, from[0], from[2]), caveRoofAt(floor, from[0], from[2])];
+    if (low === undefined || high === undefined || high - low < 2 || from[2] > plan.gallery[2] - PLANTING.keepsFromGallery) return;
+    const up = PLANTING.wallFrom + (Math.min(PLANTING.wallTo, (high - low) * PLANTING.wallShare) - PLANTING.wallFrom) * dice() ** 1.2;
+    const wall = wallBeside(shape, [from[0], low + up, from[2]], way, farthest);
+    if (!wall) return;
+    const rises = PLANTING.reachesUp[growth.kind as keyof typeof PLANTING.reachesUp] ?? 0;
+    const lean: Spot = [wall.out[0], wall.out[1] + rises, wall.out[2]];
+    const long = Math.hypot(...lean) || 1;
+    const size = Math.min((high - low) * 0.4, growth.size[0] + (growth.size[1] - growth.size[0]) * dice() ** 1.8);
+    const { at, out } = wall;
+    const sunk = 0.04 + 0.03 * size;
+    const isShelf = growth.kind === 'bracket';
+    plants.push({ kind: growth.kind, at: [at[0] - out[0] * sunk, at[1] - out[1] * sunk, at[2] - out[2] * sunk], size, yaw: isShelf ? (dice() - 0.5) * 0.7 : dice() * Math.PI * 2, on: 'wall', along: [lean[0] / long, lean[1] / long, lean[2] / long], depth, phase: dice() });
   };
   for (const { at, chamber, radius, depth } of plan.places) {
     if (chamber === undefined) continue;
@@ -233,7 +273,13 @@ function plantsIn(plan: CavePlan, floor: CaveFloor, dice: Dice): CavePlant[] {
     for (const growth of GROWTH[CHAMBERS[chamber]!.climate]) {
       for (let index = 0; index < growth.perChamber; index++) {
         const angle = dice() * Math.PI * 2;
-        const metres = radius * (growth.hangs ? Math.sqrt(dice()) * 0.85 : 0.42 + 0.62 * Math.sqrt(dice()));
+        if (growth.on === 'wall') {
+          const inward = radius * 0.45 * dice();
+          const beside = dice() * Math.PI * 2;
+          cling(growth, [at[0] + Math.cos(beside) * inward, at[1], at[2] + Math.sin(beside) * inward], [Math.cos(angle), Math.sin(angle)], radius * 2, depth);
+          continue;
+        }
+        const metres = radius * (growth.on === 'roof' ? Math.sqrt(dice()) * 0.85 : 0.42 + 0.62 * Math.sqrt(dice()));
         put(growth, at[0] + Math.cos(angle) * metres, at[2] + Math.sin(angle) * metres, depth, water);
       }
     }
@@ -246,7 +292,12 @@ function plantsIn(plan: CavePlan, floor: CaveFloor, dice: Dice): CavePlant[] {
       for (let index = 0; index < growth.perTunnel; index++) {
         const spot = pointAlong(tunnel, metres * (tunnel === plan.throat ? 0.6 + 0.4 * dice() : dice()));
         if (!spot) continue;
-        const aside = growth.hangs ? (dice() * 2 - 1) * tunnel.width * 0.6 : (dice() < 0.5 ? -1 : 1) * (PLANTING.roomInTheMiddle + dice() * (tunnel.width - PLANTING.roomInTheMiddle));
+        if (growth.on === 'wall') {
+          const hand = dice() < 0.5 ? -1 : 1;
+          cling(growth, spot.at, [spot.aside[0] * hand, spot.aside[1] * hand], tunnel.width + 3, depth);
+          continue;
+        }
+        const aside = growth.on === 'roof' ? (dice() * 2 - 1) * tunnel.width * 0.6 : (dice() < 0.5 ? -1 : 1) * (PLANTING.roomInTheMiddle + dice() * (tunnel.width - PLANTING.roomInTheMiddle));
         put(growth, spot.at[0] + spot.aside[0] * aside, spot.at[2] + spot.aside[1] * aside, depth, -Infinity);
       }
     }
@@ -279,7 +330,7 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
   const rest = restIn(plan, floor, plantDice);
   return {
     moss: [...mossAlong(plan, shape, mossDice), ...rest.moss],
-    plants: [...rest.plants, ...plantsIn(plan, floor, plantDice)],
+    plants: [...rest.plants, ...plantsIn(plan, shape, floor, plantDice)],
     creatures: creaturesIn(plan, floor, plantDice),
   };
 }
@@ -287,9 +338,9 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
 const BLOCKERS: readonly PlantKind[] = ['mushroom', 'crystal', 'spire', 'lantern'];
 
 export function blockWithPlants(floor: CaveFloor, plants: readonly CavePlant[], cell: number): void {
-  for (const { kind, at, size, hangs } of plants) {
+  for (const { kind, at, size, on } of plants) {
     const isSeat = kind === 'seat';
-    if (hangs || (!isSeat && (!BLOCKERS.includes(kind) || size < PLANTING.tallBlocks))) continue;
+    if (on !== 'floor' || (!isSeat && (!BLOCKERS.includes(kind) || size < PLANTING.tallBlocks))) continue;
     const radius = isSeat ? PLANTING.seatRadius : PLANTING.blockedRadius * size;
     const [column, row] = [(at[0] - floor.left) / cell, (at[2] - floor.near) / cell];
     const reach = Math.ceil(radius / cell);

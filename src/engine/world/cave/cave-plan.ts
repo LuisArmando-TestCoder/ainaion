@@ -20,8 +20,8 @@ export const CAVE = {
   nooksPerClimate: 2,
   nookRadius: 5.2,
   nookHeight: 4,
-  mouthWidth: 2.3,
-  mouthHeight: 3.7,
+  mouthWidth: 1.45,
+  mouthHeight: 3,
   hall: 26,
   pieces: 9,
 } as const;

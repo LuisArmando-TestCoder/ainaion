@@ -1,14 +1,14 @@
 /** @central Everything about the caves that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the walkable floor, the lit rock in tiles, the outcrop on the land, and the rows of plants, creatures and moss lights. */
 import type { Patient } from '../../math/patience.ts';
 import { layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
-import { blockWithPlants, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch } from '../../world/cave/cave-life.ts';
+import { blockWithPlants, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch } from '../../world/cave/cave-life.ts';
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { mouthMesh } from './mouth-mesh.ts';
 
-export const LIFE_ROW_FLOATS = 12;
+export const LIFE_ROW_FLOATS = { plants: 16, creatures: 12 } as const;
 export const TORCH_ROW_FLOATS = 8;
 
 export interface RockTile {
@@ -70,7 +70,7 @@ interface Living {
   readonly row: readonly number[];
 }
 
-function rowsOf(all: readonly Living[]): LifeRows {
+function rowsOf(all: readonly Living[], floats: number): LifeRows {
   const groups = new Map<string, Living[]>();
   for (const each of all) {
     const key = `${each.kind}|${Math.floor(each.at[0] / CAVE_TILE_METRES)}|${Math.floor(each.at[2] / CAVE_TILE_METRES)}`;
@@ -78,10 +78,10 @@ function rowsOf(all: readonly Living[]): LifeRows {
     if (group) group.push(each);
     else groups.set(key, [each]);
   }
-  const rows = new Float32Array(Math.max(1, all.length) * LIFE_ROW_FLOATS);
+  const rows = new Float32Array(Math.max(1, all.length) * floats);
   let first = 0;
   const runs = [...groups.values()].map((group): LifeRun => {
-    group.forEach(({ row }, index) => rows.set(row, (first + index) * LIFE_ROW_FLOATS));
+    group.forEach(({ row }, index) => rows.set(row, (first + index) * floats));
     const [low, high] = [0, 1, 2].map((axis) => group.map(({ at }) => at[axis]!)).reduce<[number[], number[]]>(([lows, highs], places) => [[...lows, Math.min(...places)], [...highs, Math.max(...places)]], [[], []]);
     const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Spot;
     const radius = Math.max(...group.map(({ at, reach }) => Math.hypot(at[0] - centre[0], at[1] - centre[1], at[2] - centre[2]) + reach));
@@ -101,10 +101,12 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   const deepest = CHAMBERS.length - 1;
   const near = gathered(moss);
-  const lit = plants.map(({ kind, at, size, yaw, hangs, depth, phase }): Living => {
-    const middle: Spot = [at[0], at[1] + (hangs ? -0.5 : 0.5) * Math.min(size, 1.6), at[2]];
-    const { colour } = lightOn(middle, [0, hangs ? -1 : 1, 0], near(at[0], at[2]), floor);
-    return { kind: PLANT_KINDS.indexOf(kind), at, reach: size * 1.4 + 0.3, row: [...at, size, yaw, depth, phase, hangs ? 1 : 0, ...colour, PLANT_KINDS.indexOf(kind)] };
+  const lit = plants.map(({ kind, at, size, yaw, along, depth, phase }): Living => {
+    const out = 0.5 * Math.min(size, 1.6);
+    const middle: Spot = [at[0] + along[0] * out, at[1] + along[1] * out, at[2] + along[2] * out];
+    const own = PLANT_KINDS.indexOf(kind);
+    const { colour } = lightOn(middle, along, near(at[0], at[2]), floor);
+    return { kind: own * CAVE_WILD.bodies + Math.floor(phase * CAVE_WILD.bodies), at, reach: size * 1.6 + 0.3, row: [...at, size, yaw, depth, phase, 0, ...colour, own, ...along, 0] };
   });
   yield;
   const roaming = creatures.map(({ kind, home, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...home, size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), 0, 0, 0] }));
@@ -113,7 +115,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   const torches = new Float32Array(moss.flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
-  return { floor, rock, mouth, plants: rowsOf(lit), creatures: rowsOf(roaming), torches };
+  return { floor, rock, mouth, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }
 
 export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches }: CaveLoad): ArrayBuffer[] =>

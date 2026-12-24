@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { caveAirOf } from '../src/app/audio/cave-voice.ts';
+import { caveAirOf, caveEchoOf, NO_ECHO } from '../src/app/audio/cave-voice.ts';
+import { type EchoMix } from '../src/app/audio/enclosed-echo.ts';
 import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_VERTEX_BYTES, mouthMesh } from '../src/engine/mesh/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, planCave, planGallery, PLANET, shapeCave, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -14,7 +15,7 @@ const floor = hurried(layCaveFloorPatiently(shape));
 const life = growCaveLife(shape, floor);
 const gallery = planGallery();
 const up = normalize(FIRST_HOME);
-const site = caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, isFree: () => true });
+const site = caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, mountains: [], rockAt: () => 0, isFree: () => true });
 const space = caveSpace(site, shape.bounds);
 const land: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
 const caverns = createCaverns(space, shape, gallery);
@@ -141,7 +142,6 @@ test('the caves hang clear of the land and the crossing is a plain step up', () 
   assert.ok(dot(normalize(step), space.up) > 0.999999);
   assert.ok(length(sub(space.mouthLocalOf(space.mouthWorldOf([1, 2, 3])), [1, 2, 3])) < 1e-9);
   assert.ok(length(sub(space.localOf(space.worldOf([31, -20, 90])), [31, -20, 90])) < 1e-6);
-  assert.ok(CAVE_MOUTH.arch.width > 6);
   assert.equal(space.holds(scale(up, PLANET.radius)), false);
 });
 
@@ -154,11 +154,61 @@ test('the caves sound of their climate, and the white rooms are almost silent', 
   assert.equal(caveAirOf(undefined, climateAt), null);
 });
 
-test('nothing hangs over the mouth: the outcrop has no lid where its box ends', () => {
+test('nothing hangs over the mouth: the lip of rock has no lid where its box ends', () => {
   const mesh = mouthMesh(shape, floor, life.moss);
   const metres = new Float32Array(mesh.vertices);
-  const stride = CAVE_VERTEX_BYTES / 4;
-  let highest = -Infinity;
-  for (const corner of mesh.triangles) highest = Math.max(highest, metres[corner * stride + 1]!);
-  assert.ok(highest < CAVE_MOUTH.centre[1] + CAVE_MOUTH.reach[1] + CAVE_MOUTH.rough, `the outcrop reaches ${highest.toFixed(1)} m up`);
+  const highest = mesh.triangles.reduce((most, corner) => Math.max(most, metres[(corner * CAVE_VERTEX_BYTES) / 4 + 1]!), -Infinity);
+  assert.ok(highest < CAVE_MOUTH.centre[1] + CAVE_MOUTH.reach[1] + CAVE_MOUTH.rough, `the lip reaches ${highest.toFixed(1)} m up`);
+});
+
+test('the caves open in the foot of the best cliff, never on open sand, and face away from it', () => {
+  const mountain = normalize([up[0] + 0.3, up[1], up[2]]);
+  const metresFrom = (direction: Vec3): number => Math.acos(Math.min(1, dot(mountain, normalize(direction)))) * PLANET.radius;
+  const cliff = { up: mountain, reach: 12, top: 30 };
+  const found = caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, mountains: [{ ...cliff, reach: 3 }, cliff], rockAt: (direction) => (metresFrom(direction) < 11 ? PLANET.radius + 30 : 0), isFree: (direction, metres) => metresFrom(direction) > 11 + metres });
+  assert.ok(Math.abs(metresFrom(found.foot) - 11) < 1, `${metresFrom(found.foot).toFixed(1)} m from the middle`);
+  assert.ok(dot(found.inward, normalize(sub(mountain, normalize(found.foot)))) > 0.98);
+});
+
+test('more of what lives in the caves clings to the walls than stands on the floor, and it touches the rock', () => {
+  const grown = life.plants.filter(({ kind }) => kind !== 'seat' && kind !== 'lantern');
+  const onWalls = grown.filter(({ on }) => on === 'wall');
+  assert.ok(onWalls.length > 1.3 * grown.filter(({ on }) => on === 'floor').length, `${onWalls.length} on the walls`);
+  for (const climate of CHAMBERS.map((_, index) => index)) assert.ok(onWalls.filter(({ depth }) => Math.round(depth) === climate).length > 40, `chamber ${climate} has bare walls`);
+  for (const { at, along } of onWalls) {
+    const rockAt = (metres: number): number => shape.rock(shape.column(at[0] + along[0] * metres, at[2] + along[2] * metres)!, at[1] + along[1] * metres);
+    assert.ok(rockAt(0) > -0.05, `a plant floats at ${at}`);
+    assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-9);
+  }
+});
+
+test('every kind of plant has several bodies, astray but not beyond recognition', () => {
+  const { vertices, plants } = caveGrowths();
+  assert.equal(plants.length, PLANT_KINDS.length * CAVE_WILD.bodies);
+  PLANT_KINDS.forEach((kind, index) => {
+    const bodies = plants.slice(index * CAVE_WILD.bodies, (index + 1) * CAVE_WILD.bodies).map(({ first, count }) => vertices.slice(first * GROWTH_FLOATS, (first + count) * GROWTH_FLOATS));
+    if (kind !== 'seat' && kind !== 'lantern') assert.equal(new Set(bodies.map((body) => body.join())).size, CAVE_WILD.bodies, kind);
+    const reach = bodies.map((body) => body.reduce((most, _, at) => (at % GROWTH_FLOATS === 0 ? Math.max(most, Math.hypot(body[at]!, body[at + 1]!, body[at + 2]!)) : most), 0));
+    assert.ok(Math.max(...reach) < 1.6 && Math.max(...reach) < 1.6 * Math.min(...reach), `${kind} reaches ${reach.map((each) => each.toFixed(2))}`);
+  });
+  assert.ok(CAVE_WILD.amount * (CAVE_WILD.lean + CAVE_WILD.uneven + CAVE_WILD.warp) < 0.7);
+});
+
+test('every sound rings in the caves, and the ringing dies away by degrees into the white rooms', () => {
+  const view = createCaveView(space, shape);
+  const mixAt = (spot: Vec3): EchoMix => caveEchoOf(view.seenFrom(space.worldOf(spot), space.up), view.gallery);
+  assert.deepEqual(caveEchoOf(undefined, view.gallery), NO_ECHO);
+  assert.ok(mixAt([0, 1.6, 0.01]).wet < 0.001);
+  const [x, y, z] = view.gallery;
+  const deep = mixAt([x, y + 1.6, z - 20]);
+  const white = mixAt([x, y + 1.6, z + 20]);
+  assert.ok(deep.wet > 0.45 && deep.dry < 0.5, `${deep.wet} wet, ${deep.dry} dry`);
+  assert.ok(white.wet > 0 && white.wet < 0.15 * deep.wet, `${white.wet} left in the white rooms`);
+  const steps = [...way.filter((_, index) => index > 0 && way[index]![2] < z - 20).map(([a, b, c]): Vec3 => [a, b + 1.6, c]), ...Array.from({ length: 200 }, (_, index): Vec3 => [x, y + 1.6, z - 20 + index * 0.2])];
+  steps.slice(1).forEach((spot, index) => {
+    const [before, here] = [mixAt(steps[index]!), mixAt(spot)];
+    const metres = Math.max(0.2, length(sub(spot, steps[index]!)));
+    assert.ok(Math.abs(here.wet - before.wet) < 0.12 * metres && Math.abs(here.dry - before.dry) < 0.12 * metres, `the echo jumps at ${spot}`);
+    if (index >= steps.length - 200) assert.ok(here.wet <= before.wet + 1e-9, `the echo swells again at ${spot}`);
+  });
 });

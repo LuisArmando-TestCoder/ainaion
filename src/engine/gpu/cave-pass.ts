@@ -7,7 +7,7 @@ import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
 import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
 import { GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
-import { CREATURE_KINDS, PLANT_KINDS } from '../world/cave/cave-life.ts';
+import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
 import { CHAMBERS, climateAt } from '../world/cave/cave-look.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
@@ -249,7 +249,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
       pass.setPipeline(plants.now);
-      triangles += drawRuns(pass, seen, skin.plants, CAVES_SEEN.plants, (kind) => growths.plants[PLANT_KINDS[kind]!]);
+      triangles += drawRuns(pass, seen, skin.plants, CAVES_SEEN.plants, (kind) => growths.plants[kind]!);
       pass.setPipeline(creatures.now);
       return triangles + drawRuns(pass, seen, skin.creatures, CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
     },

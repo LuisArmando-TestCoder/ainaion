@@ -1,5 +1,5 @@
-/** @central The plants and creatures of the caves. A plant leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. A creature follows a path worked out from the time alone, so thousands could live here without the processor ever moving one: newts wander in rings, jellies pulse and drift, moths flutter, and all of them make room for the being. */
-import { CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
+/** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. A creature follows a path worked out from the time alone, so thousands could live here without the processor ever moving one: newts wander in rings, jellies pulse and drift, moths flutter, and all of them make room for the being. */
+import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
@@ -8,7 +8,7 @@ export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAwa
 const plant = (kind: PlantKind): string => f(PLANT_KINDS.indexOf(kind));
 const creature = (kind: CreatureKind): string => f(CREATURE_KINDS.indexOf(kind));
 
-export const PLANT_ROW_FLOATS = 12;
+export const PLANT_ROW_FLOATS = 16;
 export const CREATURE_ROW_FLOATS = 12;
 
 export const CREATURE_PATH_WGSL = `
@@ -48,6 +48,7 @@ struct PlantRow {
   at: vec4f,
   look: vec4f,
   light: vec4f,
+  along: vec4f,
 }
 ${CREATURE_PATH_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<PlantRow>;
@@ -79,14 +80,21 @@ fn turnedBy(v: vec3f, turn: f32) -> vec3f {
 fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let row = plants[index];
   let seconds = frame.camera.w;
-  let hangs = select(1.0, -1.0, row.look.w > 0.5);
   let kind = row.light.w;
   let size = row.at.w;
-  var bent = turnedBy(vec3f(in.at.x, in.at.y, in.at.z * hangs), row.look.x) * size;
-  bent.y *= select(hangs, 1.0, kind == ${plant('tendril')});
-  bent.y *= select(1.0, -1.0, kind == ${plant('tendril')});
-  var normal = turnedBy(vec3f(in.normal.x, in.normal.y, in.normal.z * hangs), row.look.x);
-  normal.y *= hangs;
+  let isWarm = kind >= ${plant('lantern')};
+  let astray = select(${f(CAVE_WILD.amount)}, 0.0, isWarm);
+  let own = fract(sin(row.look.z * vec4f(127.1, 311.7, 74.7, 269.5)) * 4375.85) - 0.5;
+  let twist = row.look.x + own.x * ${f(CAVE_WILD.twist)} * astray * in.at.y;
+  let grown = in.at * (1.0 + own.yzw * ${f(2 * CAVE_WILD.uneven)} * astray);
+  let warp = sin(grown.yzx * ${f(CAVE_WILD.waves)} + own.zwx * 12.0) * ${f(CAVE_WILD.warp)} * astray * min(abs(in.at.y) * 2.0, 1.0);
+  let leaning = vec3f(own.w, 0.0, own.y) * ${f(2 * CAVE_WILD.lean)} * astray * in.at.y;
+  let along = row.along.xyz;
+  let aside = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(along.y) > 0.97);
+  let forth = normalize(aside - along * dot(aside, along));
+  let stands = mat3x3f(cross(along, forth), along, forth);
+  var bent = stands * (turnedBy(grown, twist) + warp + leaning) * size;
+  let normal = stands * turnedBy(in.normal, twist);
   let wave = seconds * 0.8 + row.look.z * 6.2832;
   bent += vec3f(sin(wave + bent.y), 0.0, cos(wave * 0.83 + bent.y * 1.3)) * in.own.y * in.own.y * ${f(GROWTH_LOOK.sway)} * min(size, 1.6);
   var local = row.at.xyz + bent;
@@ -94,7 +102,6 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let metres = length(start);
   let give = max(1.0 - metres / ${f(GROWTH_LOOK.givesWithin)}, 0.0) * in.own.y * step(abs(local.y - cave.being.y - 0.9), 1.4);
   local += vec3f(start.x, 0.0, start.y) / max(metres, 0.05) * give * ${f(GROWTH_LOOK.gives)};
-  let isWarm = kind >= ${plant('lantern')};
   let still = 1.0 - smoothstep(0.3, 1.2, cave.being.w);
   let near = 1.0 - smoothstep(3.0, 6.0, distance(row.at.xyz, cave.being.xyz));
   let breath = 1.0 + 0.12 * sin(wave * 1.4) + select(0.0, 0.45 * near * still * (0.5 + 0.5 * sin(seconds * 1.05)), isWarm);
@@ -139,7 +146,7 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
 fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
-    return vec4f(0.0, 0.0, 0.0, 1.0);
+    return vec4f(0.0);
   }
   let away = cave.eye.xyz - in.local;
   let metres = length(away);

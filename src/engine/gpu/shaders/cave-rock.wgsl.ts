@@ -85,7 +85,7 @@ ${CAVE_STONE_WGSL}
 fn rockFragment(in: RockOut) -> @location(0) vec4f {
   if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)})) {
     discard;
-    return vec4f(0.0, 0.0, 0.0, 1.0);
+    return vec4f(0.0);
   }
   let away = cave.eye.xyz - in.local;
   let metres = length(away);

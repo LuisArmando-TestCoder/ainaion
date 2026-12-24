@@ -18,6 +18,7 @@
     "verify:play": "node scripts/verify-play.mjs",
     "verify:travel": "node scripts/verify-travel.mjs",
     "verify:caves": "node scripts/verify-caves.mjs",
+    "verify:ring": "node scripts/verify-ring.mjs",
     "verify:work": "node scripts/frame-work.mjs",
     "build": "node scripts/build.mjs",
     "listen": "node scripts/listen.mjs",

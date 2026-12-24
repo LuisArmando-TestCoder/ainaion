@@ -53,6 +53,53 @@ fn rockTurned(rock: RockInstance, local: vec3f) -> vec3f {
 }
 `;
 
+export const CANYON_STONE_WGSL = `
+const BEDS = array<vec3f, ${ROCK_PAINT.beds.length}>(${ROCK_PAINT.beds.map(rgb).join(', ')});
+
+struct Stone {
+  paint: vec3f,
+  relief: f32,
+}
+
+fn bedPaint(index: f32) -> vec3f {
+  let pick = hash3(vec3i(i32(index), 7, 3), SEED);
+  return BEDS[u32(index + 64.0) % ${ROCK_PAINT.beds.length}u] * (0.88 + 0.24 * unitOf(pick >> 6u));
+}
+
+fn canyonStone(world: vec3f, local: vec3f, rise: f32, up: vec3f, n: vec3f, near: f32) -> Stone {
+  let height = length(world) - SEA_RADIUS;
+  let bend = gradientNoise3(world * 0.03, 241u) * ${f(ROCK_LOOK.bedsBend)} + gradientNoise3(world * 0.4, 242u) * 0.18;
+  let bed = (height + bend) / ${f(ROCK_LOOK.bedMetres)};
+  let within = fract(bed);
+  let soft = clamp(distance(world, frame.camera.xyz) * 3.0 / (frame.screen.y * ${f(ROCK_LOOK.bedMetres)}), 0.06, 0.5);
+  let layered = mix(bedPaint(floor(bed)), bedPaint(floor(bed) + 1.0), smoothstep(1.0 - soft, 1.0, within));
+  let shown = 1.0 - smoothstep(${f(ROCK_LOOK.laminaUntil * 0.3)}, ${f(ROCK_LOOK.laminaUntil)}, distance(world, frame.camera.xyz));
+  let lamina = (gradientNoise3(vec3f((height + bend) * ${f(1 / ROCK_LOOK.laminaMetres)}, local.x * 0.12, local.z * 0.12), 243u) + 0.5 * gradientNoise3(vec3f((height + bend) * ${f(2.7 / ROCK_LOOK.laminaMetres)}, local.x * 0.3, local.z * 0.3), 254u)) * shown;
+  let steep = 1.0 - smoothstep(0.25, 0.7, abs(dot(n, up)));
+  let streak = smoothstep(0.05, 0.5, gradientNoise3(vec3f(local.x * 1.1, local.y * 0.07, local.z * 1.1), 244u)) * steep;
+  let joints = pow(max(1.0 - abs(gradientNoise3(vec3f(local.x * 0.32, local.y * 0.05, local.z * 0.32), 245u)), 0.0), 18.0) * steep;
+  let grit = gradientNoise3(local * 2.6, 246u);
+  var paint = layered * (1.0 + ${f(ROCK_LOOK.laminaDeep)} * lamina + 0.16 * grit) * (1.0 - 0.45 * joints * near);
+  paint = mix(paint, ${rgb(ROCK_PAINT.stain)}, streak * 0.5);
+  let settled = smoothstep(0.62, 0.93, dot(n, up) + 0.2 * grit) * ${f(ROCK_LOOK.shelfSand)};
+  let blown = 1.0 - smoothstep(0.0, ${f(ROCK_LOOK.sandUntil)}, rise + 0.5 * grit);
+  paint = mix(paint, ${rgb(ROCK_PAINT.sand)}, max(settled, blown));
+  let ledge = smoothstep(0.0, 0.18, within) * (1.0 - smoothstep(0.8, 1.0, within));
+  return Stone(paint, (ledge * 0.9 + lamina * 0.8 + grit * 0.25 - joints * 1.1) * (1.0 - 0.8 * max(settled, blown)));
+}
+
+@diagnostic(off, derivative_uniformity)
+fn rockBulge(world: vec3f, n: vec3f, relief: f32) -> vec3f {
+  let across = dpdxFine(world);
+  let down = dpdyFine(world);
+  let r1 = cross(down, n);
+  let r2 = cross(n, across);
+  let area = dot(across, r1);
+  let slope = sign(area) * (dpdxFine(relief) * r1 + dpdyFine(relief) * r2);
+  return normalize(max(abs(area), 1e-9) * n - slope);
+}
+`;
+
 export function rockWgsl(seed: number): string {
   return `
 ${commonWgsl(seed)}
@@ -62,10 +109,10 @@ ${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${MOSS_WGSL}
 ${ROCK_PLACEMENT_WGSL}
+${CANYON_STONE_WGSL}
 @group(1) @binding(0) var<storage, read> rocks: array<RockInstance>;
 
 const PILLAR_BEDS = array<vec3f, ${ROCK_PAINT.pillar.length}>(${ROCK_PAINT.pillar.map(rgb).join(', ')});
-const BEDS = array<vec3f, ${ROCK_PAINT.beds.length}>(${ROCK_PAINT.beds.map(rgb).join(', ')});
 
 struct RockOut {
   @builtin(position) clip: vec4f,
@@ -91,38 +138,6 @@ fn rockVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @builtin(insta
   out.kind = u32(rock.look.x);
   out.own = rock.ahead.w;
   return out;
-}
-
-struct Stone {
-  paint: vec3f,
-  relief: f32,
-}
-
-fn bedPaint(index: f32) -> vec3f {
-  let pick = hash3(vec3i(i32(index), 7, 3), SEED);
-  return BEDS[u32(index + 64.0) % ${ROCK_PAINT.beds.length}u] * (0.88 + 0.24 * unitOf(pick >> 6u));
-}
-
-fn canyonStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
-  let height = length(in.world) - SEA_RADIUS;
-  let bend = gradientNoise3(in.world * 0.03, 241u) * ${f(ROCK_LOOK.bedsBend)} + gradientNoise3(in.world * 0.4, 242u) * 0.18;
-  let bed = (height + bend) / ${f(ROCK_LOOK.bedMetres)};
-  let within = fract(bed);
-  let soft = clamp(distance(in.world, frame.camera.xyz) * 3.0 / (frame.screen.y * ${f(ROCK_LOOK.bedMetres)}), 0.06, 0.5);
-  let layered = mix(bedPaint(floor(bed)), bedPaint(floor(bed) + 1.0), smoothstep(1.0 - soft, 1.0, within));
-  let shown = 1.0 - smoothstep(${f(ROCK_LOOK.laminaUntil * 0.3)}, ${f(ROCK_LOOK.laminaUntil)}, distance(in.world, frame.camera.xyz));
-  let lamina = (gradientNoise3(vec3f((height + bend) * ${f(1 / ROCK_LOOK.laminaMetres)}, in.local.x * 0.12, in.local.z * 0.12), 243u) + 0.5 * gradientNoise3(vec3f((height + bend) * ${f(2.7 / ROCK_LOOK.laminaMetres)}, in.local.x * 0.3, in.local.z * 0.3), 254u)) * shown;
-  let steep = 1.0 - smoothstep(0.25, 0.7, abs(dot(n, up)));
-  let streak = smoothstep(0.05, 0.5, gradientNoise3(vec3f(in.local.x * 1.1, in.local.y * 0.07, in.local.z * 1.1), 244u)) * steep;
-  let joints = pow(max(1.0 - abs(gradientNoise3(vec3f(in.local.x * 0.32, in.local.y * 0.05, in.local.z * 0.32), 245u)), 0.0), 18.0) * steep;
-  let grit = gradientNoise3(in.local * 2.6, 246u);
-  var paint = layered * (1.0 + ${f(ROCK_LOOK.laminaDeep)} * lamina + 0.16 * grit) * (1.0 - 0.45 * joints * near);
-  paint = mix(paint, ${rgb(ROCK_PAINT.stain)}, streak * 0.5);
-  let settled = smoothstep(0.62, 0.93, dot(n, up) + 0.2 * grit) * ${f(ROCK_LOOK.shelfSand)};
-  let blown = 1.0 - smoothstep(0.0, ${f(ROCK_LOOK.sandUntil)}, in.rise + 0.5 * grit);
-  paint = mix(paint, ${rgb(ROCK_PAINT.sand)}, max(settled, blown));
-  let ledge = smoothstep(0.0, 0.18, within) * (1.0 - smoothstep(0.8, 1.0, within));
-  return Stone(paint, (ledge * 0.9 + lamina * 0.8 + grit * 0.25 - joints * 1.1) * (1.0 - 0.8 * max(settled, blown)));
 }
 
 fn meteorStone(in: RockOut) -> Stone {
@@ -179,17 +194,6 @@ fn pillarStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
 }
 
 @diagnostic(off, derivative_uniformity)
-fn rockBulge(world: vec3f, n: vec3f, relief: f32) -> vec3f {
-  let across = dpdxFine(world);
-  let down = dpdyFine(world);
-  let r1 = cross(down, n);
-  let r2 = cross(n, across);
-  let area = dot(across, r1);
-  let slope = sign(area) * (dpdxFine(relief) * r1 + dpdyFine(relief) * r2);
-  return normalize(max(abs(area), 1e-9) * n - slope);
-}
-
-@diagnostic(off, derivative_uniformity)
 @fragment
 fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let up = normalize(in.world);
@@ -205,7 +209,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   } else if (in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u || in.kind == ${kind('temple')}u) {
     stone = pillarStone(in, up, smoothed, near);
   } else {
-    stone = canyonStone(in, up, smoothed, near);
+    stone = canyonStone(in.world, in.local, in.rise, up, smoothed, near);
   }
   let n = rockBulge(in.world, smoothed, stone.relief * ${f(ROCK_LOOK.relief)} * near);
   if (cutAway(in.world)) {
