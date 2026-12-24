@@ -1,5 +1,5 @@
 /** @central How portals change what is drawn. Given the plain main view, this decides which portal shows a window, what the view beyond contains, where the being is clipped, and what the picture is while the camera still lags behind the being. All portal view rules live here; the renderer only draws the views it is handed. */
-import { type BodyPose } from '../engine/body/index.ts';
+import { type BodyPose, type HandsPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow } from '../engine/gpu/index.ts';
 import { add, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
 import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isOpen, OPEN_SPACE, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
@@ -17,6 +17,7 @@ export interface Gateways {
 export interface Shot {
   readonly camera: CameraPose;
   readonly body: BodyPose;
+  readonly hands?: HandsPose;
   readonly aspect: number;
   readonly blend: number;
   readonly detail: number;

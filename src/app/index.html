@@ -41,10 +41,17 @@ __LOOK__
   body[data-state="failed"] .corner { display: none; }
   body:not([data-ending="free"]) #menu :is([data-place], [data-cheat="sprint"]) { opacity: 0.3; pointer-events: none; }
   #farewell { position: fixed; bottom: 9vh; left: 0; right: 0; text-align: center; font-size: var(--small); opacity: 0; pointer-events: none; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 1.5s; }
+  #hints { position: fixed; z-index: 1; bottom: 8vh; left: var(--edge); right: var(--edge); display: flex; flex-direction: column; align-items: center; gap: 1em; text-align: center; pointer-events: none; }
+  #boat { pointer-events: auto; font-size: var(--small); line-height: 1.6; letter-spacing: 0; opacity: 0; visibility: hidden; text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.55); transition: opacity 0.6s, visibility 0s 0.6s; }
+  #boat span { display: none; }
+  #boat[data-help="board"], #boat[data-help="row"] { opacity: 0.95; visibility: visible; transition: opacity 0.6s, visibility 0s; }
+  #boat[data-shows="board"] [data-when="board"], #boat[data-shows="row"] [data-when="row"] { display: inline; }
+  #boat[data-shows="row"] { pointer-events: none; }
+  body:is([data-menu="open"], :not([data-state="running"])) #boat { visibility: hidden; }
   body[data-ending="led"] #farewell { animation: farewell 16s 5s both; }
   body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
   body[data-menu="open"] #farewell { visibility: hidden; }
-  #journey { position: fixed; bottom: 8vh; left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 0, 0, 0.7); transition: opacity 0.8s; }
+  #journey { opacity: 0; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 0, 0, 0.7); transition: opacity 0.8s; }
   #journey[data-shown] { opacity: 1; }
   #journey p { margin: 0; }
   #journey [data-line] { display: inline-block; padding-bottom: 0.32em; background: linear-gradient(#fff, #fff) left bottom / calc(var(--held, 0) * 100%) 2px no-repeat; }
@@ -83,18 +90,21 @@ __LOOK__
   <button class="side right lower" data-hour="dusk">Dusk</button>
   <div class="slides" data-slides>
     <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="openers"><button data-act="resume">Resume</button><button data-act="restart">Restart</button></div><p>Vrikshavalliyam ha, soya re vanachare</p></div></section>
-    <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="groups"><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Meadow path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mossy mountain</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button></div><div><h3>At midnight</h3><div class="entries"><button data-place="sand" data-hour="midnight">Sand</button><button data-place="water" data-hour="midnight">Water</button><button data-place="snow" data-hour="midnight">Snow</button><button data-place="grass" data-hour="midnight">Meadow</button></div></div></div></div></section>
+    <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="groups"><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Meadow path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mossy mountain</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button><button data-place="boat">Rowing boat</button></div><div><h3>At midnight</h3><div class="entries"><button data-place="sand" data-hour="midnight">Sand</button><button data-place="water" data-hour="midnight">Water</button><button data-place="snow" data-hour="midnight">Snow</button><button data-place="grass" data-hour="midnight">Meadow</button></div></div></div></div></section>
     <section class="slide" aria-label="Built"><div class="spread"><h2>Built</h2><div class="groups"><div class="entries"><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></div></div></div></section>
     <section class="slide" aria-label="Living"><div class="spread"><h2>Living</h2><div class="groups"><div class="entries"><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="nightwings" data-hour="midnight">Butterflies at night</button><button data-place="nightwing-giant" data-hour="midnight">Butterflies crossing a giant</button><button data-place="whale-rays">Whale before the sun</button><button data-place="ships">Ships overhead</button><button data-place="ship-formation">Ships, next formation</button><button data-place="ship-stunt">Ships, aerobatics</button><button data-place="ship-crash">Ships, collision</button><button data-place="great-ship">Your great ship</button><button data-place="medusas">Medusas at midnight</button></div></div></div></section>
     <section class="slide" aria-label="World"><div class="spread"><h2>World</h2><div class="groups"><div class="entries"><button data-cheat="sprint" aria-pressed="false">Always sprint</button><button data-cheat="wind" aria-pressed="false">Strong wind</button><button data-cheat="rays" aria-pressed="true">Sun rays around whales</button><button data-cheat="eyes" aria-pressed="false">First person (V)</button><button data-cheat="sound" aria-pressed="true">Sound (M)</button><button data-cheat="speed" aria-pressed="false">Speed on screen (P)</button></div><div class="figures lines" data-speed></div></div></div></section>
-    <section class="slide" aria-label="Keys"><div class="spread"><h2>Keys</h2><dl class="keys"><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>E</dt><dd>use, board, land</dd><dt>H</dt><dd>hyperdrive</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></div></section>
+    <section class="slide" aria-label="Keys"><div class="spread"><h2>Keys</h2><dl class="keys"><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>E</dt><dd>use, board, land</dd><dt>H</dt><dd>hyperdrive</dd><dt>B</dt><dd>into or out of a boat</dd><dt>Q, E, A, D</dt><dd>pull or push an oar</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></div></section>
   </div>
   <div class="status" data-status role="status"></div>
   <nav class="slide-names" aria-label="Slides"><button data-slide>Ainaion</button><button data-slide>Land</button><button data-slide>Built</button><button data-slide>Living</button><button data-slide>World</button><button data-slide>Keys</button></nav>
 </div>
 <div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
 <div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"></i><i data-mark="toward"></i><i data-mark="home"></i></div>
-<div id="journey" role="status"><p data-line></p><p data-tally></p></div>
+<div id="hints">
+  <button id="boat" class="lines" data-help="none"><span data-when="board">Step into the boat <b>B</b></span><span data-when="row"><b>Q</b> pull left oar, <b>E</b> pull right oar<br><b>A</b> push left, <b>D</b> push right, <b>W</b> both, <b>S</b> both back<br><b>Shift</b> harder, <b>Space</b> brake, <b>B</b> get out</span></button>
+  <div id="journey" role="status"><p data-line></p><p data-tally></p></div>
+</div>
 <div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>

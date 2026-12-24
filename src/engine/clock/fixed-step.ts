@@ -5,6 +5,7 @@ export interface LoopHandlers {
   readonly step: (seconds: number) => void;
   readonly draw: (blend: number, frameSeconds: number) => void;
   readonly timeScale?: () => number;
+  readonly stopped: (error: unknown) => void;
 }
 
 export interface ClockAdvance {
@@ -29,8 +30,13 @@ export function startFixedStepLoop(handlers: LoopHandlers, signal?: AbortSignal)
     const advance = advanceClock(pending, frameSeconds, handlers.timeScale?.() ?? 1);
     previous = now;
     pending = advance.pending;
-    for (let i = 0; i < advance.steps; i++) handlers.step(STEP_SECONDS);
-    handlers.draw(advance.blend, frameSeconds);
+    try {
+      for (let i = 0; i < advance.steps; i++) handlers.step(STEP_SECONDS);
+      handlers.draw(advance.blend, frameSeconds);
+    } catch (error) {
+      handlers.stopped(error);
+      return;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

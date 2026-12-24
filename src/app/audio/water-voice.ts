@@ -61,7 +61,7 @@ type Random = () => number;
 const share = (value: number, full: number): number => Math.min(1, Math.max(0, value / full));
 
 export function largestBubble(depth: number): number {
-  return Math.min(WATER_STEPS.largestRadius, WATER_STEPS.shallowRadius + WATER_STEPS.radiusPerMetre * depth);
+  return Math.min(WATER_STEPS.largestRadius, WATER_STEPS.shallowRadius + WATER_STEPS.radiusPerMetre * Math.max(0, depth));
 }
 
 function scattered(count: number, seconds: number, largest: number, random: Random): readonly Bubble[] {

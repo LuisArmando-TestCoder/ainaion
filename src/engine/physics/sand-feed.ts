@@ -80,6 +80,7 @@ export function createSandFeed(): SandFeed {
       const oldest = printed - prints.length;
       const previousCentre = centre;
       const previousFace = face;
+      if (wader.feet.length === 0) draggedTo.clear();
       const first = Math.max(stamped, oldest);
       const furrows = wader.feet.flatMap((foot) => {
         const start = draggedTo.get(foot.side);

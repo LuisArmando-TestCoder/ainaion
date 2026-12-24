@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { FIRST_HOME, MOON } from '../src/engine/world/sky.ts';
-import { NEBULA, NEBULA_SPARKS, NEBULA_STARS, TWILIGHT_SHINE, farthestFirst, packWhale, WHALE_FLOATS, whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
+import { NEBULA, litSparks, sparkAt, NEBULA_STARS, TWILIGHT_SHINE, farthestFirst, packWhale, WHALE_FLOATS, whaleAt, WHALES } from '../src/engine/world/space-whale.ts';
 import { WHALE_CHASE } from '../src/engine/world/whale-chase.ts';
 import { parseWhale, SPINE_BONES, WHALE_VERTEX_BYTES } from '../src/engine/world/whale-rig.ts';
 import { carriedBy, effortAt, heaveAt, packPushers, PUSHER_FLOATS, strokesOf, type SwumBone, swumBones, WHALE_SWIM } from '../src/engine/world/whale-swim.ts';
@@ -180,9 +180,27 @@ test('whales are laid down farthest first, so nearer gas covers farther gas', ()
 
 test('the sparks of the nebula burn inside its box with room for their rays', () => {
   const room = TWILIGHT_SHINE.spikeLength * (1 + TWILIGHT_SHINE.dispersion);
-  const isInside = ({ at }: (typeof NEBULA_SPARKS)[number]): boolean => at.every((value, axis) => value > NEBULA.least[axis]! + room && value < NEBULA.most[axis]! - room);
-  assert.ok(NEBULA_SPARKS.length === TWILIGHT_SHINE.sparks && NEBULA_SPARKS.every(isInside));
-  assert.ok(NEBULA_SPARKS.every(({ size, hue }) => size >= TWILIGHT_SHINE.smallest && size <= 1 && hue >= 0 && hue < 1));
+  const born = Array.from({ length: 5000 }, (_, number) => sparkAt(number));
+  assert.ok(born.every(({ at }) => at.every((value, axis) => value > NEBULA.least[axis]! + room && value < NEBULA.most[axis]! - room)));
+  assert.ok(born.every(({ size, hue }) => size >= TWILIGHT_SHINE.smallest && size <= 1 && hue >= 0 && hue < 1));
+});
+
+test('a spark never jumps while it can be seen: it fades out, and comes back softly somewhere else', () => {
+  let before = litSparks(0);
+  let moves = 0;
+  for (let seconds = 1 / 60; seconds < 40; seconds += 1 / 60) {
+    const now = litSparks(seconds);
+    now.forEach((spark, index) => {
+      const was = before[index]!;
+      assert.ok(Math.abs(spark.glow - was.glow) < 0.02, 'a spark flashed');
+      if (distanceBetween(spark.at, was.at) === 0) return;
+      moves += 1;
+      assert.ok(spark.glow < 0.001 && was.glow < 0.001, 'a spark moved while it was lit');
+      assert.ok(distanceBetween(spark.at, was.at) > 0.02, 'a spark came back in the same place');
+    });
+    before = now;
+  }
+  assert.ok(moves > TWILIGHT_SHINE.sparks * 3);
 });
 
 test('the nebula shines fully when whales meet the low sun, and rests at noon and deep in the night', () => {

@@ -1,9 +1,12 @@
 import { blendDualQuaternions, DUAL_QUATERNION_FLOATS, dualQuaternionFromRigid, rotateByQuaternion, transformByDualQuaternion, type DualQuaternion } from '../math/dual-quaternion.ts';
 import { add, cross, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { PARENT, type BodyPose, type Joint } from './anatomy.ts';
+import { LIMB, PARENT, type BodyPose, type Joint } from './anatomy.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
+import { DRAWN_BONES, HAND_SIDES } from './hand-rig.ts';
+import { EASY_HANDS, fingersOf, palmOf, rollToFace, turnedBy as apply, type HandsPose, type Rigid } from './hands.ts';
 import { withShoulderGirdle } from './shoulder-girdle.ts';
+import { solveTwoBone } from './two-bone.ts';
 
 const PELVIS_BONES: ReadonlySet<Joint> = new Set(['belly', 'hipL', 'kneeL', 'ankleL', 'toeL', 'hipR', 'kneeR', 'ankleR', 'toeR']);
 const PARALLEL = 0.8;
@@ -69,34 +72,49 @@ function rotationBetween(rest: Basis, current: Basis): number[] {
   return m;
 }
 
-function apply(rotation: readonly number[], v: Vec3): Vec3 {
-  return [
-    rotation[0]! * v[0] + rotation[3]! * v[1] + rotation[6]! * v[2],
-    rotation[1]! * v[0] + rotation[4]! * v[1] + rotation[7]! * v[2],
-    rotation[2]! * v[0] + rotation[5]! * v[1] + rotation[8]! * v[2],
-  ];
-}
-
 const REST_BASES = new Map(FIGURE_BONES.map((child) => [child, boneBasis(FIGURE_REST, child)]));
 
-export interface BoneTransform {
-  readonly rotation: readonly number[];
-  readonly translation: Vec3;
+export type BoneTransform = Rigid;
+
+function withHeldHands(drawn: BodyPose, posed: BodyPose, hands: HandsPose): BodyPose {
+  const kept = HAND_SIDES.filter((side) => hands[side].held > 0).flatMap((side) => {
+    const [shoulder, elbow, wrist] = [drawn[`shoulder${side}`], drawn[`elbow${side}`], drawn[`wrist${side}`]];
+    const goal = mix(wrist, posed[`wrist${side}`], hands[side].held);
+    const arm = solveTwoBone(shoulder, goal, LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+    return [[`elbow${side}`, arm.middle], [`wrist${side}`, arm.end], [`hand${side}`, add(arm.end, sub(posed[`hand${side}`], posed[`wrist${side}`]))]] as const;
+  });
+  return kept.length === 0 ? drawn : ({ ...drawn, ...Object.fromEntries(kept) } as BodyPose);
 }
 
-export function boneTransforms(posed: BodyPose, headTurn = 0, chestSwell = 0): BoneTransform[] {
+function rolled(basis: Basis, angle: number): Basis {
+  const side = rotateAround(basis[1], basis[0], angle);
+  return [basis[0], side, cross(basis[0], side)];
+}
+
+export function boneTransforms(posed: BodyPose, headTurn = 0, chestSwell = 0, hands: HandsPose = EASY_HANDS): BoneTransform[] {
   const chest = frameOf(posed, 'chest');
-  const pose = withShoulderGirdle(posed);
+  const pose = withHeldHands(withShoulderGirdle(posed), posed, hands);
   const swelling = add(scale(chest.forward, chestSwell), scale(chest.up, chestSwell * SWELL_LIFT));
-  return FIGURE_BONES.map((child) => {
-    const rotation = rotationBetween(REST_BASES.get(child)!, boneBasis(pose, child, headTurn, posed));
+  const placedAs = (child: Joint, basis: Basis): BoneTransform => {
+    const rotation = rotationBetween(REST_BASES.get(child)!, basis);
     const placed = sub(pose[parentOf(child)], apply(rotation, FIGURE_REST[parentOf(child)]));
     return { rotation, translation: add(placed, scale(swelling, CHEST_SWELL_SHARE[child] ?? 0)) };
+  };
+  const body = FIGURE_BONES.map((child) => placedAs(child, boneBasis(pose, child, headTurn, posed)));
+  const drawnHands = HAND_SIDES.flatMap((side) => {
+    const [hand, forearm] = [`hand${side}`, `wrist${side}`] as const;
+    const basis = boneBasis(pose, hand, 0, posed);
+    const { shape, palm, held } = hands[side];
+    const roll = held * rollToFace(basis[0], palmOf(rotationBetween(REST_BASES.get(hand)!, basis)), palm);
+    const drawn = placedAs(hand, rolled(basis, roll));
+    body[FIGURE_BONES.indexOf(hand)] = drawn;
+    return [placedAs(forearm, rolled(boneBasis(pose, forearm, 0, posed), roll)), ...fingersOf(drawn, shape, side)];
   });
+  return [...body, ...drawnHands];
 }
 
-export function boneDualQuaternions(pose: BodyPose, headTurn = 0, chestSwell = 0, target: Float32Array = new Float32Array(FIGURE_BONES.length * DUAL_QUATERNION_FLOATS)): Float32Array {
-  boneTransforms(pose, headTurn, chestSwell).forEach(({ rotation, translation }, index) => {
+export function boneDualQuaternions(pose: BodyPose, headTurn = 0, chestSwell = 0, hands: HandsPose = EASY_HANDS, target: Float32Array = new Float32Array(DRAWN_BONES.length * DUAL_QUATERNION_FLOATS)): Float32Array {
+  boneTransforms(pose, headTurn, chestSwell, hands).forEach(({ rotation, translation }, index) => {
     const { real, dual } = dualQuaternionFromRigid(rotation, translation);
     target.set([...real, ...dual], index * DUAL_QUATERNION_FLOATS);
   });

@@ -1,6 +1,8 @@
-/** @central Passing from one pose to another. `blendedPose` turns every bone from its direction in one pose to its direction in the other, so the bones keep their length on the way. Mixing joint positions instead would shorten the body when the two poses lie far apart, such as standing and swimming. */
-import { add, cross, dot, length, mix, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { JOINTS, PARENT, type BodyPose, type Joint } from './anatomy.ts';
+/** @central Passing from one pose to another. `blendedPose` turns every bone from its direction in one pose to its direction in the other, so the bones keep their length on the way. Mixing joint positions instead would shorten the body when the two poses lie far apart, such as standing and swimming. `blendedBodily` does the same as seen from the body, and turns the body whole, so a limb keeps to what its joints allow while the being tips over or turns about. `withWristsMoved` carries both wrists to one side of where a blend would take them, and the elbows follow. */
+import { add, cross, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { JOINTS, LIMB, PARENT, SIDES, type BodyPose, type Joint } from './anatomy.ts';
+import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
+import { solveTwoBone } from './two-bone.ts';
 
 const PARALLEL = 1e-9;
 
@@ -22,4 +24,29 @@ export function blendedPose(from: BodyPose, to: BodyPose, share: number): BodyPo
     pose[joint] = parent === null ? mix(from[joint], to[joint], share) : add(pose[parent], turnedBone(bone(from), bone(to), share));
   });
   return pose;
+}
+
+export function blendedBodily(from: BodyPose, to: BodyPose, share: number): BodyPose {
+  if (share <= 0) return from;
+  if (share >= 1) return to;
+  const [before, after] = [frameOf(from, 'pelvis'), frameOf(to, 'pelvis')];
+  const seenFrom = (pose: BodyPose, frame: Frame): BodyPose => Object.fromEntries(JOINTS.map((joint) => [joint, toLocal(frame, sub(pose[joint], pose.pelvis))])) as BodyPose;
+  const right = normalize(turnedBone(before.right, after.right, share));
+  const up = normalize(orthogonalTo(turnedBone(before.up, after.up, share), right));
+  const between: Frame = { right, up, forward: cross(right, up) };
+  const local = blendedPose(seenFrom(from, before), seenFrom(to, after), share);
+  const pelvis = mix(from.pelvis, to.pelvis, share);
+  return Object.fromEntries(JOINTS.map((joint) => [joint, add(pelvis, toWorld(between, local[joint]))])) as BodyPose;
+}
+
+export function withWristsMoved(pose: BodyPose, by: Vec3): BodyPose {
+  const moved: Record<Joint, Vec3> = { ...pose };
+  for (const side of SIDES) {
+    const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+    const arm = solveTwoBone(shoulder, add(wrist, by), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+    moved[`elbow${side}`] = arm.middle;
+    moved[`wrist${side}`] = arm.end;
+    moved[`hand${side}`] = add(arm.end, sub(pose[`hand${side}`], wrist));
+  }
+  return moved;
 }

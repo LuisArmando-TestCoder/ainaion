@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
-import { createRippleField, RIPPLE, RIPPLE_FLOATS, ringRadius } from '../src/engine/physics/ripples.ts';
+import { createRippleField, HULL_WAVES, RIPPLE, RIPPLE_FLOATS, ringRadius } from '../src/engine/physics/ripples.ts';
 
 const HERE: Vec3 = [1, 2, 3];
 
@@ -29,4 +29,28 @@ test('only the newest ripples are kept when many things splash at once', () => {
   const live = field.at(1.5);
   assert.equal(live.length, RIPPLE.smallCapacity);
   assert.equal(live[0]?.position[0], 5);
+});
+
+test('the waves of a hull have room of their own and never push out the splashes', () => {
+  const field = createRippleField();
+  for (let index = 0; index < RIPPLE.smallCapacity; index++) field.add([index, 0, 0], 1, 1);
+  for (let index = 0; index < 60; index++) for (const kind of ['push', 'swell'] as const) field.addFromHull(kind, [0, index, 0], 1, 1);
+  const kinds = field.at(1.5).map(({ kind }) => kind);
+  assert.equal(kinds.filter((kind) => kind === 'ring').length, RIPPLE.smallCapacity);
+  assert.equal(kinds.filter((kind) => kind === 'push').length, HULL_WAVES.push.capacity);
+  assert.equal(kinds.filter((kind) => kind === 'swell').length, HULL_WAVES.swell.capacity);
+  assert.ok(field.pack(1.5, new Float32Array(RIPPLE_FLOATS)) * RIPPLE.floatsEach <= RIPPLE_FLOATS);
+});
+
+test('the swells of a moving hull crowd ahead of it and stretch out behind, as a Doppler shift does', () => {
+  const field = createRippleField();
+  const pace = 2;
+  const every = 0.5;
+  for (let index = 0; index < 6; index++) field.addFromHull('swell', [0, 0, pace * every * index], every * index, 1);
+  const now = every * 6;
+  const crests = field.at(now).map((swell) => ({ ahead: swell.position[2] + ringRadius(swell, now), astern: swell.position[2] - ringRadius(swell, now) }));
+  const apart = (key: 'ahead' | 'astern'): number => Math.abs(crests[1]![key] - crests[0]![key]);
+  const { metresPerSecond } = HULL_WAVES.swell;
+  assert.ok(Math.abs(apart('ahead') - (metresPerSecond - pace) * every) < 1e-9);
+  assert.ok(Math.abs(apart('astern') - (metresPerSecond + pace) * every) < 1e-9);
 });

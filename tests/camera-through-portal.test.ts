@@ -7,6 +7,7 @@ import { createPointOfView } from '../src/app/point-of-view.ts';
 import { createPortalTravel, sightThrough } from '../src/app/portal-travel.ts';
 import { lensOf, withPortals } from '../src/app/portal-views.ts';
 import { JOINTS, type BodyPose } from '../src/engine/body/anatomy.ts';
+import { EASY_HANDS } from '../src/engine/body/hands.ts';
 import { carriedPast } from '../src/engine/gpu/temporal.ts';
 import type { FrameView } from '../src/engine/gpu/view.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -72,7 +73,7 @@ function filmed({ metresPerSecond, zoom, pitch, isFirstPerson, aside }: Walk): S
     travel.cameraMoved(camera.pose().eye, followed.walker.position);
     if (frame * STEP < 1) continue;
     for (const blend of WALK.blends) {
-      const shown = between({ body: STILL, camera: previous }, { body: STILL, camera: camera.pose() }, blend).camera;
+      const shown = between({ body: STILL, hands: EASY_HANDS, camera: previous }, { body: STILL, hands: EASY_HANDS, camera: camera.pose() }, blend).camera;
       const plain = { ...lensOf(shown, 1.6), portals: [near, far], walker: position, centre: position } as unknown as FrameView;
       const view = withPortals(plain, { camera: shown, body: STILL, aspect: 1.6, blend, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pair, arches: [near, far], sight: openAir });
       shots.push({ camera: shown, side, view, hasPassed: side === far });
