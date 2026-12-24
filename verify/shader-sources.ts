@@ -50,6 +50,7 @@ import { shedWaterWgsl } from '../src/engine/gpu/shaders/shed-water.wgsl.ts';
 import { giantWgsl } from '../src/engine/gpu/shaders/giant.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
+import { nightwingWgsl } from '../src/engine/gpu/shaders/nightwing.wgsl.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
 import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
@@ -77,6 +78,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   embers: emberWgsl(SEED, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
   medusas: medusaWgsl(),
   'medusa sway': medusaStepWgsl(),
+  nightwings: nightwingWgsl(SEED),
   giants: giantWgsl(SEED, GIANT.height),
   'giant water': shedWaterWgsl(SEED),
   brea: breaWgsl(SEED, MOST_BLOTS),

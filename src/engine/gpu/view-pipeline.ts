@@ -13,6 +13,7 @@ import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
+import type { NightwingPass } from './nightwing-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
 import type { MedusaPass } from './medusa-pass.ts';
 import type { GiantPass } from './giant-pass.ts';
@@ -55,6 +56,7 @@ export interface ScenePasses {
   readonly giants: GiantPass;
   readonly giantWater: GiantWaterPass;
   readonly brea: BreaPass;
+  readonly nightwings: NightwingPass;
   readonly embers: EmberPass;
   readonly medusas: MedusaPass;
   readonly whales: SpaceWhalePass;
@@ -116,7 +118,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -270,6 +272,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
 
   const drifting: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (runs('nightwings')) nightwings.draw(encoder(), view, scene, output, region);
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region);
     return {};
   };

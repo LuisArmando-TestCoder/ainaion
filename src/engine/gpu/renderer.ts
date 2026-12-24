@@ -43,6 +43,7 @@ import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
+import { createNightwingPass } from './nightwing-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
 import { createMedusaPass } from './medusa-pass.ts';
 import type { Medusa } from '../world/medusa.ts';
@@ -151,6 +152,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const creatures = part('creatures', () => createCreaturePass(device, world, seed));
   yield;
+  const nightwings = part('nightwings', () => createNightwingPass(device, world, seed));
+  yield;
   const boats = part('boats', () => createRowboatPass(device, world, seed));
   yield;
   const ships = part('ships', () => createShipPass(device, world, seed));
@@ -224,7 +227,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -253,6 +256,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     ships.upload(view);
     greatShip.upload(view.pieces);
     plumes.upload(view.puffs, view.puffCount);
+    nightwings.upload(view.nightwings);
     whales.upload(view.seconds, view.camera, view.sun);
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);

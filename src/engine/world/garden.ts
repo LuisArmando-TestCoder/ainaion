@@ -136,6 +136,12 @@ export interface GardenGate {
   readonly facing: Vec3;
 }
 
+export function gateOf(site: GardenSite): GardenGate {
+  const out = GARDENS.radius + GARDENS.gateViewMetres;
+  const at = normalize([site.centre[0] + site.north[0] * out, site.centre[1] + site.north[1] * out, site.centre[2] + site.north[2] * out]);
+  return { at, facing: [-site.north[0], -site.north[1], -site.north[2]] };
+}
+
 export function nearestGardenGate(from: Vec3, seed: number): GardenGate | undefined {
   const heightOf = (site: GardenSite): number => surfaceHeight(site.centre[0], site.centre[1], site.centre[2], seed);
   const dry = gardenSites(seed).filter((site) => heightOf(site) > TERRAIN.seaLevel + GARDENS.dryAboveSea);
@@ -145,8 +151,5 @@ export function nearestGardenGate(from: Vec3, seed: number): GardenGate | undefi
     const radius = PLANET.radius + heightOf(site);
     return biomeAt([up[0] * radius, up[1] * radius, up[2] * radius], up, seed).meadow > GARDENS.greenAboveMeadow;
   });
-  const nearest = (green.length > 0 ? green : dry).reduce((best, site) => (dot(site.centre, from) > dot(best.centre, from) ? site : best));
-  const out = GARDENS.radius + GARDENS.gateViewMetres;
-  const at = normalize([nearest.centre[0] + nearest.north[0] * out, nearest.centre[1] + nearest.north[1] * out, nearest.centre[2] + nearest.north[2] * out]);
-  return { at, facing: [-nearest.north[0], -nearest.north[1], -nearest.north[2]] };
+  return gateOf((green.length > 0 ? green : dry).reduce((best, site) => (dot(site.centre, from) > dot(best.centre, from) ? site : best)));
 }

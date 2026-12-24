@@ -50,6 +50,11 @@ export function hoursFromNoonAtSun(position: Vec3, elevation: number): number {
   return (Math.acos(Math.min(1, Math.max(-1, share))) * HOURS) / (2 * Math.PI);
 }
 
+export function midnightSun(up: Vec3): number {
+  const height = dot(up, SKY_FRAME.axis);
+  return Math.sin(SKY_AXIS.sunAboveEquator) * height - Math.cos(SKY_AXIS.sunAboveEquator) * Math.sqrt(Math.max(0, 1 - height * height));
+}
+
 export const MOON = {
   orbitRadius: 760,
   radius: 26,

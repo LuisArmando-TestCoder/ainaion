@@ -1,4 +1,5 @@
 /** @central The two giants and everything they do in one step. They share one journey: the second walks the mirror image of the first through the planet's centre, so they are always exactly opposite. A giant nobody could see, because the planet is in the way, keeps walking and keeps being heard, but its body is not worked out. */
+import type { Block } from '../../math/blocks.ts';
 import { DUAL_QUATERNION_FLOATS, dualQuaternionFromTurn, rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createGiantBody, type PlacedGiant } from './body.ts';
@@ -8,6 +9,7 @@ import { GIANT, giantSpeed, LEG_NAMES, type LegName } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
 import { mirroredRoute, type Route } from './route.ts';
 import { createGiantShape, type GiantCapsule } from './shape.ts';
+import { createSkinBlocks } from './skin-blocks.ts';
 
 export const GIANT_SIGHT = { reach: 0.75, lowestGround: 420 } as const;
 
@@ -34,11 +36,13 @@ export interface Giant {
   readonly isAwake: () => boolean;
   readonly placed: () => PlacedGiant | undefined;
   readonly capsules: () => readonly GiantCapsule[];
+  readonly skinBlocks: () => readonly Block[];
   readonly legsInWater: () => readonly LegInWater[];
   readonly bonesInto: (out: Float32Array) => Float32Array;
 }
 
 export interface GiantPair {
+  readonly skip: (metres: number) => void;
   readonly giants: readonly Giant[];
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
 }
@@ -50,6 +54,7 @@ export function hiddenByPlanet(middle: Vec3, eye: Vec3): boolean {
 }
 
 interface WalkingGiant extends Giant {
+  readonly skip: (metres: number) => void;
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
 }
 
@@ -61,7 +66,7 @@ function whereItCrosses(chain: readonly Vec3[], radius: number): Vec3 | undefine
   return scale(normalize(mix(chain[above]!, chain[above + 1]!, heights[above]! / (heights[above]! - heights[above + 1]!))), radius);
 }
 
-function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): WalkingGiant {
+function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blocksOn: (placed: PlacedGiant) => readonly Block[]): WalkingGiant {
   const body = createGiantBody(asset, route, terrain);
   const loose = createLooseParts(asset);
   const shape = createGiantShape(asset);
@@ -102,6 +107,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): Wa
     isAwake: () => placed !== undefined,
     placed: () => placed,
     capsules: () => (placed ? shape(placed) : []),
+    skinBlocks: () => (placed ? blocksOn(placed) : []),
     legsInWater: () => legs,
     bonesInto: (out) => {
       placed?.turns.forEach((turn, bone) => {
@@ -110,6 +116,10 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): Wa
         out.set(dual, bone * DUAL_QUATERNION_FLOATS + 4);
       });
       return out;
+    },
+    skip: (metres) => {
+      travelled += metres;
+      placed = undefined;
     },
     step: (seconds, windAt, eyes) => {
       const before = travelled;
@@ -132,6 +142,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): Wa
 }
 
 export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, route: Route): GiantPair {
-  const giants = [route, mirroredRoute(route)].map((each) => createGiant(asset, each, terrain));
-  return { giants, step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };
+  const blocksOn = createSkinBlocks(asset);
+  const giants = [route, mirroredRoute(route)].map((each) => createGiant(asset, each, terrain, blocksOn));
+  return { giants, skip: (metres) => giants.forEach((giant) => giant.skip(metres)), step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };
 }
