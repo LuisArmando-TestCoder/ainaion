@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
-import { FLOWER_VERTICES, flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
+import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { brightnessOf } from '../src/engine/world/colour.ts';
-import { FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_PETALS, paintsOf, shadeHue } from '../src/engine/world/flora.ts';
+import { FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_LAYERS, MAX_PETALS, paintsOf, shadeHue } from '../src/engine/world/flora.ts';
 import { FLORA_BIOMES, paintOf } from '../src/engine/world/palettes.ts';
 
 test('every flower is painted only from the palette that rules its biome', () => {
@@ -27,9 +27,9 @@ test('every flower fits the petals the draw pass can build and stands on a stem 
   for (const kind of FLOWER_KINDS) {
     assert.ok(kind.petals >= 3 && kind.petals <= MAX_PETALS, kind.name);
     assert.ok(kind.stem[0] > 0 && kind.stem[0] <= kind.stem[1] && kind.stem[1] < 1, kind.name);
+    assert.ok(kind.layers >= 1 && kind.layers <= MAX_LAYERS, kind.name);
     assert.ok(kind.pointed > 0 && kind.pointed < 1, kind.name);
   }
-  assert.equal(FLOWER_VERTICES, 6 + MAX_PETALS * 6);
 });
 
 test('a shadow hue keeps the brightness of its lit colour, so only the world\'s own light darkens it', () => {

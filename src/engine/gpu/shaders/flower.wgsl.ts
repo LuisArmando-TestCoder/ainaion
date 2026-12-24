@@ -1,6 +1,6 @@
-/** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass builds a stem and a ring or spire of petals from FLOWER_KINDS, coloured only from that biome's palette. */
+/** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
 import { toOklab, type Colour } from '../../world/colour.ts';
-import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, MAX_PETALS, shadeHue, type FlowerKind } from '../../world/flora.ts';
+import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, shadeHue, type FlowerKind, FULL_BLOOM } from '../../world/flora.ts';
 import { EMBER_DUSK } from '../../world/ember-dusk.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
@@ -9,16 +9,19 @@ import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
+import { SOLID_ARGS } from '../scattered-pass.ts';
+import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
-const STEM_VERTICES = 6;
-const PETAL_VERTICES = 6;
-export const FLOWER_VERTICES = STEM_VERTICES + MAX_PETALS * PETAL_VERTICES;
 export const FLOWER_FLOATS = 12;
+const FLOWER_DETAILS = 2;
+const OFFSET_ALIGNMENT = 256;
+
+export const flowersEach = ({ maxBlades }: GrassLayout): number => Math.ceil(maxBlades / OFFSET_ALIGNMENT) * OFFSET_ALIGNMENT;
 
 const f = (value: number): string => value.toFixed(4);
 const vec4 = (colour: Colour, last: number): string => `vec4f(${colour.map(f).join(', ')}, ${f(last)})`;
@@ -35,7 +38,7 @@ function kindWgsl(kind: FlowerKind): string {
   const role = (paint: string): string => f(roleOf(kind.biome, litColour(kind.biome, paint)));
   const roles = `vec4f(${[kind.petal, kind.petalTip, kind.heart, kind.stalk].map(role).join(', ')})`;
   const shade = vec4(toOklab(shadeHue(kind.biome, kind.petal)), FLORA_BIOMES.indexOf(kind.biome));
-  return `Kind(${shape}, ${form}, ${lab(kind.petal, kind.frozen ? 1 : 0)}, ${lab(kind.petalTip)}, ${lab(kind.heart, kind.wild)}, ${lab(kind.stalk)}, ${shade}, ${roles})`;
+  return `Kind(${shape}, ${form}, ${lab(kind.petal, kind.frozen ? 1 : 0)}, ${lab(kind.petalTip, kind.layers)}, ${lab(kind.heart, kind.wild)}, ${lab(kind.stalk)}, ${shade}, ${roles})`;
 }
 
 const FLOWER_STRUCT = `
@@ -83,13 +86,14 @@ ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${FLOWER_STRUCT}
 @group(1) @binding(0) var<uniform> params: FlowerParams;
-@group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${layout.maxBlades}>;
-@group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
+@group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${flowersEach(layout) * FLOWER_DETAILS}>;
+@group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, ${SOLID_ARGS * FLOWER_DETAILS}>;
 
 const PATCH_SIDE: u32 = ${layout.patchSide}u;
 const CELL_UV = ${layout.cellUv};
 const REACH = ${layout.reachMetres.toFixed(3)};
-const MAX_FLOWERS: u32 = ${layout.maxBlades}u;
+const MAX_FLOWERS: u32 = ${flowersEach(layout)}u;
+const FULL_REACH = ${f(FULL_BLOOM.gone + FULL_BLOOM.slack)};
 const SALT: u32 = ${layer.salt}u;
 const PROBE = 0.3;
 const DRIFT_SCALE = ${f(1 / FLOWER_DRIFTS.metres)};
@@ -169,9 +173,11 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dot(ground, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
-  let index = atomicAdd(&drawArgs[1], 1u);
+  let fullOne = select(0u, 1u, distance(root, params.reference.xyz) < FULL_REACH);
+  let counter = fullOne * ${SOLID_ARGS}u + 1u;
+  let index = atomicAdd(&drawArgs[counter], 1u);
   if (index >= MAX_FLOWERS) {
-    atomicSub(&drawArgs[1], 1u);
+    atomicSub(&drawArgs[counter], 1u);
     return;
   }
   let looks = hash3(vec3i(cell, tile.x), SEED + 63u + SALT);
@@ -181,7 +187,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let kind = KINDS[kindIndex];
   let height = mix(kind.form.z, kind.form.w, unitOf(traits >> 16u)) * ${f(FLOWER_DRIFTS.stemScale)};
   let facing = unitOf(looks >> 16u) * 2.0 * PI;
-  flowers[index] = Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, f32(rulers.second) + min(rulers.secondShare / (rulers.firstShare + rulers.secondShare), 0.5)));
+  flowers[fullOne * MAX_FLOWERS + index] = Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, f32(rulers.second) + min(rulers.secondShare / (rulers.firstShare + rulers.secondShare), 0.5)));
 }
 `;
 }
@@ -196,10 +202,8 @@ ${FLOWER_STRUCT}
 ${PALETTE_BLEND_WGSL}
 ${SAND_WGSL}
 ${WIND_WGSL}
-@group(1) @binding(0) var<storage, read> flowers: array<Flower, ${layout.maxBlades}>;
+@group(1) @binding(0) var<storage, read> flowers: array<Flower, ${flowersEach(layout)}>;
 
-const STEM_VERTICES = ${STEM_VERTICES}u;
-const PETAL_VERTICES = ${PETAL_VERTICES}u;
 const STEM_WIDTH = ${f(layer.width)};
 const FADE_START = ${layer.fadeStart.toFixed(2)};
 const FADE_END = ${layer.fadeEnd.toFixed(2)};
@@ -216,6 +220,17 @@ const SPARKLE = ${f(FLOWER_DRIFTS.crystalSparkle)};
 const SPARKLES_PER_METRE = ${f(FLOWER_DRIFTS.sparklesPerMetre)};
 const SPARKLE_BLINKS = ${f(FLOWER_DRIFTS.sparkleBlinksPerSecond)};
 const PUSH_RADIUS = 0.6;
+const STEM = ${f(FLOWER_PART.stem)};
+const FULL_WITHIN = ${f(FULL_BLOOM.within)};
+const FULL_GONE = ${f(FULL_BLOOM.gone)};
+const LAYER_SHRINKS = ${f(FULL_BLOOM.layerShrinks)};
+const LAYER_LIFTS = ${f(FULL_BLOOM.layerLifts)};
+const CURL = ${f(FULL_BLOOM.curl)};
+const HEART_SHARE = ${f(FULL_BLOOM.heartShare)};
+const BASE_SHADE = ${f(FULL_BLOOM.baseShade)};
+const HEART_SPREADS = ${f(FULL_BLOOM.heartSpreads)};
+const PETAL_VARIETY = ${f(FULL_BLOOM.petalVariety)};
+const SPIRE_TOP = ${f(FULL_BLOOM.spireTop)};
 const EMBER_GROWTH = ${f(EMBER_DUSK.flowersGrow)};
 
 struct FlowerOut {
@@ -251,11 +266,18 @@ fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
   return offset / away * 0.9 * (1.0 - smoothstep(0.1, PUSH_RADIUS, away));
 }
 
-const STEM_CORNERS = array<vec2f, 6>(vec2f(-0.5, 0.0), vec2f(0.5, 0.0), vec2f(-0.5, 1.0), vec2f(-0.5, 1.0), vec2f(0.5, 0.0), vec2f(0.5, 1.0));
-const PETAL_CORNERS = array<u32, 6>(0u, 1u, 3u, 1u, 2u, 3u);
+fn petalWidthAt(row: f32, roundness: f32) -> f32 {
+  let kite = 1.0 - abs(2.0 * row - 1.0);
+  let arch = sin(PI * row);
+  return mix(kite, select(arch, sqrt(max(arch, 0.0)), row > 0.5), roundness);
+}
+
+fn petalAlong(row: f32, widest: f32) -> f32 {
+  return select(widest + (1.0 - widest) * (2.0 * row - 1.0), widest * 2.0 * row, row < 0.5);
+}
 
 @vertex
-fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> FlowerOut {
+fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u32) -> FlowerOut {
   let flower = flowers[instance];
   let kind = KINDS[u32(flower.look.x)];
   let root = flower.root.xyz;
@@ -281,55 +303,61 @@ fn flowerVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) ins
   var shade = color;
   var rise = 0.0;
   var part = 0.0;
-  if (vertex < STEM_VERTICES) {
-    let corner = STEM_CORNERS[vertex];
+  let fullness = 1.0 - smoothstep(FULL_WITHIN, FULL_GONE, distance(root, frame.centre.xyz));
+  let spired = step(0.01, kind.form.y);
+  let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
+  let heart = kind.heart.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.z), states);
+  if (place.x == STEM) {
     let across = normalize(cross(up, tangentPart(frame.camera.xyz - root, up)) + east * 1e-4);
-    world = root + (up * corner.y + bend * corner.y * corner.y) * height * shortening + across * corner.x * STEM_WIDTH * size;
-    normal = normalize(cross(across, up + bend * 2.0 * corner.y));
-    rise = corner.y;
+    world = root + (up * place.y + bend * place.y * place.y) * height * shortening + across * 0.5 * place.z * STEM_WIDTH * size;
+    normal = normalize(cross(across, up + bend * 2.0 * place.y));
+    rise = place.y;
+  } else if (place.x < STEM) {
+    let axis = normalize(up + bend * 2.0);
+    let turn = place.z * 2.0 * PI;
+    let radial = normalize(tangentPart(east * cos(turn) + north * sin(turn), axis));
+    let slope = place.y * 0.5 * PI;
+    let radius = HEART_SHARE * kind.shape.y * size * BLOOM * fullness * (1.0 - spired) * (1.0 - kind.petal.a);
+    normal = normalize(radial * cos(slope) + axis * sin(slope));
+    world = root + (up + bend) * height * shortening + normal * radius;
+    color = linearOfOklab(heart) * varied * mix(0.55, 1.1, place.y);
+    shade = color;
+    rise = 1.0;
+    part = 1.0;
   } else {
-    let petal = (vertex - STEM_VERTICES) / PETAL_VERTICES;
-    let corner = PETAL_CORNERS[(vertex - STEM_VERTICES) % PETAL_VERTICES];
-    let share = f32(petal) / kind.shape.x;
+    let slot = place.x % kind.shape.x;
+    let layer = floor(place.x / kind.shape.x);
+    let share = (slot + layer / kind.tip.a) / kind.shape.x;
     let level = 1.0 - kind.form.y * share;
     let top = root + (up * level + bend * level * level) * height * shortening;
     let axis = normalize(up + bend * 2.0 * level);
     let wild = kind.heart.a;
-    let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (f32(petal) + 1.0) + flower.look.y * 78.233) * 43758.5453);
-    let angle = flower.ground.w + mix(share * 2.0 * PI, f32(petal) * GOLDEN_ANGLE, step(0.01, kind.form.y)) + wild * (chance.y - 0.5) * 1.5;
+    let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (place.x + 1.0) + flower.look.y * 78.233) * 43758.5453);
+    let angle = flower.ground.w + mix(share * 2.0 * PI, place.x * GOLDEN_ANGLE, spired) + wild * (chance.y - 0.5) * 1.5;
     let radial = normalize(tangentPart(east * cos(angle) + north * sin(angle), axis));
-    let lifted = kind.form.x + wild * (chance.z - 0.5) * 1.3;
+    let inner = layer * (1.0 - spired);
+    let lifted = kind.form.x + wild * (chance.z - 0.5) * 1.3 + inner * LAYER_LIFTS;
     let reach = normalize(radial * cos(lifted) + axis * sin(lifted));
     let side = cross(axis, radial);
-    let long = kind.shape.y * size * BLOOM * (1.0 + wild * (chance.x * 1.7 - 0.6));
-    let wide = kind.shape.z * size * BLOOM * (1.0 + wild * (chance.y - 0.5));
-    var along = 0.0;
-    var aside = 0.0;
-    if (corner == 1u) {
-      along = kind.shape.w;
-      aside = -0.5;
-    } else if (corner == 2u) {
-      along = 1.0;
-    } else if (corner == 3u) {
-      along = kind.shape.w;
-      aside = 0.5;
-    }
-    let droop = axis * (-0.25 * along * along * (1.0 - min(kind.form.x, 1.0)));
-    world = top + (reach * along + droop) * long + side * aside * wide;
-    normal = normalize(cross(side, reach));
+    let taper = mix(1.0, mix(SPIRE_TOP, 1.15, share), spired * fullness) * (1.0 - inner * LAYER_SHRINKS);
+    let opened = taper * select(fullness, 1.0, layer < 0.5) * step(layer + 0.5, kind.tip.a);
+    let long = kind.shape.y * size * BLOOM * opened * (1.0 + wild * (chance.x * 1.7 - 0.6));
+    let wide = kind.shape.z * size * BLOOM * opened * (1.0 + wild * (chance.y - 0.5));
+    let soft = fullness * (1.0 - kind.petal.a);
+    let along = petalAlong(place.y, kind.shape.w);
+    let aside = place.z * petalWidthAt(place.y, soft);
+    let droop = 0.25 * (1.0 - min(kind.form.x, 1.0));
+    let downward = normalize(cross(side, reach - axis * 2.0 * droop * along));
+    world = top + (reach * along - axis * droop * along * along) * long + (side * aside - downward * CURL * soft * aside * aside) * 0.5 * wide;
+    normal = normalize(downward + side * 2.0 * CURL * soft * aside);
     let petalStep = paletteStep(home, neighbour, neighbourShare, u32(kind.roles.x), states);
-    let heart = kind.heart.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.z), states);
     let tip = kind.tip.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.y), states);
-    color = linearOfOklab(mix(heart, mix(kind.petal.xyz + petalStep, tip, smoothstep(0.5, 1.0, along)), smoothstep(0.0, 0.35, along)));
-    shade = linearOfOklab(mix(heart, kind.shade.xyz + petalStep, smoothstep(0.0, 0.35, along)));
-    let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
-    color *= varied;
-    shade *= varied;
+    let deep = varied * mix(1.0, mix(BASE_SHADE, 1.0, smoothstep(0.0, 0.7, along)) * (1.0 + PETAL_VARIETY * (chance.x - 0.5)), soft);
+    let beyondHeart = smoothstep(0.0, 0.35 + HEART_SPREADS * soft * (1.0 - spired), along);
+    color = deep * linearOfOklab(mix(heart, mix(kind.petal.xyz + petalStep, tip, smoothstep(0.5, 1.0, along)), beyondHeart));
+    shade = deep * linearOfOklab(mix(heart, kind.shade.xyz + petalStep, beyondHeart));
     rise = 1.0;
     part = 1.0;
-    if (f32(petal) >= kind.shape.x) {
-      world = top;
-    }
   }
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   if (grown < 0.02) {
