@@ -17,9 +17,10 @@ page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
 await mkdir(folder, { recursive: true });
-const { decks } = await page.evaluate(() => window.ainaion.timber());
+const { decks, lastCanyon } = await page.evaluate(() => window.ainaion.timber());
 const treads = decks[Number(stair) * 2];
 const bridges = decks.filter((deck) => Math.hypot(...sub(deck[0], deck.at(-1))) > 9 && deck.length > 20 && Math.abs(Math.hypot(...deck[0]) - Math.hypot(...deck.at(-1))) < 9);
+const longest = decks.reduce((best, deck) => (Math.hypot(...sub(deck[0], deck.at(-1))) > Math.hypot(...sub(best[0], best.at(-1))) ? deck : best));
 const at = (deck, share) => deck[Math.round(share * (deck.length - 1))];
 const middle = scale(treads.reduce(add, [0, 0, 0]), 1 / treads.length);
 const nearBridge = bridges.reduce((best, deck) => (Math.hypot(...sub(at(deck, 0.5), middle)) < Math.hypot(...sub(at(best, 0.5), middle)) ? deck : best));
@@ -37,6 +38,12 @@ const SCENES = {
   across: { stand: at(nearBridge, 0.3), toward: at(nearBridge, 0.9) },
   span: { eye: from(at(nearBridge, 0.5), beside(nearBridge), 26, 3), target: at(nearBridge, 0.5) },
   plank: { eye: from(at(nearBridge, 0.4), beside(nearBridge), 2.6, 1.6), target: at(nearBridge, 0.45) },
+  long: { eye: from(at(longest, 0.5), beside(longest), 95, 30), target: at(longest, 0.5) },
+  outset: { stand: at(longest, 0.01), toward: at(longest, 0.4) },
+  midway: { stand: at(longest, 0.4), toward: at(longest, 0.9) },
+  high: { eye: from(middle, flatFrom(treads[0]), 60, 75), target: middle },
+  last: { stand: lastCanyon.at, toward: add(lastCanyon.at, lastCanyon.facing) },
+  end: { eye: add(from(lastCanyon.at, scale(lastCanyon.facing, 1), 16, 7), scale(cross(lastCanyon.facing, normalize(lastCanyon.at)), 9)), target: lastCanyon.at },
   far: { eye: from(middle, flatFrom(treads[0]), 130, 8), target: middle },
 };
 const heightAt = (up, seconds) => dot(up, sunDirection(seconds));

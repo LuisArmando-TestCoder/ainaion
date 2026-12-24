@@ -47,6 +47,38 @@ test('some canyon rocks carry spiral stairs, and ropes join their tops', () => {
   survey.timber.bridges.forEach(({ from, to }) => assert.ok(distanceBetween(from, to) <= TIMBER_PLAN.bridge.longest + 0.01));
 });
 
+const canyons = rocks.all.flatMap(({ kind }, index) => ((TIMBER_PLAN.carriers as readonly string[]).includes(kind) ? [index] : []));
+const reachedFrom = (start: number): ReadonlySet<number> => {
+  const reached = new Set([start]);
+  for (const rock of reached) survey.timber.bridges.forEach(({ rocks: ends }) => ends.includes(rock) && ends.forEach((end) => reached.add(end)));
+  return reached;
+};
+
+test('every canyon rock can be reached on foot, by its own stair or over bridges', () => {
+  const climbed = new Set(survey.timber.stairs.flatMap(({ rock }) => [...reachedFrom(rock)]));
+  assert.deepEqual(canyons.filter((rock) => !climbed.has(rock)), []);
+  assert.ok(survey.timber.bridges.length >= 90);
+});
+
+test('no bridge hangs over the road of the giants or touches the ground', () => {
+  const isFree = freeGroundOn(planet, sitesOn(planet), routeThrough(survey.route));
+  decksOf('bridge').forEach(({ at }) => at.slice(8, -8).forEach((plank) => {
+    assert.ok(isFree(normalize(plank), 1));
+    assert.ok(length(plank) - land.under(normalize(plank)).radius > 2);
+  }));
+});
+
+test('the last canyon hangs on the route from home and has level ground facing the open air', () => {
+  const { rock, at, facing } = survey.timber.lastCanyon!;
+  const { home } = sitesOn(planet);
+  const nearest = [...survey.timber.stairs].sort((a, b) => distanceBetween(rocks.all[a.rock]!.up, home) - distanceBetween(rocks.all[b.rock]!.up, home))[0]!;
+  assert.ok(reachedFrom(nearest.rock).has(rock));
+  const up = normalize(at);
+  assert.ok(Math.abs(dot(facing, up)) < 1e-6 && Math.abs(length(facing) - 1) < 1e-6);
+  assert.ok(Math.abs(length(at) - land.under(up).radius) < 0.05);
+  [10, 25, 45, 60].forEach((metres) => assert.ok(length(at) - land.under(normalize(add(at, scale(facing, metres)))).radius > 6));
+});
+
 test('the being walks up the stairs to the top, boards fall under it and lie still', () => {
   const foot = work.feet[0]!;
   const { simulation, timbers, hasArrived, mostAwake, deepest } = walkAlong(foot.at, climbOf(0), 3.3, 90);
@@ -108,7 +140,8 @@ test('each stair can be seen from open ground at its foot', () => {
 });
 
 test('away from the stairs the ground is the bare land', () => {
-  const away = scale(normalize(work.sites[0]!.middle), -1);
+  const { home } = sitesOn(planet);
+  const away = normalize(home);
   const timbers = createTimbers(work);
   timbers.expect(away);
   const decked = timbers.withDecks(land);

@@ -1,5 +1,5 @@
-/** @central Chooses which mesas and buttes carry timber, and where. Flat-topped rocks standing within a rope's reach of each other are tied into small chains by bridges, and in every chain one or two rocks get a spiral stair from the ground to the top. Everything is found from the rocks and the ground as they stand, so moving a rock moves its stair. TIMBER_PLAN holds how far a bridge spans, how steep a stair is and how wide. */
-import { cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+/** @central How a stair winds round a mesa or butte and how a rope bridge hangs between two of them. A stair is found from the rock and the ground as they stand, so moving a rock moves its stair. TIMBER_PLAN holds how far a bridge spans, how steep a stair is and how wide; which rocks get which is planned in canyon-route.ts. */
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Clearance } from './forest.ts';
 import { hash3 } from './noise.ts';
 import { type RockModel, rockTopAt } from './rock-shapes.ts';
@@ -9,10 +9,8 @@ import { FULL_TURN, turned } from './turns.ts';
 
 export const TIMBER_PLAN = {
   carriers: ['mesa', 'butte'],
-  smallest: 0.6,
-  bridge: { shortest: 9, longest: 34, steepest: 0.2, headroom: 3, beside: 1.6, steps: 24, perRock: 2, rocksInChain: 4 },
-  chains: 9,
-  secondStairFrom: 3,
+  smallest: 0.5,
+  bridge: { shortest: 9, longest: 190, steepest: 0.36, sag: 0.065, slack: 0.018, wide: 1.15, onRock: 0.9, above: 0.07, clears: 2.2, highestStep: 0.54 },
   stair: { rise: 0.18, run: 0.37, wide: 1.5, gap: 0.2, spreads: 0.32, flightTreads: 24, flatTreads: 4, bearings: 32, clearsBridge: 6.5, besideBridge: 2.4, headroom: 2.6, footRoom: 1.6 },
   landing: { along: 2.3, inside: 1.5, above: 0.1 },
   rim: { step: 0.1, slope: 0.8, over: 1, least: 0.85 },
@@ -56,6 +54,13 @@ export interface StairPlan {
 export interface BridgePlan {
   readonly from: Vec3;
   readonly to: Vec3;
+  readonly rocks: readonly [number, number];
+}
+
+export interface LastCanyon {
+  readonly rock: number;
+  readonly at: Vec3;
+  readonly facing: Vec3;
 }
 
 export interface StairSeat {
@@ -68,6 +73,7 @@ export interface StairSeat {
 export interface TimberPlan {
   readonly stairs: readonly StairSeat[];
   readonly bridges: readonly BridgePlan[];
+  readonly lastCanyon: LastCanyon | undefined;
 }
 
 function envelopeOf({ rings, segments, out, rise, top }: RockModel): Float32Array {
@@ -126,55 +132,28 @@ export function rockShapes(models: readonly RockModel[]): (rock: Rock) => RockSh
   };
 }
 
-const metresBetween = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, dot(a, b))) * PLANET.radius;
-const isCarrier = ({ kind, size }: Rock): boolean => (TIMBER_PLAN.carriers as readonly string[]).includes(kind) && size > TIMBER_PLAN.smallest;
+export const sagOver = (metres: number): number => Math.max(BRIDGE.sag * metres, metres * metres / (8 * PLANET.radius) + BRIDGE.slack * metres);
 
-interface Link {
-  readonly ends: readonly [number, number];
-  readonly plan: BridgePlan;
-  readonly metres: number;
-}
-
-function onSpan({ from, to }: BridgePlan, share: number): Vec3 {
-  const radius = length(from) + (length(to) - length(from)) * share;
+export function onSpan({ from, to }: Pick<BridgePlan, 'from' | 'to'>, deep: number, share: number): Vec3 {
+  const radius = length(from) + (length(to) - length(from)) * share - 4 * deep * share * (1 - share);
   return scale(normalize([0, 1, 2].map((axis) => from[axis]! + (to[axis]! - from[axis]!) * share) as unknown as Vec3), radius);
 }
 
-function linkBetween(ends: readonly [number, number], shapes: readonly RockShape[], radiusAt: RadiusAt, isClear: Clearance): Link | undefined {
-  const [near, far] = [shapes[ends[0]]!, shapes[ends[1]]!];
-  if (metresBetween(near.rock.up, far.rock.up) > near.rock.reach + far.rock.reach + BRIDGE.longest) return undefined;
-  const [rim, other] = [near.rimAt(near.bearingOf(far.rock.up)), far.rimAt(far.bearingOf(near.rock.up))];
-  if (rim.out < LANDING.inside + 0.5 || other.out < LANDING.inside + 0.5) return undefined;
-  const plan = { from: near.pointOn(rim.bearing, rim.out, rim.height), to: far.pointOn(other.bearing, other.out, other.height) };
-  const metres = length(sub(plan.to, plan.from));
-  if (metres < BRIDGE.shortest || metres > BRIDGE.longest || Math.abs(length(plan.to) - length(plan.from)) > BRIDGE.steepest * metres) return undefined;
-  for (let step = 2; step < BRIDGE.steps - 1; step++) {
-    const at = onSpan(plan, step / BRIDGE.steps);
-    const direction = normalize(at);
-    if (radiusAt(direction) > length(at) - BRIDGE.headroom || !isClear(direction, BRIDGE.beside)) return undefined;
-  }
-  return { ends, plan, metres };
-}
-
-interface Chain {
-  readonly rocks: readonly number[];
-  readonly links: readonly Link[];
-}
-
-function chainsOf(links: readonly Link[], count: number): readonly Chain[] {
-  const chainOf = Array.from({ length: count }, (_, index) => index);
-  const degree = new Array<number>(count).fill(0);
-  const taken: Link[] = [];
-  const membersOf = (chain: number): number[] => chainOf.flatMap((each, index) => (each === chain ? [index] : []));
-  for (const link of [...links].sort((a, b) => a.metres - b.metres)) {
-    const [a, b] = link.ends;
-    const [one, other] = [chainOf[a]!, chainOf[b]!];
-    if (one === other || degree[a]! >= BRIDGE.perRock || degree[b]! >= BRIDGE.perRock || membersOf(one).length + membersOf(other).length > BRIDGE.rocksInChain) continue;
-    membersOf(other).forEach((index) => (chainOf[index] = one));
-    [degree[a], degree[b]] = [degree[a]! + 1, degree[b]! + 1];
-    taken.push(link);
-  }
-  return [...new Set(taken.map(({ ends }) => chainOf[ends[0]]!))].map((chain) => ({ rocks: membersOf(chain), links: taken.filter(({ ends }) => chainOf[ends[0]] === chain) }));
+export function bridgeEnds({ from, to }: Pick<BridgePlan, 'from' | 'to'>, radiusAt: RadiusAt): readonly [Vec3, Vec3] {
+  const flat = normalize(sub(to, from));
+  const rests = [add(add(from, scale(flat, -BRIDGE.onRock)), scale(normalize(from), BRIDGE.above)), add(add(to, scale(flat, BRIDGE.onRock)), scale(normalize(to), BRIDGE.above))] as const;
+  const lifted = ([start, end]: readonly [Vec3, Vec3]): readonly [Vec3, Vec3] => {
+    const metres = distanceBetween(start, end);
+    const deep = sagOver(metres);
+    const sinksBy = (side: 0 | 1): number => Math.max(0, ...Array.from({ length: 7 }, (_, step) => {
+      const share = ((step / 7) * BRIDGE.clears) / metres;
+      const on = onSpan({ from: start, to: end }, deep, side === 0 ? share : 1 - share);
+      const aside = scale(levelAcross(flat, normalize(on)), BRIDGE.wide / 2);
+      return Math.max(...[-1, 0, 1].map((edge) => radiusAt(normalize(add(on, scale(aside, edge)))))) + BRIDGE.above - length(on);
+    }));
+    return [add(start, scale(normalize(start), sinksBy(0))), add(end, scale(normalize(end), sinksBy(1)))];
+  };
+  return lifted(lifted(rests));
 }
 
 const flatAt = (index: number): boolean => index % (STAIR.flightTreads + STAIR.flatTreads) >= STAIR.flightTreads;
@@ -206,14 +185,14 @@ function treadsDown(shape: RockShape, landing: StairPlan['landing'], hand: 1 | -
   return heights.map((height, index) => ({ height, out: outs[index]!, bearing: bearings[index]!, isFlat: flatAt(index) }));
 }
 
-function reachesGround(shape: RockShape, treads: readonly TreadSpot[], radiusAt: RadiusAt, isClear: Clearance): readonly TreadSpot[] | undefined {
+function reachesGround(shape: RockShape, treads: readonly TreadSpot[], radiusAt: RadiusAt, isClear: Clearance, isUnhindered: (at: Vec3) => boolean): readonly TreadSpot[] | undefined {
   const half = STAIR.wide / 2;
   const landUnder = ({ bearing, out }: Pick<TreadSpot, 'bearing' | 'out'>): number => radiusAt(normalize(shape.pointOn(bearing, out, 0)));
   for (const [index, tread] of treads.entries()) {
     const over = shape.base + tread.height;
     const land = Math.max(...[-half, 0, half].map((side) => landUnder({ bearing: tread.bearing, out: tread.out + side })));
     if (land > over + STAIR.rise * 2) return undefined;
-    if (!isClear(normalize(shape.pointOn(tread.bearing, tread.out, 0)), half)) return undefined;
+    if (!isClear(normalize(shape.pointOn(tread.bearing, tread.out, 0)), half) || !isUnhindered(shape.pointOn(tread.bearing, tread.out, tread.height))) return undefined;
     if (over > landUnder(tread) + STAIR.rise * 0.8) continue;
     const before = treads[index - 1];
     if (!before) return undefined;
@@ -230,7 +209,7 @@ const isCoveredByItself = (treads: readonly TreadSpot[]): boolean => {
   return round > 0 && treads[0]!.height - treads[round]!.height < STAIR.headroom;
 };
 
-interface Judged {
+export interface Judged {
   readonly seat: Omit<StairSeat, 'rock'>;
   readonly score: number;
 }
@@ -246,7 +225,7 @@ export function stairAt(shape: RockShape, { bearing, hand, treads }: Omit<StairS
   return { shape, hand, landing, treads: treadsDown(shape, landing, hand).slice(0, treads) };
 }
 
-function stairOn(shape: RockShape, bridges: readonly number[], radiusAt: RadiusAt, isClear: Clearance): Judged | undefined {
+export function stairOn(shape: RockShape, bridges: readonly number[], radiusAt: RadiusAt, isClear: Clearance, isUnhindered: (at: Vec3) => boolean): Judged | undefined {
   let best: Judged | undefined;
   for (let step = 0; step < STAIR.bearings; step++) {
     const bearing = (step / STAIR.bearings) * FULL_TURN;
@@ -257,7 +236,7 @@ function stairOn(shape: RockShape, bridges: readonly number[], radiusAt: RadiusA
       const below = bridges.map((bridge) => turned(hand * (bridge - bearing)) * rim.out);
       const behind = bridges.map((bridge) => turned(-hand * (bridge - bearing)) * rim.out);
       if (below.some((metres) => metres < STAIR.clearsBridge) || behind.some((metres) => metres < STAIR.besideBridge)) continue;
-      const treads = reachesGround(shape, treadsDown(shape, landing, hand), radiusAt, isClear);
+      const treads = reachesGround(shape, treadsDown(shape, landing, hand), radiusAt, isClear, isUnhindered);
       if (!treads || treads.length < 40 || isCoveredByItself(treads)) continue;
       const winds = Math.abs(treads.at(-1)!.bearing - treads[0]!.bearing) / FULL_TURN;
       const score = winds * 2 + Math.min(10, ...behind) * 0.05;
@@ -265,27 +244,6 @@ function stairOn(shape: RockShape, bridges: readonly number[], radiusAt: RadiusA
     }
   }
   return best;
-}
-
-export function planTimber(rocks: readonly Rock[], models: readonly RockModel[], radiusAt: RadiusAt, isClear: Clearance): TimberPlan {
-  const shapeOf = rockShapes(models);
-  const carriers = rocks.flatMap((rock, index) => (isCarrier(rock) ? [index] : []));
-  const shapes = carriers.map((index) => shapeOf(rocks[index]!));
-  const links = shapes.flatMap((_, first) => shapes.slice(first + 1).flatMap((_, after) => linkBetween([first, first + 1 + after], shapes, radiusAt, isClear) ?? []));
-  const chains = chainsOf(links, shapes.length)
-    .map((chain) => {
-      const stairs = chain.rocks.flatMap((index) => {
-        const bridges = chain.links.filter(({ ends }) => ends.includes(index)).map(({ ends }) => shapes[index]!.bearingOf(shapes[ends[0] === index ? ends[1] : ends[0]]!.rock.up));
-        const judged = stairOn(shapes[index]!, bridges, radiusAt, isClear);
-        return judged ? [{ score: judged.score, seat: { rock: carriers[index]!, ...judged.seat } }] : [];
-      });
-      const wanted = chain.rocks.length >= TIMBER_PLAN.secondStairFrom ? 2 : 1;
-      return { chain, stairs: stairs.sort((a, b) => b.score - a.score).slice(0, wanted) };
-    })
-    .filter(({ stairs }) => stairs.length > 0)
-    .sort((a, b) => b.chain.rocks.length - a.chain.rocks.length || b.stairs[0]!.score - a.stairs[0]!.score)
-    .slice(0, TIMBER_PLAN.chains);
-  return { stairs: chains.flatMap(({ stairs }) => stairs.map(({ seat }) => seat)), bridges: chains.flatMap(({ chain }) => chain.links.map(({ plan }) => plan)) };
 }
 
 export const chanceOf = (which: number, turn: number, salt: number): number => (hash3(which, turn, salt, 641) >>> 8) / 0x1000000;

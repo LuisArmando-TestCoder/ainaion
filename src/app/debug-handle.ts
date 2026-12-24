@@ -1,6 +1,7 @@
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
+import type { LastCanyon } from '../engine/world/index.ts';
 import { SETTINGS } from '../config/settings.ts';
 
 export interface DebugState {
@@ -34,7 +35,7 @@ export interface DebugHandle {
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
-  readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly awake: number; readonly fallen: number };
+  readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;

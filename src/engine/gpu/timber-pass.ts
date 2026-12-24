@@ -13,7 +13,7 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const TIMBER_SEEN = { within: 420, boardsWithin: 130 } as const;
+export const TIMBER_SEEN = { within: 420, boardsWithin: 130, boardsFall: 34 } as const;
 
 export interface TimberPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
@@ -34,21 +34,25 @@ export function createTimberPass(device: GPUDevice, world: WorldResources, seed:
       const near = sites.map((site) => ({ site, metres: distanceBetween(site.middle, view.camera) - site.reach })).filter(({ metres }) => metres < TIMBER_SEEN.within);
       if (near.length === 0) return 0;
       const planes = sidePlanes(view.viewProjection);
-      const shown = near.filter(({ site }) => sphereTouches(planes, site.middle, site.reach) && isOverHorizon(view.camera, site.middle, site.reach) && distanceBetween(site.middle, view.walker) < view.opening.woodMetres);
-      if (shown.length === 0) return 0;
+      const standing = near.filter(({ site }) => distanceBetween(site.middle, view.walker) < view.opening.woodMetres);
+      const shown = standing.filter(({ site }) => sphereTouches(planes, site.middle, site.reach) && isOverHorizon(view.camera, site.middle, site.reach));
+      const strewn = standing.filter(({ site, metres }) => metres < TIMBER_SEEN.boardsWithin && site.endBoard > site.firstBoard && sphereTouches(planes, site.middle, site.reach + TIMBER_SEEN.boardsFall));
+      if (shown.length + strewn.length === 0) return 0;
       let drawn = 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, shelf.pieces);
       for (const { site, metres } of shown) {
-        const count = (metres < TIMBER.fineWithin ? site.end : site.firstFine) - site.first;
-        pass.draw(BOX_POINTS, count, 0, site.first);
+        const isFar = metres > TIMBER.farFrom && site.endFar > site.end;
+        const first = isFar ? site.end : site.first;
+        const count = (isFar ? site.endFar : metres < TIMBER.fineWithin ? site.end : site.firstFine) - first;
+        pass.draw(BOX_POINTS, count, 0, first);
         drawn += count;
       }
-      if (shown.some(({ metres }) => metres < TIMBER_SEEN.boardsWithin)) {
-        pass.setBindGroup(1, shelf.boards);
-        pass.draw(BOX_POINTS, shelf.boardCount);
-        drawn += shelf.boardCount;
+      if (strewn.length > 0) pass.setBindGroup(1, shelf.boards);
+      for (const { site: { firstBoard, endBoard } } of strewn) {
+        pass.draw(BOX_POINTS, endBoard - firstBoard, 0, firstBoard);
+        drawn += endBoard - firstBoard;
       }
       return (drawn * BOX_POINTS) / 3;
     },
@@ -82,7 +86,7 @@ export function createTimberShade(device: GPUDevice, map: TreeShadeMap, shelf: T
       near.forEach(({ first, firstFine, end }) => pass.draw(BOX_POINTS, (layer === 0 ? end : firstFine) - first, 0, first));
       if (layer > 0) return;
       pass.setBindGroup(1, shelf.boards);
-      pass.draw(BOX_POINTS, shelf.boardCount);
+      near.forEach(({ firstBoard, endBoard }) => pass.draw(BOX_POINTS, endBoard - firstBoard, 0, firstBoard));
     },
   };
 }

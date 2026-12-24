@@ -30,7 +30,9 @@ export const TIMBER_PLAY = {
 } as const;
 
 export const BRIDGE_SWAY = {
-  within: 90,
+  within: 75,
+  slowsFrom: 24,
+  slows: 0.4,
   sinks: 0.085,
   tips: 0.03,
   modes: [{ hertz: 0.95, damping: 0.13 }, { hertz: 1.7, damping: 0.14 }, { hertz: 0.55, damping: 0.09 }],
@@ -106,7 +108,7 @@ export function createTimbers(work: Timberwork): Timbers {
   const floors = timberFloors(decks);
   const swings = Array.from({ length: work.swaying }, (): Swing => ({ at: [0, 0, 0], speed: [0, 0, 0] }));
   const swayRows = new Float32Array(Math.max(1, work.swaying) * SWAY_FLOATS);
-  const bridges = decks.flatMap((deck, index) => (deck.sways >= 0 ? [{ deck, index, middle: deck.at[Math.floor(deck.at.length / 2)]!, across: deck.across[Math.floor(deck.at.length / 2)]! }] : []));
+  const bridges = decks.flatMap((deck, index) => (deck.sways >= 0 ? [{ deck, index, middle: deck.at[Math.floor(deck.at.length / 2)]!, metres: distanceBetween(deck.at[0]!, deck.at.at(-1)!), across: deck.across[Math.floor(deck.at.length / 2)]! }] : []));
   bridges.forEach(({ deck, across }) => swayRows.set(across, deck.sways * SWAY_FLOATS + 4));
   const boards = work.loose.map(({ piece, deck, station, hasFallen }): Board => ({ piece, deck, station, outward: outwardOf(decks[deck], station), stage: hasFallen ? 'resting' : 'laid', waits: 0, motion: { at: piece.at, turn: piece.turn, ...STILL } }));
   const laidOn = new Map(boards.flatMap((board, index) => (board.stage === 'laid' ? [[board.deck * 4096 + board.station, index] as const] : [])));
@@ -207,8 +209,9 @@ export function createTimbers(work: Timberwork): Timbers {
   };
   const swayBridges = (walker: WalkerState | null, hasStepped: boolean, wind: Vec3, seconds: number): void => {
     const floor = walker?.grounded ? standingOn(normalize(walker.position), length(walker.position), TIMBER_PLAY.onIt) : undefined;
-    for (const { deck, index, middle, across } of bridges) {
-      if (walker && distanceBetween(middle, walker.position) > BRIDGE_SWAY.within) continue;
+    for (const { deck, index, middle, metres, across } of bridges) {
+      if (walker && distanceBetween(middle, walker.position) > BRIDGE_SWAY.within + metres / 2) continue;
+      const slower = Math.min(1, (BRIDGE_SWAY.slowsFrom / metres) ** BRIDGE_SWAY.slows);
       const swing = swings[deck.sways]!;
       const share = floor?.deck === index ? (floor.station + floor.share) / (deck.at.length - 1) : 0;
       const [whole, halves] = [Math.sin(Math.PI * share), Math.sin(2 * Math.PI * share)];
@@ -216,7 +219,7 @@ export function createTimbers(work: Timberwork): Timbers {
       const rests = [-BRIDGE_SWAY.sinks * whole * whole, -BRIDGE_SWAY.tips * halves, Math.max(-0.12, Math.min(0.12, gust))];
       const kicks = hasStepped ? [-BRIDGE_SWAY.footfall * whole, -BRIDGE_SWAY.footfall * 0.6 * halves, side * BRIDGE_SWAY.sidestep * whole] : [0, 0, 0];
       BRIDGE_SWAY.modes.forEach(({ hertz, damping }, mode) => {
-        const stiff = (2 * Math.PI * hertz) ** 2;
+        const stiff = (2 * Math.PI * hertz * slower) ** 2;
         swing.speed[mode] = swing.speed[mode]! + kicks[mode]! + (stiff * (rests[mode]! - swing.at[mode]!) - 2 * damping * Math.sqrt(stiff) * swing.speed[mode]!) * seconds;
         swing.at[mode] = swing.at[mode]! + swing.speed[mode]! * seconds;
       });

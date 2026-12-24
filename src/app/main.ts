@@ -720,7 +720,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       view.carry(() => heading);
     },
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
-    timber: () => ({ decks: timberwork.decks.map(({ at }) => at), awake: timbers.awake(), fallen: timbers.fallen().length }),
+    timber: () => ({ decks: timberwork.decks.map(({ at }) => at), lastCanyon: survey.timber.lastCanyon, awake: timbers.awake(), fallen: timbers.fallen().length }),
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
       camera.snap();

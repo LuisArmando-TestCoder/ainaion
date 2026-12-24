@@ -12,7 +12,6 @@ export interface TimberShelf {
   readonly layout: GPUBindGroupLayout;
   readonly pieces: GPUBindGroup;
   readonly boards: GPUBindGroup;
-  readonly boardCount: number;
   readonly upload: (shown: TimberShown) => void;
 }
 
@@ -34,7 +33,6 @@ export function createTimberShelf(device: GPUDevice, { pieces, loose, swaying }:
     layout,
     pieces: groupOf(still),
     boards: groupOf(moving),
-    boardCount: loose.length,
     upload: (shown) => {
       device.queue.writeBuffer(sways, 0, shown.sways);
       if (shown.revision === shownRevision) return;
