@@ -2,6 +2,7 @@
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
+import { blendedHands, EASY_HANDS, type HandsPose } from '../body/hands.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
 import { dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
@@ -35,6 +36,7 @@ import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gatew
 import type { Passage } from '../world/portal.ts';
 import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { gaitWeight } from '../anim/gait.ts';
+import { HANDS_IN_MOTION, handsInMotion } from '../anim/hands.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
@@ -51,6 +53,7 @@ export interface Simulation {
   readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
+  readonly hands: () => HandsPose;
   readonly headTurn: () => number;
   readonly plantedFeet: () => readonly Side[];
   readonly impacts: () => readonly Impact[];
@@ -139,6 +142,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   let ragdoll = createRagdoll(target);
   let shown: BodyPose = ragdoll.pose;
   let shownBefore: BodyPose = shown;
+  let hands: HandsPose = EASY_HANDS;
   let impacts: readonly Impact[] = [];
   let noises: readonly Noise[] = [];
   let wetLimbs: readonly LimbInWater[] = [];
@@ -183,6 +187,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       target = nextTarget;
       ragdoll = body.state;
       [shownBefore, shown] = [shown, liftedClearOfGround(heldSteady(shownBefore, shown, ragdoll.pose, seconds), ground)];
+      hands = blendedHands(hands, handsInMotion(walker.speed, walker.swim), 1 - Math.exp(-HANDS_IN_MOTION.settlesPerSecond * seconds));
       wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
       impacts = body.impacts;
       elapsed += seconds;
@@ -215,6 +220,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       turning = createTurnState(target, walker, ground);
       ragdoll = createRagdoll(target);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
+      hands = EASY_HANDS;
     },
     carry: (passage) => {
       walker = carriedWalker(walker, passage);
@@ -230,6 +236,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     walker: () => walker,
     footDrags: () => SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))),
     body: () => shown,
+    hands: () => hands,
     headTurn: () => headTurn,
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
