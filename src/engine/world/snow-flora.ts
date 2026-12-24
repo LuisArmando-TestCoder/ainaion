@@ -3,7 +3,7 @@ import type { Vec3 } from '../math/index.ts';
 import { CAMP_FIRE_PARTS, FIRE_BASKET_PARTS } from './fire.ts';
 import { gardenPart, ownPaint, type GardenPart, type PartPaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
-import { FIRE_LIGHT_PARTS, LAMP_LIGHT_PARTS } from './light-pool.ts';
+import { LAMP_LIGHTS } from './lamp-lights.ts';
 import { along, lathe, type Loft, type Turned } from './loft.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
@@ -134,7 +134,7 @@ const berries = Array.from({ length: 12 }, (_, index) => {
 
 export const SNOW_TREES = ['violet pine', 'plum crown', 'night cypress'] as const;
 export const SNOW_BUSHES = ['mauve dome', 'spear bush', 'cane bush', 'berry bush'] as const;
-export const SNOW_WILD_KINDS = [...SNOW_TREES, ...SNOW_BUSHES, 'camp fire', 'fire basket', 'lamp post', 'lantern', 'fire light', 'lamp light'] as const;
+export const SNOW_WILD_KINDS = [...SNOW_TREES, ...SNOW_BUSHES, 'camp fire', 'fire basket', 'lamp post', 'lantern'] as const;
 export type SnowWildKind = (typeof SNOW_WILD_KINDS)[number];
 
 export const SNOW_WILD_SOLIDS: SolidSet<SnowWildKind> = {
@@ -145,10 +145,8 @@ export const SNOW_WILD_SOLIDS: SolidSet<SnowWildKind> = {
   'spear bush': { parts: spearBush, motion: 'sway', reachMetres: 62 },
   'cane bush': { parts: caneBush, motion: 'sway', reachMetres: 62 },
   'berry bush': { parts: [...domeOf(['indigo', 'cobalt', 'cornflower', 'slate'], 40, 0.62, 0.6, 0.36), ...berries], motion: 'sway', reachMetres: 62 },
-  'camp fire': { parts: CAMP_FIRE_PARTS, motion: 'still', reachMetres: 130 },
-  'fire basket': { parts: FIRE_BASKET_PARTS, motion: 'still', reachMetres: 130 },
+  'camp fire': { parts: CAMP_FIRE_PARTS, motion: 'still', reachMetres: 130, light: LAMP_LIGHTS.campFire },
+  'fire basket': { parts: FIRE_BASKET_PARTS, motion: 'still', reachMetres: 130, light: LAMP_LIGHTS.fireBasket },
   'lamp post': { parts: STREET_LAMP_POST_PARTS, motion: 'still', reachMetres: 130 },
-  lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 130 },
-  'fire light': { parts: FIRE_LIGHT_PARTS, motion: 'still', reachMetres: 100 },
-  'lamp light': { parts: LAMP_LIGHT_PARTS, motion: 'float', reachMetres: 90 },
+  lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 130, light: LAMP_LIGHTS.street },
 };

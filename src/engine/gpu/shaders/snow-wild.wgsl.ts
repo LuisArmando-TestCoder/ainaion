@@ -1,4 +1,4 @@
-/** @central Scatters the open snow on the GPU: thickets of trees and bushes that gather and thin out with a slow noise, and now and then a fire with its pool of light and a street lamp beside it, on ground kept clear around it. */
+/** @central Scatters the open snow on the GPU: thickets of trees and bushes that gather and thin out with a slow noise, and now and then a fire and a street lamp beside it, on ground kept clear around it. */
 import type { GrassLayout } from '../../world/grass-field.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { SNOW_BUSHES, SNOW_TREES, SNOW_WILD, SNOW_WILD_SOLIDS, type SnowWildKind } from '../../world/snow-flora.ts';
@@ -70,13 +70,11 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let turn = own * 6.2831853;
   if (fire) {
     emit(select(${kind('camp fire')}, ${kind('fire basket')}, pick < 0.5), root, direction, own, snowRules, turn, 1.0);
-    emit(${kind('fire light')}, root, direction, own, snowRules, turn, 1.0);
     return;
   }
   if (lamp) {
     emit(${kind('lamp post')}, root, direction, own, snowRules, turn, 1.0);
     emit(${kind('lantern')}, root, direction, own, snowRules, turn, 1.0);
-    emit(${kind('lamp light')}, root, direction, own, snowRules, turn, 1.0);
     return;
   }
   let thicket = mix(${f(W.sparsest)}, 1.0, smoothstep(${f(W.thicketFrom)}, ${f(W.thicketFull)}, gradientNoise3(direction * (PLANET_RADIUS / ${f(W.thicketMetres)}), SEED + 172u)));

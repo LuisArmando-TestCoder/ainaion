@@ -8,7 +8,7 @@ import type { WorldResources } from './world-resources.ts';
 const WORKGROUP = 64;
 const PARAM_FLOATS = GRASS.maxPatches * 4 + 4;
 
-const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+export const ADDED_LIGHT: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
 export interface ScatteredShape {
   readonly layout: GrassLayout;
@@ -30,14 +30,13 @@ export interface Casts {
 
 export interface ScatteredSolids {
   readonly meshes: readonly SolidMesh[];
-  readonly addsLight: readonly boolean[];
   readonly vertexLayout: GPUVertexBufferLayout;
   readonly instancesEach: number;
   readonly table?: Float32Array;
 }
 
 export const SOLID_ARGS = 5;
-const INSTANCE_COUNT_AT = 4;
+export const INSTANCE_COUNT_AT = 4;
 
 export interface GrassPass {
   readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
@@ -45,14 +44,17 @@ export interface GrassPass {
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
 }
 
-type PipelineFor = (addsLight: boolean) => GPURenderPipeline | undefined;
+export interface ScatteredPass extends GrassPass {
+  readonly instances: GPUBuffer;
+  readonly drawArgs: GPUBuffer;
+}
 
 interface Drawing {
   readonly startArgs: Uint32Array<ArrayBuffer>;
   readonly instanceBytes: number;
   readonly tableEntry: readonly GPUBindGroupLayoutEntry[];
   readonly vertexLayouts: GPUVertexBufferLayout[];
-  readonly draw: (pass: GPURenderPassEncoder, args: GPUBuffer, pipelineFor: PipelineFor) => void;
+  readonly draw: (pass: GPURenderPassEncoder, args: GPUBuffer, pipeline: GPURenderPipeline) => void;
   readonly bind: (layout: GPUBindGroupLayout, instances: GPUBuffer) => void;
 }
 
@@ -72,9 +74,7 @@ function bareDrawing(device: GPUDevice, shape: ScatteredShape): Drawing {
     bind: (layout, instances) => {
       group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances } }] });
     },
-    draw: (pass, args, pipelineFor) => {
-      const pipeline = pipelineFor(shape.addsLight ?? false);
-      if (!pipeline) return;
+    draw: (pass, args, pipeline) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(1, group);
       pass.drawIndirect(args, 0);
@@ -95,20 +95,19 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
     bind: (layout, instances) => {
       groups = solids.meshes.map((_, index) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: instances, offset: index * stretch, size: stretch } }, ...(table ? [{ binding: 1, resource: { buffer: table } }] : [])] }));
     },
-    draw: (pass, args, pipelineFor) =>
+    draw: (pass, args, pipeline) => {
+      pass.setPipeline(pipeline);
       buffers.forEach(({ vertices, indices }, index) => {
-        const pipeline = pipelineFor(solids.addsLight[index]!);
-        if (!pipeline) return;
-        pass.setPipeline(pipeline);
         pass.setBindGroup(1, groups[index]!);
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         pass.drawIndexedIndirect(args, index * SOLID_ARGS * 4);
-      }),
+      });
+    },
   };
 }
 
-export function createScatteredPass(device: GPUDevice, world: WorldResources, shape: ScatteredShape): GrassPass {
+export function createScatteredPass(device: GPUDevice, world: WorldResources, shape: ScatteredShape): ScatteredPass {
   const { layout } = shape;
   const { layer } = layout;
   const drawing = shape.solids ? solidDrawing(device, shape, shape.solids) : bareDrawing(device, shape);
@@ -142,7 +141,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
 
   const drawLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...drawing.tableEntry] });
   const drawModule = device.createShaderModule({ label: drawLabel, code: shape.drawWgsl });
-  const pipelineOf = (addsLight: boolean): GPURenderPipeline => device.createRenderPipeline({
+  const { addsLight = false } = shape;
+  const drawPipeline = device.createRenderPipeline({
     label: drawLabel,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
     vertex: { module: drawModule, entryPoint: shape.vertexEntry, buffers: drawing.vertexLayouts },
@@ -150,13 +150,6 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     primitive: { topology: shape.topology, cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: !addsLight, depthCompare: 'greater' },
   });
-  const pipelines = new Map<boolean, GPURenderPipeline>();
-  const pipelineFor = (addsLight: boolean): GPURenderPipeline => {
-    const ready = pipelines.get(addsLight) ?? pipelineOf(addsLight);
-    pipelines.set(addsLight, ready);
-    return ready;
-  };
-  for (const addsLight of shape.solids?.addsLight ?? [shape.addsLight ?? false]) pipelineFor(addsLight);
   const castPipeline = shape.casts && device.createRenderPipeline({
     label: `cast ${layer.name}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawLayout] }),
@@ -170,6 +163,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   let scatteredAt = -Infinity;
 
   return {
+    instances: blades,
+    drawArgs,
     scatter: (encoder, walker, seconds) => {
       const patches = grassPatches(normalize(walker), layout);
       const key = patchKey(patches);
@@ -193,12 +188,12 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     cast: (pass) => {
       if (!castPipeline) return;
       pass.setBindGroup(0, world.castingGroup);
-      drawing.draw(pass, castArgs, (addsLight) => (addsLight ? undefined : castPipeline));
+      drawing.draw(pass, castArgs, castPipeline);
     },
     draw: (pass, camera, walker) => {
       if (Math.hypot(camera[0] - walker[0], camera[1] - walker[1], camera[2] - walker[2]) > layer.visibleFrom) return;
       pass.setBindGroup(0, world.group);
-      drawing.draw(pass, drawArgs, pipelineFor);
+      drawing.draw(pass, drawArgs, drawPipeline);
     },
   };
 }

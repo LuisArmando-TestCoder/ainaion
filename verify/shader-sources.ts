@@ -20,6 +20,7 @@ import { GRASS_LAYERS, layoutOf } from '../src/engine/world/grass-field.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { CLOUD_SHADE_MAP_WGSL } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
+import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
 import { LANDMARK_LAYOUT } from '../src/engine/gpu/landmark-pass.ts';
 import { FIREFLY_LAYOUT } from '../src/engine/gpu/firefly-pass.ts';
@@ -101,6 +102,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'garden solid scatter': gardenObjectScatterWgsl(SEED, SOLID_LAYERS.garden.layout),
   'garden solids': solidDrawWgsl(SEED, SOLID_LAYERS.garden.set),
   'snow solid scatter': snowWildScatterWgsl(SEED, SOLID_LAYERS.snow.layout),
+  'garden lamp light': lampLightWgsl(SEED, SOLID_LAYERS.garden.set),
+  'snow lamp light': lampLightWgsl(SEED, SOLID_LAYERS.snow.set),
   'snow solids': solidDrawWgsl(SEED, SOLID_LAYERS.snow.set),
   'sand bed': SAND_STEP_WGSL,
   'tree growth': glowTreeStepWgsl(),

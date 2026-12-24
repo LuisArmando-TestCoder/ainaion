@@ -25,7 +25,6 @@ export function createFlowerPass(device: GPUDevice, world: WorldResources, seed:
     casts: {},
     solids: {
       meshes: FLOWER_MESHES,
-      addsLight: FLOWER_MESHES.map(() => false),
       instancesEach: flowersEach(FLOWER_LAYOUT),
       vertexLayout: { arrayStride: FLOWER_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] },
     },

@@ -4,7 +4,6 @@ import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
 import { MATTERS, type Matter } from '../../world/garden-part.ts';
 import { LEAF_SNOW } from '../../world/leaf-snow.ts';
-import { LIGHT_POOL } from '../../world/light-pool.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -45,7 +44,6 @@ const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMe
 const LAMP = ${matter('lamp')};
 const FLAME = ${matter('flame')};
 const LEAF = ${matter('leaf')};
-const POOL = ${matter('pool')};
 const GLOW = ${vec3(SOLIDS.glow)};
 
 struct SolidIn {
@@ -111,11 +109,9 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   } else if (MOTION[kind] == ${motion('float')}) {
     let pose = floatingLanternPose(sunHeight, frame.camera.w, own);
     lit = pose.lit;
-    if (kindOfMatter != POOL) {
-      upright = normalize(up + basis[0] * pose.sway.x + basis[1] * pose.sway.y);
-      root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
-      turn += pose.turn;
-    }
+    upright = normalize(up + basis[0] * pose.sway.x + basis[1] * pose.sway.y);
+    root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
+    turn += pose.turn;
   } else if (MOTION[kind] == ${motion('sway')}) {
     let bend = swaying(at.y, root, own);
     at.x += bend.x;
@@ -133,13 +129,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let reach = REACHES[kind];
   let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz));
   var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
-  var glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
-  if (kindOfMatter == POOL) {
-    let ground = groundPoint(normalize(world));
-    world = ground + normalize(ground) * ${f(LIGHT_POOL.liftMetres)};
-    let flicker = 1.0 + ${f(LIGHT_POOL.flicker)} * (sin(frame.camera.w * 11.0 + own * 30.0) * 0.6 + sin(frame.camera.w * 17.3 + own * 50.0) * 0.4);
-    glow = color * grown * select(lit, flicker * mix(0.25, 1.0, lit), MOTION[kind] == ${motion('still')});
-  }
+  let glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   var out: SolidOut;
   out.clip = clipOf(world);
   if (grown < 0.02 || (CASTS && kindOfMatter == FLAME)) {
@@ -180,10 +170,6 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
   if (cutAway(in.world)) {
     discard;
-  }
-  if (in.matter == POOL) {
-    let near = 1.0 - in.rise;
-    return vec4f(in.glow * near * near * near, 0.0);
   }
   if (in.matter == FLAME) {
     return vec4f(flameLight(in), 1.0);

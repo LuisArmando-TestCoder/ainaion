@@ -1,5 +1,6 @@
 /** @central Sets of solid things that one pass scatters and draws together: each kind is a list of painted lofts, how it moves and how far off it is drawn. SOLIDS holds how every solid moves, glows and shines, whatever set it is in. */
 import { lampLight } from './lamp-light.ts';
+import type { SolidLight } from './lamp-lights.ts';
 import type { GardenPart } from './garden-part.ts';
 
 export const MOTIONS = ['still', 'bob', 'float', 'sway'] as const;
@@ -9,6 +10,7 @@ export interface SolidKind {
   readonly parts: readonly GardenPart[];
   readonly motion: Motion;
   readonly reachMetres: number;
+  readonly light?: SolidLight;
 }
 
 export type SolidSet<Kind extends string = string> = Readonly<Record<Kind, SolidKind>>;
@@ -29,5 +31,3 @@ export const SOLIDS = {
   shineSharpness: 28,
   fadesOver: 0.15,
 } as const;
-
-export const isAddedLight = (kind: SolidKind): boolean => kind.parts.every((part) => part.matter === 'pool');

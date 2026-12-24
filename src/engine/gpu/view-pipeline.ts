@@ -14,6 +14,7 @@ import type { ForestPass } from './forest-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
+import type { SolidPass } from './solid-pass.ts';
 import type { ShipPass } from './ship-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
@@ -53,7 +54,7 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
-  readonly solids: () => readonly GrassPass[];
+  readonly solids: () => readonly SolidPass[];
   readonly trees: () => ForestPass;
   readonly portal: () => PortalPass;
 }
@@ -67,6 +68,7 @@ export type Recording = (encoder: GPUCommandEncoder) => void;
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
+  readonly solids: readonly SolidPass[];
   readonly trees: ForestPass;
   readonly portal: PortalPass;
 }
@@ -93,7 +95,11 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     whales.forget(scene);
   };
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], trees: parts.trees(), portal: parts.portal() });
+  const createLevel = (): Level => {
+    const solids = parts.solids();
+    return { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), portal: parts.portal() };
+  };
+  const levelAt = (depth: number): Level => (levels[depth] ??= createLevel());
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -164,6 +170,11 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
+  const lamplight: Stage = ({ level, scene, output, region, runs, encoder }) => {
+    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.draw(encoder(), scene, output, region));
+    return {};
+  };
+
   const blackness: Stage = ({ scene, output, region, runs, encoder }) => {
     if (runs('brea')) brea.draw(encoder(), scene, output, region);
     return {};
@@ -179,7 +190,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, blackness, burning, portals];
+  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, lamplight, blackness, burning, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);

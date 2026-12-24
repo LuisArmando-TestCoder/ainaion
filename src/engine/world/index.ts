@@ -20,7 +20,7 @@ export * from './torii.ts';
 export * from './street-lamp.ts';
 export * from './floating-lanterns.ts';
 export * from './solid-set.ts';
-export * from './light-pool.ts';
+export * from './lamp-lights.ts';
 export * from './fire.ts';
 export * from './snow-flora.ts';
 export * from './leaf-snow.ts';

@@ -1,4 +1,4 @@
-/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern and its pool of light, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. */
+/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. */
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
@@ -22,7 +22,6 @@ const FENCE = ${kind('fence')}.0;
 const GARDEN_GATE = ${kind('garden gate')}.0;
 const BENCH = ${kind('bench')}.0;
 const LANTERN = ${kind('lantern')}u;
-const LAMP_LIGHT = ${kind('lamp light')}u;
 `;
 
 export function gardenObjectScatterWgsl(seed: number, layout: GrassLayout): string {
@@ -129,7 +128,6 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   emit(u32(placed.kind), root, placed.direction, own, ruler, placed.turn, 1.0);
   if (placed.kind == LAMP_POST) {
     emit(LANTERN, root, placed.direction, own, ruler, placed.turn, 1.0);
-    emit(LAMP_LIGHT, root, placed.direction, own, ruler, placed.turn, 1.0);
   }
 }
 `;
