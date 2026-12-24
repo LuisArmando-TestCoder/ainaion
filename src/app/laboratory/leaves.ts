@@ -25,7 +25,6 @@ export const LEAVES = {
   mostLetter: 21,
   letterTall: 0.42,
   letterWide: 0.46,
-  tile: 68,
 } as const;
 
 export interface PageRoom {
@@ -45,8 +44,6 @@ export function roomFor(wide: number, tall: number, edge: number): PageRoom {
   const columns = Math.max(1, Math.min(LEAVES.mostColumns, Math.floor((inside + between) / ((isLow ? LEAVES.lowColumnWide : LEAVES.columnWide) + between))));
   return { wide, tall, edge, columns, between, columnWide: (inside - (columns - 1) * between) / columns, gap: isLow ? LEAVES.lowGap : LEAVES.gap };
 }
-
-export const tilesAcross = (room: PageRoom, isWholeRow: boolean): number => Math.max(3, Math.floor((isWholeRow ? room.wide - 2 * room.edge : room.columnWide) / LEAVES.tile));
 
 interface Fixed {
   readonly element: HTMLElement;

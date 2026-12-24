@@ -1,6 +1,7 @@
 /** @central Nothing in the laboratory scrolls: whatever the pieces and the window, each piece lands whole inside a box, none lies over another, order is kept, and every slide has its number. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ATOM_PICKER, pickerShape, pickerSlides } from '../src/app/laboratory/atom-picker.ts';
 import { roomFor } from '../src/app/laboratory/leaves.ts';
 import { LOOK } from '../src/app/laboratory/look.ts';
 import { type Box, type Piece, pour, type Room, rowsOf } from '../src/app/laboratory/pour.ts';
@@ -61,4 +62,15 @@ test('each slide knows which page it belongs to and its number there', () => {
 
 test('the look of the laboratory asks for no scrolling anywhere', () => {
   assert.doesNotMatch(LOOK, /overflow[a-z-]*:[^;]*(auto|scroll)/);
+});
+
+test('the row of atoms has slides of its own that hold every atom once and never more than fits', () => {
+  const tiles = Array.from({ length: 80 }, (_, index) => ({ units: 1 + (index % 7 === 0 ? 2 : 0) }));
+  for (const [wide, tall] of [[292, 420], [540, 230], [1180, 800], [2500, 950]] as const) {
+    const shape = pickerShape(wide, tall);
+    const slides = pickerSlides(tiles, shape);
+    assert.deepEqual(slides.flat(2), tiles);
+    assert.ok(slides.every((rows) => rows.length <= shape.rows && rows.every((row) => row.reduce((sum, { units }) => sum + units, 0) <= shape.across)));
+    assert.ok(shape.across * ATOM_PICKER.tile <= wide);
+  }
 });

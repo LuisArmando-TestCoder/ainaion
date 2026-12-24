@@ -25,17 +25,18 @@ import {
   type Place,
 } from '../../engine/matter/index.ts';
 import { bindSlides, type Leaf, leafAt, slideAt, slidesIn } from '../slides.ts';
+import { bindAtomPicker, isPicking, pickerShape, pickerSlides } from './atom-picker.ts';
 import { type Bench, createBench } from './bench.ts';
 import { type Catalogue, titled } from './catalogue.ts';
 import type { Product, Study } from './chemist.ts';
 import { type Chemistry } from './chemistry.ts';
 import { drawMolecule } from './drawing.ts';
 import { createMoleculeView, type MoleculeView } from './molecule-view.ts';
-import { layPage, type PageRoom, roomFor, tilesAcross } from './leaves.ts';
+import { layPage, type PageRoom, roomFor } from './leaves.ts';
 import { LOOK } from './look.ts';
 import { LABORATORY, PAGES, type PageName } from './page.ts';
 import { INKS, isDark, paintOf } from './paint.ts';
-import { rowsOf, type Sized } from './pour.ts';
+import type { Sized } from './pour.ts';
 import { celsiusText, countMarkup, escaped, formulaMarkup, namedFromText, nameMarkup, notationMarkup, powerMarkup, spokenMarkup, TRAIT_WORDS, weightText, whyText } from './wording.ts';
 
 export interface Proof {
@@ -71,7 +72,6 @@ export interface Laboratory {
 }
 
 const FULLEST_POWER = 34;
-const MORE_UNITS = 1;
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
@@ -173,7 +173,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     change();
     const page = place.closest<HTMLElement>('[data-page]')?.dataset.page;
     if (page) unlaid.add(page as PageName);
-    if (focused) place.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus();
+    if (focused) place.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   };
   const write = (name: string, markup: string): void => {
     if (written.get(name)?.[0] === markup) return;
@@ -311,13 +311,16 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       ...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol), symbol.length)),
       ...made.map(({ identity, molecule }) => tile(identity, formulaMarkup(countAtoms(molecule.atoms)), INKS.sand, lettersIn(countAtoms(molecule.atoms)))),
     ];
-    const across = tilesAcross(room, true);
-    const isAllSeen = tiles.reduce((sum, { units }) => sum + units, 0) <= across;
-    const seen = rowsOf(tiles, isAllSeen ? across : across - MORE_UNITS)[0] ?? [];
-    const more = isAllSeen ? '' : `<button data-act="more" data-units="1" style="--units:${MORE_UNITS}"><b>+${tiles.length - seen.length}</b><small>more</small></button>`;
+    const shape = pickerShape(room.wide - 2 * room.edge, room.tall);
+    const all = pickerSlides(tiles, shape);
     const rowOf = (row: readonly Tile[]): string => `<div class="tiles">${row.map(({ markup }) => markup).join('')}</div>`;
-    write('strip', tiles.length ? rowOf([...seen, { units: MORE_UNITS, markup: more }]) : `<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`);
-    writeEach('more', rowsOf(tiles.slice(seen.length), tilesAcross(room, false)).map((row, index) => piece(`${index ? '' : '<h2>More in the hold</h2>'}${rowOf(row)}`, 'hold')));
+    strip.toggleAttribute('data-stacked', shape.isStacked);
+    part('picker-count').hidden = all.length < 2;
+    writeEach('picker', all.length ? all.map((rows) => `<div>${rows.map(rowOf).join('')}</div>`) : [`<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`]);
+    const count = Math.max(1, all.length);
+    if (atomSlides === count) return;
+    atomSlides = count;
+    picker.settle();
   };
 
   const showTable = (): void => {
@@ -390,11 +393,14 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const lengthsNow = (): readonly number[] => PAGES.map((name) => lengths.get(name)!);
   const sheets = new Map(PAGES.map((name) => [name, find(`[data-page="${name}"] .sheet`)]));
   const tabs = [...lab.querySelectorAll<HTMLElement>('[data-go]')];
-  const showCount = ({ within, of }: Leaf): void => {
-    write('count', `${within + 1} of ${of}`);
-    write('progress', Array.from({ length: of }, (_, index) => `<i${index <= within ? ' data-passed' : ''}></i>`).join(''));
+  const showLeaf = (count: string, progress: string, { within, of }: Leaf): void => {
+    write(count, `${within + 1} of ${of}`);
+    write(progress, Array.from({ length: of }, (_, index) => `<i${index <= within ? ' data-passed' : ''}></i>`).join(''));
   };
-  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !document.activeElement?.matches('input, select'), isCalm, lengths: lengthsNow, turned: showCount }, signal);
+  const strip = part('strip');
+  let atomSlides = 1;
+  const picker = bindAtomPicker({ strip, track: part('picker'), isCalm, slides: () => atomSlides, turned: (leaf) => showLeaf('picked', 'picker-progress', leaf) }, signal);
+  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !isPicking(strip) && !document.activeElement?.matches('input, select'), isCalm, lengths: lengthsNow, turned: (leaf) => showLeaf('count', 'progress', leaf) }, signal);
   const goTo = (name: PageName): void => slides.goTo(PAGES.indexOf(name));
 
   const measureRoom = (): void => {
@@ -403,6 +409,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     room = roomFor(pages.clientWidth, sheet.clientHeight, parseFloat(getComputedStyle(sheet).paddingLeft));
     PAGES.forEach((name) => unlaid.add(name));
     slides.settle();
+    picker.settle();
     refresh();
   };
   const layOut = (name: PageName): void => {
@@ -445,15 +452,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     hold.take(atomsIn(kind, across / 2));
   };
 
-  const showMore = (): void => slides.goTo(PAGES.indexOf('molecule'), Number(part('more').querySelector<HTMLElement>('.piece')?.dataset.slide ?? 0));
-  const acts: Readonly<Record<string, () => void>> = { make, more: showMore, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
+  const acts: Readonly<Record<string, () => void>> = { make, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
   lab.addEventListener(
     'click',
     (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart, turn } = button.dataset;
+      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart, turn, pick } = button.dataset;
       if (turn) return slides.turn(Number(turn));
+      if (pick) return picker.turn(Number(pick));
       if (act) acts[act]?.();
       if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
       if (added) add(added);

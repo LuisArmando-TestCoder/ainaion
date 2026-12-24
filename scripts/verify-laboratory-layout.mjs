@@ -44,6 +44,12 @@ const breaksOn = (name, slide, slides, least) => {
   const edge = lab.getBoundingClientRect();
   const { top: ceiling, bottom: floor } = sheet.getBoundingClientRect();
   const isHere = ({ left, right }) => right > edge.left + 1 && left < edge.right - 1;
+  const picker = sheet.querySelector('.picker');
+  const isPicked = (part, { left, right }) => {
+    if (!picker?.contains(part)) return true;
+    const track = picker.getBoundingClientRect();
+    return right > track.left + 2 && left < track.right - 2;
+  };
   const wordsIn = (part) => {
     const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
     const words = [];
@@ -53,7 +59,7 @@ const breaksOn = (name, slide, slides, least) => {
       if (!currentNode.data.trim() || holder.closest('svg, option, select, [hidden]') || !holder.checkVisibility()) continue;
       const range = document.createRange();
       range.selectNodeContents(currentNode);
-      for (const rect of range.getClientRects()) if (rect.width > 1 && isHere(rect)) words.push({ text: currentNode.data.trim().slice(0, 28), holder, rect });
+      for (const rect of range.getClientRects()) if (rect.width > 1 && isHere(rect) && isPicked(holder, rect)) words.push({ text: currentNode.data.trim().slice(0, 28), holder, rect });
     }
     return words;
   };
@@ -63,7 +69,7 @@ const breaksOn = (name, slide, slides, least) => {
   }
   if (Math.abs(room.getBoundingClientRect().left + slide * edge.width) > 1) broken.add('the slide does not stand still in the window');
   if (lab.querySelector('[data-part="count"]').textContent !== `${slide + 1} of ${slides}`) broken.add(`the number reads "${lab.querySelector('[data-part="count"]').textContent}"`);
-  if (lab.querySelectorAll('.progress [data-passed]').length !== slide + 1 || lab.querySelectorAll('.progress i').length !== slides) broken.add('the progress line does not match the number');
+  if (lab.querySelectorAll('.lab-count [data-passed]').length !== slide + 1 || lab.querySelectorAll('.lab-count i').length !== slides) broken.add('the progress line does not match the number');
   const words = [...lab.querySelectorAll('.lab-close, .slide-names, .lab-count')].flatMap(wordsIn).concat(wordsIn(sheet));
   if (!wordsIn(sheet).length && ![...sheet.querySelectorAll('.piece svg')].some((drawing) => isHere(drawing.getBoundingClientRect()))) broken.add('the slide is empty');
   for (const { text, holder, rect } of words) {
@@ -88,13 +94,18 @@ const breaksOn = (name, slide, slides, least) => {
   });
   for (const button of lab.querySelectorAll('.sheet button, .sheet select, .sheet input')) {
     const rect = button.getBoundingClientRect();
-    if (button.checkVisibility() && isHere(rect) && (rect.width < least.target || rect.height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(rect.width)} by ${Math.round(rect.height)}, too small to tap`);
+    if (button.checkVisibility() && isHere(rect) && isPicked(button, rect) && (rect.width < least.target || rect.height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(rect.width)} by ${Math.round(rect.height)}, too small to tap`);
   }
   if (name === 'molecule' && slide === 0) {
     const { width, height } = sheet.querySelector('.molecule-picture').getBoundingClientRect();
     if (width < least.pictureWide || height < least.pictureTall) broken.add(`the molecule has only ${Math.round(width)} by ${Math.round(height)}`);
   }
   return [...broken];
+};
+
+const pickerNow = () => {
+  const { left, top, width, height } = document.querySelector('.molecule-picture').getBoundingClientRect();
+  return { molecule: [left, top, width, height].map(Math.round).join(), page: document.querySelector('[data-part="count"]').textContent, atoms: document.querySelector('[data-part="picked"]').textContent, slides: document.querySelectorAll('.picker > *').length };
 };
 
 const frames = (count) =>
@@ -105,7 +116,27 @@ const SETTLING_FRAMES = 40;
 const PICTURES = process.argv[2];
 if (PICTURES) await mkdir(PICTURES, { recursive: true });
 
+async function turnAtoms(where) {
+  const before = await page.evaluate(pickerNow);
+  for (let slide = 0; slide < before.slides; slide++) {
+    const now = await page.evaluate(pickerNow);
+    if (now.molecule !== before.molecule || now.page !== before.page) failures.push(`${where} atoms ${slide + 1}: turning the atoms moved the molecule or the page, from ${before.molecule} on ${before.page} to ${now.molecule} on ${now.page}`);
+    if (now.atoms !== `${slide + 1} of ${before.slides}`) failures.push(`${where} atoms ${slide + 1} of ${before.slides}: the number reads "${now.atoms}"`);
+    const broken = await page.evaluate(breaksOn, 'molecule', 0, Number(before.page.split(' of ')[1]), LEAST);
+    failures.push(...broken.map((each) => `${where} atoms ${slide + 1} of ${before.slides}: ${each}`));
+    if (PICTURES && slide === 1) await page.screenshot({ path: `${PICTURES}/${where}-more-atoms.png` });
+    if (before.slides > 1) await page.click('[data-pick="1"]');
+    await frames(3);
+  }
+  for (let slide = 1; slide < before.slides; slide++) {
+    await page.click('[data-pick="-1"]');
+    await frames(2);
+  }
+  return before.slides;
+}
+
 let seen = 0;
+let turnedAtoms = 0;
 for (const [width, height] of SIZES) {
   await page.setViewport({ width, height });
   for (const name of PAGES) {
@@ -113,6 +144,7 @@ for (const [width, height] of SIZES) {
     if (READY[name]) await page.waitForSelector(READY[name], { timeout: 30000 });
     await frames(SETTLING_FRAMES);
     const slides = await page.$eval(`[data-page="${name}"]`, (section) => Number(section.dataset.slides ?? 1));
+    if (name === 'molecule') turnedAtoms += await turnAtoms(`${width}x${height}`);
     for (let slide = 0; slide < slides; slide++) {
       const broken = await page.evaluate(breaksOn, name, slide, slides, LEAST);
       failures.push(...broken.map((each) => `${width}x${height} ${name} ${slide + 1} of ${slides}: ${each}`));
@@ -125,5 +157,5 @@ for (const [width, height] of SIZES) {
 }
 await browser.close();
 server.close();
-console.log(failures.length ? failures.join('\n') : `ok ${PAGES.length} pages on ${seen} slides at ${SIZES.length} window sizes, nothing scrolls and nothing is cut off`);
+console.log(failures.length ? failures.join('\n') : `ok ${PAGES.length} pages on ${seen} slides and ${turnedAtoms} slides of atoms at ${SIZES.length} window sizes, nothing scrolls and nothing is cut off`);
 if (failures.length) process.exit(1);

@@ -14,17 +14,18 @@ export const LOOK = `
 .lab :is(sub, sup) { font-size: 0.7em; line-height: 0; }
 .lab [hidden] { display: none !important; }
 
-.lab .slides { inset: 0; mask: none; }
+.lab > .slides { inset: 0; mask: none; }
 .lab .slide { position: relative; padding: 0; contain: strict; scroll-snap-align: none; }
 .stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .lab .slide-names { position: absolute; }
 .lab-close { position: absolute; left: var(--edge); top: var(--edge); opacity: 0.75; }
 .lab-close::before { content: ""; position: absolute; inset: -12px; }
 .lab-close:is(:hover, :focus-visible) { opacity: 1; }
-.lab-count { position: absolute; right: var(--edge); top: var(--edge); display: grid; grid-template-columns: 1.6em minmax(3.6em, auto) 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
-.lab-count button { position: relative; opacity: 0.75; }
-.lab-count button::before { content: ""; position: absolute; inset: -12px -4px; }
-.lab-count button:is(:hover, :focus-visible) { opacity: 1; text-decoration: none; }
+.lab-count { position: absolute; right: var(--edge); top: var(--edge); }
+.count { display: grid; grid-template-columns: 1.6em minmax(3.6em, auto) 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.count button { position: relative; opacity: 0.75; }
+.count button::before { content: ""; position: absolute; inset: -12px -4px; }
+.count button:is(:hover, :focus-visible) { opacity: 1; text-decoration: none; }
 .progress { position: absolute; inset: calc(100% + 5px) 0 auto; display: flex; gap: 3px; }
 .progress i { flex: 1; height: 2px; background: #fff; opacity: 0.35; transition: opacity 0.3s; }
 .progress i[data-passed] { opacity: 1; }
@@ -70,7 +71,13 @@ export const LOOK = `
 .lab input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: #fff; }
 .foot { position: absolute; text-align: center; }
 .foot:not(:empty) { padding-block: 4px; }
-.strip { position: absolute; }
+.strip { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; }
+.strip[data-stacked] { grid-template-columns: minmax(0, 1fr); }
+.strip[data-stacked] .count { grid-row: 1; justify-self: end; }
+.lab .picker { position: relative; mask: none; clip-path: inset(0 1px); text-shadow: inherit; }
+.picker > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.strip .count { position: relative; margin-bottom: 7px; font-size: var(--read); }
+.strip .count button { min-height: 24px; min-width: 24px; line-height: 24px; }
 .tiles { display: flex; gap: 4px; }
 .tiles button { flex: 0 0 auto; width: calc(var(--units) * 68px - 4px); padding: 6px 6px 6px 0; display: flex; flex-direction: column; }
 .tiles :is(b, small) { white-space: nowrap; }
