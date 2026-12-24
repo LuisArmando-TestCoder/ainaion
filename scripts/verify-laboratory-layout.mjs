@@ -1,13 +1,15 @@
+/** @central Fails when anything in the laboratory scrolls, is cut off, runs over something else or is too small to read or tap, on any slide of any page, at many window sizes. Everything that does not fit must have gone to a further slide by itself, and each slide must show its number. */
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const SIZES = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [936, 780], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1080]];
+const SIZES = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [936, 780], [1240, 1035], [1024, 768], [1280, 720], [1440, 900], [1474, 1232], [1920, 1080], [2560, 1080]];
 const PAGES = ['molecule', 'atoms', 'pairs', 'shelf', 'method'];
 const LEAST = { target: 24, letter: 11, pictureWide: 110, pictureTall: 130 };
-const TITLES = { molecule: '[data-part="name"] h1', pairs: '[data-part="pair"] h2', shelf: '.shelved h2' };
-const LONG_NAME = '1-Amino-3-{2-[amino(oxo)methyl]diazenyl}-2-formyl-1,3-dioxopropan-2-yl 2-(4-methylidenecyclohexa-2,5-dien-1-ylidene)propanoate';
+const RICH_MIX = { C: 11, H: 12, N: 4, O: 5, S: 2 };
+const LONG_NAME_LETTERS = 60;
+const READY = { pairs: '[data-part="pair"] h2', shelf: '.shelved h2' };
 
 const html = await readFile('dist/laboratory.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
@@ -20,38 +22,28 @@ await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'gpu', {
 await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.laboratory?.bench.picture().reading?.isComplete, { timeout: 30000 });
-await page.evaluate(() => {
-  document.querySelector('.lab').removeAttribute('data-alone');
+await page.evaluate((mix) => {
   document.querySelector('.lab-close').hidden = false;
   const { bench } = window.laboratory;
   bench.make();
-  for (const kind of ['C', 'N', 'S', 'Fe']) bench.change(kind, 1);
-});
+  bench.fill(mix);
+}, RICH_MIX);
 await page.waitForFunction(() => window.laboratory.bench.picture().reading?.isComplete, { timeout: 60000 });
-await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+const longest = await page.evaluate(() => {
+  const { bench } = window.laboratory;
+  bench.make();
+  return bench.picture().products[0].name.text;
+});
+if (longest.length < LONG_NAME_LETTERS) failures.push(`"${longest}" is too short to try a long name with`);
 
-const breaksOn = (name, least, longName, title) => {
+const breaksOn = (name, slide, slides, least) => {
   const lab = document.querySelector('.lab');
-  const room = document.querySelector(`[data-page="${name}"]`);
+  const room = lab.querySelector(`[data-page="${name}"]`);
   const sheet = room.querySelector('.sheet');
   const broken = new Set();
-  if (title) room.querySelector(title).replaceChildren(longName);
-  if (name === 'molecule') {
-    const heading = room.querySelector(title);
-    heading.dataset.length = 'endless';
-    const sizeOf = (element) => parseFloat(getComputedStyle(element).fontSize);
-    if (sizeOf(heading) > 0.6 * sizeOf(heading.closest('.title'))) broken.add('a very long name is written as large as a short one');
-  }
-  const clipped = (element, rect) => {
-    let { left, top, right, bottom } = rect;
-    for (let holder = element.parentElement; holder && holder !== lab; holder = holder.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(holder);
-      const edge = holder.getBoundingClientRect();
-      if (overflowX !== 'visible') [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
-      if (overflowY !== 'visible') [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
-    }
-    return { left, top, right, bottom };
-  };
+  const edge = lab.getBoundingClientRect();
+  const { top: ceiling, bottom: floor } = sheet.getBoundingClientRect();
+  const isHere = ({ left, right }) => right > edge.left + 1 && left < edge.right - 1;
   const wordsIn = (part) => {
     const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
     const words = [];
@@ -61,53 +53,77 @@ const breaksOn = (name, least, longName, title) => {
       if (!currentNode.data.trim() || holder.closest('svg, option, select, [hidden]') || !holder.checkVisibility()) continue;
       const range = document.createRange();
       range.selectNodeContents(currentNode);
-      for (const rect of range.getClientRects()) if (rect.width > 1) words.push({ text: currentNode.data.trim().slice(0, 28), holder, whole: rect, seen: clipped(holder, rect) });
+      for (const rect of range.getClientRects()) if (rect.width > 1 && isHere(rect)) words.push({ text: currentNode.data.trim().slice(0, 28), holder, rect });
     }
     return words;
   };
-  const header = [...lab.querySelectorAll('.lab-close, .slide-names')].flatMap(wordsIn);
-  const scrollers = [sheet, ...sheet.querySelectorAll('.molecule-text, .molecule-made, .molecule-recipe')].filter((each) => each.scrollHeight > each.clientHeight + 1);
-  const edge = room.getBoundingClientRect();
-  for (const share of [0, 0.5, 1]) {
-    for (const scroller of scrollers) scroller.scrollTop = share * (scroller.scrollHeight - scroller.clientHeight);
-    const words = [...header, ...wordsIn(sheet)];
-    for (const { text, holder, whole } of words) {
-      if (parseFloat(getComputedStyle(holder).fontSize) < least.letter && !holder.closest('sup, sub')) broken.add(`"${text}" is too small to read`);
-      if (!holder.closest('.strip') && (whole.left < edge.left - 1 || whole.right > edge.right + 1)) broken.add(`"${text}" leaves the window`);
+  for (const each of lab.querySelectorAll('*')) {
+    const { overflowX, overflowY } = getComputedStyle(each);
+    if (!each.matches('.slides') && [overflowX, overflowY].some((overflow) => overflow === 'auto' || overflow === 'scroll')) broken.add(`${each.className || each.tagName} can scroll`);
+  }
+  if (Math.abs(room.getBoundingClientRect().left + slide * edge.width) > 1) broken.add('the slide does not stand still in the window');
+  if (lab.querySelector('[data-part="count"]').textContent !== `${slide + 1} of ${slides}`) broken.add(`the number reads "${lab.querySelector('[data-part="count"]').textContent}"`);
+  if (lab.querySelectorAll('.progress [data-passed]').length !== slide + 1 || lab.querySelectorAll('.progress i').length !== slides) broken.add('the progress line does not match the number');
+  const words = [...lab.querySelectorAll('.lab-close, .slide-names, .lab-count')].flatMap(wordsIn).concat(wordsIn(sheet));
+  if (!wordsIn(sheet).length && ![...sheet.querySelectorAll('.piece svg')].some((drawing) => isHere(drawing.getBoundingClientRect()))) broken.add('the slide is empty');
+  for (const { text, holder, rect } of words) {
+    if (parseFloat(getComputedStyle(holder).fontSize) * holder.currentCSSZoom < least.letter && !holder.closest('sup, sub')) broken.add(`"${text}" is too small to read`);
+    if (rect.left < edge.left - 1 || rect.right > edge.right + 1) broken.add(`"${text}" leaves the window`);
+    if (sheet.contains(holder) && (rect.top < ceiling - 6 || rect.bottom > floor + 3)) broken.add(`"${text}" is cut off`);
+  }
+  words.forEach((a, index) => {
+    for (const b of words.slice(index + 1)) {
+      const wide = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+      const tall = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+      if (wide > 1.5 && tall >= 0.34 * Math.min(a.rect.height, b.rect.height)) broken.add(`"${a.text}" runs over "${b.text}"`);
     }
-    const shown = words.filter(({ seen }) => seen.right - seen.left > 1 && seen.bottom - seen.top > 1);
-    shown.forEach((a, index) => {
-      for (const b of shown.slice(index + 1)) {
-        const wide = Math.min(a.seen.right, b.seen.right) - Math.max(a.seen.left, b.seen.left);
-        const tall = Math.min(a.seen.bottom, b.seen.bottom) - Math.max(a.seen.top, b.seen.top);
-        const isStacked = tall < 0.34 * Math.min(a.whole.height, b.whole.height);
-        if (wide > 1.5 && !isStacked) broken.add(`"${a.text}" runs over "${b.text}"`);
-      }
-    });
+  });
+  for (const drawing of sheet.querySelectorAll('.piece svg, .molecule-picture')) {
+    const rect = drawing.getBoundingClientRect();
+    if (isHere(rect) && (rect.left < edge.left - 1 || rect.right > edge.right + 1 || rect.top < ceiling - 6 || rect.bottom > floor + 3)) broken.add('a drawing is cut off');
   }
-  for (const each of [sheet, ...sheet.querySelectorAll('.molecule-text, .molecule-made, .molecule-recipe, .table-room')]) if (each.scrollWidth > each.clientWidth + 1) broken.add(`${each.className} is ${each.scrollWidth - each.clientWidth}px wider than its place`);
-  for (const button of [...sheet.querySelectorAll('button, select, input')]) {
-    const { width, height } = button.getBoundingClientRect();
-    if (button.checkVisibility() && (width < least.target || height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(width)} by ${Math.round(height)}, too small to tap`);
+  const pieces = [...sheet.querySelectorAll('.piece, .strip, .foot, .molecule-picture')].filter((each) => each.checkVisibility() && each.offsetHeight && getComputedStyle(each).position === 'absolute').map((each) => ({ name: each.textContent.trim().slice(0, 24), rect: each.getBoundingClientRect() })).filter(({ rect }) => isHere(rect));
+  pieces.forEach((a, index) => {
+    for (const b of pieces.slice(index + 1)) if (Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left) > 1 && Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > 1) broken.add(`the piece "${a.name}" lies over "${b.name}"`);
+  });
+  for (const button of lab.querySelectorAll('.sheet button, .sheet select, .sheet input')) {
+    const rect = button.getBoundingClientRect();
+    if (button.checkVisibility() && isHere(rect) && (rect.width < least.target || rect.height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(rect.width)} by ${Math.round(rect.height)}, too small to tap`);
   }
-  if (name === 'molecule') {
+  if (name === 'molecule' && slide === 0) {
     const { width, height } = sheet.querySelector('.molecule-picture').getBoundingClientRect();
     if (width < least.pictureWide || height < least.pictureTall) broken.add(`the molecule has only ${Math.round(width)} by ${Math.round(height)}`);
   }
   return [...broken];
 };
 
+const frames = (count) =>
+  page.evaluate(async (many) => {
+    for (let frame = 0; frame < many; frame++) await new Promise(requestAnimationFrame);
+  }, count);
+const SETTLING_FRAMES = 40;
+const PICTURES = process.argv[2];
+if (PICTURES) await mkdir(PICTURES, { recursive: true });
+
+let seen = 0;
 for (const [width, height] of SIZES) {
   await page.setViewport({ width, height });
   for (const name of PAGES) {
     await page.evaluate((next) => window.laboratory.goTo(next), name);
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    if (TITLES[name]) await page.waitForSelector(TITLES[name], { timeout: 30000 });
-    const broken = await page.evaluate(breaksOn, name, LEAST, LONG_NAME, TITLES[name]);
-    failures.push(...broken.map((each) => `${width}x${height} ${name}: ${each}`));
+    if (READY[name]) await page.waitForSelector(READY[name], { timeout: 30000 });
+    await frames(SETTLING_FRAMES);
+    const slides = await page.$eval(`[data-page="${name}"]`, (section) => Number(section.style.getPropertyValue('--slides') || 1));
+    for (let slide = 0; slide < slides; slide++) {
+      const broken = await page.evaluate(breaksOn, name, slide, slides, LEAST);
+      failures.push(...broken.map((each) => `${width}x${height} ${name} ${slide + 1} of ${slides}: ${each}`));
+      if (PICTURES) await page.screenshot({ path: `${PICTURES}/${width}x${height}-${name}-${slide + 1}.png` });
+      await page.click('[data-turn="1"]');
+      await frames(3);
+    }
+    seen += slides;
   }
 }
 await browser.close();
 server.close();
-console.log(failures.length ? failures.join('\n') : `ok ${PAGES.length} pages at ${SIZES.length} window sizes`);
+console.log(failures.length ? failures.join('\n') : `ok ${PAGES.length} pages on ${seen} slides at ${SIZES.length} window sizes, nothing scrolls and nothing is cut off`);
 if (failures.length) process.exit(1);

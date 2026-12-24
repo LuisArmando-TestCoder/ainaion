@@ -1,6 +1,7 @@
-/** @central Draws the molecule and leaves everything around it clear. It is given the atoms and rods to show and a size, and fills one texture. */
+/** @central Draws the molecule and leaves everything around it clear. Its atoms mirror a tiny blurred copy of the world's own picture, taken on the same device, so nothing leaves the graphics card. It is given the atoms and rods to show and a size, and fills one texture. */
 import { type GpuContext } from './context.ts';
-import { MOLECULE_PICTURE, moleculeShader } from './shaders/molecule.wgsl.ts';
+import { createFullscreenPass } from './fullscreen.ts';
+import { mirrorShader, MOLECULE_PICTURE, moleculeShader } from './shaders/molecule.wgsl.ts';
 
 export type Colour = readonly [number, number, number];
 
@@ -24,33 +25,21 @@ export interface MoleculeScene {
   readonly rods: readonly DrawnRod[];
   readonly seconds: number;
   readonly zoom: number;
-  readonly backdrop: { readonly corner: readonly [number, number]; readonly size: readonly [number, number] };
 }
 
 export interface MoleculePass {
+  readonly mirror: (world: GPUTexture) => void;
   readonly draw: (scene: MoleculeScene, width: number, height: number) => void;
   readonly release: () => void;
 }
 
-const SCENE_FLOATS = 12;
-const BACKDROP_LEVELS = 6;
+const SCENE_FLOATS = 8;
 const ATOM_FLOATS = 8;
 const ROD_FLOATS = 16;
 const BYTES = 4;
+const MIRROR_FORMAT = 'rgba8unorm-srgb';
 
-function backdropTexture(device: GPUDevice, picture: HTMLImageElement): GPUTexture {
-  const [width, height] = [picture.naturalWidth, picture.naturalHeight];
-  const texture = device.createTexture({ label: 'molecule backdrop', size: [width, height], mipLevelCount: BACKDROP_LEVELS, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-  for (let mipLevel = 0; mipLevel < BACKDROP_LEVELS; mipLevel++) {
-    const size = [Math.max(1, width >> mipLevel), Math.max(1, height >> mipLevel)] as const;
-    const shrunk = new OffscreenCanvas(...size);
-    shrunk.getContext('2d')?.drawImage(picture, 0, 0, ...size);
-    device.queue.copyExternalImageToTexture({ source: shrunk }, { texture, mipLevel }, size);
-  }
-  return texture;
-}
-
-export function createMoleculePass({ device, format, present }: GpuContext, picture: HTMLImageElement): MoleculePass {
+export function createMoleculePass({ device, format, present }: GpuContext): MoleculePass {
   const module = device.createShaderModule({ label: 'molecule', code: moleculeShader });
   const pipeline = device.createRenderPipeline({ label: 'molecule', layout: 'auto', vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets: [{ format }] }, primitive: { topology: 'triangle-list' } });
   const sceneFloats = new Float32Array(SCENE_FLOATS);
@@ -60,14 +49,20 @@ export function createMoleculePass({ device, format, present }: GpuContext, pict
   const sceneBuffer = bufferFor('molecule scene', sceneFloats, GPUBufferUsage.UNIFORM);
   const atomBuffer = bufferFor('molecule atoms', atomFloats, GPUBufferUsage.STORAGE);
   const rodBuffer = bufferFor('molecule rods', rodFloats, GPUBufferUsage.STORAGE);
-  const backdrop = backdropTexture(device, picture);
-  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
-  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [sceneBuffer, atomBuffer, rodBuffer].map((buffer, binding) => ({ binding, resource: { buffer } as GPUBindingResource })).concat([{ binding: 3, resource: backdrop.createView() }, { binding: 4, resource: sampler }]) });
+  const mirrored = device.createTexture({ label: 'mirrored world', size: [...MOLECULE_PICTURE.mirror], format: MIRROR_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+  const mirrorPass = createFullscreenPass(device, 'mirrored world', mirrorShader, MIRROR_FORMAT, ['color', 'sampler']);
+  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [sceneBuffer, atomBuffer, rodBuffer].map((buffer, binding) => ({ binding, resource: { buffer } as GPUBindingResource })).concat([{ binding: 3, resource: mirrored.createView() }, { binding: 4, resource: sampler }]) });
   return {
+    mirror: (world) => {
+      const encoder = device.createCommandEncoder({ label: 'mirrored world' });
+      mirrorPass.run(encoder, mirrorPass.bind(world.createView(), sampler), mirrored.createView());
+      device.queue.submit([encoder.finish()]);
+    },
     draw: (scene, width, height) => {
       const atoms = scene.atoms.slice(0, MOLECULE_PICTURE.mostAtoms);
       const rods = scene.rods.slice(0, MOLECULE_PICTURE.mostBonds);
-      sceneFloats.set([width, height, scene.seconds, atoms.length, rods.length, scene.zoom, 0, 0, ...scene.backdrop.corner, ...scene.backdrop.size]);
+      sceneFloats.set([width, height, scene.seconds, atoms.length, rods.length, scene.zoom, 0, 0]);
       atoms.forEach((atom, index) => atomFloats.set([...atom.place, atom.radius, ...atom.paint, atom.lean], index * ATOM_FLOATS));
       rods.forEach((rod, index) => rodFloats.set([...rod.from, rod.radius, ...rod.to, 0, ...rod.paintFrom, 0, ...rod.paintTo, 0], index * ROD_FLOATS));
       device.queue.writeBuffer(sceneBuffer, 0, sceneFloats);
@@ -81,6 +76,6 @@ export function createMoleculePass({ device, format, present }: GpuContext, pict
       pass.end();
       device.queue.submit([encoder.finish()]);
     },
-    release: () => [sceneBuffer, atomBuffer, rodBuffer, backdrop].forEach((each) => each.destroy()),
+    release: () => [sceneBuffer, atomBuffer, rodBuffer, mirrored].forEach((each) => each.destroy()),
   };
 }

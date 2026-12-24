@@ -13,7 +13,7 @@ const FIRST_ROCK_RADIUS = 5;
 const cabinet = createCabinet('ainaion-laboratory', atomsIn('stone', FIRST_ROCK_RADIUS));
 let visit = new AbortController();
 const open = (): void => {
-  window.laboratory = cabinet.open(document.body, { canMine: true, onClose: undefined }, visit.signal);
+  window.laboratory = cabinet.open(document.body, { canMine: true, world: undefined, onClose: undefined }, visit.signal);
 };
 window.reopenLaboratory = () => {
   visit.abort();

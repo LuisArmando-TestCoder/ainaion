@@ -1,5 +1,23 @@
-/** @central The molecule hanging free in front of the meadow, which its atoms mirror. Atoms are true spheres and bonds true rods, met by each ray of light. Everything around it stays clear. */
-export const MOLECULE_PICTURE = { mostAtoms: 72, mostBonds: 88, reach: 1 } as const;
+/** @central The molecule hanging free in front of the living world, which its atoms mirror. Atoms are true spheres and bonds true rods, met by each ray of light. Everything around it stays clear. */
+import { COVER_WGSL } from './screen.wgsl.ts';
+
+export const MOLECULE_PICTURE = { mostAtoms: 72, mostBonds: 88, reach: 1, mirror: [64, 36], mirrorSamples: 6 } as const;
+
+export const mirrorShader = `
+${COVER_WGSL}
+@group(0) @binding(0) var world: texture_2d<f32>;
+@group(0) @binding(1) var smooth_: sampler;
+
+@fragment fn fragmentMain(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let size = vec2f(${MOLECULE_PICTURE.mirror.join('.0, ')}.0);
+  var sum = vec3f(0.0);
+  for (var i = 0; i < ${MOLECULE_PICTURE.mirrorSamples ** 2}; i++) {
+    let beside = (vec2f(f32(i % ${MOLECULE_PICTURE.mirrorSamples}), f32(i / ${MOLECULE_PICTURE.mirrorSamples})) + 0.5) / ${MOLECULE_PICTURE.mirrorSamples}.0 - 0.5;
+    sum += pow(textureSampleLevel(world, smooth_, (at.xy + beside * 2.0) / size, 0.0).rgb, vec3f(2.2));
+  }
+  return vec4f(sum / ${MOLECULE_PICTURE.mirrorSamples ** 2}.0, 1.0);
+}
+`;
 
 export const moleculeShader = `
 struct Scene {
@@ -10,15 +28,13 @@ struct Scene {
   zoom: f32,
   unusedA: f32,
   unusedB: f32,
-  corner: vec2f,
-  span: vec2f,
 }
 struct Atom { place: vec4f, paint: vec4f }
 struct Rod { from_: vec4f, to_: vec4f, paintFrom: vec4f, paintTo: vec4f }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var<storage, read> atoms: array<Atom>;
 @group(0) @binding(2) var<storage, read> rods: array<Rod>;
-@group(0) @binding(3) var backdrop: texture_2d<f32>;
+@group(0) @binding(3) var world: texture_2d<f32>;
 @group(0) @binding(4) var smooth_: sampler;
 
 const GLOW_REACH = ${(MOLECULE_PICTURE.reach * 1.45).toFixed(3)};
@@ -34,12 +50,8 @@ const DUSK = vec3f(0.16, 0.19, 0.36);
 
 fn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 
-fn meadow(across: vec2f, blur: f32) -> vec3f {
-  return textureSampleLevel(backdrop, smooth_, clamp(scene.corner + across * scene.span, vec2f(0.002), vec2f(0.998)), blur).rgb;
-}
-
 fn room(direction: vec3f) -> vec3f {
-  let seen = meadow(vec2f(0.5 + direction.x * 0.9, 0.5 - direction.y * 0.7), 4.5);
+  let seen = textureSampleLevel(world, smooth_, vec2f(0.5 + direction.x * 0.45, 0.5 - direction.y * 0.45), 0.0).rgb;
   return seen * 1.7 + DUSK * 0.16 * max(direction.y, 0.0);
 }
 

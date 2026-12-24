@@ -8,6 +8,7 @@ import {
   elementOf,
   formulaParts,
   countAtoms,
+  type Counts,
   gramsOf,
   type Hold,
   isElement,
@@ -23,16 +24,18 @@ import {
   type Molecule,
   type Place,
 } from '../../engine/matter/index.ts';
-import { bindSlides, slideAt } from '../slides.ts';
+import { bindSlides, type Leaf, leafAt, slideAt, slidesIn } from '../slides.ts';
 import { type Bench, createBench } from './bench.ts';
 import { type Catalogue, titled } from './catalogue.ts';
 import type { Product, Study } from './chemist.ts';
 import { type Chemistry } from './chemistry.ts';
 import { drawMolecule } from './drawing.ts';
 import { createMoleculeView, type MoleculeView } from './molecule-view.ts';
+import { layPage, type PageRoom, roomFor, tilesAcross } from './leaves.ts';
 import { LOOK } from './look.ts';
-import { LABORATORY, PAGES, type PageName, type Views } from './page.ts';
+import { LABORATORY, PAGES, type PageName } from './page.ts';
 import { INKS, isDark, paintOf } from './paint.ts';
+import { rowsOf, type Sized } from './pour.ts';
 import { celsiusText, countMarkup, escaped, formulaMarkup, namedFromText, nameMarkup, notationMarkup, powerMarkup, spokenMarkup, TRAIT_WORDS, weightText, whyText } from './wording.ts';
 
 export interface Proof {
@@ -50,41 +53,52 @@ export interface LaboratoryParts {
   readonly names: Names;
   readonly notes: ReadonlyMap<string, string>;
   readonly proof: Proof;
-  readonly views: Views;
+  readonly world: GPUDevice | undefined;
   readonly canMine: boolean;
   readonly onClose: (() => void) | undefined;
+}
+
+interface Tile extends Sized {
+  readonly markup: string;
 }
 
 export interface Laboratory {
   readonly bench: Bench;
   readonly goTo: (page: PageName) => void;
+  readonly mirror: (world: GPUTexture) => void;
   readonly draw: () => void;
   readonly isReady: Promise<void>;
 }
 
 const FULLEST_POWER = 34;
+const MORE_UNITS = 1;
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
 const NAME_LENGTHS = { short: 14, long: 30, longest: 60 } as const;
 
-const FOLD = { mainSpan: 5, middleSpan: 4, middleRows: 5, innerRows: 10, innerAcross: 8 } as const;
+const NAMES_PER_PIECE = 14;
 
-const placeInTable = ({ group, period, block, number }: Element): string => {
-  if (block === 'f' || !group) {
-    const along = number - (period === 6 ? 57 : 89);
-    const step = along - 1;
-    const row = FOLD.innerRows + (period - 6) * 2 + period - 2 + Math.floor(step / FOLD.innerAcross);
-    return `--column:${along + 3};--row:${period + 3};--fold-column:${(step % FOLD.innerAcross) * FOLD.mainSpan + 1} / span ${FOLD.mainSpan};--fold-row:${row}`;
-  }
-  const isMain = group < 3 || group > 12;
-  const across = isMain ? (group < 3 ? group - 1 : group - 11) : group - 3;
-  const span = isMain ? FOLD.mainSpan : FOLD.middleSpan;
-  return `--column:${group};--row:${period};--fold-column:${across * span + 1} / span ${span};--fold-row:${isMain ? period : period + FOLD.middleRows}`;
+const BLOCKS = [['main', 8], ['middle', 10], ['inner', 8]] as const;
+type Block = (typeof BLOCKS)[number][0];
+const INNER_ACROSS = 8;
+
+const blockOf = ({ group, block }: Element): Block => (block === 'f' || !group ? 'inner' : group < 3 || group > 12 ? 'main' : 'middle');
+
+const placeInTable = (element: Element): string => {
+  const { group, period, number } = element;
+  const style = (column: number, row: number, ownColumn: number, ownRow: number): string => `--column-whole:${column};--row-whole:${row};--column-own:${ownColumn};--row-own:${ownRow}`;
+  const along = number - (period === 6 ? 57 : 89);
+  if (blockOf(element) === 'inner') return style(along + 3, period + 3, (along % INNER_ACROSS) + 1, (period - 6) * 2 + Math.floor(along / INNER_ACROSS) + 1);
+  if (blockOf(element) === 'middle') return style(group!, period, group! - 2, period - 3);
+  return style(group!, period, group! < 3 ? group! : group! - 10, period);
 };
 
 const cell = (element: Element, data: string, isChosen: boolean, amount: string, full: number): string =>
   `<button data-key="${element.symbol}" ${data}${amount ? '' : ' data-none'} aria-pressed="${isChosen}" aria-label="${element.name}" style="${placeInTable(element)};--full:${full.toFixed(1)}%;--fill:${paintOf(element.symbol)}"><b>${element.symbol}</b><small>${amount}</small><i class="line"></i></button>`;
+const tableOf = (cellOf: (element: Element) => string): readonly string[] => BLOCKS.map(([block, across]) => `<div class="piece block" style="--across:${across}">${ELEMENTS.filter((element) => blockOf(element) === block).map(cellOf).join('')}</div>`);
+
+const piece = (markup: string, lane = '', kind = ''): string => (markup ? `<div class="piece ${kind}"${lane && ` data-lane="${lane}"`}>${markup}</div>` : '');
 
 const lengthOf = (name: string): string => Object.entries(NAME_LENGTHS).find(([, most]) => name.length <= most)?.[0] ?? 'endless';
 const heading = (name: string, under = ''): string => `<h1 data-length="${lengthOf(name)}">${nameMarkup(name)}</h1>${under ? `<small>${under}</small>` : ''}`;
@@ -117,7 +131,7 @@ function leanDrawing(a: Element, b: Element, lean: number): string {
 
 function proofDrawing({ points }: Proof): string {
   const most = 14000;
-  const [wide, tall, left, low] = [520, 330, 68, 292];
+  const [wide, tall, left, low] = [390, 330, 68, 288];
   const x = (value: number): number => left + (value / most) * (wide - left - 12);
   const y = (value: number): number => low - (value / most) * (low - 14);
   const dots = points.filter(([real]) => real! < most).map(([real, found]) => `<circle cx="${x(real!).toFixed(1)}" cy="${y(found!).toFixed(1)}" r="3.4" fill="${INKS.ember}" fill-opacity=".62"/>`);
@@ -135,7 +149,7 @@ function widestBend(molecule: Molecule, places: readonly Place[]): { readonly at
 }
 
 export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal: AbortSignal): Laboratory {
-  const { hold, catalogue, names, notes, proof, views } = parts;
+  const { hold, catalogue, names, notes, proof } = parts;
   const lab = document.createElement('div');
   lab.className = 'lab';
   lab.setAttribute('role', 'dialog');
@@ -150,16 +164,38 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     return found;
   };
   const part = (name: string): HTMLElement => find(`[data-part="${name}"]`);
-  const written = new Map<string, string>();
-  const write = (name: string, markup: string): void => {
-    if (written.get(name) === markup) return;
-    const place = part(name);
+  const written = new Map<string, readonly string[]>();
+  const unlaid = new Set<PageName>(PAGES);
+  const lengths = new Map<PageName, number>(PAGES.map((name) => [name, 1]));
+  let room: PageRoom | undefined;
+  const keepingFocus = (place: HTMLElement, change: () => void): void => {
     const focused = document.activeElement instanceof HTMLElement && place.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
-    place.innerHTML = markup;
-    written.set(name, markup);
+    change();
+    const page = place.closest<HTMLElement>('[data-page]')?.dataset.page;
+    if (page) unlaid.add(page as PageName);
     if (focused) place.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus();
   };
-  lab.querySelectorAll<HTMLImageElement>('[data-view]').forEach((image) => (image.src = views[image.dataset.view as PageName]));
+  const write = (name: string, markup: string): void => {
+    if (written.get(name)?.[0] === markup) return;
+    written.set(name, [markup]);
+    const place = part(name);
+    keepingFocus(place, () => (place.innerHTML = markup));
+  };
+  const writeEach = (name: string, elements: readonly string[]): void => {
+    const next = elements.filter(Boolean);
+    const last = written.get(name) ?? [];
+    if (next.length === last.length && next.every((markup, index) => markup === last[index])) return;
+    written.set(name, next);
+    const place = part(name);
+    keepingFocus(place, () => {
+      while (place.children.length > next.length) place.lastElementChild!.remove();
+      next.forEach((markup, index) => {
+        const child = place.children[index];
+        if (!child) place.insertAdjacentHTML('beforeend', markup);
+        else if (markup !== last[index]) child.outerHTML = markup;
+      });
+    });
+  };
   const chemistry = parts.openChemistry(signal);
   const bench = createBench(hold, catalogue, chemistry);
   const pages = part('pages');
@@ -212,13 +248,14 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       const wanted = spending[kind]!;
       const have = hold.countOf(kind);
       const paint = isElement(kind) ? paintOf(kind) : INKS.sand;
-      return `<div class="portion"><h2><i class="swatch" style="--fill:${paint}"></i>${escaped(nameOf(kind))}</h2><span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Less ${escaped(nameOf(kind))}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="More ${escaped(nameOf(kind))}">+</button></span>${countMarkup(wanted)}${notationMarkup(wanted)}${have < wanted ? `<span class="short">The hold has ${have ? spokenMarkup(have) : 'none'}</span>` : ''}</div>`;
+      return `<div class="piece portion" data-lane="recipe"><h2><i class="swatch" style="--fill:${paint}"></i>${escaped(nameOf(kind))}</h2><span class="steps"><button data-key="less-${kind}" data-step="-1" data-kind="${kind}" aria-label="Less ${escaped(nameOf(kind))}">−</button><output>${portions}</output><button data-key="more-${kind}" data-step="1" data-kind="${kind}" aria-label="More ${escaped(nameOf(kind))}">+</button></span>${countMarkup(wanted)}${notationMarkup(wanted)}${have < wanted ? `<span class="short">The hold has ${have ? spokenMarkup(have) : 'none'}</span>` : ''}</div>`;
     });
-    write('portions', rows.join('') || '<p>Pick atoms from the row below. Each tap drops in one step.</p>');
+    writeEach('portions', rows.length ? rows : [piece('Pick atoms from the row below. Each tap drops in one step.', 'recipe')]);
     write('step', spokenMarkup(10n ** BigInt(bench.power())));
     find<HTMLInputElement>('#lab-power').value = String(bench.power());
     lab.querySelectorAll<HTMLElement>('[data-join]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.join === 'whole') === bench.staysWhole())));
     write('join', bench.staysWhole() ? 'Every atom stays in one molecule, if it can.' : 'Atoms settle however they like. Heat pulls them apart.');
+    if (part('heat').hidden !== bench.staysWhole()) unlaid.add('molecule');
     part('heat').hidden = bench.staysWhole();
     write('degrees', `${bench.celsius().toLocaleString('en')} °C`);
     find<HTMLInputElement>('#lab-heat').value = String(bench.celsius());
@@ -231,7 +268,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     find<HTMLButtonElement>('[data-act="empty"]').disabled = !bench.atoms().length;
     if (!products.length) {
       write('name', bench.atoms().length ? heading('Joining', formulaMarkup(countAtoms(bench.atoms()))) : heading('Nothing joined yet'));
-      return write('result', '');
+      return writeEach('result', []);
     }
     const [first] = products;
     const isOne = products.length === 1 && first!.each === 1;
@@ -248,32 +285,47 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       facts.push(['This much weighs', weightText(gramsOf(batch, massOf(counts)))]);
       if (reading.traits.includes('fuel')) facts.push(['Burning gives', `${perKilogram(reading.heats.burning ?? 0, counts).toFixed(1)} MJ/kg`]);
     }
-    const falls = reading?.settled.length && (reading.heats.settling ?? 0) > CLEAR_FALL ? `<p>Left to itself it would rather be ${listProducts(reading.settled)}.</p>` : '';
-    const ash = reading?.burnt.length && reading.traits.includes('fuel') ? `<p>Burns to ${listProducts(reading.burnt)}.</p>` : '';
-    const traits = isOne ? (reading?.traits ?? []).map((trait) => `<li><b>${TRAIT_WORDS[trait][0]}.</b> ${TRAIT_WORDS[trait][1]}</li>`).join('') : '';
+    const falls = reading?.settled.length && (reading.heats.settling ?? 0) > CLEAR_FALL ? `Left to itself it would rather be ${listProducts(reading.settled)}.` : '';
+    const ash = reading?.burnt.length && reading.traits.includes('fuel') ? `Burns to ${listProducts(reading.burnt)}.` : '';
+    const traits = isOne ? (reading?.traits ?? []).map((trait) => piece(`<b>${TRAIT_WORDS[trait][0]}.</b> ${TRAIT_WORDS[trait][1]}`, 'made')) : [];
     const measured = [known?.melts && `melts at ${celsiusText(known.melts)}`, known?.boils && `boils at ${celsiusText(known.boils)}`, known?.ignites && `catches fire at ${celsiusText(known.ignites)}`, known?.warming && known.warming > 1 && `warms the air ${known.warming.toLocaleString('en')} times as much as carbon dioxide`].filter(Boolean).join(', ');
     const source = known?.compound ? ` <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${known.compound}" target="_blank" rel="noopener">PubChem</a>` : '';
-    const people = isOne && known && (measured || source) ? `<p>Measured by people: ${measured || 'on record'}.${source}</p>` : '';
+    const people = isOne && known && (measured || source) ? `Measured by people: ${measured || 'on record'}.${source}` : '';
     const amount = batch * BigInt(first!.each);
     const naming = isOne && molecule.atoms.length > 1 ? `<br>${namedFromText(first!.name, known?.name)}` : '';
     write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}${naming}`));
-    write('result', `<div>${countMarkup(amount)}${notationMarkup(amount)}</div>${listed(facts)}${traits && `<ul class="traits">${traits}</ul>`}${falls}${ash}${people}`);
+    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(listed(facts), 'made'), ...traits, ...[falls, ash, people].map((told) => piece(told, 'made'))]);
     if (!view) write('flat', reading ? drawMolecule(molecule, places, escaped(title)) : '');
   };
 
   const showStrip = (): void => {
     const owned = ELEMENTS.filter(({ symbol }) => hold.countOf(symbol) > 0n).sort((a, b) => Number(hold.countOf(b.symbol) / 1000n - hold.countOf(a.symbol) / 1000n));
     const made = catalogue.entries().filter(({ identity }) => hold.countOf(identity) > 0n);
-    const tile = (kind: string, label: string, paint: string): string => `<button data-key="tile-${kind}" data-add="${kind}" aria-label="Add ${escaped(nameOf(kind))}" style="--fill:${paint};--full:100%"><b>${label}</b><small>${powerMarkup(hold.countOf(kind)).replace(/^[\d.]+ × /, '')}</small><i class="line"></i></button>`;
-    write('strip', [...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol))), ...made.map(({ identity, molecule }) => tile(identity, formulaMarkup(countAtoms(molecule.atoms)), INKS.sand))].join('') || `<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`);
+    if (!room) return;
+    const tile = (kind: string, label: string, paint: string, letters: number): Tile => {
+      const units = letters < 5 ? 1 : letters < 11 ? 2 : 3;
+      return { units, markup: `<button data-key="tile-${kind}" data-add="${kind}" data-units="${units}" aria-label="Add ${escaped(nameOf(kind))}" style="--units:${units};--fill:${paint};--full:100%"><b>${label}</b><small>${powerMarkup(hold.countOf(kind)).replace(/^[\d.]+ × /, '')}</small><i class="line"></i></button>` };
+    };
+    const lettersIn = (counts: Counts): number => formulaParts(counts).reduce((sum, [symbol, count]) => sum + symbol.length + (count > 1 ? String(count).length : 0), 0);
+    const tiles = [
+      ...owned.map(({ symbol }) => tile(symbol, symbol, paintOf(symbol), symbol.length)),
+      ...made.map(({ identity, molecule }) => tile(identity, formulaMarkup(countAtoms(molecule.atoms)), INKS.sand, lettersIn(countAtoms(molecule.atoms)))),
+    ];
+    const across = tilesAcross(room, true);
+    const isAllSeen = tiles.reduce((sum, { units }) => sum + units, 0) <= across;
+    const seen = rowsOf(tiles, isAllSeen ? across : across - MORE_UNITS)[0] ?? [];
+    const more = isAllSeen ? '' : `<button data-act="more" data-units="1" style="--units:${MORE_UNITS}"><b>+${tiles.length - seen.length}</b><small>more</small></button>`;
+    const rowOf = (row: readonly Tile[]): string => `<div class="tiles">${row.map(({ markup }) => markup).join('')}</div>`;
+    write('strip', tiles.length ? rowOf([...seen, { units: MORE_UNITS, markup: more }]) : `<p>${parts.canMine ? 'The hold is empty. Break an asteroid on the Atoms page.' : 'The hold is empty. Fly up and break asteroids, and their atoms land here. Until then, pick atoms on the Atoms page to see what they would make.'}</p>`);
+    writeEach('more', rowsOf(tiles.slice(seen.length), tilesAcross(room, false)).map((row, index) => piece(`${index ? '' : '<h2>More in the hold</h2>'}${rowOf(row)}`, 'hold')));
   };
 
   const showTable = (): void => {
-    write('table', ELEMENTS.map((element) => {
+    writeEach('table', tableOf((element) => {
       const count = hold.countOf(element.symbol);
       const { power } = scientific(count);
       return cell(element, `data-about="${element.symbol}"`, element.symbol === about, count ? `10<sup>${power}</sup>` : '', count ? Math.max(6, (power / FULLEST_POWER) * 100) : 0);
-    }).join(''));
+    }));
   };
   const showAtom = (): void => {
     const element = elementOf(about);
@@ -289,15 +341,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       ['Pull on electrons', `${element.guessed.includes('pull') ? 'about ' : ''}${element.pull.toFixed(2)}`],
       ['Radius', `${Math.round(element.radii[0]! * 100)} pm`],
     ];
-    write('about', `<p>${escaped(notes.get(about) ?? '')}</p><div>${countMarkup(count)}${notationMarkup(count)}</div>${listed(facts)}${shellRings(element)}`);
+    writeEach('about', [escaped(notes.get(about) ?? ''), `${countMarkup(count)}${notationMarkup(count)}`, listed(facts), shellRings(element)].map((told) => piece(told)));
   };
 
   const showStrengths = (): void => {
     const [a, b] = pair;
-    write('pairs', ELEMENTS.map((element) => {
+    writeEach('pairs', tableOf((element) => {
       const strength = meetingOf(a, element.symbol)?.strength;
       return cell(element, `data-with="${element.symbol}"`, element.symbol === b, strength === undefined ? '' : `${Math.round(strength)}`, Math.min(100, ((strength ?? 0) / TIGHTEST) * 100));
-    }).join(''));
+    }));
   };
   const showPair = (): void => {
     const [a, b] = pair;
@@ -308,9 +360,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const known = simplest && names.find(simplest.identity);
     const isLump = isMetal(first) && isMetal(second);
     write('meeting', `${heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`)}${counts ? `<button data-recipe="${formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',')}">Join these atoms</button>` : ''}`);
-    const facts = meeting ? `${leanDrawing(first, second, meeting.lean)}${listed([['One bond holds with', `${Math.round(meeting.strength)} kJ/mol`], ['Bond length', `${Math.round(meeting.length * 100)} pm`]])}` : '';
-    const made = simplest && counts ? `<div><h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${namedFromText(simplest.name, known?.name)}</p><p>${isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.'}</p></div>${drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? simplest.name.text))}` : '';
-    write('pair', `<p>${whyText(a, b, meeting)}</p>${facts}${made}`);
+    const facts = meeting ? [leanDrawing(first, second, meeting.lean), listed([['One bond holds with', `${Math.round(meeting.strength)} kJ/mol`], ['Bond length', `${Math.round(meeting.length * 100)} pm`]])] : [];
+    const made = simplest && counts ? [`<h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${namedFromText(simplest.name, known?.name)}</p>`, isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.', drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? simplest.name.text))] : [];
+    writeEach('pair', [whyText(a, b, meeting), ...facts, ...made].map((told) => piece(told)));
     write('pairs-note', `Every number is one bond with ${first.name.toLowerCase()}, in kJ/mol. Tap an atom to pair it. Tap the paired atom again to follow it instead.`);
   };
 
@@ -319,35 +371,63 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const named = catalogue.entries().filter(({ known }) => known).length;
     write('shelf-title', made.length ? `${made.length} ${made.length === 1 ? 'molecule' : 'molecules'} made` : 'Nothing made yet');
     write('shelf-note', `${named} of ${names.size.toLocaleString('en')} common names on record found so far. Everything else goes by its scientific name. Pour a molecule back to join it with others, or take it apart to get its atoms back.`);
-    write('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
+    writeEach('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p>${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
-    }).join(''));
+      return `<article class="piece shelved"><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p class="weight">${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
+    }));
     drawShelf();
   };
 
   const showMethod = (): void => {
-    write('proof-title', `Checked against ${proof.molecules.toLocaleString('en')} measured molecules: half are within ${proof.middlePercentOff}%, nine in ten within ${proof.ninetyPercentWithin}%`);
-    write('proof', proofDrawing(proof));
-    const right = proof.built.filter(([, name]) => name).length;
-    write('built-title', `${right} of ${proof.built.length} well-known molecules rebuilt correctly from loose atoms`);
-    write('built', proof.built.filter(([, name]) => name).map(([, name]) => `<li>${escaped(titled(name!))}</li>`).join(''));
+    write('proof', piece(`<h2>Checked against ${proof.molecules.toLocaleString('en')} measured molecules: half are within ${proof.middlePercentOff}%, nine in ten within ${proof.ninetyPercentWithin}%</h2>${proofDrawing(proof)}`, '', 'proof'));
+    const right = proof.built.flatMap(([, name]) => (name ? [`<li>${escaped(titled(name))}</li>`] : []));
+    const lists = Array.from({ length: Math.ceil(right.length / NAMES_PER_PIECE) }, (_, index) => right.slice(index * NAMES_PER_PIECE, (index + 1) * NAMES_PER_PIECE).join(''));
+    writeEach('built', lists.map((names, index) => piece(`${index ? '' : `<h2>${right.length} of ${proof.built.length} well-known molecules rebuilt correctly from loose atoms</h2>`}<ul class="built">${names}</ul>`)));
   };
 
   const PAGE_DUTIES: Readonly<Record<PageName, readonly (() => void)[]>> = { molecule: [], atoms: [showTable, showAtom], pairs: [showStrengths, showPair], shelf: [showShelf], method: [showMethod] };
-  const duties: (() => void)[] = [];
+  const lengthsNow = (): readonly number[] => PAGES.map((name) => lengths.get(name)!);
+  const sheets = new Map(PAGES.map((name) => [name, find(`[data-page="${name}"] .sheet`)]));
+  const tabs = [...lab.querySelectorAll<HTMLElement>('[data-go]')];
+  const showCount = ({ within, of }: Leaf): void => {
+    write('count', `${within + 1} of ${of}`);
+    write('progress', Array.from({ length: of }, (_, index) => `<i${index <= within ? ' data-passed' : ''}></i>`).join(''));
+  };
+  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !document.activeElement?.matches('input, select'), isCalm, lengths: lengthsNow, turned: showCount }, signal);
+  const goTo = (name: PageName): void => slides.goTo(PAGES.indexOf(name));
+
+  const measureRoom = (): void => {
+    if (signal.aborted) return;
+    const sheet = sheets.get(shown)!;
+    room = roomFor(pages.clientWidth, sheet.clientHeight, parseFloat(getComputedStyle(sheet).paddingLeft));
+    PAGES.forEach((name) => unlaid.add(name));
+    slides.settle();
+    refresh();
+  };
+  const layOut = (name: PageName): void => {
+    if (!room) return;
+    unlaid.delete(name);
+    const count = layPage(name, sheets.get(name)!, room);
+    if (count === lengths.get(name)) return;
+    lengths.set(name, count);
+    find(`[data-page="${name}"]`).style.setProperty('--slides', String(count));
+    part(`stops-${name}`).innerHTML = Array.from({ length: count }, (_, index) => `<i class="stop" style="left:${(100 * index) / count}%"></i>`).join('');
+    slides.settle();
+  };
+  const duties: (() => void)[] = PAGES.flatMap((name) => PAGE_DUTIES[name]);
   const show = (): void => {
-    if (isStale) duties.splice(0, duties.length, ...PAGE_DUTIES[shown], showResult, showPortions, showStrip);
+    if (isStale) duties.unshift(...PAGE_DUTIES[shown], showResult, showPortions, showStrip);
     isStale = false;
-    duties.shift()?.();
+    const next = duties.shift();
+    next?.();
+    for (let index = duties.indexOf(next!); index >= 0; index = duties.indexOf(next!)) duties.splice(index, 1);
+    const waiting = unlaid.has(shown) ? shown : PAGES.find((name) => unlaid.has(name));
+    if (waiting) layOut(waiting);
   };
   const refresh = (): void => {
     isStale = true;
   };
-  const tabs = [...lab.querySelectorAll<HTMLElement>('[data-go]')];
-  const slides = bindSlides({ track: pages, names: tabs, isShown: () => !document.activeElement?.matches('input, select'), isCalm }, signal);
-  const goTo = (name: PageName): void => slides.turn(PAGES.indexOf(name) - tabs.findIndex((each) => each.getAttribute('aria-current') === 'true'));
   const add = (kind: string): void => {
     says = bench.change(kind, 1) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
     refresh();
@@ -363,13 +443,15 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     hold.take(atomsIn(kind, across / 2));
   };
 
-  const acts: Readonly<Record<string, () => void>> = { make, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
+  const showMore = (): void => slides.goTo(PAGES.indexOf('molecule'), Number(part('more').querySelector<HTMLElement>('.piece')?.dataset.slide ?? 0));
+  const acts: Readonly<Record<string, () => void>> = { make, more: showMore, mine, rearrange: bench.rearrange, empty: bench.empty, close: () => parts.onClose?.() };
   lab.addEventListener(
     'click',
     (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart } = button.dataset;
+      const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart, turn } = button.dataset;
+      if (turn) return slides.turn(Number(turn));
       if (act) acts[act]?.();
       if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
       if (added) add(added);
@@ -401,30 +483,29 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   pages.addEventListener(
     'scroll',
     () => {
-      const name = PAGES[slideAt(pages.scrollLeft, pages.clientWidth, PAGES.length)];
+      const name = PAGES[leafAt(slideAt(pages.scrollLeft, pages.clientWidth, slidesIn(lengthsNow())), lengthsNow()).name];
       if (!name || name === shown) return;
       shown = name;
       refresh();
     },
     { signal, passive: true },
   );
-  const scrollsItself = (place: EventTarget): boolean => place instanceof HTMLElement && place.scrollHeight > place.clientHeight + 1 && getComputedStyle(place).overflowY === 'auto';
-  pages.addEventListener('wheel', (event) => {
-    if (event.composedPath().some(scrollsItself)) event.stopImmediatePropagation();
-  }, { signal, passive: true, capture: true });
   pages.addEventListener('pointerdown', (event) => {
-    if (event.target instanceof Element && event.target.closest('canvas, input, select, .strip')) event.stopImmediatePropagation();
+    if (event.target instanceof Element && event.target.closest('canvas, input, select')) event.stopImmediatePropagation();
   }, { signal, capture: true });
 
   find('[data-act="close"]').hidden = !parts.onClose;
-  lab.toggleAttribute('data-alone', !parts.onClose);
   part('mine').hidden = !parts.canMine;
+  const watching = new ResizeObserver(measureRoom);
+  watching.observe(pages);
+  signal.addEventListener('abort', () => watching.disconnect(), { once: true, signal: new AbortController().signal });
+  void document.fonts.ready.then(measureRoom);
   bench.watch(refresh);
   const unwatch = hold.watch(refresh);
   signal.addEventListener('abort', unwatch, { once: true, signal: new AbortController().signal });
   bench.fill(FIRST_RECIPE);
   pages.focus({ preventScroll: true });
-  const isReady = createMoleculeView(canvas, lab.querySelector<HTMLImageElement>('[data-view="molecule"]')!, bench, isCalm, signal).then(
+  const isReady = createMoleculeView(canvas, parts.world, bench, isCalm, signal).then(
     (ready) => {
       if (signal.aborted) return ready.release();
       view = ready;
@@ -446,6 +527,6 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     },
     signal,
   );
-  return { bench, goTo, isReady, draw: () => view?.draw(1) };
+  return { bench, goTo, isReady, mirror: (world) => view?.mirror(world), draw: () => view?.draw(1) };
 }
 

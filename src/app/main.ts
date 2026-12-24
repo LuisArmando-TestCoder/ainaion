@@ -27,6 +27,7 @@ import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
 import { createShipAdventure } from './ship-adventure.ts';
 import { createCabinet } from './laboratory/cabinet.ts';
+import { atomsIn } from '../engine/matter/index.ts';
 import { createShipLaboratory } from './ship-laboratory.ts';
 import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
@@ -60,6 +61,7 @@ const WRECK_SEED = 17;
 const MEETING_LOOK = { aside: 0.3, up: 0.9 } as const;
 const WRECK_VIEW_METRES = 24;
 const WADING_METRES = 0.25;
+const FIRST_ROCK_RADIUS = 5;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
@@ -140,8 +142,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const { ground } = simulation;
   const kindUnder = (position: Vec3): GroundKind => ground.kindAt?.(normalize(position)) ?? groundKindAt(planet, position);
   const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite), herd.whales);
-  const cabinet = createCabinet('ainaion-hold');
-  const laboratory = createShipLaboratory(document.body, cabinet, () => !menu.isOpen(), signal);
+  const isLaboratoryFirst = document.body.dataset.opens === 'laboratory';
+  const cabinet = isLaboratoryFirst ? createCabinet('ainaion-laboratory', atomsIn('stone', FIRST_ROCK_RADIUS)) : createCabinet('ainaion-hold');
+  const laboratory = createShipLaboratory(document.body, cabinet, { canMine: isLaboratoryFirst, world: gpu.device }, () => !menu.isOpen(), signal);
   const adventure = createShipAdventure({
     hold: cabinet.hold,
     flock: skyFlock,
@@ -450,22 +453,22 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light() }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
-    stats = renderer.render(viewFor(output, detail), output, adventure.isSeated() ? new Set([...skipped, 'figure' as const]) : skipped);
+    stats = renderer.render(viewFor(output, detail), output, adventure.isSeated() || laboratory.isOpen() ? new Set([...skipped, 'figure' as const]) : skipped);
   };
 
   const readout = createReadout(document.getElementById('clock'), [speedElement, document.querySelector('[data-speed]')]);
   let scale = startingScale();
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = stepBlend;
-    motion.step(frameSeconds, menu.isOpen());
-    sound.slow(laboratory.isOpen() ? 1 : motion.openness());
-    if (laboratory.isOpen()) return;
+    motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
+    sound.slow(motion.openness());
     scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const ratio = pixelRatioOf(scale);
     const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
+    laboratory.mirror(output);
     readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, localClock(simulation.walker().position, simulation.seconds()), isSpeedShown);
   };
 
@@ -490,6 +493,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
     openMenu: (seconds) => motion.step(seconds, true),
+    showFrame: (seconds) => draw(1, seconds),
     growTree: renderer.growTree,
     settleGas: () => renderer.settleGas(simulation.seconds()),
     profile: (output, frames) =>
@@ -520,8 +524,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   });
   if (!params.has('frozen') && !params.has('at')) watchCrossing();
   document.body.dataset.state = 'running';
+  if (isLaboratoryFirst) laboratory.open();
   if (params.has('frozen')) return;
-  startFixedStepLoop({ step, draw, timeScale: () => (laboratory.isOpen() ? 0 : motion.pace()) }, signal);
+  startFixedStepLoop({ step, draw, timeScale: motion.pace }, signal);
 }
 
 function play(): void {

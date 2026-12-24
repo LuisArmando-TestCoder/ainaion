@@ -1,8 +1,16 @@
-/** @central How pages laid side by side are turned: by name, by arrow key, by wheel, by dragging with the mouse and by the browser's own swipe. It works on any track of slides, so the menu and other full pages move alike; how they look is look.css. */
+/** @central How pages laid side by side are turned: by name, by arrow key, by wheel, by dragging with the mouse and by the browser's own swipe. A name may stand for one slide or for several in a row. It works on any track of slides, so the menu and other full pages move alike; how they look is look.css. */
 export const SLIDES = { quietMilliseconds: 140, againMilliseconds: 700, leastWheel: 4, leastDrag: 48 } as const;
+
+export interface Leaf {
+  readonly name: number;
+  readonly within: number;
+  readonly of: number;
+}
 
 export interface Slides {
   readonly turn: (by: number) => void;
+  readonly goTo: (name: number, within?: number) => void;
+  readonly settle: () => void;
 }
 
 export interface SlideParts {
@@ -10,6 +18,8 @@ export interface SlideParts {
   readonly names: readonly HTMLElement[];
   readonly isShown: () => boolean;
   readonly isCalm: () => boolean;
+  readonly lengths?: () => readonly number[];
+  readonly turned?: (leaf: Leaf) => void;
 }
 
 export type WheelTurn = (deltaX: number, deltaY: number, milliseconds: number) => -1 | 0 | 1;
@@ -29,25 +39,58 @@ export function createWheelTurn(): WheelTurn {
 
 export const slideAt = (scrolled: number, width: number, count: number): number => Math.max(0, Math.min(count - 1, Math.round(scrolled / Math.max(1, width))));
 
-export function bindSlides({ track, names, isShown, isCalm }: SlideParts, signal: AbortSignal): Slides {
+export const slidesIn = (lengths: readonly number[]): number => lengths.reduce((sum, length) => sum + length, 0);
+
+export function leafAt(index: number, lengths: readonly number[]): Leaf {
+  let before = 0;
+  for (const [name, of] of lengths.entries()) {
+    if (index < before + of) return { name, within: Math.max(0, index - before), of };
+    before += of;
+  }
+  const last = lengths.length - 1;
+  return { name: last, within: lengths[last]! - 1, of: lengths[last]! };
+}
+
+export const indexOfLeaf = (name: number, within: number, lengths: readonly number[]): number => slidesIn(lengths.slice(0, name)) + Math.min(within, (lengths[name] ?? 1) - 1);
+
+export function bindSlides({ track, names, isShown, isCalm, lengths = () => names.map(() => 1), turned }: SlideParts, signal: AbortSignal): Slides {
   const wheelTurn = createWheelTurn();
-  let shown = 0;
+  let shown: Leaf = { name: 0, within: 0, of: 1 };
+  let left = 0;
+  let isTurning = false;
   let pressedAt: number | undefined;
   const mark = (index: number): void => {
-    shown = index;
-    names.forEach((name, each) => name.setAttribute('aria-current', String(each === index)));
+    shown = leafAt(index, lengths());
+    left = index * track.clientWidth;
+    names.forEach((name, each) => name.setAttribute('aria-current', String(each === shown.name)));
+    turned?.(shown);
   };
-  const goTo = (index: number): void => {
-    const next = Math.max(0, Math.min(names.length - 1, index));
-    track.scrollTo({ left: next * track.clientWidth, behavior: isCalm() ? 'instant' : 'smooth' });
-    mark(next);
+  const show = (index: number, behavior: ScrollBehavior): void => {
+    mark(Math.max(0, Math.min(slidesIn(lengths()) - 1, index)));
+    isTurning = behavior === 'smooth' && track.scrollLeft !== left;
+    track.scrollTo({ left, behavior });
   };
+  const slideTo = (index: number): void => show(index, isCalm() ? 'instant' : 'smooth');
+  const goTo = (name: number, within = 0): void => slideTo(indexOfLeaf(name, within, lengths()));
   const turn = (by: number): void => {
-    if (names[shown + by] && by !== 0) goTo(shown + by);
+    const next = indexOfLeaf(shown.name, shown.within, lengths()) + by;
+    if (by !== 0 && next >= 0 && next < slidesIn(lengths())) slideTo(next);
+  };
+  const settle = (): void => {
+    const index = indexOfLeaf(shown.name, shown.within, lengths());
+    if (isTurning && index * track.clientWidth === left) return mark(index);
+    show(index, 'instant');
   };
   const heard = { signal };
   names.forEach((name, index) => name.addEventListener('click', () => goTo(index), heard));
-  track.addEventListener('scrollend', () => mark(slideAt(track.scrollLeft, track.clientWidth, names.length)), heard);
+  track.addEventListener(
+    'scrollend',
+    () => {
+      isTurning = false;
+      mark(slideAt(track.scrollLeft, track.clientWidth, slidesIn(lengths())));
+    },
+    heard,
+  );
   track.addEventListener('wheel', (event) => turn(wheelTurn(event.deltaX, event.deltaY, event.timeStamp)), { passive: true, signal });
   track.addEventListener('pointerdown', (event) => (pressedAt = event.pointerType === 'mouse' ? event.clientX : undefined), heard);
   window.addEventListener(
@@ -71,5 +114,5 @@ export function bindSlides({ track, names, isShown, isCalm }: SlideParts, signal
     heard,
   );
   mark(0);
-  return { turn };
+  return { turn, goTo, settle };
 }

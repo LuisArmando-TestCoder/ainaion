@@ -4,18 +4,19 @@ import { elementOf, leansOn, type Place } from '../../engine/matter/index.ts';
 import type { Bench } from './bench.ts';
 import { linear, paintOf } from './paint.ts';
 
-export const MOLECULE_VIEW = { closest: 0.42, turnPerSecond: 0.32, dragTurn: 0.008, zoom: 3.1, mostPixels: 1.15e6, easing: 6, rodRadius: 0.13, rodGap: 0.2 } as const;
+export const MOLECULE_VIEW = { closest: 0.72, turnPerSecond: 0.32, dragTurn: 0.008, zoom: 3.1, mostPixels: 1.15e6, easing: 6, rodRadius: 0.13, rodGap: 0.2 } as const;
 
 export interface MoleculeView {
+  readonly mirror: (world: GPUTexture) => void;
   readonly draw: (seconds: number) => void;
   readonly release: () => void;
 }
 
 type Turned = [number, number, number];
 
-export async function createMoleculeView(canvas: HTMLCanvasElement, backdrop: HTMLImageElement, bench: Bench, isCalm: () => boolean, signal: AbortSignal): Promise<MoleculeView> {
-  const [gpu] = await Promise.all([createGpuContext(canvas, 'premultiplied'), backdrop.decode()]);
-  const pass: MoleculePass = createMoleculePass(gpu, backdrop);
+export async function createMoleculeView(canvas: HTMLCanvasElement, world: GPUDevice | undefined, bench: Bench, isCalm: () => boolean, signal: AbortSignal): Promise<MoleculeView> {
+  const gpu = await createGpuContext(canvas, 'premultiplied', world);
+  const pass: MoleculePass = createMoleculePass(gpu);
   let yaw = 0.4;
   let pitch = 0.3;
   let scale = 0.4;
@@ -40,9 +41,11 @@ export async function createMoleculeView(canvas: HTMLCanvasElement, backdrop: HT
   const radiusOf = (symbol: string): number => 0.24 + elementOf(symbol).radii[0]! * 0.3;
 
   return {
+    mirror: pass.mirror,
     release: () => {
       pass.release();
-      gpu.device.destroy();
+      gpu.context.unconfigure();
+      if (!world) gpu.device.destroy();
     },
     draw: (seconds) => {
       clock += seconds;
@@ -67,16 +70,12 @@ export async function createMoleculeView(canvas: HTMLCanvasElement, backdrop: HT
         });
       });
       const shrink = Math.sqrt(Math.min(1, MOLECULE_VIEW.mostPixels / (wide * tall * devicePixelRatio ** 2))) * devicePixelRatio;
-      const [own, room] = [canvas.getBoundingClientRect(), backdrop.getBoundingClientRect()];
-      const cover = Math.max(room.width / backdrop.naturalWidth, room.height / backdrop.naturalHeight);
-      const [seenWide, seenTall] = [backdrop.naturalWidth * cover, backdrop.naturalHeight * cover];
       pass.draw(
         {
           atoms: at.map((place, atom) => ({ place, radius: radiusOf(molecule.atoms[atom]!) * scale, paint: paints[atom]!, lean: Math.max(-1, Math.min(1, leans[atom]!)) })),
           rods,
           seconds: clock,
           zoom: MOLECULE_VIEW.zoom * Math.min(1, wide / tall),
-          backdrop: { corner: [(own.left - room.left + (seenWide - room.width) / 2) / seenWide, (own.top - room.top + (seenTall - room.height) / 2) / seenTall], size: [own.width / seenWide, own.height / seenTall] },
         },
         Math.max(1, Math.round(wide * shrink)),
         Math.max(1, Math.round(tall * shrink)),

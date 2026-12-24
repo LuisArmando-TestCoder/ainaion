@@ -24,7 +24,7 @@ beforeEach(() => {
   Object.assign(globalThis, { window: new EventTarget() });
   const element = { setAttribute: (name: string) => marked.add(name), removeAttribute: (name: string) => marked.delete(name) } as unknown as HTMLElement;
   const cabinet = { open: (_: HTMLElement, __: unknown, signal: AbortSignal) => void visits.push(signal) } as unknown as Parameters<typeof createShipLaboratory>[1];
-  laboratory = createShipLaboratory(element, cabinet, () => mayOpen, playing.signal);
+  laboratory = createShipLaboratory(element, cabinet, { canMine: false, world: undefined }, () => mayOpen, playing.signal);
 });
 
 afterEach(() => {

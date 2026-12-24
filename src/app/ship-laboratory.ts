@@ -1,5 +1,6 @@
-/** @central Opens the laboratory over the world and closes it again. While it is open the world waits, so the ship hangs where it was, and no key reaches the pilot or the menu. */
+/** @central Opens the laboratory over the world and closes it again. While it is open the world lives on behind it as slowly as behind the menu, and no key reaches the pilot or the menu. */
 import type { Cabinet } from './laboratory/cabinet.ts';
+import type { Laboratory, LaboratoryParts } from './laboratory/laboratory.ts';
 
 export const LABORATORY_KEY = 'KeyL';
 const CLOSING_KEYS: readonly string[] = [LABORATORY_KEY, 'Escape', 'Backquote'];
@@ -7,20 +8,23 @@ const CLOSING_KEYS: readonly string[] = [LABORATORY_KEY, 'Escape', 'Backquote'];
 export interface ShipLaboratory {
   readonly isOpen: () => boolean;
   readonly open: () => void;
+  readonly mirror: (world: GPUTexture) => void;
 }
 
-export function createShipLaboratory(page: HTMLElement, cabinet: Pick<Cabinet, 'open'>, mayOpen: () => boolean, signal: AbortSignal): ShipLaboratory {
+export function createShipLaboratory(page: HTMLElement, cabinet: Pick<Cabinet, 'open'>, how: Pick<LaboratoryParts, 'canMine' | 'world'>, mayOpen: () => boolean, signal: AbortSignal): ShipLaboratory {
   let visit: AbortController | undefined;
+  let shown: Laboratory | undefined;
   const close = (): void => {
     visit?.abort();
     visit = undefined;
+    shown = undefined;
     page.removeAttribute('data-laboratory');
   };
   const open = (): void => {
     if (visit) return;
     visit = new AbortController();
     page.setAttribute('data-laboratory', '');
-    cabinet.open(page, { canMine: false, onClose: close }, visit.signal);
+    shown = cabinet.open(page, { ...how, onClose: close }, visit.signal);
   };
   window.addEventListener(
     'keydown',
@@ -35,5 +39,5 @@ export function createShipLaboratory(page: HTMLElement, cabinet: Pick<Cabinet, '
     { signal, capture: true },
   );
   signal.addEventListener('abort', close, { once: true });
-  return { isOpen: () => visit !== undefined, open };
+  return { isOpen: () => visit !== undefined, open, mirror: (world) => shown?.mirror(world) };
 }

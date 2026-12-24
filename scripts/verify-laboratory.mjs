@@ -11,6 +11,7 @@ const LIMITS = { longestTaskMilliseconds: 16, grownKilobytesPerMix: 12, grownKil
 const LARGE_JARS = [{ C: 6, H: 6 }, { C: 10, H: 14, N: 2 }, { C: 12, H: 20, O: 4 }, { C: 9, H: 16, O: 5, N: 3, S: 3 }];
 const MIXES = 8;
 const OPENINGS = 12;
+const FILLING_FRAMES = 40;
 
 const html = await readFile('dist/laboratory.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
@@ -39,6 +40,9 @@ const mix = async (recipe) => {
   await page.waitForFunction(() => window.laboratory.bench.picture().reading?.isComplete, { timeout: 60000, polling: 100 });
 };
 const held = async () => {
+  await page.evaluate(async (frames) => {
+    for (let frame = 0; frame < frames; frame++) await new Promise(requestAnimationFrame);
+  }, FILLING_FRAMES);
   await session.send('HeapProfiler.collectGarbage');
   await session.send('HeapProfiler.collectGarbage');
   const { JSHeapUsedSize, Nodes } = await page.metrics();
