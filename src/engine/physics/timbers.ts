@@ -15,6 +15,7 @@ export const TIMBER_PLAY = {
   onIt: 0.4,
   keepsIn: 0.26,
   keptReach: 0.9,
+  meetsLanding: 0.3,
   cracksFor: 0.22,
   followsAlong: 0.3,
   followsWithin: 3,
@@ -87,7 +88,8 @@ interface Swing {
 const STILL: Pick<BoardMotion, 'velocity' | 'spin' | 'stillFor' | 'awakeFor'> = { velocity: [0, 0, 0], spin: [0, 0, 0], stillFor: 0, awakeFor: 0 };
 const NEARBY = Math.cos(TIMBER_PLAY.nearby / PLANET.radius);
 
-const isInside = (deck: Deck, { aside, past }: Floor): boolean => past === 0 && Math.abs(aside) <= deck.half;
+const meetsLanding = ({ kind }: Deck, past: number): boolean => kind === 'stair' && past < 0 && past > -TIMBER_PLAY.meetsLanding;
+const isInside = (deck: Deck, { aside, past }: Floor): boolean => (past === 0 || meetsLanding(deck, past)) && Math.abs(aside) <= deck.half;
 
 function isKeptBeyond({ keeps }: Deck, { aside, past, station }: Floor): boolean {
   if (past !== 0) return past < 0 ? keeps.start : keeps.end;

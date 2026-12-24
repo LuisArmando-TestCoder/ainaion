@@ -59,6 +59,7 @@ export const PACES = { stroll: 0.5, walk: 1, jog: 1.7, sprint: 3.3 } as const;
 export type Pace = keyof typeof PACES;
 export const HEADWIND = { slows: 0.68, drift: 0.42, holdsBelow: 0.3 } as const;
 export const STEP_UP = 0.55;
+export const STEP_DOWN = STEP_UP;
 
 export function footingAround(ground: Ground, state: Pick<WalkerState, 'position'>): Ground {
   const standing = length(state.position);
@@ -78,7 +79,7 @@ const DASH_PACE = (PACES.jog + PACES.sprint) / 2;
 const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
 export const WALL_ROOM = { ahead: 0.4, behind: 0.2, keepsBlockedWithin: 0.15 } as const;
-const GROUND_SNAP = 0.05;
+const STEPS_DOWN_AT = 3;
 export const SLIDE = { entrySpeed: 2, slowest: 0.9, fastest: 9, friction: 1.6, settleSeconds: 0.22 } as const;
 export const TOP_SPEED = PARKOUR.bullet.launch + PARKOUR.bullet.perSpeed * SLIDE.fastest;
 export const SLOPE_EFFORT = { climbing: 2.2, descending: 0.9 } as const;
@@ -283,10 +284,11 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   if (blocked) speed = 0;
 
   const launched = leap !== null && !blocked;
-  const holdsGround = state.grounded && !launched && radius - here.radius <= Math.abs(speed) * seconds + GROUND_SNAP;
+  const keepsFooting = state.grounded && !launched && radius - here.radius <= STEP_DOWN;
   const falling = launched ? -leap.up : state.fallSpeed + GRAVITY * seconds;
-  const height = holdsGround ? here.radius : Math.max(here.radius, radius - falling * seconds);
-  const grounded = height === here.radius && !launched;
+  const sinking = keepsFooting ? Math.abs(speed) + STEPS_DOWN_AT : falling;
+  const height = Math.max(here.radius, radius - sinking * seconds);
+  const grounded = keepsFooting || (height === here.radius && !launched);
   const landedAt = grounded && !state.grounded ? falling : 0;
   const newUp = direction;
   const position = scale(newUp, height);

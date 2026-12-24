@@ -21,7 +21,7 @@ function walkAlong(start: Vec3, points: readonly Vec3[], pace: number, most: num
   const heading = sub(points[1]!, points[0]!);
   const simulation = createSimulation(land, start, heading, undefined, undefined, timbers);
   simulation.teleport(start, heading);
-  let [next, seconds, mostAwake, deepest] = [0, 0, 0, 0];
+  let [next, seconds, mostAwake, deepest, aloft] = [0, 0, 0, 0, 0];
   while (seconds < most) {
     const { position, forward } = simulation.walker();
     const up = normalize(position);
@@ -34,8 +34,9 @@ function walkAlong(start: Vec3, points: readonly Vec3[], pace: number, most: num
     seconds += TICK;
     mostAwake = Math.max(mostAwake, timbers.awake());
     deepest = Math.max(deepest, length(position) - length(simulation.walker().position));
+    aloft += !simulation.walker().grounded || simulation.walker().air > 0 ? 1 : 0;
   }
-  return { simulation, timbers, hasArrived: next >= points.length, mostAwake, deepest };
+  return { simulation, timbers, hasArrived: next >= points.length, mostAwake, deepest, aloft };
 }
 
 const climbOf = (which: number): readonly Vec3[] => [...decksOf('stair')[which]!.at].reverse().concat([decksOf('landing')[which]!.at[1]!]);
@@ -95,6 +96,17 @@ test('the being walks up the stairs to the top, boards fall under it and lie sti
   for (let tick = 0; tick < 60; tick++) simulation.step({ forward: 0, turn: 0 }, TICK);
   assert.equal(timbers.boards().revision, revision);
   assert.equal(JSON.stringify(timbers.fallen()), lying);
+});
+
+test('the being walks and runs down the wooden stairs without leaving the ground, and boards still fall', () => {
+  for (const [which, pace] of [[0, 1], [0, 3.3], [1, 3.3], [8, 1.7]] as const) {
+    const way = [...climbOf(which)].reverse();
+    const { simulation, hasArrived, mostAwake, aloft } = walkAlong(way[0]!, way, pace, 160);
+    assert.ok(hasArrived, `stair ${which} at ${pace}`);
+    assert.ok(length(way[0]!) - length(simulation.walker().position) > 10);
+    assert.equal(aloft, 0, `stair ${which} at ${pace}: off the ground`);
+    assert.ok(mostAwake > 0);
+  }
 });
 
 test('the being crosses a rope bridge, which gives under it', () => {
