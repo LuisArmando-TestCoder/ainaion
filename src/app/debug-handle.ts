@@ -18,12 +18,14 @@ export interface DebugState {
   readonly adventure: { readonly toward: readonly number[] | null; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
+  readonly nightwings: readonly { readonly mood: string; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
   readonly skip: (seconds: number) => void;
+  readonly enterWorld: () => void;
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
@@ -62,6 +64,7 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
+  readonly enterWorld: () => void;
   readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
@@ -87,6 +90,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
     skip: hooks.skip,
+    enterWorld: hooks.enterWorld,
     openMenu: hooks.openMenu,
     showFrame: hooks.showFrame,
     growTree: hooks.growTree,

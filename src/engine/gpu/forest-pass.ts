@@ -8,6 +8,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { forestDrawWgsl, forestStateWgsl, INSTANCE_FLOATS, STATE_FLOATS, STATE_GROUP } from './shaders/forest.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
+import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
 
 export const FOREST_DRAW = { bandsWhenStruggling: 0.6, bandsMovePerSecond: 0.08 } as const;
 
@@ -38,13 +39,13 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
       { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const stir = device.createComputePipeline({
+  const stir = computePipeline(device, {
     label: 'forest state',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }),
     compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(seed) }), entryPoint: 'stateOfTrees' },
   });
   const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(seed) });
-  const paintWith = (entryPoint: string): GPURenderPipeline => device.createRenderPipeline({
+  const paintWith = (entryPoint: string): Late<GPURenderPipeline> => renderPipeline(device, {
     label: 'forest',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),
     vertex: { module, entryPoint: 'treeVertex', buffers: [TREE_VERTEX_BUFFER] },
@@ -81,7 +82,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
         },
         stir: (pass) => {
           if (lists.count() === 0 || !stirred) return;
-          pass.setPipeline(stir);
+          pass.setPipeline(stir.now);
           pass.setBindGroup(0, world.group);
           pass.setBindGroup(1, stirred);
           pass.dispatchWorkgroups(Math.ceil(lists.count() / STATE_GROUP));
@@ -91,7 +92,7 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
           pass.setBindGroup(0, world.group);
           pass.setBindGroup(1, drawn);
           return paints.reduce((triangles, { isVeiling, pipeline }) => {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(pipeline.now);
             return triangles + shelf.draw(pass, runs.filter((run) => run.isVeiling === isVeiling));
           }, 0);
         },

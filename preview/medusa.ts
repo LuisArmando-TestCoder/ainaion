@@ -1,6 +1,6 @@
 /** @central A page to look at the medusas outside the world. It moves and draws them with the same code as the world, over a plain night, and the camera drifts beside the flock of the chosen kind, or stands back until all the flocks are in sight. */
 import { startFixedStepLoop, STEP_SECONDS } from '../src/engine/clock/index.ts';
-import { createCaptureTexture, createCloudNoise, createFinishPass, createGpuContext, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
+import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, createGpuContext, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, invert, lookAt, mix, multiply, normalize, perspectiveReversedInfinite, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createMedusaShoal, darkNear, FIRST_HOME, MEDUSA_FLOCKS, MEDUSA_KINDS, type MedusaKindName, OPEN_SPACE, PLANET, sunDirection } from '../src/engine/world/index.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
@@ -58,6 +58,7 @@ async function open(): Promise<void> {
   const viewerAt = (seconds: number): Vec3 => scale(darkNear(FIRST_HOME, sunDirection(seconds)), PLANET.radius);
   const shoal = createMedusaShoal(MEDUSA_FLOCKS, { skyline: () => PLANET.radius, closed: [] }, viewerAt(OPENS_AT), OPENS_AT);
   const medusas = createMedusaPass(device, frame, noise, shoal.medusas);
+  await compiled(device);
   let choice: Choice = 'blossom';
   const looking: Looking = { yaw: 0.35, pitch: LEVEL, away: ZOOM.start, detail: SHARPNESS };
   const reachAround = (middle: Vec3): number => {

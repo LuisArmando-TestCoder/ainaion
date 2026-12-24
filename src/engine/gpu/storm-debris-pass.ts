@@ -4,6 +4,7 @@ import { DEBRIS_VERTICES, STORM_DEBRIS } from '../world/storm-debris.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { stormDebrisWgsl } from './shaders/storm-debris.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface StormDebrisPass {
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, detail: number) => void;
@@ -13,7 +14,7 @@ const COVERS: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-
 
 export function createStormDebrisPass(device: GPUDevice, world: WorldResources, seed: number, heart: Vec3): StormDebrisPass {
   const module = device.createShaderModule({ label: 'storm debris', code: stormDebrisWgsl(seed) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'storm debris',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
     vertex: { module, entryPoint: 'debrisVertex' },
@@ -24,7 +25,7 @@ export function createStormDebrisPass(device: GPUDevice, world: WorldResources, 
   return {
     draw: (pass, camera, detail) => {
       if (distanceBetween(camera, heart) > STORM_DEBRIS.visibleFrom) return;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.draw(DEBRIS_VERTICES, Math.ceil(STORM_DEBRIS.pieces * detail));
     },

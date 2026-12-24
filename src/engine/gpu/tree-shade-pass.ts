@@ -11,6 +11,7 @@ import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
 import { TREE_CAST_WGSL } from './shaders/tree-cast.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface TreeShadePass {
   readonly renew: (encoder: GPUCommandEncoder, plots: readonly Plot[], around: Vec3, sun: Vec3) => void;
@@ -50,7 +51,7 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
   });
   const module = device.createShaderModule({ label: 'tree cast', code: TREE_CAST_WGSL });
   const layers = reaches.map((reach, layer) => ({
-    pipeline: device.createRenderPipeline({
+    pipeline: renderPipeline(device, {
       label: 'tree cast',
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: 'castVertex', constants: { REACH: reach }, buffers: [TREE_VERTEX_BUFFER] },
@@ -88,7 +89,7 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
       const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: trees } }] });
       layers.forEach(({ pipeline, view, casts }, layer) => {
         const pass = encoder.beginRenderPass({ label: 'tree shade', colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
-        pass.setPipeline(pipeline);
+        pass.setPipeline(pipeline.now);
         pass.setBindGroup(0, group);
         shelf.draw(pass, runs.filter(({ band }) => casts(band)));
         rocks.draw(pass, layer);

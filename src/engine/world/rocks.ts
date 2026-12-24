@@ -1,4 +1,5 @@
 /** @central Where every rock of the world stands. Three tiers of cells cover the planet: giants, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, cacti and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. */
+import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { type Cell, type CellGrid, createCellGrid } from './cell-grid.ts';
@@ -195,36 +196,58 @@ function heightOn(rock: Rock, model: RockModel, direction: Vec3): number {
   return top === NO_ROCK ? NO_ROCK : (base + top * rock.size) / dot(direction, rock.up);
 }
 
-export function createRocks(planet: Planet, isClear: Clearance): Rocks {
-  const { seed } = planet;
-  const models = rockModels(seed);
-  const layers: { readonly grid: CellGrid; readonly slots: Map<number, Rock> }[] = [];
-  const reachedBy = (direction: Vec3, metres: number, points: readonly Vec3[]): Rock | undefined => {
-    for (const { grid, slots } of layers) {
-      for (const point of points) {
-        const rock = slots.get(grid.indexOf(grid.cellOf(point)));
-        if (rock && metresBetween(rock.up, direction) < rock.reach + metres) return rock;
-      }
+interface Layer {
+  readonly grid: CellGrid;
+  readonly slots: Map<number, Rock>;
+}
+
+export type StrewnRocks = readonly (readonly Rock[])[];
+
+function rockNearIn(layers: readonly Layer[], direction: Vec3, metres: number): Rock | undefined {
+  const points = metres > 0 ? [direction, ...ringAround(direction, metres, 8)] : [direction];
+  for (const { grid, slots } of layers) {
+    for (const point of points) {
+      const rock = slots.get(grid.indexOf(grid.cellOf(point)));
+      if (rock && metresBetween(rock.up, direction) < rock.reach + metres) return rock;
     }
-    return undefined;
-  };
-  const rockNear = (direction: Vec3, metres: number): Rock | undefined => reachedBy(direction, metres, metres > 0 ? [direction, ...ringAround(direction, metres, 8)] : [direction]);
+  }
+  return undefined;
+}
+
+export function* strewRocksPatiently(planet: Planet, models: readonly RockModel[], isClear: Clearance): Patient<StrewnRocks> {
+  const layers: Layer[] = [];
+  const isFree: Clearance = (direction, metres) => !rockNearIn(layers, direction, metres) && isClear(direction, metres);
   for (const tier of TIER_NAMES) {
     const { side } = ROCK_TIERS[tier];
     const grid = createCellGrid(side);
     const slots = new Map<number, Rock>();
-    const isFree: Clearance = (direction, metres) => !rockNear(direction, metres) && isClear(direction, metres);
     for (let face = 0; face < 6; face++) {
       for (let row = 0; row < side; row++) {
         for (let column = 0; column < side; column++) {
           const cell = { face, column, row };
           const rock = firstFitting({ tier, grid, cell, planet, models, isClear: isFree });
           if (rock) slots.set(grid.indexOf(cell), rock);
+          yield;
         }
       }
     }
     layers.push({ grid, slots });
   }
+  return layers.map(({ slots }) => [...slots.values()]);
+}
+
+export const createRocks = (planet: Planet, isClear: Clearance): Rocks => {
+  const models = rockModels(planet.seed);
+  return rocksFrom(planet, models, hurried(strewRocksPatiently(planet, models, isClear)), isClear);
+};
+
+export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: StrewnRocks, isClear: Clearance): Rocks {
+  const { seed } = planet;
+  const layers = TIER_NAMES.map((tier, index): Layer => {
+    const grid = createCellGrid(ROCK_TIERS[tier].side);
+    return { grid, slots: new Map(strewn[index]!.map((rock) => [grid.indexOf(grid.cellOf(rock.up)), rock])) };
+  });
+  const rockNear = (direction: Vec3, metres: number): Rock | undefined => rockNearIn(layers, direction, metres);
   const topAt = (direction: Vec3, spot: FaceSpot = faceSpotOf(direction)): number => {
     let highest = NO_ROCK;
     for (const { grid, slots } of layers) {
@@ -233,7 +256,7 @@ export function createRocks(planet: Planet, isClear: Clearance): Rocks {
     }
     return highest;
   };
-  const all = layers.flatMap(({ slots }) => [...slots.values()]);
+  const all = strewn.flat();
   return {
     all,
     models,

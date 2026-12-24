@@ -4,6 +4,7 @@ import { isOverHorizon } from '../world/over-horizon.ts';
 import type { FrameView } from './view.ts';
 import { GLOW_TREE, glowGain, strandsShown, type TreeSite } from '../world/glow-tree.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
+import { computePipeline, renderPipeline } from './late-pipeline.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from './shaders/glow-tree.wgsl.ts';
 
@@ -33,7 +34,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
     ],
   });
-  const stepPipeline = device.createComputePipeline({
+  const stepPipeline = computePipeline(device, {
     label: 'tree step',
     layout: device.createPipelineLayout({ bindGroupLayouts: [stepLayout] }),
     compute: { module: device.createShaderModule({ label: 'tree step', code: glowTreeStepWgsl() }), entryPoint: 'grow' },
@@ -51,7 +52,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
   });
   const drawModule = device.createShaderModule({ label: 'tree draw', code: glowTreeDrawWgsl() });
   const additive: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
-  const drawPipeline = device.createRenderPipeline({
+  const drawPipeline = renderPipeline(device, {
     label: 'tree draw',
     layout: device.createPipelineLayout({ bindGroupLayouts: [drawLayout] }),
     vertex: { module: drawModule, entryPoint: 'vertexMain' },
@@ -71,7 +72,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
   let shown: number = GLOW_TREE.strands;
   const advance = (encoder: GPUCommandEncoder): void => {
     const pass = encoder.beginComputePass();
-    pass.setPipeline(stepPipeline);
+    pass.setPipeline(stepPipeline.now);
     pass.setBindGroup(0, stepGroup);
     pass.dispatchWorkgroups(Math.ceil(shown / WORKGROUP));
     pass.end();
@@ -98,7 +99,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
       confine(pass, region, glow);
       if (showsIn(view)) {
-        pass.setPipeline(drawPipeline);
+        pass.setPipeline(drawPipeline.now);
         pass.setBindGroup(0, groupFor(scene));
         pass.draw(VERTICES_PER_STRAND * shown);
       }

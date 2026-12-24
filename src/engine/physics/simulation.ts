@@ -29,8 +29,8 @@ import { type Boating, NO_ROWING, type Blade } from './boating.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
-import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact } from './ragdoll.ts';
-import { createTurnState, steered, stepTurning } from './turning.ts';
+import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
+import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
@@ -42,6 +42,17 @@ import { gaitWeight } from '../anim/gait.ts';
 import { handsInMotion, HANDS_IN_MOTION } from '../anim/hands.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
+
+export interface Self {
+  readonly walker: WalkerState;
+  readonly posedSpeed: number;
+  readonly target: BodyPose;
+  readonly turning: TurnState;
+  readonly ragdoll: RagdollState;
+  readonly shownBefore: BodyPose;
+  readonly shown: BodyPose;
+  readonly hands: HandsPose;
+}
 
 export interface Simulation {
   readonly ground: Ground;
@@ -55,6 +66,8 @@ export interface Simulation {
   readonly ride: (at: Vec3, forward: Vec3, seconds: number) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
+  readonly self: () => Self;
+  readonly embody: (self: Self) => void;
   readonly skip: (seconds: number) => void;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
@@ -138,6 +151,19 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
   };
 }
 
+export function carriedSelf(self: Self, passage: Passage): Self {
+  return {
+    walker: carriedWalker(self.walker, passage),
+    posedSpeed: self.posedSpeed,
+    target: carriedPose(self.target, passage),
+    turning: carriedTurn(self.turning, passage),
+    ragdoll: carriedRagdoll(self.ragdoll, passage),
+    shownBefore: carriedPose(self.shownBefore, passage),
+    shown: carriedPose(self.shown, passage),
+    hands: self.hands,
+  };
+}
+
 export const WAKE = { everyMetres: 0.45, from: 0.3, full: 2.2, everySeconds: 0.5, swayFull: 0.35, swayFrom: 0.05, surgeSways: 0.13 } as const;
 const DIP_RIPPLE = 1.1;
 
@@ -201,6 +227,11 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
+  const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands });
+  const embody = (other: Self): void => {
+    ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands } = other);
+    sinceWaterSearch = Infinity;
+  };
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
   let hands: HandsPose = EASY_HANDS;
   let joining: Joining | null = null;
@@ -368,14 +399,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       stand(createWalker(normalize(direction), heading, ground));
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
     },
-    carry: (passage) => {
-      walker = carriedWalker(walker, passage);
-      target = carriedPose(target, passage);
-      turning = carriedTurn(turning, passage);
-      ragdoll = carriedRagdoll(ragdoll, passage);
-      [shownBefore, shown] = [carriedPose(shownBefore, passage), carriedPose(shown, passage)];
-      sinceWaterSearch = Infinity;
-    },
+    self,
+    embody,
+    carry: (passage) => embody(carriedSelf(self(), passage)),
     skip: (seconds) => {
       elapsed += Math.max(0, seconds);
     },

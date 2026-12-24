@@ -5,6 +5,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { WENDIGO_BONES, WENDIGO_COPIES, wendigoWgsl } from './shaders/wendigo.wgsl.ts';
 import type { WendigoCopy } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export { WENDIGO_BONES, WENDIGO_COPIES } from './shaders/wendigo.wgsl.ts';
 
@@ -52,7 +53,7 @@ export function createWendigoPass(device: GPUDevice, world: WorldResources, seed
     ],
   });
   const module = device.createShaderModule({ label, code: wendigoWgsl(seed) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: {
@@ -96,7 +97,7 @@ export function createWendigoPass(device: GPUDevice, world: WorldResources, seed
     },
     draw: (pass) => {
       if (count === 0) return;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(0, vertices);

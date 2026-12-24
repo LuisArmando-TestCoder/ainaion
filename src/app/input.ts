@@ -22,6 +22,8 @@ export interface Input {
   readonly lookTo: (around: number, up: number) => void;
   readonly centreStick: () => void;
   readonly stepAboard: () => void;
+  readonly nudge: (up: number) => void;
+  readonly looks: () => Pick<Controls, 'orbit' | 'pitch' | 'zoom'>;
   readonly lockSprint: (locked: boolean) => void;
 }
 
@@ -179,6 +181,10 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     },
     stepAboard: () => {
       boards = true;
+    },
+    looks: () => ({ orbit, pitch, zoom }),
+    nudge: (up) => {
+      pitch = clampPitch(pitch - up);
     },
     lockSprint: (locked) => {
       sprintLocked = locked;

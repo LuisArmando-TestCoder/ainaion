@@ -15,7 +15,7 @@ const threads = {
   },
 };
 
-export async function bundled(entryPoint) {
-  const { outputFiles } = await build({ ...SHARED, entryPoints: [entryPoint], format: 'esm', plugins: [threads] });
+export async function bundled(entryPoint, plugins = []) {
+  const { outputFiles } = await build({ ...SHARED, entryPoints: [entryPoint], format: 'esm', plugins: [threads, ...plugins] });
   return outputFiles[0].text.replaceAll('</script', '<\\/script');
 }

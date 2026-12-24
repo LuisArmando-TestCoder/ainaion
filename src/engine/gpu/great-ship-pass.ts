@@ -1,4 +1,5 @@
 /** @central Draws the wrecks and the great ship built from them, block by block, inside the pass of the land, so they share its depth, shadows and air. A piece that is not in the world is skipped by its power being below zero, and while no piece is, nothing is drawn. */
+import { renderPipeline } from './late-pipeline.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Pose } from '../math/pose.ts';
 import { scale, sub, type Vec3 } from '../math/vec3.ts';
@@ -51,7 +52,7 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, se
     const floats = Float32Array.from(GREAT_PIECES.flatMap(({ shapes }, piece) => [...prismFloats(shapes.filter((shape) => shape.form === form))].map((value, at) => (at % PRISM_FLOATS === PRISM_FLOATS - 1 ? value + piece * PAINTS_EACH : value))));
     const shapes = device.createBuffer({ label: `${label} ${form}s`, size: floats.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(shapes, 0, floats);
-    const pipeline = device.createRenderPipeline({
+    const pipeline = renderPipeline(device, {
       label: `${label} ${form}s`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
       vertex: { module, entryPoint: 'pieceVertex', constants: { sides: PRISM_SIDES[form] } },
@@ -72,7 +73,7 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, se
       if (!isDrawn) return 0;
       pass.setBindGroup(0, world.group);
       forms.forEach(({ pipeline, group, count, vertices }) => {
-        pass.setPipeline(pipeline);
+        pass.setPipeline(pipeline.now);
         pass.setBindGroup(1, group);
         pass.draw(vertices, count);
       });

@@ -17,6 +17,7 @@ import { createMeteoritePass, type StruckRocks } from './meteorite-pass.ts';
 import { createSunRaysPass, type SunRays } from './sun-rays-pass.ts';
 import { createWhaleFluid } from './whale-fluid.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface SpaceWhalePass {
   readonly rays: SunRays;
@@ -113,7 +114,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
   const rays = createSunRaysPass(device, world, seed, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
   const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
-  const skinPipeline = device.createRenderPipeline({
+  const skinPipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
     vertex: { module: skinModule, entryPoint: 'whaleVertex', buffers: [vertexLayout] },
@@ -122,7 +123,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const gasModule = device.createShaderModule({ label: 'whale nebula', code: whaleNebulaWgsl(seed) });
-  const gasPipeline = device.createRenderPipeline({
+  const gasPipeline = renderPipeline(device, {
     label: 'whale nebula',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout, seenLayout, fluid.layout] }),
     vertex: { module: gasModule, entryPoint: 'gasVertex' },
@@ -149,7 +150,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       depthStencilAttachment: { view: skin.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
     });
     confine(pass, region, skin.color);
-    pass.setPipeline(skinPipeline);
+    pass.setPipeline(skinPipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, whales);
     pass.setVertexBuffer(0, vertices);
@@ -160,7 +161,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
   const drawGas = (encoder: GPUCommandEncoder, skin: Skin, layer: GPUTexture, shown: readonly number[], region?: ScreenRegion): void => {
     const pass = encoder.beginRenderPass({ label: 'whale nebula', colorAttachments: [{ view: layer.createView(), loadOp: 'load', storeOp: 'store' }] });
     confine(pass, region, layer);
-    pass.setPipeline(gasPipeline);
+    pass.setPipeline(gasPipeline.now);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(1, whales);
     pass.setBindGroup(2, skin.group);

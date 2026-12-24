@@ -1,4 +1,5 @@
 /** @central An even net of places over a whole sphere, for planning journeys and paths across the planet. Every place has its exact opposite in the net, which is what lets two giants share one plan. */
+import { hurried, mappedPatiently, type Patient } from './patience.ts';
 import { add, distanceBetween, normalize, type Vec3 } from './vec3.ts';
 
 export interface Net {
@@ -21,7 +22,9 @@ function icosahedron(): { places: Vec3[]; faces: [number, number, number][] } {
 
 const keyOf = (place: Vec3): string => place.map((value) => Math.round(value * EXACT) + 0).join();
 
-export function createNet(splits: number): Net {
+export const createNet = (splits: number): Net => hurried(createNetPatiently(splits));
+
+export function* createNetPatiently(splits: number): Patient<Net> {
   const { places, faces: whole } = icosahedron();
   let faces = whole;
   for (let split = 0; split < splits; split++) {
@@ -38,18 +41,19 @@ export function createNet(splits: number): Net {
       const [ab, bc, ca] = [between(a, b), between(b, c), between(c, a)];
       return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]];
     });
+    yield;
   }
   const links = places.map(() => new Set<number>());
-  faces.forEach(([a, b, c]) => {
+  yield* mappedPatiently(faces, ([a, b, c]) => {
     links[a]!.add(b).add(c);
     links[b]!.add(a).add(c);
     links[c]!.add(a).add(b);
   });
-  const at = new Map(places.map((place, index) => [keyOf(place), index]));
-  const opposite = places.map(([x, y, z]) => {
+  const at = new Map(yield* mappedPatiently(places, (place, index) => [keyOf(place), index] as const));
+  const opposite = yield* mappedPatiently(places, ([x, y, z]) => {
     const index = at.get(keyOf([-x, -y, -z]));
     if (index === undefined) throw new Error('the net is not even: a place has no opposite');
     return index;
   });
-  return { places, links: links.map((set) => [...set]), opposite };
+  return { places, links: yield* mappedPatiently(links, (set) => [...set]), opposite };
 }

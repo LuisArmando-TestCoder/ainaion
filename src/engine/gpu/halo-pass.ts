@@ -12,6 +12,7 @@ const LINE_OVER_PICTURE: GPUBlendState = { color: { srcFactor: 'one', dstFactor:
 
 export interface HaloPass {
   readonly draw: (encoder: GPUCommandEncoder, picture: GPUTexture, viewProjection: Mat4, camera: Vec3, being: Vec3) => void;
+  readonly marked: () => GPUTexture | undefined;
 }
 
 function onScreen(viewProjection: Mat4, point: Vec3): readonly [x: number, y: number] | null {
@@ -46,6 +47,7 @@ export function createHaloPass(device: GPUDevice, frame: GPUBuffer): HaloPass {
     return mask;
   };
   return {
+    marked: () => mask,
     draw: (encoder, picture, viewProjection, camera, being) => {
       const region = beingOnScreen(viewProjection, camera, being);
       if (!region) return;

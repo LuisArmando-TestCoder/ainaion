@@ -4,6 +4,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { EMBER_CLOUD_FLOATS, EMBER_VERTICES, emberWgsl } from './shaders/ember.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
 
 export interface EmberPass {
   readonly upload: (dusk: EmberDusk) => void;
@@ -24,8 +25,8 @@ export function createEmberPass(device: GPUDevice, world: WorldResources, seed: 
   const layout = device.createBindGroupLayout({ label: 'embers', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
   const group = device.createBindGroup({ label: 'embers', layout, entries: [{ binding: 0, resource: { buffer } }] });
   const module = device.createShaderModule({ label: 'embers', code: emberWgsl(seed, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach) });
-  const pipelineOf = (label: string, vertex: string, fragment: string): GPURenderPipeline =>
-    device.createRenderPipeline({
+  const pipelineOf = (label: string, vertex: string, fragment: string): Late<GPURenderPipeline> =>
+    renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
       vertex: { module, entryPoint: vertex },
@@ -51,9 +52,9 @@ export function createEmberPass(device: GPUDevice, world: WorldResources, seed: 
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      pass.setPipeline(haze);
+      pass.setPipeline(haze.now);
       pass.draw(EMBER_VERTICES, count);
-      pass.setPipeline(embers);
+      pass.setPipeline(embers.now);
       pass.draw(EMBER_VERTICES, count * EMBER_DUSK.embersEach);
       pass.end();
     },

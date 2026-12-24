@@ -15,6 +15,7 @@ import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
 import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
+import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
@@ -50,6 +51,7 @@ import { shedWaterWgsl } from '../src/engine/gpu/shaders/shed-water.wgsl.ts';
 import { giantWgsl } from '../src/engine/gpu/shaders/giant.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
+import { nightwingWgsl } from '../src/engine/gpu/shaders/nightwing.wgsl.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
 import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
@@ -68,6 +70,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   rocks: rockWgsl(SEED),
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
+  'white room': WHITE_ROOM_BOX_WGSL,
+  'white room being': whiteRoomFigureWgsl(FIGURE_BONES.length),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   rowboats: rowboatWgsl(SEED),
@@ -75,6 +79,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   embers: emberWgsl(SEED, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach),
   medusas: medusaWgsl(),
   'medusa sway': medusaStepWgsl(),
+  nightwings: nightwingWgsl(SEED),
   giants: giantWgsl(SEED, GIANT.height),
   'giant water': shedWaterWgsl(SEED),
   brea: breaWgsl(SEED, MOST_BLOTS),

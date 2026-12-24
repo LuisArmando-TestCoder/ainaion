@@ -1,4 +1,5 @@
 /** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
+import { renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
@@ -37,7 +38,7 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, seed
   const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'rowboats',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, rowsLayout] }),
     vertex: {
@@ -71,7 +72,7 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, seed
         pass.drawIndexed(count, copies, 0, 0, first);
         points += count * copies;
       };
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       shown.forEach(({ boat, metres }) => {

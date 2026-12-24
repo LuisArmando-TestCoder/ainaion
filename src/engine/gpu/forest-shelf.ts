@@ -1,4 +1,5 @@
-/** @central Holds the mesh of every tree model in every band. Every mesh is laid before the first picture, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. */
+/** @central Holds the mesh of every tree model in every band. No tree is drawn until every mesh is laid, because a tree that borrows the mesh of a farther band shows leaves many times too large up close. */
+import { mappedPatiently, type Patient } from '../math/patience.ts';
 import { growTree, treeMesh, type GrownTree } from '../mesh/forest/tree-model.ts';
 import { TREE_VERTEX } from '../mesh/forest/tree-brush.ts';
 import { BAND_NAMES, FOREST, TREE_KINDS, type Band } from '../world/forest.ts';
@@ -22,11 +23,12 @@ interface Laid {
 }
 
 export interface ForestShelf {
+  readonly fill: () => Patient<void>;
+  readonly isFull: () => boolean;
   readonly draw: (pass: GPURenderPassEncoder, runs: readonly TreeRun[]) => number;
 }
 
 export function createForestShelf(device: GPUDevice, seed: number): ForestShelf {
-  const models: readonly GrownTree[] = Array.from({ length: MODEL_COUNT }, (_, model) => growTree(TREE_KINDS[Math.floor(model / FOREST.variants)]!, model % FOREST.variants, seed));
   const filled = (label: string, data: ArrayBufferLike, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data as ArrayBuffer);
@@ -36,8 +38,13 @@ export function createForestShelf(device: GPUDevice, seed: number): ForestShelf 
     const { vertices, indices } = treeMesh(model, band);
     return { vertices: filled('tree vertices', vertices, GPUBufferUsage.VERTEX), indices: filled('tree indices', indices.buffer, GPUBufferUsage.INDEX), count: indices.length };
   };
-  const laid = new Map(BAND_NAMES.map((band) => [band, models.map((model) => lay(band, model))]));
+  const laid = new Map<Band, readonly Laid[]>();
   return {
+    fill: function* () {
+      const models = yield* mappedPatiently(Array.from({ length: MODEL_COUNT }), (_, model) => growTree(TREE_KINDS[Math.floor(model / FOREST.variants)]!, model % FOREST.variants, seed), 1);
+      for (const band of BAND_NAMES) laid.set(band, yield* mappedPatiently(models, (model) => lay(band, model), 1));
+    },
+    isFull: () => laid.size === BAND_NAMES.length,
     draw: (pass, runs) => runs.reduce((triangles, { band, model, first, count }) => {
       const mesh = laid.get(band)![model]!;
       pass.setVertexBuffer(0, mesh.vertices);

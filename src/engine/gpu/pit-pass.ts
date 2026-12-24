@@ -2,6 +2,7 @@
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { pitWgsl } from './shaders/pit.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface PitVertices {
   readonly vertices: Float32Array;
@@ -20,7 +21,7 @@ const VERTEX_BYTES = 9 * FLOAT_BYTES;
 export function createPitPass(device: GPUDevice, world: WorldResources, seed: number): PitPass {
   const module = device.createShaderModule({ label: 'pits', code: pitWgsl(seed) });
   const vertices = device.createBuffer({ label: 'pit vertices', size: MOST_PIT_VERTICES * VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'pits',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
     vertex: {
@@ -50,7 +51,7 @@ export function createPitPass(device: GPUDevice, world: WorldResources, seed: nu
     },
     draw: (pass) => {
       if (count === 0) return 0;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setVertexBuffer(0, vertices);
       pass.draw(count);

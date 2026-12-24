@@ -1,7 +1,16 @@
 import { bundled } from './bundling.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { surveyBytes } from './survey-bytes.mjs';
 
-const bundle = await bundled('src/app/main.ts');
+const survey = {
+  name: 'survey',
+  setup: ({ onResolve, onLoad }) => {
+    onResolve({ filter: /\/survey\.bin$/ }, () => ({ path: 'survey', namespace: 'survey' }));
+    onLoad({ filter: /.*/, namespace: 'survey' }, () => ({ contents: surveyBytes(), loader: 'binary' }));
+  },
+};
+
+const bundle = await bundled('src/app/main.ts', [survey]);
 const shell = await readFile('src/app/index.html', 'utf8');
 const look = await readFile('src/app/look.css', 'utf8');
 const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');

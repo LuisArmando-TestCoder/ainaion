@@ -9,6 +9,7 @@ import { MOTION_FLOATS, packMotion } from './ship-motion.ts';
 import { flameWgsl, MOST_SHIPS, shipDragWgsl, shipWgsl } from './shaders/ship.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export type ShipsInView = Pick<FrameView, 'viewProjection' | 'ships' | 'shipTrails' | 'shipCount'>;
 
@@ -57,7 +58,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, seed: n
     const count = floats.length / PRISM_FLOATS;
     const shapes = device.createBuffer({ label: form, size: floats.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(shapes, 0, floats);
-    const pipeline = device.createRenderPipeline({
+    const pipeline = renderPipeline(device, {
       label: `ship ${form}s`,
       layout: worldLayout,
       vertex: { module, entryPoint: 'prismVertex', constants: { sides: PRISM_SIDES[form], shapeCount: count } },
@@ -69,7 +70,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, seed: n
     return { pipeline, group, count, vertices: verticesOf(PRISM_SIDES[form]) };
   });
   const flameModule = device.createShaderModule({ label: 'ship flames', code: flameWgsl(seed) });
-  const flames = device.createRenderPipeline({
+  const flames = renderPipeline(device, {
     label: 'ship flames',
     layout: worldLayout,
     vertex: { module: flameModule, entryPoint: 'flameVertex' },
@@ -89,7 +90,7 @@ export function createShipPass(device: GPUDevice, world: WorldResources, seed: n
     ],
   });
   const dragModule = device.createShaderModule({ label: 'ship drag', code: shipDragWgsl() });
-  const drag = device.createRenderPipeline({
+  const drag = renderPipeline(device, {
     label: 'ship drag',
     layout: device.createPipelineLayout({ bindGroupLayouts: [dragLayout] }),
     vertex: { module: dragModule, entryPoint: 'vertexMain' },
@@ -128,17 +129,17 @@ export function createShipPass(device: GPUDevice, world: WorldResources, seed: n
       });
       pass.setBindGroup(0, world.group);
       for (const { pipeline, group: shapes, count, vertices } of hulls) {
-        pass.setPipeline(pipeline);
+        pass.setPipeline(pipeline.now);
         pass.setBindGroup(1, shapes);
         pass.draw(vertices, count * view.shipCount);
       }
-      pass.setPipeline(flames);
+      pass.setPipeline(flames.now);
       pass.setBindGroup(1, flameGroup);
       pass.draw(FLAME_VERTICES, SHIP_FLAMES.length * view.shipCount);
       pass.end();
       const lay = encoder.beginRenderPass({ label: 'ship drag', colorAttachments: [{ view: space.layer.createView(), loadOp: 'load', storeOp: 'store' }] });
       confine(lay, sharedPart(inView, region), space.layer);
-      lay.setPipeline(drag);
+      lay.setPipeline(drag.now);
       lay.setBindGroup(0, group);
       lay.draw(3);
       lay.end();

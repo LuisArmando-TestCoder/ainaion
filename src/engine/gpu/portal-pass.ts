@@ -2,6 +2,7 @@
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { Portal } from '../world/portal.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
 
 export interface PortalPass {
@@ -36,7 +37,7 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  const pipelineOf = (entryPoint: string, blend?: GPUBlendState): GPURenderPipeline => device.createRenderPipeline({
+  const pipelineOf = (entryPoint: string, blend?: GPUBlendState): Late<GPURenderPipeline> => renderPipeline(device, {
     label: entryPoint,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'portalVertex' },
@@ -79,7 +80,7 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       for (let slot = 0; slot < Math.min(portals.length, PORTAL_SLOTS); slot++) {
         const isOpen = packed[slot * PORTAL_FLOATS + OPEN_AT] === 1;
         for (const pipeline of isOpen ? [windowed, lines] : [lines]) {
-          pass.setPipeline(pipeline);
+          pass.setPipeline(pipeline.now);
           pass.draw(QUAD_VERTICES, 1, 0, slot);
         }
       }

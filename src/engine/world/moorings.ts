@@ -1,4 +1,5 @@
 /** @central Where the rowing boats wait. A boat lies only on open water: every point of two rings around the middle of its water is deep, and its berth keeps well clear of each sanctuary. From the middle the search goes outward to the nearest shore a person can wade from, and the boat lies there with its bow to the open water. The same seed always gives the same boats. */
+import { hurried, type Patient } from '../math/patience.ts';
 import { add, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { ringAround, waterDepthAt } from './places.ts';
 import type { Planet } from './planet.ts';
@@ -7,6 +8,7 @@ import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const MOORINGS = {
   tried: 7000,
+  triedAtOnce: 32,
   open: [{ metres: 9, bearings: 8 }, { metres: 17, bearings: 12 }],
   openDepth: 0.5,
   berthDepth: 0.62,
@@ -58,8 +60,9 @@ function berthFrom(planet: Planet, middle: Vec3, suits: (berth: Mooring) => bool
   for (let metres = MOORINGS.open[1].metres; metres <= MOORINGS.farthestShore; metres += MOORINGS.stepMetres) {
     const shores = ringAround(middle, metres + MOORINGS.shoreLooked, MOORINGS.bearings);
     const berths = ringAround(middle, metres, MOORINGS.bearings)
-      .map((up, bearing) => ({ up, bow: normalize(tangentPart(sub(middle, up), up)), shoreDepth: depthAt(shores[bearing]!) }))
+      .map((up, bearing) => ({ up, bow: normalize(tangentPart(sub(middle, up), up)), shore: shores[bearing]! }))
       .filter((berth) => depthAt(berth.up) <= MOORINGS.berthDepth && isAfloat(planet, berth) && suits(berth))
+      .map(({ up, bow, shore }) => ({ up, bow, shoreDepth: depthAt(shore) }))
       .sort((a, b) => a.shoreDepth - b.shoreDepth);
     if (berths[0]) return { up: berths[0].up, bow: berths[0].bow };
   }
@@ -70,16 +73,22 @@ function isAfloat(planet: Planet, { up, bow }: Mooring): boolean {
   return MOORINGS.hullAlong.every((along) => waterDepthAt(planet, normalize(add(up, scale(bow, along / PLANET.radius)))) >= MOORINGS.hullDepth);
 }
 
-export function mooringsOf(planet: Planet, isClear: (direction: Vec3, metres: number) => boolean = () => true): readonly Mooring[] {
+type Clearance = (direction: Vec3, metres: number) => boolean;
+
+export const mooringsOf = (planet: Planet, isClear: Clearance = () => true): readonly Mooring[] => hurried(mooringsPatiently(planet, isClear));
+
+export function* mooringsPatiently(planet: Planet, isClear: Clearance): Patient<readonly Mooring[]> {
   const sanctuaries = sanctuaryWaters(planet.seed, MOORINGS.offSanctuary);
   const openOff = sanctuaryWaters(planet.seed, MOORINGS.openOffSanctuary);
   const moored: Mooring[] = [];
   const isApart = (direction: Vec3): boolean => moored.every(({ up }) => metresApart(up, direction) > MOORINGS.apart);
   for (let index = 0; index < MOORINGS.tried; index++) {
+    if (index % MOORINGS.triedAtOnce === 0) yield;
     const middle = spreadOverTheSphere(index, MOORINGS.tried);
     if (!isClearOf(openOff, middle) || !isApart(middle) || !isOpenWater(planet, middle)) continue;
     const found = berthFrom(planet, middle, ({ up }) => isClearOf(sanctuaries, up) && isApart(up) && isClear(up, MOORINGS.roomForHull));
     if (found) moored.push(found);
+    yield;
   }
   return moored;
 }

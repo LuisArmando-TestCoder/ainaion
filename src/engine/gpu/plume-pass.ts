@@ -1,4 +1,5 @@
 /** @central Lays smoke, flames, sparks, dust and engine jets over a composited view in one draw, farthest first. While nothing burns it records no pass at all. */
+import { renderPipeline } from './late-pipeline.ts';
 import { PLUME, type Puff, PUFF_KINDS } from '../life/plumes.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -35,7 +36,7 @@ export function createPlumePass(device: GPUDevice, world: WorldResources, seed: 
     ],
   });
   const module = device.createShaderModule({ label, code: plumeWgsl(seed, NEAR_METRES) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: { module, entryPoint: 'puffVertex' },
@@ -63,7 +64,7 @@ export function createPlumePass(device: GPUDevice, world: WorldResources, seed: 
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groupFor(scene));
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.draw(4, shown);
       pass.end();
     },
