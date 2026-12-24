@@ -54,7 +54,7 @@ export const NIGHTWING_JOURNEY = {
 export const NIGHTWING_SIGHT = {
   rays: 90,
   looksAhead: 6,
-  looks: 4,
+  looks: 3,
   elbowRoom: 0.55,
   avoids: 3,
 } as const;
