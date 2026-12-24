@@ -7,6 +7,7 @@ import { normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
+import { radiusOnTrunk, type Forest } from '../world/forest.ts';
 import { FIRST_HOME, sunDirection, localClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { Creature } from '../life/creature.ts';
@@ -95,9 +96,11 @@ function joltOf(impacts: readonly Impact[]): number {
 const PATTER_STRENGTH = 0.35;
 const WATER_SEARCH_SECONDS = 0.5;
 const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => groundRadius };
+const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG): Ground {
-  return { under: (direction) => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius)) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED): Ground {
+  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius)) });
+  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0)): Simulation {
@@ -123,7 +126,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
-  const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
+  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED);
   let elapsed = 0;
   let posedSpeed = walker.speed;
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });

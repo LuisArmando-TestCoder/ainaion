@@ -1,6 +1,6 @@
 /** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. FINISH holds every number that decides the look. */
 import { defineStruct } from '../struct-layout.ts';
-import { FLARE_WGSL } from './flare.wgsl.ts';
+import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
 import { COVER_WGSL, INTERLEAVED_WGSL } from './screen.wgsl.ts';
 
 export const FINISH = {
@@ -233,6 +233,16 @@ fn openSky(uv: vec2f) -> vec3f {
   return color * smoothstep(${f(FINISH.shaftFrom * 0.5)}, ${f(FINISH.shaftFrom * 2)}, luminance(color) * ${f(FINISH.exposure)} * 2.0);
 }
 
+fn sunInTheClear(aspect: f32) -> f32 {
+  var seen = 0.0;
+  for (var i = 0; i < ${FLARE.discPoints}; i++) {
+    let turn = f32(i) * 2.399963;
+    let reach = ${f(FLARE.discRadius)} * sqrt((f32(i) + 0.5) / ${f(FLARE.discPoints)});
+    seen += flareShown(luminance(openSky(lens.sun.xy + reach * vec2f(cos(turn) / aspect, sin(turn)))));
+  }
+  return seen / ${f(FLARE.discPoints)};
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   if (lens.sun.z <= 0.0) {
@@ -248,7 +258,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     gathered += openSky(uv + toSun * share) * (0.4 + 0.6 * share);
   }
   let aside = length((lens.sun.xy - uv) * vec2f(size.x / size.y, 1.0)) / ${f(FINISH.shaftWidth)};
-  let flare = flareLight(uv, lens.sun.xy, size.x / size.y) * flareShown(luminance(openSky(lens.sun.xy)));
+  let flare = flareLight(uv, lens.sun.xy, size.x / size.y) * sunInTheClear(size.x / size.y);
   return vec4f((gathered / ${FINISH.shaftSteps}.0 * exp(-aside * aside) * ${f(FINISH.shaftStrength)} + flare) * lens.sun.z, 1.0);
 }
 `;

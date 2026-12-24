@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { planetGround } from '../src/engine/physics/index.ts';
+import { BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, clearOfTrunk, createForest, FIRST_HOME, FOREST, KINDS, kindFor, nearestMossyWood, PLANET, radiusOnTrunk, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
+
+const planet = buildPlanet(7);
+const glade = { up: normalize(FIRST_HOME), metres: 12 };
+const isClear = clearOfGrounds(planet, [glade]);
+
+function grown(from: Vec3): { readonly forest: Forest; readonly trees: readonly PlantedTree[] } {
+  const forest = createForest(planet, isClear);
+  while (forest.plantFrom(from));
+  return { forest, trees: forest.plots().flatMap((plot) => plot.trees) };
+}
+
+const { forest, trees } = grown(glade.up);
+const namesOf = (list: readonly PlantedTree[]): readonly string[] => list.map((tree) => JSON.stringify(tree)).sort();
+
+test('the same seed plants the same forest, wherever the being walks first', () => {
+  assert.deepEqual(namesOf(grown(scale(glade.up, -1)).trees), namesOf(trees));
+});
+
+test('the meadows hold thousands of trees of every kind and every variant', () => {
+  assert.ok(trees.length > 6000, `${trees.length} trees`);
+  for (const kind of TREE_KINDS) {
+    for (let variant = 0; variant < FOREST.variants; variant++) {
+      assert.ok(trees.some((tree) => tree.kind === kind && tree.variant === variant), `${kind} ${variant}`);
+    }
+  }
+});
+
+test('no tree stands in a garden, a ruin, a glade or the sea', () => {
+  for (const { up, kind, foot } of trees) {
+    assert.ok(isClear(up, KINDS[kind].collar));
+    assert.ok(length(foot) > PLANET.radius + TERRAIN.seaLevel);
+  }
+});
+
+test('every tree is found where it stands, and its trunk is solid there and nowhere else', () => {
+  const ground = planetGround(planet, () => [], undefined, forest);
+  for (const tree of trees.filter((_, index) => index % 40 === 0)) {
+    assert.equal(forest.treeAt(tree.up), tree);
+    const bare = surfaceRadius(planet, tree.up);
+    assert.equal(ground.under(tree.up).radius, bare + FOREST.trunkTop);
+    assert.equal(ground.beneathTrees?.(tree.up).radius, bare);
+    const beside = normalize(tree.foot.map((value, axis) => value + tree.ahead[axis]! * (KINDS[tree.kind].collar * tree.size + 0.1)) as unknown as Vec3);
+    assert.equal(radiusOnTrunk(forest, beside, bare), bare);
+  }
+});
+
+test('whoever arrives in a wood lands beside a trunk, never inside one', () => {
+  for (const tree of trees.filter((_, index) => index % 40 === 0)) {
+    const landed = clearOfTrunk(forest, tree.up);
+    assert.equal(radiusOnTrunk(forest, landed, 1), 1);
+  }
+  const wood = nearestMossyWood(forest, FIRST_HOME);
+  assert.ok(wood && radiusOnTrunk(forest, wood, 1) === 1);
+});
+
+test('trunks leave the being room to walk between them', () => {
+  for (const plot of forest.plots()) {
+    plot.trees.forEach((tree, index) => plot.trees.slice(index + 1).forEach((other) => {
+      const gap = distanceBetween(tree.foot, other.foot) - KINDS[tree.kind].collar * tree.size - KINDS[other.kind].collar * other.size;
+      assert.ok(gap > 0.5, `${gap.toFixed(2)} m between a ${tree.kind} and a ${other.kind}`);
+    }));
+  }
+});
+
+test('mossy ground grows leaners and dry ground grows wild crowns', () => {
+  const commonest = (mossiness: number): string | undefined => {
+    const counts = TREE_KINDS.map((kind) => ({ kind, count: Array.from({ length: 200 }, (_, roll) => kindFor(mossiness, (roll + 0.5) / 200)).filter((each) => each === kind).length }));
+    return counts.sort((a, b) => b.count - a.count)[0]?.kind;
+  };
+  assert.equal(commonest(1), 'leaner');
+  assert.equal(commonest(0), 'crown');
+});
+
+test('a tree is drawn in some band at every distance until the last band ends', () => {
+  for (let metres = 0; metres < BANDS.speck.until * 0.8; metres += 0.5) {
+    assert.ok(BAND_NAMES.some((band) => bandShare(band, metres) >= 0.5), `${metres} m`);
+  }
+});

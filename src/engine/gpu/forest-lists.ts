@@ -1,0 +1,99 @@
+/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. */
+import { sphereTouches, type Plane } from '../math/frustum.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
+import { PLANET } from '../world/terrain-params.ts';
+import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
+
+export interface TreeLens {
+  readonly eye: Vec3;
+  readonly planes: readonly Plane[];
+  readonly being?: Vec3;
+  readonly bandOf?: (metres: number, band: Band) => number;
+}
+
+export interface TreeRun {
+  readonly model: number;
+  readonly band: Band;
+  readonly first: number;
+  readonly count: number;
+  readonly isVeiling: boolean;
+}
+
+export const MODEL_COUNT = TREE_KINDS.length * FOREST.variants;
+export const modelOf = ({ kind, variant }: Pick<PlantedTree, 'kind' | 'variant'>): number => TREE_KINDS.indexOf(kind) * FOREST.variants + variant;
+
+const TALLEST = Math.max(...TREE_KINDS.map((kind) => KINDS[kind].tall)) * FOREST.largest;
+const FARTHEST = Math.max(...BAND_NAMES.map((band) => BANDS[band].until)) * 1.2;
+
+function overHorizon(plot: Plot, eye: Vec3, eyeUp: Vec3): boolean {
+  const sees = Math.acos(Math.min(1, PLANET.radius / Math.max(PLANET.radius, length(eye)))) + Math.acos(PLANET.radius / (plot.top + TALLEST));
+  return Math.acos(Math.min(1, Math.max(-1, dot(plot.middle, eyeUp)))) > sees + plot.reach / PLANET.radius;
+}
+
+function isSeen({ foot, up, kind, size }: PlantedTree, planes: readonly Plane[]): boolean {
+  const middle = (KINDS[kind].tall * size) / 2;
+  return sphereTouches(planes, add(foot, scale(up, middle)), (KINDS[kind].reach + KINDS[kind].tall / 2) * size);
+}
+
+function standsBetween({ foot, kind, size }: PlantedTree, eye: Vec3, being: Vec3 | undefined): boolean {
+  if (!being) return false;
+  const way = sub(being, eye);
+  const share = Math.min(1, Math.max(0, dot(sub(foot, eye), way) / Math.max(1e-3, dot(way, way))));
+  return distanceBetween(foot, add(eye, scale(way, share))) < (KINDS[kind].reach + 1) * size;
+}
+
+export interface TreeLists {
+  readonly sort: (plots: readonly Plot[], lens: TreeLens) => readonly TreeRun[];
+  readonly data: () => Float32Array<ArrayBuffer>;
+  readonly count: () => number;
+}
+
+export function createTreeLists(): TreeLists {
+  let data = new Float32Array(1024 * INSTANCE_FLOATS);
+  let count = 0;
+  const lists = BAND_NAMES.map((band) => ({ band, models: Array.from({ length: MODEL_COUNT }, () => ({ trees: [] as PlantedTree[], shares: [] as number[] })) }));
+  const write = (tree: PlantedTree, share: number): void => {
+    if ((count + 1) * INSTANCE_FLOATS > data.length) {
+      const larger = new Float32Array(data.length * 2);
+      larger.set(data);
+      data = larger;
+    }
+    const { foot, ahead } = tree;
+    data.set([foot[0], foot[1], foot[2], tree.size, ahead[0], ahead[1], ahead[2], tree.own, tree.wide, share, TREE_KINDS.indexOf(tree.kind), (tree.own * 7.31) % 1], count * INSTANCE_FLOATS);
+    count += 1;
+  };
+  return {
+    sort: (plots, { eye, planes, being, bandOf = (metres, band) => bandShare(band, metres) }) => {
+      const eyeUp = normalize(eye);
+      for (const { models } of lists) for (const list of models) list.trees.length = list.shares.length = 0;
+      for (const plot of plots) {
+        if (overHorizon(plot, eye, eyeUp) || !sphereTouches(planes, plot.centre, plot.reach)) continue;
+        for (const tree of plot.trees) {
+          const metres = distanceBetween(tree.foot, eye);
+          if (metres > FARTHEST || !isSeen(tree, planes)) continue;
+          for (const { band, models } of lists) {
+            const share = bandOf(metres, band);
+            if (share <= 0) continue;
+            const list = models[modelOf(tree)]!;
+            list.trees.push(tree);
+            list.shares.push(share);
+          }
+        }
+      }
+      count = 0;
+      return lists.flatMap(({ band, models }) => models.flatMap(({ trees, shares }, model): readonly TreeRun[] => {
+        if (trees.length === 0) return [];
+        return [false, true].flatMap((isVeiling): readonly TreeRun[] => {
+          const first = count;
+          trees.forEach((tree, index) => {
+            if (standsBetween(tree, eye, being) === isVeiling) write(tree, shares[index]!);
+          });
+          return count > first ? [{ model, band, first, count: count - first, isVeiling }] : [];
+        });
+      }));
+    },
+    data: () => data,
+    count: () => count,
+  };
+}

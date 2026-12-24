@@ -1,5 +1,6 @@
 import type { Planet } from '../world/planet.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
+import type { TreeShadeMap } from './tree-shade.ts';
 import type { SandPass } from './sand-pass.ts';
 import type { WindTexture } from './wind-texture.ts';
 import { SHADE_VOLUME } from '../mesh/sanctuary/model.ts';
@@ -21,7 +22,7 @@ export interface WorldResources {
   readonly shade: GPUTexture;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const heights = bakeTerrainHeights(device, planet.seed);
   const surface = bakeSurface(device, planet.seed, heights);
@@ -45,6 +46,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 9, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 10, visibility, buffer: { type: 'uniform' } },
       { binding: 11, visibility, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 12, visibility, buffer: { type: 'uniform' } },
+      { binding: 13, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+      { binding: 14, visibility, sampler: { type: 'comparison' } },
     ],
   });
   const groups = sands.map((sand) => device.createBindGroup({
@@ -62,6 +66,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 9, resource: dug.createView() },
       { binding: 10, resource: { buffer: casters } },
       { binding: 11, resource: shade.createView() },
+      { binding: 12, resource: { buffer: treeShade.lens } },
+      { binding: 13, resource: treeShade.view },
+      { binding: 14, resource: treeShade.sampler },
     ],
   }));
   let shown = 0;

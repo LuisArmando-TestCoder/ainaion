@@ -5,6 +5,7 @@ import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
+import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
@@ -35,7 +36,7 @@ fn skyAmbient(up: vec3f, sun: vec3f) -> vec3f {
 `;
 
 export const WORLD_BINDINGS_WGSL = `
-${CASTER_STRUCT_WGSL}
+${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 @group(0) @binding(2) var<storage, read> surface: array<u32>;
@@ -48,6 +49,9 @@ ${CASTER_STRUCT_WGSL}
 @group(0) @binding(9) var dugVolume: texture_3d<f32>;
 @group(0) @binding(10) var<uniform> casters: Casters;
 @group(0) @binding(11) var shadeVolume: texture_3d<f32>;
+@group(0) @binding(12) var<uniform> treeShadeLens: TreeShadeLens;
+@group(0) @binding(13) var treeShadeMap: texture_depth_2d_array;
+@group(0) @binding(14) var treeShadeSampler: sampler_comparison;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

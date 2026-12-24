@@ -5,7 +5,7 @@ import { creatureCapsules } from '../engine/life/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
-import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN } from '../engine/world/index.ts';
+import { MOON, moonPosition, OPEN_SPACE, type Portal, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import type { ShipsShown } from './sky-flock.ts';
 import { lensOf, withPortals, type Gateways, type Shot } from './portal-views.ts';
@@ -30,13 +30,13 @@ export interface SandShown {
   readonly pressed: number;
 }
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
-  return withPortals({ ...view, ...ships, dug, sanctuaries, prism }, shot, gateways);
+  return withPortals({ ...view, ...ships, dug, sanctuaries, prism, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'prism' | keyof ShipsShown> {
+function mainView(simulation: Simulation, wendigo: Wendigo, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'prism' | 'trees' | keyof ShipsShown> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

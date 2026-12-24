@@ -33,6 +33,10 @@ import { FRAME } from './frame-layout.ts';
 import { createGlowTreePass } from './glow-tree-pass.ts';
 import { createFlowerPass } from './flower-pass.ts';
 import { createLandmarkPass } from './landmark-pass.ts';
+import { createForestPainter } from './forest-pass.ts';
+import { createForestShelf } from './forest-shelf.ts';
+import { createTreeShadeMap } from './tree-shade.ts';
+import { createTreeShadePass } from './tree-shade-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { createPortalPass } from './portal-pass.ts';
 import { createSandPass } from './sand-pass.ts';
@@ -49,6 +53,7 @@ export { PASSES } from './view.ts';
 export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
   readonly growTree: (seconds: number) => void;
+  readonly layTrees: () => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
 }
@@ -58,7 +63,11 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
   const wind = createWindTexture(device);
-  const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind);
+  const treeShadeMap = createTreeShadeMap(device);
+  const world = createWorldResources(device, planet, frameData.byteLength, luts, sands, wind, treeShadeMap);
+  const shelf = createForestShelf(device, planet.seed);
+  const forest = createForestPainter(device, world, planet.seed);
+  const treeShade = createTreeShadePass(device, treeShadeMap, shelf);
   const terrain = createTerrainPass(device, world, planet);
   const figure = createFigurePass(device, world, planet.seed, figureMesh, boneCount);
   const wendigo = createWendigoPass(device, world, planet.seed, wendigoMesh);
@@ -122,12 +131,13 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format), ships },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
+    { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish: createFinishPass(device, format) },
+    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
 
   const upload = (view: FrameView): void => {
+    shelf.layNext();
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     figure.upload(view.figureBones);
@@ -147,6 +157,9 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
 
   return {
     growTree: glowTree.settle,
+    layTrees: () => {
+      while (shelf.layNext());
+    },
     settleGas: whales.settle,
     showRays: whales.showRays,
     render: (view, output, skipped = new Set()) => {
@@ -156,6 +169,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun) };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
+        if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail);
