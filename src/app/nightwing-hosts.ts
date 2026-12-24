@@ -3,7 +3,7 @@ import { GIANT, type Host } from '../engine/life/index.ts';
 import { blockOfRod, distanceBetween, scale, sub, type Rod, type Vec3 } from '../engine/math/index.ts';
 import type { Giants, Wendigo } from '../engine/physics/index.ts';
 
-export const HOST_CALLS = { giant: { draws: 170, startles: 45 }, wendigo: { draws: 12, startles: 0 }, leap: 3 } as const;
+export const HOST_CALLS = { giant: { draws: 110, startles: 45 }, wendigo: { draws: 12, startles: 0 }, leap: 3 } as const;
 
 export interface NightwingHosts {
   readonly step: (seconds: number) => void;
