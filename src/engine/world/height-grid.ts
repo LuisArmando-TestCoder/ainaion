@@ -1,13 +1,12 @@
-import { CHUNK_COUNT, dominantFace, FACES, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction } from './cube-sphere.ts';
+import { CHUNK_COUNT, faceSpotOf, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction, type FaceSpot } from './cube-sphere.ts';
 import { surfaceHeight } from './ground.ts';
 import { PLANET } from './terrain-params.ts';
 
 export interface HeightGrid {
-  readonly heightAt: (direction: Direction) => number;
+  readonly heightAt: (direction: Direction, spot?: FaceSpot) => number;
   readonly evaluations: () => number;
 }
 
-const QUARTER_TURN = Math.PI / 4;
 const UNKNOWN = Number.NaN;
 
 export function createHeightGrid(seed: number): HeightGrid {
@@ -24,14 +23,10 @@ export function createHeightGrid(seed: number): HeightGrid {
     return heights[slot]!;
   };
   return {
-    heightAt: (direction) => {
-      const face = dominantFace(direction);
-      const { normal, right, down } = FACES[face]!;
-      const best = direction[0] * normal[0] + direction[1] * normal[1] + direction[2] * normal[2];
-      const along = (axis: Direction): number => Math.atan((direction[0] * axis[0] + direction[1] * axis[1] + direction[2] * axis[2]) / best) / QUARTER_TURN;
+    heightAt: (direction, { face, across, along } = faceSpotOf(direction)) => {
       const cells = PLANET.chunksPerFace;
-      const u = Math.min(Math.max((along(right) * 0.5 + 0.5) * cells, 0), cells - 1e-4);
-      const v = Math.min(Math.max((along(down) * 0.5 + 0.5) * cells, 0), cells - 1e-4);
+      const u = Math.min(Math.max(across * cells, 0), cells - 1e-4);
+      const v = Math.min(Math.max(along * cells, 0), cells - 1e-4);
       const chunk = face * cells * cells + Math.floor(v) * cells + Math.floor(u);
       const gi = (u - Math.floor(u)) * PLANET.chunkQuads;
       const gj = (v - Math.floor(v)) * PLANET.chunkQuads;
@@ -39,8 +34,9 @@ export function createHeightGrid(seed: number): HeightGrid {
       const j = Math.floor(gj);
       const fi = gi - i;
       const fj = gj - j;
-      const top = stored(chunk, i, j) + (stored(chunk, i + 1, j) - stored(chunk, i, j)) * fi;
-      const bottom = stored(chunk, i, j + 1) + (stored(chunk, i + 1, j + 1) - stored(chunk, i, j + 1)) * fi;
+      const [topLeft, bottomLeft] = [stored(chunk, i, j), stored(chunk, i, j + 1)];
+      const top = topLeft + (stored(chunk, i + 1, j) - topLeft) * fi;
+      const bottom = bottomLeft + (stored(chunk, i + 1, j + 1) - bottomLeft) * fi;
       return top + (bottom - top) * fj;
     },
     evaluations: () => evaluations,

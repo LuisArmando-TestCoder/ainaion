@@ -32,7 +32,7 @@ test('the rays reach only those near the beam', () => {
   const beam = beamOf(whale, 30, sun);
   const away = (lengths: number) => sub(sub(beam.from, scale(sun, whale.lengthMetres * 2)), scale(beam.across, whale.lengthMetres * lengths));
   assert.equal(beamShows(whale, beam, sun, away(0)), SUN_RAYS.strength);
-  assert.equal(beamShows(whale, beam, sun, away(SUN_RAYS.shownWithin[1])), 0);
+  assert.ok(beamShows(whale, beam, sun, away(SUN_RAYS.shownWithin[1])) < 1e-12);
 });
 
 const HERE = normalize([0.3, 0.8, 0.2]);

@@ -60,12 +60,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/engine/physics/cape.ts', 'src/engine/physics/wind.ts'],
+    files: ['src/engine/physics/cape.ts', 'src/engine/physics/wind.ts', 'src/engine/physics/ragdoll.ts', 'src/engine/math/vec3.ts', 'src/engine/world/cube-sphere.ts', 'src/engine/world/cell-grid.ts', 'src/engine/world/height-grid.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
         { object: 'Math', property: 'random', message: 'Use engine/rng createRng(seed) so every run replays from a seed.' },
-        { object: 'Math', property: 'hypot', message: 'Math.hypot is several times slower than Math.sqrt of squares; these solvers run per cell every step.' },
+        { object: 'Math', property: 'hypot', message: 'Math.hypot is several times slower than Math.sqrt of squares; these run thousands of times every step.' },
       ],
     },
   },

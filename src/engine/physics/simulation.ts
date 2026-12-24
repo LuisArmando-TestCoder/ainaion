@@ -4,6 +4,7 @@ import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts'
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
 import { dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
@@ -105,9 +106,25 @@ const UNROCKY: Pick<Rocks, 'topAt'> = { topAt: () => -Infinity };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
 export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN, rocks: Pick<Rocks, 'topAt'> = UNROCKY): Ground {
-  const beneathRocks = (direction: Vec3): number => standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius + trodden.pressAt(direction)));
-  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: Math.max(beneathRocks(direction), rocks.topAt(direction)) });
-  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, looseAt: trodden.pressAt, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => (rocks.topAt(direction) > beneathRocks(direction) ? 'rock' : groundKindAt(planet, direction)) };
+  const beneathRocks = (direction: Vec3, spot: FaceSpot): number => {
+    let radius = dug.floorUnder(direction, groundUnder(planet, direction, spot).radius + trodden.pressAt(direction));
+    for (const each of standing()) radius = radiusOnSanctuary(each, direction, radius);
+    return radius;
+  };
+  const beneathTreesAt = (direction: Vec3, spot: FaceSpot): number => Math.max(beneathRocks(direction, spot), rocks.topAt(direction, spot));
+  return {
+    under: (direction) => {
+      const spot = faceSpotOf(direction);
+      return { radius: radiusOnTrunk(forest, direction, beneathTreesAt(direction, spot), spot) };
+    },
+    beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
+    looseAt: trodden.pressAt,
+    sea: PLANET.radius + TERRAIN.seaLevel,
+    kindAt: (direction) => {
+      const spot = faceSpotOf(direction);
+      return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? 'rock' : groundKindAt(planet, direction);
+    },
+  };
 }
 
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
