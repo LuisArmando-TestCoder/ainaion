@@ -16,6 +16,7 @@ export interface DebugState {
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
+  readonly butterflies: readonly { readonly mood: string; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
 

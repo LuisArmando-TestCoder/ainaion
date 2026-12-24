@@ -10,7 +10,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoute, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, type GroundKind, type Place, PLACES, FOREST, midnightSun, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
@@ -24,6 +24,8 @@ import { type CameraPose, carriedCamera, createFollowCamera } from './follow-cam
 import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
+import { createButterflyHosts } from './butterfly-hosts.ts';
+import { createNightButterflies } from './night-butterflies.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
 import { type Gateways, lensOf } from './portal-views.ts';
@@ -112,6 +114,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
+  const hosts = createButterflyHosts(giants, wendigo);
+  const nightButterflies = createNightButterflies({ seed, groundRadius: radiusUnder, holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const input = createInput(canvas, START_ZOOM, CAMERA_SIDE_ANGLE, () => !menu.isOpen(), signal);
   const view = createViewHeading(simulation.walker().forward);
@@ -244,6 +248,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(garden.at, garden.facing);
           return true;
         }
+        const flockGarden = place === 'butterflies' ? nightButterflies.wayIn(here) : undefined;
+        if (flockGarden) {
+          arriveAt(flockGarden.at, flockGarden.facing);
+          return true;
+        }
         const ruins = place === 'ruins' ? sanctuaries.wayIn(here, radiusUnder) : undefined;
         if (ruins) {
           arriveAt(ruins.at, ruins.facing);
@@ -255,8 +264,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(normalize(add(at, scaled(ahead, MONSTER_VIEW_METRES))), scaled(ahead, -1));
           return true;
         }
-        if (place === 'giant') {
-          const [giant] = giants.each;
+        if (place === 'giant' || place === 'butterfly-giant') {
+          if (place === 'butterfly-giant') nightButterflies.gatherRoundCreature();
+          const giant = place === 'giant' ? giants.each[0] : giants.each.reduce((darkest, each) => (midnightSun(normalize(each.middle())) < midnightSun(normalize(darkest.middle())) ? each : darkest));
           const { up, right } = giant!.route.at(giant!.travelled());
           arriveAt(normalize(add(up, scaled(right, GIANT_VIEW_METRES / PLANET.radius))), scaled(right, -1));
           input.lookTo(0, GIANT_LOOK_UP);
@@ -312,6 +322,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     herd.step(simulation.walker().position, simulation.seconds());
     skyFlock.step(simulation.walker().position, simulation.seconds(), seconds);
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
+    hosts.step(seconds);
+    nightButterflies.step({ walker: simulation.walker().position, beyond: pair?.far.origin, sun: simulation.sun(), now: simulation.seconds(), scares: [simulation.walker().position, ...hosts.scares()], hosts: hosts.all }, seconds);
     trodden.step(giants.each, simulation.walker().position);
     shownGiants.look(cameraPose().eye, cameraPose().fieldOfView, seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
@@ -342,7 +354,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light() }, skyFlock.shown(blend), forest.plots());
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light() }, { ...skyFlock.shown(blend), butterflies: nightButterflies.shown(blend) }, forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);
@@ -409,6 +421,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         ships: { formation: skyFlock.flock().formation.shape, stunt: skyFlock.flock().stunt?.name, pace: skyFlock.flock().throttle.speed.value },
         monster: { errand: simulation.monster().errand, metres: Number(distanceBetween(simulation.monster().at, walker.position).toFixed(1)), openness: simulation.monster().door?.openness ?? 0 },
         giants: giants.each.map((giant, index) => ({ metres: Number(distanceBetween(giant.middle(), walker.position).toFixed(1)), awake: giant.isAwake(), travelled: Number(giant.travelled().toFixed(1)), levels: shownGiants.shown(0, 1)[index]!.levels.map(({ level }) => level) })),
+        butterflies: nightButterflies.flocks().map((flock) => ({ mood: flock.mood(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),
         creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };
     },

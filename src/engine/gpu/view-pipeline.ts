@@ -8,6 +8,7 @@ import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
+import type { ButterflyPass } from './butterfly-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
 import type { GiantPass } from './giant-pass.ts';
 import type { GiantWaterPass } from './giant-water-pass.ts';
@@ -45,6 +46,7 @@ export interface ScenePasses {
   readonly giants: GiantPass;
   readonly giantWater: GiantWaterPass;
   readonly brea: BreaPass;
+  readonly butterflies: ButterflyPass;
   readonly embers: EmberPass;
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
@@ -98,7 +100,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, butterflies, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -199,8 +201,9 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const burning: Stage = ({ scene, output, region, runs, encoder }) => {
+  const burning: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('embers')) embers.draw(encoder(), scene, output, region);
+    if (runs('butterflies')) butterflies.draw(encoder(), view, scene, output, region);
     return {};
   };
 
