@@ -26,6 +26,7 @@ import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from '
 import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { type Boating, NO_ROWING, type Blade } from './boating.ts';
+import type { Timbers } from './timbers.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
@@ -198,8 +199,9 @@ interface Moved {
 
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating): Simulation {
-  const ground = boating?.withHulls(land) ?? land;
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers): Simulation {
+  const bare = boating?.withHulls(land) ?? land;
+  const ground = timbers?.withDecks(bare) ?? bare;
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
@@ -218,7 +220,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let effort = RESTED;
   let breath = CALM;
   const lean = createLeanFilter();
-  const terrain = { under: ground.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
+  const terrain = { under: bare.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
@@ -283,12 +285,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
 
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const strokesBefore = strokesOf(walker);
+    timbers?.attend(walker);
     const storm = stormAt(stormHeart, walker.position);
     const headwind = -storm.share * dot(storm.outward, walker.forward);
     const steering = comingAlongside === null ? (joining ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
-    walker = result.state;
+    walker = timbers?.kept(result.state, bare) ?? result.state;
+    timbers?.attend(walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
     const floor = underfoot();
     const footing = footingAround(floor, walker);
@@ -353,6 +357,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       isOnFoot = !isRowing;
       const moved = isRowing ? row(boating, intent, seconds) : walk(intent, seconds);
       boating?.drift(elapsed, seconds);
+      const knocks = timbers?.step(isRowing ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       [shownBefore, shown] = [shown, moved.pose];
       hands = moved.hands;
       if (!isRowing) wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
@@ -370,6 +375,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,
         ...impacts.map((impact) => noiseAt('knock', impact.position, impact.speed / EXERTION.joltSpeed, true, waters)),
+        ...knocks.map(({ at, strength }) => noiseAt('plank', at, strength, false, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
       noises.filter((heard) => heard.wet && !(isRowing && heard.own)).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
@@ -396,7 +402,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     teleport: (direction, heading = walker.forward) => {
       boating?.abandon();
       [joining, comingAlongside, hands] = [null, null, EASY_HANDS];
+      timbers?.expect(direction);
       stand(createWalker(normalize(direction), heading, ground));
+      timbers?.attend(walker);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
     },
     self,

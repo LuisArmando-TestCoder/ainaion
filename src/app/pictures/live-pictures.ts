@@ -1,4 +1,4 @@
-/** @central Gives every entry of a page its living picture. It puts a small canvas before the name of each entry, keeps only the ones that can be seen turning, and readies each of the others once, so a turning page never shows an empty place and what is off the screen costs nothing. Any page with a table of pictures can use it; a page that writes its entries anew calls `renew`. */
+/** @central Gives every entry of a page its living picture. It puts a small canvas before the name of each entry, keeps only the ones that can be seen turning, and readies each of the others once, so a turning page never shows an empty place and what is off the screen costs nothing. An entry marked `data-added` starts its turn after all the others, so putting one in the middle of a menu leaves the others where they were. Any page with a table of pictures can use it; a page that writes its entries anew calls `renew`. */
 import { drawLines, type LineModel } from './line-models.ts';
 
 export type PictureGroups = Readonly<Record<string, Readonly<Record<string, LineModel>>>>;
@@ -29,6 +29,7 @@ export function pictureOf(entry: EntryData, groups: PictureGroups): LineModel | 
 
 export const entriesOf = (root: ParentNode, groups: PictureGroups): readonly HTMLElement[] => [...root.querySelectorAll<HTMLElement>(Object.keys(groups).map((group) => `[data-${group}]`).join())];
 
+const isAdded = ({ dataset }: HTMLElement): number => Number(dataset.added !== undefined);
 const keyOf = ({ dataset }: HTMLElement): string => JSON.stringify({ ...dataset });
 const isOn = (entry: HTMLElement): boolean => (entry.getAttribute('aria-pressed') ?? entry.getAttribute('aria-expanded') ?? 'true') === 'true';
 
@@ -74,7 +75,7 @@ export function bindPictures(root: ParentNode, groups: PictureGroups, isCalm: ()
     const gone = [...living.values()].filter(({ canvas, entry }) => !entry.isConnected || canvas.parentElement !== entry);
     const left = new Map(gone.map((each) => [keyOf(each.entry), each]));
     gone.forEach((each) => (forget(each), known.delete(each.entry)));
-    entriesOf(root, groups).forEach((entry, index) => {
+    [...entriesOf(root, groups)].sort((a, b) => isAdded(a) - isAdded(b)).forEach((entry, index) => {
       if (!known.has(entry)) adopt(entry, index, left.get(keyOf(entry)));
     });
   };
