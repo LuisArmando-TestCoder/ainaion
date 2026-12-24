@@ -1,4 +1,5 @@
 import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
+import { smoothstep } from '../math/smoothstep.ts';
 
 export const GLOW_TREE = {
   strands: 180_000,
@@ -88,11 +89,6 @@ export interface Flow {
   readonly upward: number;
   readonly around: number;
 }
-
-const smoothstep = (low: number, high: number, value: number): number => {
-  const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
-  return t * t * (3 - 2 * t);
-};
 
 export function trunkRadiusAt(height: number): number {
   return GLOW_TREE.trunkRadius * (1 + GLOW_TREE.rootFlare * Math.exp(-Math.max(height, 0) / GLOW_TREE.rootHeight));

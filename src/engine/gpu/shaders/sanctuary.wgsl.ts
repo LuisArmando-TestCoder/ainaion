@@ -1,5 +1,6 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
+import { FALLS } from '../../mesh/sanctuary/stone.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
 import { TREE_GROWTH } from '../../world/tree-growth.ts';
@@ -26,11 +27,40 @@ export const SANCTUARY_LIFE = {
   emberDrifts: 0.35,
   emberMetres: 0.09,
   goneByLens: 0.7,
-  fallMetresPerSecond: 5,
   sprayPerSecond: 1.5,
   sprayUp: 2.4,
   sprayOut: 1.3,
   clearOfLens: 1.9,
+} as const;
+
+export const POURED_WATER = {
+  gravity: 9.8,
+  sheetPerSecond: 3.4,
+  threadsPerMetre: 11,
+  thinsWithSpeed: 0.55,
+  strays: 0.22,
+  beadsPerSecond: 9,
+  breaksUp: 0.5,
+  sheetSlope: 0.12,
+  clearMetres: 0.012,
+  body: 0.24,
+  lanes: 4,
+  mostBeats: 2.99,
+  slowestDrip: 3.4,
+  swellsFor: 0.6,
+  smallest: 0.013,
+  largest: 0.026,
+  hangs: 1.9,
+  neckSeconds: 0.16,
+  neckWide: 0.005,
+  wobbleHertz: 6.5,
+  wobble: 0.3,
+  calmsIn: 0.45,
+  stretchSeconds: 0.009,
+  goo: 0.016,
+  dripsFrom: 0.02,
+  sprayStretch: 0.12,
+  spraySize: 0.6,
 } as const;
 
 export const SANCTUARY_LOOK = {
@@ -81,6 +111,8 @@ const PLANT = ${stuff('plant')};
 const BARK = ${stuff('bark')};
 const CANOPY = ${stuff('canopy')};
 const FALL = ${stuff('fall')};
+const GOO = ${f(POURED_WATER.goo)};
+const LANE = ${f(FALLS.stripMetres / POURED_WATER.lanes)};
 const SPRAY = ${stuff('spray')};
 const SHOOT = ${stuff('shoot')};
 const SPROUT = ${stuff('sprout')};
@@ -232,11 +264,18 @@ fn worldDirection(local: vec3f) -> vec3f {
 }
 
 fn sprayed(in: StrokeIn) -> vec3f {
-  let life = fract(frame.camera.w * ${f(SANCTUARY_LIFE.sprayPerSecond)} * (0.7 + 0.6 * in.paint.a) + in.paint.a * 17.0);
-  let time = life / ${f(SANCTUARY_LIFE.sprayPerSecond)};
+  let rate = ${f(SANCTUARY_LIFE.sprayPerSecond)} * (0.7 + 0.6 * in.paint.a);
+  let life = fract(frame.camera.w * rate + in.paint.a * 17.0);
+  let time = life / rate;
   let foot = max(in.middle.y + lift(), 0.0);
-  let thrown = in.normal.xyz * ${f(SANCTUARY_LIFE.sprayOut)} * time + vec3f(0.0, ${f(SANCTUARY_LIFE.sprayUp)} * (0.5 + in.paint.a) * time - 4.9 * time * time, 0.0);
-  return vec3f(in.middle.x, foot, in.middle.z) + thrown + (in.at - in.middle) * smoothstep(0.02, 0.6, pour()) * (1.0 - life);
+  let outward = in.normal.xyz * ${f(SANCTUARY_LIFE.sprayOut)};
+  let upward = ${f(SANCTUARY_LIFE.sprayUp)} * (0.5 + in.paint.a) - ${f(POURED_WATER.gravity)} * time;
+  let thrown = outward * time + vec3f(0.0, (upward + ${f(POURED_WATER.gravity / 2)} * time) * time, 0.0);
+  let rings = ${f(POURED_WATER.wobble)} * sin(time * ${f(POURED_WATER.wobbleHertz * 2 * Math.PI)} + in.paint.a * 30.0) * exp(-time / ${f(POURED_WATER.calmsIn)});
+  let tall = 1.0 + rings + ${f(POURED_WATER.sprayStretch)} * abs(upward);
+  let offset = in.at - in.middle;
+  let shaped = vec3f(offset.x / tall, offset.y * tall, offset.z / tall) * ${f(POURED_WATER.spraySize)};
+  return vec3f(in.middle.x, foot, in.middle.z) + thrown + shaped * smoothstep(0.02, 0.6, pour()) * sqrt(1.0 - life);
 }
 
 @vertex
@@ -278,6 +317,7 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
     let foot = max(in.at.y + lift(), 0.0);
     local.y = select(in.middle.y + lift(), foot, in.stroke.y > 0u);
     out.local.y = local.y;
+    out.light.y = in.middle.y + lift() - local.y;
   } else if (kind == SPRAY) {
     local = sprayed(in);
   }
@@ -307,7 +347,7 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   out.world = world;
   out.normal = worldDirection(normal);
   let isWater = kind == FALL || kind == SPRAY;
-  let isDry = isWater && (pour() < 0.02 || in.middle.y + lift() < 0.05 - 1.1 * f32(kind == SPRAY));
+  let isDry = isWater && (pour() < ${f(POURED_WATER.dripsFrom)} || in.middle.y + lift() < 0.05 - 1.1 * f32(kind == SPRAY));
   let isGone = (kind == BARK || kind == SHOOT) && gone() >= 0.5;
   out.clip = select(frame.viewProjection * vec4f(world, 1.0), vec4f(0.0, 0.0, -1.0, 1.0), isDry || isGone);
   return out;
@@ -390,16 +430,81 @@ fn mossed(stone: vec3f, p: vec3f, facingUp: f32, crack: f32, brushed: f32) -> ve
   return mix(stone * shade, mossy, cover * ${f(SANCTUARY_LOOK.moss)});
 }
 
+fn melted(a: f32, b: f32) -> f32 {
+  let near = max(GOO - abs(a - b), 0.0) / GOO;
+  return min(a, b) - near * near * GOO * 0.25;
+}
+
+fn capsuleGap(p: vec2f, top: f32, bottom: f32, wide: f32) -> f32 {
+  return length(vec2f(p.x, p.y - clamp(p.y, top, bottom))) - wide;
+}
+
+fn dripGap(p: vec2f, lane: f32, own: f32) -> f32 {
+  let first = ownRoll(own + lane * 0.173, 11.0);
+  let second = ownRoll(own + lane * 0.311, 12.0);
+  let beats = floor(1.0 + first * ${f(POURED_WATER.mostBeats)});
+  let every = ${f(POURED_WATER.slowestDrip)} / beats;
+  let seconds = fract(frame.camera.w / every + second) * every;
+  let swells = every * ${f(POURED_WATER.swellsFor)};
+  let grown = pow(clamp(seconds / swells, 0.0, 1.0), 0.45);
+  let radius = mix(${f(POURED_WATER.smallest)}, ${f(POURED_WATER.largest)}, second * second);
+  let hung = radius * ${f(POURED_WATER.hangs)};
+  let x = p.x - (lane + 0.25 + 0.5 * first) * LANE;
+  if (seconds < swells) {
+    let sag = hung * grown * grown;
+    return melted(capsuleGap(vec2f(x, p.y), 0.0, sag * 0.5, radius * 0.45 * grown), length(vec2f(x, p.y - sag)) - radius * grown);
+  }
+  let free = seconds - swells;
+  let speed = ${f(POURED_WATER.gravity)} * free;
+  let fallen = hung + 0.5 * speed * free;
+  let rings = ${f(POURED_WATER.wobble)} * sin(free * ${f(POURED_WATER.wobbleHertz * 2 * Math.PI)}) * exp(-free / ${f(POURED_WATER.calmsIn)});
+  let shaped = vec2f(x * (1.0 + rings), (p.y - fallen) / (1.0 + rings));
+  let drop = capsuleGap(shaped, -speed * ${f(POURED_WATER.stretchSeconds)}, 0.0, radius);
+  let left = 1.0 - free / ${f(POURED_WATER.neckSeconds)};
+  let bead = length(vec2f(x, p.y)) - radius * 0.4 * max(left, 0.0);
+  if (left <= 0.0) {
+    return drop;
+  }
+  return melted(melted(drop, bead), capsuleGap(vec2f(x, p.y), 0.0, fallen, ${f(POURED_WATER.neckWide)} * left));
+}
+
+fn secondsFallen(drop: f32) -> f32 {
+  return sqrt(2.0 * max(drop, 0.0) / ${f(POURED_WATER.gravity)});
+}
+
+fn sheetGap(across: f32, drop: f32, edge: f32, own: f32) -> f32 {
+  let falls = secondsFallen(drop);
+  let left = (frame.camera.w - falls) * ${f(POURED_WATER.sheetPerSecond)};
+  let strays = across + ${f(POURED_WATER.strays)} * falls * gradientNoise3(vec3f(left * 0.6, own * 7.0, 0.5), 62u);
+  let threads = 0.5 + 0.5 * gradientNoise3(vec3f(strays * ${f(POURED_WATER.threadsPerMetre)}, left * 0.55, own * 9.0), 63u);
+  let torn = 0.5 + 0.5 * gradientNoise3(vec3f(strays * 7.0, left * 1.5, own * 5.0), 64u);
+  let thins = 1.0 / (1.0 + ${f(POURED_WATER.thinsWithSpeed)} * falls);
+  let held = (0.6 * smoothstep(0.05, 0.9, pour()) * thins + 0.1 * smoothstep(0.02, 0.3, pour())) * edge;
+  let beads = gradientNoise3(vec3f(strays * 9.0, left * ${f(POURED_WATER.beadsPerSecond / POURED_WATER.sheetPerSecond)}, own * 13.0), 66u);
+  return (threads * 0.6 + torn * 0.4 + beads * ${f(POURED_WATER.breaksUp)} * falls - held) * ${f(POURED_WATER.sheetSlope)};
+}
+
+fn waterGap(across: f32, drop: f32, own: f32) -> f32 {
+  let edge = 1.0 - pow(abs(across / ${f(FALLS.stripMetres)} * 2.0 - 1.0), 4.0);
+  var gap = sheetGap(across, drop, edge, own);
+  let lane = clamp(floor(across / LANE), 0.0, ${f(POURED_WATER.lanes - 1)});
+  if (ownRoll(own + lane * 0.077, 13.0) < 0.25 + pour()) {
+    gap = melted(gap, dripGap(vec2f(across, drop), lane, own));
+  }
+  return gap;
+}
+
 fn fallingWater(in: StrokeOut) -> vec3f {
-  let time = frame.camera.w * ${f(SANCTUARY_LIFE.fallMetresPerSecond)};
-  let along = atan2(in.local.z, in.local.x) * 19.0;
-  let threads = 0.5 + 0.5 * gradientNoise3(vec3f(along * 5.5, in.local.y * 0.55 + time * 0.55, in.own * 9.0), 63u);
-  let torn = 0.5 + 0.5 * gradientNoise3(vec3f(along * 2.0, in.local.y * 1.6 + time * 1.6, in.own * 5.0), 64u);
-  let edge = 1.0 - pow(abs(in.stroke.x * 2.0 - 1.0), 4.0);
-  if (threads * 0.7 + torn * 0.3 > (0.2 + 0.42 * pour()) * edge) {
+  let across = in.stroke.x * ${f(FALLS.stripMetres)};
+  let gap = waterGap(across, in.light.y, in.own);
+  if (gap > 0.0) {
     discard;
   }
-  return mix(in.color * 0.55, vec3f(0.95), smoothstep(0.35, 0.1, threads));
+  let depth = 1.0 - exp(gap / ${f(POURED_WATER.clearMetres)});
+  let rim = 1.0 - smoothstep(0.0, 0.6, depth);
+  let left = (frame.camera.w - secondsFallen(in.light.y)) * ${f(POURED_WATER.sheetPerSecond)};
+  let glint = smoothstep(0.6, 0.82, 0.5 + 0.5 * gradientNoise3(vec3f(across * 34.0, left * 1.8, in.own * 3.0), 65u));
+  return in.color * (${f(POURED_WATER.body)} + 0.22 * depth) + vec3f(0.32 * rim * rim + 0.85 * glint * depth);
 }
 
 @fragment
@@ -424,6 +529,8 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
     var water = in.color;
     if (in.stuff == FALL) {
       water = fallingWater(in);
+    } else if (length(in.stroke * 2.0 - 1.0) > 1.0) {
+      discard;
     }
     return vec4f(water * (sunLightAt(in.world, sun, frame.sun.w) * 0.55 + skyAmbient(up, sun) * 1.2), 1.0);
   }

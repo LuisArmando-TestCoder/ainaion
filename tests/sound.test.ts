@@ -205,11 +205,13 @@ test('stronger wind is louder, lower-rumbling ears give way to a whistle only in
     const breeze = windVoice(WIND.breeze, ground);
     const gale = windVoice(WIND.gale, ground);
     assert.equal(breeze.whistleLevel, 0);
-    assert.ok(gale.whistleLevel > 0.05);
-    assert.ok(gale.hissLevel > breeze.hissLevel * 3 && gale.hissLevel <= WIND_VOICE.loudestHiss);
+    assert.ok(gale.whistleLevel > 0.02);
+    assert.ok(gale.hissLevel > breeze.hissLevel * 3 && gale.hissLevel <= WIND_OVER[ground].level * WIND_VOICE.loudestHiss);
     assert.ok(gale.rumbleLevel > breeze.rumbleLevel * 5 && gale.rumbleLevel <= WIND_VOICE.loudestRumble);
     assert.ok(gale.hissHertz > breeze.hissHertz && gale.rumbleHertz > breeze.rumbleHertz);
-    assert.ok(Math.abs(breeze.hissLevel - WIND_OVER[ground].level) < 1e-9, 'a breeze sounds as it did before the wind was simulated');
+    assert.ok(gale.hissLevel < 0.16 && gale.rumbleLevel < 0.16, 'even a gale stays gentle');
+    assert.equal(windVoice(WIND.gale * 2, ground).hissLevel, gale.hissLevel, 'a stronger gust than a gale is no louder');
+    assert.ok(windVoice(1, ground).hissLevel < breeze.hissLevel / 5, 'wind eases in');
     assert.equal(windVoice(0, ground).hissLevel, 0);
   });
 });

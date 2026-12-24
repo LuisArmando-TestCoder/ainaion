@@ -133,7 +133,7 @@ export function createWhaleSound(context: BaseAudioContext, into: AudioNode, len
         singer.wet.gain.setTargetAtTime(heard.wet, now, WHALE_TIMBRE.followSeconds);
         singer.air.frequency.setTargetAtTime(heard.toneHertz, now, WHALE_TIMBRE.followSeconds);
       });
-      const call = choir.step(seconds);
+      const call = choir.step(seconds, whales.map(({ beforeSun = 0 }) => beforeSun > 0));
       if (call) sing(call);
       return call;
     },

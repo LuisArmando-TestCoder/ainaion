@@ -9,7 +9,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { headOf, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, surfaceRadius, treeSiteNear, whaleAt, WHALES, WORLD_SEED } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, whaleAt, WHALES, WORLD_SEED } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { hourOf, secondsUntil } from './cheats.ts';
@@ -19,7 +19,7 @@ import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_WHALE, creatureView, monsterView, whaleView } from './creature-camera.ts';
-import { createFollowCamera, SPACE_ZOOM, type CameraPose } from './follow-camera.ts';
+import { createFollowCamera, type CameraPose } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { buildFrameView } from './frame-view.ts';
@@ -30,8 +30,10 @@ import { createInput } from './input.ts';
 import { createHeadingLatch, steerIntent } from './steering.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
+import { type HeardWhale } from './audio/whale-loudness.ts';
 
 const CAMERA_SIDE_ANGLE = -0.75;
+const START_ZOOM = 1;
 const RESTING_SPEED = 0.05;
 const TREE_VIEW_METRES = 60;
 const PORTAL_VIEW_METRES = 7;
@@ -50,6 +52,14 @@ function nextFrame(): Promise<void> {
 function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   const at = params.get('at')?.split(',').map(Number);
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
+}
+
+function whalesHeard(ears: Vec3, seconds: number): readonly HeardWhale[] {
+  const sun = sunDirection(seconds);
+  return WHALES.map((whale) => {
+    const pose = whaleAt(whale, seconds);
+    return { at: pose.at, lengthMetres: whale.lengthMetres, beforeSun: beforeSun(pose, whale.lengthMetres, sun, ears) };
+  });
 }
 
 async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
@@ -74,9 +84,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const dug = createDugVolume();
   const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug), startFrom(params, home));
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
-  const startZoom = params.has('frozen') ? 1 : SPACE_ZOOM;
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const input = createInput(canvas, 1, CAMERA_SIDE_ANGLE, () => !menu.isOpen(), signal);
+  const input = createInput(canvas, START_ZOOM, CAMERA_SIDE_ANGLE, () => !menu.isOpen(), signal);
   const view = createViewHeading(simulation.walker().forward);
   const sound = createSound(signal);
   signal.addEventListener('abort', sound.close, { once: true });
@@ -86,7 +95,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const volume = createVolume((point) => standing(point) && !dug.dugAt(point));
   const sight = sightAmong(createSight(volume), sanctuaries.standing);
   const digging = createDigging(planet, dug, volume);
-  const camera = createFollowCamera(sight, startZoom);
+  const camera = createFollowCamera(sight, START_ZOOM);
   const pointOfView = createPointOfView();
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
@@ -139,16 +148,17 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     view.carry(() => heading);
     travel.rejoin();
     camera.snap();
-    previous = snapshot();
+    hasArrived = true;
   };
   let previous = snapshot();
+  let hasArrived = false;
   let blend = 1;
   const watchCrossing = (): boolean => {
     const crossing = nextCrossing(planet, simulation.seconds());
     if (!crossing) return false;
     simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
     arriveAt(crossing.direction, crossing.sun);
-    input.lookTo(CROSSING.lookAside, Math.asin(dot(crossing.direction, crossing.sun)));
+    input.lookTo(CROSSING.lookAside, Math.asin(dot(crossing.direction, crossing.sun)) + CROSSING.lookAbove);
     return true;
   };
   const speedElement = document.getElementById('stats');
@@ -227,7 +237,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales: WHALES.map((whale) => ({ at: whaleAt(whale, simulation.seconds()).at, lengthMetres: whale.lengthMetres })), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: simulation.body().head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales: whalesHeard(ears.eye, simulation.seconds()), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
     const quake = sanctuaries.quakeAt(walker.position);
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
@@ -235,6 +245,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     camera.look(pointOfView.view(camera.pose(), followed.walker.position, followed.walker.forward, seconds));
     camera.aim(travel.squeezedEye(camera.pose()));
     travel.cameraMoved(camera.pose().eye);
+    if (hasArrived) previous = snapshot();
+    hasArrived = false;
   };
 
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
@@ -299,6 +311,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       };
     },
   });
+  if (!params.has('frozen') && !params.has('at')) watchCrossing();
   document.body.dataset.state = 'running';
   if (params.has('frozen')) return;
   startFixedStepLoop({ step, draw, timeScale: motion.pace }, signal);

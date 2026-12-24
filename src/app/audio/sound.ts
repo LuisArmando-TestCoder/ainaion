@@ -136,7 +136,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     });
   };
 
-  const wake = (): void => void (context instanceof AudioContext && context.state === 'suspended' && context.resume());
+  const wake = (): void => void (context instanceof AudioContext && context.state !== 'running' && context.state !== 'closed' && context.resume());
   window.addEventListener('keydown', wake, { signal });
   window.addEventListener('pointerdown', wake, { signal });
 

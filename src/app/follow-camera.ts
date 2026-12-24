@@ -25,7 +25,6 @@ export interface FollowCamera {
 }
 
 const zoomAbovePlanet = (radiiAboveGround: number): number => (PLANET.radius * radiiAboveGround) / DISTANCE_UNIT;
-export const SPACE_ZOOM = zoomAbovePlanet(2.5);
 export const FARTHEST_ZOOM = zoomAbovePlanet(3.2);
 export const NEAREST_ZOOM = 0.5;
 const SPACE_ENTER_ZOOM = 12;

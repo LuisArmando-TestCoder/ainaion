@@ -68,6 +68,8 @@ export const FLOWER_DRIFTS = {
   crystalSparkle: 6,
   sparklesPerMetre: 260,
   sparkleBlinksPerSecond: 5,
+  goneByLens: 0.7,
+  clearOfLens: 3,
   bloomScale: 2.6,
   stemScale: 1.35,
   driftFrom: -0.35,

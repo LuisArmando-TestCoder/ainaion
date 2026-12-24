@@ -1,4 +1,4 @@
-import { distanceBetween, type Vec3 } from '../../engine/math/index.ts';
+import { distanceBetween, smoothstep, type Vec3 } from '../../engine/math/index.ts';
 
 export const WHALE_LOUDNESS = {
   fullMetres: 80,
@@ -9,12 +9,14 @@ export const WHALE_LOUDNESS = {
   nearestEcho: 0.22,
   knee: 0.26,
   ceiling: 0.32,
+  leastBeforeSun: 0.6,
 } as const;
 
 export interface HeardWhale {
   readonly at: Vec3;
   readonly heardFrom?: Vec3;
   readonly lengthMetres: number;
+  readonly beforeSun?: number;
 }
 
 export interface WhaleHearing {
@@ -23,11 +25,6 @@ export interface WhaleHearing {
   readonly wet: number;
   readonly toneHertz: number;
 }
-
-const smoothstep = (from: number, to: number, value: number): number => {
-  const share = Math.max(0, Math.min(1, (value - from) / (to - from)));
-  return share * share * (3 - 2 * share);
-};
 
 export function metresFromBody(whale: HeardWhale, ears: Vec3): number {
   return Math.max(0, distanceBetween(whale.at, ears) - whale.lengthMetres / 2);
@@ -38,7 +35,7 @@ export function whaleLoudness(metres: number): number {
 }
 
 export function hearWhales(whales: readonly HeardWhale[], ears: Vec3): readonly WhaleHearing[] {
-  const alone = whales.map((whale) => whaleLoudness(metresFromBody(whale, ears)));
+  const alone = whales.map((whale) => Math.max(whaleLoudness(metresFromBody(whale, ears)), WHALE_LOUDNESS.leastBeforeSun * (whale.beforeSun ?? 0)));
   const together = Math.sqrt(alone.reduce((sum, loudness) => sum + loudness * loudness, 0));
   const { farthestEcho, nearestEcho, farthestTone, nearestTone } = WHALE_LOUDNESS;
   return alone.map((near) => {
