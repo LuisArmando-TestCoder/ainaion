@@ -6,6 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { keepPictures, showStill } from './stills.mjs';
 
 const [folder = 'dist/ship-laboratory-shots', wide = '1240', tall = '1035', wanted = 'molecule,atoms,pairs,shelf,method'] = process.argv.slice(2);
+const SETTLING_FRAMES = 40;
 const html = await readFile('dist/laboratory-first.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -24,14 +25,24 @@ await page.evaluate(() => {
 });
 for (const name of wanted.split(',')) {
   await page.click(`[data-go="${name}"]`);
-  await page.evaluate(async () => {
-    for (let frame = 0; frame < 12; frame++) await new Promise(requestAnimationFrame);
-    for (let frame = 0; frame < 3; frame++) window.ainaion.showFrame(1 / 60);
-    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
-  });
+  await page.evaluate(async (SETTLING_FRAMES) => {
+    for (let frame = 0; frame < SETTLING_FRAMES; frame++) await new Promise(requestAnimationFrame);
+    const [ask, held] = [window.requestAnimationFrame.bind(window), []];
+    window.requestAnimationFrame = (call) => held.push(call);
+    window.goOn = () => {
+      window.requestAnimationFrame = ask;
+      held.forEach((call) => ask(call));
+      document.querySelectorAll('#world, #molecule-view').forEach((canvas) => {
+        canvas.still?.remove();
+        delete canvas.still;
+      });
+    };
+    window.ainaion.showFrame(1 / 60);
+  }, SETTLING_FRAMES);
   await page.evaluate(showStill, '#world');
   await page.evaluate(showStill, '#molecule-view');
   await page.screenshot({ path: `${folder}/${name}-${wide}.png` });
+  await page.evaluate(() => window.goOn());
   console.log(`${folder}/${name}-${wide}.png`);
 }
 await browser.close();

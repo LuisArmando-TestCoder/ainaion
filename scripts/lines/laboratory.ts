@@ -85,9 +85,9 @@ const joining = (): Form => {
   return joined(atoms([atom('O')], [], FINE), ...ends.map((end) => joined(drifting(atoms([atom('H')], [], FINE), (share) => scale(end, far(share))), strandMoving((share) => [scale(end, 0.38), scale(end, between(0.38, far(share) - SIZES.H, nearing(share) ** 3))]))));
 };
 const swapping = (): Form => {
-  const turned = moving(atoms([atom('O', [0.52, 0, 0], 0.8), atom('C', [0, 0, 0], 0.7), atom('N', [-0.52, 0, 0], 0.8)], [[0, 1], [1, 2]]), (share) => placedBy(-Math.PI * nearing(share / 2)));
+  const turned = moving(atoms([atom('O', [0.52, 0, 0], 0.8), atom('C', [0, 0, 0], 0.7), atom('N', [-0.52, 0, 0], 0.8)], [[0, 1], [1, 2]]), (share) => placedBy(TURN * share));
   const arc = (from: number): Form => joined(strand(listed(14, (share) => around(1.05, from + 0.34 * share))), strand([around(0.93, from + 0.31), around(1.05, from + 0.36), around(1.17, from + 0.31)]));
-  return joined(turned, moving(joined(arc(0.02), arc(0.52)), (share) => placedBy(Math.PI * share)));
+  return joined(turned, moving(joined(arc(0.02), arc(0.52)), (share) => placedBy(TURN * share)));
 };
 const scattering = (): Form => joined(circle([0, 0, 0], 0.2, 18), ...listed(9, (_, index) => travelling(atoms([atom((['O', 'H', 'N'] as const)[index % 3]!, [0, 0, 0], 0.56)]), (along) => scale(around(1, index / 9 + 0.03, 0.5 * wave(index * 0.37)), 0.24 + 0.86 * along), (index * 5) / 12 % 1)));
 const cross = (): Form => joined(...[1, -1].map((side) => placed(box([1.9, 0.17, 0.17]), { roll: (side * Math.PI) / 4 })));
@@ -224,7 +224,7 @@ export const LABORATORY_PICTURES: Readonly<Record<SignName, () => LinePicture>> 
   shelf: () => picture(shelves(), { pitch: 0.24 }),
   method: () => picture(scales(), { seconds: 6 }),
   make: () => picture(joining(), { seconds: 3.6 }),
-  rearrange: () => picture(swapping(), { seconds: 7 }),
+  rearrange: () => picture(swapping(), { seconds: 12 }),
   empty: () => picture(scattering(), { seconds: 4.4 }),
   close: () => picture(cross()),
   add: () => picture(adding(), { seconds: 4 }),
