@@ -1,6 +1,6 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
-import type { Vec3 } from '../math/vec3.ts';
+import { length, scale, type Vec3 } from '../math/vec3.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -16,6 +16,8 @@ export interface FinishShot {
   readonly seconds: number;
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
+  readonly tree: { readonly base: Vec3; readonly rage: number };
+  readonly whiteness: number;
 }
 
 export interface FinishPass {
@@ -57,6 +59,19 @@ export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): read
   const height = (camera[0] * sun[0] + camera[1] * sun[1] + camera[2] * sun[2]) / Math.hypot(...camera);
   const risen = Math.min(1, Math.max(0, (height + 0.12) / 0.14));
   return [x, y, Math.max(0, 1 - beyondEdge / 0.35) * risen];
+}
+
+const FLARES_FROM = 6;
+
+export function treeOnScreen(viewProjection: Mat4, base: Vec3, rage: number): readonly [x: number, y: number, strength: number] {
+  const heart = scale(base, 1 + FLARES_FROM / length(base));
+  const clip = (row: number): number => viewProjection[row]! * heart[0] + viewProjection[4 + row]! * heart[1] + viewProjection[8 + row]! * heart[2] + viewProjection[12 + row]!;
+  const w = clip(3);
+  if (w <= 0.2 || rage <= 0) return [0, 0, 0];
+  const x = (clip(0) / w) * 0.5 + 0.5;
+  const y = 0.5 - (clip(1) / w) * 0.5;
+  const beyondEdge = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
+  return [x, y, rage * Math.max(0, 1 - beyondEdge / 0.5)];
 }
 
 export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {
@@ -108,13 +123,10 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     return bound;
   };
 
-  const seenThroughMenu = (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, picture: GPUTextureView, bloom: GPUTextureView, shot: FinishShot): GPUTextureView => {
-    if (!shot.prism) {
-      prism.rest();
-      return picture;
-    }
-    const { inverseViewProjection } = shot.lens;
-    return prism.draw(encoder, { picture, depth: scene.depth.createView(), bloom }, output.width, output.height, { prism: shot.prism, inverseViewProjection, camera: shot.camera, sunOnScreen: sunOnScreen(shot.steady, shot.camera, shot.sun), frameIndex: shot.frameIndex });
+  const seenThroughMenu = (encoder: GPUCommandEncoder, output: GPUTexture, picture: GPUTextureView, { prism: shown, frameIndex }: FinishShot): GPUTextureView => {
+    if (shown) return prism.draw(encoder, picture, output.width, output.height, shown, frameIndex);
+    prism.rest();
+    return picture;
   };
 
   const describe = (shot: FinishShot, before: Past | undefined): void => {
@@ -124,7 +136,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('previousViewProjection', before?.viewProjection ?? shot.steady);
     put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
     put('sun', [...sunOnScreen(shot.steady, shot.camera, shot.sun), shot.frameIndex % 64]);
-    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, 0, 0, 0]);
+    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.whiteness, 0, 0]);
+    put('tree', [...treeOnScreen(shot.steady, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 
@@ -144,7 +157,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      const seen = seenThroughMenu(encoder, scene, output, settled[now]!, levels[now]![0]!.view, shot);
+      const seen = seenThroughMenu(encoder, output, settled[now]!, shot);
       grade.run(encoder, grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth), output.createView());
     },
   };

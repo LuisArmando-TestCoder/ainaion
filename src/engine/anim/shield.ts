@@ -1,4 +1,4 @@
-/** @central The hand raised against a strong wind. The hand travels in an arc in front of the body and the arm is solved again at every point of it, so its bones keep their true length on the way up and on the way down. It goes up in a real gale and stays up until the wind has clearly dropped, so a gusty wind never leaves it hovering halfway. In a wind from the side or from behind the hand still stays in front of the face, where the elbow can follow. */
+/** @central The hand raised against a strong wind, or both hands against the storm of the tree of light. The hand travels in an arc in front of the body and the arm is solved again at every point of it, so its bones keep their true length on the way up and on the way down. It goes up in a real gale and stays up until the wind has clearly dropped, so a gusty wind never leaves it hovering halfway. In a wind from the side or from behind the hand still stays in front of the face, where the elbow can follow. */
 import { LIMB, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from '../body/frames.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
@@ -29,9 +29,10 @@ export interface ShieldState {
   readonly raise: number;
   readonly braced: boolean;
   readonly side: Side;
+  readonly other: number;
 }
 
-export const UNSHIELDED: ShieldState = { raise: 0, braced: false, side: 'R' };
+export const UNSHIELDED: ShieldState = { raise: 0, braced: false, side: 'R', other: 0 };
 
 const smooth = (value: number): number => value * value * (3 - 2 * value);
 const between = (from: number, to: number, value: number): number => Math.min(1, Math.max(0, (value - from) / (to - from)));
@@ -50,15 +51,15 @@ export function shieldNeed(wind: Vec3, frame: Frame): number {
   return between(SHIELD.raiseFrom, SHIELD.fullAt, speed) * between(SHIELD.fromBehind, SHIELD.fromAhead, facing);
 }
 
-export function stepShield(state: ShieldState, wind: Vec3, pose: BodyPose, free: boolean, seconds: number): ShieldState {
+export function stepShield(state: ShieldState, wind: Vec3, pose: BodyPose, free: boolean, seconds: number, withBoth = false): ShieldState {
   const frame = frameOf(pose, 'chest');
   const windward = windwardSide(wind, frame, state.side);
-  const lowered = state.raise < SHIELD.lowered;
+  const lowered = Math.max(state.raise, state.other) < SHIELD.lowered;
   const side = lowered ? windward : state.side;
-  const need = free && side === windward ? shieldNeed(wind, frame) : 0;
+  const need = free && (withBoth || side === windward) ? shieldNeed(wind, frame) : 0;
   const braced = need > (state.braced ? SHIELD.lowersAtNeed : SHIELD.raisesAtNeed);
-  const pace = braced ? SHIELD.riseSeconds : SHIELD.dropSeconds;
-  return { raise: state.raise + (Number(braced) - state.raise) * (1 - Math.exp(-seconds / pace)), braced, side };
+  const toward = (raise: number, isUp: boolean): number => raise + (Number(isUp) - raise) * (1 - Math.exp(-seconds / (isUp ? SHIELD.riseSeconds : SHIELD.dropSeconds)));
+  return { raise: toward(state.raise, braced), braced, side, other: toward(state.other, braced && withBoth) };
 }
 
 export function shieldGoal(pose: BodyPose, wind: Vec3, side: Side): Vec3 {
@@ -89,14 +90,17 @@ function alongArc(from: Vec3, by: Vec3, to: Vec3, share: number): Vec3 {
   return mix(mix(from, by, share), mix(by, to, share), share);
 }
 
-export function shieldedPose(pose: BodyPose, state: ShieldState, wind: Vec3): BodyPose {
-  if (state.raise < 1e-3 || length(wind) < 1e-6) return pose;
-  const { side } = state;
+export function shieldedPose(pose: BodyPose, { raise, side, other }: ShieldState, wind: Vec3): BodyPose {
+  return armRaised(armRaised(pose, side, raise, wind), side === 'R' ? 'L' : 'R', other, wind);
+}
+
+function armRaised(pose: BodyPose, side: Side, raise: number, wind: Vec3): BodyPose {
+  if (raise < 1e-3 || length(wind) < 1e-6) return pose;
   const frame = frameOf(pose, 'chest');
   const outward = scale(frame.right, sideSign(side));
   const hanging: Arm = { shoulder: pose[`shoulder${side}`], elbow: pose[`elbow${side}`], wrist: pose[`wrist${side}`], hand: pose[`hand${side}`] };
   const { shoulder } = hanging;
-  const share = smooth(state.raise);
+  const share = smooth(raise);
   const solved = (wrist: Vec3, pole: Vec3, upper: number, lower: number): Arm => {
     const { middle, end } = solveTwoBone(shoulder, wrist, upper, lower, pole);
     return { shoulder, elbow: middle, wrist: end, hand: end };

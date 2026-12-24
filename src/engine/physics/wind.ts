@@ -26,6 +26,9 @@ export interface WindField {
 }
 
 export type HeightAt = (direction: Vec3) => number;
+export type Blast = (position: Vec3) => Vec3;
+
+const NO_BLAST: Blast = () => [0, 0, 0];
 
 type Fill = (x: number, y: number) => number;
 
@@ -64,7 +67,7 @@ export function divergenceOf(u: Float32Array, v: Float32Array, x: number, y: num
   return (u[indexOf(x + 1, y)]! - u[indexOf(x - 1, y)]! + v[indexOf(x, y + 1)]! - v[indexOf(x, y - 1)]!) / (2 * H);
 }
 
-export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): WindField {
+export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, blast: Blast = NO_BLAST): WindField {
   let anchor = anchorAt(start);
   let speed: number = WIND.breeze;
   let hard = false;
@@ -82,11 +85,22 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
   const beforeU = new Float32Array(COUNT);
   const beforeV = new Float32Array(COUNT);
   const packed = new Float32Array(WIND_FLOATS);
+  const blasted = new Float32Array(WIND_FLOATS);
 
   const postAt = (x: number, y: number): number => posts[y * POSTS + x]!;
   const measureGround = (): void => {
     drift = [0, 0];
     for (let y = 0; y < POSTS; y++) for (let x = 0; x < POSTS; x++) posts[y * POSTS + x] = heightAt(directionOfCell(anchor, [(x - 1) * POST, (y - 1) * POST]));
+  };
+  const spreadBlast = (): void => {
+    const [east, north] = [anchor.east, northOf(anchor)];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const pushed = blast(scale(directionOfCell(anchor, [x, y]), PLANET.radius));
+        blasted[indexOf(x, y) * WIND_CELL_FLOATS] = dot(pushed, east);
+        blasted[indexOf(x, y) * WIND_CELL_FLOATS + 1] = dot(pushed, north);
+      }
+    }
   };
   const spreadGround = (): void => {
     for (let y = 0; y < N; y++) {
@@ -112,6 +126,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
     v.fill(aloftV);
     measureGround();
     spreadGround();
+    spreadBlast();
   };
 
   const follow = (position: Vec3): void => {
@@ -131,6 +146,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
     drift = [drift[0] + east, drift[1] + north];
     if (Math.abs(drift[0]) >= POST || Math.abs(drift[1]) >= POST) measureGround();
     spreadGround();
+    spreadBlast();
   };
 
   const gustAt = (x: number, y: number): number => {
@@ -247,14 +263,14 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number): 
     },
     at: (position) => {
       const [x, y] = windCellOf(anchor, normalize(position));
-      return add(scale(anchor.east, sampled(u, x, y)), scale(northOf(anchor), sampled(v, x, y)));
+      return add(add(scale(anchor.east, sampled(u, x, y)), scale(northOf(anchor), sampled(v, x, y))), blast(position));
     },
     aloft: () => scale(tangentPart(PREVAILING, anchor.centre), speed),
     anchor: () => anchor,
     cells: () => {
       for (let i = 0; i < COUNT; i++) {
-        packed[i * WIND_CELL_FLOATS] = u[i]!;
-        packed[i * WIND_CELL_FLOATS + 1] = v[i]!;
+        packed[i * WIND_CELL_FLOATS] = u[i]! + blasted[i * WIND_CELL_FLOATS]!;
+        packed[i * WIND_CELL_FLOATS + 1] = v[i]! + blasted[i * WIND_CELL_FLOATS + 1]!;
       }
       return packed;
     },

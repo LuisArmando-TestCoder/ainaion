@@ -1,4 +1,5 @@
 /** @central The public entry of engine/life: the creatures: bodies, minds, routines and paths. Code outside the engine imports this layer only through here. */
+export * from './companion.ts';
 export * from './creature-body.ts';
 export * from './creature-shape.ts';
 export * from './creature.ts';

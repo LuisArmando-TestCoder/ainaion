@@ -43,6 +43,8 @@ export interface FrameView {
   readonly dug: DugView;
   readonly sanctuaries: readonly SanctuaryShown[];
   readonly prism: PrismShown | undefined;
+  readonly treeRage: number;
+  readonly whiteness: number;
 }
 
 export interface PrismShown {
@@ -83,5 +85,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'brea', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish'] as const;
 export type PassName = (typeof PASSES)[number];

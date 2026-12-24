@@ -3,7 +3,7 @@ import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
-import { normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
@@ -14,7 +14,7 @@ import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintField } from './footprints.ts';
-import { createMonster, stepMonster, type Monster } from '../life/monster.ts';
+import { createMonster, risingAt, stepMonster, type Monster } from '../life/monster.ts';
 import { throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
@@ -29,6 +29,7 @@ import { groundKindAt } from '../world/ground-kind.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
+import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { gaitWeight } from '../anim/gait.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
@@ -59,6 +60,7 @@ export interface Simulation {
   readonly sun: () => Vec3;
   readonly creatures: () => readonly Creature[];
   readonly monster: () => Monster;
+  readonly befriend: (at: Vec3) => void;
 }
 
 const QUIETEST_STEP = 0.4;
@@ -100,7 +102,9 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
   return { under: (direction) => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius)) }), sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
-export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0)): Simulation {
+const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
+
+export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM): Simulation {
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
@@ -123,7 +127,8 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
-  const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED);
+  const wind = createWindField((direction) => Math.max(ground.under(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position));
+  let isFriend = false;
   let elapsed = 0;
   let posedSpeed = walker.speed;
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
@@ -135,14 +140,16 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
       const strokesBefore = strokesOf(walker);
-      const result = stepWalker(walker, steered(intent, turning, walker), seconds, ground, ground.sea);
-      const leaning = lean.step(desiredLean(walker, result.state, seconds), seconds);
+      const storm = stormAt(stormHeart, walker.position);
+      const headwind = -storm.share * dot(storm.outward, walker.forward);
+      const result = stepWalker(walker, steered({ ...intent, headwind }, turning, walker), seconds, ground, ground.sea);
+      const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
       walker = result.state;
       posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
       const footing = footingAround(ground, walker);
       const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
       const gust = wind.at(walker.position);
-      shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds);
+      shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, storm.share > 0);
       const nextTarget = shieldedPose(turned.pose, shield, gust);
       turning = turned.state;
       headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
@@ -162,7 +169,7 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
-      monster = stepMonster(monster, { stranger: walker.position, terrain, through: throughDoor }, seconds);
+      monster = stepMonster(monster, { stranger: walker.position, terrain, isFriend, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...(swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : []),
@@ -211,5 +218,9 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
     sun: () => sunDirection(elapsed),
     creatures: herd.creatures,
     monster: () => monster,
+    befriend: (at) => {
+      isFriend = true;
+      monster = risingAt(monster, at, walker.position);
+    },
   };
 }

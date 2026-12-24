@@ -79,7 +79,7 @@ test('strands share filaments evenly and are spaced along them so their streaks 
 test('the glow is drawn at a reduced size and its uniform matches the shader struct', () => {
   assert.equal(glowSize(1280), 1280 / GLOW_DOWNSCALE);
   assert.ok(glowSize(1) >= 1);
-  const uniform = treeUniform(siteAt(START, flatLand(SEA + 10)), 12, 0.05, 1);
+  const uniform = treeUniform(siteAt(START, flatLand(SEA + 10)), 12, 0.05, 1, 0);
   assert.equal(uniform.length, 16);
   assert.deepEqual([uniform[3], Math.fround(0.05), 1], [12, uniform[7], uniform[11]]);
 });

@@ -94,7 +94,8 @@ fn flowAt(p: vec3f, turn: f32, toSpace: bool) -> vec3f {
 
 fn fray(p: vec3f, seconds: f32, channel: f32) -> vec3f {
   let q = p * FRAY_SCALE * 6.2831853 + vec3f(0.0, -seconds * FRAY_DRIFT, channel * 0.7);
-  return (sin(q.yzx * vec3f(1.0, 1.3, 0.8) + vec3f(0.0, 1.7, 3.1)) + 0.5 * sin(q.zxy * vec3f(2.3, 1.9, 2.7) + vec3f(4.2, 0.6, 2.4))) * FRAY_SPEED * 0.5;
+  let wildness = 1.0 + ${f(TREE.rageFray)} * tree.north.w * exp(-p.y / 40.0);
+  return wildness * (sin(q.yzx * vec3f(1.0, 1.3, 0.8) + vec3f(0.0, 1.7, 3.1)) + 0.5 * sin(q.zxy * vec3f(2.3, 1.9, 2.7) + vec3f(4.2, 0.6, 2.4))) * FRAY_SPEED * 0.5;
 }
 
 fn seedling(index: u32) -> Strand {
@@ -151,6 +152,12 @@ const GLOW_PIXELS = ${GLOW_DOWNSCALE}.0;
 const STREAK_OVERLAP = ${f(TREE.streakOverlap)};
 const LONGEST_STREAK = ${f(TREE.longestStreak)};
 const BRIGHTNESS = ${f(TREE.brightness)};
+
+fn rageOf(filament: u32, seconds: f32) -> f32 {
+  let beat = sin(seconds * mix(5.0, 17.0, unit(filament, 7u)) + unit(filament, 8u) * 6.2831853);
+  return 1.0 + tree.north.w * (${f(TREE.rageLight)} + ${f(TREE.rageFlicker)} * beat);
+}
+
 const TINTS = array<vec3f, 3>(vec3f(1.0, 0.22, 0.5), vec3f(0.3, 1.0, 0.55), vec3f(0.32, 0.55, 1.0));
 
 struct StrandOut {
@@ -177,7 +184,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32) -> StrandOut {
   let thinned = min(1.0, STRAND_WIDTH / pixel);
   var out: StrandOut;
   out.clip = select(vec4f(2.0, 2.0, 2.0, 1.0), frame.viewProjection * vec4f(place, 1.0), fade > 0.0 && !cutAway(head));
-  out.light = TINTS[filamentOf(index) % 3u] * BRIGHTNESS * tree.up.w * fade * thinned * (0.6 + 0.8 * unit(filamentOf(index), 4u));
+  out.light = TINTS[filamentOf(index) % 3u] * BRIGHTNESS * tree.up.w * rageOf(filamentOf(index), tree.base.w) * fade * thinned * (0.6 + 0.8 * unit(filamentOf(index), 4u));
   return out;
 }
 

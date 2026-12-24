@@ -5,7 +5,7 @@ import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gp
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { HALO_LINE_WGSL, VOID_MASK_WGSL } from '../src/engine/gpu/shaders/halo.wgsl.ts';
-import { PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
+import { PRISM_FLARES_WGSL, PRISM_LIGHTS_WGSL, PRISM_WGSL } from '../src/engine/gpu/shaders/prism.wgsl.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from '../src/engine/gpu/shaders/finish.wgsl.ts';
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
@@ -36,12 +36,14 @@ import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flo
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
+import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  'storm debris': stormDebrisWgsl(SEED),
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   wendigo: wendigoWgsl(SEED),
@@ -67,6 +69,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'sun shafts pool': SHAFT_POOL_WGSL,
   eye: EYE_WGSL,
   grade: GRADE_WGSL,
+  'prism lights': PRISM_LIGHTS_WGSL,
+  'prism flares': PRISM_FLARES_WGSL,
   prism: PRISM_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,

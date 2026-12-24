@@ -1,205 +1,192 @@
-/** @central How the world looks through the open menu: light splits into its colours toward the edges, panes of glass drift past and bend what is behind them, beams fall across the picture and rainbows lie on the objects themselves. Everything is scaled by how far the menu is open, so a closed menu leaves the picture untouched. */
+/** @central How the world looks through the open menu. Nothing here has a shape of its own: every colour comes out of the light in the scene. First the lights are found, meaning whatever outshines the rest of the picture. Then a grating spreads each of them, red farther than blue, into streaks and mirrored ghosts, through glass whose grain wanders with time. Last, the picture is bent by the slope of that light and split into its colours, and the flares fall on it. A dark or even view gives little, the sun or the tree of light gives much, and it all moves when the view moves. */
 import { defineStruct } from '../struct-layout.ts';
 import { FINISH } from './finish.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 
 export const PRISM = {
-  samples: 16,
-  splitAtMiddle: 0.003,
-  splitAtEdge: 0.034,
-  blurAtMiddle: 0.0012,
-  blurAtEdge: 0.013,
-  panes: 11,
-  paneSmallest: 0.028,
-  paneLargest: 0.085,
-  paneDrift: [0.011, 0.019],
-  paneSplit: 0.011,
-  paneBend: 0.32,
-  paneLight: 1.5,
-  smearFrom: 0.6,
-  beamStrength: 1.1,
-  beamSplit: 0.035,
-  rainbowMetres: 7,
-  rainbowReach: 90,
-  rainbowStrength: 1.5,
-  ghostStrength: 0.05,
-  leastLight: 0.12,
-  brightestAtMiddle: 0.8,
-  brightestAtEdge: 0.17,
-  dimAtEdge: 0.5,
-  grain: 0.13,
+  lightsDownscale: 8,
+  flaresDownscale: 4,
+  outshines: 1.35,
+  mostOutshining: 14,
+  gratings: 4,
+  gratingSteps: 22,
+  shortestWave: 0.35,
+  streakReach: 0.62,
+  streakStrength: 7,
+  streakFalloff: 1.7,
+  grainTurn: 0.55,
+  grainScale: 1.7,
+  driftPerSecond: 0.035,
+  ghosts: [-0.55, -0.9, -1.45, 0.42],
+  ghostStrength: 0.3,
+  samples: 14,
+  splitAtMiddle: 0.002,
+  splitAtEdge: 0.02,
+  splitInLight: 0.012,
+  blurAtMiddle: 0.0008,
+  blurAtEdge: 0.009,
+  bend: 0.035,
+  mostBend: 0.007,
+  onObjects: 1.4,
+  inAir: 0.62,
+  leastLight: 0.05,
+  brightestAtMiddle: 0.85,
+  brightestAtEdge: 0.2,
+  dimAtEdge: 0.55,
+  grain: 0.1,
 } as const;
 
-export const PRISM_LENS = defineStruct('PrismLens', [
-  { name: 'inverseViewProjection', type: 'mat4x4f' },
-  { name: 'camera', type: 'vec4f' },
-  { name: 'sun', type: 'vec4f' },
-  { name: 'menu', type: 'vec4f' },
-]);
+export const PRISM_LENS = defineStruct('PrismLens', [{ name: 'menu', type: 'vec4f' }]);
 
 const f = (value: number): string => value.toFixed(4);
 
-export const PRISM_WGSL = `
+const PRISM_BASE_WGSL = `
 ${PRISM_LENS.wgsl}
 @group(0) @binding(0) var<uniform> lens: PrismLens;
 @group(0) @binding(1) var picture: texture_2d<f32>;
-@group(0) @binding(2) var sceneDepth: texture_depth_2d;
-@group(0) @binding(3) var bloom: texture_2d<f32>;
-@group(0) @binding(4) var smoothSampler: sampler;
+@group(0) @binding(2) var smoothSampler: sampler;
 ${COVER_WGSL}
 const TURN = 6.2831853;
-const GOLDEN_TURN = 2.3999632;
-
-struct Glass {
-  bend: vec2f,
-  cover: f32,
-  light: vec3f,
-}
 
 fn luminance(color: vec3f) -> f32 {
   return dot(color, vec3f(0.2126, 0.7152, 0.0722));
 }
 
 fn spectrum(share: f32) -> vec3f {
-  let away = (vec3f(share) - vec3f(0.18, 0.5, 0.82)) / 0.24;
+  let away = (vec3f(share) - vec3f(0.8, 0.5, 0.2)) / 0.22;
   return exp(-away * away);
 }
 
-fn chance(seed: f32) -> f32 {
-  return fract(sin(seed * 127.1 + 3.7) * 43758.5453);
-}
-
 fn speckle(pixel: vec2f) -> f32 {
-  let mixed = fract(vec3f(pixel.xyx + lens.menu.z * 17.31) * 0.1031);
+  let mixed = fract(vec3f(pixel.xyx) * 0.1031);
   let folded = mixed + dot(mixed, mixed.yzx + 33.33);
   return fract((folded.x + folded.y) * folded.z);
 }
+`;
 
-fn rippled(x: f32, seed: f32) -> f32 {
-  let cell = floor(x);
-  let part = x - cell;
-  return mix(chance(cell + seed), chance(cell + 1.0 + seed), part * part * (3.0 - 2.0 * part));
-}
-
-fn turnedBy(point: vec2f, angle: f32) -> vec2f {
-  let c = cos(angle);
-  let s = sin(angle);
-  return vec2f(c * point.x + s * point.y, c * point.y - s * point.x);
-}
-
-fn paneCover(at: vec2f, half: vec2f, softness: f32) -> f32 {
-  let outside = abs(at) - half;
-  return smoothstep(softness, -softness, outside.x) * smoothstep(softness, -softness, outside.y);
-}
-
-fn glassAt(uv: vec2f, aspect: f32, seconds: f32) -> Glass {
-  let wide = vec2f(aspect, 1.0);
-  var glass = Glass(vec2f(0.0), 0.0, vec3f(0.0));
-  for (var index = 0; index < ${PRISM.panes}; index++) {
-    let seed = f32(index) * 7.0;
-    let near = chance(seed + 1.0);
-    let pace = 0.5 + near;
-    let start = vec2f(chance(seed + 2.0), chance(seed + 3.0));
-    let sway = vec2f(sin(seconds * 0.23 * pace + seed), 0.0) * 0.02;
-    let middle = fract(start + vec2f(${f(PRISM.paneDrift[0])}, ${f(PRISM.paneDrift[1])}) * seconds * pace) * 1.3 - 0.15 + sway;
-    let angle = chance(seed + 4.0) * TURN + seconds * (chance(seed + 5.0) - 0.5) * 0.3;
-    let tumble = 0.4 + 0.6 * abs(cos(seconds * 0.17 * pace + seed));
-    let half = mix(${f(PRISM.paneSmallest)}, ${f(PRISM.paneLargest)}, near * near) * vec2f(tumble, 0.72);
-    let softness = mix(0.0025, 0.016, chance(seed + 7.0));
-    let at = turnedBy((uv - middle) * wide, angle);
-    if (max(abs(at.x), abs(at.y)) > ${f(PRISM.paneLargest + 0.05)}) {
-      continue;
+export const PRISM_LIGHTS_WGSL = `
+${PRISM_BASE_WGSL}
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let texel = 1.0 / vec2f(textureDimensions(picture));
+  let middle = clip.xy * ${f(PRISM.lightsDownscale)} * texel;
+  var tally = 0.0;
+  for (var row = 0; row < 5; row++) {
+    for (var column = 0; column < 7; column++) {
+      let uv = (vec2f(f32(column), f32(row)) + 0.5) / vec2f(7.0, 5.0);
+      tally += log2(max(luminance(textureSampleLevel(picture, smoothSampler, uv, 0.0).rgb), 1e-3));
     }
-    let split = vec2f(${f(PRISM.paneSplit)} * (0.6 + near), 0.0);
-    let cover = vec3f(paneCover(at - split, half, softness), paneCover(at, half, softness), paneCover(at + split, half, softness));
-    let across = at.x / half.x * 0.5 + 0.5;
-    let isSmear = chance(seed + 6.0) > ${f(PRISM.smearFrom)};
-    let clear = cover * (0.45 + 0.55 * smoothstep(-1.0, 1.0, at.y / half.y));
-    let smear = spectrum(across) * cover.g * 1.3;
-    glass.light += select(clear * vec3f(1.0, 0.95, 0.88), smear, isSmear);
-    glass.bend -= turnedBy(at, -angle) / wide * cover.g * ${f(PRISM.paneBend)};
-    glass.cover = max(glass.cover, cover.g);
   }
-  return glass;
+  let usual = exp2(tally / 35.0);
+  var gathered = vec3f(0.0);
+  for (var y = 0; y < 4; y++) {
+    for (var x = 0; x < 4; x++) {
+      gathered += textureSampleLevel(picture, smoothSampler, middle + (vec2f(f32(x), f32(y)) * 2.0 - 3.0) * texel, 0.0).rgb;
+    }
+  }
+  let relative = gathered / 16.0 / usual;
+  let level = luminance(relative);
+  let over = max(level - ${f(PRISM.outshines)}, 0.0);
+  let kept = over / (1.0 + over / ${f(PRISM.mostOutshining)}) / max(level, 1e-4);
+  return vec4f(relative * kept, usual);
+}
+`;
+
+export const PRISM_FLARES_WGSL = `
+${PRISM_BASE_WGSL}
+fn glassGrain(at: vec2f, seconds: f32) -> f32 {
+  let flow = at * ${f(PRISM.grainScale)};
+  let first = flow + vec2f(sin(flow.y * 1.9 + seconds), cos(flow.x * 1.4 - seconds * 0.8));
+  let second = first + 0.6 * vec2f(sin(first.y * 2.7 - seconds * 1.3), cos(first.x * 3.1 + seconds));
+  return sin(second.x + second.y) * 0.6 + sin(second.x * 2.3 - second.y * 1.7) * 0.4;
 }
 
-fn beamsAt(uv: vec2f, aspect: f32, seconds: f32) -> vec3f {
-  let source = mix(vec2f(0.74, -0.35), lens.sun.xy, lens.sun.z);
-  let away = (uv - source) * vec2f(aspect, 1.0);
-  let angle = atan2(away.x, away.y);
-  var beams = vec3f(0.0);
-  for (var channel = 0; channel < 3; channel++) {
-    let turned = angle + f32(channel - 1) * ${f(PRISM.beamSplit)};
-    let broad = rippled(turned * 7.0 + seconds * 0.03, 11.0);
-    let fine = rippled(turned * 23.0 - seconds * 0.05, 5.0);
-    beams[channel] = smoothstep(0.55, 1.0, broad * 0.8 + fine * 0.35);
-  }
-  return beams * exp(-length(away) * 1.1) * vec3f(1.0, 0.93, 0.82);
+fn lightAt(uv: vec2f) -> vec3f {
+  let inside = smoothstep(vec2f(-0.02), vec2f(0.03), uv) * smoothstep(vec2f(1.02), vec2f(0.97), uv);
+  return textureSampleLevel(picture, smoothSampler, uv, 0.0).rgb * inside.x * inside.y;
 }
 
-fn rainbowOn(pixel: vec2i, uv: vec2f, seconds: f32) -> vec3f {
-  let depth = textureLoad(sceneDepth, pixel, 0);
-  if (depth <= 0.0) {
-    return vec3f(0.0);
-  }
-  let clip = lens.inverseViewProjection * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-  let world = clip.xyz / clip.w;
-  let distant = 1.0 - smoothstep(0.35, 1.0, length(world - lens.camera.xyz) / ${f(PRISM.rainbowReach)});
-  let at = world / ${f(PRISM.rainbowMetres)};
-  let waved = at + 0.35 * sin(at.yzx * 1.7 + vec3f(seconds * 0.11, seconds * 0.07, 0.0));
-  let lane = fract(dot(waved, vec3f(0.55, 0.35, 0.76)));
-  let patchwork = smoothstep(0.1, 0.8, sin(dot(waved, vec3f(-0.9, 1.1, 0.5)) * 1.3) * sin(dot(waved, vec3f(1.2, 0.4, -0.8)) * 0.9 + 1.0));
-  let edge = smoothstep(0.0, 0.08, lane) * smoothstep(0.42, 0.3, lane);
-  return spectrum(lane / 0.42) * edge * patchwork * distant;
+fn splitAt(place: vec2f, apart: vec2f) -> vec3f {
+  return vec3f(lightAt(place + apart).r, lightAt(place).g, lightAt(place - apart).b);
 }
 
-fn ghostsAt(uv: vec2f) -> vec3f {
-  var ghosts = vec3f(0.0);
-  for (var index = 0; index < 6; index++) {
-    let share = (f32(index) + 0.5) / 6.0;
-    let mirrored = vec2f(0.5) - (uv - 0.5) * mix(0.62, 0.86, share);
-    ghosts += textureSampleLevel(bloom, smoothSampler, mirrored, 0.0).rgb * spectrum(share);
+@fragment
+fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let size = vec2f(textureDimensions(picture)) * ${f(PRISM.lightsDownscale / PRISM.flaresDownscale)};
+  let uv = clip.xy / size;
+  let wide = vec2f(size.x / size.y, 1.0);
+  let seconds = lens.menu.y * ${f(PRISM.driftPerSecond)} * TURN;
+  let grain = glassGrain(uv * wide, seconds);
+  let start = speckle(clip.xy);
+  var flares = vec3f(0.0);
+  for (var line = 0; line < ${PRISM.gratings}; line++) {
+    let angle = f32(line) * ${f(Math.PI / PRISM.gratings)} + 0.35 + seconds * 0.15 + grain * ${f(PRISM.grainTurn)} * (0.4 + 0.3 * f32(line));
+    let ruled = vec2f(cos(angle), sin(angle)) / wide * ${f(PRISM.streakReach)};
+    let clean = 0.55 + 0.45 * sin(grain * 5.0 + f32(line) * 2.1 + seconds);
+    for (var index = 0; index < ${PRISM.gratingSteps}; index++) {
+      let far = (f32(index) + start) / ${f(PRISM.gratingSteps)};
+      let light = lightAt(uv - ruled * far) + lightAt(uv + ruled * far);
+      let wave = (far - ${f(PRISM.shortestWave)}) / ${f(1 - PRISM.shortestWave)};
+      let color = mix(vec3f(0.6), spectrum(clamp(wave, -0.4, 1.0)) * 1.7, smoothstep(0.0, ${f(PRISM.shortestWave)}, far));
+      flares += light * color * exp(-far * ${f(PRISM.streakFalloff)}) * clean;
+    }
   }
-  return ghosts;
+  flares *= ${f(PRISM.streakStrength / (PRISM.gratings * PRISM.gratingSteps))};
+  ${PRISM.ghosts.map((scale) => `flares += splitAt(vec2f(0.5) + (uv - 0.5) * ${f(1 / scale)}, (uv - 0.5) * ${f(0.09 / scale)}) * ${f(PRISM.ghostStrength)};`).join('\n  ')}
+  let height = luminance(flares);
+  return vec4f(flares, height / (1.0 + height));
+}
+`;
+
+export const PRISM_WGSL = `
+${PRISM_BASE_WGSL}
+@group(0) @binding(3) var lights: texture_2d<f32>;
+@group(0) @binding(4) var spread: texture_2d<f32>;
+
+fn flareAt(uv: vec2f, texel: vec2f) -> vec4f {
+  return (textureSampleLevel(spread, smoothSampler, uv, 0.0) * 2.0
+    + textureSampleLevel(spread, smoothSampler, uv + texel * vec2f(1.5, 0.5), 0.0) + textureSampleLevel(spread, smoothSampler, uv + texel * vec2f(-0.5, 1.5), 0.0)
+    + textureSampleLevel(spread, smoothSampler, uv + texel * vec2f(-1.5, -0.5), 0.0) + textureSampleLevel(spread, smoothSampler, uv + texel * vec2f(0.5, -1.5), 0.0)) / 6.0;
 }
 
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy / size;
-  let aspect = size.x / size.y;
+  let wide = vec2f(size.x / size.y, 1.0);
   let open = lens.menu.x;
-  let seconds = lens.menu.y;
   let here = textureLoad(picture, vec2i(clip.xy), 0);
+  let texel = 1.0 / vec2f(textureDimensions(spread));
+  let flare = flareAt(uv, texel);
+  let reach = texel * 9.0;
+  let slope = vec2f(flareAt(uv + vec2f(reach.x, 0.0), texel).a - flareAt(uv - vec2f(reach.x, 0.0), texel).a, flareAt(uv + vec2f(0.0, reach.y), texel).a - flareAt(uv - vec2f(0.0, reach.y), texel).a);
+  let steep = length(slope);
+  let bend = slope / max(steep, 1e-4) * min(steep * ${f(PRISM.bend * 4)}, ${f(PRISM.mostBend)}) / wide;
   let outward = uv - 0.5;
   let edge = smoothstep(0.12, 0.62, length(outward));
-  let glass = glassAt(uv, aspect, seconds);
-  let split = (mix(${f(PRISM.splitAtMiddle)}, ${f(PRISM.splitAtEdge)}, edge) + glass.cover * 0.02) * open;
+  let split = normalize(outward + vec2f(1e-4, 0.0)) * mix(${f(PRISM.splitAtMiddle)}, ${f(PRISM.splitAtEdge)}, edge) + slope * ${f(PRISM.splitInLight * 4)};
   let blur = mix(${f(PRISM.blurAtMiddle)}, ${f(PRISM.blurAtEdge)}, edge) * open;
-  let along = normalize(outward + vec2f(1e-4, 0.0));
-  let seenAt = uv + glass.bend * open;
-  let start = speckle(clip.xy);
+  let start = speckle(clip.xy + lens.menu.z * 5.3);
   var gathered = vec3f(0.0);
   var weights = vec3f(0.0);
   for (var index = 0; index < ${PRISM.samples}; index++) {
     let share = (f32(index) + start) / ${f(PRISM.samples)};
-    let around = f32(index) * GOLDEN_TURN + start * TURN;
-    let spread = vec2f(cos(around) / aspect, sin(around)) * sqrt(share) * blur;
+    let turned = f32(index) * 2.3999632 + start * TURN;
+    let aside = vec2f(cos(turned), sin(turned)) / wide * sqrt(share) * blur;
     let weight = spectrum(share);
-    gathered += textureSampleLevel(picture, smoothSampler, seenAt + along * (share - 0.5) * split + spread, 0.0).rgb * weight;
-    weights += weight;
+    let seen = textureSampleLevel(picture, smoothSampler, uv + (bend + split * (share - 0.5)) * open + aside, 0.0);
+    gathered += seen.rgb * weight * seen.a;
+    weights += weight * seen.a;
   }
-  let world = gathered / weights;
-  let ambient = max(luminance(textureSampleLevel(picture, smoothSampler, vec2f(0.5), 0.0).rgb), 0.0) * 0.25 + ${f(PRISM.leastLight)};
-  let painted = world * (1.0 + rainbowOn(vec2i(clip.xy), uv, seconds) * ${f(PRISM.rainbowStrength)});
-  let added = glass.light * ${f(PRISM.paneLight)} * (ambient + luminance(world) * 0.8) + beamsAt(uv, aspect, seconds) * ${f(PRISM.beamStrength)} * (ambient + 0.35) + ghostsAt(uv) * ${f(PRISM.ghostStrength)};
-  let lit = mix(here.rgb, painted + added, smoothstep(0.0, 0.35, open));
+  let world = select(here.rgb, gathered / max(weights, vec3f(1e-4)), all(weights > vec3f(0.02)));
+  let usual = textureSampleLevel(lights, smoothSampler, vec2f(0.5), 0.0).a;
+  let lit = mix(here.rgb, world * (1.0 + flare.rgb * ${f(PRISM.onObjects)}) + flare.rgb * (usual + ${f(PRISM.leastLight)}) * ${f(PRISM.inAir)}, smoothstep(0.0, 0.35, open) * here.a);
   let underType = max(edge, max(smoothstep(0.42, 0.2, uv.x), smoothstep(0.5, 0.72, uv.y) * 0.9)) * open;
   let dimmed = lit * mix(1.0, ${f(PRISM.dimAtEdge)}, underType);
   let brightest = mix(${f(PRISM.brightestAtMiddle)}, ${f(PRISM.brightestAtEdge)}, underType);
   let over = luminance(dimmed) * ${f(FINISH.exposure)} / brightest;
   let held = mix(lit, dimmed / sqrt(1.0 + over * over), open);
-  let speck = 1.0 + (speckle(clip.yx + 71.0) - 0.5) * ${f(PRISM.grain)} * open;
+  let speck = 1.0 + (speckle(clip.yx + lens.menu.z * 3.1 + 71.0) - 0.5) * ${f(PRISM.grain)} * open;
   return vec4f(held * speck, here.a);
 }
 `;

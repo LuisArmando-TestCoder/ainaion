@@ -33,6 +33,9 @@ export const GLOW_TREE = {
   bearings: 12,
   driestMargin: 1.5,
   sparsestDetail: 0.25,
+  rageLight: 1.6,
+  rageFray: 2.2,
+  rageFlicker: 0.5,
 } as const;
 
 export const STRANDS_PER_FILAMENT = GLOW_TREE.strands / GLOW_TREE.filaments;
