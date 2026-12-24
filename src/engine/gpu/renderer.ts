@@ -4,6 +4,7 @@ import type { TreeSite } from '../world/glow-tree.ts';
 import type { Planet } from '../world/planet.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
+import type { Whale } from '../world/space-whale.ts';
 import type { WhaleAsset } from '../world/whale-rig.ts';
 import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { CASTER_FLOATS, packBodyCasters } from './casters.ts';
@@ -63,7 +64,7 @@ export interface Renderer {
   readonly showRays: (isShown: boolean) => void;
 }
 
-export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, treeSite: TreeSite): Renderer {
+export function createRenderer(device: GPUDevice, format: GPUTextureFormat, planet: Planet, figureMesh: FigureMesh, boneCount: number, wendigoMesh: WendigoMesh, giant: GiantAsset, whale: WhaleAsset, herd: readonly Whale[], treeSite: TreeSite): Renderer {
   const frameData = new Float32Array(FRAME.floats);
   const luts = createAtmosphereLuts(device);
   const sands = Array.from({ length: SAND_BEDS }, () => createSandPass(device));
@@ -83,7 +84,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const emberDusk = createEmberDusk(planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
   const noise = createCloudNoise(device, planet.seed);
-  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale);
+  const whales = createSpaceWhalePass(device, world, noise, planet.seed, whale, herd);
   const ships = createShipPass(device, world, planet.seed);
   const sanctuaries = createSanctuaryPass(device, world, planet.seed);
   const pits = createPitPass(device, world, planet.seed);

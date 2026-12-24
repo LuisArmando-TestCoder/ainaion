@@ -317,6 +317,12 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
 
 const SUN_HIDES_BEHIND_WHALES = 5.0;
 
+const AIR_IN_WHALE_SHADE = 0.8;
+
+fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
+  return 1.0 - AIR_IN_WHALE_SHADE * cover * smoothstep(0.75, 0.97, dot(direction, sun));
+}
+
 struct Heavens {
   light: vec3f,
   faint: vec3f,
@@ -712,8 +718,11 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   if (!submerged && isVoid(pixel)) {
     return vec4f(0.0);
   }
-  let sky = skyAt(pixel, limit);
+  var sky = skyAt(pixel, limit);
   let swimmer = textureLoad(spaceLayer, pixel, 0);
+  if (depth <= 0.0 && !submerged) {
+    sky.light *= airInItsShade(swimmer.a, direction, sun);
+  }
   let behindAir = swimmer * underClouds();
   color = color * (1.0 - behindAir.a) + behindAir.rgb;
   faint *= 1.0 - swimmer.a;

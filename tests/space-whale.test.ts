@@ -172,7 +172,7 @@ test('every bone pushes the gas at the pace it moves', () => {
 test('whales are laid down farthest first, so nearer gas covers farther gas', () => {
   const packed = new Float32Array(WHALES.length * WHALE_FLOATS);
   const eye = whaleAt(WHALES[1]!, 40).at;
-  farthestFirst(40, eye).forEach((index, slot) => packWhale(index, 40, packed, slot));
+  farthestFirst(WHALES, 40, eye).forEach((index, slot) => packWhale(WHALES, index, 40, packed, slot));
   const away = WHALES.map((_, slot) => distanceBetween([packed[slot * WHALE_FLOATS]!, packed[slot * WHALE_FLOATS + 1]!, packed[slot * WHALE_FLOATS + 2]!], eye));
   assert.deepEqual(away, [...away].sort((a, b) => b - a));
 });

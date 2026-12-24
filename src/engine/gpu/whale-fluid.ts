@@ -1,5 +1,5 @@
 /** @central Runs the fluid of whale-fluid.wgsl.ts for every space whale. Each whale owns its textures and steps at a fixed pace, and the whales take turns, so no frame pays for more than its share. The nebula blends the last two states of the gas, which hides the pace. */
-import { WHALES } from '../world/space-whale.ts';
+import type { Whale } from '../world/space-whale.ts';
 import { WHALE_BONES, type WhaleBone } from '../world/whale-rig.ts';
 import { packPushers, PUSHER_FLOATS } from '../world/whale-swim.ts';
 import { WHALE_FLUID, whaleFluidWgsl } from './shaders/whale-fluid.wgsl.ts';
@@ -32,7 +32,7 @@ const SETTLE_SECONDS = 12;
 const STAGES = ['advect', 'spin', 'push', 'squeeze', 'settle', 'relieve', 'carry'] as const;
 type Stage = (typeof STAGES)[number];
 
-export function createWhaleFluid(device: GPUDevice, bones: readonly WhaleBone[]): WhaleFluid {
+export function createWhaleFluid(device: GPUDevice, bones: readonly WhaleBone[], whales: readonly Whale[]): WhaleFluid {
   const label = 'whale fluid';
   const [width, height, depthOrArrayLayers] = WHALE_FLUID.grid;
   const compute = GPUShaderStage.COMPUTE;
@@ -94,12 +94,12 @@ export function createWhaleFluid(device: GPUDevice, bones: readonly WhaleBone[])
       stepped: -1,
     };
   };
-  const tanks = WHALES.map(createTank);
+  const tanks = whales.map(createTank);
   const pushing = new Float32Array(WHALE_BONES * PUSHER_FLOATS);
 
   const stepTank = (encoder: GPUCommandEncoder, index: number, seconds: number): void => {
     const tank = tanks[index]!;
-    packPushers(WHALES[index]!, bones, seconds, pushing);
+    packPushers(whales[index]!, bones, seconds, pushing);
     device.queue.writeBuffer(tank.pushers, 0, pushing);
     const pass = encoder.beginComputePass({ label });
     for (const { pipeline, group } of tank.phasesFrom[tank.newest]!) {
@@ -110,7 +110,7 @@ export function createWhaleFluid(device: GPUDevice, bones: readonly WhaleBone[])
     pass.end();
     tank.newest = tank.newest === 0 ? 1 : 0;
   };
-  const beatsAt = (seconds: number, index: number): number => seconds * WHALE_FLUID.stepsPerSecond + index / WHALES.length;
+  const beatsAt = (seconds: number, index: number): number => seconds * WHALE_FLUID.stepsPerSecond + index / whales.length;
 
   return {
     layout,

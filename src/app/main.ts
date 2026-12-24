@@ -10,7 +10,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoute, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, whaleAt, WHALES, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, FOREST, nearestMossyWood } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, FOREST, nearestMossyWood } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { hourOf, secondsUntil } from './cheats.ts';
@@ -61,9 +61,9 @@ function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
 }
 
-function whalesHeard(ears: Vec3, seconds: number): readonly HeardWhale[] {
+function whalesHeard(whales: readonly Whale[], ears: Vec3, seconds: number): readonly HeardWhale[] {
   const sun = sunDirection(seconds);
-  return WHALES.map((whale) => {
+  return whales.map((whale) => {
     const pose = whaleAt(whale, seconds);
     return { at: pose.at, lengthMetres: whale.lengthMetres, beforeSun: beforeSun(pose, whale.lengthMetres, sun, ears) };
   });
@@ -93,11 +93,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   forest.plantFrom(startFrom(params, home), FOREST.onArrivalMetres);
   const wendigoAsset = parseWendigo(wendigoBytes);
   const giantAsset = parseGiant(giantBytes);
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, giantAsset, parseWhale(whaleBytes), treeSite));
+  const start = startFrom(params, home);
+  const herd = createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0);
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, giantAsset, parseWhale(whaleBytes), herd.whales, treeSite));
   const dug = createDugVolume();
   const trodden = createTrodden();
-  const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug, forest, trodden), startFrom(params, home));
-  const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite));
+  const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug, forest, trodden), start);
+  const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite), herd.whales);
   const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
@@ -181,10 +183,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return true;
   };
   const watchCrossing = (): boolean => {
-    const crossing = nextCrossing(planet, simulation.seconds());
+    const crossing = nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds());
     if (!crossing) return false;
     simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
     arriveAt(crossing.direction, crossing.sun);
+    herd.lay(simulation.walker().position, simulation.seconds());
     input.lookTo(CROSSING.lookAside, Math.asin(dot(crossing.direction, crossing.sun)) + CROSSING.lookAbove);
     return true;
   };
@@ -278,6 +281,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     sanctuaries.newRipples().forEach((spot) => simulation.ripples.add(spot, simulation.seconds(), SANCTUARY_PLAY.rippleStrength));
     simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
     wendigo.step(simulation.monster(), seconds);
+    herd.step(simulation.walker().position, simulation.seconds());
     skyFlock.step(simulation.walker().position, simulation.seconds(), seconds);
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
     trodden.step(giants.each, simulation.walker().position);
@@ -291,7 +295,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     digging.step(simulation.walker(), controls.move.digging, seconds);
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    const whales = whalesHeard(ears.eye, simulation.seconds());
+    const whales = whalesHeard(herd.whales, ears.eye, simulation.seconds());
     const treading = giants.heard();
     const { head } = simulation.body();
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: groundKindAt(planet, walker.position), windAt: simulation.wind.at }, seconds);
@@ -340,7 +344,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       camera.update(simulation.walker(), { heading, yaw: CAMERA_SIDE_ANGLE + orbit, pitch, zoom, resting: false }, 0);
     },
     watchCreature: (index) => watch(index === null ? null : () => creatureView(simulation.creatures()[index]!, camera.pose().fieldOfView)),
-    watchWhale: (index, standpoint = BESIDE_WHALE) => watch(index === null ? null : () => whaleView(WHALES[index]!, simulation.seconds(), standpoint, camera.pose().fieldOfView)),
+    watchWhale: (index, standpoint = BESIDE_WHALE) => watch(index === null ? null : () => whaleView(herd.whales[index]!, simulation.seconds(), standpoint, camera.pose().fieldOfView)),
     watchShip: (index, standpoint) => watch(index === null ? null : () => shipView(skyFlock.flock().ships[index]!, standpoint, camera.pose().fieldOfView)),
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     watchGiant: (index, sight = BESIDE_GIANT) => watch(index === null ? null : () => giantView(giants.each[index]!, sight, camera.pose().fieldOfView)),

@@ -76,6 +76,8 @@ export * from './space-whale.ts';
 export * from './prism.ts';
 export * from './ship.ts';
 export * from './sun-rays.ts';
+export * from './whale-chase.ts';
+export * from './whale-herd.ts';
 export * from './whale-room.ts';
 export * from './whale-rig.ts';
 export * from './whale-swim.ts';
