@@ -1,5 +1,5 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
-import { GROWN_GRASS } from '../world/sand-grass.ts';
+import { ALL_GRASS } from '../world/sand-grass.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
@@ -60,7 +60,7 @@ export interface ScenePasses {
 }
 
 export interface LevelParts {
-  readonly grass: (layer: (typeof GROWN_GRASS)[number]) => GrassPass;
+  readonly grass: (layer: (typeof ALL_GRASS)[number]) => GrassPass;
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
@@ -109,7 +109,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   const levels: Level[] = [];
   const createLevel = (): Level => {
     const solids = parts.solids();
-    return { targets: createSceneTargetCache(device, forget), blades: [...GROWN_GRASS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
+    return { targets: createSceneTargetCache(device, forget), blades: [...ALL_GRASS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
   };
   const levelAt = (depth: number): Level => (levels[depth] ??= createLevel());
 

@@ -5,7 +5,6 @@ import { gradientNoise3, smoothstep } from './noise.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const SAND_GRASS = {
-  isGrown: false as boolean,
   regionMetres: 130,
   regionWeight: 0.5,
   patchMetres: 30,
@@ -61,7 +60,6 @@ export const SAND_CLUMPS: GrassLayer = {
 };
 
 export const ALL_GRASS: readonly GrassLayer[] = [...GRASS_LAYERS, SAND_BLADES, SAND_CLUMPS];
-export const GROWN_GRASS: readonly GrassLayer[] = SAND_GRASS.isGrown ? ALL_GRASS : GRASS_LAYERS;
 
 const noiseOver = (up: Vec3, metres: number, salt: number): number => {
   const across = PLANET.radius / metres;
