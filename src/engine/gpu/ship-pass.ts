@@ -38,7 +38,7 @@ const PAINT_NAMES = Object.keys(SHIP_PAINTS) as ShipPaint[];
 const ADDED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 
-const verticesOf = (sides: number): number => sides * 6 + (sides - 2) * 6;
+export const verticesOf = (sides: number): number => sides * 6 + (sides - 2) * 6;
 
 export function prismFloats(shapes: readonly Prism<ShipPaint>[]): Float32Array<ArrayBuffer> {
   return new Float32Array(shapes.flatMap(({ from, to, across, paint }) => [...from.at, from.half[0], ...to.at, to.half[0], from.half[1], to.half[1], across === 'x' ? 0 : 1, PAINT_NAMES.indexOf(paint)]));

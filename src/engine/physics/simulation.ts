@@ -3,7 +3,7 @@ import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
-import { dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
 import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
@@ -46,6 +46,7 @@ export interface Simulation {
   readonly wind: WindField;
   readonly shield: () => ShieldState;
   readonly step: (intent: WalkerIntent, seconds: number, demands?: readonly Demand[]) => void;
+  readonly ride: (at: Vec3, forward: Vec3, seconds: number) => void;
   readonly teleport: (direction: Vec3, heading?: Vec3) => void;
   readonly carry: (passage: Passage) => void;
   readonly skip: (seconds: number) => void;
@@ -207,6 +208,19 @@ export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, headi
         water = nearestWater(walker.position, walker.forward, waters);
         sinceWaterSearch = 0;
       }
+    },
+    ride: (at, forward, seconds) => {
+      const moved = sub(at, walker.position);
+      walker = { ...walker, position: at, forward: normalize(tangentPart(forward, normalize(at))), speed: 0, fallSpeed: 0, grounded: false, swim: 0, wading: 0 };
+      shown = Object.fromEntries(Object.entries(shown).map(([joint, place]) => [joint, add(place, moved)])) as unknown as BodyPose;
+      shownBefore = shown;
+      [impacts, noises, wetLimbs] = [[], [], limbsInWater(shown, shown, seconds, waters)];
+      elapsed += seconds;
+      wind.step({ position: at, velocity: scale(moved, 1 / seconds) }, seconds);
+      effort = stepEffort(effort, [], seconds);
+      breath = stepBreath(breath, effort.exertion, 0, seconds);
+      herd.step({ seconds: elapsed, stranger: walker, sounds: [], clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
+      monster = stepMonster(monster, { stranger: at, terrain, isFriend, through: throughDoor }, seconds);
     },
     teleport: (direction, heading = walker.forward) => {
       walker = createWalker(normalize(direction), heading, ground);

@@ -14,6 +14,7 @@ export interface DebugState {
   readonly buildMilliseconds: Readonly<Record<string, number>>;
   readonly ruins: readonly number[];
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
+  readonly adventure: { readonly toward: readonly number[] | null; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
@@ -25,6 +26,7 @@ export interface DebugHandle {
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
+  readonly standAt: (place: readonly [number, number, number]) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
@@ -62,6 +64,7 @@ export interface DebugHooks {
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
+  readonly standAt: (place: readonly [number, number, number]) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
   readonly watchWhale: (index: number | null, standpoint?: Standpoint) => void;
@@ -85,6 +88,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     growTree: hooks.growTree,
     settleGas: hooks.settleGas,
     setView: hooks.setView,
+    standAt: hooks.standAt,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,

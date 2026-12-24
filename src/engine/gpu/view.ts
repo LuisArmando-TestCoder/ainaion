@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { StruckRocks } from './meteorite-pass.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Plot } from '../world/forest.ts';
 import type { MedusaPose } from '../world/medusa.ts';
@@ -39,6 +40,10 @@ export interface FrameView {
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;
   readonly shipCount: number;
+  readonly pieces: Float32Array;
+  readonly puffs: Float32Array;
+  readonly puffCount: number;
+  readonly struck: StruckRocks;
   readonly medusas: readonly MedusaPose[];
   readonly giants: readonly GiantShown[];
   readonly shedding: Float32Array;
@@ -101,5 +106,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'great ship', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas'] as const;
 export type PassName = (typeof PASSES)[number];

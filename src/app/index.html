@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ainaion</title>
-<meta name="claude:search" content="A contemplative 3D desert walk rendered with a hand-written WebGPU engine. A lone dark figure crosses endless noise-generated sand dunes under a black sky, leaving footprints that the wind slowly fills while a low sun turns. Walk with W A S D or let the figure journey on its own; drag to look around. Similar to Journey-style sand walking scenes.">
+<meta name="claude:search" content="A contemplative 3D open world on a small planet, rendered with a hand-written WebGPU engine. A lone dark figure walks through dunes, meadows, gardens and sanctuaries under space whales and night medusas, leaving footprints that the wind fills. Two ships collide overhead, and the player gathers their pieces to build one greater ship and fly it into space. Walk with W A S D; drag to look around.">
 <style>
   @font-face { font-family: Archivo; src: url(data:font/woff2;base64,__FONT__) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
   :root { --edge: clamp(14px, 2.6vmin, 30px); --label: clamp(14px, 2.5vmin, 22px); --title: clamp(28px, 6vmin, 54px); --small: clamp(11px, 1.65vmin, 13.5px); }
@@ -49,6 +49,26 @@
   body[data-ending="led"] #farewell { animation: farewell 16s 5s both; }
   body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
   body[data-menu="open"] #farewell { visibility: hidden; }
+  #journey { position: fixed; bottom: 8vh; left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 0, 0, 0.7); transition: opacity 0.8s; }
+  #journey[data-shown] { opacity: 1; }
+  #journey p { margin: 0; }
+  #journey [data-line] { display: inline-block; padding-bottom: 0.32em; background: linear-gradient(#fff, #fff) left bottom / calc(var(--held, 0) * 100%) 2px no-repeat; }
+  #journey [data-tally] { margin-top: 0.35em; font-size: var(--small); opacity: 0.85; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+  body[data-menu="open"] #journey, body:not([data-ending="free"]) #journey { visibility: hidden; }
+  #marks { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  #marks i { position: absolute; left: 0; top: 0; width: 0; height: 0; font-style: normal; }
+  #marks i::before { content: ""; position: absolute; translate: -50% -50%; }
+  #marks i::after { content: attr(data-words); position: absolute; white-space: nowrap; font-size: var(--small); text-shadow: 0 0 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(0, 0, 0, 0.7); font-variant-numeric: tabular-nums; }
+  #marks [data-mark="aim"]::before { width: 22px; height: 22px; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: radial-gradient(circle, #fff 1.6px, transparent 2.4px); box-shadow: 0 0 6px rgba(0, 0, 0, 0.35), inset 0 0 6px rgba(0, 0, 0, 0.35); }
+  #marks [data-mark="rock"]::before { width: var(--size, 26px); height: var(--size, 26px); border: 1.5px solid #8fe3ff; border-radius: 50%; mask: conic-gradient(#000 12%, transparent 12% 38%, #000 38% 62%, transparent 62% 88%, #000 88%); }
+  #marks [data-mark="rock"]::after { left: calc(var(--size, 26px) / 2 + 8px); top: -0.6em; color: #c9f1ff; }
+  #marks [data-mark="home"]::before { width: 11px; height: 11px; border: 1.5px solid #ffd9a0; rotate: 45deg; }
+  #marks [data-mark="home"]::after { left: 14px; top: -0.6em; color: #ffe6c2; }
+  #marks [data-mark="toward"]::before { width: 7px; height: 7px; border: 1.5px solid #8fe3ff; border-radius: 50%; }
+  #marks [data-mark="toward"]::after { left: 12px; top: -0.6em; color: #c9f1ff; }
+  #marks [data-side="left"]::after { left: auto; right: 14px; }
+  body[data-menu="open"] #marks { visibility: hidden; }
+  body[data-aboard] #world { cursor: crosshair; }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
   body[data-state="loading"] #loading { opacity: 1; transition: none; }
@@ -77,15 +97,17 @@
     <div class="columns">
       <section><h2>Land</h2><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Meadow path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mossy mountain</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button></section>
       <section><h2>Built</h2><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button></section>
-      <section><h2>Living</h2><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="whale-rays">Whale before the sun</button><button data-place="ships">Ships overhead</button><button data-place="ship-formation">Ships, next formation</button><button data-place="ship-stunt">Ships, aerobatics</button><button data-place="medusas">Medusas at midnight</button></section>
+      <section><h2>Living</h2><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="whale-rays">Whale before the sun</button><button data-place="ships">Ships overhead</button><button data-place="ship-formation">Ships, next formation</button><button data-place="ship-stunt">Ships, aerobatics</button><button data-place="ship-crash">Ships, collision</button><button data-place="great-ship">Your great ship</button><button data-place="medusas">Medusas at midnight</button></section>
       <section><h2>Midnight</h2><button data-place="sand" data-hour="midnight">Sand</button><button data-place="water" data-hour="midnight">Water</button><button data-place="snow" data-hour="midnight">Snow</button><button data-place="grass" data-hour="midnight">Meadow</button></section>
       <section><h2>World</h2><button data-cheat="sprint" aria-pressed="false">Always sprint</button><button data-cheat="wind" aria-pressed="false">Strong wind</button><button data-cheat="rays" aria-pressed="true">Sun rays around whales</button><button data-cheat="eyes" aria-pressed="false">First person (V)</button><button data-cheat="sound" aria-pressed="true">Sound (M)</button><button data-cheat="speed" aria-pressed="false">Keep speed on screen (P)</button></section>
-      <section class="keys"><h2>Keys</h2><dl><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></section>
+      <section class="keys"><h2>Keys</h2><dl><dt>W A S D</dt><dd>move</dd><dt>Shift</dt><dd>sprint</dd><dt>Space</dt><dd>jump</dd><dt>C</dt><dd>slide</dd><dt>X</dt><dd>walk or jog</dd><dt>F</dt><dd>dig</dd><dt>E</dt><dd>use, climb in, land</dd><dt>H</dt><dd>hyperdrive</dd><dt>Drag, arrows</dt><dd>look</dd><dt>Scroll</dt><dd>rise into space</dd></dl></section>
     </div>
   </div>
   <div class="foot" data-status role="status">Vrikshavalliyam ha, soya re vanachare</div>
 </div>
 <div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
+<div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"></i><i data-mark="toward"></i><i data-mark="home"></i></div>
+<div id="journey" role="status"><p data-line></p><p data-tally></p></div>
 <div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
