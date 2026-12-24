@@ -36,7 +36,6 @@ import { confine, createSceneTargetCache, type SceneTargets } from './scene-targ
 import type { RowboatPass } from './rowboat-pass.ts';
 import type { TimberPass } from './timber-pass.ts';
 import type { RockPass } from './rock-pass.ts';
-import { giantPrintsIn } from '../world/giant-print.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -204,7 +203,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
-    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, giantPrintsIn(view.giantPrints)) : { chunks: 0, triangles: 0 };
+    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     const boatTriangles = runs('boats') ? boats.draw(pass, view) : 0;

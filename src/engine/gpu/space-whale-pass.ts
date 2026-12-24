@@ -26,7 +26,7 @@ export interface SpaceWhalePass {
   readonly strike: (struck: StruckRocks) => void;
   readonly stir: (encoder: GPUCommandEncoder, seconds: number) => void;
   readonly settle: (seconds: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'camera' | 'viewProjection' | 'seconds'>, scene: SceneTargets, layer: GPUTexture, region?: ScreenRegion) => void;
   readonly depthFor: (scene: SceneTargets) => GPUTexture;
   readonly forget: (scene: SceneTargets) => void;
 }
@@ -197,7 +197,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
       const planes = sidePlanes(view.viewProjection);
       const shown = placed.flatMap(({ at, reach }, slot) => (isOverHorizon(view.camera, at, reach) && sphereTouches(planes, at, reach) ? [slot] : []));
       const skin = skinFor(scene);
-      meteorites.draw(encoder, scene, skin, region);
+      meteorites.draw(encoder, view, scene, skin, region);
       encoder.copyTextureToTexture({ texture: skin.color }, { texture: layer }, [layer.width, layer.height]);
       if (shown.length === 0) return;
       drawSkin(encoder, skin, shown, region);

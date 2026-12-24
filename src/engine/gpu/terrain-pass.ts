@@ -3,13 +3,15 @@ import { buildLodIndices, LOD_STRIDES } from '../mesh/chunk-indices.ts';
 import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { type Vec3 } from '../math/vec3.ts';
 import { CHUNK_COUNT, chunkAngularRadius, chunkCenter, meanQuadWidth } from '../world/cube-sphere.ts';
-import { GIANT_PRINT } from '../world/giant-print.ts';
+import { GIANT_PRINT, giantPrintHeight, giantPrintPlace, giantPrintsIn } from '../world/giant-print.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
 import type { Planet } from '../world/planet.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { terrainWgsl } from './shaders/terrain.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline } from './late-pipeline.ts';
+import { HIDDEN, type Run, runsWhere } from './runs.ts';
 
 const PATCH = gridIndices(GIANT_PRINT.gridSide);
 const MAX_QUAD_ANGLE = 0.05;
@@ -30,7 +32,7 @@ export interface TerrainDraw {
 }
 
 export interface TerrainPass {
-  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: number) => TerrainDraw;
+  readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, viewProjection: ArrayLike<number>, giantPrints: Float32Array) => TerrainDraw;
 }
 
 function visible(chunk: ChunkBounds, camera: Vec3, distance: number): boolean {
@@ -57,6 +59,14 @@ function distanceToChunk(chunk: ChunkBounds, camera: Vec3): number {
   const r = PLANET.radius;
   const gap = Math.hypot(camera[0] - chunk.center[0] * r, camera[1] - chunk.center[1] * r, camera[2] - chunk.center[2] * r);
   return Math.max(gap - chunk.angularRadius * r, 0);
+}
+
+export function giantPrintsSeen(packed: Float32Array, camera: Vec3, planes: readonly Plane[]): readonly Run[] {
+  const reach = 2 * GIANT_PRINT.reach * giantPrintHeight(packed);
+  return runsWhere(giantPrintsIn(packed), (index) => {
+    const at = giantPrintPlace(packed, index);
+    return sphereTouches(planes, at, reach) && isOverHorizon(camera, at, reach) ? 0 : HIDDEN;
+  });
 }
 
 export function createTerrainPass(device: GPUDevice, world: WorldResources, planet: Planet): TerrainPass {
@@ -111,11 +121,14 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
         pass.drawIndexed(range.indexCount, 1, range.firstIndex, 0, index);
         triangles += range.indexCount / 3;
       });
-      if (giantPrints > 0) {
+      const prints = giantPrintsSeen(giantPrints, camera, planes);
+      if (prints.length > 0) {
         pass.setPipeline(printPipeline.now);
         pass.setIndexBuffer(patch, 'uint32');
-        pass.drawIndexed(PATCH.length, giantPrints);
-        triangles += (giantPrints * PATCH.length) / 3;
+        for (const { first, count } of prints) {
+          pass.drawIndexed(PATCH.length, count, 0, 0, first);
+          triangles += (count * PATCH.length) / 3;
+        }
       }
       const drawn = nearestFirst.length;
       return { chunks: drawn, triangles };

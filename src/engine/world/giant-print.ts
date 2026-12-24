@@ -114,6 +114,11 @@ export function packGiantPrints(prints: readonly GiantPrint[], height: number, t
 }
 
 export const giantPrintsIn = (packed: Float32Array): number => packed[3 + 1]!;
+export const giantPrintHeight = (packed: Float32Array): number => packed[3 + 2]!;
+export function giantPrintPlace(packed: Float32Array, index: number): Vec3 {
+  const from = GIANT_PRINT.headerFloats + index * GIANT_PRINT.floats;
+  return [packed[from]!, packed[from + 1]!, packed[from + 2]!];
+}
 
 export const GIANT_PRINT_WGSL = giantPrintWgsl(GIANT_PRINT, Object.values(GIANT_SOLES));
 export const GIANT_GROUND_WGSL = giantGroundWgsl(GIANT_PRINT);
