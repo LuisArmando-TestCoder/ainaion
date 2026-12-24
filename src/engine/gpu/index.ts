@@ -34,6 +34,8 @@ export * from './struct-layout.ts';
 export * from './surface-bake.ts';
 export * from './temporal.ts';
 export * from './terrain-pass.ts';
+export * from './timber-pass.ts';
+export * from './timber-shelf.ts';
 export * from './view-pipeline.ts';
 export * from './view.ts';
 export * from './brea-pass.ts';

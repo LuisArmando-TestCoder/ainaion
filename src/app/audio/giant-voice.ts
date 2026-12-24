@@ -30,6 +30,7 @@ export const GIANT_GROUNDS: Readonly<Record<GroundKind, { readonly hertz: number
   sand: { hertz: 480, level: 0.13 },
   grass: { hertz: 700, level: 0.09 },
   snow: { hertz: 380, level: 0.17 },
+  wood: { hertz: 520, level: 0.1 },
 };
 
 export interface GiantVoice {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
 import { breathVoice } from '../src/app/audio/breath-voice.ts';
-import { type Burst, burstsFor, FOOTSTEP_ON, grainsOf, groundHeard, SHORE, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
+import { type Burst, burstsFor, FOOTSTEP_ON, grainsOf, groundHeard, SHORE, SOFT_STEP, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
 import { aeolianHertz, LONGEST_TRAVEL_SECONDS, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
 import { WIND } from '../src/engine/world/wind-params.ts';
 import { airflow, BREATH, CALM, lungFill, stepBreath, type BreathState } from '../src/engine/body/breath.ts';
@@ -165,6 +165,35 @@ test('every ground has its own footstep, and loose grounds crackle where rock on
   assert.ok(FOOTSTEP_ON.snow.grains.count >= Math.max(...GROUND_KINDS.map((ground) => FOOTSTEP_ON[ground].grains.count)));
   assert.ok(FOOTSTEP_ON.snow.seconds > FOOTSTEP_ON.rock.seconds);
   assert.ok(FOOTSTEP_ON.grass.hertz > FOOTSTEP_ON.sand.hertz && FOOTSTEP_ON.sand.hertz > FOOTSTEP_ON.snow.hertz);
+});
+
+const lowpassPower = (hertz: number, corner: number, sharpness: number): number => 1 / ((1 - (hertz / corner) ** 2) ** 2 + (hertz / corner / sharpness) ** 2);
+const bandpassPower = (hertz: number, middle: number, sharpness: number): number => (hertz / middle / sharpness) ** 2 * lowpassPower(hertz, middle, sharpness);
+
+function powerAt({ filter, hertz: tone, seconds, grains, soft }: Burst, hertz: number): number {
+  const body = filter === 'lowpass' ? lowpassPower(hertz, tone, 1.1) : filter === 'bandpass' ? bandpassPower(hertz, tone, 0.8) : 1 - lowpassPower(hertz, tone, 1.1);
+  const crackle = grains.count * grains.level ** 2 * (grains.seconds / seconds) * bandpassPower(hertz, grains.hertz * (1 + grains.spread), 3);
+  const kept = soft ? lowpassPower(hertz, soft.hertz, 0.54) * lowpassPower(hertz, soft.hertz, 1.31) : 1;
+  return (body + crackle) * kept;
+}
+
+function shareAbove(burst: Burst, hertz: number): number {
+  const pitches = Array.from({ length: 1000 }, (_, index) => 20 * (index + 1));
+  const powers = pitches.map((pitch) => powerAt(burst, pitch));
+  const sum = (from: number): number => powers.reduce((total, power, index) => total + (pitches[index]! >= from ? power : 0), 0);
+  return sum(hertz) / sum(0);
+}
+
+test('no step rattles like a snare: on every ground, wet or dry, almost nothing sounds above 2 kHz, and it swells instead of snapping', () => {
+  const steps = [...GROUND_KINDS.map((ground) => ({ name: `a step on ${ground}`, heard: noise('footstep', false, 1, ground) })), { name: 'a step at the foam', heard: { ...noise('footstep', false, 1, 'sand'), waterDepth: -0.01 } }, { name: 'the patter of an animal', heard: noise('patter', false, 1) }];
+  for (const { name, heard } of steps) {
+    const burst = burstFor(heard);
+    const highs = shareAbove(burst, 2000);
+    assert.ok(highs < 0.03, `${(highs * 100).toFixed(1)}% of ${name} lies above 2 kHz`);
+    assert.equal(burst.soft, SOFT_STEP);
+  }
+  assert.ok(SOFT_STEP.risesInSeconds >= 0.006);
+  assert.ok(shareAbove({ ...burstFor(noise('footstep', false, 1, 'grass')), soft: undefined as never, hertz: 3000 }, 2000) > 0.5, 'the measure itself hears a bright step');
 });
 
 test('the crackle of a step falls inside the step, spread around its own pitch', () => {

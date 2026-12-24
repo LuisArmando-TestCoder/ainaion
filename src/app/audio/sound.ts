@@ -11,7 +11,7 @@ import { createGiantVoice } from './giant-voice.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
-import { type Burst, burstsFor, grainsOf, splashesAround, WIND_OVER } from './voices.ts';
+import { type Burst, burstsFor, grainsOf, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
 import { createShipVoice, type ShipHeard } from './ship-voice.ts';
@@ -47,6 +47,7 @@ const NOISE_SEED = 11;
 const GIANT_VOICES = 2;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
+const STEEP_SLOPE = [0.54, 1.31].map((sharpness) => 20 * Math.log10(sharpness)) as [number, number];
 const MASTER_LEVEL = 0.6;
 export const SLOWED = { openHertz: 20000, softHertz: 420, slowestRate: 0.4, quietest: 0.7, followSeconds: 0.08 } as const;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
@@ -244,13 +245,25 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       voice.hear(giant, seconds);
     });
 
-  const strike = (burst: Burst, now: number, place: AudioNode): void => {
+  const rise = (gain: AudioParam, level: number, from: number, rises: number): void => {
+    gain.setValueAtTime(rises > 0 ? 0 : level, from);
+    if (rises > 0) gain.linearRampToValueAtTime(level, from + rises);
+  };
+  const softened = ({ hertz }: Softness, place: AudioNode): AudioNode => {
+    const lowpass = (Q: number): BiquadFilterNode => new BiquadFilterNode(context, { type: 'lowpass', frequency: hertz, Q });
+    const [first, second] = [lowpass(STEEP_SLOPE[0]), lowpass(STEEP_SLOPE[1])];
+    first.connect(second).connect(place);
+    return first;
+  };
+  const strike = (burst: Burst, now: number, ears: AudioNode): void => {
+    const place = burst.soft ? softened(burst.soft, ears) : ears;
+    const rises = burst.soft?.risesInSeconds ?? 0;
     const source = context.createBufferSource();
     source.buffer = noise;
     const body = new BiquadFilterNode(context, { type: burst.filter, frequency: burst.hertz, Q: 0.8 });
     body.frequency.exponentialRampToValueAtTime(burst.endHertz, now + burst.seconds);
     const envelope = context.createGain();
-    envelope.gain.setValueAtTime(burst.level, now);
+    rise(envelope.gain, burst.level, now, rises);
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + burst.seconds);
     source.connect(body).connect(envelope).connect(place);
     source.start(now, random() * (NOISE_SECONDS - burst.seconds), burst.seconds);
@@ -259,7 +272,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       crackle.buffer = noise;
       const tone = new BiquadFilterNode(context, { type: 'bandpass', frequency: grain.hertz, Q: GRAIN_SHARPNESS });
       const snap = context.createGain();
-      snap.gain.setValueAtTime(burst.grains.level * burst.level, now + grain.delay);
+      rise(snap.gain, burst.grains.level * burst.level, now + grain.delay, Math.min(rises, burst.grains.seconds / 3));
       snap.gain.exponentialRampToValueAtTime(0.0001, now + grain.delay + burst.grains.seconds);
       crackle.connect(tone).connect(snap).connect(place);
       crackle.start(now + grain.delay, random() * (NOISE_SECONDS - burst.grains.seconds), burst.grains.seconds);
