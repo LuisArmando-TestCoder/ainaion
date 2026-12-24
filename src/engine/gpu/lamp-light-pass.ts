@@ -1,14 +1,15 @@
-/** @central Lights the scene with one set's lamps and fires, then adds the glow of the air around them to the composited view, one instanced draw for each kind that burns. It reads the solids where the scatter shader left them, so a lamp and its light can never part. */
-import type { ScreenRegion } from '../world/portal.ts';
-import { SOLID_FLOATS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
-import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+/** @central Lights the scene with one set's lamps and fires, then adds the glow of the air around them to the composited view, one instanced draw for each kind that burns. All sets share one pass, and none is opened while the sun outshines every lamp. It reads the solids where the scatter shader left them, so a lamp and its light can never part. */
+import { SOLID_FLOATS, SOLIDS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
+import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ADDED_LIGHT, INSTANCE_COUNT_AT, SOLID_ARGS, type ScatteredPass } from './scattered-pass.ts';
 import { LAMP_LIGHT_VERTICES, lampLightWgsl } from './shaders/lamp-light.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface LampLightPass {
-  readonly lightSurfaces: (encoder: GPUCommandEncoder, scene: SceneTargets, region?: ScreenRegion) => void;
-  readonly lightAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly burnsUnder: (sunHeight: number) => boolean;
+  readonly count: (encoder: GPUCommandEncoder) => void;
+  readonly lightSurfaces: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
+  readonly lightAir: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
 }
 
 interface SeenGroups {
@@ -17,6 +18,7 @@ interface SeenGroups {
 }
 
 const BARE_ARGS = 4;
+const LAMPS_ARE_OUT_ABOVE = SOLIDS.glowsBelowSun + 0.12;
 const BRIGHTENS: GPUBlendState = { color: { srcFactor: 'dst', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
 export function createLampLightPass(device: GPUDevice, world: WorldResources, seed: number, set: SolidSet, scattered: ScatteredPass): LampLightPass {
@@ -55,9 +57,7 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, se
     scenes.set(scene, kept);
     return kept;
   };
-  const drawLights = (encoder: GPUCommandEncoder, target: GPUTexture, region: ScreenRegion | undefined, pipeline: GPURenderPipeline, seen: GPUBindGroup): void => {
-    const pass = encoder.beginRenderPass({ label: 'lamp light', colorAttachments: [{ view: target.createView(), loadOp: 'load', storeOp: 'store' }] });
-    confine(pass, region, target);
+  const drawLights = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, seen: GPUBindGroup): void => {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, world.group);
     pass.setBindGroup(2, seen);
@@ -65,13 +65,12 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, se
       pass.setBindGroup(1, group);
       pass.drawIndirect(args, slot * BARE_ARGS * 4);
     });
-    pass.end();
   };
+  const burnsByDay = Object.values(set).some(({ light }) => light !== undefined && light.wavers > 0);
   return {
-    lightSurfaces: (encoder, scene, region) => {
-      burning.forEach((index, slot) => encoder.copyBufferToBuffer(scattered.drawArgs, index * SOLID_ARGS * 4 + INSTANCE_COUNT_AT, args, slot * BARE_ARGS * 4 + INSTANCE_COUNT_AT, 4));
-      drawLights(encoder, scene.color, region, surfaces, groupsFor(scene).surfaces);
-    },
-    lightAir: (encoder, scene, output, region) => drawLights(encoder, output, region, air, groupsFor(scene).air),
+    burnsUnder: (sunHeight) => burnsByDay || sunHeight < LAMPS_ARE_OUT_ABOVE,
+    count: (encoder) => burning.forEach((index, slot) => encoder.copyBufferToBuffer(scattered.drawArgs, index * SOLID_ARGS * 4 + INSTANCE_COUNT_AT, args, slot * BARE_ARGS * 4 + INSTANCE_COUNT_AT, 4)),
+    lightSurfaces: (pass, scene) => drawLights(pass, surfaces, groupsFor(scene).surfaces),
+    lightAir: (pass, scene) => drawLights(pass, air, groupsFor(scene).air),
   };
 }

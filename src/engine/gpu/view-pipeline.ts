@@ -1,9 +1,11 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
+import { dot, normalize } from '../math/vec3.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FogPass } from './fog-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
+import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
@@ -133,16 +135,35 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     described = view;
   };
 
-  const ground: Stage = ({ view, level, scene, region, runs, encoder }) => {
+  const sameLens = (view: FrameView, seen: FigureShot): boolean => seen.viewProjection === view.viewProjection && seen.clip === view.clip;
+
+  const prepare = ({ view, level, runs, encoder }: Shot): void => {
     const { centre } = view;
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
-    if (runs('trees')) level.trees.sort(encoder(), view);
+    if (runs('trees')) level.trees.sort(view);
     if (runs('rocks')) level.rocks.sort(view);
-    if (runs('grass blades')) level.blades.forEach((layer) => layer.look(encoder(), view.camera, centre));
-    const isShading = runs('meadow shade') && castsMeadowShade(view);
+    const looksForBlades = runs('grass blades');
+    const stirsTrees = runs('trees');
+    const fillsFog = runs('fog');
+    stopwatch.part('fog and choosing');
+    const choosing = encoder().beginComputePass({ label: 'sight and fog' });
+    if (looksForBlades) level.blades.forEach((layer) => layer.look(choosing, view.camera, centre));
+    if (stirsTrees) level.trees.stir(choosing);
+    if (fillsFog) fog.fill(choosing);
+    choosing.end();
+  };
+
+  const castMeadow = ({ view, level, runs, encoder }: Shot): void => {
+    if (!runs('meadow shade') || !castsMeadowShade(view)) return;
     const shading = encoder().beginRenderPass({ label: 'meadow shade', colorAttachments: [], depthStencilAttachment: { view: meadowShade, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
-    if (isShading) level.blades.forEach((layer) => layer.cast(shading));
+    level.blades.forEach((layer) => layer.cast(shading));
     shading.end();
+  };
+
+  const ground: Stage = (shot) => {
+    prepare(shot);
+    castMeadow(shot);
+    const { view, level, scene, region, runs, encoder } = shot;
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
@@ -152,30 +173,27 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);
     const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
-    if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
+    if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
+    if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
     return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles };
   };
 
-  const sameLens = (view: FrameView, seen: FigureShot): boolean => seen.viewProjection === view.viewProjection && seen.clip === view.clip;
-
   const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
     const seen = view.figure;
-    if (!seen || !runs('figure')) return {};
-    const ownLens = sameLens(view, seen);
-    if (!ownLens) describe({ ...view, ...seen }, output);
+    if (!seen || sameLens(view, seen) || !runs('figure')) return {};
+    describe({ ...view, ...seen }, output);
     const pass = encoder().beginRenderPass(kept(scene));
     confine(pass, region, scene.color);
     figure.draw(pass);
     pass.end();
-    if (!ownLens) describe(view, output);
+    describe(view, output);
     return {};
   };
 
   const atmosphere: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
-    if (runs('fog')) fog.fill(encoder());
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), view, scene, composite.glowFor(scene), region);
     if (runs('whales')) whales.draw(encoder(), view, scene, composite.spaceFor(scene), region);
@@ -184,13 +202,27 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const lamplight: Stage = ({ level, scene, region, runs, encoder }) => {
-    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightSurfaces(encoder(), scene, region));
+  const burningIn = ({ level, view, runs }: Shot): readonly LampLightPass[] => {
+    const sunHeight = dot(normalize(view.centre), view.sun);
+    return runs('lamp light') ? level.solids.map(({ lights }) => lights).filter((lights) => lights.burnsUnder(sunHeight)) : [];
+  };
+  const lightOnto = (target: GPUTexture, { encoder, region }: Shot, draw: (pass: GPURenderPassEncoder) => void): void => {
+    const pass = encoder().beginRenderPass({ label: 'lamp light', colorAttachments: [{ view: target.createView(), loadOp: 'load', storeOp: 'store' }] });
+    confine(pass, region, target);
+    draw(pass);
+    pass.end();
+  };
+
+  const lamplight: Stage = (shot) => {
+    const burning = burningIn(shot);
+    burning.forEach((lights) => lights.count(shot.encoder()));
+    if (burning.length > 0) lightOnto(shot.scene.color, shot, (pass) => burning.forEach((lights) => lights.lightSurfaces(pass, shot.scene)));
     return {};
   };
 
-  const lampGlow: Stage = ({ level, scene, output, region, runs, encoder }) => {
-    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightAir(encoder(), scene, output, region));
+  const lampGlow: Stage = (shot) => {
+    const burning = burningIn(shot);
+    if (burning.length > 0) lightOnto(shot.output, shot, (pass) => burning.forEach((lights) => lights.lightAir(pass, shot.scene)));
     return {};
   };
 

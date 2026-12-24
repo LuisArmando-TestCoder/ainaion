@@ -12,7 +12,8 @@ import type { WorldResources } from './world-resources.ts';
 export const FOREST_DRAW = { bandsWhenStruggling: 0.6, bandsMovePerSecond: 0.08 } as const;
 
 export interface ForestPass {
-  readonly sort: (encoder: GPUCommandEncoder, view: FrameView) => void;
+  readonly sort: (view: FrameView) => void;
+  readonly stir: (pass: GPUComputePassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
 }
 
@@ -61,9 +62,10 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
       const counted = device.createBuffer({ label: 'forest count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       let runs: readonly TreeRun[] = [];
       let drawn: GPUBindGroup | undefined;
+      let stirred: GPUBindGroup | undefined;
       let bands: { readonly reach: number; readonly seconds: number } | undefined;
       return {
-        sort: (encoder, view) => {
+        sort: (view) => {
           const wanted = FOREST_DRAW.bandsWhenStruggling + (1 - FOREST_DRAW.bandsWhenStruggling) * view.detail;
           bands = { reach: easedReach(bands, wanted, view.seconds, FOREST_DRAW.bandsMovePerSecond), seconds: view.seconds };
           const { reach } = bands;
@@ -74,13 +76,15 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
           const state = { buffer: states.atLeast(count * STATE_FLOATS * 4) };
           device.queue.writeBuffer(trees.buffer, 0, lists.data(), 0, count * INSTANCE_FLOATS);
           device.queue.writeBuffer(counted, 0, new Uint32Array([count, 0, 0, 0]));
+          stirred = device.createBindGroup({ layout: stirring, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }, { binding: 2, resource: { buffer: counted } }] });
           drawn = device.createBindGroup({ layout: drawing, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }] });
-          const pass = encoder.beginComputePass({ label: 'forest state' });
+        },
+        stir: (pass) => {
+          if (lists.count() === 0 || !stirred) return;
           pass.setPipeline(stir);
           pass.setBindGroup(0, world.group);
-          pass.setBindGroup(1, device.createBindGroup({ layout: stirring, entries: [{ binding: 0, resource: trees }, { binding: 1, resource: state }, { binding: 2, resource: { buffer: counted } }] }));
-          pass.dispatchWorkgroups(Math.ceil(count / STATE_GROUP));
-          pass.end();
+          pass.setBindGroup(1, stirred);
+          pass.dispatchWorkgroups(Math.ceil(lists.count() / STATE_GROUP));
         },
         draw: (pass) => {
           if (runs.length === 0 || !drawn) return 0;
