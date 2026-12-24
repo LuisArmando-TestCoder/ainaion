@@ -46,6 +46,48 @@ export const NEBULA_STARS: readonly EmbeddedStar[] = [
   { at: [-0.04, 0.04, -0.72], bright: 0.4, warm: 0.9 },
 ];
 
+export const TWILIGHT_SHINE = {
+  wakes: [-0.32, -0.06],
+  sleeps: [0.36, 0.6],
+  glow: 9,
+  clears: 0.72,
+  bands: 1.05,
+  bendsLight: 0.4,
+  neon: 2.5,
+  tint: [1, 0.78, 1.15],
+  sparks: 60,
+  sparkLight: 24,
+  sparkCore: 0.0022,
+  smallest: 0.25,
+  spikeLength: 0.03,
+  spikeThin: 0.0011,
+  ringRadius: 0.013,
+  ringThin: 0.0022,
+  ringShare: 0.05,
+  dispersion: 0.24,
+  twinkles: 2.6,
+} as const;
+
+export interface NebulaSpark {
+  readonly at: Vec3;
+  readonly size: number;
+  readonly hue: number;
+}
+
+const GOLDEN = 0.618034;
+const shareOf = (index: number, stride: number): number => (index * stride) % 1;
+
+export const NEBULA_SPARKS: readonly NebulaSpark[] = Array.from({ length: TWILIGHT_SHINE.sparks }, (_, index) => {
+  const back = shareOf(index + 0.5, GOLDEN);
+  const around = 2 * Math.PI * shareOf(index, 0.754878);
+  const out = Math.sqrt(shareOf(index + 0.5, 0.569840)) * (1 - 0.45 * back);
+  return {
+    at: [0.15 * out * Math.cos(around), 0.13 - 0.1 * back + 0.13 * out * Math.sin(around), 0.22 - 1.24 * back],
+    size: TWILIGHT_SHINE.smallest + (1 - TWILIGHT_SHINE.smallest) * shareOf(index, 0.324718) ** 3,
+    hue: shareOf(index, 0.41),
+  };
+});
+
 export interface Whale {
   readonly lengthMetres: number;
   readonly altitude: number;
