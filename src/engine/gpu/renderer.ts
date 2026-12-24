@@ -222,7 +222,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
-        if (runs('cloud shade')) cloudShade(encoder);
+        if (runs('cloud shade')) cloudShade(encoder, view);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);

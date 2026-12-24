@@ -17,6 +17,7 @@ export const GRASS = {
 
 const QUARTER_TURN = Math.PI / 4;
 const CORNER_SQUEEZE = Math.SQRT2;
+const ROOM_FOR_CHANCE = 1.03;
 
 export type GrassDress = 'meadow' | 'dune';
 
@@ -99,7 +100,7 @@ export function layoutOf(layer: GrassLayer): GrassLayout {
     reachMetres,
     innerMetres,
     patchSide: Math.ceil((2 * CORNER_SQUEEZE * (reachMetres + snapMetres)) / layer.spacing / layer.snapCells) * layer.snapCells,
-    maxBlades: Math.ceil((ring / (layer.spacing * layer.spacing)) * 1.1),
+    maxBlades: Math.ceil((ring / (layer.spacing * layer.spacing)) * CORNER_SQUEEZE * ROOM_FOR_CHANCE),
   };
 }
 

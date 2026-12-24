@@ -1,4 +1,4 @@
-/** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
+/** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. A card works on several passes at once, and one that waits for another is on the clock too, so each pass counts only for the time it kept the card busy after all passes before it had ended: the parts add up to the frame. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
 
 export const STOPWATCH = { passes: 192, readers: 3, settles: 0.12 } as const;
 
@@ -17,10 +17,15 @@ const TICKS_PER_MILLISECOND = 1e6;
 const TICK_BYTES = 8;
 
 export function costsOf(names: readonly string[], ticks: BigUint64Array): PartCosts {
-  return names.reduce<Record<string, number>>((costs, name, index) => {
-    const spent = Number(ticks[index * 2 + 1]! - ticks[index * 2]!) / TICKS_PER_MILLISECOND;
-    return { ...costs, [name]: (costs[name] ?? 0) + Math.max(0, spent) };
-  }, {});
+  const costs: Record<string, number> = {};
+  let reached = 0n;
+  names.forEach((name, index) => {
+    const [began, ended] = [ticks[index * 2]!, ticks[index * 2 + 1]!];
+    const from = began > reached ? began : reached;
+    costs[name] = (costs[name] ?? 0) + (ended > from ? Number(ended - from) / TICKS_PER_MILLISECOND : 0);
+    reached = ended > reached ? ended : reached;
+  });
+  return costs;
 }
 
 export function settledCosts(shown: PartCosts, latest: PartCosts, share: number): PartCosts {

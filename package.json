@@ -9,13 +9,14 @@
     "lint": "eslint .",
     "verify:gpu": "node scripts/verify-gpu.mjs",
     "verify:perf": "node scripts/perf.mjs 640 360 3",
+    "verify:work": "node scripts/frame-work.mjs",
     "build": "node scripts/build.mjs",
     "listen": "node scripts/listen.mjs",
     "listen:whales": "node scripts/listen-whales.mjs",
     "listen:giants": "node scripts/listen-giants.mjs",
     "preview:whales": "node scripts/build-whale-preview.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:gpu && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

@@ -8,6 +8,11 @@ test('passes of one part add up, and a clock that runs backwards costs nothing',
   assert.deepEqual(costsOf(['sky', 'sky', 'trees'], ticks), { sky: 3.5, trees: 0 });
 });
 
+test('passes that run side by side add up to the time the card was busy, not more', () => {
+  const ticks = new BigUint64Array([0n, 6_000_000n, 1_000_000n, 8_000_000n, 2_000_000n, 7_000_000n, 9_000_000n, 10_000_000n]);
+  assert.deepEqual(costsOf(['trees', 'sky', 'fog', 'finish'], ticks), { trees: 6, sky: 2, fog: 0, finish: 1 });
+});
+
 test('a cost settles towards the latest frame, starts at its first value and goes once its part is no longer drawn', () => {
   assert.deepEqual(settledCosts({ sky: 4, portal: 2 }, { sky: 8, trees: 3 }, 0.25), { sky: 5, trees: 3 });
 });
