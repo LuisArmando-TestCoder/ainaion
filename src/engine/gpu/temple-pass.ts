@@ -1,22 +1,26 @@
-/** @central Draws the temples on the stair rocks. The outside of each is drawn from afar; its hall is built in small chores once the eye comes near a temple, one a frame, and drawn only from close by, so it costs nothing anywhere else. The stained glass is painted once, before the first temple is drawn. TEMPLES_SEEN holds the distances. */
+/** @central Draws the temple on the great mountain in four parts, each by its own distance: the masses of the hall and of the courts from afar, their carved and painted trim once the eye comes near, and the inside of the hall from close by. The trim and the inside are built in small chores, one a frame, while someone climbs the stairway, so walking in never stalls the picture. The stained glass is painted once, before the temple is first drawn. TEMPLES_SEEN holds the distances. */
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
-import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, scale } from '../math/vec3.ts';
+import { courtTrim } from '../mesh/temple-courts.ts';
+import { mossCushions } from '../mesh/temple-moss.ts';
 import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
-import { templeShell } from '../mesh/temple-shell.ts';
-import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
+import { shellTrim } from '../mesh/temple-shell.ts';
+import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
-import type { Rock } from '../world/rocks.ts';
-import { GLASS_PICTURES } from '../world/shrine.ts';
-import { CARVED_STAIR } from '../world/stair-rock.ts';
+import { glassPictures } from '../world/shrine.ts';
+import type { Drape } from '../world/hangings.ts';
+import type { Temple } from '../world/temple.ts';
 import { renderPipeline } from './late-pipeline.ts';
-import { workVertexBuffer } from './mountain-works-pass.ts';
+import { type TempleMasses, workVertexBuffer } from './mountain-works-pass.ts';
+import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { STAINED_GLASS, STAINED_GLASS_WGSL } from './shaders/stained-glass.wgsl.ts';
+import { hallNumbers } from './shaders/temple-light.wgsl.ts';
 import { templeWgsl } from './shaders/temple.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const TEMPLES_SEEN = { within: 460, reach: 16, middle: 6, buildsWithin: 150, hallWithin: 65 } as const;
+export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 190, trimWithin: 125, hallWithin: 85, hall: { reach: 24, middle: 7 }, courts: { reach: 62, middle: 6 }, stair: { reach: 130 } } as const;
 const GLASS_FORMAT = 'rgba8unorm-srgb';
 
 export interface TemplePass {
@@ -26,11 +30,11 @@ export interface TemplePass {
 function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly texture: GPUTexture; readonly paint: () => void } {
   const { size: [width, height], sizes } = STAINED_GLASS;
   const label = 'stained glass';
-  const texture = device.createTexture({ label, size: [width, height, GLASS_PICTURES.length], mipLevelCount: sizes, format: GLASS_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+  const texture = device.createTexture({ label, size: [width, height, glassPictures.length], mipLevelCount: sizes, format: GLASS_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
   const module = device.createShaderModule({ label, code: STAINED_GLASS_WGSL });
   const vertex = { module, entryPoint: 'paneVertex' };
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {} }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} }] });
-  const painted = GLASS_PICTURES.map((_, picture) => renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [] }), vertex, fragment: { module, entryPoint: 'paneFragment', constants: { PICTURE: picture }, targets: [{ format: GLASS_FORMAT }] } }));
+  const painted = glassPictures.map((_, picture) => renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [] }), vertex, fragment: { module, entryPoint: 'paneFragment', constants: { PICTURE: picture }, targets: [{ format: GLASS_FORMAT }] } }));
   const halved = renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), vertex, fragment: { module, entryPoint: 'halfFragment', targets: [{ format: GLASS_FORMAT }] } });
   const viewOf = (picture: number, level: number): GPUTextureView => texture.createView({ dimension: '2d', baseArrayLayer: picture, arrayLayerCount: 1, baseMipLevel: level, mipLevelCount: 1 });
   let isPainted = false;
@@ -56,9 +60,8 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   };
 }
 
-export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, rocks: readonly Rock[], placed: GPUBuffer): TemplePass {
+export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined): TemplePass {
   const label = 'temples';
-  const middles = rocks.filter(({ kind }) => kind === 'temple').map(({ foot, up }): Vec3 => add(foot, scale(up, CARVED_STAIR.tall + TEMPLES_SEEN.middle)));
   const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   const glass = stainedGlass(device, sampler);
   const layout = device.createBindGroupLayout({
@@ -67,31 +70,60 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
     ],
   });
   const module = device.createShaderModule({ label, code: templeWgsl(seed) });
-  const pipeline = renderPipeline(device, {
-    label,
+  const drawnBy = (name: string, entryPoint: string, writeMask: GPUColorWriteFlags) => renderPipeline(device, {
+    label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: { module, entryPoint: 'templeVertex', buffers: [workVertexBuffer] },
-    fragment: { module, entryPoint: 'templeFragment', targets: [{ format: SCENE_FORMAT }] },
+    fragment: { module, entryPoint, targets: [{ format: SCENE_FORMAT, writeMask }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater-equal' },
   });
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: glass.texture.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }] });
+  const pipeline = drawnBy(label, 'templeFragment', GPUColorWrite.ALL);
+  const depthFirst = drawnBy('temple depths', 'templeDepth', 0);
+  const rows = new Float32Array(2 * ROCK_INSTANCE_FLOATS);
+  if (temple) {
+    rows.set([...temple.shrine.floor, 1, ...temple.shrine.front, 0]);
+    rows.set([...temple.foot, 1, ...temple.ahead, 1], ROCK_INSTANCE_FLOATS);
+  }
+  const placed = device.createBuffer({ label, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(placed, 0, rows);
+  const known = hallNumbers();
+  const numbers = device.createBuffer({ label: 'temple numbers', size: known.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(numbers, 0, known);
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: glass.texture.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }] });
   const filled = (data: Float32Array<ArrayBuffer>): { readonly buffer: GPUBuffer; readonly count: number } => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
     return { buffer, count: data.length / WORK_VERTEX_FLOATS };
   };
-  const shell = middles.length > 0 ? filled(templeShell((front, height, side) => [front, height, side])) : undefined;
+  if (!temple) return { draw: () => 0 };
+  const { shrine, foot, up } = temple;
+  const { hall, courts, stair } = TEMPLES_SEEN;
+  const atHall = add(shrine.floor, scale(shrine.up, hall.middle));
+  const atCourts = add(foot, scale(up, courts.middle));
+  const masses = [{ ...filled(temple.shell), index: 0 }, { ...filled(temple.courts), index: 1 }];
+  const trims: { readonly buffer: GPUBuffer; readonly count: number; readonly index: number }[] = [];
+  const trimWork = [(): void => void trims.push({ ...filled(shellTrim()), index: 0 }), (): void => void trims.push({ ...filled(courtTrim(temple)), index: 1 }), (): void => {
+    const works = { data: [] };
+    mossCushions(works, temple);
+    trims.push({ ...filled(finished(works)), index: 1 });
+  }];
   let building: HallWork | undefined;
   let built = 0;
   let inside: ReturnType<typeof filled> | undefined;
-  const buildSome = (nearest: number): void => {
-    if (inside || nearest > TEMPLES_SEEN.buildsWithin) return;
-    building ??= hallWork();
-    const until = nearest < TEMPLES_SEEN.hallWithin ? building.chores.length : built + 1;
+  const buildSome = (metres: number): void => {
+    if (metres > TEMPLES_SEEN.buildsWithin) return;
+    while (trimWork.length > 0) {
+      trimWork.shift()!();
+      if (metres > TEMPLES_SEEN.trimWithin) return;
+    }
+    if (inside) return;
+    building ??= hallWork(temple.cloths);
+    const until = metres < TEMPLES_SEEN.hallWithin ? building.chores.length : built + 1;
     while (built < until) building.chores[built++]!();
     if (built < building.chores.length) return;
     inside = filled(building.finished());
@@ -99,26 +131,29 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
   };
   return {
     draw: (pass, view) => {
-      if (!shell) return 0;
-      const metres = middles.map((middle) => distanceBetween(middle, view.camera));
-      buildSome(Math.min(...metres));
+      const metres = distanceBetween(atHall, view.camera);
+      const fromCourts = distanceBetween(atCourts, view.camera);
+      buildSome(metres);
       const planes = sidePlanes(view.viewProjection);
-      const shown = middles.flatMap((middle, index) => (metres[index]! < TEMPLES_SEEN.within && sphereTouches(planes, middle, TEMPLES_SEEN.reach) && isOverHorizon(view.camera, middle, TEMPLES_SEEN.reach) ? [index] : []));
-      if (shown.length === 0) return 0;
+      const seesHall = metres < TEMPLES_SEEN.within && sphereTouches(planes, atHall, hall.reach) && isOverHorizon(view.camera, atHall, hall.reach);
+      const seesCourts = fromCourts < TEMPLES_SEEN.within && sphereTouches(planes, atCourts, stair.reach) && isOverHorizon(view.camera, atCourts, courts.reach);
+      if (!seesHall && !seesCourts) return 0;
       glass.paint();
-      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      let points = 0;
-      for (const { buffer, count, within } of [...(inside ? [{ ...inside, within: TEMPLES_SEEN.hallWithin }] : []), { ...shell, within: TEMPLES_SEEN.within }]) {
+      const parts = [...(inside && metres < TEMPLES_SEEN.hallWithin ? [{ ...inside, index: 0 }] : []), ...masses, ...(fromCourts < TEMPLES_SEEN.trimWithin ? trims : [])];
+      const shown = parts.filter(({ index }) => (index === 0 ? seesHall : seesCourts));
+      const drawAll = (): void => shown.forEach(({ buffer, count, index }) => {
         pass.setVertexBuffer(0, buffer);
-        for (const index of shown) {
-          if (metres[index]! > within) continue;
-          pass.draw(count, 1, 0, index);
-          points += count;
-        }
+        pass.draw(count, 1, 0, index);
+      });
+      if (metres < TEMPLES_SEEN.depthFirstWithin) {
+        pass.setPipeline(depthFirst.now);
+        drawAll();
       }
-      return points / 3;
+      pass.setPipeline(pipeline.now);
+      drawAll();
+      return shown.reduce((points, { count }) => points + count, 0) / 3;
     },
   };
 }

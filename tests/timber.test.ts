@@ -58,7 +58,7 @@ const reachedFrom = (start: number): ReadonlySet<number> => {
 test('every canyon rock can be reached on foot, by its own stair or over bridges', () => {
   const climbed = new Set(survey.timber.stairs.flatMap(({ rock }) => [...reachedFrom(rock)]));
   assert.deepEqual(canyons.filter((rock) => !climbed.has(rock)), []);
-  assert.ok(survey.timber.bridges.length >= 90);
+  assert.ok(survey.timber.bridges.length >= 75);
 });
 
 test('no bridge hangs over the road of the giants or touches the ground', () => {

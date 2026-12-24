@@ -11,8 +11,6 @@ import { surfaceRadius, type Planet } from './planet.ts';
 import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { isCactusLand, isCanyon } from './sand-land.ts';
-import { fromShrine, shrineOn, shrineTopAt } from './shrine.ts';
-import { CARVED_STAIR, treadAt } from './stair-rock.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 
@@ -29,14 +27,13 @@ export const ROCK_LAND = {
   aboveSea: 1.3,
   pillarMargin: 0.03,
   solidFrom: 0.4,
-  gladeMetres: 16,
   besideMetres: 0.8,
   canyonStrews: 0.2,
   narrowestCell: 0.72,
   shrinks: 0.9,
 } as const;
 
-export const ROCK_VIEW = { towers: 9, crowdMetres: 85, crowd: 4, pillars: 6, backMetres: { canyon: [26], mountain: [58, 70, 48, 38, 31, 24] }, openMetres: 4, thinWood: 0.35, openShare: 0.4, beforeDoor: 10.4, wayStep: 3 } as const;
+export const ROCK_VIEW = { towers: 9, crowdMetres: 85, crowd: 4, pillars: 6, backMetres: { canyon: [26], mountain: [58, 70, 48, 38, 31, 24] }, openMetres: 4, thinWood: 0.35, openShare: 0.4, wayStep: 3 } as const;
 
 type Land = 'canyon' | 'sand' | 'meadow';
 type Weights = Partial<Readonly<Record<RockKind, number>>>;
@@ -54,12 +51,10 @@ export interface RockTier {
   readonly kinds: Readonly<Record<Land, Weights>>;
 }
 
-const KEEPS_SIZE: ReadonlySet<RockKind> = new Set(['temple']);
-
 const STONES: Readonly<Record<Land, Weights>> = { canyon: { meteor: 1 }, sand: { meteor: 1 }, meadow: { boulder: 1 } };
 
 export const ROCK_TIERS = {
-  giant: { side: 14, smallest: 0.55, largest: 1.12, rarity: 1, steepest: 14, margin: 3, attempts: 8, bearings: 10, share: { canyon: 0.94, sand: 0.12, meadow: 0.75 }, kinds: { canyon: { mesa: 5, butte: 3, spire: 2 }, sand: { butte: 1, spire: 2 }, meadow: { temple: 1 } } },
+  giant: { side: 14, smallest: 0.55, largest: 1.12, rarity: 1, steepest: 14, margin: 3, attempts: 8, bearings: 10, share: { canyon: 0.94, sand: 0.12, meadow: 0.75 }, kinds: { canyon: { mesa: 5, butte: 3, spire: 2 }, sand: { butte: 1, spire: 2 }, meadow: { bluff: 1 } } },
   pillar: { side: 42, smallest: 0.42, largest: 1.16, rarity: 1.1, steepest: 9, margin: 0.7, attempts: 9, bearings: 8, share: { canyon: 0, sand: 0, meadow: 0.92 }, kinds: { canyon: {}, sand: {}, meadow: { pillar: 3, bluff: 1.3 } } },
   large: { side: 48, smallest: 0.9, largest: 4.6, rarity: 2.6, steepest: 1.6, margin: 1.2, attempts: 2, bearings: 6, share: { canyon: 0.4, sand: 0.5, meadow: 0.34 }, kinds: STONES },
   small: { side: 150, smallest: 0.12, largest: 1, rarity: 2.4, steepest: 0.8, margin: 0.5, attempts: 1, bearings: 0, share: { canyon: 0.3, sand: 0.4, meadow: 0.26 }, kinds: STONES },
@@ -94,7 +89,7 @@ export interface Rocks {
   readonly viewOf: (scenery: Scenery, from: Vec3) => { readonly at: Vec3; readonly toward: Vec3 } | undefined;
 }
 
-export type Scenery = 'canyon' | 'mountain' | 'temple';
+export type Scenery = 'canyon' | 'mountain';
 
 const SALT = { strewn: 230, mountain: 231, traits: 232, kind: 233, turn: 234, place: 235 } as const;
 const unitOf = (hash: number): number => (hash >>> 8) / 0x1000000;
@@ -170,7 +165,7 @@ function rockIn({ tier, grid, cell, planet, models, isClear, mayTower }: Plot, a
   if (land === 'meadow' && (tier === 'giant' || tier === 'pillar') && !mayTower(middle)) return undefined;
   const kind = kindFrom(kinds[land], roll(SALT.kind, attempt));
   const model = ROCK_NAMES.indexOf(kind) * ROCK_VARIANTS + Math.floor(roll(SALT.traits, 2) * ROCK_VARIANTS);
-  const size = KEEPS_SIZE.has(kind) ? 1 : Math.max(smallest, (smallest + (largest - smallest) * roll(SALT.traits, 3) ** rarity) * ROCK_LAND.shrinks ** attempt);
+  const size = Math.max(smallest, (smallest + (largest - smallest) * roll(SALT.traits, 3) ** rarity) * ROCK_LAND.shrinks ** attempt);
   const reach = models[model]!.widest * size;
   const room = roomBeside(grid, reach);
   const up = grid.pointIn(cell, 0.5 + (roll(SALT.place, attempt) * 2 - 1) * room, 0.5 + (roll(SALT.place + 1, attempt) * 2 - 1) * room);
@@ -200,18 +195,12 @@ function heightOn(rock: Rock, model: RockModel, direction: Vec3): number {
   const base = length(rock.foot);
   const flat = sub(scale(direction, base / dot(direction, rock.up)), rock.foot);
   const [ahead, aside, spreads] = [dot(flat, rock.ahead) / rock.size, dot(flat, rock.aside) / rock.size, rock.size / base];
-  const stone = rockTopAt(model, ahead, aside, spreads);
-  const top = rock.kind === 'temple' ? Math.max(stone, treadAt(ahead, aside, spreads), shrineTopAt(ahead * (1 + CARVED_STAIR.tall * spreads), aside * (1 + CARVED_STAIR.tall * spreads))) : stone;
+  const top = rockTopAt(model, ahead, aside, spreads);
   return top === NO_ROCK ? NO_ROCK : (base + top * rock.size) / dot(direction, rock.up);
 }
 
 export function placeOn({ foot, up, ahead, aside, size }: Pick<Rock, 'foot' | 'up' | 'ahead' | 'aside' | 'size'>, [x, y, z]: Vec3): Vec3 {
   return [0, 1, 2].map((axis) => foot[axis]! + (ahead[axis]! * x + up[axis]! * y + aside[axis]! * z) * size) as unknown as Vec3;
-}
-
-function atTheDoor(rock: Rock): { readonly at: Vec3; readonly toward: Vec3 } {
-  const shrine = shrineOn(rock);
-  return { at: normalize(fromShrine(shrine, [ROCK_VIEW.beforeDoor, 0, 0])), toward: normalize(shrine.floor) };
 }
 
 interface Layer {
@@ -284,18 +273,18 @@ export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: 
       return radius < HIGHEST && radius < topAt(scale(point, 1 / radius));
     },
     near: (direction, metres) => rockNear(direction, metres) !== undefined,
-    crowdsTrees: (direction, metres) => rockNear(direction, metres) !== undefined || rockNear(direction, metres + ROCK_LAND.gladeMetres)?.kind === 'temple',
+    crowdsTrees: (direction, metres) => rockNear(direction, metres) !== undefined,
     viewOf: (scenery, from) => {
       const towering = all.filter(({ kind }) => ROCK_KINDS[kind].reach > ROCK_VIEW.towers);
       const pillars = strewn[TIER_NAMES.indexOf('pillar')]!;
       const crowd = ({ up }: Rock, others: readonly Rock[]): number => others.filter((other) => metresBetween(up, other.up) < ROCK_VIEW.crowdMetres).length;
-      const nearest = towering.filter((rock) => (scenery === 'canyon' ? rock.kind === 'mesa' && crowd(rock, towering) >= ROCK_VIEW.crowd : rock.kind === 'temple' && crowd(rock, pillars) >= ROCK_VIEW.pillars)).sort((a, b) => dot(b.up, from) - dot(a.up, from));
+      const seenAs = scenery === 'canyon' ? towering.filter((rock) => rock.kind === 'mesa' && crowd(rock, towering) >= ROCK_VIEW.crowd) : all.filter((rock) => rock.kind === 'bluff' && crowd(rock, pillars) >= ROCK_VIEW.pillars);
+      const nearest = seenAs.sort((a, b) => dot(b.up, from) - dot(a.up, from));
       const suits = (point: Vec3, rock: Rock): boolean => (scenery === 'canyon' ? landAt(point, seed, surfaceRadius(planet, point)) === landAt(rock.up, seed) : groveAt(point, seed) < ROCK_VIEW.thinWood) && !rockNear(point, ROCK_VIEW.openMetres) && isClear(point, ROCK_VIEW.openMetres) && surfaceRadius(planet, point) > AT_THE_SHORE;
       const isOpenWay = (from: Vec3, to: Vec3): boolean => {
         const steps = Math.ceil(metresBetween(from, to) / ROCK_VIEW.wayStep);
         return Array.from({ length: steps }, (_, step) => normalize(add(scale(from, 1 - step / steps), scale(to, step / steps)))).every((point, step) => !rockNear(point, 1) && (step > steps * ROCK_VIEW.openShare || groveAt(point, seed) < ROCK_VIEW.thinWood) && surfaceRadius(planet, point) > AT_THE_SHORE);
       };
-      if (scenery === 'temple') return nearest[0] && atTheDoor(nearest[0]);
       const views = ROCK_VIEW.backMetres[scenery].flatMap((back) => nearest.flatMap((rock) => ringAround(rock.up, rock.reach + back).filter((point) => suits(point, rock)).map((at) => ({ at, toward: rock.up }))));
       return views.find(({ at, toward }) => scenery === 'canyon' || isOpenWay(at, normalize(add(scale(at, 0.4), scale(toward, 0.6))))) ?? views[0];
     },

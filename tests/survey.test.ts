@@ -4,7 +4,7 @@ import { freeGroundOn, mayTowerOn, packSurvey, sitesOn, surveyPatiently, unpackS
 import { routeThrough } from '../src/engine/life/index.ts';
 import { hurried } from '../src/engine/math/index.ts';
 import { giantRoute } from '../src/engine/physics/index.ts';
-import { buildPlanet, createRocks, mooringsOf, rockModels, rocksFrom, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, createRocks, mooringsOf, revealingTreeOf, rockModels, rocksFrom, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(WORLD_SEED);
 const sites = sitesOn(planet);
@@ -13,6 +13,12 @@ const survey = hurried(surveyPatiently(planet, sites, models));
 
 test('a packed survey unpacks to exactly the same world', () => {
   assert.deepEqual(unpackSurvey(packSurvey(survey)), survey);
+});
+
+test('the room of the revealing tree survives packing, so the world that everyone opens has it too', () => {
+  const temple = templeOn(planet)!;
+  assert.deepEqual(unpackSurvey(packSurvey(survey)).revealingTree, revealingTreeOf(temple));
+  assert.equal(survey.revealingTree?.free, 11);
 });
 
 test('the surveyed world is the one that planning each part finds', () => {

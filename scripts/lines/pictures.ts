@@ -94,8 +94,10 @@ const mountain = (): Form => {
 const temple = (): Form => {
   const ground = groundAt(placeUp('rock'), { metres: 60, relief: 3, most: 0.1 });
   const tier = (high: number, wide: number, tall: number): Form => joined(circle([0, high, 0], wide, 4, 'y'), circle([0, high + tall, 0], wide * 0.86, 4, 'y'), circle([0, high + tall * 1.05, 0], wide * 1.4, 4, 'y'), circle([0, high + tall * 1.5, 0], wide * 0.4, 4, 'y'));
-  const rounds = strand(listed(60, (share): Vec3 => [0.43 * Math.cos(0.9 * TURN * share), 0.06 + 0.92 * share, 0.43 * Math.sin(0.9 * TURN * share)]));
-  return joined(ground.form, stood(rock('temple', 0, 130), 1, ground, 0, 0), rounds, tier(1, 0.17, 0.12), tier(1.19, 0.1, 0.09), stood(tree('sapling', 3, { boughs: 0, clumps: 4 }), 0.26, ground, 0.72, 0.3));
+  const slope = Array.from({ length: 6 }, (_, ring) => circle([0, 0.02 + ring * 0.075, 0], 0.95 - ring * 0.115, 48, 'y'));
+  const rails = [-0.05, 0.05].map((side) => strand(listed(24, (share): Vec3 => [side, 0.03 + 0.4 * share, 0.96 - 0.62 * share])));
+  const treads = listed(18, (share) => strand([[-0.05, 0.03 + 0.4 * share, 0.96 - 0.62 * share], [0.05, 0.03 + 0.4 * share, 0.96 - 0.62 * share]]));
+  return joined(ground.form, ...slope, ...rails, ...treads, tier(0.4, 0.27, 0.13), tier(0.6, 0.18, 0.12), tier(0.78, 0.1, 0.1));
 };
 const sierra = (): Form => {
   const ground = shapedGround((x, z) => 0.34 * Math.max(0, 1 - 1.9 * Math.abs(Math.sin(1.7 * z + 0.5 * Math.sin(2 * x)))) * (1 - 0.6 * x * x) + 0.06 * Math.sin(7 * x + 2 * z) - 0.1, 5);

@@ -1,12 +1,11 @@
-/** @central Draws what stands on the mountains: the steps, stupas and flags of every stair rock, and the fences of the coloured ranges. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
+/** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
-import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
-import { templeWorks, trailWorks } from '../mesh/mountain-works.ts';
-import { templeShell } from '../mesh/temple-shell.ts';
-import { onPlaza, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
+import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { trailWorks } from '../mesh/mountain-works.ts';
+import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
-import type { Rock } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
+import type { Temple } from '../world/temple.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
@@ -19,10 +18,15 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const WORKS_SEEN = { temple: { within: 420, reach: 28 }, trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
+export const WORKS_SEEN = { trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
+
+export interface TempleMasses extends Pick<Temple, 'foot' | 'ahead' | 'shrine'> {
+  readonly shell: Float32Array<ArrayBuffer>;
+  readonly courts: Float32Array<ArrayBuffer>;
+}
 
 export interface MountainWorks {
-  readonly rocks: readonly Rock[];
+  readonly temple: TempleMasses | undefined;
   readonly trails: readonly SierraTrail[];
 }
 
@@ -50,10 +54,9 @@ export const workVertexBuffer: GPUVertexBufferLayout = {
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
 
-export function createWorksShelf(device: GPUDevice, { rocks, trails }: MountainWorks): WorksShelf {
-  const temples = rocks.filter(({ kind }) => kind === 'temple');
-  const temple = templeWorks();
-  const meshes = [temple, templeShell(onPlaza), ...trails.map(trailWorks)];
+export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
+  const meshes = [...(temple ? [temple.shell, temple.courts] : []), ...trails.map(trailWorks)];
+  const firstTrail = temple ? 2 : 0;
   const label = 'mountain works';
   const vertices = device.createBuffer({ label, size: meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   let offset = 0;
@@ -63,11 +66,9 @@ export function createWorksShelf(device: GPUDevice, { rocks, trails }: MountainW
     offset += mesh.byteLength;
     return range;
   });
-  const standing = (range: number, onlyCasts: boolean) => temples.map(({ foot, up, ahead, own, top }) => ({ foot, ahead, own, middle: add(foot, scale(up, top * 0.6)), ...WORKS_SEEN.temple, ...ranges[range]!, onlyCasts }));
   const placedWorks = [
-    ...standing(0, false),
-    ...standing(1, true),
-    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + 2]!, onlyCasts: false })),
+    ...(temple ? [{ foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, middle: temple.shrine.floor, within: 0, reach: 20, ...ranges[0]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[1]!, onlyCasts: true }] : []),
+    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + firstTrail]!, onlyCasts: false })),
   ];
   const rows = new Float32Array(Math.max(1, placedWorks.length) * ROCK_INSTANCE_FLOATS);
   placedWorks.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));

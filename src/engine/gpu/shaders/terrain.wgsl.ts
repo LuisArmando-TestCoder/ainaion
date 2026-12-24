@@ -81,6 +81,9 @@ fn sandGrassOn(direction: vec3f, weights: vec4f) -> f32 {
 }
 
 fn sierraOn(direction: vec3f) -> f32 {
+  if (mountNear(direction)) {
+    return max(bareAt(direction), mountBareAt(direction));
+  }
   if (!sierraNear(direction)) {
     return 0.0;
   }
@@ -194,6 +197,7 @@ const RIPPLE_BEND_FREQUENCY = ${R.bendFrequency.toFixed(3)};
 const RIPPLE_FINE_BEND = ${R.fineBendAmplitude.toFixed(3)};
 const RIPPLE_FINE_BEND_FREQUENCY = ${R.fineBendFrequency.toFixed(3)};
 const RIPPLE_STEEP_BEND = ${R.steepBendShare.toFixed(3)};
+const FACETS_SINK_BEYOND: f32 = 40.0;
 const RIPPLE_STEEP_START = ${R.steepStart.toFixed(3)};
 const RIPPLE_STEEP_END = ${R.steepEnd.toFixed(3)};
 const RIPPLE_STEEP_DOWNHILL = ${R.steepDownhillShare.toFixed(3)};
@@ -365,7 +369,8 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   if (dot(geometric, sun) <= -0.1) {
     shadow = 0.0;
   } else if (viewDistance < SHADOW_REACH) {
-    shadow = sunVisibility(unpressed + geometric * 0.05, sun, shadowSteps(viewDistance));
+    let sunk = select(0.0, max(PLANET_RADIUS + terrainHeight(up) - length(p), 0.0), viewDistance > FACETS_SINK_BEYOND);
+    shadow = sunVisibility(unpressed + up * sunk + geometric * 0.05, sun, shadowSteps(viewDistance));
   } else {
     shadow = facing;
   }
@@ -383,7 +388,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let mapped = groundMapAt(up);
   let grown = untrodden(up, mapped.x);
   if (in.sierra > 0.0) {
-    rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance), 0.25 + 0.75 * grown), in.sierra);
+    rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, select(1.0, 0.0, mountNear(up))), 0.25 + 0.75 * grown), in.sierra);
   }
   grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown);
   let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));

@@ -9,7 +9,7 @@ export interface HeightGrid {
 
 const UNKNOWN = Number.NaN;
 
-export function createHeightGrid(seed: number): HeightGrid {
+export function createHeightGrid(seed: number, hasMount = true): HeightGrid {
   const chunks: (Float32Array | undefined)[] = new Array(CHUNK_COUNT);
   let evaluations = 0;
   const stored = (chunk: number, i: number, j: number): number => {
@@ -17,7 +17,7 @@ export function createHeightGrid(seed: number): HeightGrid {
     const slot = (j + 1) * HEIGHT_SIDE + (i + 1);
     if (Number.isNaN(heights[slot])) {
       const d = gridDirection(chunk, i, j);
-      heights[slot] = surfaceHeight(d[0] * PLANET.radius, d[1] * PLANET.radius, d[2] * PLANET.radius, seed);
+      heights[slot] = surfaceHeight(d[0] * PLANET.radius, d[1] * PLANET.radius, d[2] * PLANET.radius, seed, hasMount);
       evaluations++;
     }
     return heights[slot]!;

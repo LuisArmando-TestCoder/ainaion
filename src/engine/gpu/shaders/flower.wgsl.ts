@@ -17,6 +17,9 @@ import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
+import { mossFlowers } from '../../mesh/temple-moss.ts';
+import { buildPlanet } from '../../world/planet.ts';
+import { templeOn } from '../../world/temple.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const FLOWER_FLOATS = 12;
@@ -75,8 +78,15 @@ const BIOME_KINDS = array<u32, ${FLORA_BIOMES.length}>(${FLORA_BIOMES.map((biome
 const BIOME_DENSITY = array<f32, ${FLORA_BIOMES.length}>(${FLORA_BIOMES.map((biome) => f(FLOWER_DENSITY[biome])).join(', ')});
 `;
 
+function templeFlowers(seed: number): { readonly count: number; readonly list: string } {
+  const temple = templeOn(buildPlanet(seed));
+  const flowers = temple ? mossFlowers(temple).map(({ foot, tall }) => `vec4f(${foot.map((value) => value.toFixed(3)).join(', ')}, ${f(tall)})`) : [];
+  return { count: flowers.length, list: flowers.length ? flowers.join(', ') : 'vec4f(0.0)' };
+}
+
 export function flowerScatterWgsl(seed: number, layout: GrassLayout): string {
   const { layer } = layout;
+  const onTemple = templeFlowers(seed);
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
@@ -124,12 +134,40 @@ fn rulingBiomes(biome: Biome) -> Rulers {
   return rulers;
 }
 
+const ON_TEMPLE = array<vec4f, ${Math.max(1, onTemple.count)}>(${onTemple.list});
+
+fn keep(flower: Flower) {
+  let fullOne = select(0u, 1u, distance(flower.root.xyz, params.reference.xyz) < FULL_REACH);
+  let counter = fullOne * ${SOLID_ARGS}u + 1u;
+  let index = atomicAdd(&drawArgs[counter], 1u);
+  if (index >= MAX_FLOWERS) {
+    atomicSub(&drawArgs[counter], 1u);
+    return;
+  }
+  flowers[fullOne * MAX_FLOWERS + index] = flower;
+}
+
+fn keepOnTemple(which: u32) {
+  let place = ON_TEMPLE[which];
+  if (distance(place.xyz, params.reference.xyz) > REACH) {
+    return;
+  }
+  let up = normalize(place.xyz);
+  let looks = hash3(vec3i(i32(which), 3, 1), SEED + 65u);
+  let shadow = select(0.0, standingVisibility(place.xyz + up * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR), dot(up, frame.sun.xyz) > -0.1);
+  let kind = BIOME_FIRST[0] + min(u32(unitOf(looks) * f32(BIOME_KINDS[0])), BIOME_KINDS[0] - 1u);
+  keep(Flower(place, vec4f(up, unitOf(looks >> 16u) * 2.0 * PI), vec4f(f32(kind), 0.4 * unitOf(looks >> 8u) - 0.6, shadow, 0.0)));
+}
+
 @compute @workgroup_size(64)
 fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let perPatch = PATCH_SIDE * PATCH_SIDE;
   let patchIndex = id.x / perPatch;
   if (patchIndex >= u32(params.reference.w)) {
     return;
+  }
+  if (id.x < ${onTemple.count}u) {
+    keepOnTemple(id.x);
   }
   let tile = params.patches[patchIndex];
   let local = id.x % perPatch;
@@ -179,13 +217,6 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dot(ground, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
-  let fullOne = select(0u, 1u, distance(root, params.reference.xyz) < FULL_REACH);
-  let counter = fullOne * ${SOLID_ARGS}u + 1u;
-  let index = atomicAdd(&drawArgs[counter], 1u);
-  if (index >= MAX_FLOWERS) {
-    atomicSub(&drawArgs[counter], 1u);
-    return;
-  }
   let looks = hash3(vec3i(cell, tile.x), SEED + 63u + SALT);
   let wildSpecies = fract(gradientNoise3(flat * SPECIES_SCALE, SEED + 64u) * 1.7 + 0.5 + 0.3 * unitOf(looks));
   let species = select(wildSpecies, garden.y, bedded);
@@ -193,7 +224,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let kind = KINDS[kindIndex];
   let height = mix(kind.form.z, kind.form.w, unitOf(traits >> 16u)) * ${f(FLOWER_DRIFTS.stemScale)};
   let facing = unitOf(looks >> 16u) * 2.0 * PI;
-  flowers[fullOne * MAX_FLOWERS + index] = Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, f32(rulers.second) + min(rulers.secondShare / (rulers.firstShare + rulers.secondShare), 0.5)));
+  keep(Flower(vec4f(root, height), vec4f(ground, facing), vec4f(f32(kindIndex), unitOf(looks), shadow, f32(rulers.second) + min(rulers.secondShare / (rulers.firstShare + rulers.secondShare), 0.5))));
 }
 `;
 }

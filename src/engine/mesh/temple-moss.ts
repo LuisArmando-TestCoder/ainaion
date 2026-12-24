@@ -1,0 +1,136 @@
+/** @central Where moss has settled on the old temple, and the meadow flowers that came up through it. Moss likes what nobody walks on and what stays damp: the feet of walls, posts, rails and lamps, the ends of the steps, and the bark of the lower roofs. `mossTufts` finds such places on the built shapes themselves, so every cushion lies on something, and leaves the walks, the seats, the ways and the court of the tree free. The same slow noise (`mossiness`) paints the thin moss between stones, so cushions stand where the stone is green. */
+import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { gradientNoise3, hash3 } from '../world/noise.ts';
+import { flightsOf, onTemple, seatsOf, TEMPLE, type Temple, templeTopAt, toriiOnStair } from '../world/temple.ts';
+import { summitRadius } from '../world/mount.ts';
+import { courtMasses } from './temple-courts.ts';
+import { matterOf, triangle, WORK_VERTEX_FLOATS, type Works } from './work-shapes.ts';
+
+export const TEMPLE_MOSS = {
+  salt: 420,
+  patches: 0.42,
+  settlesFrom: 0.02,
+  onGround: 150,
+  onRoofs: 120,
+  highest: 9.5,
+  apart: 0.62,
+  reach: [0.17, 0.44],
+  rises: 0.24,
+  shelter: 0.34,
+  wayHalf: 2.3,
+  seatRoom: 1.7,
+  flowersEach: 4,
+  flowerTall: [0.13, 0.32],
+} as const;
+
+export interface Tuft {
+  readonly at: Vec3;
+  readonly out: Vec3;
+  readonly reach: number;
+  readonly own: number;
+}
+
+export const mossiness = ([x, y, z]: Vec3): number => gradientNoise3(x * TEMPLE_MOSS.patches, y * TEMPLE_MOSS.patches, z * TEMPLE_MOSS.patches, TEMPLE_MOSS.salt) + 0.4 * gradientNoise3(x * TEMPLE_MOSS.patches * 3.1, y * TEMPLE_MOSS.patches * 3.1, z * TEMPLE_MOSS.patches * 3.1, TEMPLE_MOSS.salt + 1);
+
+const chance = (a: number, b: number): number => hash3(a, b, 7, TEMPLE_MOSS.salt + 2) / 4294967296;
+const inWorld = ({ foot, up, ahead, aside }: Temple, [x, y, z]: Vec3): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
+
+function isLeftAlone(temple: Temple, x: number, z: number): boolean {
+  if (Math.hypot(x, z) < TEMPLE.treeRoom - 0.4) return false;
+  if (x > TEMPLE.court.to && Math.abs(z) < TEMPLE_MOSS.wayHalf) return false;
+  if (seatsOf(temple).some(({ at }) => Math.hypot(x - at[0], z - at[1]) < TEMPLE_MOSS.seatRoom)) return false;
+  return !flightsOf.some(({ axis, edge, sign, count, deep, middle, half }) => {
+    const [out, across] = axis === 'x' ? [x, z] : [z, x];
+    const past = sign * (out - edge);
+    return past > -1.2 && past < count * deep + 1.2 && Math.abs(across - middle) < half - 0.35;
+  });
+}
+
+function isSheltered(temple: Temple, at: Vec3): boolean {
+  const topAt = (x: number, z: number): number => templeTopAt(temple, normalize(inWorld(temple, [x, at[1], z]))) - summitRadius;
+  const direction = normalize(inWorld(temple, at));
+  const [x, z] = onTemple(temple, direction);
+  const top = templeTopAt(temple, direction) - summitRadius;
+  const height = distanceBetween([0, 0, 0], inWorld(temple, at)) - summitRadius;
+  if (Math.abs(top - height) > 0.06 || !isLeftAlone(temple, x, z)) return false;
+  const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => topAt(at[0] + a! * TEMPLE_MOSS.shelter, at[2] + b! * TEMPLE_MOSS.shelter) > top + 0.3);
+  return beside || toriiOnStair.some((gate) => Math.abs(x - gate.at) < 0.7 && Math.abs(z) > 2.6);
+}
+
+const found = new WeakMap<Temple['treads'], readonly Tuft[]>();
+
+export function mossTufts(temple: Temple): readonly Tuft[] {
+  const known = found.get(temple.treads);
+  if (known) return known;
+  const data = courtMasses(temple);
+  const tufts: Tuft[] = [];
+  const left = { ground: TEMPLE_MOSS.onGround as number, roof: TEMPLE_MOSS.onRoofs as number };
+  const triangles = data.length / (3 * WORK_VERTEX_FLOATS);
+  const cornerOf = (index: number, corner: number): Vec3 => data.subarray((index * 3 + corner) * WORK_VERTEX_FLOATS, (index * 3 + corner) * WORK_VERTEX_FLOATS + 3) as unknown as Vec3;
+  for (let turn = 0; turn < triangles * 4 && (left.ground > 0 || left.roof > 0); turn++) {
+    const index = hash3(turn, 1, 3, TEMPLE_MOSS.salt + 3) % triangles;
+    if (data[index * 3 * WORK_VERTEX_FLOATS + 4]! < 0.55 || data[index * 3 * WORK_VERTEX_FLOATS + 1]! > TEMPLE_MOSS.highest) continue;
+    const matter = matterOf(data[index * 3 * WORK_VERTEX_FLOATS + 9]!);
+    const isRoof = matter === 'bark';
+    if (left[isRoof ? 'roof' : 'ground'] <= 0 || !(isRoof || matter === 'stone' || matter === 'paving' || matter === 'planks')) continue;
+    if (data[index * 3 * WORK_VERTEX_FLOATS + 4]! < 0.95 && !isRoof) continue;
+    const [a, b, c] = [cornerOf(index, 0), cornerOf(index, 1), cornerOf(index, 2)];
+    const [u, v] = [Math.sqrt(chance(turn, 1)), chance(turn, 2)];
+    const at = add(scale(a, 1 - u), add(scale(b, u * (1 - v)), scale(c, u * v)));
+    if (mossiness(at) < TEMPLE_MOSS.settlesFrom || tufts.some((tuft) => distanceBetween(tuft.at, at) < TEMPLE_MOSS.apart)) continue;
+    if (!isRoof && !isSheltered(temple, at)) continue;
+    const out = normalize(cross(sub(b, a), sub(c, a)));
+    const own = chance(turn, 3);
+    tufts.push({ at, out: out[1] < 0 ? scale(out, -1) : out, reach: TEMPLE_MOSS.reach[0] + (TEMPLE_MOSS.reach[1] - TEMPLE_MOSS.reach[0]) * own ** 1.6, own });
+    left[isRoof ? 'roof' : 'ground']--;
+  }
+  found.set(temple.treads, tufts);
+  return tufts;
+}
+
+const AROUND = 9;
+const RINGS = [[1, -0.12], [0.82, 0.45], [0.45, 0.86], [0, 1]] as const;
+
+export function mossCushions(works: Works, temple: Temple): void {
+  for (const { at, out, reach, own } of mossTufts(temple)) {
+    const east = normalize(cross(out, Math.abs(out[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0]));
+    const north = cross(out, east);
+    const place = (ring: number, step: number): Vec3 => {
+      const [wide, high] = RINGS[ring]!;
+      const turn = ((step % AROUND) / AROUND + own) * 2 * Math.PI;
+      const uneven = reach * wide * (0.78 + 0.22 * Math.sin(turn * 2 + own * 30) + 0.16 * Math.sin(turn * 3 + own * 71));
+      return add(at, add(scale(out, high * reach * TEMPLE_MOSS.rises), add(scale(east, Math.cos(turn) * uneven), scale(north, Math.sin(turn) * uneven))));
+    };
+    const paint = [0.045 + 0.025 * own, 0.075 + 0.025 * own, 0.016] as const;
+    for (let ring = 0; ring + 1 < RINGS.length; ring++) {
+      for (let step = 0; step < AROUND; step++) {
+        const [a, b, c, d] = [place(ring, step), place(ring, step + 1), place(ring + 1, step + 1), place(ring + 1, step)];
+        for (const corners of ring + 2 < RINGS.length ? ([[a, b, c], [a, c, d]] as const) : ([[a, b, c]] as const)) {
+          const middle = scale(add(corners[0], add(corners[1], corners[2])), 1 / 3);
+          const face = normalize(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])));
+          const way = dot(face, out) < 0 ? scale(face, -1) : face;
+          triangle(works, corners, paint, 'moss', normalize(add(way, scale(sub(middle, at), 0.6 / reach))), out);
+        }
+      }
+    }
+  }
+}
+
+export interface MossFlower {
+  readonly foot: Vec3;
+  readonly tall: number;
+}
+
+export function mossFlowers(temple: Temple): readonly MossFlower[] {
+  return mossTufts(temple).flatMap(({ at, out, reach, own }, index) => {
+    const count = own < 0.14 ? 0 : 1 + Math.floor(own * TEMPLE_MOSS.flowersEach);
+    const east = normalize(cross(out, Math.abs(out[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0]));
+    const north = cross(out, east);
+    return Array.from({ length: count }, (_, flower): MossFlower => {
+      const [turn, away] = [(chance(index, flower + 10) + flower / count) * 2 * Math.PI, 0.7 * Math.sqrt(chance(index, flower + 30))];
+      const lift = TEMPLE_MOSS.rises * (1 - away * away) * 0.8;
+      const spot = add(at, scale(add(scale(east, Math.cos(turn) * away), add(scale(north, Math.sin(turn) * away), scale(out, lift))), reach));
+      return { foot: inWorld(temple, spot), tall: TEMPLE_MOSS.flowerTall[0] + (TEMPLE_MOSS.flowerTall[1] - TEMPLE_MOSS.flowerTall[0]) * chance(index, flower + 50) };
+    });
+  });
+}

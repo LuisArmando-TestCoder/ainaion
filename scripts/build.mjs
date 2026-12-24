@@ -1,17 +1,18 @@
 import { bundled } from './bundling.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { lineModels } from './line-models.mjs';
+import { clothBytes } from './cloth-bytes.mjs';
 import { surveyBytes } from './survey-bytes.mjs';
 
-const survey = {
-  name: 'survey',
+const workedOut = (name, bytes) => ({
+  name,
   setup: ({ onResolve, onLoad }) => {
-    onResolve({ filter: /\/survey\.bin$/ }, () => ({ path: 'survey', namespace: 'survey' }));
-    onLoad({ filter: /.*/, namespace: 'survey' }, () => ({ contents: surveyBytes(), loader: 'binary' }));
+    onResolve({ filter: new RegExp(`/${name}\\.bin$`) }, () => ({ path: name, namespace: name }));
+    onLoad({ filter: /.*/, namespace: name }, () => ({ contents: bytes(), loader: 'binary' }));
   },
-};
+});
 
-const bundle = await bundled('src/app/main.ts', [survey, lineModels]);
+const bundle = await bundled('src/app/main.ts', [workedOut('survey', surveyBytes), workedOut('cloths', clothBytes), lineModels]);
 const shell = await readFile('src/app/index.html', 'utf8');
 const look = await readFile('src/app/look.css', 'utf8');
 const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');
