@@ -2,7 +2,7 @@
 import { keepsOffTrail, type Route } from '../engine/life/index.ts';
 import type { Patient, Vec3 } from '../engine/math/index.ts';
 import { giantRoutePatiently, planetGround } from '../engine/physics/index.ts';
-import { type Clearance, clearOfGrounds, createPathsPatiently, FIRST_HOME, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, type StrewnRocks, strewRocksPatiently, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
+import { type Clearance, clearOfGrounds, createPathsPatiently, FIRST_HOME, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimber, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, type TimberPlan, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
 
 const GLADES = { home: 7, glowTree: 24 } as const;
 
@@ -11,6 +11,7 @@ export interface Survey {
   readonly rocks: StrewnRocks;
   readonly paths: readonly Path[];
   readonly moorings: readonly Mooring[];
+  readonly timber: TimberPlan;
 }
 
 export interface Sites {
@@ -29,6 +30,8 @@ export function freeGroundOn(planet: Planet, { home, tree }: Sites, route: Route
   return (direction, metres) => offGlades(direction, metres) && offTrail(direction, metres);
 }
 
+export const landRadius = (planet: Planet, rocks: Rocks) => (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
+
 const besideRocks = (rocks: Rocks): Clearance => (direction, metres) => !rocks.near(direction, metres);
 
 export function* surveyPatiently(planet: Planet, sites: Sites, models: readonly RockModel[]): Patient<Survey> {
@@ -39,7 +42,10 @@ export function* surveyPatiently(planet: Planet, sites: Sites, models: readonly 
   const offRocks = besideRocks(rocks);
   const offTree = clearOfGrounds(planet, [{ up: sites.tree.up, metres: GLADES.glowTree }]);
   const paths = yield* createPathsPatiently(planet, { isClear: (direction, metres) => offTree(direction, metres) && offRocks(direction, metres), aside: rocks.clearOf });
-  return { route: route.points, rocks: strewn, paths, moorings: yield* mooringsPatiently(planet, offRocks) };
+  const moorings = yield* mooringsPatiently(planet, offRocks);
+  yield;
+  const timber = planTimber(rocks.all, models, landRadius(planet, rocks), isFree);
+  return { route: route.points, rocks: strewn, paths, moorings, timber };
 }
 
 interface Reader {
@@ -60,12 +66,16 @@ const rockNumbers = ({ kind, model, foot, up, ahead, aside, size, reach, top, ow
 
 const rockFrom = ({ number, place }: Reader): Rock => ({ kind: ROCK_NAMES[number()]!, model: number(), foot: place(), up: place(), ahead: place(), aside: place(), size: number(), reach: number(), top: number(), own: number() });
 
-export function packSurvey({ route, rocks, paths, moorings }: Survey): Uint8Array {
+const seatNumbers = ({ rock, bearing, hand, treads }: StairSeat): readonly number[] => [rock, bearing, hand, treads];
+
+export function packSurvey({ route, rocks, paths, moorings, timber }: Survey): Uint8Array {
   const numbers = Float64Array.from([
     ...listed(route, (point) => point),
     ...listed(rocks, (tier) => listed(tier, rockNumbers)),
     ...listed(paths, ({ points, metres }) => [metres, ...listed(points, (point) => point)]),
     ...listed(moorings, ({ up, bow }) => [...up, ...bow]),
+    ...listed(timber.stairs, seatNumbers),
+    ...listed(timber.bridges, ({ from, to }) => [...from, ...to]),
   ]);
   return new Uint8Array(numbers.buffer);
 }
@@ -78,5 +88,6 @@ export function unpackSurvey(bytes: Uint8Array): Survey {
     rocks: list(() => list(() => rockFrom(reader))),
     paths: list(() => ({ metres: number(), points: list(place) })),
     moorings: list(() => ({ up: place(), bow: place() })),
+    timber: { stairs: list(() => ({ rock: number(), bearing: number(), hand: number() > 0 ? 1 : -1, treads: number() })), bridges: list(() => ({ from: place(), to: place() })) },
   };
 }

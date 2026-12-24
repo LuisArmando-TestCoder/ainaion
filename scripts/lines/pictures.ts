@@ -74,6 +74,17 @@ const canyon = (): Form => {
   const ground = shapedGround((x, z) => 0.14 * Math.min(1, Math.abs(x + 0.2 * Math.sin(3 * z)) * 2.4) - 0.1, 5);
   return joined(ground.form, stood(rock('mesa', 0, 150), 0.95, ground, 0.52, 0.12), stood(rock('butte', 1, 120), 1.1, ground, -0.52, -0.22, 1), stood(rock('spire', 0, 90), 0.85, ground, -0.4, 0.55, 2));
 };
+const WOUND = { turns: 2.1, treads: 44, foot: 0.46, neck: 0.21, tall: 1.12, wide: 0.17, high: 0.15, railEvery: 4 } as const;
+const stairway = (): Form => {
+  const treadAt = (share: number, side: number, over = 0): Vec3 => {
+    const [turn, out] = [TURN * WOUND.turns * share + 0.7, WOUND.neck + (WOUND.foot - WOUND.neck) * (1 - share) ** 2 + side * WOUND.wide];
+    return [out * Math.cos(turn), WOUND.tall * share + over, out * Math.sin(turn)];
+  };
+  const treads = listed(WOUND.treads, (share) => strand([treadAt(share, 0), treadAt(share, 1)]));
+  const edges = [0, 1].map((side) => strand(listed(WOUND.treads * 2, (share) => treadAt(share, side))));
+  const posts = listed(Math.floor(WOUND.treads / WOUND.railEvery), (_, index) => (index * WOUND.railEvery) / (WOUND.treads - 1)).map((share) => strand([treadAt(share, 1), treadAt(share, 1, WOUND.high)]));
+  return joined(placed(standing(rock('butte', 1, 150), 1.18), { at: [0, 0, 0], size: 1 }), ...treads, ...edges, ...posts, strand(listed(WOUND.treads * 2, (share) => treadAt(share, 1, WOUND.high))));
+};
 const mountain = (): Form => {
   const ground = groundAt(placeUp('rock'), { metres: 60, relief: 3, most: 0.16 });
   return joined(ground.form, stood(rock('crag', 0, 230), 1.35, ground, 0, 0), ...strewn(5, 0.6, 0.72, 0.9).map(([x, z], index) => stood(tree('sapling', 3, { boughs: 0, clumps: 4 }), 0.3, ground, x, z, index)));
@@ -286,6 +297,7 @@ export const PICTURES = {
     'sand-grass': () => picture(sandGrass(), land),
     canyon: () => picture(canyon(), land),
     mountain: () => picture(mountain(), land),
+    stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),
     gravel: () => picture(tundra(), land),
     rock: () => picture(boulders(), land),

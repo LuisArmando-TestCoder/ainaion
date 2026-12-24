@@ -27,6 +27,7 @@ const DRY: Readonly<Record<Noise['kind'], Burst>> = {
   stroke: SILENT,
   footstep: { filter: 'lowpass', hertz: 520, endHertz: 260, seconds: 0.09, level: 0.5, grains: NO_GRAINS },
   knock: { filter: 'lowpass', hertz: 240, endHertz: 110, seconds: 0.24, level: 0.8, grains: NO_GRAINS },
+  plank: { filter: 'bandpass', hertz: 620, endHertz: 290, seconds: 0.13, level: 0.75, grains: { count: 3, hertz: 1500, spread: 0.4, seconds: 0.02, level: 0.3 } },
   patter: { filter: 'highpass', hertz: 1400, endHertz: 1400, seconds: 0.035, level: 0.4, grains: NO_GRAINS },
 };
 
@@ -40,6 +41,7 @@ export const FOOTSTEP_ON: Readonly<Record<GroundKind, Burst>> = {
   sand: { filter: 'bandpass', hertz: 900, endHertz: 420, seconds: 0.13, level: 0.42, grains: { count: 6, hertz: 2600, spread: 0.3, seconds: 0.02, level: 0.12 } },
   grass: { filter: 'bandpass', hertz: 3000, endHertz: 1800, seconds: 0.14, level: 0.36, grains: { count: 4, hertz: 5200, spread: 0.35, seconds: 0.018, level: 0.14 } },
   snow: { filter: 'lowpass', hertz: 700, endHertz: 300, seconds: 0.17, level: 0.45, grains: { count: 14, hertz: 2400, spread: 0.4, seconds: 0.016, level: 0.26 } },
+  wood: { filter: 'bandpass', hertz: 430, endHertz: 210, seconds: 0.12, level: 0.62, grains: { count: 2, hertz: 1300, spread: 0.3, seconds: 0.02, level: 0.14 } },
 };
 
 export interface Wind {
@@ -54,6 +56,7 @@ export const WIND_OVER: Readonly<Record<GroundKind, Wind>> = {
   gravel: { hertz: 900, sharpness: 2.5, level: 0.04 },
   rock: { hertz: 650, sharpness: 3.5, level: 0.045 },
   snow: { hertz: 260, sharpness: 4.5, level: 0.06 },
+  wood: { hertz: 520, sharpness: 3, level: 0.055 },
 };
 
 const SOFTEST = 0.35;
