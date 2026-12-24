@@ -112,7 +112,7 @@ for (const [width, height] of SIZES) {
     await page.evaluate((next) => window.laboratory.goTo(next), name);
     if (READY[name]) await page.waitForSelector(READY[name], { timeout: 30000 });
     await frames(SETTLING_FRAMES);
-    const slides = await page.$eval(`[data-page="${name}"]`, (section) => Number(section.style.getPropertyValue('--slides') || 1));
+    const slides = await page.$eval(`[data-page="${name}"]`, (section) => Number(section.dataset.slides ?? 1));
     for (let slide = 0; slide < slides; slide++) {
       const broken = await page.evaluate(breaksOn, name, slide, slides, LEAST);
       failures.push(...broken.map((each) => `${width}x${height} ${name} ${slide + 1} of ${slides}: ${each}`));

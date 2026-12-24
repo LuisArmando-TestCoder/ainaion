@@ -15,7 +15,7 @@ export const LOOK = `
 .lab [hidden] { display: none !important; }
 
 .lab .slides { inset: 0; mask: none; }
-.lab .slide { position: relative; flex-basis: calc(var(--slides, 1) * 100%); padding: 0; contain: strict; scroll-snap-align: none; }
+.lab .slide { position: relative; padding: 0; contain: strict; scroll-snap-align: none; }
 .stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .lab .slide-names { position: absolute; }
 .lab-close { position: absolute; left: var(--edge); top: var(--edge); opacity: 0.75; }
@@ -28,7 +28,7 @@ export const LOOK = `
 .progress { position: absolute; inset: calc(100% + 5px) 0 auto; display: flex; gap: 3px; }
 .progress i { flex: 1; height: 2px; background: #fff; opacity: 0.35; transition: opacity 0.3s; }
 .progress i[data-passed] { opacity: 1; }
-.sheet { position: absolute; inset: var(--top) 0 var(--bottom); padding: 0 var(--edge); font-size: var(--read); line-height: 1.5; letter-spacing: 0; font-weight: 500; text-shadow: 0 0 2px rgba(0, 0, 0, 0.6), 0 0 6px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 0, 0, 0.55); }
+.sheet { position: absolute; inset: var(--top) auto var(--bottom) 0; width: 100vw; padding: 0 var(--edge); font-size: var(--read); line-height: 1.5; letter-spacing: 0; font-weight: 500; text-shadow: 0 0 2px rgba(0, 0, 0, 0.6), 0 0 6px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 0, 0, 0.55); }
 .title { font-weight: 400; }
 .piece { position: absolute; width: var(--column); contain: layout style; }
 .piece > :is(p, div) + :is(p, div) { margin-top: 0.5em; }

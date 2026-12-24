@@ -30,6 +30,7 @@ __LOOK__
   #menu .slides { pointer-events: auto; inset: calc(var(--head) + 10px) var(--aside) var(--base); }
   .keys { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 min(4em, 9cqw); margin: 0; }
   .keys dd { margin: 0; }
+  @container (max-height: 260px) { .keys { line-height: 1.28; } }
   .openers { display: flex; flex-direction: column; align-items: flex-start; font-size: clamp(22px, min(8cqh, 6cqw), 58px); line-height: 1.08; letter-spacing: -0.025em; }
   .figures.lines { min-width: 16.6em; min-height: 17.4em; line-height: 1.45; }
   .figures.lines small { font-size: inherit; }

@@ -411,7 +411,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const count = layPage(name, sheets.get(name)!, room);
     if (count === lengths.get(name)) return;
     lengths.set(name, count);
-    find(`[data-page="${name}"]`).style.setProperty('--slides', String(count));
+    const page = find(`[data-page="${name}"]`);
+    page.style.flexBasis = `${100 * count}%`;
+    page.dataset.slides = String(count);
     part(`stops-${name}`).innerHTML = Array.from({ length: count }, (_, index) => `<i class="stop" style="left:${(100 * index) / count}%"></i>`).join('');
     slides.settle();
   };

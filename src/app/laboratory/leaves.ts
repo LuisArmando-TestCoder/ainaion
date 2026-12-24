@@ -92,11 +92,12 @@ function tableSlide(sheet: HTMLElement, room: PageRoom): FirstSlide {
   const table = sheet.querySelector<HTMLElement>('.table')!;
   const isWhole = wide >= LEAVES.tableWide && room.tall >= LEAVES.tableTall;
   const cell = Math.floor(Math.max(LEAVES.leastCell, Math.min(LEAVES.mostCell, isWhole ? (room.tall * (from ? 1 : LEAVES.tableShare)) / LEAVES.tableRows : room.tall / 7.4)));
-  sheet.dataset.table = isWhole ? 'whole' : 'split';
+  const kind = isWhole ? 'whole' : 'split';
+  if (sheet.dataset.table !== kind) sheet.dataset.table = kind;
   sheet.toggleAttribute('data-tight', cell < LEAVES.tightCell);
   setOnce(sheet, '--cell', `${cell}px`);
   setOnce(sheet, '--letter', `${Math.max(LEAVES.leastLetter, Math.min(LEAVES.mostLetter, cell * LEAVES.letterTall, (isWhole ? wide / 18 : room.columnWide / 10) * LEAVES.letterWide))}px`);
-  table.style.cssText = isWhole ? `width:${wide}px` : '';
+  setOnce(table, 'width', isWhole ? `${wide}px` : 'auto');
   if (!isWhole) return FLOWING;
   const top = table.offsetHeight + room.gap;
   return { fixed: [{ element: table, left: leftOf(room, from), top: 0, wide }], boxes: [...(from ? [{ column: 0, top: 0, tall: room.tall }] : []), ...allColumns(room, from, { top, tall: room.tall - top })] };
@@ -104,8 +105,13 @@ function tableSlide(sheet: HTMLElement, room: PageRoom): FirstSlide {
 
 const FIRST_SLIDES: Readonly<Record<PageName, (sheet: HTMLElement, room: PageRoom) => FirstSlide>> = { molecule: moleculeSlide, atoms: tableSlide, pairs: tableSlide, shelf: () => FLOWING, method: () => FLOWING };
 
+const placed = new WeakMap<HTMLElement, Map<string, string>>();
+
 function setOnce(element: HTMLElement, name: string, value: string): void {
-  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
+  const known = placed.get(element) ?? new Map<string, string>();
+  if (known.get(name) === value) return;
+  placed.set(element, known.set(name, value));
+  element.style.setProperty(name, value);
 }
 
 export function layPage(name: PageName, sheet: HTMLElement, room: PageRoom): number {
@@ -118,13 +124,18 @@ export function layPage(name: PageName, sheet: HTMLElement, room: PageRoom): num
   const talls = new Map(flowed.map((element) => [element, element.offsetHeight]));
   const pieces = flowed.filter((element) => talls.get(element)! > 0);
   const { spots, slides } = pour(pieces.map((element) => ({ tall: Math.min(talls.get(element)!, room.tall), lane: element.dataset.lane })), { columns: room.columns, tall: room.tall, gap: room.gap, first: boxes });
-  for (const { element, left, top, wide, tall } of fixed) element.style.cssText = `left:${left}px;top:${top}px;width:${wide}px;${tall === undefined ? '' : `height:${tall}px`}`;
+  for (const { element, left, top, wide, tall } of fixed) {
+    setOnce(element, 'left', `${left}px`);
+    setOnce(element, 'top', `${top}px`);
+    setOnce(element, 'width', `${wide}px`);
+    if (tall !== undefined) setOnce(element, 'height', `${tall}px`);
+  }
   pieces.forEach((element, index) => {
     const { slide, column, top } = spots[index]!;
     const shrink = Math.min(1, room.tall / talls.get(element)!);
-    element.dataset.slide = String(slide);
-    element.style.left = `${(slide * room.wide + leftOf(room, column)) / shrink}px`;
-    element.style.top = `${top / shrink}px`;
+    if (element.dataset.slide !== String(slide)) element.dataset.slide = String(slide);
+    setOnce(element, 'left', `${(slide * room.wide + leftOf(room, column)) / shrink}px`);
+    setOnce(element, 'top', `${top / shrink}px`);
     if (shrink < 1) element.style.zoom = String(shrink);
   });
   return slides;
