@@ -27,6 +27,8 @@ export interface DebugHandle {
   readonly skip: (seconds: number) => void;
   readonly enterWorld: () => void;
   readonly openMenu: (seconds: number) => void;
+  readonly showFrame: (seconds: number) => void;
+  readonly openInHyperdrive: () => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
@@ -66,6 +68,8 @@ export interface DebugHooks {
   readonly enterWorld: () => void;
   readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
+  readonly showFrame: (seconds: number) => void;
+  readonly openInHyperdrive: () => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
@@ -90,6 +94,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     skip: hooks.skip,
     enterWorld: hooks.enterWorld,
     openMenu: hooks.openMenu,
+    showFrame: hooks.showFrame,
+    openInHyperdrive: hooks.openInHyperdrive,
     growTree: hooks.growTree,
     settleGas: hooks.settleGas,
     setView: hooks.setView,

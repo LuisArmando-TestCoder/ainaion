@@ -1,6 +1,7 @@
-/** @central The white room as the first scene: the being is steered and followed here by the very same input and camera that the world will use, so that nothing jumps when the world takes over. */
+/** @central The white room as the first scene: the being first walks in by itself, and from then on is steered and followed here by the very same input and camera that the world will use, so that nothing jumps when the world takes over. */
 import { normalize, sub, type Vec3 } from '../engine/math/index.ts';
 import type { WhiteRoomPass } from '../engine/gpu/index.ts';
+import type { Entrance } from './entrance.ts';
 import type { FollowCamera } from './follow-camera.ts';
 import type { Input } from './input.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -22,35 +23,54 @@ export interface Guide {
 
 export interface RoomScene extends Scene {
   readonly heading: () => Vec3;
+  readonly isBeingSteered: () => boolean;
 }
 
 const RESTING_SPEED = 0.05;
 
-export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: WhiteRoom, { input, camera, view, latch }: Guide): RoomScene {
+export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: WhiteRoom, entrance: Entrance, { input, camera, view, latch }: Guide): RoomScene {
   const { simulation } = room;
-  let heading = simulation.walker().forward;
-  const snapshot = (): Snapshot => ({ body: simulation.body(), hands: simulation.hands(), camera: camera.pose() });
+  let heading = entrance.facing;
+  let isBeingSteered = false;
+  const snapshot = (): Snapshot => ({ body: simulation.body(), hands: simulation.hands(), camera: isBeingSteered ? camera.pose() : entrance.seen(camera.pose(), simulation.walker().position) });
+  const awaited = { ...simulation.walker(), position: entrance.mark, forward: entrance.facing };
+  const awaitBeing = (seconds: number): void => {
+    camera.update(awaited, { heading, yaw: entrance.look.aside, pitch: -entrance.look.up, zoom: 1, resting: true }, seconds);
+  };
   const follow = (seconds: number): void => {
     const { orbit, pitch, zoom } = input.looks();
     const walker = simulation.walker();
     camera.update(walker, { heading, yaw: orbit, pitch, zoom: Math.min(zoom, ROOM_ZOOM), resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
-  follow(0);
+  const walkIn = (seconds: number): void => {
+    if (room.isInhabited()) {
+      simulation.step(entrance.intent(simulation.walker()), seconds);
+      entrance.step(simulation.walker(), seconds);
+    }
+    awaitBeing(seconds);
+    if (!entrance.isOver()) return;
+    isBeingSteered = true;
+    input.lookTo(entrance.look.aside, entrance.look.up);
+  };
+  const steer = (seconds: number): void => {
+    const controls = input.read(seconds);
+    const seen = camera.pose();
+    const cameraForward = sub(seen.target, seen.eye);
+    const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
+    simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
+    heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
+    follow(seconds);
+  };
+  awaitBeing(0);
   let previous = snapshot();
   return {
     heading: () => heading,
+    isBeingSteered: () => isBeingSteered,
     step: (seconds) => {
-      const controls = input.read(seconds);
-      const seen = camera.pose();
-      const cameraForward = sub(seen.target, seen.eye);
       previous = snapshot();
-      const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
-      simulation.step(steerIntent(controls.move, steerBy, simulation.walker()), seconds);
-      const walker = simulation.walker();
+      (isBeingSteered ? steer : walkIn)(seconds);
       room.step(seconds);
-      room.follow(walker.position);
-      heading = view.step(walker, cameraForward, controls.looking, seconds);
-      follow(seconds);
+      room.follow(simulation.walker().position);
     },
     draw: (output, blend) => {
       const shown = between(previous, snapshot(), blend);

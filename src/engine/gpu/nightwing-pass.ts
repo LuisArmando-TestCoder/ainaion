@@ -1,4 +1,4 @@
-/** @central Draws the flocks of night butterflies, each flock from its own stretch of one buffer. They are laid over the finished view, after the midnight inks, so every flock keeps its own colour at any hour; the scene's depth hides what stands behind things. A flock is sent to the graphics card only when it has moved, and a view that sees none opens no pass. */
+/** @central Draws the flocks of night butterflies, each flock from its own stretch of one buffer. They are laid over the finished view, after the midnight inks, so every flock keeps its own colour at any hour. What a wing covers is marked with an alpha above one, which tells the finish to trust this frame there and not the last ones, so a beating wing stays sharp; the scene's depth hides what stands behind things. A flock is sent to the graphics card only when it has moved, and a view that sees none opens no pass. */
 import { renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
@@ -28,7 +28,7 @@ export interface NightwingPass {
   readonly draw: (encoder: GPUCommandEncoder, view: Lens, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
-const GLOWING_COVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+const GLOWING_COVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'dst-alpha', dstFactor: 'one' } };
 
 export function nightwingsInView(flocks: readonly NightwingsShown[], { camera, viewProjection }: Lens): readonly NightwingsShown[] {
   const near = flocks.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < NIGHTWING_LOOK.fadeEnd);

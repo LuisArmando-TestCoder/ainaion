@@ -1,6 +1,6 @@
 /** @central Which ground is free: what falls from the sky may only come down where the being can walk or swim to it, on open and fairly level ground or on open water, never on a building, a garden, a sanctuary, a rock or a tree. The world is asked, spot by spot, spreading outward from the being over ground it can cross, so a landing is reachable because the way to it was found first. */
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { ringAround } from './places.ts';
+import { nearestWhere, ringAround } from './places.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const LANDING = {
@@ -80,6 +80,12 @@ export function landingAt({ isFree, groundRadius, seaRadius }: LandingWorld, dir
   if (highest < seaRadius) return mayFloat ? { direction, radius: seaRadius, isWater: true, room } : null;
   if (lowest < seaRadius || highest - lowest > LANDING.unevenPerMetre * room) return null;
   return { direction, radius: middle, isWater: false, room };
+}
+
+export function nearestLanding(world: LandingWorld, from: Vec3, room: number, leastMetres: number): Landing | null {
+  const up = normalize(from);
+  const direction = nearestWhere(up, (spot) => metresBetween(up, spot) >= leastMetres && landingAt(world, spot, room, false) !== null);
+  return direction && landingAt(world, direction, room, false);
 }
 
 export function landingsNear(world: LandingWorld, from: Vec3, wishes: readonly LandingWish[], chance: () => number): readonly Landing[] | null {

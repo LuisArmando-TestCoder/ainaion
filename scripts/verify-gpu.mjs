@@ -12,7 +12,7 @@ const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const SEEDS = [7, 1, 2024];
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -29,6 +29,10 @@ for (const { shader, errors } of await tab.evaluate(() => window.compileShaders(
   failed ||= errors.length > 0;
   console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 }
+const relativity = await tab.evaluate(() => window.measureRelativityAgreement());
+const relativityOk = relativity.waysApart < 1e-3 && relativity.lightApart < 2e-3;
+failed ||= !relativityOk;
+console.log(`${relativityOk ? 'ok' : 'FAIL'} ${relativity.samples} ways of looking near the speed of light, ${relativity.waysApart.toExponential(2)} apart, and their light, ${relativity.lightApart.toExponential(2)} apart`);
 const saturn = await tab.evaluate(() => window.measureSaturnAgreement());
 const saturnOk = saturn.ringsApart < 2e-3 && saturn.raysApart < 2e-3 && saturn.rocksMetresApart < 0.5;
 failed ||= !saturnOk;

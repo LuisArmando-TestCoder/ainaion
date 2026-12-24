@@ -1,5 +1,5 @@
-/** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. */
-export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, besideFigure: 0.24 } as const;
+/** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. While a slide turns, the tiles of a row follow one another, but never so late that a wide row still looks into the slide before it. */
+export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, besideFigure: 0.24, mostLate: 2 } as const;
 
 export interface Room {
   readonly count: number;
@@ -49,7 +49,7 @@ function fit(entries: HTMLElement, width: number, height: number): void {
   each.forEach((entry, index) => {
     if (!(entry instanceof HTMLElement)) return;
     entry.style.setProperty('--at', String(index));
-    entry.style.setProperty('--late', String((index % columns) - (columns - 1) / 2));
+    entry.style.setProperty('--late', String(Math.max(-PICTURE_GRID.mostLate, Math.min(PICTURE_GRID.mostLate, (index % columns) - (columns - 1) / 2))));
   });
 }
 

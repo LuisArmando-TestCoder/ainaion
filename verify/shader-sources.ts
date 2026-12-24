@@ -1,3 +1,4 @@
+import { mirrorShader, moleculeShader } from '../src/engine/gpu/shaders/molecule.wgsl.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
 import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
@@ -36,6 +37,7 @@ import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts
 import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
+import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
 import { whaleShadeWgsl } from '../src/engine/gpu/shaders/sun-rays.wgsl.ts';
@@ -68,6 +70,8 @@ const SEED = 7;
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
+  hyperdrive: hyperdriveWgsl(SEED),
+  'hyperdrive sky': farSkyWgsl(SEED),
   rocks: rockWgsl(SEED),
   'rock cast': ROCK_CAST_WGSL,
   'storm debris': stormDebrisWgsl(SEED),
@@ -117,6 +121,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   grade: GRADE_WGSL,
   'prism lights': PRISM_LIGHTS_WGSL,
   'prism flares': PRISM_FLARES_WGSL,
+  molecule: moleculeShader,
+  moleculeMirror: mirrorShader,
   prism: PRISM_WGSL,
   'glass light': GLASS_LIGHT_WGSL,
   glass: GLASS_WGSL,

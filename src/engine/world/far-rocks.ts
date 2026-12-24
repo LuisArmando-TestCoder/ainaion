@@ -1,8 +1,9 @@
 /** @central Finds each meteorite of the strand on the CPU exactly where its shader draws it, from its number alone, so that it can be aimed at, struck and flown around. The chances and the order they are used in are those of gpu/shaders/meteorite.wgsl.ts. */
 import type { Vec3 } from '../math/vec3.ts';
-import type { FarRockKind } from './elements.ts';
 import { alongAt, METEORITE_COUNT, METEORITES, strandPlace } from './meteorites.ts';
 import { hash3 } from './noise.ts';
+
+export type FarRockKind = 'ice' | 'stone' | 'iron';
 
 export interface FarRock {
   readonly number: number;

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mostOf, written } from '../src/app/atom-hold.ts';
+import { mostOf, written } from '../src/app/haul.ts';
+import { atomsIn, AVOGADRO, createHold, elementOf, massShares, rockKilograms, STONE_PARTS } from '../src/engine/matter/index.ts';
 import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createStarHunt, firstStruck, type Gunner, hitsToBreak, leadOn, STAR_HUNT } from '../src/engine/physics/index.ts';
-import { addedAtoms, atomsIn, AVOGADRO, ELEMENTS, ELEMENT_SYMBOLS, type ElementSymbol, type FarRockKind, farRock, farRockAt, farRocks, massShares, METEORITES, rockKilograms } from '../src/engine/world/index.ts';
+import { type FarRockKind, farRock, farRockAt, farRocks, METEORITES } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const rocks = farRocks();
@@ -35,7 +36,7 @@ test('the shares of every kind of rock add up to the whole rock', () => {
 
 test('the atoms of a rock weigh what the rock weighs', () => {
   for (const kind of ['ice', 'stone', 'iron'] as const) {
-    const grams = Object.entries(atomsIn(kind, 5)).reduce((sum, [symbol, count]) => sum + (count / AVOGADRO) * ELEMENTS[symbol as ElementSymbol].weight, 0);
+    const grams = Object.entries(atomsIn(kind, 5)).reduce((sum, [symbol, count]) => sum + (count / Number(AVOGADRO)) * elementOf(symbol).mass, 0);
     assert.ok(Math.abs(grams / 1000 / rockKilograms(kind, 5) - 1) < 1e-9);
   }
 });
@@ -43,7 +44,7 @@ test('the atoms of a rock weigh what the rock weighs', () => {
 test('ice gives mostly hydrogen, stone mostly oxygen and hydrogen, iron mostly iron', () => {
   const most = (kind: FarRockKind): string => Object.entries(atomsIn(kind, 5)).sort(([, one], [, other]) => other - one)[0]![0];
   assert.deepEqual([most('ice'), most('iron')], ['H', 'Fe']);
-  assert.equal(Object.keys(atomsIn('stone', 5)).length, ELEMENT_SYMBOLS.length);
+  assert.equal(Object.keys(atomsIn('stone', 5)).length, Object.keys(STONE_PARTS).length);
 });
 
 test('there are rocks of every kind and all keep to the strand', () => {
@@ -76,6 +77,14 @@ test('a rock breaks after the hits its size asks for, and its atoms arrive once'
   assert.equal(hunt.target(), null);
 });
 
+test('the hold keeps every atom the broken rocks gave', () => {
+  const hold = createHold();
+  const atoms = atomsIn(boulder.kind, boulder.radius);
+  hold.take(atoms);
+  hold.take(atoms);
+  for (const [symbol, count] of Object.entries(atoms)) assert.equal(hold.countOf(symbol), 2n * BigInt(Math.floor(count)), symbol);
+});
+
 test('nothing is struck while nobody fires', () => {
   const hunt = createStarHunt([boulder]);
   for (let now = 0; now < 2; now += STEP) hunt.step(gunnerBefore(farRockAt(boulder, now), 700, false), now, now, STEP);
@@ -86,5 +95,5 @@ test('nothing is struck while nobody fires', () => {
 test('counts of atoms are written in tens raised to a power', () => {
   assert.equal(written(3.14e30), '3.1 x 10³⁰');
   assert.equal(written(12), '12');
-  assert.match(mostOf(addedAtoms({ H: 2e30 }, { H: 1e30, O: 1e30 }), 1), /^Hydrogen 3\.0 x 10³⁰ {3}and 1 more$/);
+  assert.match(mostOf({ H: 3e30, O: 1e30 }, 1), /^Hydrogen 3\.0 x 10³⁰ {3}and 1 more$/);
 });

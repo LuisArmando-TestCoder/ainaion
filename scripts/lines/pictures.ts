@@ -3,7 +3,7 @@ import type { Vec3 } from '../../src/engine/math/index.ts';
 import { figurePart, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
-import type { Movement } from '../../src/app/pictures/line-form.ts';
+import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { blade, boat, butterfly, cactus, drum, flower, furniture, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
@@ -29,6 +29,8 @@ const stood = (form: Form, tall: number, ground: Ground, x: number, z: number, t
 const grassOn = (ground: Ground, count: number, salt: number, tall: number, bend = 0.16, from = 0.1): Form =>
   joined(...strewn(count, salt, from).map(([x, z], index) => blade(on(ground, x, z), tall * (0.7 + 0.6 * scattered(index, salt)), 0.35 * scattered(index, salt + 1), TURN * scattered(index, salt + 2), scattered(index, salt + 3), bend)));
 const nightSky = (high: number, size = 0.2): Form => joined(moon([0.42, high, -0.1], size), star([-0.55, high + 0.08, 0.1], 0.07), star([-0.1, high + 0.22, -0.3], 0.05, 0.4), star([-0.8, high - 0.2, -0.2], 0.05, 0.7));
+
+const waterMolecule = (): Form => ballsAndEdges([{ at: [0, 0.16, 0], size: 0.4 }, { at: [0.76, -0.42, 0], size: 0.26 }, { at: [-0.76, -0.42, 0], size: 0.26 }], [[0, 1], [0, 2]], 1);
 
 const dunes = (): Ground => groundAt(placeUp('sand'), { metres: 34, relief: 3, most: 0.1, shaped: (x, z, height) => height + 0.2 * Math.abs(Math.sin(2.1 * x + 0.9 * z + 0.6)) ** 1.6 - 0.1 });
 const meadow = (): Ground => groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1 });
@@ -325,8 +327,9 @@ export const PICTURES = {
     sound: () => picture(sound(), { ...sky, seconds: 3 }),
     speed: () => picture(joined(dial(), needle((share) => 0.55 + 0.2 * Math.sin(TURN * share) * Math.cos(Math.PI * share))), sky),
   },
-  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }) },
+  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }) },
   key: {
+    laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
     sprint: () => picture(running(), { ...alive, seconds: 1.6 }),
     jump: () => picture(jump(), { pitch: 0.16, seconds: 2.4 }),

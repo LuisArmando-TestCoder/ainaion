@@ -1,0 +1,106 @@
+/** @central Everything beyond the air, seen along one direction: stars, the moon, Saturn and its rings, the black hole, the sun's disc and the aurora. The composite looks along the plain way, the hyperdrive along ways bent by its speed, so both show one sky. `pixel` is how wide one pixel is there, in radians. */
+import { AURORA_WGSL } from '../../world/aurora.ts';
+import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { EVENING_SKY } from '../../world/evening-sky.ts';
+import { RUBBLE_WGSL } from '../../world/meteorites.ts';
+import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
+import { f } from './wgsl-values.ts';
+
+export const LUT_BINDINGS_WGSL = `
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var sceneDepth: texture_depth_2d;
+@group(0) @binding(2) var transmittanceLut: texture_2d<f32>;
+@group(0) @binding(3) var multiScatteringLut: texture_2d<f32>;
+@group(0) @binding(4) var lutSampler: sampler;
+`;
+
+export const HEAVENS_WGSL = `
+const STAR_GAIN = 1.0;
+const STAR_CELLS = 260.0;
+${AURORA_WGSL}
+${SATURN_WGSL}
+${RUBBLE_WGSL}
+${SATURN_SKY_WGSL}
+${BLACK_HOLE_WGSL}
+fn stars(direction: vec3f) -> vec3f {
+  let cell = vec3i(floor(direction * STAR_CELLS));
+  let h = hash3(cell, 99u);
+  if ((h & 0xffu) > 3u) {
+    return vec3f(0.0);
+  }
+  let place = normalize(vec3f(cell) + 0.5) * STAR_CELLS;
+  let edges = min(fract(place), 1.0 - fract(place));
+  let room = min(edges.x, min(edges.y, edges.z));
+  let away = distance(direction * STAR_CELLS, place);
+  if (any(vec3i(floor(place)) != cell) || room < 0.12) {
+    return vec3f(0.0);
+  }
+  let point = 2.4 * smoothstep(min(room, 0.42), 0.0, away);
+  let brightness = f32((h >> 8u) & 0xffu) / 255.0;
+  let tint = mix(vec3f(0.8, 0.85, 1.0), vec3f(1.0, 0.9, 0.75), f32((h >> 16u) & 0xffu) / 255.0);
+  return tint * brightness * brightness * point;
+}
+
+fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
+  let hit = raySphere(origin - frame.moon.xyz, direction, frame.moon.w);
+  if (hit.x < 0.0 || hit.x > 1e8) {
+    return vec4f(0.0);
+  }
+  let p = origin + direction * hit.x;
+  let n = normalize(p - frame.moon.xyz);
+  let craters = 0.75 + 0.25 * fbm3(n * 6.0, 77u, 4u);
+  let lit = max(dot(n, sun), 0.0) * frame.sun.w * 0.9;
+  return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
+}
+
+const SUN_HIDES_BEHIND_WHALES = 5.0;
+
+const AIR_IN_WHALE_SHADE = 0.8;
+
+fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
+  return 1.0 - AIR_IN_WHALE_SHADE * cover * smoothstep(0.75, 0.97, dot(direction, sun));
+}
+
+fn pixelSpread(origin: vec3f) -> f32 {
+  return 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
+}
+
+struct Heavens {
+  light: vec3f,
+  faint: vec3f,
+}
+
+fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, uncovered: f32) -> Heavens {
+  let sunLight = SUN_COLOR * frame.sun.w;
+  let saturn = saturnHit(origin, direction);
+  var beyond = vec3f(0.0);
+  var faint = vec3f(0.0);
+  if (saturn.x > 0.0) {
+    beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
+  } else {
+    let hole = holeSky(direction, seconds);
+    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
+    let evening = eveningShare(origin, sun);
+    let sunk = transmittanceToSpace(origin, sun);
+    let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
+    beyond = hole.light + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening);
+    faint = stars(hole.direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
+  }
+  let rings = ringsAt(origin, direction, sun, sunLight, seconds, pixel, saturn.x);
+  return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
+}
+
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncovered: f32, clip: vec2f) -> Heavens {
+  var far = heavensAt(origin, direction, sun, frame.camera.w, pixel, uncovered);
+  let moon = moonColor(origin, direction, sun);
+  if (moon.w > 0.0) {
+    far = Heavens(moon.rgb, vec3f(0.0));
+  }
+  if (frame.auroraLow.a > 0.0) {
+    let cell = vec2i(clip) & vec2i(1);
+    let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
+    far.light += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, jitter) * frame.auroraLow.a;
+  }
+  return far;
+}
+`;

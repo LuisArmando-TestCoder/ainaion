@@ -17,6 +17,12 @@ const THROUGH_LAYER_ENTRIES = {
   message: 'Outside the engine, import a layer only through its entry, engine/<layer>/index.ts.',
 };
 
+const SLOW_CHEMISTRY = {
+  group: ['**/engine/matter/index.ts'],
+  importNames: ['assemble', 'createAssembly', 'settleFreely', 'createShape', 'settledShape'],
+  message: 'These take many frames and would freeze the page. Ask the chemist, who works in its own thread: src/app/laboratory/chemistry.ts.',
+};
+
 const layer = (files, allowed, message) => ({
   files,
   rules: {
@@ -77,6 +83,13 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/app/**'],
+    ignores: ['src/app/laboratory/chemist.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN, SLOW_CHEMISTRY] }],
+    },
+  },
+  {
     files: ['src/engine/gpu/**'],
     ignores: ['src/engine/gpu/late-pipeline.ts', 'src/engine/gpu/*-bake.ts', 'src/engine/gpu/cloud-noise.ts', 'src/engine/gpu/atmosphere-luts.ts'],
     rules: {
@@ -86,6 +99,7 @@ export default tseslint.config(
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
   layer(['src/engine/math/**', 'src/engine/rng/**', 'src/engine/clock/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Leaf modules import nothing from the engine.'),
+  layer(['src/engine/matter/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'body', 'life'], 'Atoms and molecules are pure physics: engine/matter imports only math and rng.'),
   layer(['src/engine/camera/**'], ['world', 'mesh', 'anim', 'physics', 'gpu', 'app', 'clock', 'rng'], 'The camera rig is pure math: the world reaches it only through an injected occluder.'),
   layer(['src/engine/body/**'], ['world', 'mesh', 'anim', 'physics', 'camera', 'gpu', 'app', 'clock', 'rng'], 'engine/body is anatomy data and pure joint math: it imports only math.'),
   layer(['src/engine/anim/**'], ['world', 'physics', 'gpu', 'app', 'clock'], 'Animation is pure pose math.'),

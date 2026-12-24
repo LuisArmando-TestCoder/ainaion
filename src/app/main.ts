@@ -12,13 +12,14 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { buildPlanet, eveningViewAt, createDugVolume, createSight, createVolume, groundKindAt, localClock, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
+import { buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatHour, type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
 import { freeGroundOn, sitesOn, surveyPatiently, unpackSurvey } from './survey.ts';
 import { createOpening, leanLeft, type Opening } from './opening.ts';
+import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWhiteRoom, OPEN_SIGHT, passageBetween, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
@@ -35,6 +36,9 @@ import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
 import { createShipAdventure } from './ship-adventure.ts';
+import { createCabinet } from './laboratory/cabinet.ts';
+import { atomsIn } from '../engine/matter/index.ts';
+import { createShipLaboratory } from './ship-laboratory.ts';
 import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
 import { createNightwingObstacles } from './nightwing-obstacles.ts';
@@ -48,7 +52,7 @@ import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel, sightThrough } from './portal-travel.ts';
 import { createInput } from './input.ts';
 import { type BoatHelp, createBoatHint, createRowersEyes, createRowingHands } from './rowing.ts';
-import { createHeadingLatch, steerIntent } from './steering.ts';
+import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
@@ -72,6 +76,7 @@ const EVENING_LOOK_UP = 0;
 const MEETING_LOOK = { aside: 0.3, up: 0.9 } as const;
 const WRECK_VIEW_METRES = 24;
 const WADING_METRES = 0.25;
+const FIRST_ROCK_RADIUS = 5;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
 const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
@@ -89,11 +94,7 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-interface Look {
-  readonly aside: number;
-  readonly up: number;
-}
-
+const OPENING_LEAP_SECONDS = 13;
 function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   const at = params.get('at')?.split(',').map(Number);
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
@@ -125,15 +126,17 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
 
   const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
-  const room = createWhiteRoom(roomPass, sunDirection(0));
-  let isMenuOpen = (): boolean => false;
-  const input = createInput(canvas, START_ZOOM, opensBySun ? CROSSING.lookAside : CAMERA_SIDE_ANGLE, () => !isMenuOpen(), signal);
+  const firstLook: Look = opensBySun ? { aside: CROSSING.lookAside, up: CROSSING.lookAbove + (CROSSING.horizon[0] + CROSSING.horizon[1]) / 2 } : { aside: CAMERA_SIDE_ANGLE, up: 0 };
+  const entrance = createEntrance(scaled(FIRST_HOME, PLANET.radius), sunDirection(0), firstLook);
+  const room = createWhiteRoom(roomPass, entrance);
+  let isPageOpen = (): boolean => false;
+  const input = createInput(canvas, START_ZOOM, firstLook.aside, () => !isPageOpen(), signal);
   let seeing = OPEN_SIGHT;
   const clearShare: Sight['clearShare'] = (from, to) => seeing.clearShare(from, to);
   const camera = createFollowCamera({ clearShare, clear: (from, to) => clearShare(from, to) === 1 }, START_ZOOM);
-  const view = createViewHeading(room.simulation.walker().forward);
+  const view = createViewHeading(entrance.facing);
   const latch = createHeadingLatch();
-  const roomScene = createRoomScene(gpu.device, roomPass, room, { input, camera, view, latch });
+  const roomScene = createRoomScene(gpu.device, roomPass, room, entrance, { input, camera, view, latch });
   let scene: Scene = roomScene;
   let paceOfTime = (): number => 1;
   let scale = startingScale();
@@ -166,6 +169,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, parseFigureMesh(figureBytes), DRAWN_BONES.length)));
   room.welcome(figure);
   const planet = await built('planet', atOnce(() => buildPlanet(seed)));
+  await built('mesas', mesasPatiently(seed));
   const sites = await built('sites', atOnce(() => sitesOn(planet)));
   const { home, tree: treeSite } = sites;
   const models = await built('rock shapes', rockModelsPatiently(seed));
@@ -212,7 +216,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const { ground } = simulation;
   const kindUnder = (position: Vec3): GroundKind => ground.kindAt?.(normalize(position)) ?? groundKindAt(planet, position);
   const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite), herd.whales);
+  const isLaboratoryFirst = document.body.dataset.opens === 'laboratory';
+  const cabinet = isLaboratoryFirst ? createCabinet('ainaion-laboratory', atomsIn('stone', FIRST_ROCK_RADIUS)) : createCabinet('ainaion-hold');
+  const laboratory = createShipLaboratory(document.body, cabinet, { canMine: isLaboratoryFirst, world: gpu.device }, () => !menu.isOpen() && scene !== roomScene, signal);
   const adventure = createShipAdventure({
+    hold: cabinet.hold,
     flock: skyFlock,
     world: {
       landing: {
@@ -319,6 +327,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let previous = snapshot();
   let hasArrived = false;
   let blend = 1;
+  let leapsAlone = 0;
+  const openInHyperdrive = (): void => {
+    if (!adventure.greatShipNear(simulation.walker().position)) return;
+    adventure.launch();
+    leapsAlone = OPENING_LEAP_SECONDS;
+  };
   const greetShips = (): boolean => {
     const here = simulation.walker().position;
     const leader = skyFlock.summon(here, simulation.seconds());
@@ -350,8 +364,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return true;
   };
   const watchEvening = (): boolean => {
-    const view = eveningViewAt(planet, simulation.seconds(), (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
+    const view = nextEveningView(planet, simulation.seconds(), (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
     if (!view) return false;
+    simulation.skip(view.seconds - simulation.seconds());
     arriveAt(view.at, view.toward);
     input.lookTo(0, EVENING_LOOK_UP);
     return true;
@@ -379,7 +394,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
-        if (ending.phase() !== 'free') return false;
+        ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
           const from = simulation.walker().position;
@@ -424,7 +439,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(beside, sub(boat.up, beside));
           return true;
         }
-        const wood = place === 'wood' ? nearestMossyWood(forest, here) ?? nearestMossyWood(forest, home) : undefined;
+        const wood = place === 'wood' ? nearestMossyWood(forest, here) : undefined;
         if (wood) {
           arriveAt(wood);
           return true;
@@ -478,6 +493,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       },
       setHour: (hour) => simulation.skip(untilHour(hour, simulation.walker().position)),
       restart,
+      openLaboratory: laboratory.open,
       turn: {
         sprint: input.lockSprint,
         wind: simulation.wind.blowHard,
@@ -489,14 +505,20 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         speed: (isOn) => speedElement?.toggleAttribute('data-pinned', isOn),
       },
     },
+    () => !laboratory.isOpen(),
     signal,
   );
   const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
-  isMenuOpen = menu.isOpen;
+  isPageOpen = () => menu.isOpen() || laboratory.isOpen();
   paceOfTime = motion.pace;
 
   let opening: { readonly plants: Opening; readonly leansUp: number } | undefined;
+  const showWorld = (): void => {
+    if (document.body.dataset.state === 'running') return;
+    document.body.dataset.state = 'running';
+    if (isLaboratoryFirst) laboratory.open();
+  };
   const stepOpening = (seconds: number): void => {
     if (!opening) return;
     const secondsBefore = room.secondsOpen();
@@ -505,15 +527,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     input.nudge(opening.leansUp * (leanLeft(secondsBefore) - leanLeft(room.secondsOpen())));
     opening.plants.step(room.secondsOpen(), seconds);
     if (!room.isGone()) return;
-    document.body.dataset.state = 'running';
+    showWorld();
     if (!opening.plants.isComplete()) return;
     opening = undefined;
     roomPass.close();
+    if (document.body.dataset.opens === 'hyperdrive') openInHyperdrive();
   };
   const enterFromRoom = (crossing: WhaleCrossing | null): void => {
     const roomHeading = roomScene.heading();
     if (crossing) goToCrossing(crossing, standAt);
-    const look = crossing ? lookAtCrossing(crossing) : { aside: CAMERA_SIDE_ANGLE, up: 0 };
+    const look = crossing ? lookAtCrossing(crossing) : firstLook;
     const { orbit, pitch } = input.looks();
     const walker = simulation.walker();
     const passage = passageBetween({ at: room.simulation.walker().position, facing: roomHeading }, { at: walker.position, facing: rotateAround(walker.forward, upOf(walker), look.aside - orbit) });
@@ -546,7 +569,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     sanctuaries.newRipples().forEach((spot) => simulation.ripples.add(spot, simulation.seconds(), SANCTUARY_PLAY.rippleStrength));
     const isPiloting = adventure.isSeated();
     if (isPiloting) {
-      const { at, forward } = adventure.fly(controls.helm, controls.isUsing, seconds);
+      leapsAlone = controls.helm.leaps ? 0 : Math.max(0, leapsAlone - seconds);
+      const { at, forward } = adventure.fly({ ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, controls.isUsing, seconds);
       simulation.ride(at, forward, seconds);
     } else {
       ending.step(seconds);
@@ -576,7 +600,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       arches = archesInPlay();
     }
     digging.step(simulation.walker(), !isCarried && controls.move.digging && ending.phase() === 'free', seconds);
-    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: controls.helm, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
+    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !isRowing, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
@@ -594,8 +618,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       camera.aim(travel.squeezedEye(camera.pose(), seconds));
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }
-    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), seconds));
-    marks.show(adventure.marks(), camera.pose(), canvas.clientWidth, canvas.clientHeight);
+    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
+    marks.show(adventure.marks(), camera.pose(), adventure.rush(), canvas.clientWidth, canvas.clientHeight);
     if (hasArrived) previous = snapshot();
     hasArrived = false;
   };
@@ -616,7 +640,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) });
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
-    const skipped = adventure.isSeated() ? new Set([...skips, 'figure' as const]) : skips;
+    const skipped = adventure.isSeated() || laboratory.isOpen() ? new Set([...skips, 'figure' as const]) : skips;
     if (!opening || room.isGone()) {
       stats = renderer.render(viewFor(output, detail), output, skipped);
       return;
@@ -637,16 +661,17 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const readout = createReadout(document.getElementById('clock'), [speedElement, document.querySelector('[data-speed]')]);
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = stepBlend;
-    motion.step(frameSeconds, menu.isOpen());
+    motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
     const clock = localClock(simulation.walker().position, simulation.seconds());
     menu.paint(frameSeconds, clock.hour);
-    if (motion.openness() > 0) glass = menu.glass(frameSeconds);
+    if (motion.openness() > 0) glass = laboratory.isOpen() ? [] : menu.glass(frameSeconds);
     if (!opening) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
+    laboratory.mirror(output);
     readout.record({ frameSeconds, width: output.width, height: output.height, triangles: stats.triangles, stepMilliseconds, partCosts: renderer.partCosts() }, clock, isSpeedShown);
   };
 
@@ -671,7 +696,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     drawInto: (output) => scene.draw(output, 1),
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
+    openInHyperdrive,
     openMenu: (seconds) => motion.step(seconds, true),
+    showFrame: (seconds) => draw(1, seconds),
     growTree: renderer.growTree,
     settleGas: () => renderer.settleGas(simulation.seconds()),
     profile: (output, frames) =>
@@ -712,14 +739,14 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       camera.snap();
       scene = worldScene;
     }
-    document.body.dataset.state = 'running';
+    showWorld();
     return;
   }
   const failed = (error: unknown): void => {
     if (!signal.aborted) showFailure(reasonOf(error));
   };
   Promise.all([meshing, compiled(gpu.device)]).catch(failed);
-  while (!signal.aborted && !(room.isWhole() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
+  while (!signal.aborted && !(roomScene.isBeingSteered() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
   if (!signal.aborted) enterFromRoom(crossing);
 }
 

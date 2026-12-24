@@ -35,4 +35,7 @@ export const FRAME = defineStruct('Frame', [
   { name: 'skyAcross', type: 'vec4f' },
   { name: 'groundBounce', type: 'vec4f' },
   { name: 'opening', type: 'vec4f' },
+  { name: 'rush', type: 'vec4f' },
+  { name: 'rushOver', type: 'vec4f' },
+  { name: 'rushDrawn', type: 'vec4f' },
 ]);

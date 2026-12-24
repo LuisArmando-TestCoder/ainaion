@@ -1,7 +1,8 @@
 /** @central Shooting at the meteorites. The cannons lead the rock nearest to the ship's nose, bolts fly straight, a rock breaks after as many hits as its size asks for, and what it was made of streams to the ship and is handed over as atoms once it arrives. Rocks near the ship are looked up now and then and followed in between, so ten thousand of them cost next to nothing. */
 import type { Puff } from '../life/index.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { type Atoms, atomsIn, type FarRock, farRockAt, farRocks, GONE_WORDS, MOST_SHARDS } from '../world/index.ts';
+import { type Atoms, atomsIn } from '../matter/index.ts';
+import { type FarRock, farRockAt, farRocks, GONE_WORDS, MOST_SHARDS } from '../world/index.ts';
 
 export const STAR_HUNT = {
   aims: { within: 1700, cone: 0.13, widerForSize: 1.2 },
