@@ -82,3 +82,5 @@ export * from './whale-room.ts';
 export * from './whale-rig.ts';
 export * from './whale-swim.ts';
 export * from './tree-growth.ts';
+export * from './tree-storm.ts';
+export * from './storm-debris.ts';

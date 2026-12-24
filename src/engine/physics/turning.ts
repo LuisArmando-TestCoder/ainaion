@@ -246,6 +246,7 @@ function standingFoot(hold: FootHold, context: FootContext): FootHold {
 }
 
 function swingProgress(legPhase: number, speed: number): number {
+  if (legPhase < STANCE_FRACTION) return 0;
   const through = (legPhase - STANCE_FRACTION) / (1 - STANCE_FRACTION);
   return speed < 0 ? 1 - through : through;
 }

@@ -48,6 +48,7 @@ import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipeline, type Runs } from './view-pipeline.ts';
 import type { FrameView, RenderStats, PassName } from './view.ts';
+import { createStormDebrisPass } from './storm-debris-pass.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
@@ -140,7 +141,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const finish = createFinishPass(device, format);
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
+    { terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     describe,
   );
@@ -179,13 +180,13 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
       const runs: Runs = (name) => !skipped.has(name);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun) };
+      const finishShot = { lens: offsetLens(view, offset), steady: view.viewProjection, camera: view.camera, sun: view.sun, seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
-        if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail);
+        if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
       });
     },
   };

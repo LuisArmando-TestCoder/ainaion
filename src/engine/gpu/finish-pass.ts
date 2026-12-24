@@ -1,6 +1,6 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
-import type { Vec3 } from '../math/vec3.ts';
+import { length, scale, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
@@ -18,6 +18,8 @@ export interface FinishShot {
   readonly frameIndex: number;
   readonly prism: PrismShown | undefined;
   readonly ember: number;
+  readonly tree: { readonly base: Vec3; readonly rage: number };
+  readonly whiteness: number;
 }
 
 export interface FinishPass {
@@ -54,6 +56,20 @@ export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): read
   const height = (camera[0] * sun[0] + camera[1] * sun[1] + camera[2] * sun[2]) / Math.hypot(...camera);
   const risen = Math.min(1, Math.max(0, (height + 0.12) / 0.14));
   return [x, y, Math.max(0, 1 - beyondEdge / 0.35) * risen];
+}
+
+const FLARES_FROM = 2.5;
+const FLARES_PAST_EDGE = { calm: 0.5, raging: 2.5 } as const;
+
+export function treeOnScreen(viewProjection: Mat4, base: Vec3, rage: number): readonly [x: number, y: number, strength: number] {
+  const heart = scale(base, 1 + FLARES_FROM / length(base));
+  const clip = (row: number): number => viewProjection[row]! * heart[0] + viewProjection[4 + row]! * heart[1] + viewProjection[8 + row]! * heart[2] + viewProjection[12 + row]!;
+  const w = clip(3);
+  if (w <= 0.2 || rage <= 0) return [0, 0, 0];
+  const x = (clip(0) / w) * 0.5 + 0.5;
+  const y = 0.5 - (clip(1) / w) * 0.5;
+  const beyondEdge = Math.max(0, Math.abs(x - 0.5) - 0.5, Math.abs(y - 0.5) - 0.5);
+  return [x, y, rage * Math.max(0, 1 - beyondEdge / (FLARES_PAST_EDGE.calm + (FLARES_PAST_EDGE.raging - FLARES_PAST_EDGE.calm) * rage))];
 }
 
 export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {
@@ -118,7 +134,8 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('previousViewProjection', before?.viewProjection ?? shot.steady);
     put('camera', [...shot.camera, before && sameShot(before.camera, shot.camera) ? FINISH.historyShare : 0]);
     put('sun', [...sunOnScreen(shot.steady, shot.camera, shot.sun), shot.frameIndex % 64]);
-    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, 0, 0]);
+    put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, 0]);
+    put('tree', [...treeOnScreen(shot.steady, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 

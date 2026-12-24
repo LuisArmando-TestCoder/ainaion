@@ -21,6 +21,7 @@ import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
 import { giantPrintsIn } from '../world/giant-print.ts';
+import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
@@ -33,6 +34,7 @@ export interface ScenePasses {
   readonly terrain: TerrainPass;
   readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
+  readonly debris: StormDebrisPass;
   readonly creatures: CreaturePass;
   readonly wendigo: WendigoPass;
   readonly giants: GiantPass;
@@ -87,7 +89,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -131,6 +133,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('wendigo')) wendigo.draw(pass);
     const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
+    if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     pass.end();
     return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles };
   };
