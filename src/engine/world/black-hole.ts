@@ -77,7 +77,7 @@ const marchWgsl = (toward: string, captured: string, crossing: string): string =
       break;
     }
     let stride = ${f(B.firstStep)} * r;
-    let half = v + x * (pull / pow(r, 5.0) * stride * 0.5);
+    let half = v + x * (pull / pow(max(r, 0.0), 5.0) * stride * 0.5);
     let before = x;
     x += half * stride;
     v = half + x * (pull / pow(length(x), 5.0) * stride * 0.5);${crossing}
@@ -110,7 +110,7 @@ struct HoleSky {
 }
 
 fn heatColor(heat: f32) -> vec3f {
-  return vec3f(1.0, 0.8 * pow(heat, 1.6), 0.75 * pow(heat, 4.0)) * pow(heat, 4.5);
+  return vec3f(1.0, 0.8 * pow(max(heat, 0.0), 1.6), 0.75 * pow(max(heat, 0.0), 4.0)) * pow(max(heat, 0.0), 4.5);
 }
 
 fn diskGas(p: vec3f, travel: vec3f, seconds: f32) -> vec4f {
@@ -121,7 +121,7 @@ fn diskGas(p: vec3f, travel: vec3f, seconds: f32) -> vec4f {
   let first = normalize(cross(DISK_NORMAL, vec3f(0.31, 0.77, 0.55)));
   let second = cross(DISK_NORMAL, first);
   let angle = atan2(dot(p, second), dot(p, first));
-  let turning = ${f(B.turnsPerSecond * 5.2 * 2 * Math.PI)} * pow(r, -1.5);
+  let turning = ${f(B.turnsPerSecond * 5.2 * 2 * Math.PI)} * pow(max(r, 0.0), -1.5);
   var streaks = 0.0;
   for (var weave = 0; weave < 2; weave++) {
     let turn = seconds / ${f(B.reweavesEverySeconds)} + 0.5 * f32(weave);
@@ -130,7 +130,7 @@ fn diskGas(p: vec3f, travel: vec3f, seconds: f32) -> vec4f {
     streaks += strength * (gradientNoise3(vec3f(r * 3.1, cos(at) * 1.6, sin(at) * 1.6), 231u + u32(weave)) + 0.6 * gradientNoise3(vec3f(r * 9.0, cos(at) * 2.4, sin(at) * 2.4), 233u + u32(weave)));
   }
   let u = 1.0 / r;
-  let warmth = pow(max(pow(u, 3.0) * (1.0 - sqrt(${f(B.diskFrom * 0.97)} * u)), 0.0) / 0.00305, 0.25);
+  let warmth = pow(max(max(pow(max(u, 0.0), 3.0) * (1.0 - sqrt(${f(B.diskFrom * 0.97)} * u)), 0.0) / 0.00305, 0.0), 0.25);
   let speed = sqrt(0.5 / (r - 1.0));
   let gasMoves = normalize(cross(DISK_NORMAL, p)) * speed;
   let shift = sqrt(max(1.0 - 1.5 * u, 0.01)) / (1.0 + dot(gasMoves, travel));

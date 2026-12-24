@@ -262,7 +262,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
   let toward = (sun - up * dot(sun, up)) / max(length(sun - up * dot(sun, up)), 1e-4);
   var lit = 1.0;
   for (var tap = 1; tap <= PRESS_SHADE_TAPS; tap++) {
-    let reach = PRESS_SHADE_REACH * pow(f32(tap) / f32(PRESS_SHADE_TAPS), 1.5);
+    let reach = PRESS_SHADE_REACH * pow(max(f32(tap) / f32(PRESS_SHADE_TAPS), 0.0), 1.5);
     let ray = here + reach * climb / sqrt(max(1.0 - climb * climb, 1e-4));
     lit = min(lit, 1.0 - smoothstep(-0.02, 0.12, giantPress(p + toward * reach) - ray));
   }

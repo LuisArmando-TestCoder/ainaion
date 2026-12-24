@@ -403,7 +403,7 @@ fn flowerFragment(in: FlowerOut, @builtin(front_facing) front: bool) -> @locatio
   let through = pow(clamp(dot(-view, sun), 0.0, 1.0), 3.0) * 0.5 * petal;
   let ambient = skyAmbient(in.ground, sun) * (0.35 + 0.45 * rise);
   let glint = pow(clamp(dot(faceNormal, normalize(sun + view)), 0.0, 1.0), 48.0) * FROST_GLINT * frozen;
-  let rim = pow(1.0 - abs(dot(faceNormal, view)), 3.0) * 0.5 * frozen;
+  let rim = pow(max(1.0 - abs(dot(faceNormal, view)), 0.0), 3.0) * 0.5 * frozen;
   let grain = floor(in.world * SPARKLES_PER_METRE);
   let blink = floor(frame.camera.w * SPARKLE_BLINKS + dot(view, vec3f(31.0, 17.0, 23.0)));
   let twinkle = step(0.965, fract(sin(dot(grain, vec3f(12.9898, 78.233, 37.719)) + blink * 4.137) * 43758.5453)) * SPARKLE * frozen;

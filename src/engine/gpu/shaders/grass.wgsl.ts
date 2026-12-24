@@ -65,7 +65,7 @@ const DRESSES: Readonly<Record<GrassDress, Dress>> = {
   meadow: {
     skips: 'false',
     share: 'smoothstep(0.05, 0.75, biome.meadow)',
-    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(tallness, 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))`,
+    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))`,
     colour: 'meadowColor(root, biome)',
     droop: 'vec3f(0.0)',
     width: '1.0 - level * 0.85',
