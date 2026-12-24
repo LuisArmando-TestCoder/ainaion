@@ -31,7 +31,7 @@ export function placeFarSound(context: BaseAudioContext, { output }: FarVoice, i
     move: (position, ears, now) => {
       const metres = distanceBetween(position, ears);
       const glide = (param: AudioParam, value: number): void => void param.setTargetAtTime(value, now, FAR_SOUND.follows);
-      glide(travel.delayTime, Math.min(LONGEST_TRAVEL_SECONDS, travelSeconds(position, ears)));
+      glide(travel.delayTime, travelSeconds(position, ears));
       glide(dulled.frequency, farHertz(metres));
       glide(level.gain, farLoudness(metres));
       glide(place.positionX, position[0]);

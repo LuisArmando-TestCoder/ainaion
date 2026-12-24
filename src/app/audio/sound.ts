@@ -168,7 +168,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       follow(rustle.tone.frequency, voice.hissHertz, now, WIND_CHANGE_SECONDS);
       follow(rustle.tone.Q, voice.hissSharpness, now, WIND_CHANGE_SECONDS);
       follow(rustle.level.gain, voice.hissLevel, now);
-      follow(rustle.travel.delayTime, Math.min(LONGEST_TRAVEL_SECONDS, travelSeconds(spot, scape.ears.position)), now);
+      follow(rustle.travel.delayTime, travelSeconds(spot, scape.ears.position), now);
       moveTo(rustle.place, heardFrom(spot, scape.mouth, 1 - openness, opening), now);
     });
   };
@@ -340,7 +340,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       waterLevel.gain.setTargetAtTime(scape.water ? WATER.level : 0, now, WATER.fadeSeconds);
       if (scape.water) {
         moveTo(waterPlace, scape.water, now);
-        waterTravel.delayTime.setTargetAtTime(Math.min(LONGEST_TRAVEL_SECONDS, travelSeconds(scape.water, scape.ears.position)), now, WATER.fadeSeconds);
+        waterTravel.delayTime.setTargetAtTime(travelSeconds(scape.water, scape.ears.position), now, WATER.fadeSeconds);
       }
       hearWhales(scape, seconds, now);
       blow(scape, now);

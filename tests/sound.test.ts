@@ -227,6 +227,7 @@ test('sound takes a second to cross 343 metres', () => {
 test('a sound from the far side of the planet still fits the longest delay', () => {
   const peak = PLANET.radius * 1.15;
   assert.ok(travelSeconds([0, peak, 0], [0, -peak, 0]) < LONGEST_TRAVEL_SECONDS);
+  assert.equal(travelSeconds([0, peak * 9, 0], [0, 0, 0]), LONGEST_TRAVEL_SECONDS);
 });
 
 test('stronger wind is louder, lower-rumbling ears give way to a whistle only in a gale', () => {

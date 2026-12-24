@@ -36,7 +36,7 @@ const WORLD_SPAN_MARGIN = 1.2;
 export const LONGEST_TRAVEL_SECONDS = Math.ceil((2 * PLANET.radius * WORLD_SPAN_MARGIN) / SPEED_OF_SOUND);
 
 export function travelSeconds(source: Vec3, listener: Vec3): number {
-  return distanceBetween(source, listener) / SPEED_OF_SOUND;
+  return Math.min(LONGEST_TRAVEL_SECONDS, distanceBetween(source, listener) / SPEED_OF_SOUND);
 }
 
 export function aeolianHertz(speed: number): number {
