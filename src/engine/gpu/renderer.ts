@@ -143,6 +143,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     shelf.layNext();
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
+    device.queue.writeBuffer(world.giantPrints, 0, view.giantPrints);
     figure.upload(view.figureBones);
     packBodyCasters(view.casting, casters);
     sanctuaries.upload(view.sanctuaries, casters);

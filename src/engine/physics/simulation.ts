@@ -20,6 +20,7 @@ import { throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, type Noise } from './noises.ts';
+import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
@@ -95,12 +96,13 @@ function joltOf(impacts: readonly Impact[]): number {
 
 const PATTER_STRENGTH = 0.35;
 const WATER_SEARCH_SECONDS = 0.5;
+const UNTRODDEN: Pick<Trodden, 'pressAt'> = { pressAt: () => 0 };
 const UNDUG: Pick<DugVolume, 'floorUnder'> = { floorUnder: (_, groundRadius) => groundRadius };
 const UNWOODED: Pick<Forest, 'treeAt'> = { treeAt: () => undefined };
 
-export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED): Ground {
-  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius)) });
-  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
+export function planetGround(planet: Planet, standing: () => readonly Standing[] = () => [], dug: Pick<DugVolume, 'floorUnder'> = UNDUG, forest: Pick<Forest, 'treeAt'> = UNWOODED, trodden: Pick<Trodden, 'pressAt'> = UNTRODDEN): Ground {
+  const beneathTrees = (direction: Vec3): { readonly radius: number } => ({ radius: standing().reduce((radius, each) => radiusOnSanctuary(each, direction, radius), dug.floorUnder(direction, groundUnder(planet, direction).radius + trodden.pressAt(direction))) });
+  return { under: (direction) => ({ radius: radiusOnTrunk(forest, direction, beneathTrees(direction).radius) }), beneathTrees, looseAt: trodden.pressAt, sea: PLANET.radius + TERRAIN.seaLevel, kindAt: (direction) => groundKindAt(planet, direction) };
 }
 
 export function createSimulation(ground: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0)): Simulation {

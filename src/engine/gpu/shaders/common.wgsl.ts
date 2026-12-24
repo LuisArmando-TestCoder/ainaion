@@ -2,6 +2,7 @@ import { CUT_WGSL } from './cut.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { GIANT_GROUND_WGSL, GIANT_PRINT_WGSL } from '../../world/giant-print.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
@@ -37,6 +38,7 @@ fn skyAmbient(up: vec3f, sun: vec3f) -> vec3f {
 
 export const WORLD_BINDINGS_WGSL = `
 ${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
+${GIANT_PRINT_WGSL}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 @group(0) @binding(2) var<storage, read> surface: array<u32>;
@@ -52,6 +54,8 @@ ${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
 @group(0) @binding(12) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(13) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(14) var treeShadeSampler: sampler_comparison;
+@group(0) @binding(12) var<uniform> giantPrints: GiantPrints;
+${GIANT_GROUND_WGSL}
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

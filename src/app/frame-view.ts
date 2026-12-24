@@ -29,6 +29,7 @@ export interface SandShown {
   readonly pressing: Float32Array;
   readonly beds: readonly SandBed[];
   readonly pressed: number;
+  readonly giantPrints: Float32Array;
 }
 
 export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], prism: PrismShown | undefined, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
@@ -71,6 +72,7 @@ function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants,
     sand: sand.pressing,
     sandBeds: sand.beds,
     sandBedPressed: sand.pressed,
+    giantPrints: sand.giantPrints,
     wind: simulation.wind.cells(),
     windAnchor: simulation.wind.anchor(),
     windAloft: length(simulation.wind.aloft()),

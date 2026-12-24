@@ -2,8 +2,7 @@
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout } from '../../math/quaternion.ts';
 import { add, dot, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { Terrain } from '../pathfinding.ts';
-import { createSteps, cycleOf, type Foot, frameTurn, heading, type Steps, wave } from './gait.ts';
+import { createSteps, cycleOf, type Foot, frameTurn, type GiantTerrain, heading, type Steps, wave } from './gait.ts';
 import { createLeg, foldLeg, type Leg } from './leg.ts';
 import { GIANT, LEG_NAMES, type LegName, strideMetres } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
@@ -54,7 +53,7 @@ function carried(left: LegName, right: LegName, travelled: number): { readonly r
   return { rise: (wave(middle, 2) + wave(middleRight, 2)) / 2, lean: wave(middleRight) - wave(middle), swingShare: Math.sin(2 * Math.PI * middle) };
 }
 
-export function createGiantBody(asset: GiantAsset, route: Route, terrain: Terrain): GiantBody {
+export function createGiantBody(asset: GiantAsset, route: Route, terrain: GiantTerrain): GiantBody {
   const { bones, offsets } = asset;
   const bone = (name: string): number => giantBone(asset, name);
   const at = (name: string): Vec3 => bones[bone(name)]!.at;

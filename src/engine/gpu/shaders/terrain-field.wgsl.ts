@@ -47,7 +47,13 @@ fn dominantFace(direction: vec3f) -> u32 {
   return face;
 }
 
-fn terrainHeight(direction: vec3f) -> f32 {
+struct GridPlace {
+  chunk: u32,
+  cell: vec2i,
+  share: vec2f,
+}
+
+fn gridPlace(direction: vec3f) -> GridPlace {
   let face = dominantFace(direction);
   let best = dot(direction, FACE_NORMALS[face]);
   let s = atan(dot(direction, FACE_RIGHTS[face]) / best) / QUARTER_TURN;
@@ -58,13 +64,17 @@ fn terrainHeight(direction: vec3f) -> f32 {
   let chunk = face * CHUNKS_PER_FACE * CHUNKS_PER_FACE + u32(v) * CHUNKS_PER_FACE + u32(u);
   let gi = fract(u) * CHUNK_QUADS;
   let gj = fract(v) * CHUNK_QUADS;
-  let i = i32(floor(gi));
-  let j = i32(floor(gj));
-  let fi = gi - f32(i);
-  let fj = gj - f32(j);
-  let top = mix(storedHeight(chunk, i, j), storedHeight(chunk, i + 1, j), fi);
-  let bottom = mix(storedHeight(chunk, i, j + 1), storedHeight(chunk, i + 1, j + 1), fi);
-  return mix(top, bottom, fj);
+  let cell = floor(vec2f(gi, gj));
+  return GridPlace(chunk, vec2i(cell), vec2f(gi, gj) - cell);
+}
+
+fn terrainHeight(direction: vec3f) -> f32 {
+  let place = gridPlace(direction);
+  let i = place.cell.x;
+  let j = place.cell.y;
+  let top = mix(storedHeight(place.chunk, i, j), storedHeight(place.chunk, i + 1, j), place.share.x);
+  let bottom = mix(storedHeight(place.chunk, i, j + 1), storedHeight(place.chunk, i + 1, j + 1), place.share.x);
+  return mix(top, bottom, place.share.y);
 }
 
 const SHADOW_STEPS_NEAR = 32;

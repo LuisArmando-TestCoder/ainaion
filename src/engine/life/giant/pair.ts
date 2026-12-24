@@ -1,9 +1,8 @@
 /** @central The two giants and everything they do in one step. They share one journey: the second walks the mirror image of the first through the planet's centre, so they are always exactly opposite. A giant nobody could see, because the planet is in the way, keeps walking and keeps being heard, but its body is not worked out. */
 import { DUAL_QUATERNION_FLOATS, dualQuaternionFromTurn, rotateByQuaternion } from '../../math/dual-quaternion.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { Terrain } from '../pathfinding.ts';
 import { createGiantBody, type PlacedGiant } from './body.ts';
-import { cycleOf } from './gait.ts';
+import { cycleOf, type Footfall, type GiantTerrain } from './gait.ts';
 import { createLooseParts } from './loose.ts';
 import { GIANT, giantSpeed, LEG_NAMES, type LegName } from './plan.ts';
 import { type GiantAsset, giantBone } from './rig.ts';
@@ -29,6 +28,8 @@ export interface Giant {
   readonly travelled: () => number;
   readonly middle: () => Vec3;
   readonly steps: () => readonly GiantStep[];
+  readonly lastStep: (leg: LegName) => number;
+  readonly footfall: (leg: LegName, step: number) => Footfall;
   readonly isAwake: () => boolean;
   readonly placed: () => PlacedGiant | undefined;
   readonly capsules: () => readonly GiantCapsule[];
@@ -59,7 +60,7 @@ function whereItCrosses(chain: readonly Vec3[], radius: number): Vec3 | undefine
   return scale(normalize(mix(chain[above]!, chain[above + 1]!, heights[above]! / (heights[above]! - heights[above + 1]!))), radius);
 }
 
-function createGiant(asset: GiantAsset, route: Route, terrain: Terrain): WalkingGiant {
+function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain): WalkingGiant {
   const body = createGiantBody(asset, route, terrain);
   const loose = createLooseParts(asset);
   const shape = createGiantShape(asset);
@@ -94,6 +95,8 @@ function createGiant(asset: GiantAsset, route: Route, terrain: Terrain): Walking
     travelled: () => travelled,
     middle,
     steps: () => steps,
+    lastStep: (leg) => cycleOf(leg, travelled).step,
+    footfall: (leg, step) => body.steps.footfall(leg, step, travelled),
     isAwake: () => placed !== undefined,
     placed: () => placed,
     capsules: () => (placed ? shape(placed) : []),
@@ -126,7 +129,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: Terrain): Walking
   };
 }
 
-export function createGiantPair(asset: GiantAsset, terrain: Terrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): GiantPair {
+export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): GiantPair {
   const route = planRoute(terrain, obstacles, planetRadius, seed);
   const giants = [route, mirroredRoute(route)].map((each) => createGiant(asset, each, terrain));
   return { giants, step: (seconds, windAt, eyes) => giants.forEach((giant) => giant.step(seconds, windAt, eyes)) };

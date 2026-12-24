@@ -30,6 +30,7 @@ export interface FrameView {
   readonly windAloft: number;
   readonly ripples: Float32Array;
   readonly rippleCount: number;
+  readonly giantPrints: Float32Array;
   readonly detail: number;
   readonly creatureCapsules: Float32Array;
   readonly creatureCapsuleCount: number;

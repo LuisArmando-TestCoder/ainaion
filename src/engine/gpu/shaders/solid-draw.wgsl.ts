@@ -101,7 +101,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let sunHeight = dot(frame.sun.xyz, up);
   var at = in.at.xyz * size;
   var turn = solid.look.y;
-  var root = solid.root.xyz;
+  var root = solid.root.xyz + up * giantPress(solid.root.xyz);
   var upright = up;
   var lit = 1.0 - smoothstep(${f(SOLIDS.fullGlowBelowSun)}, ${f(SOLIDS.glowsBelowSun)}, sunHeight);
   if (MOTION[kind] == ${motion('bob')}) {

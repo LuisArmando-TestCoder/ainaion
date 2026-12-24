@@ -19,6 +19,7 @@ import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
+import { giantPrintsIn } from '../world/giant-print.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
@@ -122,7 +123,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const wood = runs('trees') ? level.trees.draw(pass) : 0;
-    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
+    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, giantPrintsIn(view.giantPrints)) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);

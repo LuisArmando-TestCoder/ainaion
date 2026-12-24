@@ -5,6 +5,8 @@ export const GIANT = {
   briskness: 0.06,
   stride: 0.37,
   onGround: 0.63,
+  standsBelowToe: { 'hind left': 0, 'fore left': 0.0072, 'hind right': 0, 'fore right': 0.0058 },
+  sinksIn: 0.16,
   phases: { 'hind left': 0, 'fore left': 0.25, 'hind right': 0.5, 'fore right': 0.75 },
   lift: 0.055,
   heelRises: 0.65,
