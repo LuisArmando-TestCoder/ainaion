@@ -11,13 +11,13 @@ export interface Flockmates {
 
 const ALONE: Flockmates = { seen: 0, heading: [0, 0, 0], middle: [0, 0, 0], apart: [0, 0, 0] };
 
-export function flockmatesOf(index: number, startsAt: number, places: Float64Array, speeds: Float64Array, isFlying: Uint8Array): Flockmates {
+export function flockmatesOf(index: number, startsAt: number, places: Float64Array, speeds: Float64Array): Flockmates {
   const [x, y, z] = [places[index * 3]!, places[index * 3 + 1]!, places[index * 3 + 2]!];
   const near = NIGHTWING_FLOCK.seesWithin ** 2;
   const crowded = NIGHTWING_FLOCK.keepsApart ** 2;
   let seen = 0;
   let [headX, headY, headZ, midX, midY, midZ, outX, outY, outZ] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const count = isFlying.length;
+  const count = places.length / 3;
   for (let looked = 0, other = startsAt % count; looked < count && seen < NIGHTWING_FLOCK.minds; looked++, other = other + 1 === count ? 0 : other + 1) {
     const at = other * 3;
     const dx = places[at]! - x;
@@ -25,7 +25,7 @@ export function flockmatesOf(index: number, startsAt: number, places: Float64Arr
     const dy = places[at + 1]! - y;
     const dz = places[at + 2]! - z;
     const away = dx * dx + dy * dy + dz * dz;
-    if (away > near || other === index || isFlying[other] === 0) continue;
+    if (away > near || other === index) continue;
     seen += 1;
     headX += speeds[at]!;
     headY += speeds[at + 1]!;

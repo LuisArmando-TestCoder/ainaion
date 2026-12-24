@@ -9,8 +9,8 @@ import { NIGHTWING_LOOK, NIGHTWING_VERTICES, nightwingWgsl } from './shaders/nig
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const NIGHTWING_FLOATS = 12;
-export const MOST_NIGHTWING_FLOCKS = 4;
+export const NIGHTWING_FLOATS = 8;
+export const MOST_NIGHTWING_FLOCKS = 8;
 
 export interface NightwingsShown {
   readonly slot: number;

@@ -8,11 +8,11 @@ import { mirroredRoute } from '../src/engine/life/giant/route.ts';
 import { createGiantPair } from '../src/engine/life/giant/pair.ts';
 import { add, blocksOf, distanceBetween, rotateByQuaternion, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { giantRoute } from '../src/engine/physics/index.ts';
-import { buildPlanet, hasDarkNights, nightwingGardens, nightwingStops, PLANET, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, hasDarkNights, NIGHTWINGS, nightwingRounds, PLANET, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 import { nextCrossingOf, NIGHTWING_CROSSING } from '../src/app/nightwing-crossing.ts';
-import { EMPTY_AIR, PERCHES, places, STEP } from './support/nightwing-air.ts';
+import { openAir, places, STEP } from './support/nightwing-air.ts';
 
-const BUDGET = { passingMilliseconds: 1.6 } as const;
+const BUDGET = { passingMilliseconds: 0.6 } as const;
 const VERTEX_BYTES = 24;
 const EVERY_VERTEX = 23;
 const SKIN_SLACK = 0.55;
@@ -58,11 +58,7 @@ const side = (metres: number): Vec3 => add(scale(up, PLANET.radius), scale(right
 const across = createJourney([side(-RUN), side(RUN)]);
 const from = RUN - MEETS_AFTER * NIGHTWING_JOURNEY.pace;
 const groundRadius = (at: Vec3): number => surfaceRadius(planet, at);
-const newFlock = () => {
-  const flock = createNightwingFlock(PERCHES, 7, across);
-  flock.flyFrom(from, groundRadius);
-  return flock;
-};
+const newFlock = () => createNightwingFlock({ count: NIGHTWINGS.each, seed: 7, journey: across, metres: from, groundRadius });
 
 test('the boxes hold the skin of the walking giant', () => {
   const outside = Array.from({ length: 10 }, () => {
@@ -75,7 +71,7 @@ test('the boxes hold the skin of the walking giant', () => {
 
 test('a flock takes no notice of the giant until it is in the way, parts round its body and flies on', () => {
   const [flock, unhindered] = [newFlock(), newFlock()];
-  const air: NightwingAir = { ...EMPTY_AIR, groundRadius };
+  const still: NightwingAir = { ...openAir(), groundRadius, currentAt: () => [0, 0, 0] };
   const touchedAt: number[] = [];
   let closest = Infinity;
   const spent: number[] = [];
@@ -83,9 +79,9 @@ test('a flock takes no notice of the giant until it is in the way, parts round i
   walk(MEETS_AFTER + 17, () => {
     seconds += STEP;
     const started = process.hrtime.bigint();
-    flock.step({ ...air, solids: giant.skinBlocks() }, STEP);
+    flock.step({ ...still, solids: giant.skinBlocks() }, STEP);
     spent.push(Number(process.hrtime.bigint() - started) / 1e6);
-    unhindered.step(air, STEP);
+    unhindered.step(still, STEP);
     if (Math.round(seconds / STEP) % 6 !== 0) return;
     const nearest = Math.min(...gapsTo(places(flock)));
     closest = Math.min(closest, nearest);
@@ -102,8 +98,7 @@ test('a flock takes no notice of the giant until it is in the way, parts round i
 });
 
 test('from anywhere on the giants\' walk there is a crossing ahead, on the dark side, that both reach by their own ways', () => {
-  const gardens = nightwingGardens(WORLD_SEED);
-  const journeys = gardens.map((garden) => createJourney(nightwingStops(garden, gardens)));
+  const journeys = nightwingRounds(WORLD_SEED).map(({ stops }) => createJourney(stops));
   const tracks = [route, mirroredRoute(route)];
   [0, 0.3, 0.8].forEach((share) => {
     const crossing = nextCrossingOf(journeys, tracks, share * route.metres, hasDarkNights)!;
