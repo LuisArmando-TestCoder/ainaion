@@ -71,7 +71,7 @@ fn gridPoint(chunk: u32, i: i32, j: i32) -> vec3f {
 
 fn sandGrassOn(direction: vec3f, weights: vec4f) -> f32 {
   let sandy = smoothstep(${f(SAND_GRASS.sandFrom)}, ${f(SAND_GRASS.sandFull)}, weights.w);
-  if (sandy <= 0.0) {
+  if (sandy <= 0.0 || !${SAND_GRASS.isGrown}) {
     return 0.0;
   }
   return sandy * sandGrassAt(direction);
