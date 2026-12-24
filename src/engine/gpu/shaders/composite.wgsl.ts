@@ -5,7 +5,7 @@ import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
-import { RIPPLE } from '../../world/ripple-params.ts';
+import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -18,7 +18,6 @@ import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const SKY_DOWNSCALE = 2;
-export const RIPPLE_SLOTS = RIPPLE.capacity;
 export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
 
 const LUT_BINDINGS_WGSL = `
@@ -413,14 +412,20 @@ fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
 
 const RIPPLE_SPEED = ${RIPPLE.metresPerSecond.toFixed(3)};
 const RIPPLE_HEIGHT = 0.0035;
+const CREST_FROM_SIZE = 2.0;
+const CREST_FULL_SIZE = 6.0;
+const CREST_FOCUS = 0.45;
 
-fn rippleSlope(p: vec3f, up: vec3f) -> vec3f {
-  var slope = vec3f(0.0);
+struct RippleWave { slope: vec3f, crest: f32 }
+
+fn rippleWave(p: vec3f, up: vec3f) -> RippleWave {
+  var wave = RippleWave(vec3f(0.0), 0.0);
   let count = i32(frame.screen.w);
   for (var i = 0; i < count; i++) {
     let ripple = ripples[i];
-    let age = ripple.place.w;
-    let outward = p - ripple.place.xyz;
+    let size = ripple.force.y;
+    let age = ripple.place.w / sqrt(size);
+    let outward = (p - ripple.place.xyz) / size;
     let across = outward - up * dot(outward, up);
     let distance = max(length(across), 1e-3);
     let front = RIPPLE_SPEED * age;
@@ -430,9 +435,10 @@ fn rippleSlope(p: vec3f, up: vec3f) -> vec3f {
     let ring = exp(-(behind * behind) / (width * width)) * step(-0.5 * spacing, behind);
     let fade = ripple.force.x * exp(-age * 0.7) / (1.0 + distance * 0.9);
     let k = 6.2831853 / spacing;
-    slope += (across / distance) * RIPPLE_HEIGHT * fade * ring * k * cos(behind * k);
+    wave.slope += (across / distance) * RIPPLE_HEIGHT * fade * ring * k * cos(behind * k);
+    wave.crest += smoothstep(CREST_FROM_SIZE, CREST_FULL_SIZE, size) * fade * ring * sin(behind * k);
   }
-  return slope;
+  return wave;
 }
 
 fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
@@ -558,7 +564,8 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let up = normalize(p);
   let downward = max(abs(dot(direction, up)), 0.05);
   let footprint = surface * 2.0 / (frame.screen.y * downward);
-  let slope = waveSlope(p, up, frame.camera.w, footprint) + rippleSlope(p, up);
+  let rings = rippleWave(p, up);
+  let slope = waveSlope(p, up, frame.camera.w, footprint) + rings.slope;
   let n = normalize(up - slope);
   let depthHere = (limit - surface) * downward;
   let shore = smoothstep(0.0, SHORE_SOFTNESS, depthHere);
@@ -579,7 +586,8 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let ripples = caustics(floorPoint, up, frame.camera.w) * exp(-depth * 0.9) * smoothstep(0.02, 0.25, depth);
   let absorbed = exp(-column * WATER_ABSORPTION);
   let tint = mix(WATER_SHALLOW, WATER_DEEP, smoothstep(0.0, 2.5, depth));
-  let body = seabed * (1.0 + ripples * 0.7) * absorbed + tint * daylight * (1.0 - absorbed);
+  let focus = max(1.0 + clamp(rings.crest, -1.0, 1.5) * CREST_FOCUS, 0.0);
+  let body = seabed * (1.0 + ripples * 0.7) * focus * absorbed + tint * daylight * focus * (1.0 - absorbed);
 
   let facing = max(dot(-direction, n), 0.0);
   let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -589,6 +597,10 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let reflection = reflectedScene(p, lifted, sun) + glint + mirroredGlow(p, lifted);
 
   var water = mix(body, reflection, fresnel);
+  if (rings.crest > 0.0) {
+    let breakup = gradientNoise3(p * 0.9 + vec3f(frame.camera.w * 0.2), 91u) * 0.5 + 0.5;
+    water = mix(water, daylight * 0.85, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);
+  }
   if (depthHere < FOAM_DEPTH * 2.0) {
     let breakup = gradientNoise3(p * 3.1 + vec3f(frame.camera.w * 0.15), 87u) * 0.5 + 0.5;
     let lapping = 0.5 + 0.5 * sin(frame.camera.w * 1.1 - depthHere * 55.0 + breakup * 4.0);

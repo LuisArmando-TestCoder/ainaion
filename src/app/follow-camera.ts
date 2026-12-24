@@ -1,9 +1,13 @@
 import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT } from '../engine/camera/index.ts';
 import { type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
-import { PLANET, type Sight } from '../engine/world/index.ts';
+import { type Passage, PLANET, type Sight } from '../engine/world/index.ts';
 
 export type { CameraPose };
+
+export function carriedCamera(camera: CameraPose, passage: Passage): CameraPose {
+  return { ...camera, eye: passage.point(camera.eye), target: passage.point(camera.target), up: passage.direction(camera.up) };
+}
 
 export interface CameraIntent {
   readonly heading: Vec3;
@@ -16,7 +20,7 @@ export interface CameraIntent {
 export interface FollowCamera {
   readonly update: (walker: WalkerState, intent: CameraIntent, seconds: number) => void;
   readonly snap: () => void;
-  readonly carry: (through: (point: Vec3) => Vec3) => void;
+  readonly carry: (passage: Passage) => void;
   readonly aim: (eye: Vec3) => void;
   readonly quake: (amplitude: number) => void;
   readonly look: (pose: CameraPose) => void;
@@ -80,9 +84,9 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
     snap: () => {
       settleNext = true;
     },
-    carry: (through) => {
-      rig.carry(through);
-      current = { ...current, eye: through(current.eye), target: through(current.target) };
+    carry: (passage) => {
+      rig.carry(passage.point);
+      current = carriedCamera(current, passage);
     },
     aim: (eye) => {
       current = { ...current, eye };

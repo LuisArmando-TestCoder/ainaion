@@ -1,4 +1,4 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
 import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
@@ -10,6 +10,9 @@ export const CASTERS = {
   contactSoftness: 0.012,
   farthest: 40,
   seenWithin: 90,
+  largeFrom: 12,
+  largeFarthest: 170,
+  largeSeenWithin: 420,
   shadeSteps: 30,
   shadeStride: 0.32,
   shadeStrideGrows: 1.085,
@@ -54,24 +57,22 @@ fn softened(gap: f32, travelled: f32) -> f32 {
   return smoothstep(-width, width, gap);
 }
 
-fn rayNears(origin: vec3f, direction: vec3f, bounds: vec4f) -> bool {
+fn rayNears(origin: vec3f, direction: vec3f, bounds: vec4f, farthest: f32) -> bool {
   let toward = bounds.xyz - origin;
   let along = dot(toward, direction);
   let reach = bounds.w + max(along, 0.0) * ${f(CASTERS.sunSoftness)};
-  if (along < -bounds.w || along > ${f(CASTERS.farthest)}) {
+  if (along < -bounds.w || along > farthest) {
     return false;
   }
   let across = toward - direction * along;
   return dot(across, across) < reach * reach;
 }
 
-fn castersSeen(origin: vec3f) -> bool {
-  let away = origin - frame.camera.xyz;
-  return dot(away, away) <= ${f(CASTERS.seenWithin ** 2)};
-}
 `;
 
 const BODIES_WGSL = `
+var<private> largeShadowStartsAt: f32 = 0.0;
+
 fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
   let axis = capsule.tip.xyz - capsule.tail.xyz;
   let offset = origin - capsule.tail.xyz;
@@ -88,18 +89,17 @@ fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
 }
 
 fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
-  if (!castersSeen(origin)) {
-    return 1.0;
-  }
+  let away = distance(origin, frame.camera.xyz);
   var lit = 1.0;
   for (var g = 0; g < i32(casters.counts.x); g++) {
     let group = casters.groups[g];
-    if (!rayNears(origin, direction, group.bounds)) {
+    if (away > group.span.w || !rayNears(origin, direction, group.bounds, group.span.z)) {
       continue;
     }
+    let start = origin + direction * select(0.0, largeShadowStartsAt, group.bounds.w > ${f(CASTERS.largeFrom)});
     let first = i32(group.span.x);
     for (var c = first; c < first + i32(group.span.y); c++) {
-      lit = min(lit, capsulePass(origin, direction, casters.capsules[c]));
+      lit = min(lit, capsulePass(start, direction, casters.capsules[c]));
     }
   }
   return lit;

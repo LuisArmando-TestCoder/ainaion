@@ -9,7 +9,8 @@ import { CASTER_FLOATS } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 import { bakeTerrainHeights } from './height-bake.ts';
 import { bakeSurface } from './surface-bake.ts';
-import { RIPPLE_SLOTS } from './shaders/composite.wgsl.ts';
+import { GIANT_PRINT_FLOATS } from '../world/giant-print.ts';
+import { RIPPLE_SLOTS } from '../world/ripple-params.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
 
 export interface WorldResources {
@@ -21,6 +22,7 @@ export interface WorldResources {
   readonly ripples: GPUBuffer;
   readonly dug: GPUTexture;
   readonly casters: GPUBuffer;
+  readonly giantPrints: GPUBuffer;
   readonly shade: GPUTexture;
 }
 
@@ -31,6 +33,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const dug = device.createTexture({ label: 'dug volume', size: [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const casters = device.createBuffer({ label: 'shadow casters', size: CASTER_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const giantPrints = device.createBuffer({ label: 'giant prints', size: GIANT_PRINT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shade = device.createTexture({ label: 'sanctuary shade', size: [SHADE_VOLUME.across, SHADE_VOLUME.high, SHADE_VOLUME.across * CASTERS.sanctuaries], dimension: '3d', format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
@@ -51,8 +54,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 12, visibility, buffer: { type: 'uniform' } },
       { binding: 13, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
       { binding: 14, visibility, sampler: { type: 'comparison' } },
-      { binding: 15, visibility, texture: { sampleType: 'depth' } },
-      { binding: 16, visibility, texture: { sampleType: 'float' } },
+      { binding: 15, visibility, buffer: { type: 'uniform' } },
+      { binding: 16, visibility, texture: { sampleType: 'depth' } },
+      { binding: 17, visibility, texture: { sampleType: 'float' } },
     ],
   });
   const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
@@ -73,8 +77,9 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 12, resource: { buffer: treeShade.lens } },
       { binding: 13, resource: treeShade.view },
       { binding: 14, resource: treeShade.sampler },
-      { binding: 15, resource: meadow },
-      { binding: 16, resource: passing.clouds },
+      { binding: 15, resource: { buffer: giantPrints } },
+      { binding: 16, resource: meadow },
+      { binding: 17, resource: passing.clouds },
     ],
   });
   const groups = sands.map((sand) => groupWith(sand, passing.meadow));
@@ -95,6 +100,7 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
     ripples,
     dug,
     casters,
+    giantPrints,
     shade,
   };
 }

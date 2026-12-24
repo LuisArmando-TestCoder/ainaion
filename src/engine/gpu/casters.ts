@@ -50,7 +50,8 @@ export function packBodyCasters(bodies: readonly CastingBody[], out: Float32Arra
   for (const body of bodies) {
     if (groups === CASTERS.mostGroups || packed + body.length > CASTERS.mostCapsules) break;
     const bounds = boundsOfBody(body);
-    out.set([...bounds.centre, bounds.radius, packed, body.length, 0, 0], GROUPS_AT + groups * PAIR);
+    const isLarge = bounds.radius > CASTERS.largeFrom;
+    out.set([...bounds.centre, bounds.radius, packed, body.length, isLarge ? CASTERS.largeFarthest : CASTERS.farthest, isLarge ? CASTERS.largeSeenWithin : CASTERS.seenWithin], GROUPS_AT + groups * PAIR);
     body.forEach((capsule, index) => out.set([...capsule.from, capsule.fromRadius, ...capsule.to, capsule.toRadius], CAPSULES_AT + (packed + index) * PAIR));
     packed += body.length;
     groups += 1;

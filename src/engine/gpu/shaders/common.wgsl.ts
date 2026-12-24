@@ -4,10 +4,10 @@ import { SKY_LIGHT } from '../../world/sky-light.ts';
 import { TO_SATURN } from '../../world/saturn.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { GIANT_GROUND_WGSL, GIANT_PRINT_WGSL } from '../../world/giant-print.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
-import { PASSING_SHADE } from './passing-shade-look.ts';
 import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
 import { vec3 } from './wgsl-values.ts';
@@ -44,6 +44,7 @@ fn groundLight(n: vec3f, up: vec3f, sun: vec3f, sunLight: vec3f) -> vec3f {
 
 export const WORLD_BINDINGS_WGSL = `
 ${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
+${GIANT_PRINT_WGSL}
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 @group(0) @binding(2) var<storage, read> surface: array<u32>;
@@ -59,20 +60,10 @@ ${TREE_SHADE_LENS.wgsl}${CASTER_STRUCT_WGSL}
 @group(0) @binding(12) var<uniform> treeShadeLens: TreeShadeLens;
 @group(0) @binding(13) var treeShadeMap: texture_depth_2d_array;
 @group(0) @binding(14) var treeShadeSampler: sampler_comparison;
-@group(0) @binding(15) var meadowShadeMap: texture_depth_2d;
-@group(0) @binding(16) var cloudShadeMap: texture_2d<f32>;
-
-override CASTS: bool = false;
-
-fn clipOf(world: vec3f) -> vec4f {
-  let away = world - frame.meadowShade.xyz;
-  let fromSun = vec4f(vec2f(dot(away, frame.sunRight.xyz), dot(away, frame.sunOver.xyz)) / ${PASSING_SHADE.meadow.reach.toFixed(3)}, 0.5 + dot(away, frame.sun.xyz) / ${(2 * PASSING_SHADE.meadow.deep).toFixed(3)}, 1.0);
-  return select(frame.viewProjection * vec4f(world, 1.0), fromSun, CASTS);
-}
-
-fn castsNowhere(root: vec3f) -> bool {
-  return CASTS && distance(root, frame.meadowShade.xyz) > ${(PASSING_SHADE.meadow.reach * Math.SQRT2 + 2).toFixed(3)};
-}
+@group(0) @binding(15) var<uniform> giantPrints: GiantPrints;
+${GIANT_GROUND_WGSL}
+@group(0) @binding(16) var meadowShadeMap: texture_depth_2d;
+@group(0) @binding(17) var cloudShadeMap: texture_2d<f32>;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {

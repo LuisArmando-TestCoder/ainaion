@@ -22,6 +22,8 @@ export const PORTAL = {
   eyeMargin: 0.4,
   eyeArchRise: 0.5,
   eyeSqueezeMetres: 1,
+  eyeReleaseRate: 3,
+  eyeSlack: 0.05,
 } as const;
 
 export interface PortalSize {
@@ -103,8 +105,8 @@ const clamped = (value: number, low: number, high: number): number => Math.max(l
 export function eyeThroughOpening(portal: Portal, target: Vec3, eye: Vec3): Vec3 {
   const near = inPortal(portal, target);
   const far = inPortal(portal, eye);
-  if (near[2] >= 0 || far[2] <= 0) return eye;
-  const share = near[2] / (near[2] - far[2]);
+  if (near[2] >= 0) return eye;
+  const share = Math.min(1, near[2] / (near[2] - Math.max(0, far[2])));
   const across = near[0] + (far[0] - near[0]) * share;
   const above = near[1] + (far[1] - near[1]) * share;
   const squeeze = clamped(-near[2] / PORTAL.eyeSqueezeMetres, 0, 1);
@@ -178,6 +180,14 @@ export function portalSeen(portal: Portal, eye: Vec3, viewProjection: ArrayLike<
   return probes.some((probe) => projected(viewProjection, probe)[2] > 0 && sight.clear(eye, add(probe, scale(portal.normal, PORTAL.sightClearance))));
 }
 
+export function eyeHasLeft(exit: Portal, eye: Vec3): boolean {
+  return inPortal(exit, eye)[2] > PORTAL.thickness;
+}
+
+export function eyeHasReturned(exit: Portal, eye: Vec3): boolean {
+  return inPortal(exit, eye)[2] < -(PORTAL.thickness + PORTAL.eyeSlack);
+}
+
 export function solidGround(planet: Planet): Solid {
   return (point) => solidAt(planet, point);
 }
@@ -210,8 +220,23 @@ export function doorwaysOf(pair: PortalPair): readonly Crossing[] {
   ];
 }
 
+export function reversed({ entry, exit }: Crossing): Crossing {
+  return { entry: exit, exit: entry };
+}
+
+const waistOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
+
+export function eyeLeading(pair: PortalPair, eye: Vec3, feet: Vec3): Crossing | null {
+  if (!isOpen(pair)) return null;
+  const waist = waistOf(feet);
+  return doorwaysOf(pair).find(({ entry }) => {
+    const [across, above, ahead] = inPortal(entry, eye);
+    const beingAhead = inPortal(entry, waist)[2];
+    return inDoorway(entry, waist) && inOpening(entry, [across, above, 0]) && beingAhead > ahead && ahead > 0 && ahead <= PORTAL.thickness;
+  }) ?? null;
+}
+
 export function crossingOf(pair: PortalPair, before: Vec3, after: Vec3): Crossing | null {
   if (!isOpen(pair)) return null;
-  const middle = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
-  return doorwaysOf(pair).find((doorway) => steppedThrough(doorway.entry, middle(before), middle(after))) ?? null;
+  return doorwaysOf(pair).find((doorway) => steppedThrough(doorway.entry, waistOf(before), waistOf(after))) ?? null;
 }

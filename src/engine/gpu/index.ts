@@ -11,6 +11,7 @@ export * from './figure-pass.ts';
 export * from './finish-pass.ts';
 export * from './fullscreen.ts';
 export * from './frame-layout.ts';
+export * from './giant-pass.ts';
 export * from './glow-tree-pass.ts';
 export * from './flower-pass.ts';
 export * from './landmark-pass.ts';

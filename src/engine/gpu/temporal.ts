@@ -1,6 +1,7 @@
 /** @central Reusing past frames. Each frame looks through the pixel grid at a slightly different point; the finish pass lines the last picture up with this one and averages them, so edges and noisy samples settle. The pure rules live here: the offsets, how a lens takes one, and when the past no longer applies. */
-import type { Mat4 } from '../math/mat4.ts';
+import { invert, type Mat4, multiply } from '../math/mat4.ts';
 import { distanceBetween, length, type Vec3 } from '../math/vec3.ts';
+import type { Passage } from '../world/portal.ts';
 import { PLANET } from '../world/terrain-params.ts';
 
 export const TEMPORAL = {
@@ -14,6 +15,20 @@ export type Offset = readonly [x: number, y: number];
 export interface Lens {
   readonly viewProjection: Mat4;
   readonly inverseViewProjection: Mat4;
+}
+
+export interface Past {
+  readonly viewProjection: Mat4;
+  readonly camera: Vec3;
+  readonly seconds: number;
+}
+
+function matrixOf({ point, direction }: Passage): Mat4 {
+  return new Float32Array([...direction([1, 0, 0]), 0, ...direction([0, 1, 0]), 0, ...direction([0, 0, 1]), 0, ...point([0, 0, 0]), 1]);
+}
+
+export function carriedPast(past: Past, passage: Passage): Past {
+  return { ...past, viewProjection: multiply(past.viewProjection, invert(matrixOf(passage))), camera: passage.point(past.camera) };
 }
 
 function halton(index: number, base: number): number {

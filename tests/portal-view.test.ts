@@ -12,7 +12,7 @@ import { PLANET } from '../src/engine/world/terrain-params.ts';
 import type { Sight } from '../src/engine/world/voxel-sight.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 
-const COVERS_A_PICTURE = ['portal', 'composite', 'sky', 'screen cover', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'prism lights', 'prism flares', 'prism', 'void mask', 'halo', 'whale nebula', 'whale shade', 'sand bed', 'ship drag'];
+const COVERS_A_PICTURE = ['portal', 'composite', 'sky', 'screen cover', 'occlusion', 'occlusion pool', 'settle', 'bloom bright', 'bloom gather', 'bloom spread', 'sun shafts', 'sun shafts pool', 'eye', 'grade', 'prism lights', 'prism flares', 'prism', 'void mask', 'halo', 'whale nebula', 'whale shade', 'sand bed', 'ship drag', 'cloud shade'];
 const RAYS_FROM_THE_EXIT = ['composite', 'sky', 'whale nebula'];
 
 const near = portalOn([0, PLANET.radius, 0], [0, PLANET.radius, 10]);
@@ -23,7 +23,7 @@ const standing = add(add(near.origin, scale(near.normal, 9)), scale(near.right, 
 function seenWith(eye: Vec3, walker: Vec3 = standing): FrameView {
   const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
   const view = { ...lensOf(camera, 1.6), portals: [near, far], walker, centre: walker } as unknown as FrameView;
-  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null }, { pair: { near, far }, arches: [near, far], sight });
+  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null, emergingFrom: null }, { pair: { near, far }, arches: [near, far], sight });
 }
 
 const eyeAt = (turn: number, metres: number): Vec3 => add(add(near.origin, scale(near.up, 1)), add(scale(near.normal, Math.cos(turn) * metres), scale(near.right, Math.sin(turn) * metres)));

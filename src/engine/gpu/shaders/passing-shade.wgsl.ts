@@ -33,7 +33,22 @@ fn meadowShade(p: vec3f) -> f32 {
 }
 `;
 
+const CASTING_WGSL = `
+override CASTS: bool = false;
+
+fn clipOf(world: vec3f) -> vec4f {
+  let away = world - frame.meadowShade.xyz;
+  let fromSun = vec4f(vec2f(dot(away, frame.sunRight.xyz), dot(away, frame.sunOver.xyz)) / ${f(M.reach)}, 0.5 + dot(away, frame.sun.xyz) / ${f(2 * M.deep)}, 1.0);
+  return select(frame.viewProjection * vec4f(world, 1.0), fromSun, CASTS);
+}
+
+fn castsNowhere(root: vec3f) -> bool {
+  return CASTS && distance(root, frame.meadowShade.xyz) > ${f(M.reach * Math.SQRT2 + M.tallest)};
+}
+`;
+
 export const PASSING_SHADE_WGSL = `
+${CASTING_WGSL}
 ${BODY_SHADOW_WGSL}
 ${CLOUD_SHADE_WGSL}
 ${MEADOW_SHADE_WGSL}

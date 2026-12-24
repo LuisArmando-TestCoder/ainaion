@@ -1,11 +1,12 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism, grade. Portal windows never pass through here on their own, so nothing is graded twice. */
 import type { Mat4 } from '../math/mat4.ts';
 import type { Vec3 } from '../math/vec3.ts';
+import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createPrismPass } from './prism-pass.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRADE_WGSL, SETTLE_WGSL, SHAFT_POOL_WGSL, SHAFTS_WGSL } from './shaders/finish.wgsl.ts';
-import { type Lens, sameShot } from './temporal.ts';
+import { carriedPast, type Lens, type Past, sameShot } from './temporal.ts';
 import type { PrismShown } from './view.ts';
 
 export interface FinishShot {
@@ -21,6 +22,7 @@ export interface FinishShot {
 
 export interface FinishPass {
   readonly pictureFor: (output: GPUTexture) => GPUTexture;
+  readonly carry: (passage: Passage) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, shot: FinishShot) => void;
 }
 
@@ -38,12 +40,6 @@ interface Bound {
   readonly shaftView: GPUTextureView;
   readonly pooledShafts: GPUTextureView;
   readonly poolingShafts: GPUBindGroup;
-}
-
-interface Past {
-  readonly viewProjection: Mat4;
-  readonly camera: Vec3;
-  readonly seconds: number;
 }
 
 const HISTORIES = [0, 1] as const;
@@ -128,6 +124,9 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
 
   return {
     pictureFor: (output) => boundTo(output).picture,
+    carry: (passage) => {
+      past = past && carriedPast(past, passage);
+    },
     draw: (encoder, scene, output, shot) => {
       const { picture, settled, levels, spreads, shaftView, pooledShafts, poolingShafts } = boundTo(output);
       describe(shot, past);

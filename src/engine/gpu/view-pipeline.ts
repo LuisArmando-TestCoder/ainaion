@@ -9,6 +9,8 @@ import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
+import type { GiantPass } from './giant-pass.ts';
+import type { GiantWaterPass } from './giant-water-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { ForestPass } from './forest-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
@@ -20,6 +22,7 @@ import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
 import { confine, createSceneTargetCache, type SceneTargets } from './scene-targets.ts';
+import { giantPrintsIn } from '../world/giant-print.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
@@ -36,6 +39,8 @@ export interface ScenePasses {
   readonly pits: PitPass;
   readonly creatures: CreaturePass;
   readonly wendigo: WendigoPass;
+  readonly giants: GiantPass;
+  readonly giantWater: GiantWaterPass;
   readonly brea: BreaPass;
   readonly embers: EmberPass;
   readonly whales: SpaceWhalePass;
@@ -88,7 +93,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, creatures, wendigo, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { terrain, sanctuaries, pits, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -135,13 +140,14 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const wood = runs('trees') ? level.trees.draw(pass) : 0;
-    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection) : { chunks: 0, triangles: 0 };
+    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, giantPrintsIn(view.giantPrints)) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
     if (runs('creatures')) creatures.draw(pass);
     if (runs('wendigo')) wendigo.draw(pass);
+    const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, centre));
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood };
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles };
   };
 
   const sameLens = (view: FrameView, seen: FigureShot): boolean => seen.viewProjection === view.viewProjection && seen.clip === view.clip;
