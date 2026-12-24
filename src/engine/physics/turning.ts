@@ -1,4 +1,4 @@
-import { GAIT, gaitWeight, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
+import { GAIT, gaitWeight, phaseRate, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
@@ -36,6 +36,8 @@ export const TURNING = {
   gazeLeadStart: 1.1,
   gazeLeadEnd: 1.7,
 } as const;
+
+export const FOOTHOLD = { clearance: 0.08, toeRoom: 0.06, within: 0.2, every: 0.04, edge: 0.1, soughtFrom: 0.4 } as const;
 
 export const BODY_PARTS = ['head', 'chest', 'pelvis'] as const;
 export type BodyPart = (typeof BODY_PARTS)[number];
@@ -110,8 +112,23 @@ export function plantAt(ground: Ground, ankle: Vec3, facing: Vec3): Placement {
   return { ankle: heel, toe: onGround(ground, add(heel, scale(facing, LIMB.footReach)), GAIT.toeClearance), facing };
 }
 
+export function onOneStep(ground: Ground, ankle: Vec3, facing: Vec3): Vec3 {
+  const { clearance, within, every } = FOOTHOLD;
+  const heightAt = (metres: number): number => ground.under(normalize(add(ankle, scale(facing, metres)))).radius;
+  const isWhole = (shift: number): boolean => {
+    const [behind, heel, toe] = [heightAt(shift - clearance), heightAt(shift), heightAt(shift + LIMB.footReach + FOOTHOLD.toeRoom)];
+    return Math.max(Math.abs(behind - heel), Math.abs(toe - heel)) < FOOTHOLD.edge;
+  };
+  if (isWhole(0)) return ankle;
+  for (let shift = every; shift <= within; shift += every) {
+    const whole = [shift, -shift].find(isWhole);
+    if (whole !== undefined) return add(ankle, scale(facing, whole));
+  }
+  return ankle;
+}
+
 function landed(ground: Ground, arriving: Placement): FootHold {
-  return { ...held(plantAt(ground, arriving.ankle, arriving.facing)), from: arriving, progress: 0 };
+  return { ...held(plantAt(ground, onOneStep(ground, arriving.ankle, arriving.facing), arriving.facing)), from: arriving, progress: 0 };
 }
 
 function settling(hold: FootHold): Placement {
@@ -180,6 +197,7 @@ interface FootContext {
   readonly ground: Ground;
   readonly gaitPlanted: boolean;
   readonly swing: number;
+  readonly metresLeft: number;
   readonly gait: Placement;
   readonly comfort: Placement;
   readonly landing: Placement;
@@ -201,13 +219,21 @@ function noStraighterThan(hip: Vec3, ankle: Vec3, farthest: number): Vec3 {
   return far <= farthest ? ankle : add(hip, scale(reach, farthest / far));
 }
 
+function towardAFoothold(ankle: Vec3, { ground, gait, swing, metresLeft }: FootContext): Vec3 {
+  const share = smooth((swing - FOOTHOLD.soughtFrom) / (1 - FOOTHOLD.soughtFrom));
+  if (share <= 0) return ankle;
+  const landing = add(ankle, scale(gait.facing, metresLeft));
+  return add(ankle, scale(sub(onOneStep(ground, landing, gait.facing), landing), share));
+}
+
 function released(hold: FootHold, context: FootContext, mode: FootMode): FootHold {
   const { gait, up } = context;
   const fresh = hold.mode === 'held' || hold.mode === 'stepping';
   const releaseOffset = fresh ? sub(hold.shown.ankle, gait.ankle) : hold.releaseOffset;
   const releaseYaw = fresh ? signedAngle(gait.facing, hold.shown.facing, up) : hold.releaseYaw;
   const fade = 1 - smooth(context.swing);
-  const ankle = noStraighterThan(context.hip, add(gait.ankle, scale(releaseOffset, fade)), hold.stretch + TURNING.legStraightens * context.seconds);
+  const swung = add(gait.ankle, scale(releaseOffset, fade));
+  const ankle = noStraighterThan(context.hip, mode === 'swinging' ? towardAFoothold(swung, context) : swung, hold.stretch + TURNING.legStraightens * context.seconds);
   const reach = rotateAround(sub(gait.toe, gait.ankle), up, releaseYaw * fade);
   return { ...hold, mode, shown: { ankle, toe: add(ankle, reach), facing: flat(reach, up) }, progress: 1, releaseOffset, releaseYaw };
 }
@@ -245,10 +271,14 @@ function standingFoot(hold: FootHold, context: FootContext): FootHold {
   return { ...hold, progress, shown: { ankle, toe: add(mix(hold.from.toe, landing.toe, eased), arc), facing } };
 }
 
-function swingProgress(legPhase: number, speed: number): number {
+export function swingProgress(legPhase: number, speed: number): number {
   if (legPhase < STANCE_FRACTION) return 0;
   const through = (legPhase - STANCE_FRACTION) / (1 - STANCE_FRACTION);
   return speed < 0 ? 1 - through : through;
+}
+
+export function metresToLanding(walker: WalkerState, through: number): number {
+  return ((1 - smooth(through)) * walker.speed) / Math.max(1e-6, phaseRate(walker.speed, walker.slope));
 }
 
 function legReach(across: number): number {
@@ -313,6 +343,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
       ground,
       gaitPlanted: legPhase[side] < STANCE_FRACTION && !sliding(walker) && !swimming(walker) && !offTheGround,
       swing: swingProgress(legPhase[side], walker.speed),
+      metresLeft: metresToLanding(walker, swingProgress(legPhase[side], walker.speed)),
       gait,
       comfort: turnedBy(gait, lag('pelvis')),
       landing: turnedBy(gait, ahead),

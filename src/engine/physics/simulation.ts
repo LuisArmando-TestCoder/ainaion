@@ -32,6 +32,7 @@ import { createGliding, type Gliding } from './gliding.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
+import { aboveTheStep, feetClearOfSteps, levelRide, rideOverSteps } from './step-ride.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
@@ -78,6 +79,7 @@ export interface Simulation {
   readonly hands: () => HandsPose;
   readonly headTurn: () => number;
   readonly plantedFeet: () => readonly Side[];
+  readonly overSteps: () => number;
   readonly impacts: () => readonly Impact[];
   readonly noises: () => readonly Noise[];
   readonly limbsInWater: () => readonly LimbInWater[];
@@ -220,6 +222,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let walker = createWalker(start, heading, ground);
   let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
+  let riding = levelRide;
   let headTurn = 0;
   let ragdoll = createRagdoll(target);
   let shown: BodyPose = ragdoll.pose;
@@ -266,6 +269,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     target = worldTarget(walker, ground);
     turning = createTurnState(target, walker, ground);
     ragdoll = createRagdoll(target);
+    riding = levelRide;
   };
   const joined = (pose: BodyPose, held: HandsPose, seconds: number): Pick<Moved, 'pose' | 'hands'> => {
     if (!joining) return { pose, hands: held };
@@ -330,14 +334,16 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     turning = turned.state;
     headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
     const offTheGround = aloft(walker) || walker.feat !== 'none';
-    const body = stepRagdoll(ragdoll, target, nextTarget, seconds, floor, offTheGround);
-    target = nextTarget;
+    const ridden = rideOverSteps(riding, nextTarget, walker, footing, SIDES.filter((side) => turned.state.feet[side].mode === 'held'), seconds);
+    riding = ridden.ride;
+    const body = stepRagdoll(ragdoll, target, ridden.pose, seconds, floor, offTheGround);
+    target = ridden.pose;
     ragdoll = body.state;
     impacts = body.impacts;
     const isJoining = joining !== null && !joining.movesWith;
     const moving = blendedHands(hands, handsInMotion(walker.speed, walker.swim), 1 - Math.exp(-HANDS_IN_MOTION.settlesPerSecond * seconds));
     const coming = joined(ragdoll.pose, moving, seconds);
-    const moved = liftedClearOfGround(heldSteady(ownBefore, own, coming.pose, seconds), floor);
+    const moved = liftedClearOfGround(feetClearOfSteps(riding, heldSteady(ownBefore, own, coming.pose, seconds), floor), floor);
     [ownBefore, own] = [own, moved];
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
     if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: walker.position };
@@ -478,6 +484,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     body: () => shown,
     hands: () => hands,
     headTurn: () => headTurn,
+    overSteps: () => aboveTheStep(riding, walker),
     plantedFeet: () => SIDES.filter((side) => turning.feet[side].mode === 'held'),
     impacts: () => impacts,
     noises: () => noises,

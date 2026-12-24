@@ -1,5 +1,5 @@
 import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT } from '../engine/camera/index.ts';
-import { type Vec3 } from '../engine/math/index.ts';
+import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
 import { type Passage, PLANET, type Sight } from '../engine/world/index.ts';
 
@@ -16,6 +16,7 @@ export interface CameraIntent {
   readonly zoom: number;
   readonly resting: boolean;
   readonly gliding?: boolean;
+  readonly overSteps?: number;
 }
 
 export interface FollowCamera {
@@ -81,7 +82,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
       const profile = settleNext ? stack.settle() : stack.update(seconds);
       if (settleNext) rig.snap();
       settleNext = false;
-      current = rig.update({ anchor: walker.position, forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, occluder, seconds);
+      current = rig.update({ anchor: add(walker.position, scale(normalize(walker.position), intent.overSteps ?? 0)), forward: intent.heading, yaw: intent.yaw, pitchOffset: intent.pitch, zoom, profile }, occluder, seconds);
     },
     snap: () => {
       settleNext = true;
