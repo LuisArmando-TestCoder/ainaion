@@ -11,7 +11,10 @@ export const SHED_LOOK = {
   larger: 3.2,
   sweptBack: 0.14,
   hangsStraight: 4,
-  clearsWaves: 0.3,
+  clearsWaves: 0.4,
+  splashes: 16,
+  splashesPerSecond: 5,
+  splashUneven: 1.8,
   shin: { behind: 0.043, sides: [-0.015, 0, 0.015], heights: [0.022, 0.05, 0.08] },
   color: [0.75, 0.88, 0.95],
   overlap: 1.4,
@@ -97,9 +100,14 @@ fn shedVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   return ShedOut(frame.viewProjection * vec4f(world, 1.0), world, f32(corner.x) * STRIP, seconds, amount, ownRoll(f32(index % STRIPS) * 0.0731 + f32(leg) * 0.211, 21.0));
 }
 
+fn splashTop(in: ShedOut) -> f32 {
+  let torn = gradientNoise3(vec3f(in.across * ${f(SHED_LOOK.splashes)}, frame.camera.w * ${f(SHED_LOOK.splashesPerSecond)}, in.own * 9.0), 67u);
+  return ${f(SHED_LOOK.clearsWaves)} * (1.0 + ${f(SHED_LOOK.splashUneven)} * torn);
+}
+
 @fragment
 fn shedFragment(in: ShedOut) -> @location(0) vec4f {
-  if (in.amount < ${f(POURED_WATER.dripsFrom)} || length(in.world) < SEA_RADIUS + ${f(SHED_LOOK.clearsWaves)} || cutAway(in.world)) {
+  if (in.amount < ${f(POURED_WATER.dripsFrom)} || length(in.world) < SEA_RADIUS + splashTop(in) || cutAway(in.world)) {
     discard;
   }
   let drop = 0.5 * ${f(POURED_WATER.gravity)} * in.seconds * in.seconds / LARGER;
