@@ -14,6 +14,7 @@ const READYING_PAINTS = 40;
 const SETTLING_FRAMES = 4;
 const LEAST_PIECES = 4;
 const LEAST_PICTURE = 44;
+const LEAST_TALL = 24;
 const LEAST_SWITCHER = 20;
 const FIGURE_STANDS = { left: -0.1, right: 0.02, top: 0.405, bottom: 0.79 };
 const CENTRED = { brightest: 90, pixels: 2.5, share: 0.035, dockShare: 0.11, leastTall: 0.36 };
@@ -82,7 +83,7 @@ async function reportsOf(sizes) {
 
   const picturesNow = () =>
     page.evaluate(
-      (slack, leastPicture, leastSwitcher) => {
+      (slack, leastPicture, leastSwitcher, leastTall) => {
         const frame = document.querySelector('[data-slides]').getBoundingClientRect();
         const name = (element) => element.closest('[data-slide], .entries > *, .corner')?.textContent.trim() ?? 'a picture';
         const isIn = (box) => box.right > frame.left + slack && box.left < frame.right - slack;
@@ -94,6 +95,7 @@ async function reportsOf(sizes) {
         return [
           ...entries.filter((entry) => !entry.querySelector('canvas')).map((entry) => `"${name(entry)}" has no picture`),
           ...boxes.filter(({ canvas, box }) => box.width < (canvas.closest('.slide') ? leastPicture : leastSwitcher)).map(({ canvas, box }) => `the picture of "${name(canvas)}" is only ${box.width.toFixed()} wide`),
+          ...boxes.filter(({ canvas, box }) => canvas.closest('.slide') && box.height < leastTall).map(({ canvas, box }) => `the picture of "${name(canvas)}" is only ${box.height.toFixed()} tall`),
           ...boxes.filter(({ canvas, box }) => canvas.closest('.slide') && (box.left < frame.left - slack || box.right > frame.right + slack || box.top < frame.top - slack || box.bottom > frame.bottom + slack)).map(({ canvas }) => `the picture of "${name(canvas)}" is cut off`),
           ...boxes.filter(({ box }) => box.left < -slack || box.top < -slack || box.right > innerWidth + slack || box.bottom > innerHeight + slack).map(({ canvas }) => `the picture of "${name(canvas)}" leaves the window`),
           ...boxes.filter(({ canvas }) => !canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0)).map(({ canvas }) => `the picture of "${name(canvas)}" is empty`),
@@ -103,6 +105,7 @@ async function reportsOf(sizes) {
       SLACK,
       LEAST_PICTURE,
       LEAST_SWITCHER,
+      LEAST_TALL,
     );
 
   const tilesOverFigure = () =>

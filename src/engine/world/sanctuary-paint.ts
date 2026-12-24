@@ -40,7 +40,15 @@ export interface FloraPaint {
   readonly flowers: readonly Colour[];
 }
 
-export function floraPaintOf(biome: FloraBiome): FloraPaint {
+const mixed = new Map<FloraBiome, FloraPaint>();
+
+function mixFor(biome: FloraBiome): FloraPaint {
   const pushed = [LUSH.green, LUSH.deep, LUSH.bright].map((green) => blended(LEAF_OF[biome], linearOf(green), LUSH.pushedGreen));
   return { greens: pushed, flowers: [...paletteOf(dayPaletteOf(biome)).filter(coloured).map((paint) => paint.lit), ...TREE_PAINT.lit.slice(0, 2)] };
+}
+
+export function floraPaintOf(biome: FloraBiome): FloraPaint {
+  const paint = mixed.get(biome) ?? mixFor(biome);
+  mixed.set(biome, paint);
+  return paint;
 }

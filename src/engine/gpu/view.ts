@@ -11,7 +11,7 @@ import type { WindAnchor } from '../world/wind-params.ts';
 import type { NightwingsShown } from './nightwing-pass.ts';
 import type { CastingBody } from './casters.ts';
 import type { PitVertices } from './pit-pass.ts';
-import type { SanctuaryShown } from './sanctuary-pass.ts';
+import type { RevealingTreeShown, SanctuaryShown } from './sanctuary-pass.ts';
 import type { TimberShown } from './timber-shelf.ts';
 
 export interface FrameView {
@@ -64,6 +64,7 @@ export interface FrameView {
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
   readonly sanctuaries: readonly SanctuaryShown[];
+  readonly revealing: RevealingTreeShown | undefined;
   readonly trees: readonly Plot[];
   readonly prism: PrismShown | undefined;
   readonly treeRage: number;
@@ -94,6 +95,7 @@ export interface PrismShown {
   readonly openness: number;
   readonly seconds: number;
   readonly glass: readonly GlassPanel[];
+  readonly glassStrength: number;
 }
 
 export interface WendigoCopy {

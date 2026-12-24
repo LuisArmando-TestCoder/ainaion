@@ -274,14 +274,19 @@ export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): V
   return normalize(add(tree.foot, scale(tree.ahead, reach)));
 }
 
-export function nearestMossyWood(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
+export function* mossyWoodPatiently(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>, direction: Vec3): Patient<Vec3 | undefined> {
   let [thickest, middle]: [number, Vec3 | undefined] = [0, undefined];
   for (const plot of forest.plotsFrom(direction)) {
     const leaners = plot.trees.filter(({ kind }) => kind === 'leaner').length;
     if (leaners > thickest) [thickest, middle] = [leaners, plot.middle];
     if (thickest >= FOREST.mossyWoodLeaners) break;
+    yield;
   }
   return middle && clearOfTrunk(forest, middle);
+}
+
+export function nearestMossyWood(forest: Pick<Forest, 'plotsFrom' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
+  return hurried(mossyWoodPatiently(forest, direction));
 }
 
 export function bandShare(band: Band, metres: number): number {

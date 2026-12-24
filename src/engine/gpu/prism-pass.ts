@@ -1,4 +1,4 @@
-/** @central Runs the open menu's prism on the finished light: find the lights, spread them, then see the picture through them. It keeps no texture and runs no pass while the menu is closed. */
+/** @central Runs the open menu's prism on the finished light: find the lights, spread them, then see the picture through them. It keeps no texture and runs no pass while the menu is closed. Glass can also lie on the page over a clear world: then the picture is only copied, so the glass has something of its own to be drawn on. */
 import { createFullscreenPass } from './fullscreen.ts';
 import { SCENE_FORMAT } from './scene-targets.ts';
 import { PRISM, PRISM_FLARES_WGSL, PRISM_LENS, PRISM_LIGHTS_WGSL, PRISM_WGSL } from './shaders/prism.wgsl.ts';
@@ -44,8 +44,10 @@ export function createPrismPass(device: GPUDevice): PrismPass {
       const targets = targetsOf(width, height);
       const [lights, flares, seen] = [targets.lights.createView(), targets.flares.createView(), targets.seen.createView()];
       const buffer = { buffer: lens };
-      lightsPass.run(encoder, lightsPass.bind(buffer, picture, smooth), lights);
-      flaresPass.run(encoder, flaresPass.bind(buffer, lights, smooth), flares);
+      if (openness > 0) {
+        lightsPass.run(encoder, lightsPass.bind(buffer, picture, smooth), lights);
+        flaresPass.run(encoder, flaresPass.bind(buffer, lights, smooth), flares);
+      }
       seenPass.run(encoder, seenPass.bind(buffer, picture, smooth, lights, flares), seen);
       return seen;
     },

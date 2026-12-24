@@ -39,9 +39,9 @@ export const GARDEN_PORTALS = {
   archesDrawn: 14,
 } as const;
 
-export function archesNear(doors: readonly GardenDoor[], position: Vec3, pair: PortalPair | null, passage: PortalPair | null = null): readonly Portal[] {
+export function archesNear(doors: readonly GardenDoor[], position: Vec3, pair: PortalPair | null, ...passages: readonly (PortalPair | null)[]): readonly Portal[] {
   if (!pair) return [];
-  const others = passage && passage.near.origin !== pair.near.origin ? [passage.near, passage.far] : [];
+  const others = passages.flatMap((passage) => (passage && passage.near.origin !== pair.near.origin ? [passage.near, passage.far] : []));
   const gardens = doors.filter((door) => door.portal.origin !== pair.near.origin && door.portal.origin !== pair.far.origin);
   const nearestFirst = gardens.sort((a, b) => dot(b.site.centre, position) - dot(a.site.centre, position));
   return [pair.near, pair.far, ...others, ...nearestFirst.slice(0, GARDEN_PORTALS.archesDrawn - others.length).map((door) => door.portal)];

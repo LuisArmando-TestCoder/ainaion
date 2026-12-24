@@ -22,6 +22,7 @@ export interface PortalTravel {
   readonly rejoin: () => void;
   readonly beingMoved: (before: Vec3, after: Vec3) => void;
   readonly followed: (walker: WalkerState, heading: Vec3) => Followed;
+  readonly catchUp: () => void;
   readonly squeezedEye: (pose: CameraPose, seconds: number) => Vec3;
   readonly cameraMoved: (eye: Vec3, being: Vec3) => void;
   readonly inBeingSpace: (pose: CameraPose) => CameraPose;
@@ -58,8 +59,12 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
     emerging = through;
     lag = lag ? null : reversed(through);
   };
+  const isStillOpen = ({ entry, exit }: Crossing): boolean => {
+    const pair = pairNow();
+    return pair !== null && [pair.near, pair.far].every(({ origin, openness }) => (openness ?? 1) >= 1 && (origin === entry.origin || origin === exit.origin));
+  };
   const doorwayAt = (eye: Vec3, being: Vec3): Crossing | null => {
-    if (emerging) return eyeHasReturned(emerging.exit, eye) ? reversed(emerging) : null;
+    if (emerging) return isStillOpen(emerging) && eyeHasReturned(emerging.exit, eye) ? reversed(emerging) : null;
     if (lag) return eyeHasPassed(lag.entry, eye) ? lag : null;
     const pair = pairNow();
     return pair && eyeLeading(pair, eye, being);
@@ -71,6 +76,11 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
       lag = null;
       emerging = null;
       squeeze = UNSQUEEZED;
+    },
+    catchUp: () => {
+      if (!lag) return;
+      carryCamera(lag);
+      emerging = null;
     },
     beingMoved: (before, after) => {
       const pair = pairNow();

@@ -2,7 +2,7 @@
 import { type SanctuaryShown } from '../engine/gpu/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { AWAKENING, createAwakenings, opennessOf } from '../engine/physics/index.ts';
-import { diceOf, farthestRuins, FULL_TURN, fromSanctuary, inFrustum, outermostOf, type PortalPair, ruinPortal, rampartOf, type Sanctuary, sanctuariesOf, SEA_RADIUS, type Sight, type Standing, thresholdHeight, toSanctuary } from '../engine/world/index.ts';
+import { diceOf, farthestRuins, FULL_TURN, fromSanctuary, inFrustum, outermostOf, type Portal, type PortalPair, ruinPortal, rampartOf, type Sanctuary, sanctuariesOf, SEA_RADIUS, type Sight, type Standing, thresholdHeight, toSanctuary } from '../engine/world/index.ts';
 import type { Pouring } from './audio/pouring-voice.ts';
 
 export const SANCTUARY_PLAY = {
@@ -34,6 +34,8 @@ export interface Sanctuaries {
   readonly pair: () => PortalPair | null;
   readonly shown: () => readonly SanctuaryShown[];
   readonly growths: () => readonly number[];
+  readonly treeSeed: number;
+  readonly portals: readonly Portal[];
   readonly pouringAt: (ears: Vec3) => Pouring | null;
   readonly newRipples: () => readonly Vec3[];
   readonly quakeAt: (being: Vec3) => number;
@@ -60,6 +62,8 @@ export function createSanctuaries(seed: number): Sanctuaries {
   let owedRipples = 0;
   const wakingHere = () => awakenings.of(nearest);
   return {
+    treeSeed: all[0]?.plan.seed ?? seed,
+    portals,
     step: (being, watcher, seconds) => {
       if (all.length === 0) return;
       const watches = (index: number): boolean => seesPlant(all[index]!, awakenings.shown(index).growth, watcher);

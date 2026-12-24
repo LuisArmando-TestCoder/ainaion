@@ -1,5 +1,5 @@
-/** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. While a slide turns, the tiles of a row follow one another, but never so late that a wide row still looks into the slide before it. */
-export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, besideFigure: 0.24, mostLate: 2 } as const;
+/** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Every length is a whole number of pixels and the first row begins on one, so no picture is smeared into the row of pixels after it. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. While a slide turns, the tiles of a row follow one another, but never so late that a wide row still looks into the slide before it. */
+export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, lineEms: 1.3, underEms: 0.3, besideFigure: 0.24, mostLate: 2 } as const;
 
 export interface Room {
   readonly count: number;
@@ -19,7 +19,7 @@ export interface Grid {
 }
 
 export function bestGrid({ count, width, height, nameHeight, pad, narrowest, between }: Room): Grid {
-  const gap = between ?? Math.max(PICTURE_GRID.leastGap, Math.min(width, height) * PICTURE_GRID.gapShare);
+  const gap = Math.floor(between ?? Math.max(PICTURE_GRID.leastGap, Math.min(width, height) * PICTURE_GRID.gapShare));
   const tried = Array.from({ length: Math.max(1, count) }, (_, index): Grid & { readonly worth: number } => {
     const columns = index + 1;
     const rows = Math.ceil(count / columns);
@@ -34,17 +34,24 @@ export function bestGrid({ count, width, height, nameHeight, pad, narrowest, bet
   return { columns, picture, cell, gap };
 }
 
+export const nudgeOf = (top: number): number => Math.round(top) - top;
+
 const nameOf = (entry: Element): string => [...entry.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent?.trim() ?? '').join('');
 
 function fit(entries: HTMLElement, width: number, height: number): void {
   const each = [...entries.children];
-  const { fontSize, lineHeight } = getComputedStyle(entries);
+  const letter = parseFloat(getComputedStyle(entries).fontSize);
+  const pad = Math.round(PICTURE_GRID.padEms * letter);
+  const line = 2 * Math.round((PICTURE_GRID.lineEms / 2) * letter);
+  const under = Math.ceil(PICTURE_GRID.underEms * letter);
   const lines = entries.querySelector('kbd') ? 2 : 1;
   const longest = Math.max(1, ...each.flatMap((entry) => [nameOf(entry).length, entry.querySelector('kbd')?.textContent?.length ?? 0]));
   const isBesideFigure = entries.dataset.beside === 'figure' && innerWidth > innerHeight;
-  const pad = PICTURE_GRID.padEms * parseFloat(fontSize);
-  const { columns, picture, cell, gap } = bestGrid({ pad, count: each.length, width, height, nameHeight: lines * parseFloat(lineHeight) + 0.3 * parseFloat(fontSize), narrowest: longest * PICTURE_GRID.letterEms * parseFloat(fontSize) + 0.8 * pad, ...(isBesideFigure && { between: PICTURE_GRID.besideFigure * innerHeight }) });
-  const sizes = { '--picture': picture, '--across': cell - 2 * pad, '--cell': cell, '--gap': gap, '--pad': pad, '--wide': columns * cell + (columns - 1) * gap + 1 };
+  const { columns, picture, cell, gap } = bestGrid({ pad, count: each.length, width, height, nameHeight: lines * line + under, narrowest: longest * PICTURE_GRID.letterEms * letter + 0.8 * pad, ...(isBesideFigure && { between: PICTURE_GRID.besideFigure * innerHeight }) });
+  const rows = Math.ceil(each.length / columns);
+  const before = parseFloat(entries.style.getPropertyValue('--nudge')) || 0;
+  const nudge = nudgeOf(entries.getBoundingClientRect().top - before + (height - rows * (picture + lines * line + under + 2 * pad) - (rows - 1) * gap) / 2);
+  const sizes = { '--nudge': nudge, '--line-height': line, '--under': under, '--picture': picture, '--across': cell - 2 * pad, '--cell': cell, '--gap': gap, '--pad': pad, '--wide': columns * cell + (columns - 1) * gap + 1 };
   Object.entries(sizes).forEach(([name, pixels]) => entries.style.setProperty(name, `${pixels}px`));
   each.forEach((entry, index) => {
     if (!(entry instanceof HTMLElement)) return;
