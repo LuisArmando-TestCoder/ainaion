@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [folder = 'opening', roomArg = '0.4,1.2,2,3.4', worldArg = '0.3,0.7,1.1,1.6,2.2,3,4.5', keys = '', page_ = 'dist/index.html', size = '640x360'] = process.argv.slice(2);
 const times = (list) => list.split(',').filter(Boolean).map(Number);
@@ -10,7 +11,7 @@ await mkdir(folder, { recursive: true });
 const html = await readFile(page_);
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist'], protocolTimeout: 600000 });
+const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 600000 });
 const page = await browser.newPage();
 page.on('console', (message) => console.log(`[console] ${message.text()}`));
 page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));

@@ -8,9 +8,9 @@ import { FIGURE_BONES, parseFigureMesh } from '../engine/body/index.ts';
 import { createWorkbench, elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, timed } from '../engine/clock/index.ts';
 import { compiled, createFigureShape, createGpuContext, createRendererPatiently, createWhiteRoomPass, type FrameView, FOUNDATION, type PassName, type RenderStats, WHOLLY_OPEN } from '../engine/gpu/index.ts';
 import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
-import { add, atOnce, distanceBetween, dot, hurried, normalize, type Patient, rotateAround, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
+import { add, anyPerpendicular, atOnce, distanceBetween, dot, hurried, normalize, type Patient, rotateAround, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, carriedSelf, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoutePatiently, createWendigo, packSand, planetGround, RIPPLE_FLOATS, upOf } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, type WhaleCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, type Sight, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocksPatiently, butterfliesOver, createPathsPatiently, pathViewNear, createGroundMapPatiently, clearingsOf, PATHS, GROUND_MAP, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, type WhaleCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, type Sight, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocksPatiently, butterfliesOver, createPathsPatiently, pathViewNear, createGroundMapPatiently, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
@@ -52,6 +52,7 @@ const MONSTER_VIEW_METRES = 10;
 const GLADES = { home: 7, glowTree: 24 } as const;
 const GIANT_VIEW_METRES = 95;
 const GIANT_LOOK_UP = 0.3;
+const MEDUSA_VIEW = { besideMetres: 62, lookUp: 0.8, lookAside: 0.4 } as const;
 const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
@@ -162,8 +163,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const whaleAsset = await built('whale', atOnce(() => parseWhale(whaleBytes)));
   const skyline = (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
   const herd = await built('herd', atOnce(() => createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline)));
+  const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction)), closed: treeRooms(treeSite) }, start, 0)));
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales }, treeSite, rocks, { groundMap, butterflies }));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies }));
   const meshing = built('meshing', renderer.furnish());
   const dug = createDugVolume();
   const trodden = createTrodden();
@@ -278,6 +280,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         if (ending.phase() !== 'free') return false;
         if (place === 'whale-rays') return watchCrossing();
         if (place === 'ships') return greetShips();
+        if (place === 'medusas') {
+          const under = normalize(shoal.middleOf(0));
+          const toward = anyPerpendicular(under);
+          arriveAt(normalize(add(under, scaled(toward, MEDUSA_VIEW.besideMetres / PLANET.radius))), scaled(toward, -1));
+          input.lookTo(MEDUSA_VIEW.lookAside, MEDUSA_VIEW.lookUp);
+          return true;
+        }
         if (place === 'ship-formation') {
           skyFlock.shiftFormation();
           return true;
@@ -408,6 +417,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
     wendigo.step(simulation.monster(), seconds);
     herd.step(simulation.walker().position, simulation.seconds());
+    shoal.step(simulation.walker().position, simulation.seconds());
     skyFlock.step(simulation.walker().position, simulation.seconds(), seconds);
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
     trodden.step(giants.each, simulation.walker().position);
@@ -441,7 +451,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown(room.secondsOpen()) ?? WHOLLY_OPEN }, skyFlock.shown(blend), forest.plots());
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown(room.secondsOpen()) ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     if (!opening || room.isGone()) {

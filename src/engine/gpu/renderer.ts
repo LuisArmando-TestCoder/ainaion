@@ -41,6 +41,8 @@ import { createFigurePass } from './figure-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
+import { createMedusaPass } from './medusa-pass.ts';
+import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
 import { FRAME } from './frame-layout.ts';
@@ -93,6 +95,7 @@ export interface Inhabitants {
   readonly giant: GiantAsset;
   readonly whale: WhaleAsset;
   readonly herd: readonly Whale[];
+  readonly medusas: readonly Medusa[];
 }
 
 export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFormat, planet: Planet, inhabitants: Inhabitants, treeSite: TreeSite, rocks: Pick<Rocks, 'all' | 'models'>, ways: Ways): Patient<Renderer> {
@@ -117,6 +120,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds));
   const whales = part('whales', () => createSpaceWhalePass(device, world, noise, seed, inhabitants.whale, inhabitants.herd));
   yield;
+  const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas));
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
   const fog = part('fog', () => createFogPass(device, world, seed));
   yield;
@@ -212,7 +216,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo, finish },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, medusas, whales, ships, figure, fog, composite, glowTree, occlusion, halo, finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -277,6 +281,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('cloud shade')) cloudShade(encoder, view);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
+        if (runs('medusas')) medusas.step(encoder, view);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
       }, veil);
     },

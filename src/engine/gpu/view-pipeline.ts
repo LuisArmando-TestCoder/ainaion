@@ -14,6 +14,7 @@ import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
 import type { EmberPass } from './ember-pass.ts';
+import type { MedusaPass } from './medusa-pass.ts';
 import type { GiantPass } from './giant-pass.ts';
 import type { GiantWaterPass } from './giant-water-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
@@ -51,6 +52,7 @@ export interface ScenePasses {
   readonly giantWater: GiantWaterPass;
   readonly brea: BreaPass;
   readonly embers: EmberPass;
+  readonly medusas: MedusaPass;
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
   readonly figure: FigurePass;
@@ -108,7 +110,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -257,12 +259,17 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
+  const drifting: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region);
+    return {};
+  };
+
   const portals: Stage = ({ view, level, scene, output, runs, encoder }) => {
     if (runs('portal')) level.portal.draw(encoder(), scene, output, view.portals, view.window?.portal, view.camera);
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, portals];
+  const STAGES: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);
