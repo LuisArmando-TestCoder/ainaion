@@ -8,7 +8,7 @@ import { type Clearance, groveAt } from './forest.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { ringAround } from './places.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModelsPatiently, rockTopAt } from './rock-shapes.ts';
+import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
 import { isCactusLand, isCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
@@ -196,27 +196,31 @@ function heightOn(rock: Rock, model: RockModel, direction: Vec3): number {
   return top === NO_ROCK ? NO_ROCK : (base + top * rock.size) / dot(direction, rock.up);
 }
 
-export const createRocks = (planet: Planet, isClear: Clearance): Rocks => hurried(createRocksPatiently(planet, isClear));
+interface Layer {
+  readonly grid: CellGrid;
+  readonly slots: Map<number, Rock>;
+}
 
-export function* createRocksPatiently(planet: Planet, isClear: Clearance): Patient<Rocks> {
-  const { seed } = planet;
-  const models = yield* rockModelsPatiently(seed);
-  const layers: { readonly grid: CellGrid; readonly slots: Map<number, Rock> }[] = [];
-  const reachedBy = (direction: Vec3, metres: number, points: readonly Vec3[]): Rock | undefined => {
-    for (const { grid, slots } of layers) {
-      for (const point of points) {
-        const rock = slots.get(grid.indexOf(grid.cellOf(point)));
-        if (rock && metresBetween(rock.up, direction) < rock.reach + metres) return rock;
-      }
+export type StrewnRocks = readonly (readonly Rock[])[];
+
+function rockNearIn(layers: readonly Layer[], direction: Vec3, metres: number): Rock | undefined {
+  const points = metres > 0 ? [direction, ...ringAround(direction, metres, 8)] : [direction];
+  for (const { grid, slots } of layers) {
+    for (const point of points) {
+      const rock = slots.get(grid.indexOf(grid.cellOf(point)));
+      if (rock && metresBetween(rock.up, direction) < rock.reach + metres) return rock;
     }
-    return undefined;
-  };
-  const rockNear = (direction: Vec3, metres: number): Rock | undefined => reachedBy(direction, metres, metres > 0 ? [direction, ...ringAround(direction, metres, 8)] : [direction]);
+  }
+  return undefined;
+}
+
+export function* strewRocksPatiently(planet: Planet, models: readonly RockModel[], isClear: Clearance): Patient<StrewnRocks> {
+  const layers: Layer[] = [];
+  const isFree: Clearance = (direction, metres) => !rockNearIn(layers, direction, metres) && isClear(direction, metres);
   for (const tier of TIER_NAMES) {
     const { side } = ROCK_TIERS[tier];
     const grid = createCellGrid(side);
     const slots = new Map<number, Rock>();
-    const isFree: Clearance = (direction, metres) => !rockNear(direction, metres) && isClear(direction, metres);
     for (let face = 0; face < 6; face++) {
       for (let row = 0; row < side; row++) {
         for (let column = 0; column < side; column++) {
@@ -229,6 +233,21 @@ export function* createRocksPatiently(planet: Planet, isClear: Clearance): Patie
     }
     layers.push({ grid, slots });
   }
+  return layers.map(({ slots }) => [...slots.values()]);
+}
+
+export const createRocks = (planet: Planet, isClear: Clearance): Rocks => {
+  const models = rockModels(planet.seed);
+  return rocksFrom(planet, models, hurried(strewRocksPatiently(planet, models, isClear)), isClear);
+};
+
+export function rocksFrom(planet: Planet, models: readonly RockModel[], strewn: StrewnRocks, isClear: Clearance): Rocks {
+  const { seed } = planet;
+  const layers = TIER_NAMES.map((tier, index): Layer => {
+    const grid = createCellGrid(ROCK_TIERS[tier].side);
+    return { grid, slots: new Map(strewn[index]!.map((rock) => [grid.indexOf(grid.cellOf(rock.up)), rock])) };
+  });
+  const rockNear = (direction: Vec3, metres: number): Rock | undefined => rockNearIn(layers, direction, metres);
   const topAt = (direction: Vec3, spot: FaceSpot = faceSpotOf(direction)): number => {
     let highest = NO_ROCK;
     for (const { grid, slots } of layers) {
@@ -237,7 +256,7 @@ export function* createRocksPatiently(planet: Planet, isClear: Clearance): Patie
     }
     return highest;
   };
-  const all = layers.flatMap(({ slots }) => [...slots.values()]);
+  const all = strewn.flat();
   return {
     all,
     models,

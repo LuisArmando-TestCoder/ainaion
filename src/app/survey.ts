@@ -1,0 +1,82 @@
+/** @central The survey of the planet: where the giants walk, where every rock stands, where the paths run and where the boats lie. Planning it takes seconds, so the build plans it once for the world that everyone opens and packs it into the page; any other seed is planned while the white room is shown. */
+import { keepsOffTrail, type Route } from '../engine/life/index.ts';
+import type { Patient, Vec3 } from '../engine/math/index.ts';
+import { giantRoutePatiently, planetGround } from '../engine/physics/index.ts';
+import { type Clearance, clearOfGrounds, createPathsPatiently, FIRST_HOME, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, type StrewnRocks, strewRocksPatiently, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
+
+const GLADES = { home: 7, glowTree: 24 } as const;
+
+export interface Survey {
+  readonly route: readonly Vec3[];
+  readonly rocks: StrewnRocks;
+  readonly paths: readonly Path[];
+  readonly moorings: readonly Mooring[];
+}
+
+export interface Sites {
+  readonly home: Vec3;
+  readonly tree: TreeSite;
+}
+
+export function sitesOn(planet: Planet): Sites {
+  const home = meadowHomeNear(FIRST_HOME, pastureOf(planet));
+  return { home, tree: treeSiteNear(home, planetGround(planet)) };
+}
+
+export function freeGroundOn(planet: Planet, { home, tree }: Sites, route: Route): Clearance {
+  const offTrail = keepsOffTrail(route, PLANET.radius);
+  const offGlades = clearOfGrounds(planet, [{ up: home, metres: GLADES.home }, { up: tree.up, metres: GLADES.glowTree }]);
+  return (direction, metres) => offGlades(direction, metres) && offTrail(direction, metres);
+}
+
+const besideRocks = (rocks: Rocks): Clearance => (direction, metres) => !rocks.near(direction, metres);
+
+export function* surveyPatiently(planet: Planet, sites: Sites, models: readonly RockModel[]): Patient<Survey> {
+  const route = yield* giantRoutePatiently(planet, sites.tree.up);
+  const isFree = freeGroundOn(planet, sites, route);
+  const strewn = yield* strewRocksPatiently(planet, models, isFree);
+  const rocks = rocksFrom(planet, models, strewn, isFree);
+  const offRocks = besideRocks(rocks);
+  const offTree = clearOfGrounds(planet, [{ up: sites.tree.up, metres: GLADES.glowTree }]);
+  const paths = yield* createPathsPatiently(planet, { isClear: (direction, metres) => offTree(direction, metres) && offRocks(direction, metres), aside: rocks.clearOf });
+  return { route: route.points, rocks: strewn, paths, moorings: yield* mooringsPatiently(planet, offRocks) };
+}
+
+interface Reader {
+  readonly number: () => number;
+  readonly place: () => Vec3;
+  readonly list: <Item>(item: () => Item) => readonly Item[];
+}
+
+function readerOf(numbers: Float64Array): Reader {
+  let at = 0;
+  const number = (): number => numbers[at++]!;
+  return { number, place: () => [number(), number(), number()], list: (item) => Array.from({ length: number() }, item) };
+}
+
+const listed = <Item>(items: readonly Item[], numbersOf: (item: Item) => readonly number[]): number[] => [items.length, ...items.flatMap(numbersOf)];
+
+const rockNumbers = ({ kind, model, foot, up, ahead, aside, size, reach, top, own }: Rock): readonly number[] => [ROCK_NAMES.indexOf(kind), model, ...foot, ...up, ...ahead, ...aside, size, reach, top, own];
+
+const rockFrom = ({ number, place }: Reader): Rock => ({ kind: ROCK_NAMES[number()]!, model: number(), foot: place(), up: place(), ahead: place(), aside: place(), size: number(), reach: number(), top: number(), own: number() });
+
+export function packSurvey({ route, rocks, paths, moorings }: Survey): Uint8Array {
+  const numbers = Float64Array.from([
+    ...listed(route, (point) => point),
+    ...listed(rocks, (tier) => listed(tier, rockNumbers)),
+    ...listed(paths, ({ points, metres }) => [metres, ...listed(points, (point) => point)]),
+    ...listed(moorings, ({ up, bow }) => [...up, ...bow]),
+  ]);
+  return new Uint8Array(numbers.buffer);
+}
+
+export function unpackSurvey(bytes: Uint8Array): Survey {
+  const reader = readerOf(new Float64Array(bytes.slice().buffer));
+  const { number, place, list } = reader;
+  return {
+    route: list(place),
+    rocks: list(() => list(() => rockFrom(reader))),
+    paths: list(() => ({ metres: number(), points: list(place) })),
+    moorings: list(() => ({ up: place(), bow: place() })),
+  };
+}

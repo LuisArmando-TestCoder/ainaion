@@ -252,7 +252,7 @@ function* smoothed(points: readonly Vec3[], room: Room, planetRadius: number): P
   return line;
 }
 
-function curveThrough(points: readonly Vec3[]): Pick<Route, 'at' | 'metres' | 'points'> {
+export function routeThrough(points: readonly Vec3[]): Route {
   const count = points.length;
   const metres = count * ROUTE.spacing;
   return {
@@ -298,7 +298,7 @@ export function* planRoutePatiently(terrain: Terrain, obstacles: readonly Obstac
     const strides = yield* endlessStrides(net, free);
     if (strides.size === 0) break;
     const places = yield* roundJourney({ net, strides, costOf }, roomiestFirst(waypointsOn(net, strides, (seed + plan * ROUTE.turnsPlanBy) % (2 * Math.PI))), ROUTE.passesWithinMetres / planetRadius);
-    const route = curveThrough(yield* smoothed(places.map((place) => net.places[place]!), room, planetRadius));
+    const route = routeThrough(yield* smoothed(places.map((place) => net.places[place]!), room, planetRadius));
     yield;
     const tight = tightSpots(route);
     yield;

@@ -11,7 +11,7 @@ export * from './giant/pair.ts';
 export { GIANT, giantSpeed, strideMetres, strideSeconds } from './giant/plan.ts';
 export { type GiantAsset, type GiantLevel, parseGiant } from './giant/rig.ts';
 export * from './giant/shape.ts';
-export { clearanceMetres, type Obstacle, ROUTE } from './giant/route.ts';
+export { clearanceMetres, type Obstacle, ROUTE, type Route, routeThrough } from './giant/route.ts';
 export { FLUTTER, LOOSE, WING_BREATH } from './giant/loose.ts';
 export { GLIDE } from './giant/body.ts';
 export * from './hearing.ts';

@@ -1,5 +1,14 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { surveyBytes } from './survey-bytes.mjs';
+
+const survey = {
+  name: 'survey',
+  setup: ({ onResolve, onLoad }) => {
+    onResolve({ filter: /\/survey\.bin$/ }, () => ({ path: 'survey', namespace: 'survey' }));
+    onLoad({ filter: /.*/, namespace: 'survey' }, () => ({ contents: surveyBytes(), loader: 'binary' }));
+  },
+};
 
 const result = await build({
   entryPoints: ['src/app/main.ts'],
@@ -9,6 +18,7 @@ const result = await build({
   minify: false,
   write: false,
   loader: { '.bin': 'binary' },
+  plugins: [survey],
 });
 const bundle = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const shell = await readFile('src/app/index.html', 'utf8');
