@@ -13,7 +13,7 @@ const OPEN = (): number => 0;
 const flat = (): number => SPHERE_RADIUS;
 const up = normalize(ORIGIN);
 const ahead = normalize(add(pointAt(0, 1), scale(pointAt(0, 0), -1)));
-const shrine = shrineOn({ foot: pointAt(0, 0), up, ahead });
+const shrine = shrineOn({ foot: pointAt(0, 0), ahead });
 
 function shrineLand(isOpen: boolean): { readonly ground: Ground; readonly shelter: Shelter | undefined } {
   const shelter = isOpen ? undefined : createShelter(() => [shrinePlace(shrine)], OPEN);

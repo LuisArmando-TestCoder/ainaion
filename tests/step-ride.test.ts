@@ -6,7 +6,7 @@ import { LIMB, SIDES, type BodyPose, type Side } from '../src/engine/body/anatom
 import { distanceBetween, length, normalize, type Vec3 } from '../src/engine/math/index.ts';
 import { createSimulation, type Ground } from '../src/engine/physics/index.ts';
 import { PACES, type WalkerIntent, type WalkerState } from '../src/engine/physics/walker.ts';
-import { CARVED_STAIR } from '../src/engine/world/index.ts';
+import { TEMPLE } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const RADIUS = 400;
@@ -19,7 +19,7 @@ const ON_ITS_STEP = 0.06;
 const eastOf = (direction: Vec3): number => Math.atan2(direction[0], direction[2]) * RADIUS;
 const stairs = (rise: number, run: number, way: number): Ground => ({ under: (direction) => ({ radius: RADIUS + way * Math.max(0, Math.floor(eastOf(direction) / run)) * rise }) });
 const EVEN: Ground = { under: () => ({ radius: RADIUS }) };
-const KINDS = { carved: [CARVED_STAIR.rise, 0.57], wooden: [0.18, 0.37] } as const;
+const KINDS = { carved: [TEMPLE.stair.rise, TEMPLE.stair.deep], wooden: [0.18, 0.37] } as const;
 
 interface Frame {
   readonly body: BodyPose;

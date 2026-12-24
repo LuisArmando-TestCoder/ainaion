@@ -1,14 +1,18 @@
 /** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. Bricks are worn into hollows where generations of monks have trained, beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
 import { WORK_MATTERS, type WorkMatter } from '../../mesh/work-shapes.ts';
+import { lampFlames } from '../../mesh/temple-courts.ts';
+import { longestCloth } from '../../mesh/temple-hangings.ts';
+import { HANGINGS } from '../../world/hangings.ts';
 import { SHRINE } from '../../world/shrine.ts';
+import { SOLIDS } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { HALL_LIGHT, TEMPLE_LIGHT_WGSL } from './temple-light.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
-import { CARVED_STAIR } from '../../world/stair-rock.ts';
 import { f, vec3 } from './wgsl-values.ts';
+import { WORK_GRAIN, WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
 
 export const TEMPLE_LOOK = {
   brick: 0.46,
@@ -16,6 +20,8 @@ export const TEMPLE_LOOK = {
   hollowReach: 0.36,
   flameGlow: 9,
   lanternGlow: 1.7,
+  paperGlow: 2.4,
+  underLamps: 2.2,
   nightGlass: 0.55,
   goldShine: 1.1,
   dullAtMidnight: 0.85,
@@ -23,9 +29,8 @@ export const TEMPLE_LOOK = {
   clearOfLens: 3,
 } as const;
 
-const { hall, well, floor } = SHRINE;
+const { hall, well } = SHRINE;
 const matter = (name: WorkMatter): string => `${WORK_MATTERS.indexOf(name)}u`;
-const [cos, sin] = [Math.cos(SHRINE.faces), Math.sin(SHRINE.faces)].map(f);
 
 export function templeWgsl(seed: number): string {
   return `
@@ -35,12 +40,13 @@ ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${INTERLEAVED_WGSL}
+${WORK_MATERIALS_WGSL}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 @group(1) @binding(1) var stained: texture_2d_array<f32>;
 @group(1) @binding(2) var clean: sampler;
 ${TEMPLE_LIGHT_WGSL}
 struct TempleOut {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
   @location(2) paint: vec3f,
@@ -49,25 +55,23 @@ struct TempleOut {
   @location(5) @interpolate(flat) front: vec3f,
   @location(6) @interpolate(flat) side: vec3f,
   @location(7) @interpolate(flat) ground: vec3f,
-}
-
-fn onRock(p: vec3f) -> vec3f {
-  return vec3f(p.x * ${cos} - p.z * ${sin}, p.y, p.x * ${sin} + p.z * ${cos});
+  @location(8) @interpolate(flat) isHall: u32,
+  @location(9) @interpolate(flat) along: vec3f,
 }
 
 @vertex
 fn templeVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) paint: vec4f, @builtin(instance_index) index: u32) -> TempleOut {
   let work = works[index];
-  let made = u32(paint.w);
+  let made = matterOf(paint.w);
   var p = at;
   if (made == ${matter('silk')} && at.y > 1.5) {
     p.x += 0.012 * sin(frame.camera.w * 0.7 + at.y * 2.3 + at.z * 3.0);
   } else if (made == ${matter('flame')}) {
     p.x += 0.006 * sin(frame.camera.w * 9.0 + at.z * 40.0) * fract(at.y * 7.0);
   }
-  let ground = work.foot.xyz + rockTurned(work, vec3f(0.0, ${f(CARVED_STAIR.tall + floor)}, 0.0));
-  let world = ground + rockTurned(work, onRock(p));
-  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, normal, paint.rgb, at, made, rockTurned(work, onRock(vec3f(1.0, 0.0, 0.0))), rockTurned(work, onRock(vec3f(0.0, 0.0, 1.0))), ground);
+  let ground = work.foot.xyz;
+  let world = ground + rockTurned(work, p);
+  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, normal, paint.rgb, at, made, rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, select(1u, 0u, work.ahead.w > 0.5), alongOf(paint.w));
 }
 
 fn brickAt(p: vec3f, near: f32) -> vec4f {
@@ -86,6 +90,40 @@ fn brickAt(p: vec3f, near: f32) -> vec4f {
   return vec4f(slope, joint * near, 0.75 + 0.4 * own - 0.25 * hollow);
 }
 
+fn pavingAt(p: vec3f, near: f32) -> f32 {
+  let row = floor(p.z / 0.86);
+  let laid = vec2f(p.x / 1.35 + 0.37 * row, p.z / 0.86);
+  let edge = min(fract(laid), 1.0 - fract(laid)) * vec2f(1.35, 0.86);
+  let own = f32(hash3(vec3i(vec2i(floor(laid)), 9), 78u) & 255u) / 255.0;
+  let worn = 1.0 + 0.16 * gradientNoise3(p * 1.9, 79u) + 0.1 * gradientNoise3(p * 9.0, 80u) * near;
+  return (0.86 + 0.26 * own) * worn * mix(1.0, smoothstep(0.004, 0.022, min(edge.x, edge.y)) * 0.55 + 0.45, near);
+}
+
+fn underLamps(p: vec3f, n: vec3f) -> f32 {
+  var light = 0.0;
+  for (var lamp = 0; lamp < ${lampFlames.length}; lamp++) {
+    let toward = hallNumbers.flames[lamp].xyz - p;
+    let square = dot(toward, toward);
+    if (square < 49.0) {
+      let edge = 1.0 - square / 49.0;
+      light += (0.35 + 0.65 * max(dot(n, toward) * inverseSqrt(square + 1e-4), 0.0)) * edge * edge / (0.6 + square);
+    }
+  }
+  return light;
+}
+
+fn pavingGap(p: vec3f, pixel: f32) -> f32 {
+  let laid = vec2f(p.x / 1.35 + 0.37 * floor(p.z / 0.86), p.z / 0.86);
+  let edge = min(fract(laid), 1.0 - fract(laid)) * vec2f(1.35, 0.86);
+  return (1.0 - smoothstep(0.015, 0.07, min(edge.x, edge.y))) * keptAt(0.09, pixel);
+}
+
+fn troddenAt(p: vec3f) -> f32 {
+  let way = select(0.0, 1.0 - smoothstep(1.6, 3.0, abs(p.z)), p.x > 17.0);
+  let court = 1.0 - smoothstep(9.5, 12.0, length(p.xz));
+  return max(way, court);
+}
+
 fn roundel(q: vec2f, petals: f32) -> f32 {
   let turn = abs(fract(atan2(q.y, q.x) / 6.2831853 * petals) - 0.5) * 2.0;
   return length(q) - 0.2 - 0.2 * sqrt(max(1.0 - turn * turn, 0.0));
@@ -96,16 +134,17 @@ fn beamPaint(p: vec3f, ground: vec3f) -> vec3f {
   let q = vec2f(fract(along) - 0.5, fract(p.y * 2.6 + 0.13) - 0.5);
   let which = floor(along) % 2.0 == 0.0;
   let base = select(ground, ground.brg * 0.8 + 0.01, which);
-  let petal = roundel(q * vec2f(1.0, 1.2), 6.0);
-  let line = abs(abs(q.x) - 0.45) < 0.018 || abs(petal) < 0.022 || abs(abs(q.y) - 0.44) < 0.03;
+  let petal = roundel(q * vec2f(1.0, 1.2), 5.0);
+  let frame_ = max(abs(q.x) - 0.45, (abs(q.y) - 0.42) * 0.6);
+  let line = abs(frame_) < 0.014 || abs(petal) < 0.022;
   let heart = select(mix(vec3f(0.55, 0.5, 0.42), vec3f(0.45, 0.06, 0.05), step(length(q), 0.12)), base, petal > 0.0);
   return select(heart, vec3f(0.85, 0.5, 0.12), line);
 }
 
 fn cofferPaint(p: vec3f) -> vec3f {
   let q = fract(p.xz / 1.1) - 0.5;
-  let petal = roundel(q * 1.25, 8.0);
-  let inner = roundel(q.yx * 2.4, 8.0);
+  let petal = roundel(q * 1.25, 7.0);
+  let inner = roundel(q.yx * 2.4, 7.0);
   var colour = vec3f(0.02, 0.13, 0.12);
   colour = select(colour, vec3f(0.36, 0.05, 0.04), petal < 0.0);
   colour = select(colour, vec3f(0.62, 0.52, 0.36), inner < 0.0);
@@ -131,9 +170,85 @@ fn silkPaint(p: vec3f, ground: vec3f) -> vec3f {
   let q = vec2f(p.z + p.x * 0.37, p.y);
   let scale = 0.34;
   let cell = fract(q / scale) - 0.5;
-  let petal = roundel(cell * 1.4, 8.0);
+  let petal = roundel(cell * 1.4, 7.0);
   let thread = 0.93 + 0.07 * sin(p.y * 900.0) * sin(q.x * 900.0);
   return select(ground, vec3f(0.92, 0.6, 0.18), abs(petal) < 0.03 || length(cell) < 0.05) * thread;
+}
+
+fn curlAt(at: vec2f, reach: f32, turns: f32) -> f32 {
+  let away = length(at);
+  let arm = away / reach * turns - atan2(at.y, at.x) / 6.2831853;
+  return select(1.0, abs(fract(arm) - 0.5) * reach / turns - reach / turns * 0.27, away < reach);
+}
+
+fn hornsAt(q: vec2f) -> f32 {
+  let at = vec2f(abs(q.x), q.y);
+  let curl = curlAt(at - vec2f(0.17, 0.12), 0.155, 1.9);
+  let stem = max(abs(at.x - 0.012 - 0.07 * smoothstep(-0.32, 0.0, at.y)) - 0.02, max(at.y - 0.03, -0.34 - at.y));
+  let foot = length((at - vec2f(0.1, -0.27)) * vec2f(0.7, 1.4)) - 0.055;
+  let bud = length((at - vec2f(0.0, 0.31)) * vec2f(1.5, 0.8)) - 0.05;
+  return min(min(curl, stem), min(foot, bud));
+}
+
+fn whirlAt(q: vec2f) -> f32 {
+  let away = length(q);
+  let arms = abs(fract(atan2(q.y, q.x) / 6.2831853 * 5.0 + away * 3.4) - 0.5) * away * 1.2566;
+  let ring = abs(away - 0.34) - 0.014;
+  let swirl = select(1.0, arms - 0.016 - 0.03 * smoothstep(0.32, 0.06, away), away < 0.3 && away > 0.075);
+  return min(min(ring, swirl), away - 0.05);
+}
+
+fn cloudsAt(at: vec2f) -> f32 {
+  let row = floor(at.y / 0.24);
+  let cell = vec2f((fract(at.x / 0.37 + 0.5 * (row % 2.0)) - 0.5) * 0.37, (fract(at.y / 0.24) - 0.4) * 0.24);
+  return min(curlAt(cell, 0.085, 1.6), max(abs(cell.y + 0.085) - 0.006, abs(cell.x) - 0.13));
+}
+
+fn weavePaint(cloth: vec3f, near: f32) -> vec3f {
+  let which = u32(floor(cloth.z + 0.0001));
+  let whole = fract(cloth.z) * ${f(longestCloth)};
+  let at = cloth.xy;
+  var ground = vec3f(0.33, 0.022, 0.03);
+  var pale = vec3f(0.88, 0.5, 0.13);
+  var third = vec3f(0.03, 0.12, 0.27);
+  if (which == 1u) {
+    ground = vec3f(0.022, 0.055, 0.2);
+    pale = vec3f(0.86, 0.74, 0.5);
+    third = vec3f(0.55, 0.06, 0.05);
+  } else if (which == 2u) {
+    ground = vec3f(0.78, 0.36, 0.045);
+    pale = vec3f(0.3, 0.02, 0.035);
+    third = vec3f(0.02, 0.2, 0.2);
+  } else if (which == 3u) {
+    ground = vec3f(0.015, 0.17, 0.17);
+    pale = vec3f(0.9, 0.62, 0.3);
+    third = vec3f(0.42, 0.03, 0.07);
+  }
+  let edge = ${f(HANGINGS.wide / 2)} - abs(at.x);
+  let fine = 0.004;
+  let step_ = (at.y - 0.55) / 0.98;
+  let q = vec2f(at.x, (fract(step_) - 0.5) * 0.98);
+  let isWhirl = floor(step_) % 2.0 == 0.0;
+  let motif = select(hornsAt(q * 0.86), whirlAt(q), isWhirl);
+  let halo = select(length(q * vec2f(1.0, 0.9)) - 0.4, length(q) - 0.4, isWhirl);
+  var colour = mix(mix(ground, ground * 1.7 + 0.02, 0.55), ground, smoothstep(-fine, fine, cloudsAt(at)));
+  colour = mix(select(ground * 0.75, third, isWhirl), colour, smoothstep(-fine, fine, halo));
+  colour = mix(pale, colour, smoothstep(-fine, fine, abs(halo) - 0.007));
+  colour = mix(pale, colour, smoothstep(-fine, fine, motif));
+  if (edge < 0.15) {
+    let tooth = abs(fract(at.y / 0.11) - 0.5) * 2.0;
+    colour = mix(third, pale, smoothstep(-0.05, 0.05, (edge - 0.03) / 0.09 - tooth));
+    colour = select(colour, ground, edge < 0.022 || abs(edge - 0.142) < 0.008);
+  }
+  let end = min(at.y, whole - at.y);
+  if (end < 0.42) {
+    let band = u32(floor(end / 0.07));
+    let stripes = array<vec3f, 6>(third, vec3f(0.75, 0.24, 0.1), vec3f(0.88, 0.62, 0.36), vec3f(0.62, 0.1, 0.09), vec3f(0.03, 0.27, 0.25), pale);
+    colour = stripes[min(band, 5u)] * select(1.0, 0.45, fract(end / 0.07) < 0.1);
+  }
+  let threads = sin(at.x * 700.0) * sin(at.y * 700.0);
+  let worn = 0.92 + 0.13 * gradientNoise3(vec3f(at * 2.3, cloth.z * 5.0), 91u);
+  return colour * worn * (1.0 + 0.1 * threads * near);
 }
 
 fn worldOf(in: TempleOut, v: vec3f) -> vec3f {
@@ -145,34 +260,52 @@ fn inHallSpace(in: TempleOut, v: vec3f) -> vec3f {
 }
 
 fn paneHere(p: vec3f) -> vec2f {
-  let isLow = p.y < ${f(hall.tall)};
-  let half = select(WELL_HALF, HALL_HALF, isLow);
+  let half = select(WELL_HALF, HALL_HALF, p.y < ${f(hall.tall)});
   let isFront = abs(p.x) - half.x > abs(p.z) - half.z;
-  let row = select(3u, select(2u, select(1u, 0u, p.x > 0.0), isFront), isLow);
+  let row = rowAt(p.y, isFront, p.x > 0.0);
   let along = select(p.x, p.z, isFront);
   return vec2f(roomInPane(nearestPane(row, along), along, p.y), f32(row));
 }
 
 fn paneGlass(p: vec3f, away: f32) -> vec4f {
-  let isLow = p.y < ${f(hall.tall)};
-  let half = select(WELL_HALF, HALL_HALF, isLow);
+  let half = select(WELL_HALF, HALL_HALF, p.y < ${f(hall.tall)});
   let isFront = abs(p.x) - half.x > abs(p.z) - half.z;
-  let row = select(3u, select(2u, select(1u, 0u, p.x > 0.0), isFront), isLow);
+  let row = rowAt(p.y, isFront, p.x > 0.0);
   let along = select(p.x, p.z, isFront);
   return glassColour(nearestPane(row, along), along, p.y, away * 0.0011);
 }
 
+fn isOpening(p: vec3f, normal: vec3f, made: u32) -> bool {
+  let isWall = made == ${matter('mural')} || (made == ${matter('plaster')} && abs(normal.y) < 0.01 && max(abs(normal.x), abs(normal.z)) > 0.999);
+  let isFace = abs(p.x) > ${f(hall.front + hall.wall - 0.001)} || abs(p.z) > ${f(hall.side + hall.wall - 0.001)} || made == ${matter('mural')} || (p.y > ${f(hall.tall)} && (abs(p.x) > ${f(well.front + well.wall - 0.001)} || abs(p.z) > ${f(well.side + well.wall - 0.001)}));
+  return isWall && isFace && paneHere(p).x > 0.0;
+}
+
+fn mayStepAside(p: vec3f, made: u32) -> bool {
+  let isLow = p.y < ${f(hall.tall + 0.004)};
+  return made == ${matter('silk')} || made == ${matter('weave')} || (length(abs(p.xz) - COLUMN_AT) < ${f(SHRINE.column.reach + 0.3)} && isLow && p.y > 0.02);
+}
+
+@fragment
+fn templeDepth(in: TempleOut) -> @location(0) vec4f {
+  if (cutAway(in.world) || (in.isHall == 1u && (isOpening(in.at, in.normal, in.matter) || mayStepAside(in.at, in.matter)))) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  return vec4f(0.0, 0.0, 0.0, 1.0);
+}
+
 @fragment
 fn templeFragment(in: TempleOut) -> @location(0) vec4f {
+  let pixel = Pixel(dpdx(in.at), dpdy(in.at));
+  let foot_ = max(length(pixel.right), length(pixel.down));
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let p = in.at;
   let made = in.matter;
-  let isWall = made == ${matter('mural')} || (made == ${matter('plaster')} && abs(in.normal.y) < 0.01 && max(abs(in.normal.x), abs(in.normal.z)) > 0.999);
-  let isFace = abs(p.x) > ${f(hall.front + hall.wall - 0.001)} || abs(p.z) > ${f(hall.side + hall.wall - 0.001)} || made == ${matter('mural')} || (p.y > ${f(hall.tall)} && (abs(p.x) > ${f(well.front + well.wall - 0.001)} || abs(p.z) > ${f(well.side + well.wall - 0.001)}));
-  if (isWall && isFace && paneHere(p).x > 0.0) {
+  if (in.isHall == 1u && isOpening(p, in.normal, made)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -183,12 +316,12 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   let middle = select(WELL_HALF.xz + ${f(well.wall / 2)}, HALL_HALF.xz + ${f(hall.wall / 2)}, isLow);
   let eye = inHallSpace(in, frame.camera.xyz - in.ground);
   let isEyeIn = abs(eye.x) < HALL_HALF.x + ${f(hall.wall / 2)} && abs(eye.z) < HALL_HALF.z + ${f(hall.wall / 2)} && eye.y < ${f(well.tall + SHRINE.dome)} && eye.y > -0.3;
-  let isInside = all(abs(p.xz) < middle + 0.001) && p.y > -0.02 && p.y < ${f(well.tall + SHRINE.dome + 0.05)} && (isLow || all(abs(p.xz) < WELL_HALF.xz + ${f(well.wall / 2)}));
+  let isInside = in.isHall == 1u && all(abs(p.xz) < middle + 0.001) && p.y > -0.02 && p.y < ${f(well.tall + SHRINE.dome + 0.05)} && (isLow || all(abs(p.xz) < WELL_HALF.xz + ${f(well.wall / 2)}));
   let sun = frame.sun.xyz;
   let sunLight = sunLightAt(in.world, sun, frame.sun.w);
   var n = normalize(in.normal);
   let look = inHallSpace(in, view);
-  if (dot(n, look) < 0.0 && (made == ${matter('silk')} || made == ${matter('glass')})) {
+  if (dot(n, look) < 0.0 && (made == ${matter('silk')} || made == ${matter('weave')} || made == ${matter('glass')})) {
     n = -n;
   }
   if (!isInside && made != ${matter('glass')}) {
@@ -197,14 +330,57 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       albedo = mix(albedo, vec3f(dot(albedo, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(TEMPLE_LOOK.dullAtMidnight)});
     }
     var worldNormal = worldOf(in, n);
+    var wet = 0.0;
+    var rust = 0.0;
+    var polish = 1.0;
     if (made == ${matter('stone')}) {
-      albedo *= 1.0 + 0.2 * gradientNoise3(p * 4.2, 321u) + 0.12 * gradientNoise3(p * 14.0, 322u) * near;
+      albedo = stoneAt(p, n, albedo, foot_);
+      if (in.isHall == 0u) {
+        albedo = mossOver(albedo, p, n, 0.0, 0.6 * troddenAt(p), foot_);
+      }
+      n = stoneNormal(p, n, foot_);
+      worldNormal = worldOf(in, n);
     } else if (made == ${matter('plaster')}) {
       albedo *= 1.0 - 0.22 * smoothstep(0.0, 0.6, gradientNoise3(p * vec3f(3.4, 0.35, 3.4), 323u)) + 0.06 * gradientNoise3(p * 6.0, 324u) * near;
-    } else if (made == ${matter('wood')} || made == ${matter('lacquer')}) {
-      albedo *= 1.0 + 0.3 * gradientNoise3(p * vec3f(9.0, 3.0, 9.0), 325u) * near;
+    } else if (made == ${matter('wood')}) {
+      albedo *= woodAt(p, in.along, pixel);
+    } else if (made == ${matter('lacquer')}) {
+      let grain = woodAt(p, in.along, pixel);
+      polish = 1.0 + 0.8 * (grain - 1.0);
+      albedo *= mix(1.0, grain, ${f(WORK_GRAIN.paintLetsThrough)}) * (1.0 + 0.1 * gradientNoise3(p * 0.9, 325u));
+    } else if (made == ${matter('gold')} || made == ${matter('bronze')}) {
+      rust = rustAt(p, foot_);
+      let worn = select(vec3f(0.3, 0.14, 0.045), vec3f(0.07, 0.2, 0.15), made == ${matter('bronze')});
+      albedo = mix(albedo * (1.0 + 0.12 * gradientNoise3(p * vec3f(60.0, 8.0, 60.0), 326u) * keptAt(0.03, foot_)), worn, rust);
     } else if (made == ${matter('painted')}) {
       albedo = mix(albedo, beamPaint(p, albedo), near * (1.0 - 0.6 * frame.midnightDark.w));
+    } else if (made == ${matter('paving')}) {
+      albedo = stoneAt(p, n, albedo, foot_) * pavingAt(p, near);
+      albedo = mossOver(albedo, p, n, 0.9 * pavingGap(p, foot_), 0.6 * troddenAt(p), foot_);
+      n = stoneNormal(p, n, foot_);
+      worldNormal = worldOf(in, n);
+    } else if (made == ${matter('planks')}) {
+      albedo *= boardsAt(p, n, in.along, 0.24, pixel).x;
+      wet = smoothstep(-0.25, 0.45, gradientNoise3(p * 0.33, 83u)) * step(0.7, n.y);
+      albedo *= 1.0 - 0.42 * wet;
+    } else if (made == ${matter('bark')}) {
+      let layer = p.y * 9.0 + gradientNoise3(p * 1.7, 84u) * 0.7;
+      albedo *= 0.82 + 0.34 * gradientNoise3(p * vec3f(3.0, 9.0, 3.0), 85u) + 0.3 * smoothstep(0.35, 0.95, fract(layer)) * near;
+      albedo = mossOver(albedo, p, n, 0.4 * smoothstep(0.5, 0.9, fract(layer)) * near, 0.1, foot_);
+    } else if (made == ${matter('moss')}) {
+      albedo = mossPaint(p, albedo, foot_);
+    } else if (made == ${matter('rafters')}) {
+      let isAcross = abs(n.x) > abs(n.z);
+      let bar = fract(select(p.x, p.z, isAcross) / 0.34);
+      let slope = normalize(select(vec3f(0.0, -n.z, n.y), vec3f(-n.y, n.x, 0.0), isAcross) + vec3f(1e-5));
+      albedo = mix(vec3f(0.32, 0.27, 0.2) * 0.4, albedo, mix(0.55, smoothstep(0.24, 0.29, abs(bar - 0.5)), near)) * mix(1.0, woodAt(p, slope, pixel), 0.8);
+    } else if (made == ${matter('gravel')}) {
+      let out = length(p.xz);
+      let ripple = out * 11.0 + 0.5 * gradientNoise3(p * 0.8, 88u);
+      let raked = smoothstep(4.2, 4.6, out);
+      albedo *= 0.94 + 0.12 * gradientNoise3(p * 26.0, 89u) * near + 0.1 * sin(ripple * 1.6) * near * raked;
+      n = normalize(n + vec3f(p.x, 0.0, p.z) / max(out, 0.1) * 0.24 * cos(ripple * 1.6) * near * raked);
+      worldNormal = worldOf(in, n);
     } else if (made == ${matter('tile')}) {
       let isAcross = abs(n.x) > abs(n.z);
       let rib = select(p.x, p.z, isAcross) / 0.26;
@@ -214,13 +390,27 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       worldNormal = worldOf(in, n);
     }
     var lit = litSurface(in.world, worldNormal, albedo, 1.0);
-    if (made == ${matter('gold')} || made == ${matter('tile')}) {
-      let shine = select(0.35, 1.0, made == ${matter('gold')});
+    let burns = 1.0 - smoothstep(${f(SOLIDS.fullGlowBelowSun)}, ${f(SOLIDS.glowsBelowSun)}, dot(sun, normalize(in.world)));
+    if (burns > 0.0 && in.isHall == 0u && away < 90.0 && p.y < 9.0 && p.y > 0.0) {
+      lit += albedo * vec3f(1.0, 0.56, 0.24) * underLamps(p, n) * burns * ${f(TEMPLE_LOOK.underLamps)};
+    }
+    if (made == ${matter('gold')} || made == ${matter('tile')} || made == ${matter('bronze')}) {
+      let shine = select(select(0.35, 0.9, made == ${matter('bronze')}), 1.0, made == ${matter('gold')}) * (1.0 - 1.6 * rust);
       lit += in.paint * shine * (pow(max(dot(worldNormal, normalize(sun + view)), 0.0), 34.0) * 0.9 * sunLight * sunVisibility(in.world + worldNormal * 0.05, sun, SHADOW_STEPS_NEAR) + skyAmbient(reflect(-view, worldNormal), sun) * 0.4);
+    }
+    if (wet > 0.0 || made == ${matter('lacquer')}) {
+      let glancing = pow(clamp(1.0 - dot(worldNormal, view), 0.0, 1.0), 4.0);
+      let gloss = select(0.16 * max(polish, 0.0), wet, wet > 0.0);
+      lit += gloss * ((0.03 + 0.5 * glancing) * skyAmbient(reflect(-view, worldNormal), sun) + pow(max(dot(worldNormal, normalize(sun + view)), 0.0), 90.0) * 0.5 * sunLight * sunVisibility(in.world + worldNormal * 0.05, sun, SHADOW_STEPS_NEAR));
+    }
+    if (made == ${matter('lantern')}) {
+      let paper = paperLamp(p, dot(n, look), foot_);
+      let through = 0.35 * sunLight * max(-dot(worldNormal, sun), 0.0) * sunVisibility(in.world - worldNormal * 0.4, sun, SHADOW_STEPS_NEAR);
+      lit = litSurface(in.world, worldNormal, vec3f(0.62, 0.56, 0.44) * mix(0.8, 1.0, paper), 1.0) + vec3f(0.62, 0.5, 0.33) * through + mix(in.paint, vec3f(1.0, 0.74, 0.42), paper - 0.5) * paper * ${f(TEMPLE_LOOK.paperGlow)} * burns;
     }
     return vec4f(lit, 1.0);
   }
-  let above = in.ground + normalize(in.ground) * 15.0;
+  let above = in.ground + normalize(in.ground) * 21.0;
   let lit = Lit(look, inHallSpace(in, sun), sunLight * sunVisibility(above, sun, SHADOW_STEPS_NEAR) * smoothstep(-0.03, 0.03, dot(sun, normalize(in.ground))));
   let up = normalize(in.ground);
   let sky = array<vec3f, 5>(
@@ -230,7 +420,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     skyFacing(-in.side, up, sun) + lit.open * max(-lit.sun.z, 0.0) * ${f(HALL_LIGHT.windowSun)},
     skyFacing(up, up, sun) + lit.open * ${f(HALL_LIGHT.windowSun * 0.5)});
   let dither = interleaved(in.clip.xy, frame.screen.z);
-  let mayHide = made == ${matter('silk')} || (length(abs(p.xz) - COLUMN_AT) < ${f(SHRINE.column.reach + 0.3)} && isLow && p.y > 0.02);
+  let mayHide = mayStepAside(p, made);
   if (mayHide && isEyeIn && dither >= smoothstep(${f(TEMPLE_LOOK.goneByLens)}, ${f(TEMPLE_LOOK.clearOfLens)}, away)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -264,8 +454,9 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   } else if (made == ${matter('mural')}) {
     albedo = select(vec3f(0.42, 0.09, 0.045) * (0.95 + 0.1 * gradientNoise3(p * 3.0, 66u)), inkLandscape(p, in.paint), isLow);
   } else if (made == ${matter('lacquer')}) {
-    albedo *= 0.9 + 0.2 * gradientNoise3(p * vec3f(3.0, 0.7, 3.0), 67u);
-    shine = ${f(HALL_LIGHT.lacquerShine)};
+    let grain = woodAt(p, in.along, pixel);
+    albedo *= mix(1.0, grain, ${f(WORK_GRAIN.paintLetsThrough)}) * (1.0 + 0.1 * gradientNoise3(p * 0.9, 67u));
+    shine = ${f(HALL_LIGHT.lacquerShine)} * clamp(grain, 0.5, 1.2);
     rough = 0.09;
   } else if (made == ${matter('painted')}) {
     albedo = beamPaint(p, in.paint);
@@ -273,20 +464,29 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     albedo = cofferPaint(p);
   } else if (made == ${matter('silk')}) {
     albedo = silkPaint(p, in.paint);
+  } else if (made == ${matter('weave')}) {
+    albedo = weavePaint(in.paint, near);
   } else if (made == ${matter('wood')}) {
     let panel = min(fract((p.x + p.z) / 0.62), 1.0 - fract((p.x + p.z) / 0.62));
-    albedo *= (0.85 + 0.35 * gradientNoise3(p * vec3f(14.0, 1.6, 14.0), 68u)) * smoothstep(0.0, 0.03, panel);
+    albedo *= woodAt(p, in.along, pixel) * smoothstep(0.0, 0.03, panel);
     shine = 0.12;
     rough = 0.15;
-  } else if (made == ${matter('gold')} || made == ${matter('bronze')}) {
+  } else if (made == ${matter('gold')} || made == ${matter('bronze')} || made == ${matter('chime')}) {
     metal = 1.0;
     rough = select(0.12, 0.2, made == ${matter('bronze')});
     n = normalize(n + 0.025 * vec3f(gradientNoise3(p * 9.0, 69u), gradientNoise3(p * 9.0 + 2.0, 74u), gradientNoise3(p * 9.0 + 5.0, 70u)));
+    let rust = rustAt(p, foot_) * select(1.0, 0.25, made == ${matter('chime')});
+    albedo = mix(albedo, select(vec3f(0.3, 0.14, 0.045), vec3f(0.07, 0.2, 0.15), made == ${matter('bronze')}), rust);
+    metal = 1.0 - rust;
+    rough += 0.3 * rust;
+  } else if (made == ${matter('stone')}) {
+    albedo = stoneAt(p, n, albedo, foot_);
+    n = stoneNormal(p, n, foot_);
   } else if (made == ${matter('flame')}) {
     return vec4f(in.paint * ${f(TEMPLE_LOOK.flameGlow)} * (0.85 + 0.15 * sin(frame.camera.w * 11.0 + p.z * 9.0)), 1.0);
   } else if (made == ${matter('lantern')}) {
     let ribs = 0.72 + 0.28 * smoothstep(0.0, 0.12, abs(fract(p.y * 9.0) - 0.5));
-    glow = mix(in.paint, vec3f(1.0, 0.5, 0.16), pow(max(dot(n, look), 0.0), 1.5)) * ${f(TEMPLE_LOOK.lanternGlow)} * ribs;
+    glow = mix(in.paint, vec3f(1.0, 0.5, 0.16), pow(max(dot(n, look), 0.0), 1.5)) * ${f(TEMPLE_LOOK.lanternGlow)} * ribs * paperLamp(p, dot(n, look), foot_);
   }
   let walls = select(WELL_HALF.xz, HALL_HALF.xz, isLow) - abs(p.xz);
   let corners = smoothstep(-0.1, 0.7, max(walls.x, 0.0) + 0.25 * abs(n.x)) * smoothstep(-0.1, 0.7, max(walls.y, 0.0) + 0.25 * abs(n.z));

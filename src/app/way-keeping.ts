@@ -1,8 +1,8 @@
-/** @central A hand on the shoulder for narrow ways. On a carved stair, and between the fences of a coloured range, a being who is walking along the way is turned with every bend of it instead of being stopped by its wall. Whoever turns squarely toward the wall or the fence is left alone. WAY_KEEPING holds how close to an edge that begins. */
-import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { CARVED_STAIR, climbedAt, FENCE, PLANET, type Rock, SIERRA_TRAIL, type SierraTrail, stairMiddle, treadHeight } from '../engine/world/index.ts';
+/** @central A hand on the shoulder for narrow ways. Between the fences of a coloured range, a being who is walking along the way is turned with every bend of it instead of being stopped by its wall. Whoever turns squarely toward the wall or the fence is left alone. WAY_KEEPING holds how close to an edge that begins. */
+import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
+import { FENCE, PLANET, SIERRA_TRAIL, type SierraTrail } from '../engine/world/index.ts';
 
-export const WAY_KEEPING = { feeler: 0.5, gain: 1.6, stairSquarely: 0.18, trailSquarely: 0.25, trailRoom: 0.6, trailAhead: 2, stairEnds: 0.955, reachesUp: 1.6 } as const;
+export const WAY_KEEPING = { gain: 1.6, trailSquarely: 0.25, trailRoom: 0.6, trailAhead: 2 } as const;
 
 interface Way {
   readonly along: Vec3;
@@ -19,24 +19,6 @@ export interface WayKeeper {
 
 const K = WAY_KEEPING;
 
-function stairUnder(temples: readonly Rock[], position: Vec3): Way | undefined {
-  for (const { foot, up, ahead, aside, reach } of temples) {
-    const from = sub(position, foot);
-    const height = dot(from, up);
-    const flat = tangentPart(from, up);
-    const out = length(flat);
-    if (height < -K.reachesUp || height > CARVED_STAIR.tall + K.reachesUp || out > reach || out < 1) continue;
-    const share = climbedAt(Math.atan2(dot(flat, aside), dot(flat, ahead)));
-    if (share > K.stairEnds || Math.abs(height - treadHeight(share)) > K.reachesUp) continue;
-    const room = (CARVED_STAIR.wide - CARVED_STAIR.parapet) / 2;
-    const across = out - stairMiddle(share);
-    if (Math.abs(across) > room + 0.2) continue;
-    const outward = scale(flat, 1 / out);
-    return { along: cross(outward, up), outward, across, room: room - K.feeler, squarely: K.stairSquarely };
-  }
-  return undefined;
-}
-
 function trailUnder({ sierra, path: { points } }: SierraTrail, up: Vec3): Way | undefined {
   if (dot(sierra.up, up) < Math.cos(SIERRA_TRAIL.startsAt / PLANET.radius)) return undefined;
   const closest = points.reduce((best, point, index) => (dot(point, up) > dot(points[best]!, up) ? index : best), 0);
@@ -48,8 +30,7 @@ function trailUnder({ sierra, path: { points } }: SierraTrail, up: Vec3): Way | 
   return Math.abs(across) > FENCE.aside ? undefined : { along, outward, across, room: K.trailRoom, squarely: K.trailSquarely, onward };
 }
 
-export function createWayKeeper(rocks: readonly Rock[], trails: readonly SierraTrail[]): WayKeeper {
-  const temples = rocks.filter(({ kind }) => kind === 'temple');
+export function createWayKeeper(trails: readonly SierraTrail[]): WayKeeper {
   const onTrail = (up: Vec3): Way | undefined => {
     for (const trail of trails) {
       const way = trailUnder(trail, up);
@@ -59,7 +40,7 @@ export function createWayKeeper(rocks: readonly Rock[], trails: readonly SierraT
   };
   return {
     bent: (wanted, position) => {
-      const way = stairUnder(temples, position) ?? onTrail(normalize(position));
+      const way = onTrail(normalize(position));
       if (!way) return wanted;
       const [forth, aside] = [dot(wanted, way.along), dot(wanted, way.outward)];
       if (Math.abs(forth) < way.squarely) return wanted;

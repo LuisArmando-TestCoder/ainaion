@@ -7,8 +7,8 @@ import type { RockModel } from './rock-shapes.ts';
 import { FULL_TURN } from './turns.ts';
 
 export const HANGING = {
-  tries: { pillar: 90, bluff: 130, temple: 60 },
-  most: { pillar: 15, bluff: 22, temple: 11 },
+  tries: { pillar: 90, bluff: 130 },
+  most: { pillar: 15, bluff: 22 },
   apart: 1.5,
   lowest: 0.24,
   lowestCrack: 7.4,
@@ -32,7 +32,7 @@ interface Shelf {
   readonly isHead: boolean;
 }
 
-function shelvesOf({ rings, segments, out, rise, top, kind }: RockModel): readonly Shelf[] {
+function shelvesOf({ rings, segments, out, rise, top }: RockModel): readonly Shelf[] {
   const shelves: Shelf[] = [];
   for (let segment = 0; segment < segments; segment += 1) {
     const angle = (segment / segments) * FULL_TURN;
@@ -41,15 +41,15 @@ function shelvesOf({ rings, segments, out, rise, top, kind }: RockModel): readon
       const [low, high] = [rise[ring * segments + segment]!, rise[(ring + 1) * segments + segment]!];
       if (outer - inner < HANGING.shelf || Math.abs(high - low) > (outer - inner) * HANGING.steepestShelf || low < top * HANGING.lowest) continue;
       const isHead = ring + 3 >= rings;
-      if (kind === 'temple' || (isHead && inner <= 0.01)) {
-        if (kind !== 'temple' && isHead) shelves.push({ at: [Math.cos(angle) * outer * 0.55, low + (high - low) * 0.45, Math.sin(angle) * outer * 0.55], isHead });
+      if (isHead && inner <= 0.01) {
+        shelves.push({ at: [Math.cos(angle) * outer * 0.55, low + (high - low) * 0.45, Math.sin(angle) * outer * 0.55], isHead });
         continue;
       }
       const middle = (outer + inner) / 2;
       shelves.push({ at: [Math.cos(angle) * middle, (low + high) / 2, Math.sin(angle) * middle], isHead: low > top * 0.8 });
     }
   }
-  return kind === 'temple' ? cracksOf({ segments, out, rise }, rings / 3, 4) : [...shelves, ...shelves, ...cracksOf({ segments, out, rise }, rings - 8, 1)];
+  return [...shelves, ...shelves, ...cracksOf({ segments, out, rise }, rings - 8, 1)];
 }
 
 function cracksOf({ segments, out, rise }: Pick<RockModel, 'segments' | 'out' | 'rise'>, below: number, headroom: number): readonly Shelf[] {

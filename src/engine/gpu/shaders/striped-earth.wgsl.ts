@@ -1,10 +1,12 @@
-/** @central The colours of the coloured ranges. Beds of clay and sandstone lie one over another at a slant and were bent when the hills rose, so each bed shows as a stripe that runs diagonally over ridge after ridge. Wide beds of one family of colour hold many thin ones of other colours. STRIPES holds the beds, SIERRA_PAINT the colours. */
+/** @central The colours of the coloured ranges. Beds of clay and sandstone lie one over another at a slant and were bent when the hills rose, so each bed shows as a stripe that runs diagonally over ridge after ridge. Wide beds of one family of colour hold many thin ones of other colours. On the great mountain the beds lie level, so its stripes run round it one above another. STRIPES holds the beds, SIERRA_PAINT the colours. */
 import { f } from './wgsl-values.ts';
 
 export const STRIPES = {
   dips: [0.55, 0.3, 0.78],
   lies: 0.62,
   climbs: 0.85,
+  levelClimbs: 1.15,
+  levelBends: 0.42,
   familyMetres: 9,
   bandMetres: 1.35,
   bandShare: 0.62,
@@ -40,10 +42,10 @@ fn sierraBand(index: f32) -> vec3f {
   return SIERRA_BANDS[pick % ${SIERRA_PAINT.bands.length}u] * (0.88 + 0.24 * f32((pick >> 8u) & 0xffu) / 255.0);
 }
 
-fn stripedEarth(p: vec3f, height: f32, away: f32) -> vec3f {
-  let bent = ${f(STRIPES.bends)} * gradientNoise3(p * ${f(1 / STRIPES.bendMetres)}, 273u) + ${f(STRIPES.ripples)} * gradientNoise3(p * ${f(1 / STRIPES.rippleMetres)}, 274u);
+fn stripedEarth(p: vec3f, height: f32, away: f32, slants: f32) -> vec3f {
+  let bent = ${f(STRIPES.bends)} * mix(${f(STRIPES.levelBends)}, 1.0, slants) * gradientNoise3(p * ${f(1 / STRIPES.bendMetres)}, 273u) + ${f(STRIPES.ripples)} * gradientNoise3(p * ${f(1 / STRIPES.rippleMetres)}, 274u);
   let frayed = ${f(STRIPES.frays)} * gradientNoise3(p * 1.6, 275u) * (1.0 - smoothstep(30.0, 90.0, away));
-  let bed = dot(p, normalize(${colour(STRIPES.dips)})) * ${f(STRIPES.lies)} + height * ${f(STRIPES.climbs)} + bent + frayed;
+  let bed = dot(p, normalize(${colour(STRIPES.dips)})) * ${f(STRIPES.lies)} * slants + height * mix(${f(STRIPES.levelClimbs)}, ${f(STRIPES.climbs)}, slants) + bent + frayed;
   let wide = bed * ${f(1 / STRIPES.familyMetres)};
   let thin = bed * ${f(1 / STRIPES.bandMetres)};
   let soft = clamp(away * 0.0022, 0.1, 0.5);

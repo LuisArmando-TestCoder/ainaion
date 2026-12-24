@@ -1,8 +1,11 @@
-/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. */
+/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. The great temple is lit by the same lamp posts: a cell that holds one of its places gets a post there, at the height of the platform it stands on. */
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
-import type { GrassLayout } from '../../world/grass-field.ts';
+import { dominantFace } from '../../world/cube-sphere.ts';
+import { cellOf, type GrassLayout, projectOntoFace } from '../../world/grass-field.ts';
+import { buildPlanet } from '../../world/planet.ts';
+import { lampsOf, templeOn } from '../../world/temple.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
@@ -24,6 +27,36 @@ const BENCH = ${kind('bench')}.0;
 const LANTERN = ${kind('lantern')}u;
 `;
 
+function templeLamps(seed: number, layout: GrassLayout): string {
+  const temple = templeOn(buildPlanet(seed));
+  const lamps = temple ? lampsOf(temple).map(({ foot, up }) => {
+    const face = dominantFace(up);
+    const { s, t } = projectOntoFace(face, up)!;
+    return { cell: [cellOf(s, layout), cellOf(t, layout), face], foot };
+  }) : [];
+  const count = Math.max(1, lamps.length);
+  const cells = lamps.length ? lamps.map(({ cell }) => `vec3i(${cell.join(', ')})`) : ['vec3i(-1)'];
+  const feet = lamps.length ? lamps.map(({ foot }) => `vec3f(${foot.map((value) => value.toFixed(4)).join(', ')})`) : ['vec3f(0.0)'];
+  const middle = temple?.up ?? [0, 0, 0];
+  return `
+const TEMPLE_UP = vec3f(${middle.map((value) => value.toFixed(6)).join(', ')});
+const LAMP_CELLS = array<vec3i, ${count}>(${cells.join(', ')});
+const LAMP_FEET = array<vec3f, ${count}>(${feet.join(', ')});
+
+fn templeLampAt(site: SolidCell) -> vec4f {
+  if (dot(site.direction, TEMPLE_UP) < 0.8) {
+    return vec4f(0.0);
+  }
+  for (var lamp = 0; lamp < ${count}; lamp++) {
+    if (all(site.cell == LAMP_CELLS[lamp])) {
+      return vec4f(LAMP_FEET[lamp], 1.0);
+    }
+  }
+  return vec4f(0.0);
+}
+`;
+}
+
 export function gardenObjectScatterWgsl(seed: number, layout: GrassLayout): string {
   return `
 ${commonWgsl(seed)}
@@ -34,6 +67,7 @@ ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, GARDEN_FURNITURE, O.aboveSea)}
 ${KINDS}
+${templeLamps(seed, layout)}
 const AROUND: u32 = 8u;
 
 fn groundCodeAt(direction: vec3f) -> f32 {
@@ -112,6 +146,15 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   let traits = site.traits;
   let direction = site.direction;
+  let lamp = templeLampAt(site);
+  if (lamp.w > 0.0 && !outOfReach(lamp.xyz)) {
+    let up = normalize(lamp.xyz);
+    let own = unitOf(traits >> 16u);
+    let ruler = rulingBiome(biomeAt(lamp.xyz, up));
+    emit(u32(LAMP_POST), lamp.xyz, up, own, ruler, 0.0, 1.0);
+    emit(LANTERN, lamp.xyz, up, own, ruler, 0.0, 1.0);
+    return;
+  }
   var placed = gateAt(direction);
   if (!placed.stands) {
     placed = furnitureAt(direction, unitOf(traits));

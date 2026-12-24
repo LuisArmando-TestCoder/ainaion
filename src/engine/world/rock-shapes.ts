@@ -1,8 +1,7 @@
-/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, pillars and bluffs of the meadow stand straight up with narrow shelves and uneven heads, a temple rock has a stairway cut round it (stair-rock.ts), meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
+/** @central The shape of every rock, as one table of rings around an upright axis: how far out and how high the stone reaches at each ring and bearing. The mesh is drawn from this table and the being stands on this table, so what is seen is what is solid. Mesas, buttes and spires rise in cliffs with slopes of rubble between them, pillars and bluffs of the meadow stand straight up with narrow shelves and uneven heads, meteors and boulders are lumps with sides broken off. ROCK_KINDS holds the size of each kind and CLIFFS how the tall ones are layered. */
 import { hurried, type Patient } from '../math/patience.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
-import { CARVED_STAIR, STAIR_RINGS, stairRockSweep } from './stair-rock.ts';
 import { FULL_TURN } from './turns.ts';
 
 export const ROCK_KINDS = {
@@ -13,7 +12,6 @@ export const ROCK_KINDS = {
   meteor: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
   boulder: { reach: 1, tall: 1, rings: 18, segments: 28, sinks: 0 },
   bluff: { reach: 8.2, tall: 34, rings: 50, segments: 64, sinks: 1.1 },
-  temple: { reach: 17.4, tall: CARVED_STAIR.tall, rings: STAIR_RINGS, segments: 144, sinks: 0.9 },
 } as const;
 
 export type RockKind = keyof typeof ROCK_KINDS;
@@ -181,7 +179,6 @@ function lumpSweep(kind: 'meteor' | 'boulder', salt: number): { readonly sweep: 
 }
 
 function sweepOf(kind: RockKind, salt: number): { readonly sweep: Sweep; readonly rings: number } {
-  if (kind === 'temple') return stairRockSweep(salt);
   return kind === 'meteor' || kind === 'boulder' ? lumpSweep(kind, salt) : cliffSweep(kind, salt);
 }
 

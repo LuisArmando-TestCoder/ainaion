@@ -1,6 +1,6 @@
 /** @central The two giants in this world: what their journey must keep clear of, the waves their legs make, and what is heard of them. Everything built is an obstacle: gardens, sanctuaries with their stairs and shore, the tree of light and the fields of pillars. */
 import type { GiantAsset } from '../life/giant/rig.ts';
-import { type Obstacle, planRoutePatiently, type Route } from '../life/giant/route.ts';
+import { type Obstacle, planRoutePatiently, type Route, routeThrough } from '../life/giant/route.ts';
 import { createNetPatiently } from '../math/even-net.ts';
 import { hurried, type Patient } from '../math/patience.ts';
 import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '../life/giant/pair.ts';
@@ -14,6 +14,8 @@ import { clearingsOf } from '../world/ground.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
 import { type GroundKind, groundKindAt } from '../world/ground-kind.ts';
 import { inPillarField } from '../world/sand-landmarks.ts';
+import { createHeightGrid, type HeightGrid } from '../world/height-grid.ts';
+import { ledRoundMount } from '../world/mount.ts';
 import { sierraLift } from '../world/sierra.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { RippleField } from './ripples.ts';
@@ -52,11 +54,11 @@ export interface Giants {
   readonly heard: () => readonly GiantHeard[];
 }
 
-function* pillarFields(planet: Planet): Patient<readonly Obstacle[]> {
+function* pillarFields(planet: Planet, before: HeightGrid): Patient<readonly Obstacle[]> {
   const isField = (up: Vec3): boolean => {
     if (!inPillarField(up, planet.seed, GIANT_OBSTACLES.pillarMargin)) return false;
-    const radius = surfaceRadius(planet, up);
-    return radius > PLANET.radius + TERRAIN.seaLevel && biomeAt(scale(up, radius), up, planet.seed).sand > GIANT_OBSTACLES.pillarSand;
+    const radius = PLANET.radius + before.heightAt(up);
+    return radius > PLANET.radius + TERRAIN.seaLevel && biomeAt(scale(up, radius), up, planet.seed, false).sand > GIANT_OBSTACLES.pillarSand;
   };
   const fields: Obstacle[] = [];
   for (const up of (yield* createNetPatiently(GIANT_OBSTACLES.netSplits)).places) {
@@ -66,14 +68,14 @@ function* pillarFields(planet: Planet): Patient<readonly Obstacle[]> {
   return fields;
 }
 
-export const structuresOn = (planet: Planet, tree: Vec3): readonly Obstacle[] => hurried(structuresPatiently(planet, tree));
+export const structuresOn = (planet: Planet, tree: Vec3): readonly Obstacle[] => hurried(structuresPatiently(planet, tree, createHeightGrid(planet.seed, false)));
 
-function* structuresPatiently(planet: Planet, tree: Vec3): Patient<readonly Obstacle[]> {
+function* structuresPatiently(planet: Planet, tree: Vec3, before: HeightGrid): Patient<readonly Obstacle[]> {
   return [
     ...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), radius: GARDENS.radius + GIANT_OBSTACLES.hedge })),
     ...clearingsOf(planet.seed),
     { up: tree, radius: GLOW_TREE.rootRadius },
-    ...(yield* pillarFields(planet)),
+    ...(yield* pillarFields(planet, before)),
   ];
 }
 
@@ -82,7 +84,9 @@ const waterRadius = PLANET.radius + TERRAIN.seaLevel;
 export const giantRoute = (planet: Planet, tree: Vec3): Route => hurried(giantRoutePatiently(planet, tree));
 
 export function* giantRoutePatiently(planet: Planet, tree: Vec3): Patient<Route> {
-  return yield* planRoutePatiently({ under: (up) => ({ radius: surfaceRadius(planet, up) - sierraLift(up, planet.seed) }), waterRadius }, yield* structuresPatiently(planet, tree), PLANET.radius, planet.seed);
+  const before = createHeightGrid(planet.seed, false);
+  const { points } = yield* planRoutePatiently({ under: (up) => ({ radius: PLANET.radius + before.heightAt(up) - sierraLift(up, planet.seed) }), waterRadius }, yield* structuresPatiently(planet, tree, before), PLANET.radius, planet.seed);
+  return routeThrough(ledRoundMount(planet.seed, points));
 }
 
 export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripples: RippleField, route: Route = giantRoute(planet, tree)): Giants {

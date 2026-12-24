@@ -2,10 +2,11 @@ import { type BreathState } from '../../engine/body/index.ts';
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type GroundKind, WHALES } from '../../engine/world/index.ts';
+import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
+import { createChimeVoice } from './chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
 import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
@@ -38,6 +39,7 @@ export interface Soundscape {
   readonly ground: GroundKind;
   readonly windAt: (position: Vec3) => Vec3;
   readonly windOver: (position: Vec3) => Vec3;
+  readonly shrines: readonly Shrine[];
 }
 
 export interface Sound {
@@ -329,6 +331,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   };
 
   const shipVoice = createShipVoice(context, noise, random, master);
+  const chimeVoice = createChimeVoice(context, master, echo);
   let sidechain = OPEN;
   let slowed = 0;
   return {
@@ -356,6 +359,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);
+      chimeVoice.hear(scape.shrines, scape.ears.position, scape.windAt, seconds);
       shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },

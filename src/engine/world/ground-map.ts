@@ -1,4 +1,4 @@
-/** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, cacti, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
+/** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Paved ground counts as path, so nothing grows through its stones. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, cacti, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { add, dot, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { dominantFace, FACES, unwarp } from './cube-sphere.ts';
@@ -30,9 +30,9 @@ type Metres = (x: number, y: number, z: number) => number;
 
 const texelAt = (coordinate: number): number => Math.min(side - 1, Math.max(0, Math.floor((coordinate * 0.5 + 0.5) * side)));
 
-export const createGroundMap = (paths: readonly Path[], structures: readonly Disc[]): GroundMap => hurried(createGroundMapPatiently(paths, structures));
+export const createGroundMap = (paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = []): GroundMap => hurried(createGroundMapPatiently(paths, structures, paved));
 
-export function* createGroundMapPatiently(paths: readonly Path[], structures: readonly Disc[]): Patient<GroundMap> {
+export function* createGroundMapPatiently(paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = []): Patient<GroundMap> {
   const texels = new Uint8Array(6 * side * side * channels).fill(FARTHEST);
   const stamp = (channel: number, middle: Vec3, metres: number, awayFrom: Metres): void => {
     const span = Math.ceil((metres / TEXEL_METRES) * SQUEEZED) + 1;
@@ -69,8 +69,8 @@ export function* createGroundMapPatiently(paths: readonly Path[], structures: re
       yield;
     }
   }
-  for (const { up, radius } of structures) {
-    stamp(1, up, reach + radius, (x, y, z) => distanceOver(x - up[0], y - up[1], z - up[2]) * PLANET.radius - radius);
+  for (const [channel, { up, radius }] of [...structures.map((disc) => [1, disc] as const), ...paved.map((disc) => [0, disc] as const)]) {
+    stamp(channel, up, reach + radius, (x, y, z) => distanceOver(x - up[0], y - up[1], z - up[2]) * PLANET.radius - radius);
     yield;
   }
   return {

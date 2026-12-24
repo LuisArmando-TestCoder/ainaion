@@ -1,4 +1,4 @@
-/** @central The pictures in the temple's stained glass, painted once into a small stack of textures: pillars of stone under a gold sun above a lotus pond, lotus medallions on a field of lozenges, stars, and a rose of twelve petals. Every piece of glass has one clear colour of its own and is held by dark lead. The smaller sizes of each picture are what the sun throws on the floor from farther away. GLASS_COLOURS holds the glass, as the share of red, green and blue it lets through. */
+/** @central The pictures in the temple's stained glass, painted once into a small stack of textures: pillars of stone under a gold sun above a lotus pond, lotus medallions on a field of lozenges, rolling waves, and a rose of twelve petals. Every piece of glass has one clear colour of its own and is held by dark lead. The smaller sizes of each picture are what the sun throws on the floor from farther away. GLASS_COLOURS holds the glass, as the share of red, green and blue it lets through. */
 import { SHRINE_WINDOWS } from '../../world/shrine.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -17,8 +17,8 @@ export const GLASS_COLOURS = {
 
 export const STAINED_GLASS = { size: [512, 1024], sizes: 8, lead: 0.011, pieces: 0.15 } as const;
 
-const [lotusPane, peaksPane, starPane] = [SHRINE_WINDOWS.aside[0], SHRINE_WINDOWS.aside[1], SHRINE_WINDOWS.well[0]];
-const across = [peaksPane, lotusPane, starPane, SHRINE_WINDOWS.back[0]].map(({ half, tall }) => `vec2f(${f(half * 2)}, ${f(tall)})`).join(', ');
+const [lotusPane, peaksPane, wavePane, rosePane] = [SHRINE_WINDOWS.highAside[0]!, SHRINE_WINDOWS.highAside[1]!, SHRINE_WINDOWS.well[0]!, SHRINE_WINDOWS.back[2]!];
+const across = [peaksPane, lotusPane, wavePane, rosePane].map(({ half, tall }) => `vec2f(${f(half * 2)}, ${f(tall)})`).join(', ');
 
 export const STAINED_GLASS_WGSL = `
 override PICTURE: u32 = 0u;
@@ -84,9 +84,9 @@ fn petalled(at: vec2f, count: f32, reach: f32) -> vec2f {
 
 fn lotusOn(at: vec2f, reach: f32, ground: vec3f) -> Piece {
   let away = length(at);
-  let outer = petalled(at, 8.0, reach);
+  let outer = petalled(at, 7.0, reach);
   let turned = vec2f(at.x * 0.924 - at.y * 0.383, at.x * 0.383 + at.y * 0.924);
-  let inner = petalled(turned, 8.0, reach * 0.66);
+  let inner = petalled(turned, 7.0, reach * 0.66);
   var piece = Piece(ground, abs(outer.x));
   if (outer.x < 0.0) {
     piece = Piece(mix(PINK, PALE, smoothstep(0.35, 1.0, away / reach)), min(abs(outer.x), (1.0 - outer.y) * away * 0.36));
@@ -146,7 +146,7 @@ fn peaks(at: vec2f, pane: vec2f) -> Piece {
   let flower = at - vec2f(0.0, pane.y * 0.165);
   if (length(flower) < 0.3) {
     let lotus = lotusOn(flower, 0.28, colour);
-    return Piece(lotus.colour, min(lotus.lead, select(9.0, lead, petalled(flower, 8.0, 0.28).x > 0.0)));
+    return Piece(lotus.colour, min(lotus.lead, select(9.0, lead, petalled(flower, 7.0, 0.28).x > 0.0)));
   }
   return Piece(colour, lead);
 }
@@ -181,23 +181,26 @@ fn medallions(at: vec2f, pane: vec2f) -> Piece {
   return Piece(colour, min(lead, away - ring));
 }
 
-fn stars(at: vec2f) -> Piece {
-  let size = 0.4;
-  let cell = floor(at / size + 0.5);
-  let q = at - cell * size;
-  let folded = abs(q);
-  let square = max(folded.x, folded.y);
-  let tilted = (folded.x + folded.y) * 0.7071;
-  let star = min(square, tilted) - size * 0.29;
-  let edges = min(size * 0.5 - square, abs(star));
-  if (star < 0.0) {
-    let heart = length(q) - size * 0.14;
-    let sector = fract(atan2(q.y, q.x) / 6.2831853 * 8.0);
-    let colour = select(select(GOLD, ORANGE, (cell.x + cell.y) % 2.0 == 0.0), PALE, heart < 0.0);
-    return Piece(colour, min(edges, select(min(abs(heart), min(sector, 1.0 - sector) * length(q) * 0.78), -heart, heart < 0.0)));
+fn waves(at: vec2f) -> Piece {
+  let wide = 0.36;
+  let deep = 0.17;
+  var row = ceil(at.y / deep) + 1.0;
+  for (var layer = 0; layer < 3; layer++) {
+    let shift = select(0.0, 0.5, row % 2.0 == 0.0);
+    let column = floor(at.x / wide + shift);
+    let centre = vec2f((column + 0.5 - shift) * wide, (row - 2.0) * deep);
+    let away = distance(at, centre) / (wide * 0.5);
+    if (away < 1.0) {
+      let ring = floor(away * 4.0);
+      let part = fract(away * 4.0);
+      let own = chance(vec2f(column + 20.0, row));
+      let warm = select(select(ORANGE, GOLD, ring % 2.0 == 0.0), PALE, ring == 0.0);
+      let cool = select(select(BLUE, TEAL, ring % 2.0 == 0.0), SKY, ring == 0.0);
+      return Piece(select(cool, warm, own > 0.55), min(part, 1.0 - part) * wide * 0.125);
+    }
+    row -= 1.0;
   }
-  let corner = select(TEAL, BLUE, folded.x > size * 0.4 && folded.y > size * 0.4);
-  return Piece(select(corner, RUBY, abs(folded.x - folded.y) < size * 0.1), min(edges, abs(abs(folded.x - folded.y) - size * 0.1) * 0.7));
+  return Piece(VIOLET, 0.02);
 }
 
 fn rose(at: vec2f, half: f32) -> Piece {
@@ -207,7 +210,7 @@ fn rose(at: vec2f, half: f32) -> Piece {
     return lotusOn(at, half * 0.235, BLUE);
   }
   if (away < 0.62) {
-    let sector = fract(turn * 12.0);
+    let sector = fract(turn * 10.0);
     let across = abs(sector - 0.5) * 2.0;
     let rim = 0.62 - 0.085 * across * across;
     let shard = shards(at + 7.0, 0.17);
@@ -216,27 +219,26 @@ fn rose(at: vec2f, half: f32) -> Piece {
       return Piece(GOLD, min((away - rim) * half, (0.62 - away) * half));
     }
     let heart = smoothstep(0.3, 0.55, away);
-    let even = floor(turn * 12.0) % 2.0 == 0.0;
+    let even = floor(turn * 10.0) % 2.0 == 0.0;
     let inner = edge > 0.055;
     let colour = select(select(BLUE, RUBY, even), chosen(shard.y, select(SKY, ORANGE, even), select(VIOLET, PINK, even), select(TEAL, GOLD, even)), inner);
     return Piece(mix(colour, colour * 0.75, 1.0 - heart), min(min(edge, abs(edge - 0.055)), select(9.0, shard.x, inner)));
   }
   if (away < 0.9) {
-    let sector = fract(turn * 12.0 + 0.5);
-    let centre = vec2f((sector - 0.5) * 0.5236 * 0.76, away - 0.76) * half;
+    let sector = fract(turn * 10.0 + 0.5);
+    let centre = vec2f((sector - 0.5) * 0.6283 * 0.76, away - 0.76) * half;
     let round = length(centre);
     let reach = half * 0.122;
     if (round < reach) {
-      let six = fract(atan2(centre.y, centre.x) / 6.2831853 * 6.0);
-      let petal = petalled(centre, 6.0, reach * 0.9);
-      let colour = select(BLUE, select(GOLD, PALE, floor(turn * 12.0 + 0.5) % 2.0 == 0.0), petal.x < 0.0);
+      let petal = petalled(centre, 5.0, reach * 0.9);
+      let colour = select(BLUE, select(GOLD, PALE, floor(turn * 10.0 + 0.5) % 2.0 == 0.0), petal.x < 0.0);
       return Piece(select(colour, RUBY, round < reach * 0.25), min(min(reach - round, abs(petal.x)), abs(round - reach * 0.25)));
     }
     let shard = shards(at + 1.0, 0.13);
     return Piece(chosen(shard.y, RUBY, VIOLET, BLUE), min(min(round - reach, shard.x), min(away - 0.62, 0.9 - away) * half));
   }
-  let bead = fract(turn * 48.0);
-  return Piece(chosen(chance(vec2f(floor(turn * 48.0), 3.0)), GREEN, GOLD, TEAL), min(min(bead, 1.0 - bead) * 0.22, min(away - 0.9, 1.0 - away) * half));
+  let bead = fract(turn * 50.0);
+  return Piece(chosen(chance(vec2f(floor(turn * 50.0), 3.0)), GREEN, GOLD, TEAL), min(min(bead, 1.0 - bead) * 0.22, min(away - 0.9, 1.0 - away) * half));
 }
 
 fn arched(at: vec2f, pane: vec2f) -> f32 {
@@ -265,7 +267,7 @@ fn paneAt(uv: vec2f) -> vec4f {
       } else if (PICTURE == 1u) {
         piece = medallions(at, pane);
       } else {
-        piece = stars(at - vec2f(0.0, 0.3));
+        piece = waves(at);
       }
       piece.lead = min(piece.lead, room - band);
     }

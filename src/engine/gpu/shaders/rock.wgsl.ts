@@ -187,8 +187,7 @@ fn pillarStone(in: RockOut, up: vec3f, n: vec3f, near: f32) -> Stone {
   paint = mix(paint, ${rgb(ROCK_PAINT.pillarStain)}, clamp(0.48 * rain + ${f(ROCK_LOOK.jointDeep)} * joint + 0.1 * seam, 0.0, 0.8));
   let shelf = smoothstep(0.42, 0.8, dot(n, up) + 0.16 * grit);
   let hung = smoothstep(-0.02, 0.26, gradientNoise3(in.local * vec3f(0.42, 0.15, 0.42), 268u) + 0.16 * grit + 0.2 * broad) * 0.62;
-  let walked = select(1.0, 0.18, in.kind == ${kind('temple')}u);
-  let green = clamp(max(shelf * walked, hung), 0.0, 1.0);
+  let green = clamp(max(shelf, hung), 0.0, 1.0);
   let moss = mossOver(in.local, dot(n, up), in.rise, mix(0.12, 0.9, green), near, ${rgb(ROCK_PAINT.pillarGreen)});
   return Stone(mix(paint, moss.paint, moss.share), (grit * 0.3 + fine * 0.5 - joint * 1.6 - seam * 0.5 + slab * 0.8) * (1.0 - moss.share) + moss.relief * 1.2);
 }
@@ -206,7 +205,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
     stone = meteorStone(in);
   } else if (in.kind == ${kind('boulder')}u) {
     stone = silverStone(in, up, smoothed, near);
-  } else if (in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u || in.kind == ${kind('temple')}u) {
+  } else if (in.kind == ${kind('pillar')}u || in.kind == ${kind('bluff')}u) {
     stone = pillarStone(in, up, smoothed, near);
   } else {
     stone = canyonStone(in.world, in.local, in.rise, up, smoothed, near);

@@ -7,6 +7,7 @@ import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
 import { WIND, windBend } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
+import { WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
 
 export const WORK_LOOK = {
   waves: 0.055,
@@ -31,6 +32,7 @@ ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${WIND_WGSL}
+${WORK_MATERIALS_WGSL}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 
 struct WorkOut {
@@ -40,24 +42,26 @@ struct WorkOut {
   @location(2) paint: vec3f,
   @location(3) local: vec3f,
   @location(4) @interpolate(flat) matter: u32,
+  @location(5) @interpolate(flat) along: vec3f,
 }
 
 @vertex
 fn workVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) paint: vec4f, @builtin(instance_index) index: u32) -> WorkOut {
   var work = works[index];
   work.foot.w *= sproutedWithin(work.foot.xyz, frame.opening.y);
-  let made = u32(paint.w);
+  let made = matterOf(paint.w);
   var local = at;
   if (made == ${matter('cloth')}) {
     let blown = max(${f(WORK_LOOK.stillest)}, windBend(length(windOver(work.foot.xyz + rockTurned(work, at * work.foot.w)))) / ${f(windBend(WIND.breeze))});
     local += normal * blown * sin(frame.camera.w * ${f(WORK_LOOK.waveSpeed)} + dot(at, vec3f(1.9, 2.6, 1.7)) + work.ahead.w * 20.0) * ${f(WORK_LOOK.waves)};
   }
   let world = work.foot.xyz + rockTurned(work, local * work.foot.w);
-  return WorkOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), paint.rgb, at + vec3f(work.ahead.w * 40.0, 0.0, 0.0), made);
+  return WorkOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), paint.rgb, at + vec3f(work.ahead.w * 40.0, 0.0, 0.0), made, alongOf(paint.w));
 }
 
 @fragment
 fn workFragment(in: WorkOut) -> @location(0) vec4f {
+  let pixel = Pixel(dpdx(in.local), dpdy(in.local));
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -77,8 +81,7 @@ fn workFragment(in: WorkOut) -> @location(0) vec4f {
     let streak = smoothstep(0.0, 0.6, gradientNoise3(in.local * vec3f(3.4, 0.35, 3.4), 323u));
     albedo *= 1.0 - ${f(WORK_LOOK.streaks)} * streak + 0.06 * gradientNoise3(in.local * 6.0, 324u) * near;
   } else if (in.matter == ${matter('wood')}) {
-    let grain = gradientNoise3(in.local * vec3f(9.0, 3.0, 9.0), 325u) * near + 0.5 * gradientNoise3(in.local * 1.7, 326u);
-    albedo *= 1.0 + ${f(WORK_LOOK.grain)} * grain;
+    albedo *= woodAt(in.local, in.along, pixel) * (1.0 + 0.5 * ${f(WORK_LOOK.grain)} * gradientNoise3(in.local * 1.7, 326u));
   }
   var lit = litSurface(in.world, n, albedo, 1.0);
   if (in.matter == ${matter('gold')}) {
