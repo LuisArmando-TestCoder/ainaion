@@ -1,6 +1,6 @@
-/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. */
+/** @central Which trees a lens sees, and in which band. Plots beyond the horizon, outside the view or behind a portal are passed over whole; every tree left is written once for each band it stands in, so a tree between two bands is in both lists while one gives way to the other. Trees that may stand between the lens and the being are set apart, because only they are drawn see-through. That is judged on the ground plan, so a lens up in a crown counts as standing in that tree. */
 import { sphereTouches, type Plane } from '../math/frustum.ts';
-import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { BAND_NAMES, bandShare, BANDS, FOREST, KINDS, TREE_KINDS, type Band, type Plot, type PlantedTree } from '../world/forest.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { INSTANCE_FLOATS } from './shaders/forest.wgsl.ts';
@@ -42,11 +42,11 @@ function isSeen({ foot, up, kind, size }: PlantedTree, planes: readonly Plane[])
   return sphereTouches(planes, add(foot, scale(up, middle)), (KINDS[kind].reach + KINDS[kind].tall / 2) * size);
 }
 
-function standsBetween({ foot, kind, size }: PlantedTree, eye: Vec3, being: Vec3 | undefined): boolean {
+function standsBetween({ foot, up, kind, size }: PlantedTree, eye: Vec3, being: Vec3 | undefined): boolean {
   if (!being) return false;
-  const way = sub(being, eye);
-  const share = Math.min(1, Math.max(0, dot(sub(foot, eye), way) / Math.max(1e-3, dot(way, way))));
-  return distanceBetween(foot, add(eye, scale(way, share))) < (KINDS[kind].reach + 1) * size;
+  const [toTree, way] = [tangentPart(sub(foot, eye), up), tangentPart(sub(being, eye), up)];
+  const share = Math.min(1, Math.max(0, dot(toTree, way) / Math.max(1e-3, dot(way, way))));
+  return distanceBetween(toTree, scale(way, share)) < (KINDS[kind].reach + 1) * size;
 }
 
 export interface TreeLists {

@@ -68,7 +68,6 @@ export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>) => RenderStats;
   readonly carry: (passage: Passage) => void;
   readonly growTree: (seconds: number) => void;
-  readonly layTrees: () => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
   readonly timeParts: (isWatched: boolean) => void;
@@ -175,7 +174,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   );
 
   const upload = (view: FrameView): void => {
-    shelf.layNext();
     wind.write(view.wind);
     device.queue.writeBuffer(world.ripples, 0, view.ripples);
     device.queue.writeBuffer(world.giantPrints, 0, view.giantPrints);
@@ -199,9 +197,6 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   return {
     carry: finish.carry,
     growTree: glowTree.settle,
-    layTrees: () => {
-      while (shelf.layNext());
-    },
     settleGas: whales.settle,
     showRays: whales.showRays,
     timeParts: (isWatched) => {

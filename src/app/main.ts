@@ -383,10 +383,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
     openMenu: (seconds) => motion.step(seconds, true),
-    growTree: (seconds) => {
-      renderer.growTree(seconds);
-      renderer.layTrees();
-    },
+    growTree: renderer.growTree,
     settleGas: () => renderer.settleGas(simulation.seconds()),
     profile: (output, frames) =>
       profileFrames(
