@@ -82,7 +82,7 @@ fn gasAt(at: vec3f, which: u32, drifted: vec3f, phase: f32) -> Gas {
   let broad = textureSampleLevel(billows, gasSampler, p * vec3f(0.95, 0.95, 0.62) + flow * 0.5, 0.0);
   let bent = p + (broad.rgb - vec3f(0.5)) * vec3f(0.2, 0.2, 0.3);
   let fine = textureSampleLevel(wisps, gasSampler, bent * vec3f(1.5, 1.5, 0.8) + flow, 0.0);
-  let threads = pow(1.0 - abs(2.0 * fine.r - 1.0), 3.0) * 0.6 + pow(1.0 - abs(2.0 * fine.g - 1.0), 4.0) * 0.4;
+  let threads = pow(max(1.0 - abs(2.0 * fine.r - 1.0), 0.0), 3.0) * 0.6 + pow(max(1.0 - abs(2.0 * fine.g - 1.0), 0.0), 4.0) * 0.4;
   let edge = smoothstep(0.0, 0.3, shape);
   let body = smoothstep(0.12, 0.85, shape + (broad.r * 0.5 + broad.g * 0.3 + fine.g * 0.2 - 0.52) * 1.7) * edge;
   let clumps = smoothstep(0.35, 0.8, fine.r * 0.5 + fine.g * 0.3 + fine.b * 0.2);
@@ -122,7 +122,7 @@ fn twilightAt(up: vec3f) -> f32 {
 
 fn neon(turn: f32) -> vec3f {
   let wave = 0.5 + 0.5 * cos(6.2831853 * (vec3f(turn) + vec3f(0.0, 0.67, 0.33)));
-  return pow(wave, vec3f(${f(T.neon)})) * ${vec3(T.tint)};
+  return pow(max(wave, vec3f(0.0)), vec3f(${f(T.neon)})) * ${vec3(T.tint)};
 }
 
 fn sparkFlare(origin: vec3f, direction: vec3f, up: vec3f, limit: f32, pixel: f32) -> vec3f {
@@ -221,7 +221,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
     let curl = textureSampleLevel(billows, gasSampler, began * vec3f(1.3, 1.5, 0.8) + vec3f(phase), 0.0);
     let drawnOut = began + (curl.gbr - vec3f(0.45)) * vec3f(0.13, 0.16, 0.2);
     let grain = textureSampleLevel(wisps, gasSampler, drawnOut * vec3f(2.3, 2.5, 1.15) + vec3f(gas.heat * 0.12, gas.dust * 0.1, frame.camera.w * ${f(N.drift * 1.5)}), 0.0);
-    let vein = pow(1.0 - abs(2.0 * mix(grain.r, grain.b, 0.4) - 1.0), 4.0);
+    let vein = pow(max(1.0 - abs(2.0 * mix(grain.r, grain.b, 0.4) - 1.0), 0.0), 4.0);
     let hollow = smoothstep(0.3, 0.72, grain.r * 0.5 + grain.g * 0.35 + grain.b * 0.15);
     gas.density *= 0.12 + 2.0 * hollow * hollow + 1.1 * vein;
     gas.density *= 1.0 + ${f(N.stirredGas)} * stirred.w;
@@ -234,7 +234,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
     let own = mix(hues.main, hues.bright, smoothstep(0.12, 0.6, gas.heat)) * (0.12 + 1.6 * gas.heat);
     let albedo = mix(mix(hues.main, vec3f(0.8), 0.35), DUST, gas.dust * 0.85);
     let scattered = albedo * (light.sun * sunPhase * shadowed(p, toSun, in.which, stirred.xyz, phase) * ${f(N.sunScatter)} + light.saturn * saturnPhase + light.hole * holePhase + STARLIGHT * 2.0 + embedded * 3.0);
-    let lit = pow(gas.heat, 1.5) * (0.35 + 1.1 * vein);
+    let lit = pow(max(gas.heat, 0.0), 1.5) * (0.35 + 1.1 * vein);
     let bent = neon(dot(drawnOut, vec3f(0.8, 1.3, 1.0)) * ${f(T.bands)} + ${f(T.bendsLight)} * (grain.g + curl.r) + 0.35 * dot(direction, vec3f(0.6, 0.5, 0.6)) + phase + frame.camera.w * ${f(N.drift)});
     let shining = (bent * (0.1 + 2.4 * lit) + vec3f(0.7 * lit * lit * lit)) * ${f(T.glow)};
     let calm = own * (1.0 - 0.75 * gas.dust) * ${f(N.glow)} * 0.2 + scattered * 0.35;

@@ -93,7 +93,7 @@ fn emberVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let widened = max(${f(EMBER_LOOK.size)} * (0.6 + 0.8 * own.z), away * ${f(EMBER_LOOK.leastAngle)});
   let spread = ${f(EMBER_LOOK.size)} / widened;
   let flicker = 0.6 + 0.4 * sin(frame.camera.w * ${f(EMBER_LOOK.flickersPerSecond)} * 6.2831853 * (0.6 + own.y) + place.y * 40.0);
-  let heat = pow(own.y, 3.0);
+  let heat = pow(max(own.y, 0.0), 3.0);
   var out: EmberOut;
   out.clip = frame.viewProjection * vec4f(facingViewer(centre, cornerOf(vertex), widened), 1.0);
   if (cutAway(centre) || length(centre) < SEA_RADIUS) {

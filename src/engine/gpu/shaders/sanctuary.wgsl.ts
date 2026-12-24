@@ -323,7 +323,7 @@ fn bristles(in: StrokeOut) -> f32 {
   let ahead = in.stroke.y * 2.0 - 1.0;
   let hair = ownRoll(in.own + floor(in.stroke.x * 7.0) * 0.137, 3.0);
   let ragged = 1.0 - 0.38 * hair * (1.0 - 0.6 * in.loose);
-  let body = across * across + pow(abs(ahead) / ragged, 3.0);
+  let body = across * across + pow(max(abs(ahead) / ragged, 0.0), 3.0);
   if (body > 1.0) {
     discard;
   }
@@ -450,7 +450,7 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
   let foot = mix(0.55, 1.0, smoothstep(0.0, 0.5, in.local.y - ${f(SANCTUARY.floor)} + max(dot(n, up), 0.0)));
   let view = normalize(frame.camera.xyz - in.world);
   let shine = pow(max(dot(reflect(-view, n), sun), 0.0), 60.0) * soaked * 0.5;
-  let sheen = pow(1.0 - max(dot(n, view), 0.0), 4.0) * soaked * 0.5;
+  let sheen = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * soaked * 0.5;
   return vec4f(litSurface(in.world, n, albedo, foot) + sunLightAt(in.world, sun, frame.sun.w) * shine + skyAmbient(up, sun) * sheen, 1.0);
 }
 `;

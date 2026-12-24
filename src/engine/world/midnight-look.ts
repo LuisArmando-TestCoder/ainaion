@@ -123,7 +123,7 @@ fn midnightGlow(direction: vec3f, up: vec3f) -> f32 {
   let rise = dot(direction, up);
   let level = direction - up * rise;
   let facing = 0.5 + 0.5 * dot(level, frame.midnightToward.xyz) / max(length(level), 1e-3);
-  let around = ${f(MIDNIGHT_LOOK.glowAround)} + ${f(1 - MIDNIGHT_LOOK.glowAround)} * pow(facing, ${f(MIDNIGHT_LOOK.glowNarrow)});
+  let around = ${f(MIDNIGHT_LOOK.glowAround)} + ${f(1 - MIDNIGHT_LOOK.glowAround)} * pow(max(facing, 0.0), ${f(MIDNIGHT_LOOK.glowNarrow)});
   return ${f(MIDNIGHT_LOOK.glowTone)} * exp(-abs(rise) * ${f(MIDNIGHT_LOOK.glowFalls)}) * around;
 }
 
@@ -140,7 +140,7 @@ fn atMidnight(color: vec3f, direction: vec3f, metres: f32, isSky: bool, isWater:
     let haze = 1.0 - exp(-metres / ${f(MIDNIGHT_LOOK.hazeMetres)});
     var near = ${f(MIDNIGHT_LOOK.nearTone)} * level / (level + ${f(MIDNIGHT_LOOK.nearKnee)});
     if (isWater) {
-      near = max(near, glow * ${f(MIDNIGHT_LOOK.mirror)} * pow(1.0 - abs(dot(direction, up)), 4.0));
+      near = max(near, glow * ${f(MIDNIGHT_LOOK.mirror)} * pow(max(1.0 - abs(dot(direction, up)), 0.0), 4.0));
     }
     tone = mix(near, glow, haze);
   }

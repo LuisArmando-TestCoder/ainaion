@@ -21,7 +21,7 @@ const PI = 3.14159265;
 ${RAY_SPHERE_WGSL}
 fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
-  return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosine, 1.5));
+  return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cosine, 0.0), 1.5));
 }
 `;
 

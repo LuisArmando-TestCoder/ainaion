@@ -100,7 +100,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     atomicSub(&drawArgs[1], 1u);
     return;
   }
-  let height = mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(unitOf(traits >> 16u), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow)) * ${layer.tallness.toFixed(2)};
+  let height = mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(unitOf(traits >> 16u), 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow)) * ${layer.tallness.toFixed(2)};
   let facing = unitOf(hash3(vec3i(cell, tile.x), SEED + 42u + SALT)) * 2.0 * PI;
   blades[index] = Blade(vec4f(root, height), vec4f(ground, facing), vec4f(meadowColor(root, biome), shadow));
 }

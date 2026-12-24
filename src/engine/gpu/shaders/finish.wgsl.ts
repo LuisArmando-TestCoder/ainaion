@@ -291,7 +291,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       weights += weight;
     }
   }
-  let wanted = clamp(pow(${f(FINISH.eyeKey)} / exp2(total / weights), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, ${f(FINISH.eyeBrightest)});
+  let wanted = clamp(pow(max(${f(FINISH.eyeKey)} / exp2(total / weights), 0.0), ${f(FINISH.eyeShare)}), ${f(FINISH.eyeDarkest)}, ${f(FINISH.eyeBrightest)});
   let before = textureLoad(eyeBefore, vec2i(0), 0).r;
   return vec4f(mix(wanted, before, lens.eye.x), 0.0, 0.0, 1.0);
 }

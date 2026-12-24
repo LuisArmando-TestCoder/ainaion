@@ -294,7 +294,7 @@ fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, uncovere
     beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
   } else {
     let hole = holeSky(direction, seconds);
-    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(uncovered, SUN_HIDES_BEHIND_WHALES);
+    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
     beyond = hole.light + SUN_COLOR * disk;
     faint = stars(hole.direction) * STAR_GAIN * hole.passes;
   }
@@ -596,7 +596,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   let body = seabed * (1.0 + ripples * 0.7) * focus * absorbed + tint * daylight * focus * (1.0 - absorbed);
 
   let facing = max(dot(-direction, n), 0.0);
-  let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+  let fresnel = 0.02 + 0.98 * pow(max(1.0 - facing, 0.0), 5.0);
   let mirrored = reflect(direction, n);
   let lifted = normalize(mirrored + up * max(0.02 - dot(mirrored, up), 0.0));
   let glint = pow(max(dot(lifted, sun), 0.0), 420.0) * sunLight * 22.0;
