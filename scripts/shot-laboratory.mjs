@@ -25,12 +25,7 @@ await page.setViewport({ width: Number(wide), height: Number(tall) });
 await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await mkdir(folder, { recursive: true });
-const settle = () =>
-  page.evaluate(() => {
-    const { bench } = window.laboratory;
-    for (let step = 0; step < 4000 && !bench.reading()?.isComplete; step++) bench.step();
-    if (!bench.reading()?.isComplete) throw new Error('The jar never came to rest.');
-  });
+const settle = () => page.waitForFunction(() => window.laboratory.bench.picture().reading?.isComplete, { timeout: 60000, polling: 60 });
 await page.waitForFunction(() => window.laboratory, { timeout: 20000 });
 await settle();
 for (const name of wanted.split(',')) {
@@ -63,7 +58,7 @@ for (const name of wanted.split(',')) {
       const isSwapped = drawn.format.startsWith('bgra');
       for (let at = 0; at < width * height; at++) {
         const from = Math.floor(at / width) * bytesPerRow + (at % width) * 4;
-        image.data.set([raw[from + (isSwapped ? 2 : 0)], raw[from + 1], raw[from + (isSwapped ? 0 : 2)], 255], at * 4);
+        image.data.set([raw[from + (isSwapped ? 2 : 0)], raw[from + 1], raw[from + (isSwapped ? 0 : 2)], raw[from + 3]], at * 4);
       }
       pen.putImageData(image, 0, 0);
       still.className = canvas.className;

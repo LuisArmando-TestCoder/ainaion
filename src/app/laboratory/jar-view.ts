@@ -2,9 +2,9 @@
 import { createGpuContext, createJarPass, type JarPass } from '../../engine/gpu/index.ts';
 import { elementOf, leansOn, type Place } from '../../engine/matter/index.ts';
 import type { Bench } from './bench.ts';
-import { INKS, linear, paintOf } from './paint.ts';
+import { linear, paintOf } from './paint.ts';
 
-export const JAR_VIEW = { room: 0.76, closest: 0.6, turnPerSecond: 0.32, dragTurn: 0.008, zoom: 1.6, mostPixels: 1.15e6, easing: 6, rodRadius: 0.13, rodGap: 0.2 } as const;
+export const JAR_VIEW = { room: 0.76, closest: 0.6, turnPerSecond: 0.32, dragTurn: 0.008, zoom: 1.6, mostPixels: 1.15e6, easing: 6, rodRadius: 0.13, rodGap: 0.2, fitsAcross: 1.45 } as const;
 
 export interface JarView {
   readonly draw: (seconds: number) => void;
@@ -13,9 +13,9 @@ export interface JarView {
 
 type Turned = [number, number, number];
 
-export async function createJarView(canvas: HTMLCanvasElement, bench: Bench, isCalm: () => boolean, signal: AbortSignal): Promise<JarView> {
-  const gpu = await createGpuContext(canvas);
-  const pass: JarPass = createJarPass(gpu);
+export async function createJarView(canvas: HTMLCanvasElement, backdrop: HTMLImageElement, bench: Bench, isCalm: () => boolean, signal: AbortSignal): Promise<JarView> {
+  const [gpu] = await Promise.all([createGpuContext(canvas, 'premultiplied'), backdrop.decode()]);
+  const pass: JarPass = createJarPass(gpu, backdrop);
   let yaw = 0.4;
   let pitch = 0.3;
   let scale = 0.4;
@@ -49,8 +49,7 @@ export async function createJarView(canvas: HTMLCanvasElement, bench: Bench, isC
       if (!isHeld && !isCalm()) yaw += seconds * JAR_VIEW.turnPerSecond;
       const { clientWidth: wide, clientHeight: tall } = canvas;
       if (!wide || !tall) return;
-      const molecule = bench.molecule();
-      const places = bench.places();
+      const { molecule, places, searching } = bench.picture();
       const reach = Math.max(0.1, ...places.map((place, atom) => Math.sqrt(place[0] ** 2 + place[1] ** 2 + place[2] ** 2) + radiusOf(molecule.atoms[atom]!)));
       scale += (Math.min(JAR_VIEW.closest, JAR_VIEW.room / reach) - scale) * (1 - Math.exp(-JAR_VIEW.easing * seconds));
       const leans = leansOn(molecule);
@@ -67,20 +66,18 @@ export async function createJarView(canvas: HTMLCanvasElement, bench: Bench, isC
           return { from: moved(a), to: moved(b), radius: (JAR_VIEW.rodRadius * scale) / Math.sqrt(count), paintFrom: paints[from]!, paintTo: paints[to]! };
         });
       });
-      const isNarrow = wide < tall * 0.95;
       const shrink = Math.sqrt(Math.min(1, JAR_VIEW.mostPixels / (wide * tall * devicePixelRatio ** 2))) * devicePixelRatio;
-      const isSearching = bench.searching() < 1;
+      const [glass, room] = [canvas.getBoundingClientRect(), backdrop.getBoundingClientRect()];
+      const cover = Math.max(room.width / backdrop.naturalWidth, room.height / backdrop.naturalHeight);
+      const [seenWide, seenTall] = [backdrop.naturalWidth * cover, backdrop.naturalHeight * cover];
       pass.draw(
         {
           atoms: at.map((place, atom) => ({ place, radius: radiusOf(molecule.atoms[atom]!) * scale, paint: paints[atom]!, lean: Math.max(-1, Math.min(1, leans[atom]!)) })),
           rods,
           seconds: clock,
-          zoom: JAR_VIEW.zoom * Math.min(1, (wide / tall) * (isNarrow ? 1.5 : 1)),
-          centre: [0.5, isNarrow ? 0.54 : 0.43],
-          busy: isSearching ? 1 : 0,
-          dusk: linear(INKS.dusk),
-          sand: linear(INKS.sand),
-          ember: linear(INKS.ember),
+          zoom: JAR_VIEW.zoom * Math.min(1, (wide / tall) * JAR_VIEW.fitsAcross),
+          busy: searching < 1 ? 1 : 0,
+          backdrop: { corner: [(glass.left - room.left + (seenWide - room.width) / 2) / seenWide, (glass.top - room.top + (seenTall - room.height) / 2) / seenTall], size: [glass.width / seenWide, glass.height / seenTall] },
         },
         Math.max(1, Math.round(wide * shrink)),
         Math.max(1, Math.round(tall * shrink)),

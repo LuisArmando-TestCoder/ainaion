@@ -1,16 +1,7 @@
-import { build } from 'esbuild';
+import { bundled } from './bundling.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const result = await build({
-  entryPoints: ['src/app/main.ts'],
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  minify: false,
-  write: false,
-  loader: { '.bin': 'binary', '.txt': 'text' },
-});
-const bundle = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
+const bundle = await bundled('src/app/main.ts');
 const shell = await readFile('src/app/index.html', 'utf8');
 const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');
 await mkdir('dist', { recursive: true });
