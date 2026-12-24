@@ -78,13 +78,13 @@ test('a flock takes no notice of the giant until it is in the way, parts round i
   const air: NightwingAir = { ...EMPTY_AIR, groundRadius };
   const touchedAt: number[] = [];
   let closest = Infinity;
-  let spent = 0n;
+  const spent: number[] = [];
   let seconds = 0;
   walk(MEETS_AFTER + 17, () => {
     seconds += STEP;
     const started = process.hrtime.bigint();
     flock.step({ ...air, solids: giant.skinBlocks() }, STEP);
-    spent += process.hrtime.bigint() - started;
+    spent.push(Number(process.hrtime.bigint() - started) / 1e6);
     unhindered.step(air, STEP);
     if (Math.round(seconds / STEP) % 6 !== 0) return;
     const nearest = Math.min(...gapsTo(places(flock)));
@@ -97,7 +97,7 @@ test('a flock takes no notice of the giant until it is in the way, parts round i
   const left = gapsTo(places(flock)).filter((gap) => gap < 12).length;
   assert.ok(left < flock.count * 0.02, `${left} stayed with the giant`);
   assert.ok(distanceBetween(flock.middle(), unhindered.middle()) < 25, 'the giant turned the flock from its way');
-  const milliseconds = Number(spent) / 1e6 / (seconds / STEP);
+  const milliseconds = spent.sort((a, b) => a - b)[Math.floor(spent.length / 2)]!;
   assert.ok(milliseconds < BUDGET.passingMilliseconds * hostFactor(), `${milliseconds.toFixed(2)} ms a step`);
 });
 

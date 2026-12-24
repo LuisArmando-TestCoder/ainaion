@@ -44,6 +44,7 @@ export interface Moment {
   readonly seatedFor: number;
   readonly hasFlown: boolean;
   readonly foundNoGround: boolean;
+  readonly isOnSand: () => boolean;
 }
 
 export interface Told {
@@ -53,7 +54,7 @@ export interface Told {
 
 const SEEKING: Readonly<Record<Need, string>> = {
   part: 'Bring the parts home. Each one burns where it fell.',
-  sand: 'Dig sand with F. The embers will melt it into glass.',
+  sand: 'Find sand. The embers will melt it into glass.',
   iron: 'Find a stone and draw out its iron.',
   hydrogen: 'Wade into water and draw out its hydrogen.',
 };
@@ -65,6 +66,8 @@ const OFFERED: Readonly<Record<AtHand, string>> = {
   hydrogen: 'Hold E to draw hydrogen from the water.',
   ship: 'Press E to climb in.',
 };
+
+const DIG_HERE = 'Hold F to dig sand. The embers will melt it into glass.';
 
 const NAMES: Readonly<Record<Need, string>> = { part: 'Parts', sand: 'Glass', iron: 'Iron', hydrogen: 'Hydrogen' };
 const tallyOf = ({ held }: Story): string => NEEDS.map((need) => `${NAMES[need]} ${held[need]} of ${STORY.needs[need]}`).join('   ');
@@ -88,7 +91,7 @@ export function toldBy(story: Story, moment: Moment): Told {
     case 'searching':
       return { line: offered ?? 'Follow the smoke. The largest wreck may still be breathing.', tally: '' };
     case 'gathering':
-      return { line: offered ?? SEEKING[nextNeed(story)!], tally: tallyOf(story) };
+      return { line: offered ?? (nextNeed(story) === 'sand' && moment.isOnSand() ? DIG_HERE : SEEKING[nextNeed(story)!]), tally: tallyOf(story) };
     case 'forging':
       return { line: 'Two ships become one.', tally: '' };
     case 'whole':

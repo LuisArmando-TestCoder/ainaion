@@ -17,7 +17,7 @@ import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { LONG_SHADOWS, TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 const R = SAND_RIPPLE;
 
@@ -361,11 +361,11 @@ fn groundLook(in: VertexOut, trodden: bool) -> vec4f {
   } else {
     shadow = facing;
   }
-  shadow = mix(shadow, facing, smoothstep(80.0, SHADOW_REACH, viewDistance)) * sandLit;
+  shadow = mix(shadow, facing, smoothstep(SHADOW_REACH * ${LONG_SHADOWS.keepsOver}, SHADOW_REACH, viewDistance)) * sandLit;
   let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = n - up * dot(n, up) * 0.4 * powder;
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6);
-  let contrast = clamp(sharpness * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
+  let contrast = clamp(sharpness * (1.0 + ${LONG_SHADOWS.lifts} * lowSunOver(p, sun)) * (dot(flattened, sun) + 0.25 * meadow), 0.0, 1.0) * shadow;
   let tone = in.climate.w;
   let rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
   var grassColor = MEADOW;

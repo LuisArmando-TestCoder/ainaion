@@ -1,5 +1,8 @@
 /** @central Fog with depth. The space in front of the lens is cut into columns and slices; each piece is lit by the sunlight that trees, stone, hills, clouds and bodies let through, so gaps become beams. A column is summed from the lens outward, and FOG_LOOKUP_WGSL reads what lies between the lens and any distance. FOG in fog-look.ts holds the measures. */
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
+import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { VALLEY_LID_WGSL } from '../valley-mist.ts';
+import { VALLEY_MIST } from './valley-mist-look.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { FOG } from './fog-look.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
@@ -16,7 +19,12 @@ struct Fog {
 
 fn fogWithin(uv: vec2f, metres: f32) -> Fog {
   let slice = sqrt(clamp(metres / ${f(FOG.reach)}, 0.0, 1.0)) * ${f(FOG.slices)};
-  let found = textureSampleLevel(fogVolume, lutSampler, vec3f(uv, (slice - 0.5) / ${f(FOG.slices)}), 0.0);
+  let deep = (slice - 0.5) / ${f(FOG.slices)};
+  let aside = vec2f(${f(FOG.smoothsTexels / FOG.across)}, ${f(FOG.smoothsTexels / FOG.high)});
+  let found = 0.25 * (textureSampleLevel(fogVolume, lutSampler, vec3f(uv + aside, deep), 0.0)
+    + textureSampleLevel(fogVolume, lutSampler, vec3f(uv - aside, deep), 0.0)
+    + textureSampleLevel(fogVolume, lutSampler, vec3f(uv + vec2f(aside.x, -aside.y), deep), 0.0)
+    + textureSampleLevel(fogVolume, lutSampler, vec3f(uv + vec2f(-aside.x, aside.y), deep), 0.0));
   let fog = mix(vec4f(0.0, 0.0, 0.0, 1.0), found, clamp(slice, 0.0, 1.0));
   return Fog(fog.rgb, fog.a);
 }
@@ -27,11 +35,14 @@ export function fogWgsl(seed: number): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 @group(1) @binding(0) var fogColumns: texture_storage_3d<rgba16float, write>;
+@group(1) @binding(1) var valleyLids: texture_2d_array<f32>;
 ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
 ${CLOUD_SHADE_WGSL}
+${EVENING_SKY_WGSL}
+${VALLEY_LID_WGSL}
 const FOG_SLICES = ${FOG.slices};
 
 fn sliceMetres(slice: f32) -> f32 {
@@ -58,22 +69,31 @@ fn woodedAt(p: vec3f, metres: f32) -> f32 {
   return near * (1.0 - open);
 }
 
+fn pooledAt(p: vec3f, metres: f32, billow: f32) -> f32 {
+  let under = valleyLid(normalize(p)) - length(p) + PLANET_RADIUS + (billow - 1.0) * 3.0;
+  return smoothstep(0.0, ${f(VALLEY_MIST.thickensOver)}, under) * mix(${f(VALLEY_MIST.leastNear)}, 1.0, smoothstep(${VALLEY_MIST.drawsBack.map(f).join(', ')}, metres));
+}
+
 @compute @workgroup_size(8, 8)
 fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
   let uv = (vec2f(id.xy) + 0.5) / vec2f(${f(FOG.across)}, ${f(FOG.high)});
   let lens = frame.camera.xyz;
   let direction = normalize(unproject(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0001) - lens);
-  let origin = lens + direction * entryMetres(lens, direction);
+  let entered = entryMetres(lens, direction);
+  let origin = lens + direction * entered;
   let sun = frame.sun.xyz;
   let up = normalize(origin);
   let elevation = dot(up, sun);
   let below = 1.0 - smoothstep(${f(FOG.thinsFrom)}, ${f(FOG.goneBy)}, length(origin) - PLANET_RADIUS);
   let lowSun = smoothstep(${f(FOG.highestSun)}, ${f(FOG.fullBelow)}, elevation) * smoothstep(${f(FOG.lowestSun)}, 0.0, elevation);
-  let strength = (${f(FOG.density)} * lowSun + ${f(FOG.dayDensity)}) * below;
+  let evening = eveningShare(lens, sun);
+  let pooling = ${f(VALLEY_MIST.density)} * lowSun * (1.0 - smoothstep(${f(VALLEY_MIST.thinsFrom)}, ${f(VALLEY_MIST.goneBy)}, length(origin) - PLANET_RADIUS));
+  let strength = (${f(FOG.density)} * lowSun * mix(1.0, ${f(VALLEY_MIST.evenShare)}, evening) + ${f(FOG.dayDensity)}) * below;
   let veil = frame.lightTint.w * below;
   let toward = dot(direction, sun);
   let phase = mix(henyeyGreenstein(toward, ${f(FOG.forward)}), 0.25 / PI, ${f(FOG.scatteredEvenly)}) * ${f(FOG.sunShare)};
-  let sky = skyAmbient(up, sun) * ${f(FOG.skyShare)};
+  let skyward = normalize(direction - up * (dot(direction, up) - 0.12));
+  let sky = mix(skyAmbient(up, sun) * ${f(FOG.skyShare)}, eveningSky(skyward, up, sun) * ${f(VALLEY_MIST.glow)}, evening);
   let offset = interleaved(vec2f(id.xy), 0.0);
   var light = vec3f(0.0);
   var transmittance = 1.0;
@@ -84,7 +104,8 @@ fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
     let height = max(length(p) - SEA_RADIUS, 0.0);
     let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
     let wooded = below * woodedAt(p, near);
-    let density = (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
+    let pooled = select(0.0, pooling * pooledAt(origin + direction * 0.5 * (near + far), entered + near, billow), pooling > 0.0);
+    let density = pooled * max(billow, 0.0) + (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
     let kept = exp(-density * (far - near));
     if (transmittance * (1.0 - kept) > 0.0002) {
       let leaves = leavesPassed(origin, direction, near, far, offset);

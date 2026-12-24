@@ -1,4 +1,4 @@
-import { ATMOSPHERE, MOONLIGHT, type Rgb } from '../../world/atmosphere.ts';
+import { ATMOSPHERE, LONG_AIR, MOONLIGHT, type Rgb } from '../../world/atmosphere.ts';
 
 export const TRANSMITTANCE_SIZE = [256, 64] as const;
 export const MULTI_SCATTERING_SIZE = 32;
@@ -19,6 +19,7 @@ const OZONE_HALF_WIDTH = ${f32(ATMOSPHERE.ozoneWidth / 2)};
 const GROUND_ALBEDO = ${f32(ATMOSPHERE.groundAlbedo)};
 const MOONLIGHT_FRACTION = ${f32(MOONLIGHT.fullMoonFraction)};
 const MOONLIGHT_TINT = ${vec3(MOONLIGHT.tint)};
+const LONG_AIR_RADIUS = ${f32(LONG_AIR.planetRadius)};
 const TRANSMITTANCE_SIZE = vec2f(${TRANSMITTANCE_SIZE[0]}.0, ${TRANSMITTANCE_SIZE[1]}.0);
 const MULTI_SCATTERING_SIZE = ${MULTI_SCATTERING_SIZE}.0;
 
@@ -29,7 +30,10 @@ struct Medium {
 }
 
 fn mediumAt(p: vec3f) -> Medium {
-  let h = max(length(p) - PLANET_RADIUS, 0.0);
+  return mediumOver(max(length(p) - PLANET_RADIUS, 0.0));
+}
+
+fn mediumOver(h: f32) -> Medium {
   let rayleigh = RAYLEIGH_SCATTERING * exp(-h / RAYLEIGH_HEIGHT);
   let mieDensity = exp(-h / MIE_HEIGHT);
   let ozone = OZONE_ABSORPTION * max(0.0, 1.0 - abs(h - OZONE_CENTER) / OZONE_HALF_WIDTH);
@@ -68,6 +72,31 @@ fn transmittanceRMu(uv: vec2f) -> vec2f {
     mu = clamp((horizon * horizon - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
   }
   return vec2f(r, mu);
+}
+
+fn horizonOver(radius: f32, height: f32) -> f32 {
+  let share = radius / (radius + height);
+  return -sqrt(max(1.0 - share * share, 0.0));
+}
+
+struct AirRay {
+  start: f32,
+  along: f32,
+  length: f32,
+}
+
+fn longAir(r: f32, mu: f32) -> AirRay {
+  let height = max(r - PLANET_RADIUS, 0.0);
+  let near = horizonOver(PLANET_RADIUS, height);
+  let far = horizonOver(LONG_AIR_RADIUS, height);
+  let along = far + (max(mu, near) - near) / (1.0 - near) * (1.0 - far);
+  let start = LONG_AIR_RADIUS + height;
+  let top = LONG_AIR_RADIUS + ATMOSPHERE_RADIUS - PLANET_RADIUS;
+  return AirRay(start, along, -start * along + sqrt(max(start * start * (along * along - 1.0) + top * top, 0.0)));
+}
+
+fn heightAlong(ray: AirRay, metres: f32) -> f32 {
+  return max(sqrt(ray.start * ray.start + 2.0 * ray.start * ray.along * metres + metres * metres) - LONG_AIR_RADIUS, 0.0);
 }
 
 fn multiScatteringUv(r: f32, cosSun: f32) -> vec2f {

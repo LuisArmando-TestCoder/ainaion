@@ -24,13 +24,11 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let rMu = transmittanceRMu((vec2f(id.xy) + 0.5) / TRANSMITTANCE_SIZE);
-  let origin = vec3f(0.0, rMu.x, 0.0);
-  let direction = vec3f(sqrt(max(1.0 - rMu.y * rMu.y, 0.0)), rMu.y, 0.0);
-  let span = max(raySphere(origin, direction, ATMOSPHERE_RADIUS).y, 0.0);
-  let stepLength = span / ${TRANSMITTANCE_STEPS}.0;
+  let ray = longAir(rMu.x, rMu.y);
+  let stepLength = ray.length / ${TRANSMITTANCE_STEPS}.0;
   var depth = vec3f(0.0);
   for (var i = 0; i < ${TRANSMITTANCE_STEPS}; i++) {
-    depth += mediumAt(origin + direction * (f32(i) + 0.5) * stepLength).extinction * stepLength;
+    depth += mediumOver(heightAlong(ray, (f32(i) + 0.5) * stepLength)).extinction * stepLength;
   }
   textureStore(transmittanceOut, id.xy, vec4f(exp(-depth), 1.0));
 }

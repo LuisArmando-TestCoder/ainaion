@@ -12,6 +12,7 @@ const BUDGET = {
   'far-portal': { points: 6.9e6, passes: 52 },
   'sand-grass': { points: 2.9e6, passes: 42, hour: 'noon' },
   medusas: { points: 2.6e6, passes: 42 },
+  evening: { points: 5.2e6, passes: 42 },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;

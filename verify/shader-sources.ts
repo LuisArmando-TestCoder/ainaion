@@ -1,6 +1,7 @@
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
 import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
+import { valleyBakeWgsl } from '../src/engine/gpu/valley-mist.ts';
 import { multiScatteringBakeWgsl, transmittanceBakeWgsl } from '../src/engine/gpu/shaders/atmosphere-bake.wgsl.ts';
 import { worleyWgsl } from '../src/engine/gpu/shaders/cloud-noise.wgsl.ts';
 import { compositeWgsl, skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
@@ -141,6 +142,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'tree strands': glowTreeDrawWgsl(),
   'height bake': bakeWgsl(SEED),
   'surface bake': surfaceBakeWgsl(SEED),
+  'valley lid bake': valleyBakeWgsl(SEED),
   transmittance: transmittanceBakeWgsl(),
   'multiple scattering': multiScatteringBakeWgsl(),
   worley: worleyWgsl([4, 8, 16, 32], SEED),

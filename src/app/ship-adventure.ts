@@ -237,7 +237,7 @@ export function createShipAdventure({ flock, world, space, stepOutAt, boarded, m
     },
     quake: () => events.reduce((sum, { kind, at }) => sum + (kind === 'blast' ? ADVENTURE.quakes.blast : kind === 'lands' ? ADVENTURE.quakes.lands * nearness(at) : 0), 0),
     words: () => {
-      const told = toldBy(journey.story(), { atHand: atHand(), seat: cockpit.mode(), now, seatedFor: cockpit.seatedFor(), hasFlown: cockpit.hasFlown(), foundNoGround: cockpit.foundNoGround() });
+      const told = toldBy(journey.story(), { atHand: atHand(), seat: cockpit.mode(), now, seatedFor: cockpit.seatedFor(), hasFlown: cockpit.hasFlown(), foundNoGround: cockpit.foundNoGround(), isOnSand: world.isOnSand });
       const craft = cockpit.craft();
       if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Climb out of the air before the hyperdrive.', tally: '', held: 0 };
       if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Release H to drop out.' : 'Charging the hyperdrive.', tally: '', held: isLeaping(craft) ? 0 : craft.leap };

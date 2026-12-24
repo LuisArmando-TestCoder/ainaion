@@ -17,6 +17,7 @@ export const FOG = {
   goneBy: 60,
   groundSteps: 5,
   shadeTaps: 2,
+  smoothsTexels: 0.8,
   forward: 0.65,
   scatteredEvenly: 0.25,
   sunShare: 1.4,

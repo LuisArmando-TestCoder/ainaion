@@ -1,5 +1,19 @@
+/** @central Where the ground lies, read on the GPU from the stored heights, and the shadow hills throw. LONG_SHADOWS makes that shadow reach far and stay crisp while the sun is low, in the same number of steps. */
 import { CHUNK_COUNT, FACES, GRID_SIDE, HEIGHT_SIDE, HEIGHTS_PER_CHUNK } from '../../world/cube-sphere.ts';
 import { PLANET } from '../../world/terrain-params.ts';
+
+export const LONG_SHADOWS = {
+  lowFrom: 0.4,
+  lowBy: 0.14,
+  reachMetres: 190,
+  growsFromMetres: 0.6,
+  soft: 6,
+  sharp: 26,
+  stepsNear: 32,
+  stepsFar: 14,
+  keepsOver: 0.72,
+  lifts: 0.4,
+} as const;
 
 const vector = (v: readonly number[]): string => `vec3f(${v.map((x) => x.toFixed(1)).join(', ')})`;
 
@@ -77,17 +91,24 @@ fn terrainHeight(direction: vec3f) -> f32 {
   return mix(top, bottom, place.share.y);
 }
 
-const SHADOW_STEPS_NEAR = 32;
-const SHADOW_STEPS_FAR = 8;
+const SHADOW_STEPS_NEAR = ${LONG_SHADOWS.stepsNear};
+const SHADOW_STEPS_FAR = ${LONG_SHADOWS.stepsFar};
 
 fn shadowSteps(viewDistance: f32) -> i32 {
   return i32(mix(f32(SHADOW_STEPS_NEAR), f32(SHADOW_STEPS_FAR), smoothstep(20.0, 250.0, viewDistance)));
+}
+
+fn lowSunOver(p: vec3f, sun: vec3f) -> f32 {
+  return 1.0 - smoothstep(${LONG_SHADOWS.lowBy.toFixed(3)}, ${LONG_SHADOWS.lowFrom.toFixed(3)}, dot(p, sun) / length(p));
 }
 
 fn terrainShadow(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   var visibility = 1.0;
   var t = 0.08;
   let stride = 48.0 / f32(steps);
+  let low = lowSunOver(origin, sun);
+  let edge = mix(${LONG_SHADOWS.soft.toFixed(1)}, ${LONG_SHADOWS.sharp.toFixed(1)}, low);
+  let growth = (pow(${(LONG_SHADOWS.reachMetres / LONG_SHADOWS.growsFromMetres).toFixed(3)}, 1.0 / f32(steps)) - 1.0) * low;
   for (var step = 0; step < steps; step++) {
     let p = origin + sun * t;
     let r = length(p);
@@ -98,8 +119,8 @@ fn terrainShadow(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
     if (clearance < 0.0) {
       return 0.0;
     }
-    visibility = min(visibility, 6.0 * clearance / t);
-    t += max(0.12, clearance * 0.6) * stride;
+    visibility = min(visibility, edge * clearance / t);
+    t += max(max(0.12, clearance * 0.6) * stride, t * growth);
   }
   return smoothstep(0.0, 1.0, visibility);
 }
