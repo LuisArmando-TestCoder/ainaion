@@ -1,4 +1,4 @@
-/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out. Only a trunk that stands between the lens and the being is drawn see-through, by its own fragment entry. FOREST_LOOK holds the tunable parts. */
+/** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
@@ -31,6 +31,8 @@ export const FOREST_WIND = {
 export const FOREST_LOOK = {
   goneByLens: 0.75,
   clearOfLens: 2.1,
+  greenGoneByLens: 1.1,
+  greenClearOfLens: 2.4,
   woodGoneByLens: 0.35,
   woodClearOfLens: 1.3,
   veilWide: 0.45,
@@ -203,7 +205,6 @@ fn hangOf(swing: f32, along: f32, own: f32, state: TreeState, up: vec3f) -> vec3
 }
 
 fn keptFromSight(root: vec3f, matter: u32) -> f32 {
-  let away = distance(root, frame.camera.xyz);
   if (matter == WOOD) {
     return 1.0;
   }
@@ -211,7 +212,7 @@ fn keptFromSight(root: vec3f, matter: u32) -> f32 {
   let share = clamp(dot(root - frame.camera.xyz, being) / max(dot(being, being), 1e-3), 0.0, 1.0);
   let aside = distance(root, frame.camera.xyz + being * share);
   let clears = select(1.0, smoothstep(${f(FOREST_LOOK.clearsBeing)}, ${f(FOREST_LOOK.clearedBy)}, aside), share < 1.0 && dot(being, being) < 900.0);
-  return clears * smoothstep(${f(FOREST_LOOK.goneByLens)}, ${f(FOREST_LOOK.clearOfLens)}, away);
+  return clears * smoothstep(${f(FOREST_LOOK.goneByLens)}, ${f(FOREST_LOOK.clearOfLens)}, distance(root, frame.camera.xyz));
 }
 
 @vertex
@@ -223,12 +224,11 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   let up = normalize(tree.foot.xyz);
   let rest = tree.foot.xyz + treeScaled(tree, in.root);
   let root = rest + swayOf(in.root, tree, state);
-  let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let offset = treeScaled(tree, flutterOf(in.offset.xyz * OFFSET_SPAN, fract(own + tree.ahead.w), matter, distance(rest, frame.camera.xyz), state)) + hangOf(select(in.offset.w, 0.0, matter == WOOD), f32(in.traits.z) / 255.0, own, state, up);
+  let size = bandSize(matter, own, tree.look.y) * keptFromSight(root, matter) * select(1.0, 0.0, cutAway(root));
   let world = root + offset * size;
-  let clip = frame.viewProjection * vec4f(world, 1.0);
   var out: TreeOut;
-  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), clip, size > 0.01);
+  out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.world = world;
   out.normal = treeTurned(tree, in.normal.xyz);
   out.local = in.root + in.offset.xyz * OFFSET_SPAN + vec3f(tree.ahead.w * 60.0);
@@ -311,6 +311,10 @@ fn veilAt(world: vec3f) -> f32 {
   return max(opened, ${f(FOREST_LOOK.veilKeeps)}) * smoothstep(${f(FOREST_LOOK.woodGoneByLens)}, ${f(FOREST_LOOK.woodClearOfLens)}, length(away));
 }
 
+fn greenAt(world: vec3f) -> f32 {
+  return smoothstep(${f(FOREST_LOOK.greenGoneByLens)}, ${f(FOREST_LOOK.greenClearOfLens)}, distance(world, frame.camera.xyz));
+}
+
 @fragment
 fn treeFragment(in: TreeOut) -> @location(0) vec4f {
   return litTree(in);
@@ -318,8 +322,10 @@ fn treeFragment(in: TreeOut) -> @location(0) vec4f {
 
 @diagnostic(off, derivative_uniformity)
 @fragment
-fn veilFragment(in: TreeOut) -> @location(0) vec4f {
-  if (in.kinds.x == WOOD && veilAt(in.world) < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
+fn veilFragment(in: TreeOut, @builtin(front_facing) isInnerSide: bool) -> @location(0) vec4f {
+  let isWood = in.kinds.x == WOOD;
+  let kept = select(greenAt(in.world), veilAt(in.world), isWood);
+  if ((isWood && isInnerSide) || kept < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
     discard;
   }
   return litTree(in);
