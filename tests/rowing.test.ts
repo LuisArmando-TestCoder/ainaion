@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { renderWater } from '../src/app/audio/bubbles.ts';
+import { DRY_LIMB, limbSound, type Wetness } from '../src/app/audio/water-voice.ts';
 import { createBoatHint, createRowersEyes, createRowingHands, handsFrom, HANDS_STILL, type HandsCommand } from '../src/app/rowing.ts';
 import { STILL, steerIntent } from '../src/app/steering.ts';
 import { SWIM } from '../src/engine/anim/swim.ts';
@@ -11,9 +13,10 @@ import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
 import { cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BOAT_ROW_FLOATS, BOARDING, createBoating, type Boating, type OarCommands, ROWS_PER_BOAT } from '../src/engine/physics/boating.ts';
-import { oarPlaced, overHull, hullPlaced, placedInside, placedPoint, PORT, portOf, STARBOARD, surgeOf } from '../src/engine/physics/rowboat.ts';
+import { bladeAt, oarPlaced, overHull, hullPlaced, placedInside, placedPoint, PORT, portOf, STARBOARD, surgeOf } from '../src/engine/physics/rowboat.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
 import type { Ground } from '../src/engine/physics/walker.ts';
+import { createRng } from '../src/engine/rng/rng.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { mooringsOf, sanctuaryWaters, shoreSideOf, type KeptClear, type Mooring } from '../src/engine/world/moorings.ts';
 import { halfBeamAt, insideAt, OAR, ROWBOAT, sheerAt } from '../src/engine/world/rowboat.ts';
@@ -149,6 +152,50 @@ test('the shore and the waters of a sanctuary stop the boat', () => {
   const sanctuary: KeptClear = { up: normalize([0, 30, SEA]), metres: 12 };
   const inside = deepest(aboard(lake(3), [sanctuary]), (boat) => sanctuary.metres - distanceBetween(boat.up, sanctuary.up) * SEA);
   assert.ok(inside < 0, `the boat went ${inside} m over the sanctuary`);
+});
+
+test('rowing along a beach, an oar over the sand makes no splash, and every sound the oars make can be played', () => {
+  const channel: Ground = { under: (direction) => ({ radius: SEA + Math.max(-0.6, Math.min(1, (Math.abs(direction[0]) * SEA - 2.1) * 2)) }), sea: SEA };
+  const { simulation, boating, row } = aboard(channel);
+  const random = createRng(3);
+  const wetness = new Map<string, Wetness>();
+  let overSand = 0;
+  let splashed = 0;
+  row(pull(1, 1, { hard: true }), 30, () => {
+    const beached = boating.boats().flatMap((boat) => [PORT, STARBOARD].map((side) => ({ limb: side === PORT ? 'handL' : 'handR', height: channel.under(normalize(bladeAt(boat, side as 0 | 1))).radius - SEA }))).filter(({ height }) => height > 0.1);
+    for (const limb of simulation.limbsInWater()) {
+      const heard = limbSound(limb, wetness.get(limb.limb) ?? DRY_LIMB, STEP, random);
+      wetness.set(limb.limb, heard.wetness);
+      if (beached.some((oar) => oar.limb === limb.limb)) {
+        overSand += 1;
+        assert.ok(limb.under === 0 && limb.waterDepth === 0 && limb.crossing !== 'in', 'an oar splashed on dry sand');
+      }
+      if (heard.sound.bubbles.length === 0 && !heard.sound.slap) continue;
+      splashed += 1;
+      const samples = renderWater(8000, heard.sound.bubbles, heard.sound.slap, random);
+      assert.ok(samples.length > 0 && samples.every(Number.isFinite), 'a splash came out empty');
+    }
+  });
+  assert.ok(overSand > 60, `the oars were over the sand for only ${overSand} steps`);
+  assert.ok(splashed > 0, 'the oars never made a sound');
+});
+
+test('no foot presses the ground while the being rides, in a boat or in the ship, and both feet press again after it', () => {
+  const { simulation, boating, row } = aboard();
+  const printed = simulation.footprints.count();
+  row(BOTH, 5, () => assert.deepEqual([simulation.isOnFoot(), simulation.footDrags()], [false, []]));
+  assert.equal(simulation.footprints.count(), printed);
+  simulation.stepAboard();
+  settled({ simulation, boating, row }, false);
+  row(pull(0, 0), STEP / 2);
+  assert.deepEqual([simulation.isOnFoot(), simulation.footDrags().length], [true, 2]);
+  const { position, forward } = simulation.walker();
+  for (let steps = 0; steps < 60; steps++) {
+    simulation.ride(position, forward, STEP);
+    assert.deepEqual([simulation.isOnFoot(), simulation.footDrags()], [false, []]);
+  }
+  row(pull(0, 0), STEP);
+  assert.deepEqual([simulation.isOnFoot(), simulation.footDrags().length], [true, 2]);
 });
 
 test('the rower sits in the hull with both hands on the oars and every joint in range', () => {

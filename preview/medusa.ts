@@ -186,6 +186,7 @@ async function open(): Promise<void> {
   document.body.dataset.state = 'running';
   if (new URLSearchParams(location.search).has('frozen')) return;
   startFixedStepLoop({
+    stopped: (error) => console.error(error),
     step: (passed) => {
       seconds += passed;
       advance(seconds, passed);

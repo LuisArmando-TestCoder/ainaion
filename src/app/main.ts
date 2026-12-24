@@ -63,6 +63,8 @@ const WADING_METRES = 0.25;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 function showFailure(message: string): void {
   if (document.body.dataset.state === 'failed') return;
   const notice = document.getElementById('notice');
@@ -551,7 +553,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   if (!params.has('frozen') && !params.has('at')) watchCrossing();
   document.body.dataset.state = 'running';
   if (params.has('frozen')) return;
-  startFixedStepLoop({ step, draw, timeScale: motion.pace }, signal);
+  startFixedStepLoop({ step, draw, timeScale: motion.pace, stopped: (error) => showFailure(`The world stopped on an error. Reload the page to go on. ${reasonOf(error)}`) }, signal);
 }
 
 function play(): void {
@@ -562,7 +564,7 @@ function play(): void {
   };
   document.body.dataset.state = 'loading';
   begin(playing.signal, restart).catch((error: unknown) => {
-    if (!playing.signal.aborted) showFailure(error instanceof Error ? error.message : String(error));
+    if (!playing.signal.aborted) showFailure(reasonOf(error));
   });
 }
 

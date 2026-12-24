@@ -46,6 +46,7 @@ import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/
 export interface Simulation {
   readonly ground: Ground;
   readonly footprints: FootprintField;
+  readonly isOnFoot: () => boolean;
   readonly footDrags: () => readonly FootDrag[];
   readonly ripples: RippleField;
   readonly wind: WindField;
@@ -143,8 +144,10 @@ const DIP_RIPPLE = 1.1;
 function bladesAsLimbs(blades: readonly Blade[], before: readonly Blade[], feet: readonly LimbInWater[], seconds: number, waters: Waters): readonly LimbInWater[] {
   const oars = blades.map((blade, index): LimbInWater => {
     const was = before[index] ?? blade;
-    const crossing = blade.isWet === was.isWet ? null : blade.isWet ? 'in' : 'out';
-    return { limb: blade.side === STARBOARD ? 'handR' : 'handL', position: scale(normalize(blade.at), Math.max(length(blade.at), waters.waterRadius)), under: blade.under, waterDepth: waterDepthOver(blade.at, waters), speed: distanceBetween(blade.at, was.at) / seconds, crossing };
+    const waterDepth = Math.max(0, waterDepthOver(blade.at, waters));
+    const [isWet, wasWet] = [blade.isWet && waterDepth > 0, was.isWet && waterDepthOver(was.at, waters) > 0];
+    const crossing = isWet === wasWet ? null : isWet ? 'in' : 'out';
+    return { limb: blade.side === STARBOARD ? 'handR' : 'handL', position: scale(normalize(blade.at), Math.max(length(blade.at), waters.waterRadius)), under: isWet ? blade.under : 0, waterDepth, speed: distanceBetween(blade.at, was.at) / seconds, crossing };
   });
   return [...feet.map((foot) => ({ ...foot, under: 0, waterDepth: 0, crossing: null })), ...oars];
 }
@@ -195,6 +198,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position));
   let isFriend = false;
+  let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
@@ -295,8 +299,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       if (swayed > WAKE.swayFrom) ripples.addFromHull('swell', scale(ride.middle, waters.waterRadius), elapsed, Math.min(1, swayed / WAKE.swayFull));
       [sinceSwell, swayed] = [0, 0];
     }
-    const splashes = ride.dips.map((dip) => noiseAt('stroke', dip.at, STROKE_SPLASH * dip.force, true, waters));
-    ride.dips.forEach((dip) => ripples.add(dip.at, elapsed, DIP_RIPPLE * dip.force));
+    const dips = ride.dips.filter(({ at }) => waterDepthOver(at, waters) > 0);
+    const splashes = dips.map((dip) => noiseAt('stroke', dip.at, STROKE_SPLASH * dip.force, true, waters));
+    dips.forEach((dip) => ripples.add(dip.at, elapsed, DIP_RIPPLE * dip.force));
     wetLimbs = bladesAsLimbs(ride.blades, blades, wetLimbs.slice(0, 2), seconds, waters);
     blades = ride.blades;
     const arrived = joined(ride.pose, ride.hands, seconds);
@@ -314,6 +319,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     shield: () => shield,
     step: (intent, seconds, demands = []) => {
       const isRowing = boating?.isAboard() === true;
+      isOnFoot = !isRowing;
       const moved = isRowing ? row(boating, intent, seconds) : walk(intent, seconds);
       boating?.drift(elapsed, seconds);
       [shownBefore, shown] = [shown, moved.pose];
@@ -343,6 +349,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       }
     },
     ride: (at, forward, seconds) => {
+      isOnFoot = false;
       const moved = sub(at, walker.position);
       walker = { ...walker, position: at, forward: normalize(tangentPart(forward, normalize(at))), speed: 0, fallSpeed: 0, grounded: false, swim: 0, wading: 0 };
       shown = Object.fromEntries(Object.entries(shown).map(([joint, place]) => [joint, add(place, moved)])) as unknown as BodyPose;
@@ -373,7 +380,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       elapsed += Math.max(0, seconds);
     },
     walker: () => walker,
-    footDrags: () => SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))),
+    isOnFoot: () => isOnFoot,
+    footDrags: () => (isOnFoot ? SIDES.map((side) => dragOf(shown, side, footingAround(ground, walker))) : []),
     body: () => shown,
     hands: () => hands,
     headTurn: () => headTurn,
