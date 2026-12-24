@@ -1,7 +1,7 @@
 /** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow rock is silver and blue-grey under deep moss. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
-import { CASTER_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -27,7 +27,6 @@ export const ROCK_LOOK = {
   shelfSand: 0.75,
   mossUntil: 34,
   wet: 0.12,
-  sunBounce: 0.2,
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
@@ -52,7 +51,7 @@ export function rockWgsl(seed: number): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${CASTER_SHADOW_WGSL}
+${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${MOSS_WGSL}
 ${ROCK_PLACEMENT_WGSL}
@@ -178,8 +177,8 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let view = normalize(frame.camera.xyz - in.world);
   let sheen = pow(clamp(dot(n, normalize(sun + view)), 0.0, 1.0), 24.0) * ${f(ROCK_LOOK.wet)};
   let crevice = 0.72 + 0.28 * smoothstep(-0.6, 0.4, stone.relief);
-  let ambient = skyAmbient(n, sun) * frame.shadeTint.rgb * mix(0.55, 1.0, smoothstep(0.0, 1.5, in.rise)) * crevice;
-  let bounced = sunLight * ${f(ROCK_LOOK.sunBounce)} * max(dot(up, sun), 0.0) * (0.5 - 0.5 * dot(n, up));
+  let ambient = skyFacing(n, up, sun) * frame.shadeTint.rgb * mix(0.55, 1.0, smoothstep(0.0, 1.5, in.rise)) * crevice;
+  let bounced = groundLight(n, up, sun, sunLight);
   return vec4f(stone.paint * (sunLight * facing * shadow + ambient + bounced) + sheen * sunLight * shadow, 1.0);
 }
 `;

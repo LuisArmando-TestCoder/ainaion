@@ -4,10 +4,10 @@ import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
 import { MATTERS, type Matter } from '../../world/garden-part.ts';
 import { LEAF_SNOW } from '../../world/leaf-snow.ts';
-import { LIGHT_POOL } from '../../world/light-pool.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -28,6 +28,7 @@ ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${SOLID_STRUCT_WGSL}
 ${PALETTE_BLEND_WGSL}
+${PASSING_SHADE_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${FLOATING_LANTERN_WGSL}
 struct Paint {
@@ -43,7 +44,6 @@ const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMe
 const LAMP = ${matter('lamp')};
 const FLAME = ${matter('flame')};
 const LEAF = ${matter('leaf')};
-const POOL = ${matter('pool')};
 const GLOW = ${vec3(SOLIDS.glow)};
 
 struct SolidIn {
@@ -109,11 +109,9 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   } else if (MOTION[kind] == ${motion('float')}) {
     let pose = floatingLanternPose(sunHeight, frame.camera.w, own);
     lit = pose.lit;
-    if (kindOfMatter != POOL) {
-      upright = normalize(up + basis[0] * pose.sway.x + basis[1] * pose.sway.y);
-      root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
-      turn += pose.turn;
-    }
+    upright = normalize(up + basis[0] * pose.sway.x + basis[1] * pose.sway.y);
+    root += basis[0] * pose.offset.x + up * pose.offset.y + basis[1] * pose.offset.z + (up - upright) * ${f(FLOATING_LANTERNS.hangsFromMetres)};
+    turn += pose.turn;
   } else if (MOTION[kind] == ${motion('sway')}) {
     let bend = swaying(at.y, root, own);
     at.x += bend.x;
@@ -131,16 +129,10 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let reach = REACHES[kind];
   let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz));
   var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
-  var glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
-  if (kindOfMatter == POOL) {
-    let ground = groundPoint(normalize(world));
-    world = ground + normalize(ground) * ${f(LIGHT_POOL.liftMetres)};
-    let flicker = 1.0 + ${f(LIGHT_POOL.flicker)} * (sin(frame.camera.w * 11.0 + own * 30.0) * 0.6 + sin(frame.camera.w * 17.3 + own * 50.0) * 0.4);
-    glow = color * grown * select(lit, flicker * mix(0.25, 1.0, lit), MOTION[kind] == ${motion('still')});
-  }
+  let glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   var out: SolidOut;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
-  if (grown < 0.02) {
+  out.clip = clipOf(world);
+  if (grown < 0.02 || (CASTS && kindOfMatter == FLAME)) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
@@ -179,10 +171,6 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
     discard;
   }
-  if (in.matter == POOL) {
-    let near = 1.0 - in.rise;
-    return vec4f(in.glow * near * near * near, 0.0);
-  }
   if (in.matter == FLAME) {
     return vec4f(flameLight(in), 1.0);
   }
@@ -192,7 +180,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let view = normalize(toCamera);
   let faced = facet * sign(dot(facet, view) + 1e-5);
   let n = normalize(mix(in.normal + faced * 1e-3, faced, in.faceted));
-  let sunLight = sunLightAt(in.world, sun, frame.sun.w);
+  let sunLight = sunLightAt(in.world, sun, frame.sun.w) * passingShade(in.world + n * 0.02, sun);
   let halfway = normalize(sun + view);
   var color = in.color;
   var sparkle = 0.0;
@@ -203,7 +191,7 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
     let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
     sparkle = smoothstep(${f(LEAF_SNOW.sparkleFrom)}, 1.0, dot(grain, halfway)) * snow * (1.0 - smoothstep(${f(LEAF_SNOW.sparkleNear)}, ${f(LEAF_SNOW.sparkleFar)}, length(toCamera)));
   }
-  let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun);
+  let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun) + groundLight(n, up, sun, sunLight);
   let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * ${f(SOLIDS.shine)};
   return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
 }

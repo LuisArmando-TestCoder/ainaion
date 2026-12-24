@@ -1,5 +1,6 @@
 /** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted. */
-import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
 import type { Band, Plot } from '../world/forest.ts';
 import { createTreeLists } from './forest-lists.ts';
 import { TREE_VERTEX_BUFFER, type ForestShelf } from './forest-shelf.ts';
@@ -33,14 +34,9 @@ function castShare(metres: number, band: Band): number {
 }
 
 function lensAt(around: Vec3, sun: Vec3): Float32Array<ArrayBuffer> {
-  const right = normalize(cross(Math.abs(sun[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], sun));
-  const over = cross(sun, right);
-  const texel = (2 * reaches[1]) / pixels;
-  const onTexel = (axis: Vec3): number => Math.round(dot(around, axis) / texel) * texel - dot(around, axis);
-  const [aside, up] = [onTexel(right), onTexel(over)];
-  const middle = around.map((value, axis) => value + right[axis]! * aside + over[axis]! * up);
+  const axes = sunAxes(sun);
   const lens = new Float32Array(TREE_SHADE_LENS.floats);
-  lens.set([...middle, 1, ...right, 0, ...over, 0, ...sun, 0]);
+  lens.set([...onWholeTexels(around, axes, (2 * reaches[1]) / pixels), 1, ...axes.right, 0, ...axes.over, 0, ...sun, 0]);
   return lens;
 }
 

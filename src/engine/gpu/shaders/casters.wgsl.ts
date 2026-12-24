@@ -167,17 +167,6 @@ fn standingVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
 
 export const BODY_SHADOW_WGSL = `${NEARNESS_WGSL}${BODIES_WGSL}`;
 
-export const STANDING_SHADOW_WGSL = `${NEARNESS_WGSL}${STANDING_WGSL}`;
+export const STANDING_ONLY_WGSL = STANDING_WGSL;
 
-export const CASTER_SHADOW_WGSL = `
-${NEARNESS_WGSL}
-${BODIES_WGSL}
-${STANDING_WGSL}
-fn sunVisibility(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
-  let standing = standingVisibility(origin, sun, steps);
-  if (standing <= 0.0) {
-    return 0.0;
-  }
-  return standing * bodiesShadow(origin, sun);
-}
-`;
+export const STANDING_SHADOW_WGSL = `${NEARNESS_WGSL}${STANDING_WGSL}`;

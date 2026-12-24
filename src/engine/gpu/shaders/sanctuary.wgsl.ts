@@ -338,7 +338,7 @@ fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * in.light.x;
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let through = pow(max(dot(-view, sun), 0.0), 3.0) * ${f(SANCTUARY_LOOK.leafGlow)};
-  return color * (sunLight * (wrap + through) + skyAmbient(up, sun) * (0.75 + 0.35 * dot(n, up)));
+  return color * (sunLight * (wrap + through) + skyFacing(n, up, sun) * (0.75 + 0.35 * dot(n, up)));
 }
 
 fn laidStone(in: StrokeOut, n: vec3f, up: vec3f) -> vec3f {

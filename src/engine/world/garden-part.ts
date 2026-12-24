@@ -1,4 +1,4 @@
-/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, flame, leaf (which carries snow and sways) or a pool of light on the ground. Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
+/** @central One painted piece of a thing that stands in the world, and the matter it is made of: solid, the glass of a lamp, flame or leaf (which carries snow and sways). Its paint is a role of the ruling palette, pulled part of the way towards a colour of its own when the thing has one, such as the vermilion of a gate or the black iron of a street lamp. */
 import type { Vec3 } from '../math/index.ts';
 import type { Loft } from './loft.ts';
 import type { ROLE_NAMES } from './palette-harmony.ts';
@@ -10,7 +10,7 @@ export interface PartPaint {
   readonly ownShare: number;
 }
 
-export const MATTERS = ['solid', 'lamp', 'flame', 'leaf', 'pool'] as const;
+export const MATTERS = ['solid', 'lamp', 'flame', 'leaf'] as const;
 export type Matter = (typeof MATTERS)[number];
 
 export interface GardenPart {

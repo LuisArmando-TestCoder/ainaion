@@ -2,7 +2,7 @@
 import { gardenPart, ownPaint, palettePaint } from './garden-part.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { along, lathe, moved, type Loft, type Turned } from './loft.ts';
-import { LAMP_LIGHT_PARTS } from './light-pool.ts';
+import { LAMP_LIGHTS } from './lamp-lights.ts';
 import type { SolidSet } from './solid-set.ts';
 import { STREET_LAMP_POST_PARTS, STREET_LANTERN_PARTS } from './street-lamp.ts';
 import { TORII_PARTS } from './torii.ts';
@@ -25,7 +25,7 @@ export const GARDEN_OBJECT_LAYER: GrassLayer = {
   salt: 59,
 };
 
-export const GARDEN_OBJECT_KINDS = ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern', 'lamp light'] as const;
+export const GARDEN_OBJECT_KINDS = ['lamp post', 'pond lantern', 'fence', 'garden gate', 'bench', 'lantern'] as const;
 export type GardenObjectKind = (typeof GARDEN_OBJECT_KINDS)[number];
 
 const BAMBOO = ownPaint([0.36, 0.33, 0.12], 0.55, 'support');
@@ -48,9 +48,8 @@ const benchLeg = (x: number, z: number): Loft => lathe([[-0.2, 0.035], [0.2, 0.0
 
 export const GARDEN_FURNITURE: SolidSet<GardenObjectKind> = {
   'lamp post': { parts: STREET_LAMP_POST_PARTS, motion: 'still', reachMetres: 140 },
-  lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 140 },
-  'lamp light': { parts: LAMP_LIGHT_PARTS, motion: 'float', reachMetres: 90 },
-  'pond lantern': { motion: 'bob', reachMetres: 140, parts: [
+  lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 140, light: LAMP_LIGHTS.street },
+  'pond lantern': { motion: 'bob', reachMetres: 140, light: LAMP_LIGHTS.pond, parts: [
     gardenPart(lathe([[0.03, 0.15], [0.08, 0.185], [0.17, 0.2], [0.26, 0.185], [0.31, 0.15]], 16), palettePaint('light'), { matter: 'lamp' }),
     gardenPart(lathe([[-0.04, 0.2], [0.03, 0.21], [0.04, 0.16]], 16), WOOD),
     gardenPart(lathe([[0.3, 0.155], [0.33, 0.155], [0.34, 0.11]], 16), WOOD),

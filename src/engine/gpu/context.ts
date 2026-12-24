@@ -1,3 +1,5 @@
+const WANTED_FEATURES: readonly GPUFeatureName[] = ['timestamp-query'];
+
 export interface GpuContext {
   readonly device: GPUDevice;
   readonly context: GPUCanvasContext;
@@ -9,7 +11,7 @@ export interface GpuContext {
 export async function createGpuContext(canvas: HTMLCanvasElement): Promise<GpuContext> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('WebGPU is not available in this browser.');
-  const device = await adapter.requestDevice();
+  const device = await adapter.requestDevice({ requiredFeatures: WANTED_FEATURES.filter((feature) => adapter.features.has(feature)) });
   const context = canvas.getContext('webgpu');
   if (!context) throw new Error('Could not create a WebGPU canvas context.');
   const format = navigator.gpu.getPreferredCanvasFormat();

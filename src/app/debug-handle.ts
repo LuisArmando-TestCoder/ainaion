@@ -1,4 +1,4 @@
-import { type Capture, createCaptureTexture, readTexture } from '../engine/gpu/index.ts';
+import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import { SETTINGS } from '../config/settings.ts';
@@ -21,6 +21,7 @@ export interface DebugState {
 
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
+  readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
@@ -33,6 +34,8 @@ export interface DebugHandle {
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
   readonly capture: (width: number, height: number) => Promise<string>;
+  readonly timeParts: (isWatched: boolean) => void;
+  readonly partCosts: () => PartCosts;
   readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
 }
 
@@ -55,6 +58,7 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
+  readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
@@ -65,6 +69,8 @@ export interface DebugHooks {
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly drawInto: (output: GPUTexture) => void;
+  readonly timeParts: (isWatched: boolean) => void;
+  readonly partCosts: () => PartCosts;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
   readonly state: () => DebugState;
 }
@@ -74,6 +80,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     advance: (seconds) => {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
+    skip: hooks.skip,
     openMenu: hooks.openMenu,
     growTree: hooks.growTree,
     settleGas: hooks.settleGas,
@@ -85,6 +92,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     watchGiant: hooks.watchGiant,
     state: hooks.state,
     settings: SETTINGS,
+    timeParts: hooks.timeParts,
+    partCosts: hooks.partCosts,
     capture: async (width, height) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
       hooks.drawInto(texture);

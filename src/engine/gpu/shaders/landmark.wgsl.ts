@@ -7,7 +7,8 @@ import { FLORA_BIOMES, paintOf } from '../../world/palettes.ts';
 import { CACTI, LANDMARK_GROUND, LANDMARK_KINDS, LANDMARK_LIGHT, LANDMARK_TUBES, PILLAR_FIELD_SALT, PILLARS } from '../../world/sand-landmarks.ts';
 import { SAND_LAND_WGSL } from '../../world/sand-land.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
-import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -137,7 +138,7 @@ export function landmarkDrawWgsl(seed: number, layout: GrassLayout): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
-${BODY_SHADOW_WGSL}
+${PASSING_SHADE_WGSL}
 ${LANDMARK_STRUCT}
 ${PALETTE_BLEND_WGSL}
 @group(1) @binding(0) var<storage, read> landmarks: array<Landmark, ${layout.maxBlades}>;
@@ -264,14 +265,14 @@ fn landmarkVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i
   let paletteShift = paletteStep(${SAND}u, ${SAND}u, 0.0, role, states);
   let varied = 0.88 + 0.24 * fract(lm.look.y * 7.3) - select(0.12 * (1.0 - crest), 0.0, isPillar);
   var out: LandmarkOut;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.clip = clipOf(world);
   if (grown < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   out.world = world;
   out.color = linearOfOklab(litLab + paletteShift) * varied;
   out.shade = linearOfOklab(shadowLab + paletteShift) * varied;
-  out.light = vec2f(lm.look.z * bodiesShadow(world, frame.sun.xyz), clamp(dot(world - lm.root.xyz, up) / 1.5, 0.0, 1.0));
+  out.light = vec2f(lm.look.z * passingShade(world, frame.sun.xyz), clamp(dot(world - lm.root.xyz, up) / 1.5, 0.0, 1.0));
   return out;
 }
 
@@ -289,7 +290,7 @@ fn landmarkFragment(in: LandmarkOut) -> @location(0) vec4f {
   let albedo = mix(in.shade, in.color, facing);
   let sunLight = sunLightAt(in.world, sun, frame.sun.w);
   let grounded = mix(${f(LANDMARK_LIGHT.darkAtFoot)}, 1.0, in.light.y);
-  let bounce = vec3f(${LANDMARK_LIGHT.sandBounce.map(f).join(', ')}) * sunLight * clamp(dot(up, sun), 0.0, 1.0) * (0.5 - 0.5 * dot(n, up));
+  let bounce = groundLight(n, up, sun, sunLight);
   let color = albedo * (sunLight * facing + (skyAmbient(n, sun) + bounce) * grounded);
   return vec4f(color, 1.0);
 }

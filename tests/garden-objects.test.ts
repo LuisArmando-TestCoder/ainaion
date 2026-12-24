@@ -10,7 +10,7 @@ import { GARDENS } from '../src/engine/world/garden-sites.ts';
 
 const partsOf = (kind: (typeof GARDEN_OBJECT_KINDS)[number]) => GARDEN_FURNITURE[kind].parts.map((part) => loftBounds(part.shape));
 
-const STANDING = GARDEN_OBJECT_KINDS.filter((kind) => kind !== 'lantern' && kind !== 'lamp light');
+const STANDING = GARDEN_OBJECT_KINDS.filter((kind) => kind !== 'lantern');
 
 test('every kind stands on the ground with no gap under it, and only lanterns glow', () => {
   for (const kind of STANDING) {

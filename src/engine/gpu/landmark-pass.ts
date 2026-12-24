@@ -17,5 +17,6 @@ export function createLandmarkPass(device: GPUDevice, world: WorldResources, see
     topology: 'triangle-list',
     vertexEntry: 'landmarkVertex',
     fragmentEntry: 'landmarkFragment',
+    casts: {},
   });
 }

@@ -1,12 +1,16 @@
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
+import { SKY_LIGHT } from '../../world/sky-light.ts';
+import { TO_SATURN } from '../../world/saturn.ts';
 import { DIG } from '../../world/dug-volume.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { GIANT_GROUND_WGSL, GIANT_PRINT_WGSL } from '../../world/giant-print.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
+import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { vec3 } from './wgsl-values.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
@@ -14,25 +18,27 @@ const SUN_COLOR = vec3f(1.0, 0.96, 0.9);
 const NIGHT_LIGHT = vec3f(${NIGHT_SKY.ambient.map((channel) => channel.toFixed(4)).join(', ')});
 const PI = 3.14159265;
 
-fn raySphere(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
-  let b = dot(origin, direction);
-  let c = dot(origin, origin) - radius * radius;
-  let disc = b * b - c;
-  if (disc < 0.0) {
-    return vec2f(1e9, -1e9);
-  }
-  let s = sqrt(disc);
-  return vec2f(-b - s, -b + s);
-}
-
+${RAY_SPHERE_WGSL}
 fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   let g2 = g * g;
   return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosine, 1.5));
 }
+`;
 
-fn skyAmbient(up: vec3f, sun: vec3f) -> vec3f {
+const AMBIENT_WGSL = `
+fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {
   let day = smoothstep(-0.25, 0.35, dot(up, sun));
-  return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day);
+  let tint = mix(frame.skyAway.rgb, frame.skyToward.rgb, 0.5 + 0.5 * dot(n, frame.skyAcross.xyz));
+  let saturn = ${vec3(SKY_LIGHT.saturnShine)} * frame.skyAcross.w * max(0.3 + 0.7 * dot(n, ${vec3(TO_SATURN)}), 0.0);
+  return mix(NIGHT_LIGHT, vec3f(0.30, 0.36, 0.50), day) * tint + saturn;
+}
+
+fn skyAmbient(n: vec3f, sun: vec3f) -> vec3f {
+  return skyFacing(n, n, sun);
+}
+
+fn groundLight(n: vec3f, up: vec3f, sun: vec3f, sunLight: vec3f) -> vec3f {
+  return frame.groundBounce.rgb * sunLight * max(dot(up, sun), 0.0) * (0.5 - 0.5 * dot(n, up));
 }
 `;
 
@@ -56,6 +62,8 @@ ${GIANT_PRINT_WGSL}
 @group(0) @binding(14) var treeShadeSampler: sampler_comparison;
 @group(0) @binding(15) var<uniform> giantPrints: GiantPrints;
 ${GIANT_GROUND_WGSL}
+@group(0) @binding(16) var meadowShadeMap: texture_depth_2d;
+@group(0) @binding(17) var cloudShadeMap: texture_2d<f32>;
 
 fn dugAt(p: vec3f) -> bool {
   if (frame.dug.w == 0.0) {
@@ -87,6 +95,7 @@ ${FRAME.wgsl}
 ${WORLD_WGSL}
 const SEED: u32 = ${seed >>> 0}u;
 ${SKY_WGSL}
+${AMBIENT_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${CUBE_SPHERE_WGSL}

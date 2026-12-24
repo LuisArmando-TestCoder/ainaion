@@ -3,7 +3,8 @@ import { SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mes
 import { GARDEN_FURNITURE, GARDEN_OBJECT_LAYER } from '../world/garden-objects.ts';
 import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-field.ts';
 import { SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
-import { isAddedLight, SOLID_FLOATS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
+import { SOLID_FLOATS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
+import { createLampLightPass, type LampLightPass } from './lamp-light-pass.ts';
 import { createScatteredPass, type GrassPass, type ScatteredSolids } from './scattered-pass.ts';
 import { gardenObjectScatterWgsl } from './shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from './shaders/snow-wild.wgsl.ts';
@@ -23,7 +24,6 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
   scatterWgsl,
   solids: {
     meshes: solidMeshes(set),
-    addsLight: Object.values(set).map(isAddedLight),
     table: solidPaints(set),
     instancesEach: SOLIDS_EACH,
     vertexLayout: {
@@ -38,8 +38,12 @@ export const SOLID_LAYERS = {
   snow: solidLayer(SNOW_WILD_LAYER, SNOW_WILD_SOLIDS, snowWildScatterWgsl),
 } as const;
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, seed: number, { layout, set, solids, scatterWgsl }: SolidLayer): GrassPass {
-  return createScatteredPass(device, world, {
+export interface SolidPass extends GrassPass {
+  readonly lights: LampLightPass;
+}
+
+export function createSolidPass(device: GPUDevice, world: WorldResources, seed: number, { layout, set, solids, scatterWgsl }: SolidLayer): SolidPass {
+  const scattered = createScatteredPass(device, world, {
     layout,
     scatterWgsl: scatterWgsl(seed, layout),
     drawWgsl: solidDrawWgsl(seed, set),
@@ -49,5 +53,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, seed: 
     vertexEntry: 'solidVertex',
     fragmentEntry: 'solidFragment',
     solids,
+    casts: {},
   });
+  return { ...scattered, lights: createLampLightPass(device, world, seed, set, scattered) };
 }

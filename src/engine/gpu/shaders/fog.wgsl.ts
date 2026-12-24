@@ -1,0 +1,101 @@
+/** @central Fog with depth. The space in front of the lens is cut into columns and slices; each piece is lit by the sunlight that trees, stone, hills, clouds and bodies let through, so gaps become beams. A column is summed from the lens outward, and FOG_LOOKUP_WGSL reads what lies between the lens and any distance. FOG in fog-look.ts holds the measures. */
+import { IMPRESSION_REACH } from '../../world/impressionism.ts';
+import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { FOG } from './fog-look.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { CLOUD_SHADE_WGSL } from './passing-shade.wgsl.ts';
+import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
+import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { f } from './wgsl-values.ts';
+
+export const FOG_LOOKUP_WGSL = `
+struct Fog {
+  light: vec3f,
+  transmittance: f32,
+}
+
+fn fogWithin(uv: vec2f, metres: f32) -> Fog {
+  let slice = sqrt(clamp(metres / ${f(FOG.reach)}, 0.0, 1.0)) * ${f(FOG.slices)};
+  let found = textureSampleLevel(fogVolume, lutSampler, vec3f(uv, (slice - 0.5) / ${f(FOG.slices)}), 0.0);
+  let fog = mix(vec4f(0.0, 0.0, 0.0, 1.0), found, clamp(slice, 0.0, 1.0));
+  return Fog(fog.rgb, fog.a);
+}
+`;
+
+export function fogWgsl(seed: number): string {
+  return `
+${commonWgsl(seed)}
+${WORLD_BINDINGS_WGSL}
+@group(1) @binding(0) var fogColumns: texture_storage_3d<rgba16float, write>;
+${SCREEN_WGSL}
+${INTERLEAVED_WGSL}
+${TERRAIN_FIELD_WGSL}
+${STANDING_SHADOW_WGSL}
+${CLOUD_SHADE_WGSL}
+const FOG_SLICES = ${FOG.slices};
+
+fn sliceMetres(slice: f32) -> f32 {
+  let share = slice / ${f(FOG.slices)};
+  return ${f(FOG.reach)} * share * share;
+}
+
+fn leavesPassed(origin: vec3f, direction: vec3f, near: f32, far: f32, offset: f32) -> f32 {
+  var passed = 0.0;
+  for (var tap = 0; tap < ${FOG.shadeTaps}; tap++) {
+    passed += treeShade(origin + direction * mix(near, far, (f32(tap) + offset) / ${f(FOG.shadeTaps)}));
+  }
+  return passed / ${f(FOG.shadeTaps)};
+}
+
+fn woodedAt(p: vec3f, metres: f32) -> f32 {
+  let near = 1.0 - smoothstep(${f(FOG.woodWithin * 0.5)}, ${f(FOG.woodWithin)}, metres);
+  if (near <= 0.0) {
+    return 0.0;
+  }
+  let right = treeShadeLens.right.xyz * ${f(FOG.woodSpread)};
+  let over = treeShadeLens.over.xyz * ${f(FOG.woodSpread)};
+  let open = 0.25 * (treeShade(p + right) + treeShade(p - right) + treeShade(p + over) + treeShade(p - over));
+  return near * (1.0 - open);
+}
+
+@compute @workgroup_size(8, 8)
+fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
+  let uv = (vec2f(id.xy) + 0.5) / vec2f(${f(FOG.across)}, ${f(FOG.high)});
+  let lens = frame.camera.xyz;
+  let direction = normalize(unproject(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0001) - lens);
+  let origin = lens + direction * entryMetres(lens, direction);
+  let sun = frame.sun.xyz;
+  let up = normalize(origin);
+  let elevation = dot(up, sun);
+  let below = 1.0 - smoothstep(${f(FOG.thinsFrom)}, ${f(FOG.goneBy)}, length(origin) - PLANET_RADIUS);
+  let lowSun = smoothstep(${f(FOG.highestSun)}, ${f(FOG.fullBelow)}, elevation) * smoothstep(${f(FOG.lowestSun)}, 0.0, elevation);
+  let strength = (${f(FOG.density)} * lowSun + ${f(FOG.dayDensity)}) * below;
+  let veil = frame.lightTint.w * below;
+  let toward = dot(direction, sun);
+  let phase = mix(henyeyGreenstein(toward, ${f(FOG.forward)}), 0.25 / PI, ${f(FOG.scatteredEvenly)}) * ${f(FOG.sunShare)};
+  let sky = skyAmbient(up, sun) * ${f(FOG.skyShare)};
+  let offset = interleaved(vec2f(id.xy), 0.0);
+  var light = vec3f(0.0);
+  var transmittance = 1.0;
+  for (var slice = 0; slice < FOG_SLICES; slice++) {
+    let near = sliceMetres(f32(slice));
+    let far = sliceMetres(f32(slice) + 1.0);
+    let p = origin + direction * mix(near, far, offset);
+    let height = max(length(p) - SEA_RADIUS, 0.0);
+    let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
+    let wooded = below * woodedAt(p, near);
+    let density = (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
+    let kept = exp(-density * (far - near));
+    if (transmittance * (1.0 - kept) > 0.0002) {
+      let leaves = leavesPassed(origin, direction, near, far, offset);
+      let reached = select(0.0, leaves * cloudShade(p) * groundVisibility(p, sun, ${FOG.groundSteps}), elevation > ${f(FOG.lowestSun)} && leaves > 0.0);
+      let tint = mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(0.5 * reached + 0.5 * toward + (billow - 0.65) * ${f(IMPRESSION_REACH.airDab)}, 0.0, 1.0));
+      let lit = (sunLightAt(p, sun, frame.sun.w) * (phase + ${f(FOG.woodSunShare)} * wooded) * reached + sky * mix(${f(FOG.skyUnderLeaves)}, 1.0, leaves)) * tint;
+      light += lit * transmittance * (1.0 - kept);
+      transmittance *= kept;
+    }
+    textureStore(fogColumns, vec3i(vec2i(id.xy), slice), vec4f(light, transmittance));
+  }
+}
+`;
+}

@@ -2,6 +2,7 @@
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
+import type { FogPass } from './fog-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
@@ -15,6 +16,7 @@ import type { ForestPass } from './forest-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
+import type { SolidPass } from './solid-pass.ts';
 import type { ShipPass } from './ship-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
@@ -25,6 +27,8 @@ import { giantPrintsIn } from '../world/giant-print.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import { castsMeadowShade } from './passing-shade.ts';
+import type { Stopwatch } from './stopwatch.ts';
 import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
 
 export const VIEW_PIPELINE = { deepestWindow: 1 } as const;
@@ -45,6 +49,7 @@ export interface ScenePasses {
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
   readonly figure: FigurePass;
+  readonly fog: FogPass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
   readonly occlusion: OcclusionPass;
@@ -57,7 +62,7 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
-  readonly solids: () => readonly GrassPass[];
+  readonly solids: () => readonly SolidPass[];
   readonly trees: () => ForestPass;
   readonly rocks: () => RockPass;
   readonly portal: () => PortalPass;
@@ -72,6 +77,7 @@ export type Recording = (encoder: GPUCommandEncoder) => void;
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
+  readonly solids: readonly SolidPass[];
   readonly trees: ForestPass;
   readonly rocks: RockPass;
   readonly portal: PortalPass;
@@ -91,15 +97,19 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
-export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, composite, glowTree, occlusion, halo, finish, ships } = passes;
+export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
+  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
     whales.forget(scene);
   };
   const levels: Level[] = [];
-  const levelAt = (depth: number): Level => (levels[depth] ??= { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...parts.solids(), parts.fireflies()], trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() });
+  const createLevel = (): Level => {
+    const solids = parts.solids();
+    return { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
+  };
+  const levelAt = (depth: number): Level => (levels[depth] ??= createLevel());
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -110,7 +120,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
   });
   let open: GPUCommandEncoder | undefined;
-  const encoder = (): GPUCommandEncoder => (open ??= device.createCommandEncoder());
+  const encoder = (): GPUCommandEncoder => (open ??= stopwatch.time(device.createCommandEncoder()));
   const submit = (): void => {
     if (open) device.queue.submit([open.finish()]);
     open = undefined;
@@ -128,6 +138,11 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
     if (runs('trees')) level.trees.sort(encoder(), view);
     if (runs('rocks')) level.rocks.sort(view);
+    const isShading = runs('meadow shade') && castsMeadowShade(view);
+    const shading = encoder().beginRenderPass({ label: 'meadow shade', colorAttachments: [], depthStencilAttachment: { view: meadowShade, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    if (isShading) level.blades.forEach((layer) => layer.cast(shading));
+    shading.end();
+    stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
@@ -159,11 +174,22 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
 
   const atmosphere: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
+    if (runs('fog')) fog.fill(encoder());
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
     if (runs('whales')) whales.draw(encoder(), scene, composite.spaceFor(scene), region);
     if (runs('ships')) ships.draw(encoder(), view, scene, { layer: composite.spaceFor(scene), depth: whales.depthFor(scene) }, region);
     if (runs('composite')) composite.draw(encoder(), scene, output, region);
+    return {};
+  };
+
+  const lamplight: Stage = ({ level, scene, region, runs, encoder }) => {
+    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightSurfaces(encoder(), scene, region));
+    return {};
+  };
+
+  const lampGlow: Stage = ({ level, scene, output, region, runs, encoder }) => {
+    if (runs('lamp light')) level.solids.forEach(({ lights }) => lights.lightAir(encoder(), scene, output, region));
     return {};
   };
 
@@ -182,7 +208,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     return {};
   };
 
-  const STAGES: readonly Stage[] = [ground, traveller, atmosphere, blackness, burning, portals];
+  const STAGES: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, portals];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);
@@ -201,9 +227,12 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
       describe(view, picture);
       oncePerFrame(encoder());
       const stats = drawAt(view, picture, undefined, runs, 0);
+      stopwatch.part('finish');
       if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
+      stopwatch.gather(encoder());
       submit();
+      stopwatch.read();
       return stats;
     },
   };

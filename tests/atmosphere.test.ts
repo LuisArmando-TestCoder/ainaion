@@ -24,7 +24,7 @@ test('the planet atmosphere is Earth scaled to the planet atmosphere height', ()
 });
 
 test('the cloud layer floats above every peak and inside the air, so no camera height can hide it', async () => {
-  const { CLOUD_LAYER } = await import('../src/engine/gpu/shaders/composite.wgsl.ts');
+  const { CLOUD_LAYER } = await import('../src/engine/gpu/shaders/clouds.wgsl.ts');
   const { PLANET } = await import('../src/engine/world/terrain-params.ts');
   const CAMERA_HEADROOM = 6;
   assert.ok(CLOUD_LAYER.bottom > PLANET.terrainCeiling + CAMERA_HEADROOM);

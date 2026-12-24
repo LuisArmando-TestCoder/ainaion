@@ -38,7 +38,6 @@ export const LANDMARK_GROUND = {
 export const LANDMARK_LIGHT = {
   wrap: 0.4,
   darkAtFoot: 0.6,
-  sandBounce: [0.3, 0.24, 0.16],
 } as const;
 
 export const CACTI = {

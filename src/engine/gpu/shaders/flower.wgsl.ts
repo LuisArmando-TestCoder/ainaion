@@ -1,6 +1,6 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
 import { toOklab, type Colour } from '../../world/colour.ts';
-import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, litColour, shadeHue, type FlowerKind, FULL_BLOOM } from '../../world/flora.ts';
+import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, shadeHue, type FlowerKind } from '../../world/flora.ts';
 import { EMBER_DUSK } from '../../world/ember-dusk.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
@@ -12,7 +12,8 @@ import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
-import { BODY_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -197,7 +198,7 @@ export function flowerDrawWgsl(seed: number, layout: GrassLayout): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
-${BODY_SHADOW_WGSL}
+${PASSING_SHADE_WGSL}
 ${FLOWER_STRUCT}
 ${PALETTE_BLEND_WGSL}
 ${SAND_WGSL}
@@ -280,6 +281,9 @@ fn petalAlong(row: f32, widest: f32) -> f32 {
 fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u32) -> FlowerOut {
   let flower = flowers[instance];
   let kind = KINDS[u32(flower.look.x)];
+  if (castsNowhere(flower.root.xyz)) {
+    return FlowerOut();
+  }
   let press = giantPress(flower.root.xyz);
   let up = normalize(flower.root.xyz);
   let root = flower.root.xyz + up * press;
@@ -360,7 +364,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     rise = 1.0;
     part = 1.0;
   }
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.clip = clipOf(world);
   if (grown < 0.02) {
     out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
   }
@@ -369,7 +373,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   out.ground = flower.ground.xyz;
   out.color = color;
   out.shade = shade;
-  out.light = vec4f(flower.look.z * bodiesShadow(world, frame.sun.xyz), rise, part, kind.petal.a);
+  out.light = vec4f(flower.look.z * passingShade(world, frame.sun.xyz), rise, part, kind.petal.a);
   return out;
 }
 

@@ -6,7 +6,8 @@ import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
-import { CASTER_SHADOW_WGSL, STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
+import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
@@ -139,7 +140,7 @@ export function forestDrawWgsl(seed: number): string {
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${CASTER_SHADOW_WGSL}
+${SUN_VISIBILITY_WGSL}
 ${PALETTE_BLEND_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${INTERLEAVED_WGSL}
@@ -230,7 +231,7 @@ fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   out.kinds = vec2u(matter, u32(tree.look.z));
   let open = mix(state.light.x, state.light.y, clamp(in.root.y * tree.foot.w * state.light.z, 0.0, 1.0));
   let leafLit = select(treeShade(root + frame.sun.xyz * 0.35), 1.0, matter == WOOD);
-  out.sunLight = sunLightAt(root, frame.sun.xyz, frame.sun.w) * open * leafLit * mix(vec3f(1.0), frame.lightTint.rgb, TINT_REACH);
+  out.sunLight = sunLightAt(root, frame.sun.xyz, frame.sun.w) * open * leafLit * cloudShade(root) * mix(vec3f(1.0), frame.lightTint.rgb, TINT_REACH);
   let paint = in.paint.rgb * in.paint.rgb;
   out.paint = vec4f(select(brokenInstance(paint, fract(own + tree.ahead.w), tree.look.w * 8.0), vec3f((in.paint.rg * 2.0 - 1.0) * in.paint.b, in.offset.w * BARK_SPAN), matter == WOOD), (in.root.y + in.offset.y * OFFSET_SPAN) * tree.foot.w);
   return out;
@@ -275,12 +276,12 @@ fn litTree(in: TreeOut) -> vec4f {
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
   let open = in.traits.x;
-  let ambient = skyAmbient(up, sun) * mix(vec3f(1.0), frame.shadeTint.rgb, TINT_REACH) * open;
+  let ambient = skyFacing(normalize(in.normal), up, sun) * mix(vec3f(1.0), frame.shadeTint.rgb, TINT_REACH) * open;
   let bounced = in.sunLight * ${f(FOREST_LOOK.sunBounce)} * max(dot(up, sun), 0.0) * open;
   if (in.kinds.x == WOOD) {
     let skin = barkOf(in, up);
     let n = skin.normal;
-    let shade = treeShade(in.world + normalize(in.normal) * 0.06) * bodiesShadow(in.world, sun);
+    let shade = treeShade(in.world + normalize(in.normal) * 0.06) * passingShade(in.world, sun);
     let lit = in.sunLight * shade * clamp((dot(n, sun) + 0.12) / 1.12, 0.0, 1.0);
     return vec4f(skin.color * (lit + ambient * (0.65 + 0.45 * dot(n, up)) + bounced * GROUND_WARMTH * (0.6 - 0.4 * dot(n, up))), 1.0);
   }
