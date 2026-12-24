@@ -32,15 +32,16 @@ export interface SandShown {
   readonly giantPrints: Float32Array;
 }
 
+export type SkyShown = ShipsShown & Pick<FrameView, 'medusas'>;
 export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness'>;
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, ships: ShipsShown, trees: ReturnType<Forest['plots']>): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, giants, camera, body, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
-  return withPortals({ ...view, ...ships, dug, sanctuaries, ...mood, trees }, shot, gateways);
+  return withPortals({ ...view, ...sky, dug, sanctuaries, ...mood, trees }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | keyof Mood | keyof ShipsShown> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | keyof Mood | keyof SkyShown> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
