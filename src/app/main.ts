@@ -10,7 +10,7 @@ import { createGpuContext, createRenderer, type FrameView, type PassName, type R
 import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
 import { add, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoute, createWendigo, packSand, planetGround, RIPPLE_FLOATS } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, butterfliesOver, createPaths, pathViewNear, createGroundMap, clearingsOf, PATHS, GROUND_MAP, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, type Storm, stormAt, stormLight, stormQuake } from '../engine/world/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
@@ -51,6 +51,7 @@ const GIANT_VIEW_METRES = 95;
 const GIANT_LOOK_UP = 0.3;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 function showFailure(message: string): void {
+  if (document.body.dataset.state === 'failed') return;
   const notice = document.getElementById('notice');
   if (notice) notice.textContent = message;
   document.body.dataset.state = 'failed';
@@ -93,16 +94,19 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const route = measure(timings, 'giants', () => giantRoute(planet, treeSite.up));
   const offTrail = keepsOffTrail(route, PLANET.radius);
   const clearGround = clearOfGrounds(planet, [{ up: home, metres: GLADES.home }, { up: treeSite.up, metres: GLADES.glowTree }]);
+  const pathGround = clearOfGrounds(planet, [{ up: treeSite.up, metres: GLADES.glowTree }]);
   const freeGround = (direction: Vec3, metres: number): boolean => clearGround(direction, metres) && offTrail(direction, metres);
   const rocks = measure(timings, 'rocks', () => createRocks(planet, freeGround));
-  const forest = createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres));
+  const paths = measure(timings, 'paths', () => createPaths(planet, { isClear: (direction, metres) => pathGround(direction, metres) && !rocks.near(direction, metres), aside: rocks.clearOf }));
+  const groundMap = measure(timings, 'ground map', () => createGroundMap(paths, [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
+  const forest = createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99));
   forest.plantFrom(startFrom(params, home), FOREST.onArrivalMetres);
   const wendigoAsset = parseWendigo(wendigoBytes);
   const giantAsset = parseGiant(giantBytes);
   const start = startFrom(params, home);
   const skyline = (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
   const herd = createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline);
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, giantAsset, parseWhale(whaleBytes), herd.whales, treeSite, rocks));
+  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), FIGURE_BONES.length, wendigoAsset, giantAsset, parseWhale(whaleBytes), herd.whales, treeSite, rocks, { groundMap, butterflies: butterfliesOver(paths, planet) }));
   const dug = createDugVolume();
   const trodden = createTrodden();
   const simulation = createSimulation(planetGround(planet, sanctuaries.standing, dug, forest, trodden, rocks), start, undefined, treeSite.base);
@@ -233,7 +237,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           arriveAt(wood);
           return true;
         }
-        const formation = place === 'canyon' || place === 'mountain' ? rocks.viewOf(place, here) : undefined;
+        const formation = place === 'canyon' || place === 'mountain' ? rocks.viewOf(place, here) : place === 'path' || place === 'sand-grass' ? pathViewNear(paths, planet, here, place === 'path' ? 'meadow' : 'sand') : undefined;
         if (formation) {
           arriveAt(formation.at, sub(formation.toward, formation.at));
           input.lookTo(0, FORMATION_LOOK_UP);

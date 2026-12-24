@@ -251,10 +251,13 @@ export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): V
   return normalize(add(tree.foot, scale(tree.ahead, reach)));
 }
 
-export function nearestMossyWood(forest: Forest, direction: Vec3): Vec3 | undefined {
-  const mossy = forest.plots().filter(({ trees }) => trees.filter(({ kind }) => kind === 'leaner').length >= FOREST.mossyWoodLeaners);
-  const nearest = mossy.reduce<Plot | undefined>((best, plot) => (best && dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot), undefined);
-  return nearest && clearOfTrunk(forest, nearest.middle);
+export function nearestMossyWood(forest: Pick<Forest, 'plots' | 'treeAt'>, direction: Vec3): Vec3 | undefined {
+  const leaners = new Map(forest.plots().map((plot) => [plot, plot.trees.filter(({ kind }) => kind === 'leaner').length]));
+  const thickest = Math.max(...leaners.values());
+  if (!(thickest > 0)) return undefined;
+  const mossy = [...leaners].filter(([, count]) => count >= Math.min(FOREST.mossyWoodLeaners, thickest)).map(([plot]) => plot);
+  const nearest = mossy.reduce((best, plot) => (dot(best.middle, direction) >= dot(plot.middle, direction) ? best : plot));
+  return clearOfTrunk(forest, nearest.middle);
 }
 
 export function bandShare(band: Band, metres: number): number {

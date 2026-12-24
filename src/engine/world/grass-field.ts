@@ -18,8 +18,11 @@ export const GRASS = {
 const QUARTER_TURN = Math.PI / 4;
 const CORNER_SQUEEZE = Math.SQRT2;
 
+export type GrassDress = 'meadow' | 'dune';
+
 export interface GrassLayer {
   readonly name: string;
+  readonly dress?: GrassDress;
   readonly spacing: number;
   readonly snapCells: number;
   readonly growsFrom: number;

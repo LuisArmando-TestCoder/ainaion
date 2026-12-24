@@ -1,6 +1,7 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
 import { dot, normalize } from '../math/vec3.ts';
-import { GRASS_LAYERS } from '../world/grass-field.ts';
+import { ALL_GRASS } from '../world/sand-grass.ts';
+import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FogPass } from './fog-pass.ts';
@@ -54,13 +55,14 @@ export interface ScenePasses {
   readonly fog: FogPass;
   readonly composite: CompositePass;
   readonly glowTree: GlowTreePass;
+  readonly butterflies: ButterflyPass;
   readonly occlusion: OcclusionPass;
   readonly halo: HaloPass;
   readonly finish: FinishPass;
 }
 
 export interface LevelParts {
-  readonly grass: (layer: (typeof GRASS_LAYERS)[number]) => GrassPass;
+  readonly grass: (layer: (typeof ALL_GRASS)[number]) => GrassPass;
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
@@ -100,7 +102,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
-  const { terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, creatures, wendigo, giants, giantWater, brea, embers, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -109,7 +111,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   const levels: Level[] = [];
   const createLevel = (): Level => {
     const solids = parts.solids();
-    return { targets: createSceneTargetCache(device, forget), blades: [...GRASS_LAYERS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
+    return { targets: createSceneTargetCache(device, forget), blades: [...ALL_GRASS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
   };
   const levelAt = (depth: number): Level => (levels[depth] ??= createLevel());
 
@@ -174,6 +176,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('wendigo')) wendigo.draw(pass);
     const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
+    if (runs('butterflies')) butterflies.draw(pass);
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();

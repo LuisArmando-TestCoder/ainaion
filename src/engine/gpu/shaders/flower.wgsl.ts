@@ -15,6 +15,7 @@ import { BIOME_WGSL, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
@@ -85,6 +86,7 @@ ${BIOME_WGSL}
 ${BROAD_NORMAL_WGSL}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
+${GROUND_MAP_WGSL}
 ${FLOWER_STRUCT}
 @group(1) @binding(0) var<uniform> params: FlowerParams;
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${flowersEach(layout) * FLOWER_DETAILS}>;
@@ -148,6 +150,9 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let garden = gardenAt(flat);
   let bedded = garden.x == GARDEN_BED;
   if (garden.x != GARDEN_OUTSIDE && !bedded) {
+    return;
+  }
+  if (!bedded && groundMapAt(direction).x < ${f(TREAD.flowersFrom)}) {
     return;
   }
   let bedShare = ${f(GARDENS.bedDensity)} * detail;
