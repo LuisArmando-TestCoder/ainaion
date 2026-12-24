@@ -169,7 +169,7 @@ fn atEmberDusk(color: vec3f, surface: vec3f, direction: vec3f, metres: f32, isSk
   let sunlight = sunLightAt(frame.camera.xyz + direction * metres, frame.sun.xyz, frame.sun.w) * 0.5 + skyAmbient(up, frame.sun.xyz);
   let paint = surface / max(sunlight, vec3f(1e-3));
   let peak = max(paint.r, max(paint.g, max(paint.b, 1e-5)));
-  let isPetal = smoothstep(0.12, 0.4, (max(paint.r, paint.b) - paint.g) / peak);
+  let isPetal = smoothstep(-0.1, 0.1, (max(paint.r, paint.b) - paint.g) / peak);
   let shown = dot(paint, vec3f(0.3, 0.4, 0.3));
   let tone = shown / (shown + ${f(EMBER_DUSK.inkKnee)});
   let backlit = 0.55 + 0.9 * pow(0.5 + 0.5 * dot(direction, frame.ember.xyz), 2.0);
