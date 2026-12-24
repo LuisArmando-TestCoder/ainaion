@@ -23,7 +23,7 @@ const standing = add(add(near.origin, scale(near.normal, 9)), scale(near.right, 
 function seenWith(eye: Vec3, walker: Vec3 = standing): FrameView {
   const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
   const view = { ...lensOf(camera, 1.6), portals: [near, far], walker, centre: walker } as unknown as FrameView;
-  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null }, { pair: { near, far }, arches: [near, far], sight });
+  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null, emergingFrom: null }, { pair: { near, far }, arches: [near, far], sight });
 }
 
 const eyeAt = (turn: number, metres: number): Vec3 => add(add(near.origin, scale(near.up, 1)), add(scale(near.normal, Math.cos(turn) * metres), scale(near.right, Math.sin(turn) * metres)));

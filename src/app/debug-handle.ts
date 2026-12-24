@@ -7,6 +7,7 @@ export interface DebugState {
   readonly position: readonly number[];
   readonly footprints: number;
   readonly seconds: number;
+  readonly isCameraFollowingThrough: boolean;
   readonly blocked: boolean;
   readonly chunksDrawn: number;
   readonly triangles: number;

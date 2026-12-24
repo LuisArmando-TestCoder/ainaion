@@ -2,8 +2,8 @@
 import { type BodyPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow } from '../engine/gpu/index.ts';
 import { add, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isOpen, OPEN_SPACE, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
-import type { CameraPose } from './follow-camera.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isOpen, OPEN_SPACE, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
+import { type CameraPose, carriedCamera } from './follow-camera.ts';
 
 export const NEAR = 0.05;
 export const PORTAL_VIEW = { coarsestShare: 0.35, finestShare: 0.6 } as const;
@@ -21,6 +21,7 @@ export interface Shot {
   readonly blend: number;
   readonly detail: number;
   readonly lag: Crossing | null;
+  readonly emergingFrom: Portal | null;
 }
 
 interface Lens {
@@ -32,10 +33,6 @@ interface Lens {
 export function lensOf(camera: CameraPose, aspect: number): Lens {
   const viewProjection = multiply(perspectiveReversedInfinite(camera.fieldOfView, aspect, NEAR), lookAt(camera.eye, camera.target, camera.up));
   return { viewProjection, inverseViewProjection: invert(viewProjection), camera: camera.eye };
-}
-
-export function carriedCamera(camera: CameraPose, passage: Passage): CameraPose {
-  return { ...camera, eye: passage.point(camera.eye), target: passage.point(camera.target), up: passage.direction(camera.up) };
 }
 
 export function cameraBeyond(camera: CameraPose, entry: Portal, exit: Portal): CameraPose {
@@ -57,10 +54,10 @@ function shareOf(detail: number): number {
   return PORTAL_VIEW.coarsestShare + (PORTAL_VIEW.finestShare - PORTAL_VIEW.coarsestShare) * detail;
 }
 
-function seenPortal(view: FrameView, eye: Vec3, gateways: Gateways): Crossing | null {
+function seenPortal(view: FrameView, { camera: { eye }, emergingFrom }: Shot, gateways: Gateways): Crossing | null {
   const [near, far] = view.portals;
   if (!near || !far || near.openness === 0) return null;
-  return doorwaysOf({ near, far }).find((doorway) => portalSeen(doorway.entry, eye, view.viewProjection, gateways.sight)) ?? null;
+  return doorwaysOf({ near, far }).find((doorway) => doorway.entry.origin !== emergingFrom?.origin && portalSeen(doorway.entry, eye, view.viewProjection, gateways.sight)) ?? null;
 }
 
 type Beyond = Pick<FrameView, 'walker' | 'centre' | 'figure'>;
@@ -82,7 +79,7 @@ function lensIn(view: FrameView): Lens {
 function togetherView(view: FrameView, shot: Shot, gateways: Gateways): FrameView {
   const lens = lensIn(view);
   const doorway = doorwayOf(gateways.pair, view.walker);
-  const seen = seenPortal(view, shot.camera.eye, gateways);
+  const seen = seenPortal(view, shot, gateways);
   const figure = { ...lens, clip: doorway ? clipPlaneOf(doorway.entry) : OPEN_SPACE };
   if (!seen) return { ...view, figure };
   const foot = footOf(seen.exit);

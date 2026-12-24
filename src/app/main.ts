@@ -19,12 +19,12 @@ import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_WHALE, creatureView, monsterView, whaleView, shipView } from './creature-camera.ts';
-import { createFollowCamera, type CameraPose } from './follow-camera.ts';
+import { type CameraPose, carriedCamera, createFollowCamera } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
 import { buildFrameView } from './frame-view.ts';
-import { carriedCamera, type Gateways, lensOf } from './portal-views.ts';
+import { type Gateways, lensOf } from './portal-views.ts';
 import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel } from './portal-travel.ts';
 import { createInput } from './input.ts';
@@ -142,7 +142,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       },
     ],
     camera: [
-      (passage) => camera.carry(passage.point),
+      camera.carry,
+      renderer.carry,
       (passage) => pointOfView.carry(passage.direction),
       (passage) => {
         previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
@@ -277,8 +278,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const followed = travel.followed(walker, heading);
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
     camera.look(pointOfView.view(camera.pose(), followed.walker.position, followed.walker.forward, seconds));
-    camera.aim(travel.squeezedEye(camera.pose()));
-    travel.cameraMoved(camera.pose().eye);
+    camera.aim(travel.squeezedEye(camera.pose(), seconds));
+    travel.cameraMoved(camera.pose().eye, followed.walker.position);
     if (hasArrived) previous = snapshot();
     hasArrived = false;
   };
@@ -287,7 +288,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, (position) => groundKindAt(planet, position)), sand);
-    return buildFrameView(simulation, wendigo, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view(), sanctuaries.shown(), motion.prism(), skyFlock.shown(blend), forest.plots());
+    return buildFrameView(simulation, wendigo, { camera: shown.camera, body: shown.body, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active() }, ripples, gateways(), digging.view(), sanctuaries.shown(), motion.prism(), skyFlock.shown(blend), forest.plots());
   };
   const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     stats = renderer.render(viewFor(output, detail), output, skipped);
@@ -339,6 +340,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         position: [...walker.position],
         footprints: simulation.footprints.at(simulation.seconds()).length,
         seconds: simulation.seconds(),
+        isCameraFollowingThrough: travel.lag() !== null,
         blocked: walker.blocked,
         chunksDrawn: stats.chunksDrawn,
         triangles: stats.triangles,
