@@ -138,6 +138,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
     if (runs('trees')) level.trees.sort(encoder(), view);
     if (runs('rocks')) level.rocks.sort(view);
+    if (runs('grass blades')) level.blades.forEach((layer) => layer.look(encoder(), view.camera, centre));
     const isShading = runs('meadow shade') && castsMeadowShade(view);
     const shading = encoder().beginRenderPass({ label: 'meadow shade', colorAttachments: [], depthStencilAttachment: { view: meadowShade, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
     if (isShading) level.blades.forEach((layer) => layer.cast(shading));
@@ -176,8 +177,8 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
     if (runs('fog')) fog.fill(encoder());
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
-    if (runs('glow tree')) glowTree.draw(encoder(), scene, composite.glowFor(scene), region);
-    if (runs('whales')) whales.draw(encoder(), scene, composite.spaceFor(scene), region);
+    if (runs('glow tree')) glowTree.draw(encoder(), view, scene, composite.glowFor(scene), region);
+    if (runs('whales')) whales.draw(encoder(), view, scene, composite.spaceFor(scene), region);
     if (runs('ships')) ships.draw(encoder(), view, scene, { layer: composite.spaceFor(scene), depth: whales.depthFor(scene) }, region);
     if (runs('composite')) composite.draw(encoder(), scene, output, region);
     return {};

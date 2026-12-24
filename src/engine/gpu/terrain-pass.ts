@@ -1,3 +1,4 @@
+import { gridIndices } from '../mesh/indexed.ts';
 import { buildLodIndices, LOD_STRIDES } from '../mesh/chunk-indices.ts';
 import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { type Vec3 } from '../math/vec3.ts';
@@ -9,7 +10,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { terrainWgsl } from './shaders/terrain.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-const PATCH_VERTICES = GIANT_PRINT.gridSide ** 2 * 6;
+const PATCH = gridIndices(GIANT_PRINT.gridSide);
 const MAX_QUAD_ANGLE = 0.05;
 
 export interface ChunkBounds {
@@ -80,6 +81,8 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
 
+  const patch = device.createBuffer({ label: 'giant prints', size: PATCH.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(patch, 0, PATCH as Uint32Array<ArrayBuffer>);
   const printPipeline = device.createRenderPipeline({
     label: 'giant prints',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
@@ -109,8 +112,9 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       });
       if (giantPrints > 0) {
         pass.setPipeline(printPipeline);
-        pass.draw(PATCH_VERTICES, giantPrints);
-        triangles += (giantPrints * PATCH_VERTICES) / 3;
+        pass.setIndexBuffer(patch, 'uint32');
+        pass.drawIndexed(PATCH.length, giantPrints);
+        triangles += (giantPrints * PATCH.length) / 3;
       }
       const drawn = nearestFirst.length;
       return { chunks: drawn, triangles };

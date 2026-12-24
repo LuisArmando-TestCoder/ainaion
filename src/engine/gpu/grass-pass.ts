@@ -16,6 +16,7 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
     topology: 'triangle-strip',
     vertexEntry: 'bladeVertex',
     fragmentEntry: 'bladeFragment',
+    boundMetres: 1.5 * layer.tallness,
     ...(layer.tufts === 1 && { casts: { vertices: BLADE_CAST_VERTICES } }),
   });
 }

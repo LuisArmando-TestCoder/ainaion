@@ -1,3 +1,7 @@
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { add, scale } from '../math/vec3.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
+import type { FrameView } from './view.ts';
 import { GLOW_TREE, glowGain, strandsShown, type TreeSite } from '../world/glow-tree.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -7,7 +11,7 @@ export const GLOW_FORMAT: GPUTextureFormat = 'rgba16float';
 
 export interface GlowTreePass {
   readonly grow: (encoder: GPUCommandEncoder, seconds: number, detail: number, rage: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, glow: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Pick<FrameView, 'camera' | 'viewProjection'>, scene: SceneTargets, glow: GPUTexture, region?: ScreenRegion) => void;
   readonly settle: (seconds: number) => void;
 }
 
@@ -72,6 +76,8 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
     pass.dispatchWorkgroups(Math.ceil(shown / WORKGROUP));
     pass.end();
   };
+  const middle = add(site.base, scale(site.up, GLOW_TREE.spaceHeight / 2));
+  const showsIn = ({ camera, viewProjection }: Pick<FrameView, 'camera' | 'viewProjection'>): boolean => isOverHorizon(camera, middle, GLOW_TREE.spaceHeight / 2) && sphereTouches(sidePlanes(viewProjection), middle, GLOW_TREE.spaceHeight / 2 + GLOW_TREE.canopyRadius);
   return {
     grow: (encoder, seconds, detail, rage) => {
       shown = strandsShown(detail);
@@ -88,12 +94,14 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
         device.queue.submit([encoder.finish()]);
       }
     },
-    draw: (encoder, scene, glow, region) => {
+    draw: (encoder, view, scene, glow, region) => {
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: glow.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
       confine(pass, region, glow);
-      pass.setPipeline(drawPipeline);
-      pass.setBindGroup(0, groupFor(scene));
-      pass.draw(VERTICES_PER_STRAND * shown);
+      if (showsIn(view)) {
+        pass.setPipeline(drawPipeline);
+        pass.setBindGroup(0, groupFor(scene));
+        pass.draw(VERTICES_PER_STRAND * shown);
+      }
       pass.end();
     },
   };

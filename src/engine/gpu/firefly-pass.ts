@@ -1,5 +1,5 @@
 /** @central The pass that scatters and draws the fireflies, on the shared scattered pass. */
-import { FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLY_VERTICES } from '../world/fireflies.ts';
+import { FIREFLIES, FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLY_VERTICES } from '../world/fireflies.ts';
 import { layoutOf } from '../world/grass-field.ts';
 import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from './shaders/firefly.wgsl.ts';
@@ -18,5 +18,6 @@ export function createFireflyPass(device: GPUDevice, world: WorldResources, seed
     vertexEntry: 'fireflyVertex',
     fragmentEntry: 'fireflyFragment',
     addsLight: true,
+    boundMetres: FIREFLIES.highestMetres + FIREFLIES.wanderMetres * 2,
   });
 }
