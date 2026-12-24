@@ -32,7 +32,7 @@ export * from './terrain-pass.ts';
 export * from './view-pipeline.ts';
 export * from './view.ts';
 export * from './brea-pass.ts';
-export * from './butterfly-pass.ts';
+export * from './nightwing-pass.ts';
 export * from './wendigo-pass.ts';
 export * from './wind-texture.ts';
 export * from './world-resources.ts';

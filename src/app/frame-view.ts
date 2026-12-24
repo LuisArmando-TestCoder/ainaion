@@ -33,7 +33,7 @@ export interface SandShown {
 }
 
 export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness'>;
-export type Flyers = ShipsShown & Pick<FrameView, 'butterflies'>;
+export type Flyers = ShipsShown & Pick<FrameView, 'nightwings'>;
 
 export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, flyers: Flyers, trees: ReturnType<Forest['plots']>): FrameView {
   const { camera, body, aspect } = shot;

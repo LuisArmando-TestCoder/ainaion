@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hostFactor } from '../scripts/host-speed.mjs';
-import { creatureBeside, EMPTY_AIR, fly, newFlock, STEP, visitor } from './support/butterfly-air.ts';
+import { creatureBeside, EMPTY_AIR, fly, newFlock, STEP, visitor } from './support/nightwing-air.ts';
 
 const BUDGET = { flyingMilliseconds: 1, restingMilliseconds: 0.03 } as const;
 

@@ -1,5 +1,5 @@
 /** @central Every knob of how the night butterflies fly. The three rules of a flock (keep apart, fly the same way, stay together) follow Craig Reynolds' boids, and looking for a clear way with rays at ever wider angles follows Sebastian Lague's (github.com/SebLague/Boids). Speeds are in metres a second, pushes in metres a second each second. */
-export const BUTTERFLY_FLIGHT = {
+export const NIGHTWING_FLIGHT = {
   slowest: 2.4,
   cruise: 5.5,
   fastest: 9,
@@ -9,7 +9,7 @@ export const BUTTERFLY_FLIGHT = {
   easesDown: 1.4,
 } as const;
 
-export const BUTTERFLY_FLOCK = {
+export const NIGHTWING_FLOCK = {
   seesWithin: 3,
   keepsApart: 1.3,
   minds: 24,
@@ -19,7 +19,7 @@ export const BUTTERFLY_FLOCK = {
   followsWhim: 0.85,
 } as const;
 
-export const BUTTERFLY_FRIGHT = {
+export const NIGHTWING_FRIGHT = {
   scaredWithin: 4,
   spreadsAt: 11,
   dawdles: 0.35,
@@ -32,7 +32,7 @@ export const BUTTERFLY_FRIGHT = {
   gardenReach: 22,
 } as const;
 
-export const BUTTERFLY_WHIM = {
+export const NIGHTWING_WHIM = {
   shiftsAfter: [0.9, 2.8],
   farOut: [5, 17],
   highUp: [2.5, 11],
@@ -40,7 +40,7 @@ export const BUTTERFLY_WHIM = {
   eachToItself: 0.3,
 } as const;
 
-export const BUTTERFLY_ORBIT = {
+export const NIGHTWING_ORBIT = {
   lostBeyond: 1.9,
   clearance: [1.2, 6.5],
   circles: 6,
@@ -51,7 +51,7 @@ export const BUTTERFLY_ORBIT = {
   holds: 2.4,
 } as const;
 
-export const BUTTERFLY_SIGHT = {
+export const NIGHTWING_SIGHT = {
   rays: 90,
   looksAhead: 4.5,
   looks: 3,
@@ -59,4 +59,4 @@ export const BUTTERFLY_SIGHT = {
   avoids: 3,
 } as const;
 
-export const BUTTERFLY_LANDING = { slowsWithin: 3, lands: 0.05, slowest: 0.25, eases: 5 } as const;
+export const NIGHTWING_LANDING = { slowsWithin: 3, lands: 0.05, slowest: 0.25, eases: 5 } as const;

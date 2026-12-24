@@ -32,7 +32,7 @@ export * from './broken-colour.ts';
 export * from './impressionism.ts';
 export * from './lamp-light.ts';
 export * from './fireflies.ts';
-export * from './butterflies.ts';
+export * from './nightwings.ts';
 export * from './garden-portals.ts';
 export * from './ground-palette.ts';
 export * from './aurora-storm.ts';

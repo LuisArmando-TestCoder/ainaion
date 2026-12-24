@@ -1,34 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUTTERFLY_FLIGHT, BUTTERFLY_FRIGHT, BUTTERFLY_ORBIT, type ButterflyFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
+import { NIGHTWING_FLIGHT, NIGHTWING_FRIGHT, NIGHTWING_ORBIT, type NightwingFlock, clearWay, SIGHT_RAYS } from '../src/engine/life/index.ts';
 import { distanceBetween, dot, gapTo, normalize, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { BUTTERFLIES, BUTTERFLY_PAINT_NAMES, butterflyGardens, butterflyLight, gardenAt, PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
-import { creatureBeside, EMPTY_AIR, fly, GARDEN, heightOf, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/butterfly-air.ts';
+import { NIGHTWINGS, NIGHTWING_PAINT_NAMES, nightwingGardens, nightwingLight, gardenAt, PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
+import { creatureBeside, EMPTY_AIR, fly, GARDEN, heightOf, newFlock, PERCHES, places, spreadOf, STEP, visitor } from './support/nightwing-air.ts';
 
 const WATCHED = { ...EMPTY_AIR, scares: [visitor] };
 
-function scared(seconds: number): ButterflyFlock {
+function scared(seconds: number): NightwingFlock {
   const flock = newFlock();
   fly(flock, WATCHED, seconds);
   return flock;
 }
 
 test('butterflies glow at night, are gone by day and fade in between', () => {
-  assert.equal(butterflyLight(0.5), 0);
-  assert.equal(butterflyLight(-0.5), 1);
-  const between = butterflyLight((BUTTERFLIES.showsBelowSun + BUTTERFLIES.fullBelowSun) / 2);
+  assert.equal(nightwingLight(0.5), 0);
+  assert.equal(nightwingLight(-0.5), 1);
+  const between = nightwingLight((NIGHTWINGS.showsBelowSun + NIGHTWINGS.fullBelowSun) / 2);
   assert.ok(between > 0 && between < 1);
 });
 
 test('some gardens hold a flock, not all, and the flocks come in every colour', () => {
-  const gardens = butterflyGardens(WORLD_SEED);
+  const gardens = nightwingGardens(WORLD_SEED);
   assert.ok(gardens.length > 20 && gardens.length < 60, `${gardens.length} gardens hold a flock`);
-  assert.equal(new Set(gardens.map(({ paint }) => paint)).size, BUTTERFLY_PAINT_NAMES.length);
-  assert.deepEqual(butterflyGardens(WORLD_SEED), gardens);
+  assert.equal(new Set(gardens.map(({ paint }) => paint)).size, NIGHTWING_PAINT_NAMES.length);
+  assert.deepEqual(nightwingGardens(WORLD_SEED), gardens);
 });
 
 test('every butterfly sleeps low inside its garden and never on a pond', () => {
-  assert.ok(PERCHES.length > BUTTERFLIES.each * 0.95, `only ${PERCHES.length} found a place`);
+  assert.ok(PERCHES.length > NIGHTWINGS.each * 0.95, `only ${PERCHES.length} found a place`);
   PERCHES.forEach(({ at }) => {
     const height = heightOf(at);
     assert.ok(height > 0 && height < 0.6, `sleeps ${height.toFixed(2)} m up`);
@@ -64,7 +64,7 @@ test('someone near scares the whole flock into the air, the nearest first', () =
 
 test('someone who stays out of the garden disturbs nobody', () => {
   const flock = newFlock();
-  const outside = PERCHES[0]!.at.map((value, axis) => value + GARDEN.up[axis]! * (BUTTERFLY_FRIGHT.scaredWithin + 30)) as unknown as Vec3;
+  const outside = PERCHES[0]!.at.map((value, axis) => value + GARDEN.up[axis]! * (NIGHTWING_FRIGHT.scaredWithin + 30)) as unknown as Vec3;
   fly(flock, { ...EMPTY_AIR, scares: [outside] }, 3);
   assert.equal(flock.mood(), 'resting');
 });
@@ -95,7 +95,7 @@ test('nobody flies faster than the fastest or jumps', () => {
   let before = places(flock);
   fly(flock, WATCHED, 6, () => {
     const now = places(flock);
-    now.forEach((at, index) => assert.ok(distanceBetween(at, before[index]!) < BUTTERFLY_FLIGHT.fastest * STEP * 1.01));
+    now.forEach((at, index) => assert.ok(distanceBetween(at, before[index]!) < NIGHTWING_FLIGHT.fastest * STEP * 1.01));
     before = now;
   });
 });
@@ -124,7 +124,7 @@ test('a flock in the air is drawn to a large creature and surrounds its whole bo
   const nearest = gaps.map((each) => Math.min(...each));
   const inside = nearest.filter((gap) => gap < -0.3).length;
   assert.equal(inside, 0, `${inside} fly through the creature`);
-  assert.ok(nearest.filter((gap) => gap < BUTTERFLY_ORBIT.clearance[1] + 3).length > flock.count * 0.95, 'some were left behind');
+  assert.ok(nearest.filter((gap) => gap < NIGHTWING_ORBIT.clearance[1] + 3).length > flock.count * 0.95, 'some were left behind');
   limbs.forEach((_, limb) => assert.ok(gaps.filter((each) => each[limb] === Math.min(...each)).length > flock.count * 0.04, `limb ${limb} is bare`));
 });
 

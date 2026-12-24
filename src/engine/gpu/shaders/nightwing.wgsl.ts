@@ -1,9 +1,9 @@
 /** @central Draws the night butterflies: two flat wings that beat about the body, or open and close slowly on a perch, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
-import { BUTTERFLIES, BUTTERFLY_PAINT_NAMES, butterflyColours } from '../../world/butterflies.ts';
+import { NIGHTWINGS, NIGHTWING_PAINT_NAMES, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export const BUTTERFLY_LOOK = {
+export const NIGHTWING_LOOK = {
   span: 0.17,
   chord: 0.13,
   smallest: 0.75,
@@ -25,30 +25,30 @@ export const BUTTERFLY_LOOK = {
   airMetres: 420,
 } as const;
 
-export const BUTTERFLY_VERTICES = 18;
+export const NIGHTWING_VERTICES = 18;
 
-const LOOK = BUTTERFLY_LOOK;
+const LOOK = NIGHTWING_LOOK;
 const TAU = 2 * Math.PI;
-const coloursOf = (part: 'heart' | 'rim'): string => `array<vec3f, ${BUTTERFLY_PAINT_NAMES.length}>(${BUTTERFLY_PAINT_NAMES.map((name) => vec3(butterflyColours(name)[part])).join(', ')})`;
+const coloursOf = (part: 'heart' | 'rim'): string => `array<vec3f, ${NIGHTWING_PAINT_NAMES.length}>(${NIGHTWING_PAINT_NAMES.map((name) => vec3(nightwingColours(name)[part])).join(', ')})`;
 
-export function butterflyWgsl(seed: number): string {
+export function nightwingWgsl(seed: number): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 
-struct Butterfly {
+struct Nightwing {
   place: vec4f,
   ahead: vec4f,
   traits: vec4f,
 }
 
-@group(1) @binding(0) var<storage, read> butterflies: array<Butterfly>;
+@group(1) @binding(0) var<storage, read> nightwings: array<Nightwing>;
 
 const HEARTS = ${coloursOf('heart')};
 const RIMS = ${coloursOf('rim')};
 const CORNERS = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
 
-struct ButterflyOut {
+struct NightwingOut {
   @builtin(position) clip: vec4f,
   @location(0) local: vec2f,
   @location(1) @interpolate(flat) isWing: f32,
@@ -59,8 +59,8 @@ struct ButterflyOut {
 }
 
 @vertex
-fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> ButterflyOut {
-  let fly = butterflies[instance];
+fn nightwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> NightwingOut {
+  let fly = nightwings[instance];
   let own = fly.place.w;
   let calm = fly.ahead.w;
   let up = normalize(fly.place.xyz);
@@ -76,11 +76,11 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   let away = distance(centre, frame.camera.xyz);
   let size = mix(${f(LOOK.smallest)}, 1.0, fly.traits.y);
   let widened = max(1.0, away * ${f(LOOK.leastAngle)} / (${f(LOOK.span)} * size));
-  let night = 1.0 - smoothstep(${f(BUTTERFLIES.fullBelowSun)}, ${f(BUTTERFLIES.showsBelowSun)}, dot(frame.sun.xyz, up));
+  let night = 1.0 - smoothstep(${f(NIGHTWINGS.fullBelowSun)}, ${f(NIGHTWINGS.showsBelowSun)}, dot(frame.sun.xyz, up));
   let reach = 1.0 - smoothstep(${f(LOOK.fadeStart)}, ${f(LOOK.fadeEnd)}, away);
   let corner = CORNERS[vertex % 6u];
   let part = vertex / 6u;
-  var out: ButterflyOut;
+  var out: NightwingOut;
   var world: vec3f;
   if (part == 0u) {
     let toEye = (frame.camera.xyz - centre) / max(away, 0.001);
@@ -115,7 +115,7 @@ fn wingEdge(p: vec2f) -> f32 {
 }
 
 @fragment
-fn butterflyFragment(in: ButterflyOut) -> @location(0) vec4f {
+fn nightwingFragment(in: NightwingOut) -> @location(0) vec4f {
   let edge = wingEdge(in.local);
   let blur = max(fwidth(edge), 0.02);
   if (in.isWing < 0.5) {

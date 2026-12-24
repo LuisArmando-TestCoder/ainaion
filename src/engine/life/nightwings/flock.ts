@@ -4,7 +4,7 @@ import { createRng } from '../../rng/rng.ts';
 import { clearWay } from './clear-way.ts';
 import { flockmatesOf } from './flockmates.ts';
 import { type Host, orbitWish, type Seat, seatedAt, seatsAround } from './orbit.ts';
-import { BUTTERFLY_FLIGHT, BUTTERFLY_FLOCK, BUTTERFLY_FRIGHT, BUTTERFLY_LANDING, BUTTERFLY_ORBIT, BUTTERFLY_SIGHT, BUTTERFLY_WHIM } from './plan.ts';
+import { NIGHTWING_FLIGHT, NIGHTWING_FLOCK, NIGHTWING_FRIGHT, NIGHTWING_LANDING, NIGHTWING_ORBIT, NIGHTWING_SIGHT, NIGHTWING_WHIM } from './plan.ts';
 import { roomsOf, type Room, type Rooms } from './rooms.ts';
 
 export type FlockMood = 'resting' | 'roaming' | 'circling' | 'homing';
@@ -14,7 +14,7 @@ export interface RestingPlace {
   readonly ahead: Vec3;
 }
 
-export interface ButterflyAir {
+export interface NightwingAir {
   readonly groundRadius: (up: Vec3) => number;
   readonly holds: (point: Vec3) => boolean;
   readonly rooms: readonly Room[];
@@ -22,7 +22,7 @@ export interface ButterflyAir {
   readonly hosts: readonly Host[];
 }
 
-export interface ButterflyFlock {
+export interface NightwingFlock {
   readonly count: number;
   readonly mood: () => FlockMood;
   readonly middle: () => Vec3;
@@ -30,7 +30,7 @@ export interface ButterflyFlock {
   readonly placeOf: (index: number) => Vec3;
   readonly aheadOf: (index: number) => Vec3;
   readonly calmOf: (index: number) => number;
-  readonly step: (air: ButterflyAir, seconds: number) => void;
+  readonly step: (air: NightwingAir, seconds: number) => void;
   readonly surround: (host: Host) => void;
 }
 
@@ -45,7 +45,7 @@ function clamped(push: Vec3, most: number): Vec3 {
 
 function steering(toward: Vec3, speed: Vec3): Vec3 {
   if (dot(toward, toward) === 0) return NOWHERE;
-  return clamped(sub(scale(normalize(toward), BUTTERFLY_FLIGHT.fastest), speed), BUTTERFLY_FLIGHT.hardestSteer);
+  return clamped(sub(scale(normalize(toward), NIGHTWING_FLIGHT.fastest), speed), NIGHTWING_FLIGHT.hardestSteer);
 }
 
 function nearestLimbEnd(at: Vec3, { limbs }: Host): Vec3 {
@@ -54,7 +54,7 @@ function nearestLimbEnd(at: Vec3, { limbs }: Host): Vec3 {
 
 export const gapToHost = (at: Vec3, host: Host): number => distanceBetween(at, nearestLimbEnd(at, host));
 
-export function createButterflyFlock(perches: readonly RestingPlace[], seed: number): ButterflyFlock {
+export function createNightwingFlock(perches: readonly RestingPlace[], seed: number): NightwingFlock {
   const count = perches.length;
   const rng = createRng(seed);
   const between = ([least, most]: readonly [number, number]): number => least + (most - least) * rng();
@@ -87,24 +87,24 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
   const frighten = (scare: Vec3): void => {
     for (let index = 0; index < count; index++) {
       if (isFlying[index] || leavesAt[index] !== NEVER) continue;
-      leavesAt[index] = now + distanceBetween(scare, read(places, index)) / BUTTERFLY_FRIGHT.spreadsAt + rng() * BUTTERFLY_FRIGHT.dawdles;
+      leavesAt[index] = now + distanceBetween(scare, read(places, index)) / NIGHTWING_FRIGHT.spreadsAt + rng() * NIGHTWING_FRIGHT.dawdles;
     }
-    calmAt = now + between(BUTTERFLY_FRIGHT.fliesFor);
+    calmAt = now + between(NIGHTWING_FRIGHT.fliesFor);
     if (mood !== 'circling') mood = 'roaming';
   };
 
-  const feelScares = ({ scares, hosts }: ButterflyAir): void => {
+  const feelScares = ({ scares, hosts }: NightwingAir): void => {
     if (mood === 'roaming' || mood === 'circling') return;
-    const close = scares.filter((scare) => distanceBetween(scare, garden) < BUTTERFLY_FRIGHT.gardenReach + BUTTERFLY_FRIGHT.scaredWithin);
-    const scare = close.find((each) => perches.some(({ at }, index) => !isFlying[index] && distanceBetween(at, each) < BUTTERFLY_FRIGHT.scaredWithin));
+    const close = scares.filter((scare) => distanceBetween(scare, garden) < NIGHTWING_FRIGHT.gardenReach + NIGHTWING_FRIGHT.scaredWithin);
+    const scare = close.find((each) => perches.some(({ at }, index) => !isFlying[index] && distanceBetween(at, each) < NIGHTWING_FRIGHT.scaredWithin));
     const giant = hosts.find((host) => gapToHost(garden, host) < host.startles);
     if (scare) frighten(scare);
     else if (giant) frighten(nearestLimbEnd(garden, giant));
   };
 
-  const decide = ({ hosts, scares }: ButterflyAir): Host | undefined => {
+  const decide = ({ hosts, scares }: NightwingAir): Host | undefined => {
     if (mood === 'resting') return undefined;
-    const patience = mood === 'circling' ? BUTTERFLY_ORBIT.lostBeyond : 1;
+    const patience = mood === 'circling' ? NIGHTWING_ORBIT.lostBeyond : 1;
     const host = hosts.find((each) => gapToHost(middle, each) < each.draws * patience);
     if (host && mood === 'roaming') {
       seats = seatsAround(host, count, rng);
@@ -112,33 +112,33 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
     }
     if (!host && mood === 'circling') mood = 'homing';
     if (mood === 'roaming' && now > calmAt) {
-      const isWatched = scares.some((scare) => distanceBetween(scare, garden) < BUTTERFLY_FRIGHT.gardenReach);
-      if (isWatched) calmAt = now + BUTTERFLY_FRIGHT.asksAgainAfter;
+      const isWatched = scares.some((scare) => distanceBetween(scare, garden) < NIGHTWING_FRIGHT.gardenReach);
+      if (isWatched) calmAt = now + NIGHTWING_FRIGHT.asksAgainAfter;
       else mood = 'homing';
     }
     return mood === 'circling' ? host : undefined;
   };
 
-  const shiftWhim = ({ groundRadius, scares }: ButterflyAir): void => {
+  const shiftWhim = ({ groundRadius, scares }: NightwingAir): void => {
     if (mood !== 'roaming' || now < whim.until) return;
     const visitor = nearestScare(garden, scares);
-    const around = visitor && distanceBetween(visitor, garden) < BUTTERFLY_WHIM.followsWithin ? visitor : garden;
+    const around = visitor && distanceBetween(visitor, garden) < NIGHTWING_WHIM.followsWithin ? visitor : garden;
     const up = normalize(around);
     const east = anyPerpendicular(up);
     const turn = rng() * 2 * Math.PI;
     const aside = add(scale(east, Math.cos(turn)), scale(cross(up, east), Math.sin(turn)));
-    const over = normalize(add(around, scale(aside, between(BUTTERFLY_WHIM.farOut))));
-    whim = { at: scale(over, groundRadius(over) + between(BUTTERFLY_WHIM.highUp)), until: now + between(BUTTERFLY_WHIM.shiftsAfter) };
+    const over = normalize(add(around, scale(aside, between(NIGHTWING_WHIM.farOut))));
+    whim = { at: scale(over, groundRadius(over) + between(NIGHTWING_WHIM.highUp)), until: now + between(NIGHTWING_WHIM.shiftsAfter) };
   };
 
   const flockPush = (index: number, speed: Vec3): Vec3 => {
     const mates = flockmatesOf(index, index * LOOK_STRIDE + steps, places, speeds, isFlying);
-    const together = add(scale(steering(mates.heading, speed), BUTTERFLY_FLOCK.aligns), scale(steering(mates.middle, speed), BUTTERFLY_FLOCK.gathers));
-    return add(together, scale(steering(mates.apart, speed), BUTTERFLY_FLOCK.parts));
+    const together = add(scale(steering(mates.heading, speed), NIGHTWING_FLOCK.aligns), scale(steering(mates.middle, speed), NIGHTWING_FLOCK.gathers));
+    return add(together, scale(steering(mates.apart, speed), NIGHTWING_FLOCK.parts));
   };
 
-  const wayRound = (place: Vec3, speed: Vec3, { groundRadius, holds }: ButterflyAir, rooms: Rooms): Vec3 => {
-    const { looksAhead, looks, elbowRoom, avoids } = BUTTERFLY_SIGHT;
+  const wayRound = (place: Vec3, speed: Vec3, { groundRadius, holds }: NightwingAir, rooms: Rooms): Vec3 => {
+    const { looksAhead, looks, elbowRoom, avoids } = NIGHTWING_SIGHT;
     const near = rooms.within(place, looksAhead + elbowRoom);
     const inside = near.find((room) => rooms.gap(room, place[0], place[1], place[2]) < elbowRoom);
     if (inside !== undefined) return scale(steering(rooms.wayOut(place, inside), speed), avoids);
@@ -155,32 +155,32 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
   };
 
   const goalPush = (index: number, place: Vec3, speed: Vec3, host: Host | undefined): Vec3 => {
-    if (host) return scale(sub(orbitWish(place, seats[index]!, host, now), speed), BUTTERFLY_ORBIT.holds);
+    if (host) return scale(sub(orbitWish(place, seats[index]!, host, now), speed), NIGHTWING_ORBIT.holds);
     if (mood === 'homing') {
       const offset = sub(perches[index]!.at, place);
-      const wish = scale(normalize(offset), Math.max(BUTTERFLY_LANDING.slowest, BUTTERFLY_FLIGHT.cruise * Math.min(1, length(offset) / BUTTERFLY_LANDING.slowsWithin)));
-      return scale(sub(wish, speed), BUTTERFLY_LANDING.eases);
+      const wish = scale(normalize(offset), Math.max(NIGHTWING_LANDING.slowest, NIGHTWING_FLIGHT.cruise * Math.min(1, length(offset) / NIGHTWING_LANDING.slowsWithin)));
+      return scale(sub(wish, speed), NIGHTWING_LANDING.eases);
     }
-    return scale(steering(sub(whim.at, mix(middle, place, BUTTERFLY_WHIM.eachToItself)), speed), BUTTERFLY_FLOCK.followsWhim);
+    return scale(steering(sub(whim.at, mix(middle, place, NIGHTWING_WHIM.eachToItself)), speed), NIGHTWING_FLOCK.followsWhim);
   };
 
   const shunning = (place: Vec3, speed: Vec3, scares: readonly Vec3[]): Vec3 => {
-    const scare = scares.find((each) => distanceBetween(each, place) < BUTTERFLY_FRIGHT.shunsWithin);
-    return scare ? scale(steering(sub(place, scare), speed), BUTTERFLY_FRIGHT.shuns) : NOWHERE;
+    const scare = scares.find((each) => distanceBetween(each, place) < NIGHTWING_FRIGHT.shunsWithin);
+    return scare ? scale(steering(sub(place, scare), speed), NIGHTWING_FRIGHT.shuns) : NOWHERE;
   };
 
   const paced = (speed: Vec3, host: Host | undefined): Vec3 => {
-    const most = host ? BUTTERFLY_ORBIT.rushes + length(host.drift) : BUTTERFLY_FLIGHT.fastest;
-    const least = mood === 'roaming' ? BUTTERFLY_FLIGHT.slowest : 0;
+    const most = host ? NIGHTWING_ORBIT.rushes + length(host.drift) : NIGHTWING_FLIGHT.fastest;
+    const least = mood === 'roaming' ? NIGHTWING_FLIGHT.slowest : 0;
     const size = length(speed);
     return size > most ? scale(speed, most / size) : size < least && size > 0 ? scale(speed, least / size) : speed;
   };
 
-  const liftedOff = (place: Vec3, speed: Vec3, groundRadius: ButterflyAir['groundRadius']): Vec3 => {
+  const liftedOff = (place: Vec3, speed: Vec3, groundRadius: NightwingAir['groundRadius']): Vec3 => {
     const up = normalize(place);
     const sinks = -dot(speed, up);
-    const isLow = length(place) < groundRadius(up) + BUTTERFLY_SIGHT.elbowRoom;
-    return isLow && sinks > -BUTTERFLY_FLIGHT.climbs ? add(speed, scale(up, sinks + BUTTERFLY_FLIGHT.climbs)) : speed;
+    const isLow = length(place) < groundRadius(up) + NIGHTWING_SIGHT.elbowRoom;
+    return isLow && sinks > -NIGHTWING_FLIGHT.climbs ? add(speed, scale(up, sinks + NIGHTWING_FLIGHT.climbs)) : speed;
   };
 
   const leave = (index: number, scares: readonly Vec3[]): void => {
@@ -191,7 +191,7 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
     isFlying[index] = 1;
     leavesAt[index] = NEVER;
     write(pushes, index, NOWHERE);
-    write(speeds, index, add(scale(up, BUTTERFLY_FRIGHT.leapsUp * (0.7 + 0.6 * rng())), scale(away, BUTTERFLY_FRIGHT.leapsAway)));
+    write(speeds, index, add(scale(up, NIGHTWING_FRIGHT.leapsUp * (0.7 + 0.6 * rng())), scale(away, NIGHTWING_FRIGHT.leapsAway)));
   };
 
   const land = (index: number): void => {
@@ -200,10 +200,10 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
     write(speeds, index, perches[index]!.ahead);
   };
 
-  const fly = (index: number, air: ButterflyAir, rooms: Rooms, host: Host | undefined, seconds: number): void => {
+  const fly = (index: number, air: NightwingAir, rooms: Rooms, host: Host | undefined, seconds: number): void => {
     const place = read(places, index);
-    const isTurning = (index + steps) % BUTTERFLY_FLIGHT.turnsEverySteps === 0;
-    const isLanding = mood === 'homing' && distanceBetween(place, perches[index]!.at) < BUTTERFLY_LANDING.slowsWithin;
+    const isTurning = (index + steps) % NIGHTWING_FLIGHT.turnsEverySteps === 0;
+    const isLanding = mood === 'homing' && distanceBetween(place, perches[index]!.at) < NIGHTWING_LANDING.slowsWithin;
     const speed = isTurning && !isLanding ? liftedOff(place, read(speeds, index), air.groundRadius) : read(speeds, index);
     if (isTurning) write(pushes, index, isLanding ? NOWHERE : add(host ? NOWHERE : flockPush(index, speed), wayRound(place, speed, air, rooms)));
     const push = add(add(read(pushes, index), goalPush(index, place, speed, host)), shunning(place, speed, air.scares));
@@ -211,11 +211,11 @@ export function createButterflyFlock(perches: readonly RestingPlace[], seed: num
     const next = add(place, scale(faster, seconds));
     write(speeds, index, faster);
     write(places, index, next);
-    if (isLanding && distanceBetween(next, perches[index]!.at) < BUTTERFLY_LANDING.lands) land(index);
+    if (isLanding && distanceBetween(next, perches[index]!.at) < NIGHTWING_LANDING.lands) land(index);
   };
 
   const settle = (seconds: number): void => {
-    const share = 1 - Math.exp(-BUTTERFLY_FLIGHT.easesDown * seconds);
+    const share = 1 - Math.exp(-NIGHTWING_FLIGHT.easesDown * seconds);
     for (let index = 0; index < count; index++) calm[index]! += ((isFlying[index] ? 0 : 1) - calm[index]!) * (isFlying[index] ? Math.min(1, share * 6) : share);
   };
 

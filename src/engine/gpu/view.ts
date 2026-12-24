@@ -5,7 +5,7 @@ import type { LevelShown } from '../life/giant/levels.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
-import type { ButterfliesShown } from './butterfly-pass.ts';
+import type { NightwingsShown } from './nightwing-pass.ts';
 import type { CastingBody } from './casters.ts';
 import type { PitVertices } from './pit-pass.ts';
 import type { SanctuaryShown } from './sanctuary-pass.ts';
@@ -39,7 +39,7 @@ export interface FrameView {
   readonly ships: Float32Array;
   readonly shipTrails: Float32Array;
   readonly shipCount: number;
-  readonly butterflies: readonly ButterfliesShown[];
+  readonly nightwings: readonly NightwingsShown[];
   readonly giants: readonly GiantShown[];
   readonly shedding: Float32Array;
   readonly blots: Float32Array;
@@ -101,5 +101,5 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'butterflies', 'tree shade', 'trees', 'rocks', 'cloud shade', 'meadow shade', 'fog', 'lamp light'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'tree shade', 'trees', 'rocks', 'cloud shade', 'meadow shade', 'fog', 'lamp light'] as const;
 export type PassName = (typeof PASSES)[number];

@@ -5,7 +5,7 @@ import type { Giants, Wendigo } from '../engine/physics/index.ts';
 
 export const HOST_CALLS = { giant: { draws: 170, startles: 45 }, wendigo: { draws: 12, startles: 0 }, leap: 3 } as const;
 
-export interface ButterflyHosts {
+export interface NightwingHosts {
   readonly step: (seconds: number) => void;
   readonly all: () => readonly Host[];
   readonly scares: () => readonly Vec3[];
@@ -24,7 +24,7 @@ function createDrift(where: () => Vec3 | undefined): { readonly step: (seconds: 
   };
 }
 
-export function createButterflyHosts(giants: Giants, wendigo: Wendigo): ButterflyHosts {
+export function createNightwingHosts(giants: Giants, wendigo: Wendigo): NightwingHosts {
   const body = (): Host['limbs'] => wendigo.shown()[0]?.capsules ?? [];
   const giantDrifts = giants.each.map((giant) => createDrift(() => (giant.isAwake() ? giant.middle() : undefined)));
   const wendigoDrift = createDrift(() => body()[0]?.from);

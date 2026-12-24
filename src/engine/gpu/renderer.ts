@@ -36,7 +36,7 @@ import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
 import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
-import { createButterflyPass } from './butterfly-pass.ts';
+import { createNightwingPass } from './nightwing-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
 import { createGiantPass } from './giant-pass.ts';
 import { createGiantWaterPass } from './giant-water-pass.ts';
@@ -95,7 +95,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const giants = createGiantPass(device, world, planet.seed, giant);
   const giantWater = createGiantWaterPass(device, world, planet.seed);
   const brea = createBreaPass(device, world, planet.seed);
-  const butterflies = createButterflyPass(device, world, planet.seed);
+  const nightwings = createNightwingPass(device, world, planet.seed);
   const embers = createEmberPass(device, world, planet.seed);
   const emberDusk = createEmberDusk(planet.seed);
   const creatures = createCreaturePass(device, world, planet.seed);
@@ -169,7 +169,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
   const finish = createFinishPass(device, format);
   const pipeline = createViewPipeline(
     device,
-    { terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, butterflies, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
+    { terrain, sanctuaries, pits, debris: createStormDebrisPass(device, world, planet.seed, treeSite.base), creatures, wendigo, giants, giantWater, nightwings, brea, embers, whales, ships, figure, fog, composite, glowTree, occlusion, halo: createHaloPass(device, world.frame), finish },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -190,7 +190,7 @@ export function createRenderer(device: GPUDevice, format: GPUTextureFormat, plan
     giantWater.upload(view.shedding);
     brea.upload(view.blots, view.blotCount);
     ships.upload(view);
-    butterflies.upload(view.butterflies);
+    nightwings.upload(view.nightwings);
     whales.upload(view.seconds, view.camera, view.sun);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     if (view.dug.revision === dugShown) return;
