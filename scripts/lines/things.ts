@@ -15,6 +15,7 @@ import { MEDUSA_KINDS, squeezeAt } from '../../src/engine/world/medusa.ts';
 import { PORTAL } from '../../src/engine/world/portal.ts';
 import { type Prism, prismChain, prismEnd } from '../../src/engine/world/prism.ts';
 import { type RockKind, rockModel } from '../../src/engine/world/rock-shapes.ts';
+import { barRods, clothPoint, CREASES, type Fan, GLIDER, restRods, ribPoint, wingAt } from '../../src/engine/world/glider.ts';
 import { OAR } from '../../src/engine/world/rowboat.ts';
 import { CACTI, PILLARS } from '../../src/engine/world/sand-landmarks.ts';
 import { diceOf, floorAt, type WallRing, wallTop } from '../../src/engine/world/sanctuary-plan.ts';
@@ -116,6 +117,17 @@ export { tailward };
 export function boat(target = 190): Form {
   const mesh = rowboatMesh(BOAT_DETAIL.far);
   return lowPoly(strided(mesh.vertices, BOAT_VERTEX_FLOATS), mesh.indices, target, 14);
+}
+
+export function gliderForm(spreadAt: (share: number) => number): Form {
+  const openAt = (share: number): number => Math.max(0, Math.min(1, spreadAt(share)));
+  const fanLines = (fanAt: (spread: number) => Fan): Form => joined(
+    ...fanAt(1).ribs.map((rib, index) => strandMoving((share) => [0, rib.length].map((reach) => ribPoint(fanAt(openAt(share)), index, reach)))),
+    ...fanAt(1).ribs.slice(1).flatMap((_, panel) => [1, 0.8].map((reach) => strandMoving((share) => listed(5, (across) => clothPoint(fanAt(openAt(share)), panel, Math.round((across * CREASES) / 2) * 2, reach))))),
+  );
+  const wings = ([1, -1] as const).flatMap((side) => (['inner', 'outer', 'tail'] as const).map((name) => fanLines((spread) => wingAt(spread, side)[name])));
+  const rods = [barRods, restRods].flatMap((rodsAt) => rodsAt(1).map((_, index) => strandMoving((share) => { const { from, to } = rodsAt(openAt(share))[index]!; return [from, to]; })));
+  return joined(tube(listed(5, (share) => ({ at: [0, 0, GLIDER.tail + share * (GLIDER.head - GLIDER.tail)] as Vec3, wide: GLIDER.casing })), 5), ...wings, ...rods);
 }
 
 export function oars(target = 60): Form {

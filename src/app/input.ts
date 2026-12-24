@@ -8,6 +8,8 @@ export interface Controls {
   readonly move: MoveCommand;
   readonly hands: HandsCommand;
   readonly boards: boolean;
+  readonly wings: boolean;
+  readonly staff: boolean;
   readonly looking: boolean;
   readonly orbit: number;
   readonly pitch: number;
@@ -24,6 +26,7 @@ export interface Input {
   readonly lookTo: (around: number, up: number) => void;
   readonly centreStick: () => void;
   readonly stepAboard: () => void;
+  readonly turnWings: () => void;
   readonly nudge: (up: number) => void;
   readonly looks: () => Pick<Controls, 'orbit' | 'pitch' | 'zoom'>;
   readonly lockSprint: (locked: boolean) => void;
@@ -48,8 +51,10 @@ const LOOK_DOWN_KEYS = ['ArrowDown'];
 const LEFT_OAR_KEYS = ['KeyQ'];
 const RIGHT_OAR_KEYS = ['KeyE'];
 const BOARD_KEY = 'KeyB';
+const WINGS_KEY = 'KeyG';
+const STAFF_KEY = 'KeyJ';
 const PAGE_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11, useButtons: [2], fireButtons: [5], leapButtons: [3], lookBackButtons: [13], boostButtons: [1], fasterButtons: [7], slowerButtons: [6], board: 3, leftOar: 6, rightOar: 7, leftOarBack: 4, rightOarBack: 5 } as const;
+const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideButtons: [1, 6], jumpButtons: [0], sprintLatch: 10, walkToggle: 11, useButtons: [2], fireButtons: [5], leapButtons: [3], lookBackButtons: [13], boostButtons: [1], fasterButtons: [7], slowerButtons: [6], board: 3, wings: 12, staff: 14, leftOar: 6, rightOar: 7, leftOarBack: 4, rightOarBack: 5 } as const;
 export const STICK = { reach: 0.42, still: 0.05, curve: 1.6 } as const;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const LOOK_RADIANS_PER_SECOND = 2.2;
@@ -74,6 +79,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   let sprintLatched = false;
   let sprintLocked = false;
   let boards = false;
+  let wings = false;
+  let staff = false;
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
@@ -91,6 +98,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (PAGE_KEYS.has(event.code)) event.preventDefault();
     if (WALK_TOGGLE_KEYS.has(event.code) && !event.repeat) walking = !walking;
     if (event.code === BOARD_KEY && !event.repeat) boards = true;
+    if (event.code === WINGS_KEY && !event.repeat) wings = true;
+    if (event.code === STAFF_KEY && !event.repeat) staff = true;
     held.add(event.code);
   }, heard);
   window.addEventListener('keyup', (event) => held.delete(event.code), heard);
@@ -128,6 +137,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (justPressed(PAD.sprintLatch)) sprintLatched = !sprintLatched;
     if (justPressed(PAD.walkToggle)) walking = !walking;
     if (justPressed(PAD.board)) boards = true;
+    if (justPressed(PAD.wings)) wings = true;
+    if (justPressed(PAD.staff)) staff = true;
     padButtonsBefore = pressed;
     const squeezed = (forward: number, back: number): number => (pad.buttons[forward]?.value ?? 0) - (pad.buttons[back]?.value ?? 0);
     const move = withoutDeadZone(pad.axes[PAD.moveX] ?? 0, pad.axes[PAD.moveY] ?? 0);
@@ -171,11 +182,11 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         hard: sprintLocked || sprintLatched || anyHeld(SPRINT_KEYS),
         hold: move.jumping,
       };
-      const isBoarding = boards;
-      boards = false;
+      const asked = { boards, wings, staff };
+      [boards, wings, staff] = [false, false, false];
       const glance: GlanceHands = { dragged, isDragging: drag !== undefined, back: anyHeld(LOOK_BACK_KEYS) || pad.lookingBack };
       dragged = [0, 0];
-      return { move, glance, isUsing: anyHeld(USE_KEYS) || pad.using, helm, fires: drag !== undefined || move.digging || pad.firing, hands, boards: isBoarding, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
+      return { move, glance, isUsing: anyHeld(USE_KEYS) || pad.using, helm, fires: drag !== undefined || move.digging || pad.firing, hands, ...asked, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
     },
     setZoom: (value) => {
       zoom = value;
@@ -189,6 +200,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     },
     stepAboard: () => {
       boards = true;
+    },
+    turnWings: () => {
+      wings = true;
     },
     looks: () => ({ orbit, pitch, zoom }),
     nudge: (up) => {

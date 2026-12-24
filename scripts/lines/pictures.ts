@@ -1,12 +1,12 @@
 /** @central One picture for every entry of the menu, arranged from the world's own low-poly forms. A picture names its form, how long one round of its movement takes, whether it turns all the way or only sways, and what moves it when that is not time. To give a new entry its picture, add it here under the entry's group and name. */
 import type { Vec3 } from '../../src/engine/math/index.ts';
-import { figurePart, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
+import { figurePart, flownBy, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
-import { blade, boat, butterfly, cactus, drum, flower, furniture, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+import { blade, boat, butterfly, cactus, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
@@ -121,6 +121,8 @@ const rocking = (form: Form, deep = 0.035): Form => moving(form, (share) => {
   return ([x, y, z]) => [x * Math.cos(roll) - y * Math.sin(roll), x * Math.sin(roll) + y * Math.cos(roll) + high, z];
 });
 const rowing = (scale = 0.42): Form => rocking(placed(joined(boat(), oars()), { size: scale }));
+const gliding = (): Form => placed(centred(joined(gliderForm(() => 1), flownBy(300)), 2.5), { turn: 0.7 });
+const unfolding = (): Form => placed(centred(gliderForm((share) => 0.62 - 0.5 * Math.cos(TURN * share)), 2.4), { turn: 0.7 });
 const boatOut = (): Form => joined(sea({ rings: 5, tall: 0.05 }), placed(rowing(0.43), { at: [0, 0.09, 0], turn: 0.7 }));
 
 const garden = (): Form => {
@@ -323,6 +325,7 @@ export const PICTURES = {
     rock: () => picture(boulders(), land),
     water: () => picture(water(), land),
     boat: () => picture(boatOut(), { ...land, pitch: 0.62 }),
+    glider: () => picture(gliding(), { seconds: 6, pitch: -0.95, sways: true }),
     evening: () => picture(valley(), { pitch: 0.3, sways: true }),
     garden: () => picture(garden(), land),
     ruins: () => picture(sanctuary(), { pitch: 0.5 }),
@@ -370,6 +373,7 @@ export const PICTURES = {
     hyperdrive: () => picture(faster(), { pitch: 0.55, seconds: 1.4, sways: true }),
     boat: () => picture(rowing(), { pitch: 0.7, seconds: 5 }),
     oars: () => picture(pulling(), { pitch: 0.85, seconds: 3, sways: true }),
+    glider: () => picture(unfolding(), { pitch: 1.1, seconds: 5, sways: true }),
     look: () => picture(look(), { ...sky, seconds: 5 }),
     rise: () => picture(rise(), { ...alive, seconds: 4 }),
   },

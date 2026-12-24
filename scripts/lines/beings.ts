@@ -1,6 +1,6 @@
 /** @central The living meshes of the world as low-poly forms in motion: the being in any pose, the Wendigo, the white giant and the space whale. Each is simplified from the very mesh the world draws, and moved by the very code that moves it there. */
 import { readFileSync } from 'node:fs';
-import { acrobatic, type Feat, targetPose } from '../../src/engine/anim/index.ts';
+import { acrobatic, type Feat, glidingStance, reachedPose, targetPose } from '../../src/engine/anim/index.ts';
 import { boneDualQuaternions, type BodyPose, DRAWN_BONES, FIGURE_VERTEX_BYTES, parseFigureMesh, skinVertex } from '../../src/engine/body/index.ts';
 import { createGiantBody } from '../../src/engine/life/giant/body.ts';
 import { frameTurn, type GiantTerrain } from '../../src/engine/life/giant/gait.ts';
@@ -11,7 +11,7 @@ import { boneNamed, parseWendigo, placedBones, poseAt } from '../../src/engine/l
 import { type Quaternion, rotateByQuaternion } from '../../src/engine/math/dual-quaternion.ts';
 import { joined as turnsJoined, turnAbout } from '../../src/engine/math/quaternion.ts';
 import { add, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
-import { carriedBy, parseWhale, strokesOf, swumBones, WHALE_SWIM, WHALES } from '../../src/engine/world/index.ts';
+import { barGrip, carriedBy, parseWhale, strokesOf, swumBones, WHALE_SWIM, WHALES } from '../../src/engine/world/index.ts';
 import { type Form, round, strided, welded, withCreases } from './form.ts';
 import { simplified } from './simplify.ts';
 
@@ -70,6 +70,11 @@ export function figureIn(poses: readonly BodyPose[], target = 420): Form {
       return points.map((point, corner) => skinVertex(packed, { bones: held[corner]!.map(([bone]) => bone), weights: held[corner]!.map(([, weight]) => weight) }, point));
     }),
   };
+}
+
+export function flownBy(target?: number): Form {
+  const { pose } = reachedPose(glidingStance({ prone: 1, sway: 0, shift: [0, 0, 0], grips: { L: barGrip(-1, 1), R: barGrip(1, 1) } }));
+  return figureIn([pose], target);
 }
 
 export const figurePart = (part: string, target: number): Form => figureSkin(target, part).form;

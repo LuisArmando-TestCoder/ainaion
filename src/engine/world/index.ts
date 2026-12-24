@@ -15,6 +15,7 @@ export * from './sierra-trails.ts';
 export * from './shrine.ts';
 export * from './stair-rock.ts';
 export * from './rowboat.ts';
+export * from './glider.ts';
 export * from './sand-land.ts';
 export * from './forest-paint.ts';
 export * from './palette-harmony.ts';

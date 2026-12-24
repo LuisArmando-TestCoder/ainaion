@@ -41,6 +41,7 @@ export interface Rower {
   readonly walker: WalkerState;
   readonly head: Vec3;
   readonly isAboard: boolean;
+  readonly facesAhead?: boolean;
 }
 
 export interface RowersEyes {
@@ -67,9 +68,9 @@ export function createRowersEyes(): RowersEyes {
       last = easing ? mix(easing.from, place, share * share * (3 - 2 * share)) : place;
       return last;
     },
-    facing: ({ walker, isAboard }, orbit, isFirstPerson) => {
+    facing: ({ walker, isAboard, facesAhead = false }, orbit, isFirstPerson) => {
       if (!isAboard || !isFirstPerson) straightOrbit = orbit;
-      return isAboard ? rotateAround(scale(walker.forward, -1), normalize(walker.position), orbit - straightOrbit) : walker.forward;
+      return isAboard ? rotateAround(scale(walker.forward, facesAhead ? 1 : -1), normalize(walker.position), orbit - straightOrbit) : walker.forward;
     },
   };
 }

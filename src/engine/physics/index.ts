@@ -5,6 +5,8 @@ export * from './body-lean.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
 export * from './giants.ts';
+export * from './glider-flight.ts';
+export * from './gliding.ts';
 export * from './monster-door.ts';
 export * from './limbs-in-water.ts';
 export * from './noises.ts';

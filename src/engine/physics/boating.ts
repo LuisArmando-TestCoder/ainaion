@@ -119,7 +119,7 @@ export function rowerReach(boat: BoatState, out = 1): RowerReach {
   return { hips: SEAT, heels: HEELS, grips: { L: grip('L'), R: grip('R') } };
 }
 
-function inTheWorld({ pose, hands }: Reached, hull: Placed): Reached {
+export function inTheWorld({ pose, hands }: Reached, hull: Placed): Reached {
   const facing = (palm: Vec3): Vec3 => rotateByQuaternion(hull.turn, palm);
   return {
     pose: Object.fromEntries(JOINTS.map((joint) => [joint, placedPoint(hull, pose[joint])])) as BodyPose,

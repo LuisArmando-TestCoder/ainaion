@@ -3,6 +3,7 @@ import { SWIM } from '../anim/swim.ts';
 import { AIRBORNE, type Feat } from '../anim/acrobatics.ts';
 import { add, cross, dot, length, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, rollsOnLanding, type Leap, type Ledge } from './parkour.ts';
+import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
 
@@ -46,6 +47,7 @@ export interface WalkerIntent {
   readonly aim?: number;
   readonly headwind?: number;
   readonly oars?: OarCommands;
+  readonly flyer?: FlyerAsk;
 }
 
 export interface WalkerStep {

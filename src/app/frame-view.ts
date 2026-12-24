@@ -36,15 +36,15 @@ export interface SandShown {
 export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
 export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness' | 'opening'>;
 
-export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly casting: FrameView['casting'] }, timber: FrameView['timber']): FrameView {
+export function buildFrameView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array): FrameView {
   const { camera, body, aspect } = shot;
   const view = mainView(simulation, wendigo, giants, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways.arches, shot.blend);
   const { isAboard, casting, ...wrecks } = adventure;
   const [being, ...others] = view.casting;
-  return withPortals({ ...view, ...sky, ...wrecks, casting: [...(isAboard ? [] : [being!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber }, shot, gateways);
+  return withPortals({ ...view, ...sky, ...wrecks, casting: [...(isAboard ? [] : [being!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
+function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, portals: readonly Portal[], blend: number): Omit<FrameView, 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
@@ -55,7 +55,7 @@ function mainView(simulation: Simulation, wendigo: Wendigo, giants: ShownGiants,
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [shadowCasters(body), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(camera.eye)],
+    casting: [[...shadowCasters(body), ...simulation.gliding.rods().map(({ from, to, radius }) => ({ from, to, fromRadius: radius, toRadius: radius }))], ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(camera.eye)],
     wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigoGlides[copy]!.mix(wendigo.bonesOn(seat, wendigoBones[copy]!), WENDIGO_BONES, stepped, blend), clip, coated: wendigo.coated() })),
     giants: giants.shown(stepped, blend),
     shedding: giants.shedding(blend),

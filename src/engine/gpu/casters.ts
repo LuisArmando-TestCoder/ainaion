@@ -1,5 +1,6 @@
 /** @central Packs everything that casts a sun shadow into one uniform, in the order the WGSL struct in shaders/casters.wgsl.ts declares it. */
 import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { FAN_FLOATS, FANS_A_SIDE, fanSectors, GLIDER, GLIDER_ROW } from '../world/glider.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
 
 export interface CastingCapsule {
@@ -17,7 +18,10 @@ const SHADE = 3 * VEC4;
 const SHADES_AT = VEC4;
 const GROUPS_AT = SHADES_AT + CASTERS.sanctuaries * SHADE;
 const CAPSULES_AT = GROUPS_AT + CASTERS.mostGroups * PAIR;
-export const CASTER_FLOATS = CAPSULES_AT + CASTERS.mostCapsules * PAIR;
+const SAIL_AT = CAPSULES_AT + CASTERS.mostCapsules * PAIR;
+const SAIL_FLOATS = 3 * VEC4 + FANS_A_SIDE * FAN_FLOATS;
+export const CASTER_FLOATS = SAIL_AT + SAIL_FLOATS;
+const SAIL = { reach: 3.1, shownFrom: 0.2, wholeFrom: 0.5 } as const;
 
 export interface Bounds {
   readonly centre: Vec3;
@@ -57,4 +61,15 @@ export function packBodyCasters(bodies: readonly CastingBody[], out: Float32Arra
     groups += 1;
   }
   out[0] = groups;
+}
+
+export function packSail(row: Float32Array | undefined, out: Float32Array): void {
+  const spread = row && row[GLIDER_ROW.shown]! > 0 ? row[GLIDER_ROW.spread]! : 0;
+  const strength = Math.min(1, Math.max(0, (spread - SAIL.shownFrom) / (SAIL.wholeFrom - SAIL.shownFrom)));
+  if (!row || strength <= 0) {
+    out.fill(0, SAIL_AT, SAIL_AT + SAIL_FLOATS);
+    return;
+  }
+  out.set([...row.subarray(GLIDER_ROW.turn, GLIDER_ROW.turn + VEC4), ...row.subarray(GLIDER_ROW.at, GLIDER_ROW.at + 3), strength, SAIL.reach, Math.tan(GLIDER.dihedral) * strength, 0, 0], SAIL_AT);
+  fanSectors(spread).forEach((sector, index) => out.set(sector, SAIL_AT + 3 * VEC4 + index * FAN_FLOATS));
 }

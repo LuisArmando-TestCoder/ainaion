@@ -6,13 +6,15 @@ import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { fanSectors, ribPoint, wingAt } from '../src/engine/world/glider.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 
 const rng = createRng(11);
 const point = (): Vec3 => [430 + rng() * 4, rng() * 4, rng() * 4];
 const body = (capsules: number): CastingBody => Array.from({ length: capsules }, () => ({ from: point(), to: point(), fromRadius: rng() * 0.2, toRadius: rng() * 0.2 }));
 const SHADE_FLOATS = 12;
-const wgslFloats = 4 + SHADE_FLOATS * CASTERS.sanctuaries + 8 * (CASTERS.mostGroups + CASTERS.mostCapsules);
+const SAIL_FLOATS = 3 * 4 + 3 * 8;
+const wgslFloats = 4 + SHADE_FLOATS * CASTERS.sanctuaries + 8 * (CASTERS.mostGroups + CASTERS.mostCapsules) + SAIL_FLOATS;
 const sanctuary = { up: [1, 0, 0], east: [0, 1, 0], north: [0, 0, 1], lift: -3, gone: 0.5 } as const;
 
 test('the packed casters are exactly as long as the struct the shaders read', () => {
@@ -48,5 +50,23 @@ test('grass never stores the shadow of a moving body, and looks for it every fra
   for (const layout of ALL_GRASS.map(layoutOf)) {
     assert.doesNotMatch(grassScatterWgsl(1, layout), readsBodies);
     assert.match(grassDrawWgsl(1, layout), readsBodies);
+  }
+});
+
+test('the fans the shadow is cast from cover the cloth that is drawn, and no more', () => {
+  for (const spread of [0.8, 1]) {
+    const sectors = fanSectors(spread);
+    (['inner', 'outer', 'tail'] as const).forEach((name, index) => {
+      const fan = wingAt(spread, 1)[name];
+      const [out, run, towardOut, towardRun, sine, cosine, reach, grows] = sectors[index]!;
+      fan.ribs.forEach((rib) => {
+        const tip = ribPoint(fan, fan.ribs.indexOf(rib), rib.length);
+        const [x, z] = [tip[0] - out, tip[2] - run];
+        const away = Math.hypot(x, z);
+        const [aside, ahead] = [(z * towardOut - x * towardRun) / away, (x * towardOut + z * towardRun) / away];
+        assert.ok(Math.abs(away - (reach + grows * aside)) < 0.12, `${name} is ${away.toFixed(2)} m long`);
+        assert.ok(ahead > cosine - 0.03 && Math.abs(aside) < sine + 0.03);
+      });
+    });
   }
 });

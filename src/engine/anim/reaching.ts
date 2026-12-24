@@ -107,7 +107,7 @@ function limitsAround(...pivots: readonly Joint[]): readonly JointLimit[] {
 }
 
 const LEG_LIMITS = { L: limitsAround('hipL', 'kneeL', 'ankleL'), R: limitsAround('hipR', 'kneeR', 'ankleR') };
-const ARM_LIMITS = { L: limitsAround('shoulderL', 'elbowL', 'wristL'), R: limitsAround('shoulderR', 'elbowR', 'wristR') };
+export const ARM_LIMITS = { L: limitsAround('shoulderL', 'elbowL', 'wristL'), R: limitsAround('shoulderR', 'elbowR', 'wristR') };
 
 function withinAnkle(limbs: Limbs, side: Side): Limbs {
   const limit = LEG_LIMITS[side].find(({ pivot }) => pivot === `ankle${side}`);
@@ -117,7 +117,7 @@ function withinAnkle(limbs: Limbs, side: Side): Limbs {
   return limbs;
 }
 
-function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number], pole: Vec3, limits: readonly JointLimit[], withLimb: (bent: TwoBone) => Limbs): TwoBone {
+export function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number], pole: Vec3, limits: readonly JointLimit[], withLimb: (bent: TwoBone) => Limbs): TwoBone {
   const along = normalize(sub(end, root));
   const bentBy = (swivel: number): TwoBone => solveTwoBone(root, end, bones[0], bones[1], rotateAround(pole, along, swivel));
   const strainOf = (swivel: number): number => {

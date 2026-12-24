@@ -14,6 +14,7 @@ import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/o
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
 import { TIMBER_CAST_WGSL, timberWgsl } from '../src/engine/gpu/shaders/timber.wgsl.ts';
+import { gliderWgsl } from '../src/engine/gpu/shaders/glider.wgsl.ts';
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
@@ -90,6 +91,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   figure: figureWgsl(SEED, FIGURE_BONES.length),
   creatures: creatureWgsl(SEED),
   rowboats: rowboatWgsl(SEED),
+  glider: gliderWgsl(SEED),
   timber: timberWgsl(SEED),
   'timber cast': TIMBER_CAST_WGSL,
   wendigo: wendigoWgsl(SEED),

@@ -1,5 +1,6 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it. The staff glider is the one flat caster: a sun ray is met with the plane of each wing, and its distance from the wing's three fans sets the edge, so the shadow has the wings' shape and softens as they climb. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
 import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
+import { FANS_A_SIDE, GLIDER } from '../../world/glider.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const CASTERS = {
@@ -20,6 +21,11 @@ export const CASTERS = {
   shadeBounds: 72,
   shadeReaches: 24,
   shadeSeenWithin: 170,
+  sailSoftness: 0.02,
+  sailFarthest: 150,
+  sailSeenWithin: 260,
+  sailStartsAt: 0.3,
+  sailDarkest: 0.9,
   stonePerMetre: 3.4,
   leavesPerMetre: 0.75,
 } as const;
@@ -43,11 +49,24 @@ struct Shade {
   north: vec4f,
 }
 
+struct SailFan {
+  seat: vec4f,
+  spans: vec4f,
+}
+
+struct Sail {
+  turn: vec4f,
+  at: vec4f,
+  look: vec4f,
+  fans: array<SailFan, ${FANS_A_SIDE}>,
+}
+
 struct Casters {
   counts: vec4f,
   shades: array<Shade, ${CASTERS.sanctuaries}>,
   groups: array<CasterGroup, ${CASTERS.mostGroups}>,
   capsules: array<CasterCapsule, ${CASTERS.mostCapsules}>,
+  sail: Sail,
 }
 `;
 
@@ -88,6 +107,54 @@ fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
   return softened(gap, travelled);
 }
 
+fn intoSail(v: vec3f) -> vec3f {
+  let q = vec4f(-casters.sail.turn.xyz, casters.sail.turn.w);
+  let t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
+
+fn fanGap(p: vec2f, fan: SailFan) -> f32 {
+  let v = p - fan.seat.xy;
+  let q = vec2f(dot(v, vec2f(-fan.seat.w, fan.seat.z)), dot(v, fan.seat.zw));
+  let away = length(q);
+  let reach = fan.spans.z + fan.spans.w * q.x / max(away, 0.1);
+  let half = vec2f(abs(q.x), q.y);
+  let edge = length(half - fan.spans.xy * clamp(dot(half, fan.spans.xy), 0.0, reach));
+  return max(away - reach, edge * sign(fan.spans.y * half.x - fan.spans.x * half.y));
+}
+
+fn wingGap(p: vec2f) -> f32 {
+  let staff = max(abs(p.x) - ${f(GLIDER.casing)}, abs(p.y) - ${f(GLIDER.head)});
+  return min(min(staff, fanGap(p, casters.sail.fans[0])), min(fanGap(p, casters.sail.fans[1]), fanGap(p, casters.sail.fans[2])));
+}
+
+fn sailShadow(origin: vec3f, direction: vec3f, away: f32) -> f32 {
+  let at = casters.sail.at;
+  if (at.w <= 0.0) {
+    return 1.0;
+  }
+  let look = casters.sail.look;
+  if (away > ${f(CASTERS.sailSeenWithin)} || !rayNears(origin, direction, vec4f(at.xyz, look.x), ${f(CASTERS.sailFarthest)})) {
+    return 1.0;
+  }
+  let start = intoSail(origin - at.xyz);
+  let heading = intoSail(direction);
+  var covered = 0.0;
+  for (var side = -1.0; side < 2.0; side += 2.0) {
+    let facing = normalize(vec3f(-look.y * side, 1.0, 0.0));
+    let toward = dot(heading, facing);
+    let travelled = -dot(start, facing) / select(toward, 1e-4, abs(toward) < 1e-4);
+    if (travelled < ${f(CASTERS.sailStartsAt)}) {
+      continue;
+    }
+    let hit = start + heading * travelled;
+    let gap = wingGap(vec2f(hit.x * side, hit.z)) * max(abs(toward), 0.2);
+    let width = ${f(CASTERS.contactSoftness)} + travelled * ${f(CASTERS.sailSoftness)};
+    covered += 1.0 - smoothstep(-width, width, gap);
+  }
+  return 1.0 - min(covered, 1.0) * at.w * ${f(CASTERS.sailDarkest)};
+}
+
 fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
   let away = distance(origin, frame.camera.xyz);
   var lit = 1.0;
@@ -102,7 +169,7 @@ fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
       lit = min(lit, capsulePass(start, direction, casters.capsules[c]));
     }
   }
-  return lit;
+  return min(lit, sailShadow(origin, direction, away));
 }
 `;
 

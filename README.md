@@ -31,6 +31,16 @@ Every entry of the menu is a tile of glass that holds a slowly turning picture i
 - Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
 - The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
 
+## Staff glider
+
+A staff stands on the last canyon of the bridge route, at `survey.timber.lastCanyon`. G takes it, opens it, and later opens and folds it anywhere; J moves it between the back and the hand. Run off any edge with the wing open and it flies: A and D bank, W dives, S pulls up, Space flares. Forward held from the run does not count as a dive until it is let go once.
+
+- `world/glider.ts` holds its size, its fans and pleats, and the order in which they open. `mesh/glider-mesh.ts` turns that into triangles, `gpu/shaders/glider.wgsl.ts` paints the silk and lets it billow.
+- `physics/glider-flight.ts` is the flight model: lift, drag, stall, bank and the flare near the ground. `physics/gliding.ts` holds the staff itself. One number, `carried`, runs from 0 on the back through 1 in the hand to 2 open overhead, so stowing is drawing run backwards.
+- `anim/holding.ts` lets one arm hold the staff while the rest of the body walks, runs or stands.
+- The wings' shadow is worked out exactly from their three fans in `casters.wgsl.ts`. Keep it free of loops: a loop over the outline cost every frame 1.4 ms, even with the wing shut.
+- Tests: `tests/glider-pickup`, `glider-flying`, `glider-landing` and `glider-stowing`.
+
 ## Hyperdrive
 
 - `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.
