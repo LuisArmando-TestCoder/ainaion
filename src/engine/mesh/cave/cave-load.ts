@@ -1,0 +1,120 @@
+/** @central Everything about the caves that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the walkable floor, the lit rock in tiles, the outcrop on the land, and the rows of plants, creatures and moss lights. */
+import type { Patient } from '../../math/patience.ts';
+import { layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
+import { blockWithPlants, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch } from '../../world/cave/cave-life.ts';
+import { CHAMBERS } from '../../world/cave/cave-look.ts';
+import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
+import { shapeCave } from '../../world/cave/cave-shape.ts';
+import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
+import { mouthMesh } from './mouth-mesh.ts';
+
+export const LIFE_ROW_FLOATS = 12;
+export const TORCH_ROW_FLOATS = 8;
+
+export interface RockTile {
+  readonly centre: Spot;
+  readonly radius: number;
+  readonly first: number;
+  readonly count: number;
+  readonly baseVertex: number;
+}
+
+export interface LifeRun {
+  readonly kind: number;
+  readonly centre: Spot;
+  readonly radius: number;
+  readonly first: number;
+  readonly count: number;
+}
+
+export interface LifeRows {
+  readonly rows: Float32Array<ArrayBuffer>;
+  readonly runs: readonly LifeRun[];
+}
+
+export interface RockSkin {
+  readonly vertices: ArrayBuffer;
+  readonly triangles: Uint16Array<ArrayBuffer>;
+  readonly tiles: readonly RockTile[];
+}
+
+export interface CaveLoad {
+  readonly floor: CaveFloor;
+  readonly rock: RockSkin;
+  readonly mouth: RockSkin;
+  readonly plants: LifeRows;
+  readonly creatures: LifeRows;
+  readonly torches: Float32Array<ArrayBuffer>;
+}
+
+function joined(tiles: readonly CaveTile[]): RockSkin {
+  const vertices = new Uint8Array(tiles.reduce((sum, tile) => sum + tile.vertices.byteLength, 0));
+  const total = tiles.reduce((sum, tile) => sum + tile.triangles.length, 0);
+  const triangles = new Uint16Array(total + (total % 2));
+  let [bytes, first] = [0, 0];
+  const placed = tiles.map(({ centre, radius, vertices: own, triangles: corners }): RockTile => {
+    vertices.set(new Uint8Array(own), bytes);
+    triangles.set(corners, first);
+    const tile = { centre, radius, first, count: corners.length, baseVertex: bytes / CAVE_VERTEX_BYTES };
+    bytes += own.byteLength;
+    first += corners.length;
+    return tile;
+  });
+  return { vertices: vertices.buffer, triangles, tiles: placed };
+}
+
+interface Living {
+  readonly kind: number;
+  readonly at: Spot;
+  readonly reach: number;
+  readonly row: readonly number[];
+}
+
+function rowsOf(all: readonly Living[]): LifeRows {
+  const groups = new Map<string, Living[]>();
+  for (const each of all) {
+    const key = `${each.kind}|${Math.floor(each.at[0] / CAVE_TILE_METRES)}|${Math.floor(each.at[2] / CAVE_TILE_METRES)}`;
+    const group = groups.get(key);
+    if (group) group.push(each);
+    else groups.set(key, [each]);
+  }
+  const rows = new Float32Array(Math.max(1, all.length) * LIFE_ROW_FLOATS);
+  let first = 0;
+  const runs = [...groups.values()].map((group): LifeRun => {
+    group.forEach(({ row }, index) => rows.set(row, (first + index) * LIFE_ROW_FLOATS));
+    const [low, high] = [0, 1, 2].map((axis) => group.map(({ at }) => at[axis]!)).reduce<[number[], number[]]>(([lows, highs], places) => [[...lows, Math.min(...places)], [...highs, Math.max(...places)]], [[], []]);
+    const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Spot;
+    const radius = Math.max(...group.map(({ at, reach }) => Math.hypot(at[0] - centre[0], at[1] - centre[1], at[2] - centre[2]) + reach));
+    const run = { kind: group[0]!.kind, centre, radius, first, count: group.length };
+    first += group.length;
+    return run;
+  });
+  return { rows, runs };
+}
+
+const torchRow = ({ at, out, power, colour, depth }: MossTorch): readonly number[] => [at[0] + out[0] * 0.25, at[1] + out[1] * 0.25, at[2] + out[2] * 0.25, power, ...colour, depth];
+
+export function* loadCavePatiently(): Patient<CaveLoad> {
+  const shape = shapeCave(planCave());
+  const floor = yield* layCaveFloorPatiently(shape);
+  const { moss, plants, creatures } = growCaveLife(shape, floor);
+  yield;
+  const deepest = CHAMBERS.length - 1;
+  const near = gathered(moss);
+  const lit = plants.map(({ kind, at, size, yaw, hangs, depth, phase }): Living => {
+    const middle: Spot = [at[0], at[1] + (hangs ? -0.5 : 0.5) * Math.min(size, 1.6), at[2]];
+    const { colour } = lightOn(middle, [0, hangs ? -1 : 1, 0], near(at[0], at[2]), floor);
+    return { kind: PLANT_KINDS.indexOf(kind), at, reach: size * 1.4 + 0.3, row: [...at, size, yaw, depth, phase, hangs ? 1 : 0, ...colour, PLANT_KINDS.indexOf(kind)] };
+  });
+  yield;
+  const roaming = creatures.map(({ kind, home, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...home, size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), 0, 0, 0] }));
+  const mouth = joined([mouthMesh(shape, floor, moss)]);
+  yield;
+  const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
+  const torches = new Float32Array(moss.flatMap(torchRow));
+  blockWithPlants(floor, plants, CAVE_FLOOR.cell);
+  return { floor, rock, mouth, plants: rowsOf(lit), creatures: rowsOf(roaming), torches };
+}
+
+export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches }: CaveLoad): ArrayBuffer[] =>
+  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer] as ArrayBuffer[];

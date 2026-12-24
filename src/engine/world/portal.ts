@@ -37,6 +37,7 @@ export interface Portal extends PortalSize {
   readonly up: Vec3;
   readonly normal: Vec3;
   readonly openness?: number;
+  readonly isPlain?: boolean;
 }
 
 export type Plane = readonly [number, number, number, number];

@@ -1,0 +1,55 @@
+/** @central What a pair of eyes in the caves needs to know about the place it is in: how deep it is, whether the rock around is still rock or already a white wall, and the nearest water. The picture, the sound and the air all read this. */
+import { CHAMBERS } from './cave-look.ts';
+import type { Spot } from './cave-plan.ts';
+import { CAVE_ROCK, type CaveShape } from './cave-shape.ts';
+import type { Vec3 } from '../../math/vec3.ts';
+import type { CaveSpace } from './cave-space.ts';
+
+export interface CaveSeen {
+  readonly eye: Spot;
+  readonly being: Spot;
+  readonly depth: number;
+  readonly square: number;
+  readonly pool: { readonly at: Spot; readonly radius: number } | undefined;
+}
+
+export interface CavePools {
+  readonly at: Spot;
+  readonly radius: number;
+}
+
+export interface CaveView {
+  readonly space: CaveSpace;
+  readonly gallery: Spot;
+  readonly pools: readonly CavePools[];
+  readonly seenFrom: (eye: Vec3, being: Vec3) => CaveSeen | undefined;
+}
+
+export function createCaveView(space: CaveSpace, shape: CaveShape): CaveView {
+  const { plan } = shape;
+  const pools = plan.places.flatMap(({ at, chamber }) => {
+    const pool = chamber === undefined ? 0 : CHAMBERS[chamber]!.pool;
+    return pool > 0 ? [{ at: [at[0], at[1] - CAVE_ROCK.waterBelowFloor, at[2]] as Spot, radius: pool }] : [];
+  });
+  const squared = (a: Spot, b: Spot): number => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  let depth = 0;
+  return {
+    space,
+    gallery: plan.gallery,
+    pools,
+    seenFrom: (eye, being) => {
+      if (!space.holds(eye)) return undefined;
+      const at = space.localOf(eye);
+      const column = shape.column(at[0], at[2]);
+      const isInside = at[2] > plan.gallery[2];
+      depth = isInside ? CHAMBERS.length - 1 : (column?.depth ?? depth);
+      return {
+        eye: at,
+        being: space.localOf(being),
+        depth,
+        square: isInside ? 1 : (column?.square ?? 0),
+        pool: pools.reduce<CavePools | undefined>((nearest, pool) => (!nearest || squared(pool.at, at) < squared(nearest.at, at) ? pool : nearest), undefined),
+      };
+    },
+  };
+}

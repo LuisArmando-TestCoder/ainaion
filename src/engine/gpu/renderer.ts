@@ -6,12 +6,17 @@ import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
-import { length as metres, normalize } from '../math/vec3.ts';
+import { length as metres, normalize, scale } from '../math/vec3.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
 import { createTemplePass } from './temple-pass.ts';
+import { createCavePass } from './cave-pass.ts';
+import { createCaveMouthPass, createMouthShade, createMouthShelf } from './cave-mouth-pass.ts';
+import type { GalleryWork } from './gallery-works.ts';
+import type { CaveLoad } from '../mesh/cave/cave-load.ts';
+import type { CaveView } from '../world/cave/cave-view.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
@@ -91,6 +96,8 @@ export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>, veil?: Veil) => RenderStats;
   readonly hasArrived: (name: PassName) => boolean;
   readonly furnish: () => Patient<void>;
+  readonly openCaves: (load: CaveLoad) => void;
+  readonly areCavesOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
   readonly growTree: (seconds: number) => void;
   readonly settleGas: (seconds: number) => void;
@@ -103,6 +110,7 @@ export interface Ways {
   readonly groundMap: Pick<GroundMap, 'texels'>;
   readonly butterflies: Float32Array<ArrayBuffer>;
   readonly timber: Timberwork;
+  readonly caves: { readonly view: CaveView; readonly works: readonly GalleryWork[] };
 }
 
 const COMPILED_WITH: Partial<Record<PassName, PassName>> = { sky: 'composite', 'grass scatter': 'grass blades', 'meadow shade': 'grass blades', 'lamp light': 'grass blades', 'great ship': 'ships' };
@@ -155,10 +163,13 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const forest = part('trees', () => createForestPainter(device, world, seed));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
+  const mouthShelf = createMouthShelf(device, ways.caves.view.space);
   const worksShelf = createWorksShelf(device, { rocks: rocks.all, trails });
   yield;
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf)])));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, mouthShelf)])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
+  const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, seed));
+  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, mouthShelf));
   const shrines = rocks.all.filter(({ kind }) => kind === 'temple').map(shrineOn);
   const temples = part('temples', () => createTemplePass(device, world, seed, rocks.all, worksShelf.placed));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
@@ -256,7 +267,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
+    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -267,6 +278,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     if (!isReady(device, COMPILED_WITH[name] ?? name)) return false;
     if (name === 'tree shade') return shelf.isFull() && rockShelf.isFull();
     if (name === 'trees') return shelf.isFull();
+    if (name === 'caves') return caves.isFilled();
     return name !== 'rocks' || rockShelf.isFull();
   };
 
@@ -306,6 +318,11 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       yield* rockShelf.fill();
       yield* pipeline.deepen();
     },
+    openCaves: (load) => {
+      mouthShelf.fill(load.mouth);
+      caves.fill(load);
+    },
+    areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     carry: finish.carry,
     growTree: glowTree.settle,
     settleGas: whales.settle,
@@ -316,6 +333,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     partCosts: stopwatch.costs,
     render: (asked, output, skipped = new Set(), veil) => {
       const view = hasArrived('hyperdrive') ? asked : { ...asked, rush: AT_REST };
+      const seen = hasArrived('caves') ? view.caves?.seenFrom(view.camera, view.walker) : undefined;
+      const isLandShown = !seen || view.window !== undefined;
       const runs: Runs = (name) => {
         stopwatch.part(name);
         return !skipped.has(name) && hasArrived(name);
@@ -323,9 +342,11 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seen ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: seen ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: seen ? 0 : noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: seen ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
+        if (hasArrived('caves')) caves.keepWorks(encoder, seen);
+        if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
         if (runs('cloud shade')) cloudShade(encoder, view);

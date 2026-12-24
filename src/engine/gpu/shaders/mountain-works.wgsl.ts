@@ -5,10 +5,13 @@ import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
+import { WIND, windBend } from '../../world/wind-params.ts';
+import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 
 export const WORK_LOOK = {
   waves: 0.055,
   waveSpeed: 3.1,
+  stillest: 0.12,
   goldShine: 0.9,
   goldSharpness: 34,
   goldSky: 0.4,
@@ -27,6 +30,7 @@ ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
+${WIND_WGSL}
 @group(1) @binding(0) var<storage, read> works: array<RockInstance>;
 
 struct WorkOut {
@@ -45,7 +49,8 @@ fn workVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) p
   let made = u32(paint.w);
   var local = at;
   if (made == ${matter('cloth')}) {
-    local += normal * sin(frame.camera.w * ${f(WORK_LOOK.waveSpeed)} + dot(at, vec3f(1.9, 2.6, 1.7)) + work.ahead.w * 20.0) * ${f(WORK_LOOK.waves)};
+    let blown = max(${f(WORK_LOOK.stillest)}, windBend(length(windOver(work.foot.xyz + rockTurned(work, at * work.foot.w)))) / ${f(windBend(WIND.breeze))});
+    local += normal * blown * sin(frame.camera.w * ${f(WORK_LOOK.waveSpeed)} + dot(at, vec3f(1.9, 2.6, 1.7)) + work.ahead.w * 20.0) * ${f(WORK_LOOK.waves)};
   }
   let world = work.foot.xyz + rockTurned(work, local * work.foot.w);
   return WorkOut(frame.viewProjection * vec4f(world, 1.0), world, rockTurned(work, normal), paint.rgb, at + vec3f(work.ahead.w * 40.0, 0.0, 0.0), made);

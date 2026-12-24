@@ -301,6 +301,34 @@ const look = (): Form => {
 };
 const rise = (): Form => joined(placed(globe(0.72), { at: [0, -0.62, 0] }), moving(placed(standing(standingStill(260), 0.62), { at: [0, 0.35, 0] }), (share) => ([x, y, z]) => [x, y + 0.08 * wave(share), z]), ...[0, 6].map((phase) => streak((along) => [phase === 0 ? 0.3 : -0.3, 0.2 + 0.9 * along, 0], phase, 0.35, 3)), ...[0, 1].map((step) => strandMoving((share) => [[-0.13, 1.12 + step * 0.13, 0], [0, 1.22 + step * 0.13, 0], [0.13, 1.12 + step * 0.13, 0]].map(([x, y, z]): Vec3 => [x!, y! + 0.05 * wave(share), z!]))));
 
+const caveMouth = (): Form => {
+  const ribs = listed(5, (_, row) => {
+    const [size, z] = [1 - 0.17 * row, 0.7 - 0.36 * row];
+    return strand(listed(19, (__, step): Vec3 => {
+      const turn = Math.PI * (step / 18);
+      const rough = 1 + 0.1 * Math.sin(5 * turn + row * 1.9) * Math.sin(turn);
+      return [0.95 * size * rough * Math.cos(turn), 1.25 * size * rough * Math.sin(turn) - 0.45, z];
+    }));
+  });
+  const spikes = listed(5, (_, index) => {
+    const [x, tall] = [-0.52 + 0.26 * index, 0.16 + 0.2 * scattered(index, 3)];
+    const top = 0.66 - 0.75 * x * x;
+    return strand([[x - 0.05, top, 0.5], [x, top - tall, 0.5], [x + 0.05, top, 0.5]]);
+  });
+  const lights = [[-0.62, -0.38, 0.45], [0.5, -0.36, 0.1], [-0.36, -0.32, -0.3], [0.2, -0.28, -0.6]].map(([x, y, z], index) => star([x!, y!, z!], 0.12 - 0.02 * index, index / 4));
+  return joined(...ribs, ...spikes, ...lights);
+};
+const whiteRooms = (): Form => {
+  const frame = (size: number, z: number): Form => strand([[-size, -0.7 * size, z], [size, -0.7 * size, z], [size, 0.7 * size, z], [-size, 0.7 * size, z], [-size, -0.7 * size, z]]);
+  const depths = [[1, 0.9], [0.72, 0.1], [0.52, -0.6], [0.38, -1.2]] as const;
+  const edges = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => strand(depths.map(([size, z]): Vec3 => [x! * size, 0.7 * y! * size, z])));
+  const work = (side: number, from: number, to: number): Form => {
+    const at = (share: number, high: number): Vec3 => [side * (1 - 0.28 * share), high * (1 - 0.28 * share), 0.9 - 0.8 * share];
+    return strand([at(from, -0.28), at(to, -0.28), at(to, 0.36), at(from, 0.36), at(from, -0.28)]);
+  };
+  return joined(...depths.map(([size, z]) => frame(size, z)), ...edges, work(-1, 0.25, 0.75), work(1, 0.25, 0.75), star([0, 0.04, -1.2], 0.16));
+};
+
 const inNight = (form: Form, high: number): Form => joined(form, nightSky(high));
 const land = { pitch: 0.36, seconds: 5 } as const;
 const sky = { pitch: 0.14, sways: true } as const;
@@ -320,6 +348,8 @@ export const PICTURES = {
     temple: () => picture(temple(), land),
     sierra: () => picture(sierra(), land),
     stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
+    cave: () => picture(caveMouth(), { pitch: 0.14, sways: true }),
+    gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),
     gravel: () => picture(tundra(), land),
     rock: () => picture(boulders(), land),

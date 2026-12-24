@@ -36,6 +36,7 @@ export interface DebugHandle {
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
+  readonly caves: () => CaveLandmarks | undefined;
   readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
@@ -51,6 +52,17 @@ export interface DebugHandle {
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
   readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
+}
+
+export interface CaveLandmarks {
+  readonly mouth: readonly [number, number, number];
+  readonly up: readonly [number, number, number];
+  readonly across: readonly [number, number, number];
+  readonly inward: readonly [number, number, number];
+  readonly radius: number;
+  readonly places: readonly { readonly at: readonly [number, number, number]; readonly chamber?: number; readonly nook?: number; readonly radius: number; readonly onWay: boolean }[];
+  readonly way: readonly (readonly [number, number, number])[];
+  readonly gallery: readonly [number, number, number];
 }
 
 declare global {
@@ -90,6 +102,7 @@ export interface DebugHooks {
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly perchAt: DebugHandle['perchAt'];
   readonly watchFrom: DebugHandle['watchFrom'];
+  readonly caves: DebugHandle['caves'];
   readonly timber: DebugHandle['timber'];
   readonly drawInto: (output: GPUTexture) => void;
   readonly timeParts: (isWatched: boolean) => void;
@@ -114,6 +127,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     standAt: hooks.standAt,
     perchAt: hooks.perchAt,
     watchFrom: hooks.watchFrom,
+    caves: hooks.caves,
     timber: hooks.timber,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,

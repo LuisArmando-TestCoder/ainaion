@@ -1,4 +1,5 @@
 /** @central Every picture is described by one FrameView. The main view and each view seen through a portal share this shape, and a view may hold the next one in `window`, so views nest as deep as VIEW_PIPELINE.deepestWindow allows. */
+import type { CaveView } from '../world/cave/cave-view.ts';
 import type { StruckRocks } from './meteorite-pass.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Rush } from '../world/hyperdrive.ts';
@@ -70,6 +71,7 @@ export interface FrameView {
   readonly whiteness: number;
   readonly rush: Rush;
   readonly opening: OpeningShown;
+  readonly caves: CaveView | undefined;
 }
 
 export interface OpeningShown {
@@ -134,8 +136,8 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'hyperdrive', 'mountain works', 'temples'] as const;
+export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth'] as const;
 export type PassName = (typeof PASSES)[number];
 
-export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'plumes', 'boats', 'timber', 'glider', 'nightwings', 'hyperdrive', 'mountain works', 'temples']);
+export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'plumes', 'boats', 'timber', 'glider', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth']);
 export const FOUNDATION: readonly PassName[] = PASSES.filter((name) => !ARRIVE_LATER.has(name));

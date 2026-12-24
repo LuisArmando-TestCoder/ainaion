@@ -11,8 +11,8 @@ import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench,
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION, WHOLLY_OPEN } from '../engine/gpu/index.ts';
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
-import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
-import { shrineOn, shrineUnder, sightInShrines, createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
+import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, upOf } from '../engine/physics/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNear, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrineOn, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -59,9 +59,15 @@ import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
+import caveThread from './caves/cave-thread.ts?thread';
+import { caveAirOf } from './audio/cave-voice.ts';
+import { loadCaves } from './caves/cave-loader.ts';
+import { CAVE_PLAY, createCavePlay } from './caves/cave-play.ts';
+import { GALLERY_PIECES } from './gallery/pieces.ts';
 import { createWalls } from './audio/walls.ts';
 import { type HeardWhale } from './audio/whale-loudness.ts';
 
+const keepsOff = (direction: Vec3, metres: number, spots: readonly Vec3[]): boolean => spots.every((spot) => distanceBetween(direction, normalize(spot)) * PLANET.radius > metres);
 const CAMERA_SIDE_ANGLE = -0.75;
 const START_ZOOM = 1;
 const RESTING_SPEED = 0.05;
@@ -188,8 +194,15 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const timberwork = await built('timber', atOnce(() => buildTimber(survey.timber, rocks.all, models, landRadius(planet, rocks))));
   const trails = await built('sierra trails', atOnce(() => sierraTrails(planet)));
   const fences = createFences(planet, trails);
-  const groundMap = await built('ground map', createGroundMapPatiently([...paths, ...trails.map(({ path }) => path)], [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
-  const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks))));
+  const caveSite = await built('cave site', atOnce(() => caveSiteNear(home, { radiusAt: radiusUnder, sea: SEA_RADIUS, isFree: (direction, metres) => freeGround(direction, metres) && !rocks.near(direction, metres) && fences.topAt(direction) < radiusUnder(direction) && keepsOff(direction, metres, [...paths.flatMap(({ points }) => points), ...moorings.map(({ up }) => up), ...timberwork.feet.map(({ at }) => at)]) })));
+  const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
+  const caveRoom = caveSpace(caveSite, caveShape.bounds);
+  const caveView = createCaveView(caveRoom, caveShape);
+  const caverns = createCaverns(caveRoom, caveShape, planGallery());
+  const caveMiddle = normalize(caveRoom.mouthWorldOf(CAVE_MOUTH.centre));
+  const openGround: typeof freeGround = (direction, metres) => freeGround(direction, metres) && distanceBetween(direction, caveMiddle) * PLANET.radius > metres + CAVE_MOUTH.clears;
+  const groundMap = await built('ground map', createGroundMapPatiently([...paths, ...trails.map(({ path }) => path)], [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), { up: caveMiddle, radius: CAVE_MOUTH.bare }, ...clearingsOf(seed)]));
+  const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => openGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks))));
   const stairsAt = stairsViews(timberwork.feet, landRadius(planet, rocks), SEA_RADIUS);
   const opensAtStairs = document.body.dataset.opens === 'stairs' && opensBySun ? stairsAt(0) : undefined;
   const start = opensAtStairs?.at ?? startFrom(params, home);
@@ -205,8 +218,14 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   };
   const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)] }, scaled(start, surfaceRadius(planet, start)), 0)));
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
-  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies, timber: timberwork }, trails));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies, timber: timberwork, caves: { view: caveView, works: GALLERY_PIECES } }, trails));
   const meshing = built('meshing', renderer.furnish());
+  const cavesLoading = loadCaves(caveThread, lay, signal).then((load) => {
+    signal.throwIfAborted();
+    renderer.openCaves(load);
+    caverns.open(load.floor);
+    volume.forget();
+  });
   const dug = createDugVolume();
   const trodden = createTrodden();
   const clearOfSnow = clearOfSnowWild(seed);
@@ -219,10 +238,15 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const tree = forest.treeAt(direction);
     return tree ? KINDS[tree.kind].tall * tree.size * CROWN_CLEARED : 0;
   };
-  const land = planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), wrecks.topAt(direction)) });
+  const shrines = rocks.all.filter(({ kind }) => kind === 'temple').map(shrineOn);
+  const halls = shrines.map(shrinePlace);
+  const hollows = caveShelters(caveRoom, caveShape);
+  const shelter = createShelter(() => [...halls, ...hollows, ...sanctuaries.standing().map(sanctuaryPlace)], skyline);
+  const land = { ...planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), wrecks.topAt(direction)) }), shelter };
   const boating = createBoating(moorings, land, sanctuaryWaters(seed, SANCTUARY_WATER_METRES));
   const timbers = createTimbers(timberwork);
-  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null));
+  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), caverns);
+  const surface = (): Vec3 => caverns.landOf(simulation.walker().position);
   if (opensAtStairs) simulation.skip(secondsToLight(start, simulation.seconds()));
   const { ground } = simulation;
   const kindUnder = (position: Vec3): GroundKind => (timbers.holds(position) ? 'wood' : ground.kindAt?.(normalize(position)) ?? groundKindAt(planet, position));
@@ -235,7 +259,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     flock: skyFlock,
     world: {
       landing: {
-        isFree: (direction, metres) => freeGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres),
+        isFree: (direction, metres) => openGround(direction, metres) && !rocks.near(direction, metres) && clearOfTrees(trunkAt, direction, metres) && clearOfSnow(direction, metres),
         isOpenWay: (direction) => !rocks.near(direction, 0.7),
         groundRadius: radiusUnder,
         seaRadius: SEA_RADIUS,
@@ -278,9 +302,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const gliderGlide = createInBetween(gliderRow.length, { stride: gliderRow.length, turnsAt: 0, farthestMove: 2 });
   let heading = simulation.walker().forward;
   const standing = solidGround(planet);
-  const volume = createVolume((point) => (standing(point) && !dug.dugAt(point)) || rocks.holds(point));
-  const shrines = rocks.all.filter(({ kind }) => kind === 'temple').map(shrineOn);
-  const sight = sightInShrines(sightAmong(createSight(volume), sanctuaries.standing), shrines);
+  const volume = createVolume((point) => (standing(point) && !dug.dugAt(point)) || rocks.holds(point) || caverns.holdsRock(point));
+  const sight = caverns.sight(sightInShrines(sightAmong(createSight(volume), sanctuaries.standing), shrines));
+  const cavePlay = createCavePlay(caveShape, caverns);
   const walls = createWalls(sight);
   const digging = createDigging(planet, dug, volume, kindUnder);
   const pointOfView = createPointOfView();
@@ -302,7 +326,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const pairInPlay = (): PortalPair | null => {
     const { door } = simulation.monster();
     const here = simulation.walker().position;
-    return nearestPair(here, [gardenPairNear(doors, here), sanctuaries.pair(), door && doorPair(door)]);
+    return nearestPair(here, [gardenPairNear(doors, here), sanctuaries.pair(), door && doorPair(door), caverns.isOpen() && renderer.areCavesOpen() ? caveRoom.pair : null]);
   };
   const archesInPlay = (): readonly Portal[] => archesNear(doors, simulation.walker().position, pair, sanctuaries.pair());
   let arches = archesInPlay();
@@ -344,6 +368,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     simulation.teleport(place, facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
+    camera.snap();
   };
   let previous = snapshot();
   let hasArrived = false;
@@ -369,7 +394,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     wakeAt: arriveAt,
   });
   const stormHere = (): Storm => stormAt(treeSite.base, simulation.walker().position);
-  const crossingAhead = (): WhaleCrossing | null => nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds(), { skyline, isOpen: (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
+  const crossingAhead = (): WhaleCrossing | null => nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds(), { skyline, isOpen: (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
   const lookAtCrossing = ({ direction, sun }: WhaleCrossing): Look => ({ aside: CROSSING.lookAside, up: Math.asin(dot(direction, sun)) + CROSSING.lookAbove });
   const goToCrossing = (crossing: WhaleCrossing, arrive: typeof arriveAt): void => {
     simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
@@ -385,7 +410,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return true;
   };
   const watchEvening = (): boolean => {
-    const view = nextEveningView(planet, simulation.seconds(), (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
+    const view = nextEveningView(planet, simulation.seconds(), (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
     if (!view) return false;
     simulation.skip(view.seconds - simulation.seconds());
     arriveAt(view.at, view.toward);
@@ -395,7 +420,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const untilHour = (hour: CheatHour, at: Vec3): number => secondsUntil(hourOf(hour, at), localClock(at, simulation.seconds()));
   const flockViewFrom = (from: Vec3): NightwingView | undefined =>
     nightwingView(nightwings.nearestAt(from, (at) => simulation.seconds() + untilHour('midnight', at)), {
-      isFree: (spot) => freeGround(spot, 2) && !rocks.near(spot, 3) && radiusUnder(spot) > SEA_RADIUS,
+      isFree: (spot) => openGround(spot, 2) && !rocks.near(spot, 3) && radiusUnder(spot) > SEA_RADIUS,
       groundRadius: radiusUnder,
       topRadius: (up) => Math.max(skyline(up), treetop(up)),
     });
@@ -427,12 +452,24 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     gliderElement.dataset.help = help;
     if (help !== 'none') gliderElement.dataset.shows = help;
   };
+  let isAwaitedInGallery = false;
+  const enterCaves = (place: 'cave' | 'gallery'): boolean => {
+    const { at, facing } = cavePlay.wayTo(place, caveRoom);
+    perchAt(at, facing);
+    input.lookTo(0, CAVE_PLAY.lookUp);
+    return true;
+  };
+  const awaited = cavesLoading.then(() => {
+    if (isAwaitedInGallery) enterCaves('gallery');
+    isAwaitedInGallery = false;
+  });
   const speedElement = document.getElementById('stats');
   const menu = bindMenu(
     document.body,
     menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
+        isAwaitedInGallery = place === 'gallery' && !caverns.isOpen();
         ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
@@ -440,7 +477,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           const ship = place === 'great-ship' ? adventure.greatShipNear(from) : adventure.wreckAt();
           if (ship) {
             const around = ringAround(normalize(ship), WRECK_VIEW_METRES);
-            const there = around.find((spot) => freeGround(spot, 2) && !rocks.near(spot, 3) && clearOfSnow(spot, 9) && radiusUnder(spot) > SEA_RADIUS) ?? around[1]!;
+            const there = around.find((spot) => openGround(spot, 2) && !rocks.near(spot, 3) && clearOfSnow(spot, 9) && radiusUnder(spot) > SEA_RADIUS) ?? around[1]!;
             arriveAt(there, sub(normalize(ship), there));
             input.lookTo(0, 0);
             return true;
@@ -460,6 +497,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           input.lookTo(0, GLIDER_PLAY.lookUp);
           return true;
         }
+        if (place === 'cave' || place === 'gallery') return enterCaves(place);
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {
           const under = normalize(shoal.middleOf(0));
@@ -613,7 +651,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   };
   const advance = (seconds: number): void => {
     previous = snapshot();
-    forest.plantFrom(normalize(simulation.walker().position));
+    forest.plantFrom(normalize(surface()));
     const controls = input.read(seconds);
     const seen = travel.inBeingSpace(camera.pose());
     const cameraForward = sub(seen.target, seen.eye);
@@ -646,12 +684,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     document.body.dataset.ending = ending.phase();
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
     wendigo.step(simulation.monster(), seconds);
-    herd.step(simulation.walker().position, simulation.seconds());
-    shoal.step(simulation.walker().position, simulation.seconds(), [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
-    skyFlock.step(simulation.walker().position, simulation.seconds(), seconds, adventure.strays());
+    herd.step(surface(), simulation.seconds());
+    shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
+    skyFlock.step(surface(), simulation.seconds(), seconds, adventure.strays());
     giants.step(seconds, simulation.seconds(), simulation.wind.at, [cameraPose().eye, ...(pair ? [pair.near.origin, pair.far.origin] : [])]);
-    nightwings.step({ walker: simulation.walker().position, beyond: pair?.far.origin, sun: simulation.sun(), now: simulation.seconds(), scares: [simulation.walker().position, ...obstacles.scares()], obstacles: obstacles.near }, seconds);
-    trodden.step(giants.each, simulation.walker().position);
+    nightwings.step({ walker: surface(), beyond: pair?.far.origin, sun: simulation.sun(), now: simulation.seconds(), scares: [surface(), ...obstacles.scares()], obstacles: obstacles.near }, seconds);
+    trodden.step(giants.each, surface());
     shownGiants.look(cameraPose().eye, cameraPose().fieldOfView, seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds, isFlying);
     if (!isCarried) travel.beingMoved(before, simulation.walker().position);
@@ -668,11 +706,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const whales = whalesHeard(herd.whales, ears.eye, simulation.seconds());
     const treading = giants.heard();
     const { head } = simulation.body();
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: kindUnder(walker.position), windAt: isFlying ? (position) => sub(simulation.wind.at(position), simulation.gliding.flight()?.velocity ?? [0, 0, 0]) : simulation.wind.at }, seconds);
+    const feltIn = (wind: (position: Vec3) => Vec3) => (isFlying ? (position: Vec3): Vec3 => sub(wind(position), simulation.gliding.flight()?.velocity ?? [0, 0, 0]) : wind);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caverns.isOpen() ? caveAirOf(caveView.seenFrom(ears.eye, walker.position), climateAt) : null, whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: kindUnder(walker.position), windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: opening ? Math.min(controls.zoom, ROOM_ZOOM) : controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded) }, seconds);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: opening ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, controls.zoom), resting: Math.abs(walker.speed) < RESTING_SPEED, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded) }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying, facesAhead: isFlying };
     camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered()));
     if (!adventure.isSeated()) {
@@ -705,8 +744,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
-    packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN, caves: adventure.isSeated() ? undefined : caveView }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() ? new Set([...skips, 'figure' as const]) : skips;
@@ -754,6 +793,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     standAt: (place, facing) => arriveAt(normalize(place), facing),
     perchAt: (place, facing) => perchAt(place, facing),
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
+    caves: () => (caverns.isOpen() ? { mouth: caveRoom.mouthFoot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery } : undefined),
     timber: () => ({ decks: timberwork.decks.map(({ at }) => at), lastCanyon: survey.timber.lastCanyon, awake: timbers.awake(), fallen: timbers.fallen().length }),
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
@@ -811,6 +851,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   if (opensBySun) await built('trees around the being', forest.plantAround(crossing?.direction ?? start, FOREST.onArrivalMetres));
   if (isFrozen) {
     await meshing;
+    await awaited;
     await compiled(gpu.device);
     if (!isFilmed) {
       seeing = sightThrough(sight, travel.lag);
@@ -823,7 +864,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const failed = (error: unknown): void => {
     if (!signal.aborted) showFailure(reasonOf(error));
   };
-  Promise.all([meshing, compiled(gpu.device)]).catch(failed);
+  Promise.all([meshing, awaited, compiled(gpu.device)]).catch(failed);
   while (!signal.aborted && !(roomScene.isBeingSteered() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
   if (!signal.aborted) enterFromRoom(crossing);
 }

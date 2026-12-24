@@ -27,6 +27,7 @@ import type { Trodden } from './trodden.ts';
 import { createRippleField, type RippleField } from './ripples.ts';
 import { type Boating, NO_ROWING, type Blade } from './boating.ts';
 import type { Timbers } from './timbers.ts';
+import type { Caverns } from './caverns.ts';
 import { createGliding, type Gliding } from './gliding.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
@@ -36,6 +37,7 @@ import { createTurnState, steered, stepTurning, type TurnState } from './turning
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
+import { OPEN_AIR } from '../world/shelter.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
@@ -208,9 +210,11 @@ interface Moved {
 
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null)): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns): Simulation {
   const bare = boating?.withHulls(land) ?? land;
-  const ground = timbers?.withDecks(bare) ?? bare;
+  const decked = timbers?.withDecks(bare) ?? bare;
+  const ground = caverns?.withCaves(decked) ?? decked;
+  caverns?.attend(start);
   const footprints = createFootprintField();
   const ripples = createRippleField();
   let walker = createWalker(start, heading, ground);
@@ -235,7 +239,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const waters = { ground, waterRadius: terrain.waterRadius };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
-  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position));
+  const shelter = land.shelter ?? OPEN_AIR;
+  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter);
   let isFriend = false;
   let isOnFoot = true;
   let elapsed = 0;
@@ -306,8 +311,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const strokesBefore = strokesOf(walker);
     timbers?.attend(walker);
+    caverns?.attend(walker.position);
     const storm = stormAt(stormHeart, walker.position);
-    const headwind = -storm.share * dot(storm.outward, walker.forward);
+    const stormHere = storm.share * (1 - shelter.shutAt(walker.position));
+    const headwind = -stormHere * dot(storm.outward, walker.forward);
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
@@ -318,7 +325,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const footing = footingAround(floor, walker);
     const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
     const gust = wind.at(walker.position);
-    shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, storm.share > 0);
+    shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const nextTarget = shieldedPose(turned.pose, shield, gust);
     turning = turned.state;
     headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
@@ -427,6 +434,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       }
     },
     ride: (at, forward, seconds) => {
+      caverns?.leave();
       gliding.abandon(shown);
       gliding.hide();
       isOnFoot = false;
@@ -446,6 +454,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       boating?.abandon();
       [joining, comingAlongside, hands] = [null, null, EASY_HANDS];
       timbers?.expect(direction);
+      caverns?.attend(direction);
       stand(createWalker(normalize(direction), heading, ground));
       timbers?.attend(walker);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
@@ -456,6 +465,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     embody,
     carry: (passage) => {
       embody(carriedSelf(self(), passage));
+      caverns?.attend(walker.position);
       gliding.carry(passage);
       joining = joining && { ...joining, from: carriedPose(joining.from, passage), ...(joining.movesWith && { movesWith: passage.point(joining.movesWith) }) };
     },

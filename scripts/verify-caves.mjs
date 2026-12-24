@@ -1,0 +1,70 @@
+/** @central Fails when the being cannot walk from the land into the caves and out again, when the picture jumps at the crossing, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
+import { createServer } from 'node:http';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+import { browserArgs, browserPath } from './browser-path.mjs';
+import { add, scale } from '../src/engine/math/vec3.ts';
+
+const [folder] = process.argv.slice(2);
+const CAVES = 3000;
+const SIZE = { width: 640, height: 360 };
+const EYES_ASIDE = 0.75;
+const STEP_SECONDS = 0.8;
+const MOST_STEPS = 14;
+const LOADING_MILLISECONDS = 300000;
+
+const server = createServer(async (_, response) => response.setHeader('content-type', 'text/html').end(await readFile('dist/index.html')));
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: LOADING_MILLISECONDS });
+const failures = new Set();
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', ({ message }) => failures.add(`page error: ${message}`));
+  await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
+  await page.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
+  if (folder) await mkdir(folder, { recursive: true });
+  const { mouth, up, across, inward } = await page.evaluate(() => window.ainaion.caves());
+  const heightNow = () => page.evaluate(() => Math.hypot(...window.ainaion.state().position));
+  const whereNow = () => page.evaluate(({ across, inward }) => { const { position, blocked } = window.ainaion.state(); const along = (axis) => axis.reduce((sum, value, index) => sum + value * position[index], 0).toFixed(1); return `${along(across)} ${along(inward)} ${blocked}`; }, { across, inward });
+  const picture = async (name) => {
+    const image = await page.evaluate(({ width, height }) => window.ainaion.capture(width, height), SIZE);
+    if (folder) await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
+  };
+  const walk = async (name, stand, way, hasArrived) => {
+    const face = scale(add(scale(inward, Math.cos(EYES_ASIDE)), scale(across, Math.sin(EYES_ASIDE))), way);
+    await page.evaluate((shot) => {
+      window.ainaion.watchFrom(null);
+      window.ainaion.perchAt(shot.stand, shot.face);
+      window.ainaion.advance(0.5);
+    }, { stand, face });
+    await page.keyboard.down('w');
+    let step = 0;
+    for (; step < MOST_STEPS && !hasArrived(await heightNow()); step++) {
+      await page.evaluate((seconds) => window.ainaion.advance(seconds), STEP_SECONDS);
+      await picture(`${name}${String(step).padStart(2, '0')}`);
+      if (folder) console.log(name, step, await whereNow());
+    }
+    for (let after = 0; after < 3; after++, step++) {
+      await page.evaluate((seconds) => window.ainaion.advance(seconds), STEP_SECONDS);
+      await picture(`${name}${String(step).padStart(2, '0')}`);
+    }
+    await page.keyboard.up('w');
+    const height = await heightNow();
+    if (!hasArrived(height)) failures.add(`${name}: after ${step} steps the being is still ${height.toFixed(1)} m from the middle of the planet`);
+  };
+  const onLand = (x, y, z) => add(mouth, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+  await walk('in', onLand(0, 0, -7), 1, (height) => height > CAVES);
+  const inside = add(scale(up, 3200), scale(inward, 6));
+  await walk('out', inside, -1, (height) => height < CAVES);
+  for (const [place, isThere] of [['gallery', (height) => height > CAVES], ['cave', (height) => height < CAVES]]) {
+    await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
+    if (!isThere(await heightNow())) failures.add(`the menu does not lead to ${place}`);
+  }
+} finally {
+  browser.process().kill();
+  server.closeAllConnections();
+  server.close();
+}
+failures.forEach((failure) => console.log(`FAIL ${failure}`));
+if (!failures.size) console.log('ok the being walks into the caves and out again, and the menu leads to both places');
+process.exit(failures.size ? 1 : 0);

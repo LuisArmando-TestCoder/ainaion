@@ -5,3 +5,8 @@ export * from './pit-mesh.ts';
 export * from './sanctuary/model.ts';
 export * from './rock-mesh.ts';
 export * from './forest/tree-model.ts';
+export * from './cave/cave-load.ts';
+export * from './cave/cave-mesh.ts';
+export * from './cave/cave-growth.ts';
+export * from './cave/gallery-mesh.ts';
+export * from './cave/mouth-mesh.ts';

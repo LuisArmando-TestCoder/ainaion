@@ -2,6 +2,7 @@
 export * from './awakening.ts';
 export * from './boating.ts';
 export * from './body-lean.ts';
+export * from './caverns.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
 export * from './giants.ts';

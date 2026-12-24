@@ -17,6 +17,8 @@ const BUDGET = {
   mountain: { points: 7.1e6, passes: 42 },
   temple: { points: 7.1e6, passes: 42 },
   sierra: { points: 7.1e6, passes: 42 },
+  cave: { points: 7.1e6, passes: 44 },
+  gallery: { points: 1.5e6, passes: 36 },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
