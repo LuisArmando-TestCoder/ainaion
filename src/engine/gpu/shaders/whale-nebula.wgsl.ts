@@ -1,10 +1,12 @@
-/** @central The nebula a space whale swims in and dissolves into. Each whale has a box in its own space, one whale long to a unit; a ray marches through the box, gathering gas that glows in the whale's hues, is lit by the stars embedded in it, and scatters sunlight, Saturn's light and the black hole's fire, shadowing itself. The clouds are read where their gas began before the fluid of whale-fluid.wgsl.ts carried it, so they bend and curl around the swimming body, and stirred gas glows. The skin is laid in where the ray meets it. The output is light with cover in alpha. */
-import { NEBULA, NEBULA_STARS } from '../../world/space-whale.ts';
+/** @central The nebula a space whale swims in and dissolves into. Each whale has a box in its own space, one whale long to a unit; a ray marches through the box, gathering gas that glows in the whale's hues, is lit by the stars embedded in it, and scatters sunlight, Saturn's light and the black hole's fire, shadowing itself. The clouds are read where their gas began before the fluid of whale-fluid.wgsl.ts carried it, so they bend and curl around the swimming body, and stirred gas glows. While the sun stands low the gas shines by itself: it lets the bright sky through, its light splits into neon bands by the way it travelled, and sparks burn in it with rays and rings that split into colours. The skin is laid in where the ray meets it. The output is light with cover in alpha. */
+import { NEBULA, NEBULA_SPARKS, NEBULA_STARS, TWILIGHT_SHINE } from '../../world/space-whale.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { whaleLightWgsl } from './whale-light.wgsl.ts';
 
 const N = NEBULA;
+const T = TWILIGHT_SHINE;
+const channels = (scaleOf: (step: number) => number): string => vec3([1, 0, -1].map(scaleOf));
 
 export function whaleNebulaWgsl(seed: number): string {
   return `
@@ -26,6 +28,10 @@ const GOLD = vec3f(1.0, 0.72, 0.28);
 const PALE_BLUE = vec3f(0.55, 0.85, 1.0);
 const EMBEDDED = array<vec4f, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ at, bright }) => `vec4f(${[...at, bright].map(f).join(', ')})`).join(', ')});
 const EMBEDDED_WARMTH = array<f32, ${NEBULA_STARS.length}>(${NEBULA_STARS.map(({ warm }) => f(warm)).join(', ')});
+
+const SPARKS = array<vec4f, ${NEBULA_SPARKS.length}>(${NEBULA_SPARKS.map(({ at, size }) => `vec4f(${[...at, size].map(f).join(', ')})`).join(', ')});
+const SPARK_HUES = array<f32, ${NEBULA_SPARKS.length}>(${NEBULA_SPARKS.map(({ hue }) => f(hue)).join(', ')});
+const SPLIT = ${channels((step) => 1 + step * T.dispersion)};
 
 struct GasOut {
   @builtin(position) clip: vec4f,
@@ -109,6 +115,42 @@ fn starFlare(origin: vec3f, direction: vec3f, limit: f32, pixel: f32) -> vec3f {
   return light;
 }
 
+fn twilightAt(up: vec3f) -> f32 {
+  let height = dot(up, frame.sun.xyz);
+  return smoothstep(${T.wakes.map(f).join(', ')}, height) * (1.0 - smoothstep(${T.sleeps.map(f).join(', ')}, height));
+}
+
+fn neon(turn: f32) -> vec3f {
+  let wave = 0.5 + 0.5 * cos(6.2831853 * (vec3f(turn) + vec3f(0.0, 0.67, 0.33)));
+  return pow(wave, vec3f(${f(T.neon)})) * ${vec3(T.tint)};
+}
+
+fn sparkFlare(origin: vec3f, direction: vec3f, up: vec3f, limit: f32, pixel: f32) -> vec3f {
+  let right = normalize(cross(direction, up));
+  let above = cross(right, direction);
+  var light = vec3f(0.0);
+  for (var i = 0; i < ${NEBULA_SPARKS.length}; i++) {
+    let spark = SPARKS[i];
+    let toSpark = spark.xyz - origin;
+    let along = dot(toSpark, direction);
+    let aside = abs(vec2f(dot(toSpark, right), dot(toSpark, above)));
+    let away = length(aside);
+    let size = spark.w;
+    if (along <= 0.0 || along > limit || away > ${f(T.spikeLength * 5)} * size) {
+      continue;
+    }
+    let beat = 0.72 + 0.28 * sin(frame.camera.w * ${f(T.twinkles)} * (0.6 + SPARK_HUES[i]) + 40.0 * SPARK_HUES[i]);
+    let core = ${f(T.sparkCore)} * size + pixel;
+    let long = SPLIT * ${f(T.spikeLength)} * size * beat;
+    let thin = ${f(T.spikeThin)} * size + pixel * 0.7;
+    let spikes = exp(-vec3f(aside.x) / long) * exp(-aside.y / thin) + exp(-vec3f(aside.y) / long) * exp(-aside.x / thin);
+    let offRing = (vec3f(away) - SPLIT * ${f(T.ringRadius)} * size) / (${f(T.ringThin)} * size + pixel);
+    let hue = mix(vec3f(1.0), neon(SPARK_HUES[i]), 0.55);
+    light += beat * size * (hue * smoothstep(core * 1.8, 0.0, away) + hue * spikes * 0.45 + exp(-offRing * offRing) * ${f(T.ringShare)});
+  }
+  return light * ${f(T.sparkLight)};
+}
+
 @fragment
 fn gasFragment(in: GasOut) -> @location(0) vec4f {
   let whale = whales[in.which];
@@ -147,6 +189,7 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   }
 
   let phase = whale.heading.w;
+  let shines = twilightAt(normalize(eye));
   let hues = huesOf(whale.back.w);
   let light = spaceLightAt(whale.place.xyz);
   let toSun = toLocal * frame.sun.xyz;
@@ -191,10 +234,13 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
     let own = mix(hues.main, hues.bright, smoothstep(0.12, 0.6, gas.heat)) * (0.12 + 1.6 * gas.heat);
     let albedo = mix(mix(hues.main, vec3f(0.8), 0.35), DUST, gas.dust * 0.85);
     let scattered = albedo * (light.sun * sunPhase * shadowed(p, toSun, in.which, stirred.xyz, phase) * ${f(N.sunScatter)} + light.saturn * saturnPhase + light.hole * holePhase + STARLIGHT * 2.0 + embedded * 3.0);
-    let source = own * (1.0 - 0.75 * gas.dust) * ${f(N.glow)} * 0.2 + scattered * 0.35;
+    let lit = pow(gas.heat, 1.5) * (0.35 + 1.1 * vein);
+    let bent = neon(dot(drawnOut, vec3f(0.8, 1.3, 1.0)) * ${f(T.bands)} + ${f(T.bendsLight)} * (grain.g + curl.r) + 0.35 * dot(direction, vec3f(0.6, 0.5, 0.6)) + phase + frame.camera.w * ${f(N.drift)});
+    let shining = (bent * (0.1 + 2.4 * lit) + vec3f(0.7 * lit * lit * lit)) * ${f(T.glow)};
+    let calm = own * (1.0 - 0.75 * gas.dust) * ${f(N.glow)} * 0.2 + scattered * 0.35;
     let absorbed = 1.0 - exp(-gas.density * ${f(N.density)} * stepLength);
-    gathered += source * absorbed * passes;
-    passes *= 1.0 - absorbed;
+    gathered += mix(calm, shining, shines) * absorbed * passes;
+    passes *= 1.0 - absorbed * (1.0 - ${f(T.clears)} * shines);
   }
   if (!isPlaced) {
     gathered += skin.rgb * passes;
@@ -202,6 +248,9 @@ fn gasFragment(in: GasOut) -> @location(0) vec4f {
   }
   let across = start * 2.0 / (frame.screen.y * 1.4);
   gathered += starFlare(origin, direction, min(end, select(1e9, skinAt, skin.a > 0.5)), across);
+  if (shines > 0.0) {
+    gathered += shines * sparkFlare(origin, direction, toLocal * normalize(eye), min(end, select(1e9, skinAt, skin.a > 0.5)), across);
+  }
   return vec4f(gathered, 1.0 - passes);
 }
 `;

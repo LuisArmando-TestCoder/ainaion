@@ -15,17 +15,18 @@ export const PATHS = {
   restsAmong: 10242,
   restMetres: 50,
   joinsWithin: 170,
-  dearestDetour: 4,
+  dearestDetour: 5,
   greenest: 0.85,
   thickest: 0.7,
+  openSand: 0.985,
   walkable: 0.6,
   aboveSea: 0.9,
   roomMetres: 2,
   climbCost: 5,
   windMetres: 34,
-  windCost: 2.2,
+  windCost: 1.8,
   windSalt: 244,
-  bareSandCost: 0.6,
+  bareSandCost: 2.4,
   troddenShare: 0.35,
   stepMetres: 3,
   smoothPasses: 50,
@@ -176,7 +177,7 @@ export type PathLand = 'meadow' | 'sand';
 export function pathViewNear(paths: readonly Path[], planet: Planet, from: Vec3, land: PathLand): { readonly at: Vec3; readonly toward: Vec3 } | undefined {
   const suits = (up: Vec3): boolean => {
     const { sand, meadow } = biomeAt(scale(up, surfaceRadius(planet, up)), up, planet.seed);
-    return land === 'meadow' ? meadow > PATHS.greenest : sand > PATHS.greenest && sandGrassAt(up, planet.seed) > PATHS.thickest;
+    return land === 'meadow' ? meadow > PATHS.greenest : sand > PATHS.openSand && sandGrassAt(up, planet.seed) > PATHS.thickest;
   };
   const stretches = paths.flatMap(({ points }) => points.slice(PATHS.viewSteps).map((toward, index) => ({ at: points[index]!, toward, along: points.slice(index, index + PATHS.viewSteps) })));
   return stretches.sort((a, b) => dot(b.at, from) - dot(a.at, from)).find(({ along }) => along.every(suits));
