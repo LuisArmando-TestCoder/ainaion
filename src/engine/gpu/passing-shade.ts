@@ -5,6 +5,7 @@ import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT } from './scene-targets.ts';
+import { renderPipeline } from './late-pipeline.ts';
 import { CLOUD_SHADE_MAP_WGSL } from './shaders/cloud-shade.wgsl.ts';
 import { PASSING_SHADE } from './shaders/passing-shade-look.ts';
 
@@ -60,16 +61,19 @@ export function hasSkyMoved(drawn: Sky | undefined, now: Sky): boolean {
 
 export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView): CloudShadePass {
   const module = device.createShaderModule({ label: 'cloud shade', code: CLOUD_SHADE_MAP_WGSL });
-  const pipeline = device.createRenderPipeline({
+  const visibility = GPUShaderStage.FRAGMENT;
+  const volume: GPUTextureBindingLayout = { sampleType: 'float', viewDimension: '3d' };
+  const layout = device.createBindGroupLayout({ label: 'cloud shade', entries: [{ binding: 0, visibility, buffer: { type: 'uniform' } }, { binding: 1, visibility, texture: volume }, { binding: 2, visibility, texture: volume }, { binding: 3, visibility, sampler: { type: 'filtering' } }] });
+  const pipeline = renderPipeline(device, {
     label: 'cloud shade',
-    layout: 'auto',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'vertexMain' },
     fragment: { module, entryPoint: 'fragmentMain', targets: [{ format: CLOUD_SHADE_FORMAT }] },
     primitive: { topology: 'triangle-list' },
   });
   const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
+    layout,
     entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }],
   });
   let drawn: Sky | undefined;
@@ -77,7 +81,7 @@ export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise:
     if (shadeLens(sky.centre, sky.camera, sky.sun).cloudsHeld === 0 || !hasSkyMoved(drawn, sky)) return;
     drawn = { sun: sky.sun, cloudDrift: sky.cloudDrift, cloudCoverage: sky.cloudCoverage };
     const pass = encoder.beginRenderPass({ label: 'cloud shade', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
-    pass.setPipeline(pipeline);
+    pass.setPipeline(pipeline.now);
     pass.setBindGroup(0, group);
     pass.draw(3);
     pass.end();

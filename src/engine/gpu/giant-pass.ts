@@ -7,6 +7,7 @@ import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { GIANT_BONES, GIANT_COUNT, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
 import type { GiantShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export { GIANT_BONES, GIANT_COUNT } from './shaders/giant.wgsl.ts';
 
@@ -48,7 +49,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, seed: 
     ],
   });
   const module = device.createShaderModule({ label, code: giantWgsl(seed, GIANT.height) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: {
@@ -93,7 +94,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, seed: 
     },
     draw: (pass) => {
       if (shownLevels.length === 0) return 0;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(0, vertices);

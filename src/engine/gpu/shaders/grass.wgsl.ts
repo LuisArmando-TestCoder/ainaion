@@ -281,7 +281,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let fromWalker = distance(root, frame.centre.xyz);
   let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker))${clumped ? ' * smoothstep(GROWS_FROM, GROWN_BY, fromWalker)' : ''};
   let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
-  let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
+  let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root)) * sproutedWithin(root, frame.opening.x);
   let height = blade.root.w * fade * keptUnderGiant(press)${clumped ? '' : ` * (1.0 - ${GRASS.trampledShare} * trampledAt(root))`};
   let corner = select(vertex, select(vertex, u32(SEGMENTS) * 2u, vertex == 2u), CASTS);
   let level = min(f32(corner / 2u), SEGMENTS) / SEGMENTS;

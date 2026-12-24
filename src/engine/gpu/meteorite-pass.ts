@@ -6,6 +6,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { meteoriteWgsl } from './shaders/meteorite.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface StruckRocks {
   readonly gone: Uint32Array;
@@ -37,7 +38,7 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
   const struck = device.createBuffer({ label, size: (GONE_WORDS + MOST_SHARDS * 4) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let shardCount = 0;
   const module = device.createShaderModule({ label, code: meteoriteWgsl(seed) });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: { module, entryPoint: 'rockVertex', buffers: [{ arrayStride: FLOATS_EACH * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
@@ -66,7 +67,7 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
         depthStencilAttachment: { view: into.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
       confine(pass, region, into.color);
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groupFor(scene));
       pass.setVertexBuffer(0, vertices);

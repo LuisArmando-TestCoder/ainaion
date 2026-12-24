@@ -1,8 +1,9 @@
 /** @central Where the giants walk. One closed journey winds around the whole planet, planned so that the exact opposite side of the world is always free to walk too. The first giant follows it and the second follows its mirror image through the planet's centre, so the two are always as far apart as the world allows and never need to look for each other. The journey keeps clear of every structure by more than half the giants' width, prefers water, low ground and open space, and bends no tighter than a giant can turn. The search moves from stride to stride, not from place to place, and only along strides that a giant could keep walking forever, so it never doubles back or walks into a dead end: where a plan comes out too tight, that place is closed and the journey is planned again from another start; if every plan has such a place, the gentlest is walked. */
+import { hurried, mappedPatiently, type Patient } from '../../math/patience.ts';
 import { createMinHeap } from '../../math/min-heap.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Terrain } from '../pathfinding.ts';
-import { createNet, type Net } from '../../math/even-net.ts';
+import { createNetPatiently, type Net } from '../../math/even-net.ts';
 import { GIANT } from './plan.ts';
 
 export interface Obstacle {
@@ -109,9 +110,11 @@ function onwardFrom(net: Net, free: readonly boolean[], stride: Stride): readonl
 
 type Strides = ReadonlyMap<number, readonly Stride[]>;
 
-function endlessStrides(net: Net, free: readonly boolean[]): Strides {
+function* endlessStrides(net: Net, free: readonly boolean[]): Patient<Strides> {
   const all = net.links.flatMap((links, from) => (free[from] ? links.filter((to) => free[to]).map((to) => ({ from, to })) : []));
+  yield;
   const onward = new Map(all.map((stride) => [strideKey(stride), onwardFrom(net, free, stride)]));
+  yield;
   const reachedFrom = (start: number): Set<number> => {
     const reached = new Set([start]);
     const waiting = [start];
@@ -130,7 +133,9 @@ function endlessStrides(net: Net, free: readonly boolean[]): Strides {
   for (const stride of all) {
     if (known.has(strideKey(stride))) continue;
     if (all.length - known.size <= largest.size) break;
+    yield;
     const ahead = reachedFrom(strideKey(stride));
+    yield;
     const behind = reachedFrom(strideKey(turnedBack(stride)));
     const both = new Set([...ahead].filter((key) => behind.has(turnedKey(key))));
     both.forEach((key) => known.add(key));
@@ -158,7 +163,7 @@ interface Search {
   readonly used: ReadonlySet<number>;
 }
 
-function journeyFrom({ net, strides, costOf, used }: Search, starts: readonly Stride[], toward: number, hasArrived: (stride: Stride) => boolean): readonly Stride[] {
+function* journeyFrom({ net, strides, costOf, used }: Search, starts: readonly Stride[], toward: number, hasArrived: (stride: Stride) => boolean): Patient<readonly Stride[]> {
   const spent = new Map<number, number>(starts.map((start) => [strideKey(start), 0]));
   const cameFrom = new Map<number, Stride>();
   const heap = createMinHeap<Stride>();
@@ -169,6 +174,7 @@ function journeyFrom({ net, strides, costOf, used }: Search, starts: readonly St
     const key = strideKey(stride);
     if (settled.has(key)) continue;
     settled.add(key);
+    yield;
     if (cameFrom.has(key) && hasArrived(stride)) {
       const path = [stride];
       for (let before = cameFrom.get(key); before && path.length <= settled.size; before = cameFrom.get(strideKey(before))) path.unshift(before);
@@ -186,21 +192,21 @@ function journeyFrom({ net, strides, costOf, used }: Search, starts: readonly St
   throw new Error('a stride of the giants leads nowhere');
 }
 
-function roundJourney(search: Omit<Search, 'used'>, waypoints: readonly number[], near: number): readonly number[] {
+function* roundJourney(search: Omit<Search, 'used'>, waypoints: readonly number[], near: number): Patient<readonly number[]> {
   const used = new Set<number>();
   const home = waypoints[0]!;
   const places = [home];
   let starts = [...search.strides.values()].flat().filter(({ from }) => from === home);
-  waypoints.forEach((_, index) => {
+  for (const index of waypoints.keys()) {
     const goal = waypoints[index + 1];
     const first = places[1]!;
-    const leg = journeyFrom({ ...search, used }, starts, goal ?? home, ({ from, to }) => (goal === undefined ? from === home && to === first : distanceBetween(search.net.places[to]!, search.net.places[goal]!) < near));
+    const leg = yield* journeyFrom({ ...search, used }, starts, goal ?? home, ({ from, to }) => (goal === undefined ? from === home && to === first : distanceBetween(search.net.places[to]!, search.net.places[goal]!) < near));
     leg.slice(index === 0 ? 0 : 1).forEach(({ to }) => {
       places.push(to);
       used.add(to);
     });
     starts = [leg.at(-1)!];
-  });
+  }
   return places.slice(0, -2);
 }
 
@@ -231,7 +237,7 @@ function pushedClear(up: Vec3, room: Room, planetRadius: number): Vec3 {
   }, up);
 }
 
-function smoothed(points: readonly Vec3[], room: Room, planetRadius: number): Vec3[] {
+function* smoothed(points: readonly Vec3[], room: Room, planetRadius: number): Patient<Vec3[]> {
   let line = respaced(points, ROUTE.spacing, planetRadius);
   for (let pass = 0; pass < ROUTE.smoothPasses; pass++) {
     const count = line.length;
@@ -241,6 +247,7 @@ function smoothed(points: readonly Vec3[], room: Room, planetRadius: number): Ve
       return pushedClear(normalize(add(up, scale(middle, 0.5))), room, planetRadius);
     });
     if (pass % 20 === 19) line = respaced(line, ROUTE.spacing, planetRadius);
+    yield;
   }
   return line;
 }
@@ -266,12 +273,15 @@ function curveThrough(points: readonly Vec3[]): Pick<Route, 'at' | 'metres' | 'p
   };
 }
 
-export function planRoute(terrain: Terrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): Route {
-  const net = createNet(ROUTE.splits);
+export const planRoute = (terrain: Terrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): Route => hurried(planRoutePatiently(terrain, obstacles, planetRadius, seed));
+
+export function* planRoutePatiently(terrain: Terrain, obstacles: readonly Obstacle[], planetRadius: number, seed: number): Patient<Route> {
+  const net = yield* createNetPatiently(ROUTE.splits);
+  yield;
   const room = roomAround(obstacles, planetRadius);
-  const heights = net.places.map((up) => terrain.under(up).radius - terrain.waterRadius);
+  const heights = yield* mappedPatiently(net.places, (up) => terrain.under(up).radius - terrain.waterRadius);
   const worst = (place: number): number => Math.max(0, heights[place]!, heights[net.opposite[place]!]!);
-  const crowded = net.places.map((up) => Math.max(0, 1 - (room.clearOf(up) - clearanceMetres) / ROUTE.roomyMetres) ** 2);
+  const crowded = yield* mappedPatiently(net.places, (up) => Math.max(0, 1 - (room.clearOf(up) - clearanceMetres) / ROUTE.roomyMetres) ** 2);
   const crowding = (place: number): number => Math.max(crowded[place]!, crowded[net.opposite[place]!]!);
   const dry = (place: number): number => (heights[place]! > 0 ? 1 : 0) + (heights[net.opposite[place]!]! > 0 ? 1 : 0);
   const climb = (from: number, to: number): number => Math.max(Math.abs(heights[from]! - heights[to]!), Math.abs(heights[net.opposite[from]!]! - heights[net.opposite[to]!]!)) / planetRadius;
@@ -280,15 +290,18 @@ export function planRoute(terrain: Terrain, obstacles: readonly Obstacle[], plan
     const roomiest = waypoints.reduce((best, place, index) => (crowding(place) < crowding(waypoints[best]!) ? index : best), 0);
     return [...waypoints.slice(roomiest), ...waypoints.slice(0, roomiest)];
   };
+  yield;
   const everywhere = walkablePlaces(net, room);
   let free = everywhere;
   let gentlest: { readonly route: Route; readonly tight: number } | undefined;
   for (let plan = 0; plan < ROUTE.mostPlans; plan++) {
-    const strides = endlessStrides(net, free);
+    const strides = yield* endlessStrides(net, free);
     if (strides.size === 0) break;
-    const places = roundJourney({ net, strides, costOf }, roomiestFirst(waypointsOn(net, strides, (seed + plan * ROUTE.turnsPlanBy) % (2 * Math.PI))), ROUTE.passesWithinMetres / planetRadius);
-    const route = curveThrough(smoothed(places.map((place) => net.places[place]!), room, planetRadius));
+    const places = yield* roundJourney({ net, strides, costOf }, roomiestFirst(waypointsOn(net, strides, (seed + plan * ROUTE.turnsPlanBy) % (2 * Math.PI))), ROUTE.passesWithinMetres / planetRadius);
+    const route = curveThrough(yield* smoothed(places.map((place) => net.places[place]!), room, planetRadius));
+    yield;
     const tight = tightSpots(route);
+    yield;
     if (tight.length === 0) return route;
     if (!gentlest || tight.length < gentlest.tight) gentlest = { route, tight: tight.length };
     const closest = Math.cos(ROUTE.avoidsTightMetres / planetRadius);

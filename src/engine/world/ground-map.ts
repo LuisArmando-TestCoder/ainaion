@@ -1,4 +1,5 @@
 /** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, cacti, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
+import { hurried, type Patient } from '../math/patience.ts';
 import { add, dot, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { dominantFace, FACES, unwarp } from './cube-sphere.ts';
 import { projectOntoFace } from './grass-field.ts';
@@ -29,7 +30,9 @@ type Metres = (x: number, y: number, z: number) => number;
 
 const texelAt = (coordinate: number): number => Math.min(side - 1, Math.max(0, Math.floor((coordinate * 0.5 + 0.5) * side)));
 
-export function createGroundMap(paths: readonly Path[], structures: readonly Disc[]): GroundMap {
+export const createGroundMap = (paths: readonly Path[], structures: readonly Disc[]): GroundMap => hurried(createGroundMapPatiently(paths, structures));
+
+export function* createGroundMapPatiently(paths: readonly Path[], structures: readonly Disc[]): Patient<GroundMap> {
   const texels = new Uint8Array(6 * side * side * channels).fill(FARTHEST);
   const stamp = (channel: number, middle: Vec3, metres: number, awayFrom: Metres): void => {
     const span = Math.ceil((metres / TEXEL_METRES) * SQUEEZED) + 1;
@@ -63,9 +66,13 @@ export function createGroundMap(paths: readonly Path[], structures: readonly Dis
         return distanceOver(px - along[0] * share, py - along[1] * share, pz - along[2] * share) * PLANET.radius;
       };
       stamp(0, normalize(add(from, to)), reach + (Math.sqrt(whole) * PLANET.radius) / 2, awayFrom);
+      yield;
     }
   }
-  for (const { up, radius } of structures) stamp(1, up, reach + radius, (x, y, z) => distanceOver(x - up[0], y - up[1], z - up[2]) * PLANET.radius - radius);
+  for (const { up, radius } of structures) {
+    stamp(1, up, reach + radius, (x, y, z) => distanceOver(x - up[0], y - up[1], z - up[2]) * PLANET.radius - radius);
+    yield;
+  }
   return {
     texels,
     pathMetres: (direction) => {

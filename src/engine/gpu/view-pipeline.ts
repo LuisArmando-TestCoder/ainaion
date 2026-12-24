@@ -1,11 +1,13 @@
 /** @central The one place a view becomes pixels. The main view and every portal view run through the same STAGES in the same order; a view that holds a window first draws that window one level deeper. Add a stage here and every view gains it. The being's outline and the finish run once, on the main picture. */
 import { dot, normalize } from '../math/vec3.ts';
+import type { Patient } from '../math/patience.ts';
 import { ALL_GRASS } from '../world/sand-grass.ts';
 import type { ButterflyPass } from './butterfly-pass.ts';
 import type { CompositePass } from './composite-pass.ts';
 import type { CreaturePass } from './creature-pass.ts';
 import type { FogPass } from './fog-pass.ts';
 import type { FinishPass, FinishShot } from './finish-pass.ts';
+import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
 import type { FigurePass } from './figure-pass.ts';
@@ -81,10 +83,14 @@ export interface LevelParts {
 }
 
 export interface ViewPipeline {
-  readonly draw: (view: FrameView, output: GPUTexture, runs: Runs, finishShot: FinishShot, oncePerFrame: Recording) => RenderStats;
+  readonly draw: (view: FrameView, output: GPUTexture, runs: Runs, finishShot: FinishShot, oncePerFrame: Recording, veil?: Veil) => RenderStats;
+  readonly deepen: () => Patient<void>;
 }
 
 export type Recording = (encoder: GPUCommandEncoder) => void;
+export type Veil = (encoder: GPUCommandEncoder, being: GPUTexture | undefined) => void;
+
+const WINDOWS = 'windows';
 
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
@@ -109,7 +115,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
-export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): ViewPipeline {
+export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
   const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, wendigo, giants, giantWater, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
@@ -117,12 +123,24 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
     plumes.forget(scene);
     whales.forget(scene);
   };
-  const levels: Level[] = [];
-  const createLevel = (): Level => {
-    const solids = parts.solids();
-    return { targets: createSceneTargetCache(device, forget), blades: [...ALL_GRASS.map(parts.grass), parts.flowers(), parts.landmarks(), ...solids, parts.fireflies()], solids, trees: parts.trees(), rocks: parts.rocks(), portal: parts.portal() };
+  const createLevel = function* (part: <Built>(name: PassName, build: () => Built) => Built): Patient<Level> {
+    const plants = function* (builds: readonly (() => GrassPass)[]): Patient<GrassPass[]> {
+      const built: GrassPass[] = [];
+      for (const build of builds) {
+        built.push(part('grass blades', build));
+        yield;
+      }
+      return built;
+    };
+    const blades = yield* plants([...ALL_GRASS.map((layer) => () => parts.grass(layer)), parts.flowers, parts.landmarks]);
+    const solids = part('grass blades', parts.solids);
+    yield;
+    const fireflies = yield* plants([parts.fireflies]);
+    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...fireflies], solids, trees: part('trees', parts.trees), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
-  const levelAt = (depth: number): Level => (levels[depth] ??= createLevel());
+  const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
+  const levelAt = (depth: number): Level => levels[depth]!;
+  const deepest = (): number => (isReady(device, WINDOWS) ? levels.length - 1 : 0);
 
   const cleared = (scene: SceneTargets): GPURenderPassDescriptor => ({
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
@@ -265,7 +283,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
     const level = levelAt(depth);
-    const window = depth < VIEW_PIPELINE.deepestWindow && runs('portal') ? view.window : undefined;
+    const window = depth < deepest() && runs('portal') ? view.window : undefined;
     if (window) drawAt(window.beyond, level.portal.windowFor(output, window.share), window.region, runs, depth + 1);
     const shown: FrameView = window === view.window ? view : { ...view, window };
     describe(shown, output);
@@ -274,7 +292,10 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
   };
 
   return {
-    draw: (view, output, runs, finishShot, oncePerFrame) => {
+    deepen: function* () {
+      while (levels.length <= VIEW_PIPELINE.deepestWindow) levels.push(yield* createLevel((_, build) => partLater(device, WINDOWS, build)));
+    },
+    draw: (view, output, runs, finishShot, oncePerFrame, veil) => {
       described = undefined;
       const picture = finish.pictureFor(output);
       describe(view, picture);
@@ -283,6 +304,7 @@ export function createViewPipeline(device: GPUDevice, passes: ScenePasses, parts
       stopwatch.part('finish');
       if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
+      veil?.(encoder(), halo.marked());
       stopwatch.gather(encoder());
       submit();
       stopwatch.read();

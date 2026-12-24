@@ -1,4 +1,5 @@
 import { CUT_WGSL } from './cut.wgsl.ts';
+import { SPROUTED_WGSL } from './sprouted.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { SKY_LIGHT } from '../../world/sky-light.ts';
 import { TO_SATURN } from '../../world/saturn.ts';
@@ -78,6 +79,7 @@ fn dugAt(p: vec3f) -> bool {
 }
 
 ${CUT_WGSL}
+${SPROUTED_WGSL}
 fn openedAt(surface: vec3f) -> bool {
   if (frame.dug.w == 0.0) {
     return false;

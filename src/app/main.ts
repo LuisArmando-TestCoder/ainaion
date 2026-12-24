@@ -5,16 +5,19 @@ import giantBytes from '../../assets/giant.bin';
 import whaleBytes from '../../assets/whale.bin';
 import { SWIM } from '../engine/anim/index.ts';
 import { DRAWN_BONES, parseFigureMesh } from '../engine/body/index.ts';
-import { elapsedMilliseconds, measure, startFixedStepLoop, STEP_SECONDS } from '../engine/clock/index.ts';
-import { createGpuContext, createRenderer, type FrameView, type PassName, type RenderStats } from '../engine/gpu/index.ts';
+import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
+import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION, WHOLLY_OPEN } from '../engine/gpu/index.ts';
 import { FLOCK, headOf, keepsOffTrail, parseGiant, parseWendigo } from '../engine/life/index.ts';
-import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3 } from '../engine/math/index.ts';
-import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, giantRoute, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, ROWS_PER_BOAT } from '../engine/physics/index.ts';
-import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, createRocks, butterfliesOver, createPaths, pathViewNear, createGroundMap, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, mooringsOf, sanctuaryWaters, shoreSideOf } from '../engine/world/index.ts';
+import { add, anyPerpendicular, distanceBetween, dot, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient, rotateAround } from '../engine/math/index.ts';
+import { carriedPose, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, ROWS_PER_BOAT, carriedSelf, giantRoutePatiently, upOf } from '../engine/physics/index.ts';
+import { buildPlanet, createDugVolume, FIRST_HOME, createSight, createVolume, groundKindAt, localClock, meadowHomeNear, nearestGardenGate, nearestPillarField, nearestPlace, pastureOf, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, treeSiteNear, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfGrounds, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, mooringsPatiently, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, createRocksPatiently, createPathsPatiently, createGroundMapPatiently } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
 import { type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
+import { createOpening, leanLeft, type Opening } from './opening.ts';
+import { createRoomScene, type Scene } from './room-scene.ts';
+import { createWhiteRoom, OPEN_SIGHT, passageBetween, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
 import { createMenuMotion } from './menu-motion.ts';
 import { createReadout } from './readout.ts';
@@ -62,6 +65,7 @@ const WRECK_VIEW_METRES = 24;
 const WADING_METRES = 0.25;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
+const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -74,6 +78,11 @@ function showFailure(message: string): void {
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+interface Look {
+  readonly aside: number;
+  readonly up: number;
 }
 
 function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
@@ -94,39 +103,89 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing #world canvas.');
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed') ?? WORLD_SEED);
-  await nextFrame();
+  const isFrozen = params.has('frozen');
+  const isFilmed = params.get('frozen') === 'opening';
+  const opensInTheRoom = !isFrozen || isFilmed;
+  const opensBySun = opensInTheRoom && !params.has('at');
   const gpu = await createGpuContext(canvas);
-  signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
-  await nextFrame();
   if (signal.aborted) return;
+  signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
+  gpu.device.lost.then((info) => {
+    if (!signal.aborted) showFailure(`The GPU device was lost: ${info.message}`);
+  });
+  gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
+
+  const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
+  const room = createWhiteRoom(roomPass, sunDirection(0));
+  let isMenuOpen = (): boolean => false;
+  const input = createInput(canvas, START_ZOOM, opensBySun ? CROSSING.lookAside : CAMERA_SIDE_ANGLE, () => !isMenuOpen(), signal);
+  let seeing = OPEN_SIGHT;
+  const clearShare: Sight['clearShare'] = (from, to) => seeing.clearShare(from, to);
+  const camera = createFollowCamera({ clearShare, clear: (from, to) => clearShare(from, to) === 1 }, START_ZOOM);
+  const view = createViewHeading(room.simulation.walker().forward);
+  const latch = createHeadingLatch();
+  const roomScene = createRoomScene(gpu.device, roomPass, room, { input, camera, view, latch });
+  let scene: Scene = roomScene;
+  let paceOfTime = (): number => 1;
+  let scale = startingScale();
+  const present = (): GPUTexture => {
+    const ratio = pixelRatioOf(scale);
+    return gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
+  };
+  const bench = createWorkbench();
+  const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
+  let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
+  if (!isFrozen) {
+    startFixedStepLoop({
+      step: (seconds) => scene.step(seconds),
+      draw: (blend, frameSeconds) => {
+        if (drawWorld) drawWorld(blend, frameSeconds);
+        else if (roomPass.isReady()) roomScene.draw(present(), blend);
+        bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
+      },
+      timeScale: () => paceOfTime(),
+      stopped: (error) => showFailure(`The world stopped on an error. Reload the page to go on. ${reasonOf(error)}`),
+    }, signal);
+  }
+
   const timings: Record<string, number> = {};
-  const planet = measure(timings, 'planet', () => buildPlanet(seed));
-  const home = measure(timings, 'home', () => meadowHomeNear(FIRST_HOME, pastureOf(planet)));
-  const treeSite = treeSiteNear(home, planetGround(planet));
+  const built = async <Result>(name: string, work: Patient<Result>): Promise<Result> => {
+    const result = await lay(timed(timings, name, work));
+    signal.throwIfAborted();
+    return result;
+  };
+  const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, parseFigureMesh(figureBytes), DRAWN_BONES.length)));
+  room.welcome(figure);
+  const planet = await built('planet', atOnce(() => buildPlanet(seed)));
+  const home = await built('home', atOnce(() => meadowHomeNear(FIRST_HOME, pastureOf(planet))));
+  const treeSite = await built('tree site', atOnce(() => treeSiteNear(home, planetGround(planet))));
   const radiusUnder = (direction: Vec3): number => surfaceRadius(planet, direction);
   const doors = gardenDoors(seed);
-  const sanctuaries = createSanctuaries(seed);
-  const route = measure(timings, 'giants', () => giantRoute(planet, treeSite.up));
+  const sanctuaries = await built('sanctuaries', atOnce(() => createSanctuaries(seed)));
+  const route = await built('giants', giantRoutePatiently(planet, treeSite.up));
   const offTrail = keepsOffTrail(route, PLANET.radius);
   const clearGround = clearOfGrounds(planet, [{ up: home, metres: GLADES.home }, { up: treeSite.up, metres: GLADES.glowTree }]);
   const pathGround = clearOfGrounds(planet, [{ up: treeSite.up, metres: GLADES.glowTree }]);
   const freeGround = (direction: Vec3, metres: number): boolean => clearGround(direction, metres) && offTrail(direction, metres);
-  const rocks = measure(timings, 'rocks', () => createRocks(planet, freeGround));
-  const paths = measure(timings, 'paths', () => createPaths(planet, { isClear: (direction, metres) => pathGround(direction, metres) && !rocks.near(direction, metres), aside: rocks.clearOf }));
-  const groundMap = measure(timings, 'ground map', () => createGroundMap(paths, [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
-  const forest = createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99));
-  forest.plantFrom(startFrom(params, home), FOREST.onArrivalMetres);
-  const wendigoAsset = parseWendigo(wendigoBytes);
-  const giantAsset = parseGiant(giantBytes);
+  const rocks = await built('rocks', createRocksPatiently(planet, freeGround));
+  const paths = await built('paths', createPathsPatiently(planet, { isClear: (direction, metres) => pathGround(direction, metres) && !rocks.near(direction, metres), aside: rocks.clearOf }));
+  const groundMap = await built('ground map', createGroundMapPatiently(paths, [...rocks.all.map(({ up, reach }) => ({ up, radius: reach })), ...clearingsOf(seed)]));
+  const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => freeGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99))));
   const start = startFrom(params, home);
+  await built('trees at the start', forest.plantAround(start, FOREST.onArrivalMetres));
+  const wendigoAsset = await built('wendigo', atOnce(() => parseWendigo(wendigoBytes)));
+  const giantAsset = await built('giant', atOnce(() => parseGiant(giantBytes)));
+  const whaleAsset = await built('whale', atOnce(() => parseWhale(whaleBytes)));
   const skyline = (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
-  const herd = createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline);
+  const herd = await built('herd', atOnce(() => createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline)));
   const treetop = (direction: Vec3): number => {
     const tree = forest.grownAt(direction);
     return tree ? treetopOf(tree) : 0;
   };
-  const shoal = createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)] }, scaled(start, surfaceRadius(planet, start)), 0);
-  const renderer = measure(timings, 'gpu upload and meshing', () => createRenderer(gpu.device, gpu.format, planet, parseFigureMesh(figureBytes), DRAWN_BONES.length, wendigoAsset, giantAsset, parseWhale(whaleBytes), { whales: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies: butterfliesOver(paths, planet) }));
+  const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)] }, scaled(start, surfaceRadius(planet, start)), 0)));
+  const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
+  const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies }));
+  const meshing = built('meshing', renderer.furnish());
   const dug = createDugVolume();
   const trodden = createTrodden();
   const clearOfSnow = clearOfSnowWild(seed);
@@ -140,7 +199,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return tree ? KINDS[tree.kind].tall * tree.size * CROWN_CLEARED : 0;
   };
   const land = planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), wrecks.topAt(direction)) });
-  const moorings = measure(timings, 'moorings', () => mooringsOf(planet, (direction, metres) => !rocks.near(direction, metres)));
+  const moorings = await built('moorings', mooringsPatiently(planet, (direction, metres) => !rocks.near(direction, metres)));
   const boating = createBoating(moorings, land, sanctuaryWaters(seed, SANCTUARY_WATER_METRES));
   const simulation = createSimulation(land, start, undefined, treeSite.base, boating);
   const { ground } = simulation;
@@ -180,11 +239,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const input = createInput(canvas, START_ZOOM, CAMERA_SIDE_ANGLE, () => !menu.isOpen(), signal);
-  const view = createViewHeading(simulation.walker().forward);
   const sound = createSound(signal);
   signal.addEventListener('abort', sound.close, { once: true });
-  const latch = createHeadingLatch();
   const hands = createRowingHands();
   const rowersEyes = createRowersEyes();
   const boatHint = createBoatHint();
@@ -194,7 +250,6 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const sight = sightAmong(createSight(volume), sanctuaries.standing);
   const walls = createWalls(sight);
   const digging = createDigging(planet, dug, volume, kindUnder);
-  const camera = createFollowCamera(sightThrough(sight, () => travel.lag()), START_ZOOM);
   const pointOfView = createPointOfView();
   const sand = new Float32Array(SAND_FLOATS);
   const sandPlaces = createSandPlaces();
@@ -202,11 +257,6 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const boatRows = new Float32Array(moorings.length * ROWS_PER_BOAT * BOAT_ROW_FLOATS);
   const boatsGlide = createInBetween(boatRows.length, { stride: BOAT_ROW_FLOATS, turnsAt: 0, farthestMove: 1 });
   let stats: RenderStats = { chunksDrawn: 0, triangles: 0 };
-
-  gpu.device.lost.then((info) => {
-    if (!signal.aborted) showFailure(`The GPU device was lost: ${info.message}`);
-  });
-  gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
 
   let watched: (() => CameraPose) | null = null;
   const cameraPose = (): CameraPose => (watched ? watched() : camera.pose());
@@ -244,12 +294,15 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       },
     ],
   });
-  const arriveAt = (direction: Vec3, facing?: Vec3): void => {
+  const standAt = (direction: Vec3, facing?: Vec3): void => {
     forest.plantFrom(direction, FOREST.onArrivalMetres);
     simulation.teleport(clearOfTrunk(forest, rocks.clearOf(direction)), facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);
     travel.rejoin();
+  };
+  const arriveAt = (direction: Vec3, facing?: Vec3): void => {
+    standAt(direction, facing);
     camera.snap();
     hasArrived = true;
   };
@@ -271,13 +324,19 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     wakeAt: arriveAt,
   });
   const stormHere = (): Storm => stormAt(treeSite.base, simulation.walker().position);
-  const watchCrossing = (): boolean => {
-    const crossing = nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds(), { skyline, isOpen: (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
-    if (!crossing) return false;
+  const crossingAhead = (): WhaleCrossing | null => nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds(), { skyline, isOpen: (direction) => freeGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
+  const lookAtCrossing = ({ direction, sun }: WhaleCrossing): Look => ({ aside: CROSSING.lookAside, up: Math.asin(dot(direction, sun)) + CROSSING.lookAbove });
+  const goToCrossing = (crossing: WhaleCrossing, arrive: typeof arriveAt): void => {
     simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
-    arriveAt(crossing.direction, crossing.sun);
+    arrive(crossing.direction, crossing.sun);
     herd.lay(simulation.walker().position, simulation.seconds());
-    input.lookTo(CROSSING.lookAside, Math.asin(dot(crossing.direction, crossing.sun)) + CROSSING.lookAbove);
+  };
+  const watchCrossing = (): boolean => {
+    const crossing = crossingAhead();
+    if (!crossing) return false;
+    goToCrossing(crossing, arriveAt);
+    const { aside, up } = lookAtCrossing(crossing);
+    input.lookTo(aside, up);
     return true;
   };
   const boatElement = document.getElementById('boat');
@@ -400,6 +459,42 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   );
   const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
+  isMenuOpen = menu.isOpen;
+  paceOfTime = motion.pace;
+
+  let opening: { readonly plants: Opening; readonly leansUp: number } | undefined;
+  const stepOpening = (seconds: number): void => {
+    if (!opening) return;
+    const secondsBefore = room.secondsOpen();
+    room.step(seconds);
+    room.follow(simulation.walker().position);
+    input.nudge(opening.leansUp * (leanLeft(secondsBefore) - leanLeft(room.secondsOpen())));
+    opening.plants.step(room.secondsOpen(), seconds);
+    if (!room.isGone()) return;
+    document.body.dataset.state = 'running';
+    if (!opening.plants.isComplete()) return;
+    opening = undefined;
+    roomPass.close();
+  };
+  const enterFromRoom = (crossing: WhaleCrossing | null): void => {
+    const roomHeading = roomScene.heading();
+    if (crossing) goToCrossing(crossing, standAt);
+    const look = crossing ? lookAtCrossing(crossing) : { aside: CAMERA_SIDE_ANGLE, up: 0 };
+    const { orbit, pitch } = input.looks();
+    const walker = simulation.walker();
+    const passage = passageBetween({ at: room.simulation.walker().position, facing: roomHeading }, { at: walker.position, facing: rotateAround(walker.forward, upOf(walker), look.aside - orbit) });
+    simulation.embody(carriedSelf(room.simulation.self(), passage));
+    heading = passage.direction(roomHeading);
+    view.carry(() => heading);
+    latch.carry(passage.direction);
+    camera.carry(passage);
+    seeing = sightThrough(sight, travel.lag);
+    room.open(passage);
+    previous = snapshot();
+    opening = { plants: createOpening(renderer.hasArrived), leansUp: look.up + pitch };
+    scene = worldScene;
+    if (!isFrozen) drawWorld = draw;
+  };
 
   let stepMilliseconds = 0;
   const step = (seconds: number): void => {
@@ -440,6 +535,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     shownGiants.look(cameraPose().eye, cameraPose().fieldOfView, seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds);
     if (!isCarried) travel.beingMoved(before, simulation.walker().position);
+    stepOpening(seconds);
     if (!travel.lag()) {
       pair = pairInPlay();
       arches = archesInPlay();
@@ -458,7 +554,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: opening ? Math.min(controls.zoom, ROOM_ZOOM) : controls.zoom, resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() };
     camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered()));
     if (!adventure.isSeated()) {
@@ -479,21 +575,34 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags() }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light() }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) });
+    return buildFrameView(simulation, wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), treeRage: stormLight(stormHere().share), whiteness: ending.light(), opening: opening?.plants.shown() ?? WHOLLY_OPEN }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) });
   };
-  const drawInto = (output: GPUTexture, skipped: ReadonlySet<PassName> = new Set(), detail = 1): void => {
-    stats = renderer.render(viewFor(output, detail), output, adventure.isSeated() ? new Set([...skipped, 'figure' as const]) : skipped);
+  const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
+    const skipped = adventure.isSeated() ? new Set([...skips, 'figure' as const]) : skips;
+    if (!opening || room.isGone()) {
+      stats = renderer.render(viewFor(output, detail), output, skipped);
+      return;
+    }
+    const shown = between(previous, snapshot(), blend);
+    const shot = room.shot(shown.camera, shown.body, output.width / output.height, blend);
+    stats = renderer.render(viewFor(output, detail), output, skipped, (encoder, being) => roomPass.draw(encoder, output, shot, being));
+    room.pictureShown();
+  };
+  const worldScene: Scene = {
+    step,
+    draw: (output, stepBlend) => {
+      blend = stepBlend;
+      drawInto(output);
+    },
   };
 
   const readout = createReadout(document.getElementById('clock'), [speedElement, document.querySelector('[data-speed]')]);
-  let scale = startingScale();
   const draw = (stepBlend: number, frameSeconds: number): void => {
     blend = stepBlend;
     motion.step(frameSeconds, menu.isOpen());
     sound.slow(motion.openness());
-    scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
-    const ratio = pixelRatioOf(scale);
-    const output = gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
+    if (!opening) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
+    const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
     renderer.timeParts(isSpeedShown);
     drawInto(output, new Set(), detailOf(scale));
@@ -503,7 +612,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   exposeDebugHandle({
     device: gpu.device,
     format: gpu.format,
-    step,
+    step: (seconds) => scene.step(seconds),
+    enterWorld: () => enterFromRoom(crossing),
     stepSeconds: STEP_SECONDS,
     skip: simulation.skip,
     standAt: (place) => arriveAt(normalize(place)),
@@ -517,7 +627,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     watchShip: (index, standpoint) => watch(index === null ? null : () => shipView(skyFlock.flock().ships[index]!, standpoint, camera.pose().fieldOfView)),
     watchMonster: (standpoint) => watch(standpoint === null ? null : () => monsterView(simulation.monster(), standpoint, camera.pose().fieldOfView)),
     watchGiant: (index, sight = BESIDE_GIANT) => watch(index === null ? null : () => giantView(giants.each[index]!, sight, camera.pose().fieldOfView)),
-    drawInto,
+    drawInto: (output) => scene.draw(output, 1),
     timeParts: renderer.timeParts,
     partCosts: renderer.partCosts,
     openMenu: (seconds) => motion.step(seconds, true),
@@ -550,10 +660,25 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       };
     },
   });
-  if (!params.has('frozen') && !params.has('at')) watchCrossing();
-  document.body.dataset.state = 'running';
-  if (params.has('frozen')) return;
-  startFixedStepLoop({ step, draw, timeScale: motion.pace, stopped: (error) => showFailure(`The world stopped on an error. Reload the page to go on. ${reasonOf(error)}`) }, signal);
+  const crossing = opensBySun ? crossingAhead() : null;
+  if (crossing) await built('trees at the crossing', forest.plantAround(crossing.direction, FOREST.onArrivalMetres));
+  if (isFrozen) {
+    await meshing;
+    await compiled(gpu.device);
+    if (!isFilmed) {
+      seeing = sightThrough(sight, travel.lag);
+      camera.snap();
+      scene = worldScene;
+    }
+    document.body.dataset.state = 'running';
+    return;
+  }
+  const failed = (error: unknown): void => {
+    if (!signal.aborted) showFailure(reasonOf(error));
+  };
+  Promise.all([meshing, compiled(gpu.device)]).catch(failed);
+  while (!signal.aborted && !(room.isWhole() && FOUNDATION.every(renderer.hasArrived))) await nextFrame();
+  if (!signal.aborted) enterFromRoom(crossing);
 }
 
 function play(): void {

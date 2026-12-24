@@ -72,10 +72,11 @@ __LOOK__
   body[data-menu="open"] #marks { visibility: hidden; }
   body[data-aboard] #world { cursor: crosshair; }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s; }
-  body[data-state="loading"] #loading { opacity: 1; transition: none; }
+  body[data-state="loading"] { background: #f4f6f5; }
   body[data-state="loading"] .corner { visibility: hidden; }
-  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu, #loading { transition: none; } }
+  body[data-state="running"] .corner { animation: arrive 1.2s; }
+  @keyframes arrive { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #menu, body[data-menu="open"] #menu { transition: none; } .corner { animation: none !important; } }
 </style>
 </head>
 <body data-state="loading" data-ending="free">
@@ -105,7 +106,6 @@ __LOOK__
   <button id="boat" class="lines" data-help="none"><span data-when="board">Step into the boat <b>B</b></span><span data-when="row"><b>Q</b> pull left oar, <b>E</b> pull right oar<br><b>A</b> push left, <b>D</b> push right, <b>W</b> both, <b>S</b> both back<br><b>Shift</b> harder, <b>Space</b> brake, <b>B</b> get out</span></button>
   <div id="journey" role="status"><p data-line></p><p data-tally></p></div>
 </div>
-<div id="loading">Gathering the dunes</div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

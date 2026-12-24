@@ -1,4 +1,5 @@
 /** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has. */
+import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { stridedGridIndices } from '../mesh/strided-grid.ts';
@@ -135,7 +136,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
     ],
   });
-  const stepPipeline = device.createComputePipeline({
+  const stepPipeline = computePipeline(device, {
     label: 'medusa sway',
     layout: device.createPipelineLayout({ bindGroupLayouts: [stepLayout] }),
     compute: { module: device.createShaderModule({ label: 'medusa sway', code: medusaStepWgsl() }), entryPoint: 'sway' },
@@ -156,8 +157,8 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   const cells = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label: 'medusas', layout, entries: [{ binding: 0, resource: { buffer: frame } }, ...buffers, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: cells }] });
   const module = device.createShaderModule({ label: 'medusas', code: medusaWgsl() });
-  const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, cullMode: GPUCullMode = 'none'): GPURenderPipeline =>
-    device.createRenderPipeline({
+  const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, cullMode: GPUCullMode = 'none'): Late<GPURenderPipeline> =>
+    renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: `${part}Vertex` },
@@ -191,7 +192,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
     device.queue.writeBuffer(bodies, 0, data);
     if (moment.passed <= 0) return;
     const pass = encoder.beginComputePass({ label: 'medusa sway' });
-    pass.setPipeline(stepPipeline);
+    pass.setPipeline(stepPipeline.now);
     pass.setBindGroup(0, stepGroup);
     pass.dispatchWorkgroups(STRANDS, slots.length);
     pass.end();
@@ -236,20 +237,20 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
       pass.setBindGroup(0, group);
       seen.forEach(({ slot, away }) => {
         const detail = levels[levelFor((shoal[slot]!.radius / away) * view.detail)];
-        const spun = (pipeline: GPURenderPipeline, first: number, layers: number): void => {
-          pass.setPipeline(pipeline);
+        const spun = (pipeline: Late<GPURenderPipeline>, first: number, layers: number): void => {
+          pass.setPipeline(pipeline.now);
           pass.setIndexBuffer(detail.bell.buffer, 'uint32');
           pass.drawIndexed(detail.bell.count, layers, 0, 0, slot * BELL_LAYERS + first);
         };
-        pass.setPipeline(halo);
+        pass.setPipeline(halo.now);
         pass.draw(QUAD_VERTICES, 1, 0, slot);
         spun(bellInside, 0, BELL_LAYERS);
-        pass.setPipeline(wings);
+        pass.setPipeline(wings.now);
         pass.setIndexBuffer(detail.wing.buffer, 'uint32');
         pass.drawIndexed(detail.wing.count, WINGS, 0, 0, slot * WINGS);
-        pass.setPipeline(threads);
+        pass.setPipeline(threads.now);
         pass.draw((THREAD_GRID.along + 1) * 2, detail.threads, 0, slot * MEDUSA.threads);
-        pass.setPipeline(motes);
+        pass.setPipeline(motes.now);
         pass.draw(QUAD_VERTICES, detail.motes, 0, slot * MEDUSA.motes);
         spun(bellOutside, 1, 1);
         spun(bellOutside, 0, 1);

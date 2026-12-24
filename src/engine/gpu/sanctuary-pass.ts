@@ -10,6 +10,7 @@ import { CASTERS } from './shaders/casters.wgsl.ts';
 import { sanctuaryWgsl } from './shaders/sanctuary.wgsl.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface SanctuaryShown {
   readonly sanctuary: Sanctuary;
@@ -47,7 +48,7 @@ interface Building {
 export function createSanctuaryPass(device: GPUDevice, world: WorldResources, seed: number): SanctuaryPass {
   const module = device.createShaderModule({ label: 'sanctuary', code: sanctuaryWgsl(seed) });
   const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'sanctuary',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: {
@@ -127,7 +128,7 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
     draw: (pass, eye) => {
       const inView = drawn.filter(({ sanctuary }) => !isBelowHorizon(sanctuary, eye));
       if (inView.length === 0) return 0;
-      pass.setPipeline(pipeline);
+      pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       return inView.reduce((triangles, { sanctuary }) => {
         const { vertices, indices, count, group } = standing.get(sanctuary)!;

@@ -1,5 +1,6 @@
 import { SAND, SAND_FLOATS } from '../world/sand-params.ts';
 import { SAND_BED_FORMAT, SAND_STEP_WGSL } from './shaders/sand.wgsl.ts';
+import { renderPipeline } from './late-pipeline.ts';
 
 export interface SandPass {
   readonly bed: GPUTextureView;
@@ -41,7 +42,7 @@ export function createSandPass(device: GPUDevice): SandPass {
     ],
   });
   const module = device.createShaderModule({ label: 'sand', code: SAND_STEP_WGSL });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = renderPipeline(device, {
     label: 'sand',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     vertex: { module, entryPoint: 'vertexMain' },
@@ -65,7 +66,7 @@ export function createSandPass(device: GPUDevice): SandPass {
       device.queue.writeBuffer(settling, 0, settlingOnly(sand));
       passes.forEach(({ group: bound, target }) => {
         const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }] });
-        pass.setPipeline(pipeline);
+        pass.setPipeline(pipeline.now);
         pass.setBindGroup(0, bound);
         pass.draw(3);
         pass.end();
