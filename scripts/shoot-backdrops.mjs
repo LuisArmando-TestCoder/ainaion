@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const VIEWS = {
-  jar: { place: 'grass', hour: 'dusk' },
+  molecule: { place: 'grass', hour: 'dusk' },
   atoms: { place: 'sand', hour: 'dusk' },
   pairs: { place: 'path', hour: 'midnight' },
   shelf: { place: 'snow', hour: 'dusk' },

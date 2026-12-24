@@ -1,21 +1,21 @@
 /** @central The words and places of the laboratory page. Nothing here moves or decides; laboratory.ts fills it. */
 import { BONDING } from '../../engine/matter/index.ts';
 
-export const PAGES = ['jar', 'atoms', 'pairs', 'shelf', 'method'] as const;
+export const PAGES = ['molecule', 'atoms', 'pairs', 'shelf', 'method'] as const;
 export type PageName = (typeof PAGES)[number];
-export const PAGE_TITLES: Readonly<Record<PageName, string>> = { jar: 'Jar', atoms: 'Atoms', pairs: 'Pairs', shelf: 'Shelf', method: 'Method' };
+export const PAGE_TITLES: Readonly<Record<PageName, string>> = { molecule: 'Molecule', atoms: 'Atoms', pairs: 'Pairs', shelf: 'Shelf', method: 'Method' };
 export type Views = Readonly<Record<PageName, string>>;
 
 const page = (name: PageName, inside: string): string => `<section class="slide" data-page="${name}" aria-label="${PAGE_TITLES[name]}"><img class="lab-view" data-view="${name}" alt="" decoding="async"><div class="sheet">${inside}</div></section>`;
 
-const JAR_PAGE = `
-<div class="jar-glass"><canvas id="jar-view" aria-label="A glass jar with the molecule turning inside. Drag to turn it."></canvas><div class="lab-warning" data-part="flat"></div></div>
-<div class="jar-text">
-  <div class="jar-made">
+const MOLECULE_PAGE = `
+<div class="molecule-picture"><canvas id="molecule-view" aria-label="The molecule, turning. Drag to turn it."></canvas><div class="lab-warning" data-part="flat"></div></div>
+<div class="molecule-text">
+  <div class="molecule-made">
     <div class="title"><div data-part="name"></div><button data-act="make">Make it</button><button data-act="rearrange">Rearrange</button><button data-act="empty">Empty</button></div>
-    <div class="jar-facts" data-part="result"></div>
+    <div class="molecule-facts" data-part="result"></div>
   </div>
-  <div class="jar-recipe">
+  <div class="molecule-recipe">
     <div data-part="portions"></div>
     <div class="dial"><label for="lab-power">One step adds <span data-part="step"></span></label><input id="lab-power" type="range" min="0" max="30" step="1"></div>
     <div class="choice" role="group" aria-label="How the atoms join"><button data-join="whole" aria-pressed="true">Hold together</button><button data-join="free" aria-pressed="false">Let go</button></div>
@@ -49,14 +49,14 @@ const PAIRS_PAGE = `
 const SHELF_PAGE = `
 <div class="title"><h1 data-part="shelf-title"></h1></div>
 <p class="lead" data-part="shelf-note"></p>
-<div class="jars" data-part="jars"></div>`;
+<div class="shelved" data-part="shelved"></div>`;
 
 const METHOD_PAGE = `
 <div class="title"><h1>Physics decides, names come after</h1></div>
 <div class="columns">
   <section><h2>Worked out here</h2><p>Which atoms join, in what arrangement, how strongly they hold, the angles, where the charge leans, what a molecule falls into, and what burning it gives. The search starts from loose atoms every time. No list of molecules is consulted.</p></section>
-  <section><h2>Named by the rules</h2><p>Scientific names follow the <a href="https://iupac.qmul.ac.uk/BlueBook/">IUPAC recommendations of 2013</a>: find the most senior group, the parent chain or ring, number it, and name the rest as prefixes. Salts and acids have rules of their own. Each name is built from the structure in the jar and never looked up. Where these rules do not reach, as with large fused rings or charges held inside a molecule, the name gives only its composition, and says so. An independent program, <a href="https://github.com/dan2097/opsin">OPSIN</a>, turned more than 4,000 names from here back into structures as a check.</p></section>
-  <section><h2>Approximated</h2><p>Solving the full quantum equations is too slow for a live page. One formula stands in for them: shared pairs, unequal pull, crowded lone pairs, strained rings. Its ${Object.keys(BONDING).length} constants are the same for every element, and about 900 of the measured molecules below were used to set them. The rest it had never seen. Metals and the bottom two rows are the roughest. With ten or more carbons it can prefer a cage where nature prefers flat rings, and a large jar can stop at a good answer instead of the best.</p></section>
+  <section><h2>Named by the rules</h2><p>Scientific names follow the <a href="https://iupac.qmul.ac.uk/BlueBook/">IUPAC recommendations of 2013</a>: find the most senior group, the parent chain or ring, number it, and name the rest as prefixes. Salts and acids have rules of their own. Each name is built from the structure on the page and never looked up. Where these rules do not reach, as with large fused rings or charges held inside a molecule, the name gives only its composition, and says so. An independent program, <a href="https://github.com/dan2097/opsin">OPSIN</a>, turned more than 4,000 names from here back into structures as a check.</p></section>
+  <section><h2>Approximated</h2><p>Solving the full quantum equations is too slow for a live page. One formula stands in for them: shared pairs, unequal pull, crowded lone pairs, strained rings. Its ${Object.keys(BONDING).length} constants are the same for every element, and about 900 of the measured molecules below were used to set them. The rest it had never seen. Metals and the bottom two rows are the roughest. With ten or more carbons it can prefer a cage where nature prefers flat rings, and a large mix can stop at a good answer instead of the best.</p></section>
   <section><h2>Measured by people</h2><p>Each atom's mass, size, pull and ionization energy. The common names, melting and boiling points, which appear only once physics has made the molecule. What each atom is used for, written by hand. Sources: Pyykkö radii and Allen pull through <a href="https://pypi.org/project/mendeleev/">mendeleev</a>, names and facts through <a href="https://pypi.org/project/chemicals/">chemicals</a> and <a href="https://pubchem.ncbi.nlm.nih.gov/">PubChem</a>.</p></section>
 </div>
 <div class="proof">
@@ -65,6 +65,6 @@ const METHOD_PAGE = `
 </div>`;
 
 export const LABORATORY = `
-<div class="slides" tabindex="0" data-part="pages">${page('jar', JAR_PAGE)}${page('atoms', ATOMS_PAGE)}${page('pairs', PAIRS_PAGE)}${page('shelf', SHELF_PAGE)}${page('method', METHOD_PAGE)}</div>
+<div class="slides" tabindex="0" data-part="pages">${page('molecule', MOLECULE_PAGE)}${page('atoms', ATOMS_PAGE)}${page('pairs', PAIRS_PAGE)}${page('shelf', SHELF_PAGE)}${page('method', METHOD_PAGE)}</div>
 <button class="lab-close" data-act="close">Close</button>
 <nav class="slide-names" aria-label="Pages of the laboratory">${PAGES.map((name) => `<button data-go="${name}">${PAGE_TITLES[name]}</button>`).join('')}</nav>`;

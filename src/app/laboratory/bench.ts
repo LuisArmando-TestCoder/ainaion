@@ -1,4 +1,4 @@
-/** @central What is in the jar: the recipe, its rules, and what the chemist last saw there. Making a molecule moves atoms in the hold. It does no chemistry itself and knows nothing of the page. */
+/** @central What is being joined: the recipe, its rules, and what the chemist last saw there. Making a molecule moves atoms in the hold. It does no chemistry itself and knows nothing of the page. */
 import { type Counts, type Hold, isElement, type Load, ROOM_CELSIUS } from '../../engine/matter/index.ts';
 import type { Catalogue } from './catalogue.ts';
 import type { Picture, Product } from './chemist.ts';

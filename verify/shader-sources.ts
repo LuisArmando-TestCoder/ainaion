@@ -1,4 +1,4 @@
-import { jarShader } from '../src/engine/gpu/shaders/jar.wgsl.ts';
+import { moleculeShader } from '../src/engine/gpu/shaders/molecule.wgsl.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
 import { bakeWgsl } from '../src/engine/gpu/height-bake.ts';
 import { surfaceBakeWgsl } from '../src/engine/gpu/surface-bake.ts';
@@ -109,7 +109,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   grade: GRADE_WGSL,
   'prism lights': PRISM_LIGHTS_WGSL,
   'prism flares': PRISM_FLARES_WGSL,
-  jar: jarShader,
+  molecule: moleculeShader,
   prism: PRISM_WGSL,
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,

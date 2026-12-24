@@ -29,7 +29,7 @@ import { type Catalogue, titled } from './catalogue.ts';
 import type { Product, Study } from './chemist.ts';
 import { type Chemistry } from './chemistry.ts';
 import { drawMolecule } from './drawing.ts';
-import { createJarView, type JarView } from './jar-view.ts';
+import { createMoleculeView, type MoleculeView } from './molecule-view.ts';
 import { LOOK } from './look.ts';
 import { LABORATORY, PAGES, type PageName, type Views } from './page.ts';
 import { INKS, isDark, paintOf } from './paint.ts';
@@ -163,13 +163,13 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const chemistry = parts.openChemistry(signal);
   const bench = createBench(hold, catalogue, chemistry);
   const pages = part('pages');
-  const canvas = find<HTMLCanvasElement>('#jar-view');
+  const canvas = find<HTMLCanvasElement>('#molecule-view');
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let shown: PageName = 'jar';
+  let shown: PageName = 'molecule';
   let about = 'O';
   let pair: readonly [string, string] = ['H', 'O'];
   let says = '';
-  let view: JarView | undefined;
+  let view: MoleculeView | undefined;
   let isStale = true;
   let isStudying = false;
   const meetings = new Map<string, Study>();
@@ -230,7 +230,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     find<HTMLButtonElement>('[data-act="rearrange"]').disabled = choices.count < 2;
     find<HTMLButtonElement>('[data-act="empty"]').disabled = !bench.atoms().length;
     if (!products.length) {
-      write('name', bench.atoms().length ? heading('Joining', formulaMarkup(countAtoms(bench.atoms()))) : heading('Empty jar'));
+      write('name', bench.atoms().length ? heading('Joining', formulaMarkup(countAtoms(bench.atoms()))) : heading('Nothing joined yet'));
       return write('result', '');
     }
     const [first] = products;
@@ -280,7 +280,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const count = hold.countOf(about);
     const outer = element.shells[element.shells.length - 1]!;
     const most = mostPairs(element);
-    write('atom', `${heading(element.name)}<button data-add="${about}" data-then="jar">Put in the jar</button><button data-meet="${about}">See its pairs</button>`);
+    write('atom', `${heading(element.name)}<button data-add="${about}" data-then="molecule">Add to the molecule</button><button data-meet="${about}">See its pairs</button>`);
     const facts: readonly (readonly [string, string])[] = [
       ['In the hold', weightText(gramsOf(count, element.mass))],
       ['One atom weighs', `${element.mass} u`],
@@ -307,7 +307,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const counts = meeting && countAtoms(meeting.atoms);
     const known = simplest && names.find(simplest.identity);
     const isLump = isMetal(first) && isMetal(second);
-    write('meeting', `${heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`)}${counts ? `<button data-recipe="${formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',')}">Make it in the jar</button>` : ''}`);
+    write('meeting', `${heading(a === b ? `${first.name} with itself` : `${first.name} with ${second.name.toLowerCase()}`)}${counts ? `<button data-recipe="${formulaParts(counts).map(([symbol, count]) => `${symbol}:${count}`).join(',')}">Join these atoms</button>` : ''}`);
     const facts = meeting ? `${leanDrawing(first, second, meeting.lean)}${listed([['One bond holds with', `${Math.round(meeting.strength)} kJ/mol`], ['Bond length', `${Math.round(meeting.length * 100)} pm`]])}` : '';
     const made = simplest && counts ? `<div><h2>${nameMarkup(titled(known?.name ?? simplest.name.text))}, ${formulaMarkup(counts)}</h2><p>${namedFromText(simplest.name, known?.name)}</p><p>${isLump ? 'Two metals rarely stop at one molecule: many of them pack into an alloy.' : 'The smallest molecule in which both use every electron they can share.'}</p></div>${drawMolecule(simplest.molecule, simplest.places, escaped(known?.name ?? simplest.name.text))}` : '';
     write('pair', `<p>${whyText(a, b, meeting)}</p>${facts}${made}`);
@@ -319,10 +319,10 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const named = catalogue.entries().filter(({ known }) => known).length;
     write('shelf-title', made.length ? `${made.length} ${made.length === 1 ? 'molecule' : 'molecules'} made` : 'Nothing made yet');
     write('shelf-note', `${named} of ${names.size.toLocaleString('en')} common names on record found so far. Everything else goes by its scientific name. Pour a molecule back to join it with others, or take it apart to get its atoms back.`);
-    write('jars', made.map(({ identity, molecule, places, title, known, name }) => {
+    write('shelved', made.map(({ identity, molecule, places, title, known, name }) => {
       const count = hold.countOf(identity);
       const counts = countAtoms(molecule.atoms);
-      return `<article><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p>${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="jar">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
+      return `<article><div class="picture">${places ? drawMolecule(molecule, places, escaped(title)) : ''}</div><h2>${nameMarkup(title)}, ${formulaMarkup(counts)}</h2>${name ? `<p>${namedFromText(name, known?.name)}</p>` : ''}<div>${countMarkup(count)}${notationMarkup(count)}</div><p>${weightText(gramsOf(count, massOf(counts)))}${known?.boils ? `, boils at ${celsiusText(known.boils)}` : ''}</p><div class="choice"><button data-add="${identity}" data-then="molecule">Pour in</button><button data-apart="${identity}">Take apart</button></div></article>`;
     }).join(''));
     drawShelf();
   };
@@ -335,7 +335,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     write('built', proof.built.filter(([, name]) => name).map(([, name]) => `<li>${escaped(titled(name!))}</li>`).join(''));
   };
 
-  const PAGE_DUTIES: Readonly<Record<PageName, readonly (() => void)[]>> = { jar: [], atoms: [showTable, showAtom], pairs: [showStrengths, showPair], shelf: [showShelf], method: [showMethod] };
+  const PAGE_DUTIES: Readonly<Record<PageName, readonly (() => void)[]>> = { molecule: [], atoms: [showTable, showAtom], pairs: [showStrengths, showPair], shelf: [showShelf], method: [showMethod] };
   const duties: (() => void)[] = [];
   const show = (): void => {
     if (isStale) duties.splice(0, duties.length, ...PAGE_DUTIES[shown], showResult, showPortions, showStrip);
@@ -349,7 +349,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   const slides = bindSlides({ track: pages, names: tabs, isShown: () => !document.activeElement?.matches('input, select'), isCalm }, signal);
   const goTo = (name: PageName): void => slides.turn(PAGES.indexOf(name) - tabs.findIndex((each) => each.getAttribute('aria-current') === 'true'));
   const add = (kind: string): void => {
-    says = bench.change(kind, 1) ? '' : 'The jar is full. Thirty-six atoms is the most one molecule can have here.';
+    says = bench.change(kind, 1) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
     refresh();
   };
   const make = (): void => {
@@ -371,9 +371,9 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       if (!button) return;
       const { act, kind, step, add: added, then, join, about: chosen, meet, with: partner, recipe, apart } = button.dataset;
       if (act) acts[act]?.();
-      if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'The jar is full. Thirty-six atoms is the most one molecule can have here.';
+      if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
       if (added) add(added);
-      if (then) goTo('jar');
+      if (then) goTo('molecule');
       if (join) bench.setRules(join === 'whole', bench.celsius());
       if (chosen) about = chosen;
       if (meet) {
@@ -383,7 +383,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       if (partner) pair = partner === pair[1] ? [partner, pair[0]] : [pair[0], partner];
       if (recipe) {
         bench.fill(Object.fromEntries(recipe.split(',').map((each) => [each.split(':')[0]!, Number(each.split(':')[1])])));
-        goTo('jar');
+        goTo('molecule');
       }
       if (apart) takeApart(apart);
       refresh();
@@ -424,7 +424,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   signal.addEventListener('abort', unwatch, { once: true, signal: new AbortController().signal });
   bench.fill(FIRST_RECIPE);
   pages.focus({ preventScroll: true });
-  const isReady = createJarView(canvas, lab.querySelector<HTMLImageElement>('[data-view="jar"]')!, bench, isCalm, signal).then(
+  const isReady = createMoleculeView(canvas, lab.querySelector<HTMLImageElement>('[data-view="molecule"]')!, bench, isCalm, signal).then(
     (ready) => {
       if (signal.aborted) return ready.release();
       view = ready;

@@ -1,4 +1,4 @@
-/** @central The look of the laboratory: the world's own menu, laid over the world's own meadows. White Archivo on a still of the world, large words for what can be done, small columns for what is known, no boxes. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Text never shares space with the header or the jar, because each has its own place in the grid. */
+/** @central The look of the laboratory: the world's own menu, laid over the world's own meadows. White Archivo on a still of the world, large words for what can be done, small columns for what is known, no boxes. Type, sizes, slides and their names come from look.css, which the menu shares; only what the laboratory alone needs is here. Text never shares space with the header or the molecule, because each has its own place in the grid. */
 import { INKS } from './paint.ts';
 
 export const LOOK = `
@@ -42,17 +42,17 @@ export const LOOK = `
 .digits .zeros b { font-weight: 400; }
 .notes { font-stretch: 100%; display: flex; flex-wrap: wrap; gap: 0 1.6em; font-variant-numeric: tabular-nums; }
 
-[data-page="jar"] .sheet { display: grid; padding: 0; overflow: hidden; container-type: normal; grid-template: "made glass recipe" minmax(0, 1fr) "foot foot foot" auto "strip strip strip" auto / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); }
-.jar-glass { grid-area: glass; position: relative; }
-#jar-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-x; cursor: grab; }
-#jar-view:active { cursor: grabbing; }
-.jar-text, .jar-made { display: contents; }
-.jar-made, .jar-recipe { padding: 6px var(--edge) 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
-:is(.jar-made, [data-page="atoms"], [data-page="pairs"]) .title { font-size: max(28px, min(var(--title), 4.4vw)); }
-.jar-made { grid-area: made; display: flex; flex-direction: column; gap: 1.6em; }
-.jar-recipe { grid-area: recipe; }
-.jar-facts { display: grid; gap: 1.1em; align-content: start; }
-.jar-recipe { display: grid; gap: 1.1em; align-content: start; }
+[data-page="molecule"] .sheet { display: grid; padding: 0; overflow: hidden; container-type: normal; grid-template: "made picture recipe" minmax(0, 1fr) "foot foot foot" auto "strip strip strip" auto / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+.molecule-picture { grid-area: picture; position: relative; }
+#molecule-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-x; cursor: grab; }
+#molecule-view:active { cursor: grabbing; }
+.molecule-text, .molecule-made { display: contents; }
+.molecule-made, .molecule-recipe { padding: 6px var(--edge) 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
+:is(.molecule-made, [data-page="atoms"], [data-page="pairs"]) .title { font-size: max(28px, min(var(--title), 4.4vw)); }
+.molecule-made { grid-area: made; display: flex; flex-direction: column; gap: 1.6em; }
+.molecule-recipe { grid-area: recipe; }
+.molecule-facts { display: grid; gap: 1.1em; align-content: start; }
+.molecule-recipe { display: grid; gap: 1.1em; align-content: start; }
 .portion { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 1.1em; }
 .portion > :nth-child(n+3) { grid-column: 1 / -1; }
 .portion .swatch { display: inline-block; width: 0.62em; height: 0.62em; margin-right: 0.6em; border-radius: 50%; background: var(--fill); }
@@ -96,11 +96,11 @@ export const LOOK = `
 .lab select { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1.5px solid #fff; border-radius: 0; min-height: 40px; padding: 0; }
 .lab option { color: #fff; background: var(--deep); }
 
-.jars { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 2.6em clamp(22px, 3.4vw, 56px); margin-top: 2.6em; }
-.jars article { display: grid; gap: 0.5em; align-content: end; }
-.jars .picture { height: 150px; display: grid; place-items: center start; }
-.jars .picture svg { max-width: 100%; max-height: 150px; width: calc(var(--w) * 1.3px); height: auto; }
-.jars .choice button { font-weight: 700; opacity: 1; }
+.shelved { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 2.6em clamp(22px, 3.4vw, 56px); margin-top: 2.6em; }
+.shelved article { display: grid; gap: 0.5em; align-content: end; }
+.shelved .picture { height: 150px; display: grid; place-items: center start; }
+.shelved .picture svg { max-width: 100%; max-height: 150px; width: calc(var(--w) * 1.3px); height: auto; }
+.shelved .choice button { font-weight: 700; opacity: 1; }
 
 .proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 2.2em clamp(22px, 3.4vw, 56px); margin-top: 2.6em; }
 .proof h2 { margin-bottom: 0.9em; }
@@ -111,7 +111,7 @@ export const LOOK = `
 
 .lab-warning { position: absolute; inset: 0; display: none; place-items: center; }
 .lab[data-drawn="flat"] .lab-warning { display: grid; }
-.lab[data-drawn="flat"] #jar-view { visibility: hidden; }
+.lab[data-drawn="flat"] #molecule-view { visibility: hidden; }
 .lab-warning svg { width: min(90%, 420px); height: auto; max-height: 80%; }
 
 @container table (max-width: 540px) {
@@ -119,15 +119,15 @@ export const LOOK = `
   .table button { grid-column: var(--fold-column); grid-row: var(--fold-row); }
 }
 @media (max-width: 860px), (max-height: 560px) {
-  [data-page="jar"] .sheet { grid-template: "glass" minmax(0, 0.85fr) "text" minmax(0, 1fr) "foot" auto "strip" auto / minmax(0, 1fr); }
-  .jar-text { grid-area: text; display: flex; flex-direction: column; gap: 1.8em; padding: 6px var(--edge) 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
-  .jar-made { display: contents; }
-  .jar-text > *, .jar-made > * { flex: none; }
-  .jar-recipe { order: 1; padding: 0; overflow: visible; }
-  .jar-facts { order: 2; }
+  [data-page="molecule"] .sheet { grid-template: "picture" minmax(0, 0.85fr) "text" minmax(0, 1fr) "foot" auto "strip" auto / minmax(0, 1fr); }
+  .molecule-text { grid-area: text; display: flex; flex-direction: column; gap: 1.8em; padding: 6px var(--edge) 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
+  .molecule-made { display: contents; }
+  .molecule-text > *, .molecule-made > * { flex: none; }
+  .molecule-recipe { order: 1; padding: 0; overflow: visible; }
+  .molecule-facts { order: 2; }
 }
 @media (max-height: 560px) and (min-width: 521px) {
-  [data-page="jar"] .sheet { grid-template: "glass text" minmax(0, 1fr) "foot foot" auto "strip strip" auto / minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  [data-page="molecule"] .sheet { grid-template: "picture text" minmax(0, 1fr) "foot foot" auto "strip strip" auto / minmax(0, 0.8fr) minmax(0, 1.2fr); }
   .foot { min-height: 0; }
 }
 @media (max-width: 860px) {

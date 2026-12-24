@@ -4,9 +4,9 @@ import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const SIZES = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [936, 780], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1080]];
-const PAGES = ['jar', 'atoms', 'pairs', 'shelf', 'method'];
-const LEAST = { target: 24, letter: 11, jarWide: 110, jarTall: 130 };
-const TITLES = { jar: '[data-part="name"] h1', pairs: '[data-part="pair"] h2', shelf: '.jars h2' };
+const PAGES = ['molecule', 'atoms', 'pairs', 'shelf', 'method'];
+const LEAST = { target: 24, letter: 11, pictureWide: 110, pictureTall: 130 };
+const TITLES = { molecule: '[data-part="name"] h1', pairs: '[data-part="pair"] h2', shelf: '.shelved h2' };
 const LONG_NAME = '1-Amino-3-{2-[amino(oxo)methyl]diazenyl}-2-formyl-1,3-dioxopropan-2-yl 2-(4-methylidenecyclohexa-2,5-dien-1-ylidene)propanoate';
 
 const html = await readFile('dist/laboratory.html');
@@ -36,7 +36,7 @@ const breaksOn = (name, least, longName, title) => {
   const sheet = room.querySelector('.sheet');
   const broken = new Set();
   if (title) room.querySelector(title).replaceChildren(longName);
-  if (name === 'jar') {
+  if (name === 'molecule') {
     const heading = room.querySelector(title);
     heading.dataset.length = 'endless';
     const sizeOf = (element) => parseFloat(getComputedStyle(element).fontSize);
@@ -66,7 +66,7 @@ const breaksOn = (name, least, longName, title) => {
     return words;
   };
   const header = [...lab.querySelectorAll('.lab-close, .slide-names')].flatMap(wordsIn);
-  const scrollers = [sheet, ...sheet.querySelectorAll('.jar-text, .jar-made, .jar-recipe')].filter((each) => each.scrollHeight > each.clientHeight + 1);
+  const scrollers = [sheet, ...sheet.querySelectorAll('.molecule-text, .molecule-made, .molecule-recipe')].filter((each) => each.scrollHeight > each.clientHeight + 1);
   const edge = room.getBoundingClientRect();
   for (const share of [0, 0.5, 1]) {
     for (const scroller of scrollers) scroller.scrollTop = share * (scroller.scrollHeight - scroller.clientHeight);
@@ -85,14 +85,14 @@ const breaksOn = (name, least, longName, title) => {
       }
     });
   }
-  for (const each of [sheet, ...sheet.querySelectorAll('.jar-text, .jar-made, .jar-recipe, .table-room')]) if (each.scrollWidth > each.clientWidth + 1) broken.add(`${each.className} is ${each.scrollWidth - each.clientWidth}px wider than its place`);
+  for (const each of [sheet, ...sheet.querySelectorAll('.molecule-text, .molecule-made, .molecule-recipe, .table-room')]) if (each.scrollWidth > each.clientWidth + 1) broken.add(`${each.className} is ${each.scrollWidth - each.clientWidth}px wider than its place`);
   for (const button of [...sheet.querySelectorAll('button, select, input')]) {
     const { width, height } = button.getBoundingClientRect();
     if (button.checkVisibility() && (width < least.target || height < least.target)) broken.add(`${button.textContent.trim().slice(0, 20) || button.id} is ${Math.round(width)} by ${Math.round(height)}, too small to tap`);
   }
-  if (name === 'jar') {
-    const { width, height } = sheet.querySelector('.jar-glass').getBoundingClientRect();
-    if (width < least.jarWide || height < least.jarTall) broken.add(`the jar has only ${Math.round(width)} by ${Math.round(height)}`);
+  if (name === 'molecule') {
+    const { width, height } = sheet.querySelector('.molecule-picture').getBoundingClientRect();
+    if (width < least.pictureWide || height < least.pictureTall) broken.add(`the molecule has only ${Math.round(width)} by ${Math.round(height)}`);
   }
   return [...broken];
 };

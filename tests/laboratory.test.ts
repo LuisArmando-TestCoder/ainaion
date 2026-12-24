@@ -15,7 +15,7 @@ const MOST_STEPS = 4000;
 
 const settle = (bench: Bench): void => {
   for (let step = 0; step < MOST_STEPS && !bench.picture().reading?.isComplete; step++) bench.step(FRAME);
-  assert.ok(bench.picture().reading?.isComplete, 'the jar never came to rest');
+  assert.ok(bench.picture().reading?.isComplete, 'the atoms never came to rest');
 };
 
 function openBench() {
@@ -36,7 +36,7 @@ test('making water spends its atoms, shelves it, and lets it be poured back', ()
   assert.equal(bench.atoms().length, 4);
 });
 
-test('a molecule that comes back to an emptied or changed jar is ignored', () => {
+test('a molecule that comes back to an emptied or changed bench is ignored', () => {
   const { bench } = openBench();
   bench.fill({ H: 2, O: 1 });
   bench.fill({ C: 1, H: 4 });
@@ -54,7 +54,7 @@ test('a page without a thread of its own still gets its answers in small slices'
   assert.equal((await chemistry.study(water.molecule)).identity, water.identity);
 });
 
-test('the jar gives nothing when the hold is short', () => {
+test('the bench gives nothing when the hold is short', () => {
   const { hold, bench } = openBench();
   bench.fill({ H: 2, O: 1 });
   bench.setPower(12);
@@ -64,7 +64,7 @@ test('the jar gives nothing when the hold is short', () => {
   assert.equal(hold.countOf('H'), 10n ** 9n);
 });
 
-test('a full jar refuses one more atom', () => {
+test('a full bench refuses one more atom', () => {
   const { bench } = openBench();
   bench.fill({ H: BENCH.mostAtoms });
   assert.equal(bench.change('O', 1), false);

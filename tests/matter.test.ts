@@ -37,7 +37,7 @@ test('xenon tetrafluoride is a flat square', () => {
   assert.equal(facing.filter((angle) => angle > 170).length, 2);
 });
 
-test('a ring opens without a tangle in the jar, whatever the shake', () => {
+test('a ring opens without a tangle, whatever the shake', () => {
   const molecule = bestOf('C6H6');
   const near = neighboursOf(molecule);
   for (let seed = 1; seed <= 6; seed++) {

@@ -4,7 +4,7 @@ import elementNotes from '../../../assets/matter/element-notes.txt';
 import nameList from '../../../assets/matter/names.txt';
 import { type Atoms, createHold, createRecord, type Hold } from '../../engine/matter/index.ts';
 import atomsView from '../../../assets/laboratory/atoms.webp';
-import jarView from '../../../assets/laboratory/jar.webp';
+import moleculeView from '../../../assets/laboratory/molecule.webp';
 import methodView from '../../../assets/laboratory/method.webp';
 import pairsView from '../../../assets/laboratory/pairs.webp';
 import shelfView from '../../../assets/laboratory/shelf.webp';
@@ -19,7 +19,7 @@ export interface Cabinet {
   readonly open: (host: HTMLElement, how: Pick<LaboratoryParts, 'canMine' | 'onClose'>, signal: AbortSignal) => Laboratory;
 }
 
-const VIEWS = { jar: jarView, atoms: atomsView, pairs: pairsView, shelf: shelfView, method: methodView };
+const VIEWS = { molecule: moleculeView, atoms: atomsView, pairs: pairsView, shelf: shelfView, method: methodView };
 
 export function createCabinet(lockerName: string, firstAtoms: Atoms = {}): Cabinet {
   const names = createRecord(nameList);

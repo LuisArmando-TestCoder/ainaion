@@ -69,7 +69,7 @@ for (const recipe of LARGE_JARS) {
   });
   report(`longest block of the page while ${Object.entries(recipe).flat().join('')} joins and is made`, longest, LIMITS.longestTaskMilliseconds * slack, 'ms');
 }
-for (const name of ['atoms', 'pairs', 'shelf', 'method', 'jar']) {
+for (const name of ['atoms', 'pairs', 'shelf', 'method', 'molecule']) {
   const longest = await longestTaskWhile(async () => {
     await page.evaluate((next) => window.laboratory.goTo(next), name);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));

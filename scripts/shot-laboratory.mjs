@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
 
-const [folder = 'dist/laboratory-shots', wide = '1280', tall = '720', wanted = 'jar,atoms,pairs,shelf,method'] = process.argv.slice(2);
+const [folder = 'dist/laboratory-shots', wide = '1280', tall = '720', wanted = 'molecule,atoms,pairs,shelf,method'] = process.argv.slice(2);
 const html = await readFile('dist/laboratory.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -41,9 +41,9 @@ for (const name of wanted.split(',')) {
     for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
   });
   if (name === 'shelf') await page.waitForFunction(() => [...document.querySelectorAll('.picture')].every((each) => each.firstElementChild), { timeout: 30000 });
-  if (name === 'jar') {
+  if (name === 'molecule') {
     await page.evaluate(async () => {
-      const canvas = document.querySelector('#jar-view');
+      const canvas = document.querySelector('#molecule-view');
       window.laboratory.draw();
       const { drawn, device } = canvas;
       const { width, height } = drawn;

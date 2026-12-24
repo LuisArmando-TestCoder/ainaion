@@ -39,5 +39,5 @@ export * from './medusa-pass.ts';
 export * from './wendigo-pass.ts';
 export * from './wind-texture.ts';
 export * from './world-resources.ts';
-export * from './jar-pass.ts';
-export { JAR } from './shaders/jar.wgsl.ts';
+export * from './molecule-pass.ts';
+export { MOLECULE_PICTURE } from './shaders/molecule.wgsl.ts';
