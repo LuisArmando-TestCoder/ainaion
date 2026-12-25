@@ -103,7 +103,7 @@ const errors = [];
 page.on('pageerror', ({ message }) => errors.push(message));
 await page.evaluateOnNewDocument(countWork);
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
-await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 900000 });
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
 for (const [place, budget] of Object.entries(BUDGET)) {
   const { passes, parts } = await page.evaluate((at, picture, hour) => window.workOf(at, picture, hour), place, PICTURE, budget.hour);

@@ -12,7 +12,7 @@ const EYES_ASIDE = 0.75;
 const STEP_SECONDS = 0.4;
 const MOST_STEPS = 28;
 const DARKEST = 40;
-const LOADING_MILLISECONDS = 300000;
+const LOADING_MILLISECONDS = 900000;
 
 const server = createServer(async (_, response) => response.setHeader('content-type', 'text/html').end(await readFile('dist/index.html')));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

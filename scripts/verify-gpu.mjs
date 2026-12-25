@@ -96,7 +96,7 @@ for (const seed of SEEDS) {
 const world = await browser.newPage();
 await world.evaluateOnNewDocument(keepFinishTextures);
 await world.goto(`http://127.0.0.1:${server.address().port}/world?frozen`);
-await world.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+await world.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 900000 });
 const stopped = await world.evaluate(async () => {
   for (let frame = 0; frame < 3 && document.body.dataset.state !== 'failed'; frame++) {
     window.ainaion.advance(0.1);

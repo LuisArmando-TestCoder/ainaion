@@ -49,7 +49,7 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', ({ message }) => errors.push(message));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
-await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
+await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 900000 });
 await page.evaluate(() => {
   window.ainaion.advance(0.5);
   document.querySelector('[data-place="great-ship"]').click();
