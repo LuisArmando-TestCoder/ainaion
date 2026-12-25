@@ -18,7 +18,8 @@ export const SKY_FRAME = {
   west: [-homeZ, 0, homeX] as Vec3,
 } as const;
 
-const longitudeOf = (position: Vec3): number => SKY_AXIS.homeLongitude + Math.atan2(dot(position, SKY_FRAME.west), dot(position, SKY_FRAME.home));
+const westOfHome = (position: Vec3): number => Math.atan2(dot(position, SKY_FRAME.west), dot(position, SKY_FRAME.home));
+const longitudeOf = (position: Vec3): number => SKY_AXIS.homeLongitude + westOfHome(position);
 
 export function sunDirection(seconds: number): Vec3 {
   const angle = START_ANGLE + (seconds / DAY_SECONDS) * Math.PI * 2;
@@ -33,6 +34,11 @@ export interface LocalClock {
 }
 
 const HOURS = 24;
+
+export function hoursAhead(position: Vec3, origin: Vec3): number {
+  const hours = (HOURS * (westOfHome(origin) - westOfHome(position))) / (2 * Math.PI);
+  return hours - HOURS * Math.round(hours / HOURS);
+}
 
 export function localClock(position: Vec3, seconds: number): LocalClock {
   const longitude = longitudeOf(position);

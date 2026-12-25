@@ -117,6 +117,7 @@ export * from './ship.ts';
 export * from './great-ship.ts';
 export * from './landing-ground.ts';
 export * from './sun-rays.ts';
+export * from './time-zone.ts';
 export * from './whale-chase.ts';
 export * from './whale-herd.ts';
 export * from './whale-room.ts';

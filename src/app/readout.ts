@@ -1,4 +1,4 @@
-/** @central The numbers in the corners: the local hour, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
+/** @central The numbers in the corners: the local hour with its time zone, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
 
@@ -11,8 +11,12 @@ export interface FrameStats {
   readonly partCosts: PartCosts;
 }
 
+export interface ShownClock extends LocalClock {
+  readonly zone: string;
+}
+
 export interface Readout {
-  readonly record: (stats: FrameStats, clock: LocalClock, isShown: boolean) => void;
+  readonly record: (stats: FrameStats, clock: ShownClock, isShown: boolean) => void;
 }
 
 const REFRESH_FRAMES = 20;
@@ -67,11 +71,12 @@ export function createReadout(clockPlaces: ClockPlaces, speedElements: readonly 
   let seconds = 0;
   let wasShown = false;
   let hourShown = '';
+  let zoneShown = '';
   return {
     record: (stats, clock, isShown) => {
       const hour = hourText(clock);
-      if (hour !== hourShown) write(clockPlaces.inWorld, [hour]);
-      hourShown = hour;
+      if (hour !== hourShown || clock.zone !== zoneShown) write(clockPlaces.inWorld, [hour, clock.zone]);
+      [hourShown, zoneShown] = [hour, clock.zone];
       frames++;
       seconds += stats.frameSeconds;
       const isDue = frames >= REFRESH_FRAMES || (isShown && !wasShown);
