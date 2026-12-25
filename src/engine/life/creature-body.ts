@@ -1,6 +1,6 @@
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createLeg, legFrame, lift, overstretched, swing, wantsStep, type Leg, type LegSide } from './limb-motor.ts';
-import type { Species } from './species.ts';
+import type { BodyPlan } from './species.ts';
 import { onSurface, straddling, type Surface } from './surface.ts';
 
 export interface CreatureBody {
@@ -20,7 +20,7 @@ const SIDES: readonly LegSide[] = [-1, 1];
 const LEAST_TRACTION = 0.35;
 const FULL_SWAY_SPEED = 0.6;
 
-export function createBody(species: Species, at: Vec3, heading: Vec3, surface: Surface): CreatureBody {
+export function createBody(species: BodyPlan, at: Vec3, heading: Vec3, surface: Surface): CreatureBody {
   const base = onSurface(surface, at);
   const up = normalize(base);
   const back = scale(normalize(tangentPart(heading, up)), -species.segment);
@@ -45,11 +45,11 @@ function turned(heading: Vec3, toward: Vec3, up: Vec3, maxAngle: number): Vec3 {
   return normalize(tangentPart(rotateAround(heading, up, Math.max(-maxAngle, Math.min(maxAngle, angle))), up));
 }
 
-function lastHip(species: Species): number {
+function lastHip(species: BodyPlan): number {
   return Math.max(...species.legs.map((mount) => mount.spineIndex)) + 1;
 }
 
-function followLeader(species: Species, head: Vec3, spine: readonly Vec3[], surface: Surface): Vec3[] {
+function followLeader(species: BodyPlan, head: Vec3, spine: readonly Vec3[], surface: Surface): Vec3[] {
   return spine.reduce<Vec3[]>((chain, point, index) => {
     if (index === 0) return [head];
     const leader = chain[index - 1];
@@ -60,7 +60,7 @@ function followLeader(species: Species, head: Vec3, spine: readonly Vec3[], surf
   }, []);
 }
 
-function moveLegs(species: Species, legs: readonly Leg[], spine: readonly Vec3[], travel: Vec3, speed: number, seconds: number, surface: Surface): Leg[] {
+function moveLegs(species: BodyPlan, legs: readonly Leg[], spine: readonly Vec3[], travel: Vec3, speed: number, seconds: number, surface: Surface): Leg[] {
   const moved = [...legs];
   const neighboursGrip = (index: number): boolean =>
     moved.every((other, j) => j === index || other.gripping || (other.mount !== moved[index].mount && other.side !== moved[index].side));
@@ -77,7 +77,7 @@ function moveLegs(species: Species, legs: readonly Leg[], spine: readonly Vec3[]
   return moved;
 }
 
-export function stepBody(species: Species, body: CreatureBody, drive: Drive, seconds: number, surface: Surface): CreatureBody {
+export function stepBody(species: BodyPlan, body: CreatureBody, drive: Drive, seconds: number, surface: Surface): CreatureBody {
   const head = body.spine[0];
   const up = normalize(head);
   const heading = turned(body.heading, drive.toward, up, species.turnRate * seconds);

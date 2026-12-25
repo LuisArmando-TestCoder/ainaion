@@ -2,6 +2,7 @@
 import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
+import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
 import { caveGrowths } from '../mesh/cave/cave-growth.ts';
 import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
 import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
@@ -47,6 +48,7 @@ interface Skin {
   readonly tiles: CaveLoad['rock']['tiles'];
   readonly plants: CaveLoad['plants']['runs'];
   readonly creatures: CaveLoad['creatures']['runs'];
+  readonly newts: GPUBuffer;
   readonly torches: Float32Array;
   readonly life: GPUBindGroup;
   readonly lights: GPUBindGroup;
@@ -105,7 +107,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     ],
   });
   const caveGroup = device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }] });
-  const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
+  const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
   const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const galleryLayout = device.createBindGroupLayout({
     label: 'gallery',
@@ -195,15 +197,17 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   return {
     isFilled: () => skin !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches }) => {
+    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches, dens }) => {
+      const newts = device.createBuffer({ label: 'cave newts', size: Math.max(1, dens.homes.length / DEN_HOME_FLOATS) * NEWT_ROW_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       const rows = [grown.rows, living.rows, torches].map((row, index) => filled(['cave plants', 'cave creatures', 'cave torches'][index]!, row, GPUBufferUsage.STORAGE)) as [GPUBuffer, GPUBuffer, GPUBuffer];
-      const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }] });
+      const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }, { binding: 2, resource: { buffer: newts } }] });
       skin = {
         vertices: filled('cave rock', vertices, GPUBufferUsage.VERTEX),
         indices: filled('cave rock', triangles, GPUBufferUsage.INDEX),
         tiles,
         plants: grown.runs,
         creatures: living.runs,
+        newts,
         torches,
         life: pairOf(rows[0], rows[1]),
         lights: pairOf(rows[2], rows[1]),
@@ -228,6 +232,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
       device.queue.writeBuffer(frame, 0, frameData);
+      if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
     },
     drawSolids: (pass, _, seen) => {
       if (!skin) return 0;

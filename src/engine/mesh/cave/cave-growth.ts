@@ -157,17 +157,19 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> 
   },
 };
 
+export const NEWT_JOINTS = { from: 2, each: 4, spine: 11 } as const;
+
 const CREATURES: Readonly<Record<CreatureKind, (growth: Growth) => void>> = {
   newt: (growth) => {
     const thick = [0.012, 0.055, 0.07, 0.05, 0.062, 0.066, 0.05, 0.032, 0.022, 0.013, 0.004];
     const body = thick.map((radius, index): Ring => ({ at: [0, 0.075 - 0.02 * (index / 10), 0.5 - index / 10], radius, glow: index > 5 ? (index - 5) / 5 : 0.12, loose: index / 10 }));
     tube(growth, body, 8);
-    for (const [z, reach] of [[0.24, 0.17], [-0.06, 0.16]] as const) {
-      for (const hand of [-1, 1]) {
-        const hip: Vec3 = [hand * 0.04, 0.06, z];
-        const knee: Vec3 = [hand * reach * 0.7, 0.085, z + 0.03];
-        const foot: Vec3 = [hand * reach, 0.006, z + 0.05];
-        tube(growth, [{ at: hip, radius: 0.022, glow: 0.12, loose: 0.3 }, { at: knee, radius: 0.016, glow: 0.2, loose: 0.3 }, { at: foot, radius: 0.012, glow: 0.7, loose: 0.3 }], 5);
+    for (let leg = 0; leg < 4; leg++) {
+      const joint = (at: number): number => NEWT_JOINTS.from + leg * NEWT_JOINTS.each + at;
+      tube(growth, [{ at: [0, 0, 0], radius: 0.027, glow: 0.12, loose: joint(0) }, { at: [0, 0.1, 0], radius: 0.02, glow: 0.2, loose: joint(1) }, { at: [0, 0.2, 0], radius: 0.015, glow: 0.45, loose: joint(2) }], 6);
+      for (const [turn, long] of [[-0.75, 0.045], [-0.15, 0.06], [0.4, 0.06], [1, 0.048]] as const) {
+        const way: Vec3 = [Math.sin(turn), 0, Math.cos(turn)];
+        tube(growth, [{ at: add(scale(way, -0.012), [0, 0.012, 0]), radius: 0.011, glow: 0.4, loose: joint(3) }, { at: add(scale(way, long * 0.7), [0, 0.009, 0]), radius: 0.007, glow: 0.45, loose: joint(3) }, { at: add(scale(way, long), [0, 0.008, 0]), radius: 0.009, glow: 0.6, loose: joint(3) }, { at: add(scale(way, long + 0.01), [0, 0.007, 0]), radius: 0.001, glow: 0.6, loose: joint(3) }], 4);
       }
     }
     for (let plume = 0; plume < 6; plume++) {

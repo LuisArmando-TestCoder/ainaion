@@ -42,6 +42,8 @@ export interface Species {
   readonly colors: Readonly<Record<'back' | 'band' | 'belly' | 'eye', Vec3>>;
 }
 
+export type BodyPlan = Pick<Species, 'segment' | 'spineHeights' | 'legs' | 'hipHalfWidth' | 'upperLeg' | 'lowerLeg' | 'footSpread' | 'stepLift' | 'stepTrigger' | 'maxLead' | 'stepSeconds' | 'quickestStepSeconds' | 'undulation' | 'undulationRate' | 'turnRate' | 'acceleration'>;
+
 export const DUNE_SKINK: Species = {
   name: 'dune skink',
   segment: 0.15,

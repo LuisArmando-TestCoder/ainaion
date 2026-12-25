@@ -35,6 +35,7 @@ export * from './ship-story.ts';
 export * from './swirl.ts';
 export * from './throttle.ts';
 export * from './species.ts';
+export * from './newts.ts';
 export * from './surface.ts';
 export * from './wendigo-body.ts';
 export * from './wendigo-rig.ts';

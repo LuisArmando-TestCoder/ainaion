@@ -5,6 +5,7 @@ import { blockWithPlants, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, 
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
+import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { mouthMesh } from './mouth-mesh.ts';
 
@@ -45,6 +46,7 @@ export interface CaveLoad {
   readonly plants: LifeRows;
   readonly creatures: LifeRows;
   readonly torches: Float32Array<ArrayBuffer>;
+  readonly dens: CaveDens;
 }
 
 function joined(tiles: readonly CaveTile[]): RockSkin {
@@ -109,14 +111,17 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
     return { kind: own * CAVE_WILD.bodies + Math.floor(phase * CAVE_WILD.bodies), at, reach: size * 1.6 + 0.3, row: [...at, size, yaw, depth, phase, 0, ...colour, own, ...along, 0] };
   });
   yield;
-  const roaming = creatures.map(({ kind, home, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...home, size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), 0, 0, 0] }));
+  let newts = 0;
+  const roaming = creatures.map(({ kind, home, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...home, size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, 0, 0] }));
   const mouth = joined([mouthMesh(shape, floor, moss)]);
   yield;
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   const torches = new Float32Array(moss.flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
-  return { floor, rock, mouth, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
+  yield;
+  const dens = layDens(creatures, rock, floor);
+  return { floor, rock, mouth, dens, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }
 
-export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches }: CaveLoad): ArrayBuffer[] =>
-  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer] as ArrayBuffer[];
+export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches, dens }: CaveLoad): ArrayBuffer[] =>
+  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer] as ArrayBuffer[];

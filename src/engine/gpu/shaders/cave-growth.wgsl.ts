@@ -1,4 +1,6 @@
-/** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. A creature follows a path worked out from the time alone, so thousands could live here without the processor ever moving one: newts wander in rings, jellies pulse and drift, moths flutter, and all of them make room for the being. */
+/** @central The plants and creatures of the caves. A plant grows along its own axis, out of the floor, the roof or a wall, strays from its kind as far as CAVE_WILD lets it, leans in slow air and away from the being, and its glowing parts carry the neon of its chamber. Jellies and moths follow a path worked out from the time alone, and make room for the being. A newt stands on its own feet: life/newts.ts says where its spine and the joints of its legs are, and the skin is laid along them here. */
+import { NEWT, NEWT_ROW_VECTORS } from '../../life/newts.ts';
+import { NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -23,16 +25,15 @@ fn creaturePath(row: CreatureRow, seconds: f32) -> vec3f {
   let roams = row.habit.x;
   let pace = row.habit.y;
   let kind = row.kind.x;
-  if (kind == ${creature('newt')}) {
-    let turn = phase + (seconds * 0.22 * pace + 0.55 * sin(seconds * 0.31 * pace + phase)) / roams;
-    return row.home.xyz + vec3f(cos(turn), 0.0, sin(turn)) * roams;
-  }
   let t = seconds * pace * select(0.42, 0.11, kind == ${creature('jelly')}) + phase * 3.0;
   let bob = select(0.5 * sin(t * 2.3), 0.55 * sin(t * 1.3), kind == ${creature('jelly')});
   return row.home.xyz + vec3f(sin(t) + 0.35 * sin(t * 2.7 + phase), bob, cos(t * 0.83 + phase) + 0.3 * cos(t * 2.1)) * vec3f(roams * 0.7, 1.0, roams * 0.7);
 }
 
 fn creatureAt(row: CreatureRow, seconds: f32) -> vec3f {
+  if (row.kind.x == ${creature('newt')}) {
+    return newtJoints[u32(row.kind.y) * ${NEWT_ROW_VECTORS}u + 4u].xyz;
+  }
   let at = creaturePath(row, seconds);
   let start = at - (cave.being.xyz + vec3f(0.0, 1.0, 0.0));
   let level = vec3f(start.x, 0.0, start.z);
@@ -53,6 +54,7 @@ struct PlantRow {
 ${CREATURE_PATH_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<PlantRow>;
 @group(1) @binding(1) var<storage, read> creatures: array<CreatureRow>;
+@group(1) @binding(2) var<storage, read> newtJoints: array<vec4f>;
 
 struct GrowthIn {
   @location(0) at: vec3f,
@@ -110,23 +112,76 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   return GrowthOut(frame.viewProjection * vec4f(world, 1.0), local, normal, vec4f(in.own.x, row.look.y, kind, in.at.y), row.light.rgb, neon, world);
 }
 
+struct Laid {
+  at: vec3f,
+  normal: vec3f,
+}
+
+fn newtSpine(first: u32, index: i32) -> vec3f {
+  return newtJoints[first + u32(clamp(index, 0, ${NEWT_JOINTS.spine - 1}))].xyz;
+}
+
+fn newtAhead(first: u32, index: i32) -> vec3f {
+  let own = clamp(index, 0, ${NEWT_JOINTS.spine - 1});
+  return normalize(newtSpine(first, own - 1) - newtSpine(first, own + 1));
+}
+
+fn newtSkin(first: u32, at: vec3f, normal: vec3f, joint: f32, size: f32) -> Laid {
+  let up = vec3f(0.0, 1.0, 0.0);
+  if (joint < ${f(NEWT_JOINTS.from)}) {
+    let along = clamp(joint * ${f(NEWT_JOINTS.spine - 1)}, 0.0, ${f(NEWT_JOINTS.spine - 1)});
+    let index = i32(floor(along + 0.001));
+    let share = max(along - f32(index), 0.0);
+    let ahead = normalize(mix(newtAhead(first, index), newtAhead(first, index + 1), share));
+    let side = normalize(cross(up, ahead));
+    let over = cross(ahead, side);
+    let start = at - vec3f(0.0, 0.075 - 0.02 * joint, 0.5 - joint);
+    let middle = mix(newtSpine(first, index), newtSpine(first, index + 1), share);
+    return Laid(middle + (side * start.x + over * start.y + ahead * start.z) * size, side * normal.x + over * normal.y + ahead * normal.z);
+  }
+  let code = u32(round(joint - ${f(NEWT_JOINTS.from)}));
+  let leg = first + ${NEWT_JOINTS.spine}u + (code / ${NEWT_JOINTS.each}u) * 3u;
+  let part = code % ${NEWT_JOINTS.each}u;
+  let hip = newtJoints[leg].xyz;
+  let knee = newtJoints[leg + 1u].xyz;
+  let foot = newtJoints[leg + 2u];
+  let ahead = newtAhead(first, select(${NEWT.legs[0].spineIndex}, ${NEWT.legs[1].spineIndex}, code >= ${2 * NEWT_JOINTS.each}u));
+  if (part == 3u) {
+    let forth = normalize(vec3f(ahead.x, foot.w * length(ahead.xz), ahead.z));
+    let side = normalize(cross(up, ahead));
+    let hand = select(-1.0, 1.0, dot(foot.xyz - hip, side) > 0.0);
+    let over = cross(forth, side);
+    return Laid(foot.xyz + (side * hand * at.x + over * at.y + forth * at.z) * size, side * hand * normal.x + over * normal.y + forth * normal.z);
+  }
+  let shin = foot.xyz - knee;
+  let thigh = knee - hip;
+  let way = normalize(select(select(shin, foot.xyz - hip, part == 1u), thigh, part == 0u));
+  let side = normalize(cross(way, ahead));
+  let over = cross(side, way);
+  let centre = select(select(foot.xyz + up * 0.01 * size, knee, part == 1u), hip, part == 0u);
+  return Laid(centre + (side * at.x + over * at.z) * size, side * normal.x + over * normal.z);
+}
+
 @vertex
 fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let row = creatures[index];
   let seconds = frame.camera.w;
   let kind = row.kind.x;
   let size = row.home.w;
+  if (kind == ${creature('newt')}) {
+    let laid = newtSkin(u32(row.kind.y) * ${NEWT_ROW_VECTORS}u, in.at, in.normal, in.own.y, size);
+    let ripple = 0.8 + 0.5 * sin((seconds * row.habit.y + row.habit.z * 6.2832) * 2.0 - min(in.own.y, 1.0) * 6.0);
+    let world = caveWorld(laid.at);
+    return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec4f(in.own.x * ripple, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
+  }
   let at = creatureAt(row, seconds);
   let next = creaturePath(row, seconds + 0.25);
   let heading = next - creaturePath(row, seconds - 0.05);
   let turn = atan2(heading.x, heading.z);
   let wave = seconds * row.habit.y + row.habit.z * 6.2832;
   var body = in.at;
-  var glow = in.own.x;
-  if (kind == ${creature('newt')}) {
-    body.x += sin(wave * 5.0 - in.own.y * 5.5) * 0.11 * in.own.y * in.own.y + sin(wave * 5.0) * 0.012;
-    glow *= 0.8 + 0.5 * sin(wave * 2.0 - in.own.y * 6.0);
-  } else if (kind == ${creature('jelly')}) {
+  let glow = in.own.x;
+  if (kind == ${creature('jelly')}) {
     let beat = sin(wave * 2.1);
     let squeeze = 1.0 + 0.16 * beat * (1.0 - in.own.y * 0.6);
     body = vec3f(body.x * squeeze, body.y * (1.0 - 0.12 * beat), body.z * squeeze);

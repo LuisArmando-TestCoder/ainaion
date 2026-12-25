@@ -73,6 +73,7 @@ export interface FrameView {
   readonly rush: Rush;
   readonly opening: OpeningShown;
   readonly caves: CaveView | undefined;
+  readonly newts: Float32Array | undefined;
   readonly isUnderRoof: boolean;
 }
 
