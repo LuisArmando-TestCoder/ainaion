@@ -129,6 +129,7 @@ export * from './hyperdrive.ts';
 export * from './cave/cave-look.ts';
 export * from './cave/cave-plan.ts';
 export * from './cave/gallery-plan.ts';
+export * from './cave/gallery-sight.ts';
 export * from './cave/cave-shape.ts';
 export * from './cave/cave-floor.ts';
 export * from './cave/cave-life.ts';

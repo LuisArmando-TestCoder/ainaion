@@ -6,7 +6,7 @@ import type { Spot } from '../world/cave/cave-plan.ts';
 import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
 import type { CaveShape } from '../world/cave/cave-shape.ts';
 import { CAVE_SPACE, type CaveSpace } from '../world/cave/cave-space.ts';
-import { GALLERY, galleryClearance, type GalleryPlan } from '../world/cave/gallery-plan.ts';
+import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/gallery-plan.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Ground } from './walker.ts';
@@ -126,7 +126,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
 
   const isAir = (x: number, y: number, z: number): boolean => {
     const room = inRooms(x, z);
-    if (room) return y > plan.gallery[1] && y < plan.gallery[1] + GALLERY.height && galleryClearance(gallery, room[0], room[2]) > 0;
+    if (room) return y > plan.gallery[1] && y < plan.gallery[1] + ceilingOver(room[2]) && galleryClearance(gallery, room[0], room[2]) > 0;
     if (z < 0.6) return true;
     const low = floor && caveFloorAt(floor, x, z);
     return low !== undefined && y >= low && y <= caveRoofAt(floor!, x, z)!;

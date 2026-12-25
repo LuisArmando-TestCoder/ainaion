@@ -6,13 +6,14 @@ import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
 import { caveGrowths } from '../mesh/cave/cave-growth.ts';
 import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
 import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
-import { GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
+import { type CellRun, GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
 import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
 import { CHAMBERS, climateAt, type StirredAir, stirredAfter } from '../world/cave/cave-look.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
-import { eastSlot, GALLERY, GALLERY_METRES, northSlot, planGallery, type GalleryPlan } from '../world/cave/gallery-plan.ts';
+import { eastSlot, FAR_HALL, GALLERY, GALLERY_DEEP, GALLERY_LEFT, GALLERY_METRES, GALLERY_ROWS, type GalleryPlan, isFarHall, isGalleryCell, northSlot, planGallery } from '../world/cave/gallery-plan.ts';
+import { createGallerySight } from '../world/cave/gallery-sight.ts';
 import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -26,7 +27,7 @@ import { CAVE_AIR, CAVE_AIR_WGSL, MOST_DROPS } from './shaders/cave-air.wgsl.ts'
 import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
 import { CAVE_ROCK_WGSL } from './shaders/cave-rock.wgsl.ts';
-import { GALLERY_WGSL, MOST_WORKS } from './shaders/gallery.wgsl.ts';
+import { GALLERY_WGSL } from './shaders/gallery.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -59,9 +60,13 @@ const ADDED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one', oper
 
 function cellsOf(plan: GalleryPlan): Uint32Array<ArrayBuffer> {
   const { side, cell } = GALLERY;
-  const cells = new Uint32Array(side * side * 2);
-  for (let row = 0; row < side; row++) {
+  const cells = new Uint32Array(side * GALLERY_ROWS * 2);
+  for (let row = 0; row < GALLERY_ROWS; row++) {
     for (let column = 0; column < side; column++) {
+      if (!isGalleryCell(column, row)) {
+        cells[(row * side + column) * 2] = 15;
+        continue;
+      }
       const shut = [plan.eastShut[eastSlot(column, row)]!, plan.eastShut[eastSlot(column + 1, row)]!, plan.northShut[northSlot(column, row)]!, plan.northShut[northSlot(column, row + 1)]!];
       cells[(row * side + column) * 2] = shut.reduce((bits, isShut, way) => bits | (isShut << way), 0);
     }
@@ -153,21 +158,19 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const growths = caveGrowths();
   const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
-  const drawn = planGallery();
-  const plan: GalleryPlan = { ...drawn, slots: drawn.slots.map((slot) => ({ ...slot, piece: slot.piece % works.length })) };
+  const plan = planGallery();
   const roomMesh = galleryMesh(plan, gallery, works);
   const roomVertices = filled('gallery', roomMesh.vertices, GPUBufferUsage.VERTEX);
   const cells = filled('gallery cells', cellsOf(plan), GPUBufferUsage.STORAGE);
-  const sizes = uniform(MOST_WORKS * 16, 'gallery sizes');
-  device.queue.writeBuffer(sizes, 0, new Float32Array(works.flatMap(({ width, height }) => [width, height, 0, 0])));
-  const hanging = createGalleryWorks(device, works);
+  const cellsSeenFrom = createGallerySight(plan);
+  const hanging = createGalleryWorks(device, plan.slots.map(({ at, piece, scale }) => ({ work: works[piece]!, at: [at[0], at[2]], centre: at[1], scale })));
   let hungView: GPUTextureView | undefined;
   let roomGroup: GPUBindGroup | undefined;
   const roomGroupNow = (): GPUBindGroup => {
     const view = hanging.pictures();
     if (view !== hungView || !roomGroup) {
       hungView = view;
-      roomGroup = device.createBindGroup({ label: 'gallery', layout: galleryLayout, entries: [{ binding: 0, resource: { buffer: world.casters } }, { binding: 1, resource: { buffer: cells } }, { binding: 2, resource: { buffer: sizes } }, { binding: 3, resource: view }, { binding: 4, resource: hanging.sampler }] });
+      roomGroup = device.createBindGroup({ label: 'gallery', layout: galleryLayout, entries: [{ binding: 0, resource: { buffer: world.casters } }, { binding: 1, resource: { buffer: cells } }, { binding: 2, resource: { buffer: hanging.rows } }, { binding: 3, resource: view }, { binding: 4, resource: hanging.sampler }] });
     }
     return roomGroup;
   };
@@ -187,7 +190,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
   const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
-  const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_METRES));
+  const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_DEEP));
   const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: number, meshOf: (kind: number) => { readonly first: number; readonly count: number }): number => {
     let triangles = 0;
     for (const { kind, centre, radius, first, count } of runs) {
@@ -197,6 +200,20 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       triangles += (mesh.count / 3) * count;
     }
     return triangles;
+  };
+
+  const { cell } = GALLERY;
+  const metresToCell = ({ column, row }: CellRun, x: number, z: number): number => (row < 0 ? Math.max(0, z) : Math.hypot(GALLERY_LEFT + (column + 0.5) * cell - x, (row + 0.5) * cell - z));
+  const roomsInSight = ({ eye }: CaveSeen): readonly CellRun[] => {
+    const [x, z] = [eye[0] - gallery[0], eye[2] - gallery[2]];
+    const inSight = cellsSeenFrom(x, z);
+    const isTouched = ({ column, row }: CellRun): boolean => {
+      if (row < 0) return true;
+      const height = isFarHall(row) ? FAR_HALL.height : GALLERY.height;
+      const centre: Vec3 = [gallery[0] + GALLERY_LEFT + (column + 0.5) * cell, gallery[1] + height / 2, gallery[2] + (row + 0.5) * cell];
+      return inSight.has(row * GALLERY.side + column) && sphereTouches(planes, space.worldOf(centre), Math.hypot(cell, cell, height) / 2 + GALLERY.wall);
+    };
+    return roomMesh.cells.filter(isTouched).sort((a, b) => metresToCell(a, x, z) - metresToCell(b, x, z));
   };
 
   return {
@@ -248,8 +265,10 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         pass.setPipeline(rooms.now);
         pass.setBindGroup(1, roomGroupNow());
         pass.setVertexBuffer(0, roomVertices);
-        pass.draw(roomMesh.count);
-        triangles += roomMesh.count / 3;
+        for (const { first, count } of roomsInSight(seen)) {
+          pass.draw(count, 1, first);
+          triangles += count / 3;
+        }
       }
       const near = skin.tiles.filter(({ centre, radius }) => isShown(seen, centre, radius, CAVES_SEEN.rock)).sort((a, b) => metresOff(seen, a.centre, a.radius) - metresOff(seen, b.centre, b.radius));
       pass.setPipeline(rock.now);
@@ -294,7 +313,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     },
     keepWorks: (encoder, seen) => {
       const metres = seen ? metresToGallery(seen) : Infinity;
-      if (metres < CAVES_SEEN.hangsFrom && !hanging.isHung()) hanging.hang(encoder);
+      if (seen && metres < CAVES_SEEN.hangsFrom) hanging.hang(encoder, seen.eye[0] - gallery[0], seen.eye[2] - gallery[2]);
       if (metres > CAVES_SEEN.takesDownFrom) hanging.takeDown();
     },
   };

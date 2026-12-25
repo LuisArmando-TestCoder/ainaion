@@ -51,3 +51,4 @@ export { MOLECULE_PICTURE } from './shaders/molecule.wgsl.ts';
 export * from './cave-pass.ts';
 export * from './cave-mouth-pass.ts';
 export * from './gallery-works.ts';
+export { type ViewLook, VIEW_LOOKS } from './shaders/gallery-view.wgsl.ts';

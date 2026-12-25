@@ -1,9 +1,9 @@
-/** @central Fails when the being cannot walk from the land into the caves and out again, when a picture on the way is black, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
+/** @central Fails when the being cannot walk from the land into the caves and out again, when a picture on the way is black, when he cannot walk the whole farthest hall of the white rooms, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { add, scale } from '../src/engine/math/vec3.ts';
+import { add, dot, normalize, scale } from '../src/engine/math/vec3.ts';
 
 const [folder] = process.argv.slice(2);
 const CAVES = 3000;
@@ -11,6 +11,7 @@ const SIZE = folder ? { width: 640, height: 360 } : { width: 160, height: 90 };
 const EYES_ASIDE = 0.75;
 const STEP_SECONDS = 0.4;
 const MOST_STEPS = 28;
+const HALL_STEPS = 90;
 const DARKEST = 40;
 const LOADING_MILLISECONDS = 900000;
 
@@ -24,7 +25,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await page.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   if (folder) await mkdir(folder, { recursive: true });
-  const { mouth, up, across, inward } = await page.evaluate(() => window.ainaion.caves());
+  const { mouth, up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
   const heightNow = () => page.evaluate(() => Math.hypot(...window.ainaion.state().position));
   const whereNow = () => page.evaluate(({ across, inward }) => { const { position, blocked } = window.ainaion.state(); const along = (axis) => axis.reduce((sum, value, index) => sum + value * position[index], 0).toFixed(1); return `${along(across)} ${along(inward)} ${blocked}`; }, { across, inward });
   const picture = async (name) => {
@@ -66,6 +67,24 @@ try {
   await walk('in', onLand(0, 0, -2.5), 1, (height) => height > CAVES);
   const inside = add(scale(up, 3200), scale(inward, 2.5));
   await walk('out', inside, -1, (height) => height < CAVES);
+  const inHall = (z) => scale(normalize(add(scale(up, radius), add(scale(across, gallery[0]), scale(inward, gallery[2] + z)))), radius + gallery[1]);
+  const deepNow = async () => {
+    const { position } = await page.evaluate(() => window.ainaion.state());
+    return (dot(inward, position) / dot(up, position)) * radius - gallery[2];
+  };
+  const [doorstep, wall] = [farHall.from - 2, farHall.to - 1.5];
+  await page.evaluate((shot) => {
+    window.ainaion.perchAt(shot.stand, shot.face);
+    window.ainaion.advance(0.5);
+  }, { stand: inHall(doorstep), face: add(scale(inward, Math.cos(EYES_ASIDE)), scale(across, Math.sin(EYES_ASIDE))) });
+  await page.keyboard.down('w');
+  for (let step = 0; step < HALL_STEPS && (await deepNow()) < wall; step++) {
+    await page.evaluate((seconds) => window.ainaion.advance(seconds), STEP_SECONDS);
+    await picture(`hall${String(step).padStart(2, '0')}`);
+  }
+  await page.keyboard.up('w');
+  const deep = await deepNow();
+  if (deep < wall) failures.add(`the being comes only ${(deep - farHall.from).toFixed(1)} m into the farthest hall`);
   for (const [place, isThere] of [['gallery', (height) => height > CAVES], ['cave', (height) => height < CAVES]]) {
     await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
     if (!isThere(await heightNow())) failures.add(`the menu does not lead to ${place}`);
@@ -76,5 +95,5 @@ try {
   server.close();
 }
 failures.forEach((failure) => console.log(`FAIL ${failure}`));
-if (!failures.size) console.log('ok the being walks into the caves and out again, and the menu leads to both places');
+if (!failures.size) console.log('ok the being walks into the caves, out again and through the farthest hall, and the menu leads to both places');
 process.exit(failures.size ? 1 : 0);

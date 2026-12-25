@@ -3,6 +3,7 @@ import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts'
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { caveMouthWgsl } from '../src/engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { GALLERY_WGSL } from '../src/engine/gpu/shaders/gallery.wgsl.ts';
+import { GALLERY_VIEW_WGSL } from '../src/engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_SHRINK_WGSL, GALLERY_WORK_WGSL } from '../src/engine/gpu/shaders/gallery-work.wgsl.ts';
 import { mirrorShader, moleculeShader } from '../src/engine/gpu/shaders/molecule.wgsl.ts';
 import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
@@ -98,6 +99,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   gallery: GALLERY_WGSL,
   'gallery works': GALLERY_WORK_WGSL,
   'gallery works made smaller': GALLERY_SHRINK_WGSL,
+  'gallery views': GALLERY_VIEW_WGSL,
   'stained glass': STAINED_GLASS_WGSL,
   'rock cast': ROCK_CAST_WGSL,
   snowfall: snowfallWgsl(SEED),

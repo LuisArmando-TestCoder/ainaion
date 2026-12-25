@@ -1,6 +1,7 @@
-/** @central The white rooms. Lines of light run along the ceiling from the middle of every cell to each side that is open, so they draw the way through the maze. Walls and ceiling are matt white; the polished floor sends a true mirror ray through the plan of the maze, which finds walls, works and lights on its own, so nothing is drawn twice. The being shows in the floor by its own capsules. */
+/** @central The white rooms. Lines of light run along the ceiling from the middle of every cell to each side that is open, so they draw the way through the maze. Walls and ceiling are matt white; the polished floor sends a true mirror ray through the plan of the maze, which finds walls, works and lights on its own, so nothing is drawn twice. Far down a long vista everything dissolves into the light of the rooms, so no end shows. The being shows in the floor by its own capsules. */
 import { WORK_FRAME, GALLERY_MATTERS, type GalleryMatter } from '../../mesh/cave/gallery-mesh.ts';
-import { GALLERY, GALLERY_LEFT } from '../../world/cave/gallery-plan.ts';
+import { FAR_HALL, GALLERY, GALLERY_LEFT, GALLERY_ROWS } from '../../world/cave/gallery-plan.ts';
+import { MOST_WORKS } from '../gallery-works.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { BODY_SHADOW_WGSL, CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
@@ -25,9 +26,10 @@ export const GALLERY_LOOK = {
   wornFrom: 8.8,
   wornTo: 1.2,
   wornMetres: 3.1,
+  clearMetres: 14,
+  dissolveMetres: 52,
+  distance: 1.5,
 } as const;
-
-export const MOST_WORKS = 64;
 
 const L = GALLERY_LOOK;
 const matter = (name: GalleryMatter): string => `${GALLERY_MATTERS.indexOf(name)}u`;
@@ -39,7 +41,11 @@ ${CASTER_STRUCT_WGSL}
 ${INTERLEAVED_WGSL}
 @group(1) @binding(0) var<uniform> casters: Casters;
 @group(1) @binding(1) var<storage, read> cells: array<vec2u>;
-@group(1) @binding(2) var<uniform> works: array<vec4f, ${MOST_WORKS}>;
+struct HungWork {
+  shape: vec4f,
+  ground: vec4f,
+}
+@group(1) @binding(2) var<uniform> works: array<HungWork, ${MOST_WORKS}>;
 @group(1) @binding(3) var pictures: texture_2d_array<f32>;
 @group(1) @binding(4) var pictureSampler: sampler;
 @group(0) @binding(3) var grain: texture_3d<f32>;
@@ -47,7 +53,7 @@ ${INTERLEAVED_WGSL}
 ${BODY_SHADOW_WGSL}
 
 const CELL = ${f(cell)};
-const HIGH = ${f(height)};
+const STRIPS_LOWER = ${f(height)};
 const HALF_WALL = ${f(wall / 2)};
 
 struct GalleryIn {
@@ -72,6 +78,10 @@ fn galleryVertex(in: GalleryIn) -> GalleryOut {
   return GalleryOut(frame.viewProjection * vec4f(world, 1.0), in.at - cave.gallery.xyz, in.normal.xyz, in.uv, in.what, world);
 }
 
+fn highOver(row: i32) -> f32 {
+  return select(${f(height)}, ${f(FAR_HALL.height)}, row >= ${side});
+}
+
 fn cellAt(p: vec2f) -> vec2i {
   return vec2i(floor(vec2f((p.x - ${f(GALLERY_LEFT)}) / CELL, p.y / CELL)));
 }
@@ -80,7 +90,7 @@ fn cellOf(index: vec2i) -> vec2u {
   if (index.y < 0) {
     return vec2u(select(15u, 3u, index.x == ${Math.floor(side / 2)}), 0u);
   }
-  if (any(index < vec2i(0)) || any(index >= vec2i(${side}))) {
+  if (any(index < vec2i(0)) || any(index >= vec2i(${side}, ${GALLERY_ROWS}))) {
     return vec2u(15u, 0u);
   }
   return cells[u32(index.y * ${side} + index.x)];
@@ -98,6 +108,8 @@ fn hallShare(z: f32) -> f32 {
 
 fn stripsOver(p: vec3f, n: vec3f, index: vec2i, shut: u32) -> f32 {
   let middle = centreOf(index);
+  let high = highOver(index.y);
+  let taller = high / STRIPS_LOWER;
   var gathered = 0.0;
   for (var way = 0u; way < 4u; way++) {
     if ((shut & (1u << way)) != 0u) {
@@ -106,13 +118,13 @@ fn stripsOver(p: vec3f, n: vec3f, index: vec2i, shut: u32) -> f32 {
     let toward = vec2f(SIDES[way]);
     for (var part = 0; part < 2; part++) {
       let spot = middle + toward * CELL * (0.125 + 0.25 * f32(part));
-      let away = vec3f(spot.x, HIGH - 0.02, spot.y) - p;
+      let away = vec3f(spot.x, high - 0.02, spot.y) - p;
       let squared = dot(away, away);
       let l = away / sqrt(squared);
       gathered += max(dot(n, l), 0.0) * (0.15 + 0.85 * max(l.y, 0.0)) / (squared + 0.55);
     }
   }
-  return gathered;
+  return gathered * taller * taller;
 }
 
 fn cornerShade(p: vec3f, n: vec3f, index: vec2i, shut: u32) -> f32 {
@@ -127,7 +139,7 @@ fn cornerShade(p: vec3f, n: vec3f, index: vec2i, shut: u32) -> f32 {
     }
   }
   shade *= mix(1.0 - ${f(L.corner)} * exp(-max(p.y, 0.0) / ${f(L.cornerMetres)}), 1.0, step(0.5, abs(n.y)));
-  return shade * mix(1.0 - ${f(L.corner * 0.6)} * exp(-max(HIGH - p.y, 0.0) / ${f(L.cornerMetres)}), 1.0, step(0.5, abs(n.y)));
+  return shade * mix(1.0 - ${f(L.corner * 0.6)} * exp(-max(highOver(index.y) - p.y, 0.0) / ${f(L.cornerMetres)}), 1.0, step(0.5, abs(n.y)));
 }
 
 fn roomLight(p: vec3f, n: vec3f, isWhole: bool) -> f32 {
@@ -168,15 +180,18 @@ fn ceilingAt(p: vec2f, pixel: f32) -> vec3f {
 }
 
 fn pictureAt(piece: u32, uv: vec2f, level: f32) -> vec3f {
-  return textureSampleLevel(pictures, pictureSampler, uv, i32(piece), level).rgb;
+  let work = works[piece];
+  let picture = textureSampleLevel(pictures, pictureSampler, uv, i32(max(work.shape.z, 0.0)), level).rgb;
+  return select(picture, work.ground.rgb, work.shape.z < 0.0);
 }
 
 fn wallAt(p: vec3f, n: vec3f, index: vec2i, way: u32) -> vec3f {
   let light = roomLight(p, n, false);
   let held = (cellOf(index).y >> (way * 8u)) & 255u;
   if (held > 0u) {
-    let size = works[held - 1u].xy;
-    let start = vec2f(dot(p.xz - centreOf(index), vec2f(n.z, -n.x)), p.y - ${f(GALLERY.workCentre)});
+    let shape = works[held - 1u].shape;
+    let size = shape.xy;
+    let start = vec2f(dot(p.xz - centreOf(index), vec2f(n.z, -n.x)), p.y - shape.w);
     let gap = max(abs(start.x) - size.x * 0.5, abs(start.y) - size.y * 0.5);
     if (gap < 0.0) {
       return pictureAt(held - 1u, vec2f(start.x / size.x + 0.5, 0.5 - start.y / size.y), 2.0) * light * ${f(L.workLight)};
@@ -190,8 +205,8 @@ fn wallAt(p: vec3f, n: vec3f, index: vec2i, way: u32) -> vec3f {
 
 fn mirrorRay(start: vec3f, way: vec3f) -> vec3f {
   var index = cellAt(start.xz);
+  var entered = 0.0;
   let inverse = 1.0 / select(way.xz, vec2f(1e-5), abs(way.xz) < vec2f(1e-5));
-  let toCeiling = (select(0.0, HIGH, way.y > 0.0) - start.y) / select(way.y, 1e-5, abs(way.y) < 1e-5);
   for (var step = 0; step < ${L.mirrorCells}; step++) {
     let own = cellOf(index).x;
     let middle = centreOf(index);
@@ -204,7 +219,11 @@ fn mirrorRay(start: vec3f, way: vec3f) -> vec3f {
     if (isShut) {
       leaves -= HALF_WALL * abs(select(inverse.y, inverse.x, isAcross));
     }
+    let toCeiling = (select(0.0, highOver(index.y), way.y > 0.0) - start.y) / select(way.y, 1e-5, abs(way.y) < 1e-5);
     if (toCeiling > 0.0 && toCeiling < leaves) {
+      if (toCeiling < entered - 0.01) {
+        return ${vec3(L.white)} * roomLight(start + way * entered, vec3f(0.0, 0.0, 1.0), false);
+      }
       let spot = start + way * toCeiling;
       return select(${vec3(L.floor)} * roomLight(spot, vec3f(0.0, 1.0, 0.0), false), ceilingAt(spot.xz, 0.004 + toCeiling * 0.002), way.y > 0.0);
     }
@@ -213,6 +232,7 @@ fn mirrorRay(start: vec3f, way: vec3f) -> vec3f {
       return wallAt(start + way * leaves, vec3f(-toward.x, 0.0, -toward.y), index, way4);
     }
     index += SIDES[way4];
+    entered = leaves;
     if (index.y < -2) {
       return vec3f(0.02);
     }
@@ -220,11 +240,22 @@ fn mirrorRay(start: vec3f, way: vec3f) -> vec3f {
   return ${vec3(L.white)} * ${f(L.bounce)};
 }
 
+fn dissolved(metres: f32) -> f32 {
+  let share = max(metres - ${f(L.clearMetres)}, 0.0) / ${f(L.dissolveMetres)};
+  return 1.0 - exp(-share * share);
+}
+
+fn farther(color: vec3f, lost: f32) -> vec3f {
+  return mix(color, ${vec3(L.white)} * ${f(L.distance)}, lost);
+}
+
 @fragment
 fn galleryFragment(in: GalleryOut) -> @location(0) vec4f {
   let made = in.what & 255u;
   let pixel = length(fwidth(in.local));
-  let picture = textureSample(pictures, pictureSampler, in.uv, i32(in.what >> 8u)).rgb;
+  let work = works[in.what >> 8u];
+  let painted = textureSampleGrad(pictures, pictureSampler, in.uv, i32(max(work.shape.z, 0.0)), dpdx(in.uv), dpdy(in.uv)).rgb;
+  let picture = select(painted, work.ground.rgb, work.shape.z < 0.0);
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0);
@@ -237,18 +268,19 @@ fn galleryFragment(in: GalleryOut) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let view = normalize(away);
+  let lost = dissolved(length(away));
   let n = normalize(in.normal);
   if (made == ${matter('ceiling')}) {
-    return vec4f(ceilingAt(p.xz, pixel), 1.0);
+    return vec4f(farther(ceilingAt(p.xz, pixel), lost), 1.0);
   }
   let light = roomLight(p, n, true);
   let facing = clamp(dot(n, view), 0.0, 1.0);
   let grazing = pow(max(1.0 - facing, 0.0), 5.0);
   if (made == ${matter('work')}) {
-    return vec4f(picture * light * ${f(L.workLight)}, 1.0);
+    return vec4f(farther(picture * light * ${f(L.workLight)}, lost), 1.0);
   }
   if (made == ${matter('frame')}) {
-    return vec4f(${vec3(L.frame)} * light + 0.25 * grazing * light, 1.0);
+    return vec4f(farther(${vec3(L.frame)} * light + 0.25 * grazing * light, lost), 1.0);
   }
   let isFloor = made == ${matter('floor')};
   let spread = (vec2f(interleaved(in.clip.xy, frame.screen.z), interleaved(in.clip.yx + 17.0, frame.screen.z)) - 0.5) * ${f(L.gloss)};
@@ -258,7 +290,7 @@ fn galleryFragment(in: GalleryOut) -> @location(0) vec4f {
     let bounced = normalize(vec3f(-view.x + spread.x, view.y, -view.z + spread.y));
     let seen = mirrorRay(p, bounced) * bodiesShadow(in.world, caveTurned(bounced));
     let share = ${f(L.polish)} + ${f(1 - L.polish)} * grazing;
-    return vec4f(mix(${vec3(L.floor)} * light * soft, seen, share), 1.0);
+    return vec4f(farther(mix(${vec3(L.floor)} * light * soft, seen, share), lost), 1.0);
   }
   var color = ${vec3(L.white)} * light;
   let share = ${f(L.wallSheen)} + 0.6 * grazing;
@@ -266,6 +298,6 @@ fn galleryFragment(in: GalleryOut) -> @location(0) vec4f {
     let bounced = normalize(reflect(-view, n) + vec3f(0.0, spread));
     color = mix(color, mirrorRay(p + n * 0.01, bounced), share);
   }
-  return vec4f(color, 1.0);
+  return vec4f(farther(color, lost), 1.0);
 }
 `;

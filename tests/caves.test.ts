@@ -4,9 +4,10 @@ import { caveAirOf, caveEchoOf, NO_ECHO } from '../src/app/audio/cave-voice.ts';
 import { type EchoMix } from '../src/app/audio/enclosed-echo.ts';
 import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -98,7 +99,7 @@ test('no two chambers share a colour or a shape', () => {
 });
 
 test('the white rooms are one connected square maze with one opening and works in reach of the eye', () => {
-  const half = (GALLERY.side * GALLERY.cell) / 2;
+  const half = GALLERY_METRES / 2;
   const step = 0.4;
   const open: [column: number, row: number][] = [[0, 2]];
   const seen = new Map<string, readonly [number, number]>();
@@ -106,19 +107,18 @@ test('the white rooms are one connected square maze with one opening and works i
     const [column, row] = open.pop()!;
     const [x, z] = [column * step, row * step];
     const key = `${column},${row}`;
-    if (seen.has(key) || Math.abs(x) > half || z < 0.3 || z > 2 * half || galleryClearance(gallery, x, z) < 0.3) continue;
+    if (seen.has(key) || Math.abs(x) > half || z < 0.3 || z > GALLERY_DEEP || galleryClearance(gallery, x, z) < 0.3) continue;
     seen.set(key, [x, z]);
     open.push([column + 1, row], [column - 1, row], [column, row + 1], [column, row - 1]);
   }
-  for (let row = 0; row < GALLERY.side; row++) {
+  const reached = new Set([...seen.values()].map(([x, z]) => `${Math.floor((x + half) / GALLERY.cell)},${Math.floor(z / GALLERY.cell)}`));
+  for (let row = 0; row < GALLERY_ROWS; row++) {
     for (let column = 0; column < GALLERY.side; column++) {
-      const [x, z] = [(column + 0.5) * GALLERY.cell - half, (row + 0.5) * GALLERY.cell];
-      assert.ok([...seen.values()].some(([a, b]) => Math.hypot(a - x, b - z) < 0.6), `room ${column}, ${row} is shut`);
+      if (!isGalleryCell(column, row)) continue;
+      assert.ok(reached.has(`${column},${row}`), `room ${column}, ${row} is shut`);
     }
   }
-  assert.ok(gallery.slots.length >= 20);
-  assert.ok(GALLERY_PIECES.length <= 64);
-  assert.ok(gallery.slots.every(({ piece }) => piece < GALLERY_PIECES.length), 'a place on a wall has no work');
+  assert.ok(gallery.slots.length >= 200 && gallery.slots.length <= MOST_WORKS);
   assert.ok(GALLERY_PIECES.every(({ width, height }) => width < GALLERY.cell - 0.6 && height < GALLERY.height - 0.8));
 });
 

@@ -73,6 +73,7 @@ export interface CaveLandmarks {
   readonly places: readonly { readonly at: readonly [number, number, number]; readonly chamber?: number; readonly nook?: number; readonly radius: number; readonly onWay: boolean }[];
   readonly way: readonly (readonly [number, number, number])[];
   readonly gallery: readonly [number, number, number];
+  readonly farHall: { readonly from: number; readonly to: number; readonly width: number; readonly height: number };
 }
 
 declare global {
