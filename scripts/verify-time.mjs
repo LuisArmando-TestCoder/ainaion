@@ -76,4 +76,5 @@ check(after.seconds > back.seconds, 'life goes on when the hour is let go');
 await show();
 await shoot('after');
 await browser.close();
+server.closeAllConnections();
 server.close();

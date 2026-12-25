@@ -72,6 +72,8 @@ export function shownUnder(at: Vec3, sun: Vec3): number {
   return share * share * (3 - 2 * share);
 }
 
+export const shownOf = ({ at, presence }: Pick<MedusaPose, 'at' | 'presence'>, sun: Vec3): number => presence ?? shownUnder(at, sun);
+
 export interface MedusaInView {
   readonly slot: number;
   readonly away: number;
@@ -80,11 +82,12 @@ export interface MedusaInView {
 export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection, medusas, sun }: Watching, region?: ScreenRegion): readonly MedusaInView[] {
   const planes = sidePlanes(viewProjection, region);
   return medusas
-    .map(({ at, axis }, slot) => {
+    .map((pose, slot) => {
+      const { at, axis } = pose;
       const { radius } = shoal[slot]!;
-      return { slot, away: distanceBetween(at, camera), at, middle: sub(at, scale(axis, radius * MEDUSA.hangs)), reach: radius * MEDUSA.farthestReach };
+      return { slot, shown: shownOf(pose, sun), away: distanceBetween(at, camera), middle: sub(at, scale(axis, radius * MEDUSA.hangs)), reach: radius * MEDUSA.farthestReach };
     })
-    .filter(({ at, middle, reach }) => sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach) && shownUnder(at, sun) > 0)
+    .filter(({ shown, middle, reach }) => shown > 0 && sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach))
     .sort((one, other) => other.away - one.away);
 }
 
@@ -114,7 +117,7 @@ export function packMedusa(medusa: Medusa, now: MedusaPose, was: MedusaPose, { s
   put('bend', [dot(now.bend, now.side), dot(now.bend, cross(now.side, now.axis)), 0]);
   put('shape', [kind.tall, kind.lobes, kind.armsLong, kind.armsWide]);
   put('limbs', [kind.frill, kind.threadsLong, kind.streaks, kind.spots]);
-  put('look', [kind.clear, shownUnder(now.at, sun), seconds, passed / Math.max(1, steps)]);
+  put('look', [kind.clear, shownOf(now, sun), seconds, passed / Math.max(1, steps)]);
   COLOURS.forEach((name) => put(name, [...kind[name], 0]));
 }
 

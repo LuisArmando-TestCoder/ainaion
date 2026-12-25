@@ -95,6 +95,8 @@ export * from './timber-floors.ts';
 export * from './timberwork.ts';
 export * from './medusa.ts';
 export * from './medusa-shoal.ts';
+export * from './medusa-visit.ts';
+export * from './medusa-yielding.ts';
 export * from './night-current.ts';
 export * from './terrain-params.ts';
 export * from './terrain.ts';

@@ -1,4 +1,5 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
+import { smoothstep } from '../math/smoothstep.ts';
 import type { RevealingTree } from './revealing-tree.ts';
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { MOUNT, mountOf, summitRadius } from './mount.ts';
@@ -35,6 +36,7 @@ export const TEMPLE = {
   gateBeforeTree: 14,
   reach: 57,
   door: 24,
+  lid: { summit: { over: 28, full: 58, ends: 102 }, stair: { over: 13, half: 19, halfEnds: 45, full: 168, ends: 195 } },
 } as const;
 
 const T = TEMPLE;
@@ -347,6 +349,16 @@ export function templeTopAt(temple: Temple, direction: Vec3): number {
   const [front, , side] = inShrine(shrine, scale(direction, base / dot(direction, shrine.up)));
   const hall = inHallFootprint(front, side) ? shrineTopAt(front, side) : NONE;
   return Math.max(outside, hall === NONE ? hall : (base + hall) / dot(direction, shrine.up));
+}
+
+export function templeLidAt(temple: Temple, direction: Vec3): number {
+  const { summit, stair } = T.lid;
+  if (dot(direction, temple.up) < Math.cos(stair.ends / summitRadius)) return NONE;
+  const [x, z] = onTemple(temple, direction);
+  const overSummit = summit.over * (1 - smoothstep(summit.full, summit.ends, Math.hypot(x, z)));
+  const overStair = x > 0 ? stair.over * (1 - smoothstep(stair.half, stair.halfEnds, Math.abs(z))) * (1 - smoothstep(stair.full, stair.ends, x)) : 0;
+  const over = Math.max(overSummit, overStair);
+  return over > 0 ? over : NONE;
 }
 
 export function withGalleries(work: Timberwork, temple: Temple | undefined): Timberwork {
