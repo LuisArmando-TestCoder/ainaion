@@ -12,7 +12,8 @@ import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { radiusOnTrunk, type Forest } from '../world/forest.ts';
-import { FIRST_HOME, sunDirection, localClock } from '../world/sky.ts';
+import { createPlanetTurn, type PlanetTurn } from '../world/planet-turn.ts';
+import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
@@ -95,6 +96,7 @@ export interface Simulation {
   readonly chestSwell: () => number;
   readonly seconds: () => number;
   readonly sun: () => Vec3;
+  readonly clockAt: (position: Vec3) => LocalClock;
   readonly creatures: () => readonly Creature[];
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
@@ -226,7 +228,7 @@ interface Moved {
 const DRIP_RING = 0.65;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([])): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn()): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ground = caverns?.withCaves(decked) ?? decked;
@@ -273,6 +275,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const hidesBeing = (spot: DoorSpot): boolean => eye !== undefined && standsBetween(doorAt(spot), eye, walker.position);
   let isOnFoot = true;
   let elapsed = 0;
+  const clockAt = (position: Vec3): LocalClock => localClock(position, planetTurn.sunSeconds(elapsed));
   let posedSpeed = walker.speed;
   const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding });
   const embody = (other: Self): void => {
@@ -490,7 +493,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       plants.forEach((plant) => footprints.add(plant, elapsed));
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
-      herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
+      herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt }, seconds, terrain);
       monster = stepMonster(monster, { stranger: walker.position, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), hides: hidesBeing, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
@@ -524,7 +527,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       wind.step({ position: at, velocity: scale(moved, 1 / seconds) }, seconds);
       effort = stepEffort(effort, [], seconds);
       breath = stepBreath(breath, effort.exertion, 0, seconds);
-      herd.step({ seconds: elapsed, stranger: walker, sounds: [], clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
+      herd.step({ seconds: elapsed, stranger: walker, sounds: [], clockAt }, seconds, terrain);
       monster = stepMonster(monster, { stranger: at, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), hides: hidesBeing, through: throughDoor }, seconds);
     },
     teleport: (direction, heading = walker.forward) => {
@@ -566,7 +569,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     breath: () => breath,
     chestSwell: () => lungFill(breath) * (CHEST_SWELL.resting + CHEST_SWELL.labouring * breath.depth),
     seconds: () => elapsed,
-    sun: () => sunDirection(elapsed),
+    sun: () => planetTurn.sunAt(elapsed),
+    clockAt,
     creatures: herd.creatures,
     monster: () => monster,
     isAboard: () => boating?.isAboard() === true,

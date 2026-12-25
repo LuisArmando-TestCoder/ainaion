@@ -2,6 +2,7 @@ import type { Vec3 } from '../engine/math/index.ts';
 import { DAY_SECONDS, hoursFromNoonAtSun, type LocalClock, type Place, PLACES } from '../engine/world/index.ts';
 
 const HOURS = 24;
+const QUARTER_DAY = HOURS / 4;
 
 export const CHEAT_SUN = { dawn: -0.06, dusk: 0.1 } as const;
 export const CHEAT_HOURS = ['dawn', 'noon', 'dusk', 'midnight'] as const;
@@ -12,7 +13,7 @@ export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal',
 export function hourOf(name: CheatHour, position: Vec3): number {
   if (name === 'noon') return HOURS / 2;
   if (name === 'midnight') return 0;
-  const away = hoursFromNoonAtSun(position, CHEAT_SUN[name]);
+  const away = hoursFromNoonAtSun(position, CHEAT_SUN[name]) ?? QUARTER_DAY;
   return name === 'dawn' ? HOURS / 2 - away : (HOURS / 2 + away) % HOURS;
 }
 

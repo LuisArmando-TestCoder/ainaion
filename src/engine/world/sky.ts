@@ -42,12 +42,12 @@ export function localClock(position: Vec3, seconds: number): LocalClock {
   return { hour: localHours - day * HOURS, day };
 }
 
-export function hoursFromNoonAtSun(position: Vec3, elevation: number): number {
+export function hoursFromNoonAtSun(position: Vec3, elevation: number): number | null {
   const up = normalize(position);
   const height = dot(up, SKY_FRAME.axis);
   const level = Math.cos(SKY_AXIS.sunAboveEquator) * Math.sqrt(Math.max(0, 1 - height * height));
   const share = (elevation - Math.sin(SKY_AXIS.sunAboveEquator) * height) / Math.max(level, 1e-6);
-  return (Math.acos(Math.min(1, Math.max(-1, share))) * HOURS) / (2 * Math.PI);
+  return Math.abs(share) > 1 ? null : (Math.acos(share) * HOURS) / (2 * Math.PI);
 }
 
 export function midnightSun(up: Vec3): number {

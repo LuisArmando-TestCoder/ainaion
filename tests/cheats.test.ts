@@ -7,7 +7,7 @@ import { createSimulation, planetGround } from '../src/engine/physics/simulation
 import { groundKindAt } from '../src/engine/world/ground-kind.ts';
 import { isPlace, nearestPlace, nearestWhere, PLACES, SEARCH, waterDepthAt } from '../src/engine/world/places.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
-import { DAY_SECONDS, FIRST_HOME, localClock, sunDirection } from '../src/engine/world/sky.ts';
+import { DAY_SECONDS, FIRST_HOME, localClock, SKY_FRAME, sunDirection } from '../src/engine/world/sky.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const planet = buildPlanet(WORLD_SEED);
@@ -57,6 +57,12 @@ test('setting the time skips forward to that local hour, never backward', () => 
   const frozen = simulation.seconds();
   simulation.skip(-50);
   assert.equal(simulation.seconds(), frozen);
+});
+
+test('where the sun never rises or never sets, dawn is six and dusk is eighteen', () => {
+  for (const pole of [SKY_FRAME.axis, SKY_FRAME.axis.map((value) => -value) as unknown as Vec3]) {
+    assert.deepEqual([hourOf('dawn', pole), hourOf('dusk', pole)], [6, 18]);
+  }
 });
 
 test('dawn and dusk land where the sun really rises and sets over the being, dawn before the lamps fold and dusk before they return', () => {

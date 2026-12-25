@@ -1,6 +1,7 @@
 /** @central The living herd. Two whales chase the sun for whoever watches, one at dawn and one at dusk, and a calf swims in the first one's wake; the others keep their rings. A chaser is steered, never placed: it always swims at its own pace, turns no tighter than its body allows and leans into turns slowly, aiming at a point a little ahead on the eight of whale-chase.ts. It widens or narrows its eight a little so that it is in the crossing when the sun is. Each path is planned a minute ahead and planned again while the watcher moves; what comes in the next few seconds never changes, so nothing jumps. Only a leap of the clock lays the herd down anew; a moment outside the plan is swum straight on, because a whale that stood still would have no heading and would break the fluid around it for good. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Planet } from './planet.ts';
+import { createPlanetTurn, type PlanetTurn } from './planet-turn.ts';
 import { PLANET } from './terrain-params.ts';
 import { ringPace, type Whale, whalePlace, WHALES } from './space-whale.ts';
 import { type Eight, eightAt, eightFor, HALF_EIGHT, type Horizon, horizonOver, lengthBefore, phaseBefore, type Skyline, type SunMeeting, sunMeeting, type Twilight, WHALE_CHASE } from './whale-chase.ts';
@@ -38,7 +39,7 @@ export interface WhaleHerd {
 
 const clamped = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 
-function createChaser(whale: Whale, twilight: Twilight, horizon: Horizon) {
+function createChaser(whale: Whale, twilight: Twilight, horizon: Horizon, turn: PlanetTurn) {
   const pace = ringPace(whale);
   const reach = whale.lengthMetres * WHALE_CHASE.halfLengths;
   const tightestMetres = whale.lengthMetres * WHALE_CHASE.tightestLengths;
@@ -47,7 +48,8 @@ function createChaser(whale: Whale, twilight: Twilight, horizon: Horizon) {
   const { stepSeconds } = WHALE_HERD;
 
   const goalFor = (viewer: Vec3, seconds: number): Goal => {
-    const meeting = sunMeeting(viewer, twilight, seconds, horizon);
+    const { seconds: meetsAt, sun } = sunMeeting(viewer, twilight, turn.sunSeconds(seconds), horizon);
+    const meeting = { seconds: turn.lifeSeconds(meetsAt), sun };
     return { meeting, eight: eightFor(viewer, meeting.sun, whale.altitude, reach) };
   };
 
@@ -160,10 +162,10 @@ function inTheWakeOf(leader: Whale, calf: Whale): Whale {
 
 const underTheHerd = (viewer: Vec3): Vec3 => scale(normalize(viewer), Math.min(length(viewer), PLANET.radius + WHALE_HERD.highestWatcher));
 
-export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyline?: Skyline): WhaleHerd {
+export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyline?: Skyline, planetTurn: PlanetTurn = createPlanetTurn()): WhaleHerd {
   const horizon = horizonOver(planet, skyline);
   const [mother, calf, evening, wanderer] = WHALES as readonly [Whale, Whale, Whale, Whale];
-  const chasers = [createChaser(mother, 'dawn', horizon), createChaser(evening, 'dusk', horizon)] as const;
+  const chasers = [createChaser(mother, 'dawn', horizon, planetTurn), createChaser(evening, 'dusk', horizon, planetTurn)] as const;
   let last = now;
   let planned = now;
   let turn = 0;

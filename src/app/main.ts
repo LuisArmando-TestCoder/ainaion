@@ -13,7 +13,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant } from '../engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, treeGateOf, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal } from '../engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, treeGateOf, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -30,6 +30,7 @@ import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
 import { menuPictures } from './pictures/catalogue.ts';
 import { unpackLineModels } from './pictures/line-models.ts';
 import { createMenuMotion } from './menu-motion.ts';
+import { bindHourDrag } from './hour-drag.ts';
 import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
@@ -129,8 +130,7 @@ function startFrom(params: URLSearchParams, home: Vec3): Vec3 {
   return at?.length === 3 && at.every(Number.isFinite) ? normalize(at as unknown as Vec3) : home;
 }
 
-function whalesHeard(whales: readonly Whale[], ears: Vec3, seconds: number): readonly HeardWhale[] {
-  const sun = sunDirection(seconds);
+function whalesHeard(whales: readonly Whale[], ears: Vec3, seconds: number, sun: Vec3): readonly HeardWhale[] {
   return whales.map((whale) => {
     const pose = whaleAt(whale, seconds);
     return { at: pose.at, lengthMetres: whale.lengthMetres, beforeSun: beforeSun(pose, whale.lengthMetres, sun, ears) };
@@ -250,12 +250,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const giantAsset = await built('giant', atOnce(() => parseGiant(giantBytes)));
   const whaleAsset = await built('whale', atOnce(() => parseWhale(whaleBytes)));
   const skyline = (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
-  const herd = await built('herd', atOnce(() => createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline)));
+  const planetTurn = createPlanetTurn();
+  const herd = await built('herd', atOnce(() => createWhaleHerd(planet, scaled(start, surfaceRadius(planet, start)), 0, skyline, planetTurn)));
   const treetop = (direction: Vec3): number => {
     const tree = forest.grownAt(direction);
     return tree ? treetopOf(tree) : 0;
   };
-  const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)] }, scaled(start, surfaceRadius(planet, start)), 0)));
+  const shoal = await built('medusas', atOnce(() => createMedusaShoal(MEDUSA_FLOCKS, { skyline: (direction) => Math.max(SEA_RADIUS, skyline(direction), treetop(direction), lidOver(sanctuaries.standing(), direction)), closed: [trunkRoom(treeSite)], sunAt: planetTurn.sunAt }, scaled(start, surfaceRadius(planet, start)), 0)));
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: shoal.medusas }, treeSite, rocks, { groundMap, butterflies, timber: timberwork, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
   const meshing = built('meshing', renderer.furnish());
@@ -290,13 +291,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const land = { ...planetGround(planet, sanctuaries.standing, dug, forest, trodden, { topAt: (direction, spot) => Math.max(rocks.topAt(direction, spot), fences.topAt(direction), wrecks.topAt(direction), temple ? templeTopAt(temple, direction) : -Infinity, trunkTop(direction)) }), shelter };
   const boating = createBoating(moorings, land, sanctuaryWaters(seed, SANCTUARY_WATER_METRES));
   const timbers = createTimbers(withGalleries(timberwork, temple));
-  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), caverns, createSeating(restingPlacesOf(temple)));
+  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), caverns, createSeating(restingPlacesOf(temple)), planetTurn);
   const surface = (): Vec3 => caverns.landOf(simulation.walker().position);
   if (opensAtStairs) simulation.skip(secondsToLight(start, simulation.seconds()));
   const { ground } = simulation;
   const snowfallHeard = (position: Vec3, openness: number): number => (adventure.isSeated() ? 0 : openness * snowfallOver(normalize(position), surfaceRadius(planet, normalize(position)), planet.seed));
   const kindUnder = (position: Vec3): GroundKind => (timbers.holds(position) ? 'wood' : ground.kindAt?.(normalize(position)) ?? groundKindAt(planet, position));
-  const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite), herd.whales);
+  const skyFlock = createSkyFlock(simulation.walker().position, simulation.seconds(), treeRooms(treeSite), herd.whales, planetTurn.sunAt);
   const isLaboratoryFirst = document.body.dataset.opens === 'laboratory';
   const cabinet = isLaboratoryFirst ? createCabinet('ainaion-laboratory', atomsIn('stone', FIRST_ROCK_RADIUS)) : createCabinet('ainaion-hold');
   const laboratory = createShipLaboratory(document.body, cabinet, { canMine: isLaboratoryFirst, world: gpu.device }, () => !menu.isOpen() && isWorldShown(), signal);
@@ -532,7 +533,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     wakeAt: arriveAt,
   });
   const stormHere = (): Storm => stormAt(treeSite.base, simulation.walker().position);
-  const crossingAhead = (): WhaleCrossing | null => nextCrossing(planet, normalize(simulation.walker().position), simulation.seconds(), { skyline, isOpen: (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
+  const crossingAhead = (): WhaleCrossing | null => {
+    const crossing = nextCrossing(planet, normalize(simulation.walker().position), planetTurn.sunSeconds(simulation.seconds()), { skyline, isOpen: (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks) });
+    return crossing && { ...crossing, seconds: planetTurn.lifeSeconds(crossing.seconds) };
+  };
   const lookAtCrossing = ({ direction, sun }: WhaleCrossing): Look => ({ aside: CROSSING.lookAside, up: Math.asin(dot(direction, sun)) + CROSSING.lookAbove });
   const goToCrossing = (crossing: WhaleCrossing, arrive: typeof arriveAt): void => {
     simulation.skip(crossing.seconds - CROSSING.leadSeconds - simulation.seconds());
@@ -548,14 +552,14 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return true;
   };
   const watchEvening = (): boolean => {
-    const view = nextEveningView(planet, simulation.seconds(), (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
+    const view = nextEveningView(planet, planetTurn.sunSeconds(simulation.seconds()), (direction) => openGround(direction, VIEW_ROOM.grounds) && !rocks.near(direction, VIEW_ROOM.rocks));
     if (!view) return false;
-    simulation.skip(view.seconds - simulation.seconds());
+    simulation.skip(planetTurn.lifeSeconds(view.seconds) - simulation.seconds());
     arriveAt(view.at, view.toward);
     input.lookTo(0, EVENING_LOOK_UP);
     return true;
   };
-  const untilHour = (hour: CheatHour, at: Vec3): number => secondsUntil(hourOf(hour, at), localClock(at, simulation.seconds()));
+  const untilHour = (hour: CheatHour, at: Vec3): number => secondsUntil(hourOf(hour, at), simulation.clockAt(at));
   const flockViewFrom = (from: Vec3): NightwingView | undefined =>
     nightwingView(nightwings.nearestAt(from, (at) => simulation.seconds() + untilHour('midnight', at)), {
       isFree: (spot) => openGround(spot, 2) && !rocks.near(spot, 3) && radiusUnder(spot) > SEA_RADIUS,
@@ -872,7 +876,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const hear = (heard: typeof simulation, monsters: ReturnType<typeof wendigo.noises>, ears: CameraPose, seconds: number) => {
     const isOutside = heard === simulation;
     const { position } = heard.walker();
-    const whales = whalesHeard(herd.whales, ears.eye, simulation.seconds());
+    const whales = whalesHeard(herd.whales, ears.eye, simulation.seconds(), simulation.sun());
     const treading = giants.heard();
     const { head } = heard.body();
     const flown = simulation.gliding.isFlying() ? simulation.gliding.flight() : null;
@@ -1070,7 +1074,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     },
   };
 
-  const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: document.getElementById('hour') }, [speedElement, document.querySelector('[data-speed]')]);
+  const hourElement = document.getElementById('hour');
+  if (hourElement) bindHourDrag(hourElement, planetTurn.turnBy, signal);
+  const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: hourElement }, [speedElement, document.querySelector('[data-speed]')]);
   const helpWithPortals = (): PortalHelp => {
     const help = making.help();
     return help === 'not-yet' && revealing.stage() === 'absent' ? 'none' : help;
@@ -1081,7 +1087,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     sound.slow(motion.openness());
     if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0 });
     sound.play();
-    const clock = localClock(simulation.walker().position, simulation.seconds());
+    const clock = simulation.clockAt(simulation.walker().position);
     menu.paint(frameSeconds, clock.hour);
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);

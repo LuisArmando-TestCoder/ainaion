@@ -4,6 +4,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { liftAt, type Medusa, MEDUSA_KINDS, type MedusaKindName, type MedusaPose } from './medusa.ts';
 import { nightCurrentAt } from './night-current.ts';
+import type { SunAt } from './planet-turn.ts';
 import { sunDirection } from './sky.ts';
 import { PLANET } from './terrain-params.ts';
 
@@ -58,6 +59,7 @@ export const MEDUSA_SHOAL = { leapSeconds: 0.5, settledSeconds: 30, settlingStep
 export interface Night {
   readonly skyline: (direction: Vec3) => number;
   readonly closed: readonly Capsule[];
+  readonly sunAt?: SunAt;
 }
 
 export interface MedusaShoal {
@@ -108,8 +110,8 @@ export function darkNear(direction: Vec3, sun: Vec3): Vec3 {
   return normalize(add(scale(outward, Math.sqrt(1 - D.darkEnough ** 2)), scale(sun, D.darkEnough)));
 }
 
-function placeOf(flock: number, watcher: Vec3, seconds: number): Vec3 {
-  const around = darkNear(normalize(watcher), sunDirection(seconds));
+function placeUnder(sun: Vec3, flock: number, watcher: Vec3, seconds: number): Vec3 {
+  const around = darkNear(normalize(watcher), sun);
   const turn = flock * GOLDEN + (TAU * seconds) / D.places.turnsIn;
   const aside = anyPerpendicular(around);
   const offset = add(scale(aside, Math.cos(turn)), scale(cross(around, aside), Math.sin(turn)));
@@ -140,7 +142,8 @@ function givesWay(body: Capsule, other: Capsule): Vec3 {
   return scale(normalize(away), D.pushes * near * near);
 }
 
-export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyline, closed }: Night, viewer: Vec3, now: number): MedusaShoal {
+export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyline, closed, sunAt = sunDirection }: Night, viewer: Vec3, now: number): MedusaShoal {
+  const placeOf = (flock: number, watcher: Vec3, seconds: number): Vec3 => placeUnder(sunAt(seconds), flock, watcher, seconds);
   const medusas = flocks.flat();
   const flockAt = flocks.flatMap((flock, index) => flock.map(() => index));
   let swimmers: readonly Swimmer[] = [];
@@ -226,7 +229,7 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     const goals = flocks.map((_, flock) => placeOf(flock, watcher, seconds));
     const soon = middles.map((middle, flock) => add(middle, scale(driftOf(flock), D.room.foresees)));
     const rooms = flocks.map((_, flock) => makingRoom(middles, soon, flock));
-    const sun = sunDirection(seconds);
+    const sun = sunAt(seconds);
     const foreseen = swimmers.map(({ medusa, at, axis, velocity, turning }) => bodyOf(medusa, add(at, scale(velocity, D.foresees)), normalize(add(axis, scale(cross(turning, axis), D.foresees)))));
     const being: Capsule = { from: watcher, to: add(watcher, scale(normalize(watcher), D.walker.tall)), radius: D.walker.wide };
     const bodies = [...foreseen, being, ...closed];
@@ -262,7 +265,7 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
       const others = flocks.map((_, index) => middleOf(index)).filter((_, index) => index !== flock);
       const isFree = (place: Vec3): boolean => nearestTo(place) >= MEDUSA_SHOAL.outOfSight && others.every((other) => distanceBetween(place, scale(normalize(other), length(place))) > D.room.metres);
       const offsets = [NOWHERE, ...[0, 0.35, -0.35, 0.7, -0.7].map((turn) => scale(rotateAround(outward, normalize(goal), turn), MEDUSA_SHOAL.outOfSight + D.places.apart))];
-      const place = offsets.map((offset) => darkNear(normalize(add(goal, offset)), sunDirection(seconds))).find((up) => isFree(scale(up, length(middle))));
+      const place = offsets.map((offset) => darkNear(normalize(add(goal, offset)), sunAt(seconds))).find((up) => isFree(scale(up, length(middle))));
       if (!place) return;
       const fresh = laid(watcher, seconds, place);
       swimmers = swimmers.map((swimmer, index) => (swimmer.flock === flock ? fresh[index]! : swimmer));

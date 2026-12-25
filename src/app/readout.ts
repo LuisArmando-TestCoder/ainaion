@@ -1,4 +1,4 @@
-/** @central The numbers in the corners: the local hour, and how fast the world is drawn. The hour is always kept up, and the speed is written only while it can be seen. */
+/** @central The numbers in the corners: the local hour, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
 
@@ -66,15 +66,18 @@ export function createReadout(clockPlaces: ClockPlaces, speedElements: readonly 
   let frames = 0;
   let seconds = 0;
   let wasShown = false;
+  let hourShown = '';
   return {
     record: (stats, clock, isShown) => {
+      const hour = hourText(clock);
+      if (hour !== hourShown) write(clockPlaces.inWorld, [hour]);
+      hourShown = hour;
       frames++;
       seconds += stats.frameSeconds;
       const isDue = frames >= REFRESH_FRAMES || (isShown && !wasShown);
       wasShown = isShown;
       if (!isDue) return;
       write(clockPlaces.inMenu, clockLines(clock));
-      write(clockPlaces.inWorld, [hourText(clock)]);
       if (isShown) {
         const speeds = speedLines(stats, seconds / frames);
         for (const element of speedElements) write(element, speeds);

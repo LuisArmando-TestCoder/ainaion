@@ -87,6 +87,7 @@ export * from './sanctuary-site.ts';
 export * from './sand-bed.ts';
 export * from './sand-params.ts';
 export * from './sand.wgsl.ts';
+export * from './planet-turn.ts';
 export * from './sky.ts';
 export * from './canyon-route.ts';
 export * from './stair-plan.ts';
