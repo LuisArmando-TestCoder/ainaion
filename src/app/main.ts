@@ -165,12 +165,14 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const roomScene = createRoomScene(gpu.device, roomPass, room, entrance, { input, camera, view, latch });
   const gaze = createGaze();
   const invitation = document.getElementById('invitation');
+  const ask = (asked: ReturnType<typeof askedOf>): void => {
+    if (invitation && invitation.dataset.asks !== asked) invitation.dataset.asks = asked;
+  };
   const stepInRoom = (seconds: number): void => {
     roomScene.step(seconds);
     const { eye, target } = camera.pose();
     if (roomScene.isBeingSteered()) gaze.step(normalize(sub(target, eye)), room.simulation.walker().position, seconds);
-    const asked = meetsTheWendigo ? askedOf(roomScene.isBeingSteered(), gaze, room.simulation.monster()) : 'nothing';
-    if (invitation && invitation.dataset.asks !== asked) invitation.dataset.asks = asked;
+    ask(meetsTheWendigo ? askedOf(roomScene.isBeingSteered(), gaze, room.simulation.monster()) : 'nothing');
   };
   let scene: Scene = { step: stepInRoom, draw: roomScene.draw };
   let paceOfTime = (): number => 1;
@@ -721,7 +723,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const enterWorld = (): void => {
     seeing = sightThrough(sight, travel.lag);
     scene = worldScene;
-    if (invitation) invitation.dataset.asks = 'nothing';
+    ask('nothing');
     if (!isFrozen) drawWorld = draw;
     roomPass.close();
     showWorld();
@@ -758,6 +760,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       const { orbit, pitch } = input.looks();
       arrival = createArrival(destination, simulation.ground, { heading, orbit, pitch });
       isInRoom = false;
+      ask('nothing');
       seeing = sightThrough(sight, travel.lag, () => OPEN_SIGHT);
       heading = arrival.heading;
       view.carry(() => heading);
