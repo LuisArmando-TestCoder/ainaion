@@ -1,7 +1,8 @@
 /** @central Where gardens stand. A lattice over the planet decides from the world seed which cells hold one, and each site carries its own turned frame. This is only the places: what grows in them is garden.ts, and the ground beneath them is ground.ts, which both build on it. */
 import { cross, normalize, type Vec3 } from '../math/vec3.ts';
 import { hash3 } from './noise.ts';
-import { PLANET } from './terrain-params.ts';
+import { wildHeight } from './terrain.ts';
+import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const GARDENS = {
   latticeMetres: 120,
@@ -101,4 +102,8 @@ export function gardenSites(seed: number): readonly GardenSite[] {
     }
   }
   return sites;
+}
+
+export function liesInWater(site: GardenSite, seed: number): boolean {
+  return wildHeight(site.centre[0], site.centre[1], site.centre[2], seed) < TERRAIN.seaLevel;
 }

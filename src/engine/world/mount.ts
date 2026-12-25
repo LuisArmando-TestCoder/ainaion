@@ -1,9 +1,11 @@
-/** @central The one great mountain: a shield as wide as the open country allows, after Olympus on Mars, with a level summit that carries the temple. It is found from the world seed alone, on the ground near the equator that lies farthest from every garden, and it is ground like any other, so feet, plants, shadows and the giants all follow it. Its flanks show the striped earth of the coloured ranges, and the country around it is green. The way up is a straight strip along `ahead`, kept free of gullies for the stairs. MOUNT holds the size, all lengths in metres along the ground from the middle. */
+/** @central The one great mountain: a shield as wide as the open country allows, after Olympus on Mars, with a level summit that carries the temple. It stands under the midnight sun: the planet's axis leans its pole towards the sun, and of all the places with room between the gardens, and so far from every sanctuary in the sea that its shore does not cut into the summit, the mountain takes the one where the sun stays highest at midnight, never below `lowestSun` (the sine of its height), so the sun circles the summit and never sets. It is found from the world seed alone, and it is ground like any other, so feet, plants, shadows and the giants all follow it. Its flanks show the striped earth of the coloured ranges, and the country around it is green, a summer meadow kept warm by the sun that never sets, with the snow of the pole beginning past it. The way up is a straight strip along `ahead`, kept free of gullies for the stairs, on the side where the country before the stairs is level and dry. MOUNT holds the size, all lengths in metres along the ground from the middle. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { gardenSites } from './garden-sites.ts';
+import { gardenSites, liesInWater } from './garden-sites.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
-import { FIRST_HOME } from './sky.ts';
-import { PLANET } from './terrain-params.ts';
+import { sierraLift } from './sierra.ts';
+import { FIRST_HOME, midnightSun } from './sky.ts';
+import { wildHeight } from './terrain.ts';
+import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 
 export const MOUNT = {
@@ -28,13 +30,16 @@ export const MOUNT = {
   greenEnds: 245,
   greenDryness: 0.12,
   warmth: 2,
-  approach: { to: 192, half: 13 },
+  warmFull: 160,
+  warmEnds: 200,
+  approach: { to: 192, half: 13, looksEvery: 8, aboveSea: 0.5, highest: 9 },
   clear: 134,
   roadKeepsOff: 112,
-  directions: 5000,
-  highestLatitude: 0.25,
+  directions: 40000,
+  lowestSun: 0.1,
   fromHome: 420,
-  roomiest: 155,
+  fromGardens: 150,
+  fromSanctuaries: 225,
   bearings: 48,
 } as const;
 
@@ -51,17 +56,28 @@ const metresBetween = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, Math.m
 const within = (metres: number): number => Math.cos(metres / PLANET.radius);
 export const summitRadius = PLANET.radius + M.low + M.tall;
 
+function hasLevelWay(up: Vec3, ahead: Vec3, seed: number): boolean {
+  const { to, looksEvery, aboveSea, highest } = M.approach;
+  const steps = Array.from({ length: Math.ceil((to - M.reach + M.joins) / looksEvery) + 1 }, (_, step) => M.reach - M.joins + step * looksEvery);
+  return steps.every((metres) => {
+    const place = add(scale(up, Math.cos(metres / PLANET.radius)), scale(ahead, Math.sin(metres / PLANET.radius)));
+    const height = wildHeight(...scale(place, PLANET.radius), seed) + sierraLift(place, seed);
+    return height > TERRAIN.seaLevel + aboveSea && height < highest;
+  });
+}
+
 function findMount(seed: number): Mount | undefined {
-  const gardens = gardenSites(seed).map(({ centre }) => normalize(centre));
-  let best: { readonly up: Vec3; readonly room: number } | undefined;
+  const sites = gardenSites(seed).map((site) => ({ garden: normalize(site.centre), room: liesInWater(site, seed) ? M.fromSanctuaries : M.fromGardens }));
+  const gardens = sites.map(({ garden }) => garden);
+  const hasRoom = (up: Vec3): boolean => sites.every(({ garden, room }) => metresBetween(garden, up) >= room);
+  let best: { readonly up: Vec3; readonly sun: number } | undefined;
   for (let index = 0; index < M.directions; index++) {
     const height = 1 - (2 * (index + 0.5)) / M.directions;
-    if (Math.abs(height) > M.highestLatitude) continue;
     const ring = Math.sqrt(1 - height * height);
     const up: Vec3 = [ring * Math.cos(index * GOLDEN_TURN), height, ring * Math.sin(index * GOLDEN_TURN)];
-    if (metresBetween(up, FIRST_HOME) < M.fromHome) continue;
-    const room = Math.min(...gardens.map((garden) => metresBetween(garden, up)));
-    if (room > (best?.room ?? M.roomiest)) best = { up, room };
+    const sun = midnightSun(up);
+    if (sun <= (best?.sun ?? M.lowestSun) || metresBetween(up, FIRST_HOME) < M.fromHome || !hasRoom(up)) continue;
+    best = { up, sun };
   }
   if (!best) return undefined;
   const { up } = best;
@@ -70,7 +86,9 @@ function findMount(seed: number): Mount | undefined {
   const toward = (turn: number): Vec3 => normalize([0, 1, 2].map((axis) => east[axis]! * Math.cos(turn) + north[axis]! * Math.sin(turn)) as unknown as Vec3);
   const near = gardens.filter((garden) => metresBetween(garden, up) < M.greenEnds);
   const openness = (ahead: Vec3): number => Math.min(...near.map((garden) => metresBetween(garden, normalize([0, 1, 2].map((axis) => up[axis]! + (ahead[axis]! * M.reach) / PLANET.radius) as unknown as Vec3))));
-  const ahead = Array.from({ length: M.bearings }, (_, bearing) => toward((bearing / M.bearings) * FULL_TURN)).reduce((open, next) => (openness(next) > openness(open) ? next : open));
+  const bearings = Array.from({ length: M.bearings }, (_, bearing) => toward((bearing / M.bearings) * FULL_TURN));
+  const level = bearings.filter((ahead) => hasLevelWay(up, ahead, seed));
+  const ahead = (level.length > 0 ? level : bearings).reduce((open, next) => (openness(next) > openness(open) ? next : open));
   return { up, ahead, aside: cross(ahead, up) };
 }
 
@@ -154,8 +172,8 @@ export function greenedByMount(dry: number, direction: Vec3, seed: number): numb
 
 export function warmedByMount(snowLine: number, direction: Vec3, seed: number): number {
   const mount = mountOf(seed);
-  if (!mount || dot(direction, mount.up) < within(M.greenEnds)) return snowLine;
-  return snowLine - M.warmth * (1 - smoothstep(M.greenFull, M.greenEnds, metresBetween(direction, mount.up)));
+  if (!mount || dot(direction, mount.up) < within(M.warmEnds)) return snowLine;
+  return snowLine - M.warmth * (1 - smoothstep(M.warmFull, M.warmEnds, metresBetween(direction, mount.up)));
 }
 
 const f = (value: number): string => value.toFixed(7);
@@ -232,7 +250,7 @@ fn greenedByMount(dry: f32, direction: vec3f) -> f32 {
 }
 
 fn warmedByMount(direction: vec3f) -> f32 {
-  return ${f(-M.warmth)} * (1.0 - smoothstep(${f(M.greenFull)}, ${f(M.greenEnds)}, metresFromMount(direction)));
+  return ${f(-M.warmth)} * (1.0 - smoothstep(${f(M.warmFull)}, ${f(M.warmEnds)}, metresFromMount(direction)));
 }
 `;
 }

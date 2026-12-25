@@ -1,7 +1,7 @@
 /** @central The ground as the world has it: the wild terrain, with room made for what is built on it. Around a structure the land is cut under a wide shallow cone that starts just past its last step, a little below the sea, so a hill gives way in a slope with no cliff or seam, and ground that was already lower stays as it was. After that every garden on dry land gets its mesa (mesas.ts), so a garden and the portal in it always stand on level ground. How wide each sanctuary may be is decided here too, from its own dice and from how near its neighbours stand. The great mountain (mount.ts) is laid over the wild ground first; only the giants' road is still planned on the land as it was without it, and led round its foot. Everything that asks how high the ground is, on the CPU or the GPU, asks surfaceHeight. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
-import { GARDENS, gardenSites, type GardenSite } from './garden-sites.ts';
+import { GARDENS, gardenSites, liesInWater, type GardenSite } from './garden-sites.ts';
 import { levelledBy, type Mesas, mesasWgsl, metresOverSea, planMesasPatiently } from './mesas.ts';
 import { hash3, smoothMin } from './noise.ts';
 import { mountWgsl, raisedByMount } from './mount.ts';
@@ -44,10 +44,6 @@ const perSeed = <T>(make: (seed: number) => T): ((seed: number) => T) => {
     return fresh;
   };
 };
-
-export function liesInWater(site: GardenSite, seed: number): boolean {
-  return wildHeight(site.centre[0], site.centre[1], site.centre[2], seed) < TERRAIN.seaLevel;
-}
 
 export const sanctuaryRooms = perSeed((seed): readonly SanctuaryRoom[] => {
   const sites = gardenSites(seed).map((site) => ({ site, up: normalize(site.centre), isWet: liesInWater(site, seed) }));

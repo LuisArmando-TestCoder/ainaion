@@ -1,6 +1,6 @@
-/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
+/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree that would leave the being no room to walk past its neighbour is not planted. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
 import { hurried, type Patient } from '../math/patience.ts';
-import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { anyPerpendicular, add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
 import { type Cell, createCellGrid } from './cell-grid.ts';
 import { FACES, faceSpotOf, type FaceSpot } from './cube-sphere.ts';
@@ -34,6 +34,7 @@ export const FOREST = {
   largest: 1.2,
   widens: 0.16,
   pathMargin: 2.5,
+  passes: 0.5,
   trunkTop: 7,
   variants: 3,
   stepsAside: 0.6,
@@ -153,6 +154,9 @@ function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, ce
   return entersWay(tree) ? undefined : tree;
 }
 
+const collarOf = ({ kind, size }: PlantedTree): number => KINDS[kind].collar * size;
+const gapBetween = (tree: PlantedTree, other: PlantedTree): number => distanceBetween(tree.foot, other.foot) - collarOf(tree) - collarOf(other);
+
 export function clearOfGrounds(planet: Planet, glades: readonly { readonly up: Vec3; readonly metres: number }[] = []): Clearance {
   const kept = [...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), metres: GARDENS.radius })), ...clearingsOf(planet.seed).map(({ up, radius }) => ({ up, metres: radius })), ...glades];
   return (direction, metres) => kept.every((ground) => metresBetween(ground.up, direction) > ground.metres + metres);
@@ -195,7 +199,7 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
     for (let column = 0; column < FOREST.cellsPerPlot; column++) {
       const cell = { face: first.face, column: first.column + column, row: first.row + bed.row };
       const tree = treeInCell(planet, isClear, entersWay, cell);
-      if (!tree) continue;
+      if (!tree || bed.trees.some((other) => gapBetween(tree, other) <= FOREST.passes)) continue;
       bed.slots[cellInPlot(cell)] = bed.trees.length;
       bed.trees.push(tree);
     }
@@ -265,13 +269,13 @@ export function radiusOnTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3, g
   const tree = forest.treeAt(direction, spot);
   if (!tree) return groundRadius;
   const metres = metresBetween(tree.up, direction);
-  return metres < KINDS[tree.kind].collar * tree.size ? Math.max(groundRadius, groundRadius + FOREST.trunkTop) : groundRadius;
+  return metres < collarOf(tree) ? Math.max(groundRadius, groundRadius + FOREST.trunkTop) : groundRadius;
 }
 
 export function clearOfTrunk(forest: Pick<Forest, 'treeAt'>, direction: Vec3): Vec3 {
   const tree = forest.treeAt(direction);
   if (!tree) return direction;
-  const reach = KINDS[tree.kind].collar * tree.size + FOREST.stepsAside;
+  const reach = collarOf(tree) + FOREST.stepsAside;
   if (metresBetween(tree.up, direction) >= reach) return direction;
   return normalize(add(tree.foot, scale(tree.ahead, reach)));
 }

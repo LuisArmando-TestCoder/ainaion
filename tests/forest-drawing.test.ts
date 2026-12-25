@@ -36,12 +36,13 @@ test('every tree close by is listed once for each band it stands in, and runs ne
 test('trees behind the lens, behind a portal and beyond the horizon are passed over', () => {
   const [right, ahead] = [standing.ahead, standing.up];
   const forward = add([0, 0, 0], right);
-  const planes = sidePlanes(multiply(perspectiveReversedInfinite(1, 1.7, 0.1), lookAt(eye, add(eye, forward), ahead)));
+  const planesToward = (way: Vec3): ReturnType<typeof sidePlanes> => sidePlanes(multiply(perspectiveReversedInfinite(1, 1.7, 0.1), lookAt(eye, add(eye, way), ahead)));
   const all = createTreeLists().sort(plots, { eye, planes: [] });
-  const seen = createTreeLists().sort(plots, { eye, planes });
+  const [seen, behind] = [forward, scale(forward, -1)].map((way) => createTreeLists().sort(plots, { eye, planes: planesToward(way) })) as [readonly TreeRun[], readonly TreeRun[]];
   const beyond = createTreeLists().sort(plots, { eye, planes: [[forward[0], forward[1], forward[2], -1000]] });
   assert.ok(drawnBy(all) < trees.length / 2, 'the far side of the planet is not listed');
-  assert.ok(drawnBy(seen) < drawnBy(all) * 0.6 && drawnBy(seen) > 0);
+  assert.ok(drawnBy(seen) > 0 && drawnBy(behind) > 0);
+  assert.ok(drawnBy(seen) + drawnBy(behind) < drawnBy(all) * 0.75, 'trees outside the view are passed over');
   assert.equal(drawnBy(beyond), 0);
 });
 
