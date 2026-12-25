@@ -1,5 +1,6 @@
 /** @central Everything on a giant that hangs loose: wings, tail, feathers, plumes, ribbons. Each joint bends away from the shape the model was made in and is pulled back to it like a damped spring. What bends it is physical: the push felt when the body speeds up, slows down, tips or turns, and the air it moves through. Each joint also follows the bend of the joint before it, a moment later, so a pull at the root travels down a ribbon as a wave. A bend is measured against the solid body that carries it and never fed back into the push, so no joint can feed another one more than it was given, and nothing can whip or run away. `springs` is how fast a joint answers, in radians a second, at the root and at the tip. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
+import { keepTuples } from '../../math/packed.ts';
 import type { Restore } from '../../math/restore.ts';
 import { joined, turnBetween, undone } from '../../math/quaternion.ts';
 import { add, cross, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
@@ -125,7 +126,7 @@ export function createLooseParts(asset: GiantAsset, build: LooseBuild = FULL_SIZ
   const joints = jointsOf(asset, build);
   let bends: Vec3[] = asset.bones.map(() => NONE);
   let speeds: Vec3[] = asset.bones.map(() => NONE);
-  let motions = new Map<number, Motion>();
+  const motions = new Map<number, Motion>();
   let elapsed = 0;
 
   const carriedPlace = (placed: PlacedGiant, { carrier, fromCarrier }: Joint): Vec3 => add(placed.places[carrier]!, rotateByQuaternion(placed.turns[carrier]!, fromCarrier));
@@ -175,8 +176,12 @@ export function createLooseParts(asset: GiantAsset, build: LooseBuild = FULL_SIZ
       lay(placed, ({ bone }) => bends[bone]!);
     },
     keep: () => {
-      const kept = { bends: [...bends], speeds: [...speeds], motions: new Map(motions), elapsed };
-      return () => ({ bends, speeds, motions, elapsed } = kept);
+      const kept = elapsed;
+      const [bendsKept, speedsKept] = [keepTuples(bends), keepTuples(speeds)];
+      return () => {
+        [bends, speeds, elapsed] = [bendsKept(), speedsKept(), kept];
+        motions.clear();
+      };
     },
   };
 }

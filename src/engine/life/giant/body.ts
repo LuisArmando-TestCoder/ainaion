@@ -1,5 +1,6 @@
 /** @central The solid part of a giant at one moment: hips, spine, neck, head, legs. The feet decide everything. The ground under the four feet, smoothed over the step ahead and behind, sets how high and how tilted the body rides, the hips and the chest rise over whichever leg is carrying them, the body sinks far enough, and ahead of time, for the leg that will stretch most in the next moments, and then each leg folds to meet its foot. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
+import { keepTuples } from '../../math/packed.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout } from '../../math/quaternion.ts';
 import { add, dot, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createSteps, cycleOf, type Foot, frameTurn, type GiantTerrain, heading, type Steps, wave } from './gait.ts';
@@ -11,6 +12,11 @@ import type { Route, RouteFrame } from './route.ts';
 export interface PlacedGiant {
   readonly turns: Quaternion[];
   readonly places: Vec3[];
+}
+
+export function keepPlaced({ turns, places }: PlacedGiant): () => PlacedGiant {
+  const [turnsKept, placesKept] = [keepTuples(turns), keepTuples(places)];
+  return () => ({ turns: turnsKept(), places: placesKept() });
 }
 
 export interface Bearing {

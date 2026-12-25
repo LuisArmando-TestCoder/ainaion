@@ -7,6 +7,7 @@ export * from './even-net.ts';
 export * from './frustum.ts';
 export * from './mat4.ts';
 export * from './min-heap.ts';
+export * from './packed.ts';
 export * from './pose.ts';
 export * from './patience.ts';
 export * from './quaternion.ts';

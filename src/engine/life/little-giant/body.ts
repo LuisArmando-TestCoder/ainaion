@@ -3,7 +3,7 @@ import type { Restore } from '../../math/restore.ts';
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../../math/quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import type { PlacedGiant } from '../giant/body.ts';
+import { keepPlaced, type PlacedGiant } from '../giant/body.ts';
 import { carriedGiant } from '../giant/bones.ts';
 import { createLeg, foldLeg, type Leg } from '../giant/leg.ts';
 import { createLooseParts } from '../giant/loose.ts';
@@ -165,6 +165,17 @@ export function createLittleBody(asset: GiantAsset, surface: Surface, start: Cou
     loose.settle(placed);
   };
   settle(start, feetAtStart);
+  const keptNow = (): Restore => {
+    const kept = { ride, elapsed };
+    const placedKept = keepPlaced(placed);
+    const restoreLoose = loose.keep();
+    return () => {
+      ({ ride, elapsed } = kept);
+      placed = placedKept();
+      restoreLoose();
+    };
+  };
+  let lastKept = { of: placed, restore: keptNow() };
   return {
     placed: () => placed,
     beak: () => placed.places[neck[4]!]!,
@@ -189,12 +200,8 @@ export function createLittleBody(asset: GiantAsset, surface: Surface, start: Cou
       loose.step(placed, wind, seconds);
     },
     keep: () => {
-      const kept = { ride, placed, elapsed };
-      const restoreLoose = loose.keep();
-      return () => {
-        ({ ride, placed, elapsed } = kept);
-        restoreLoose();
-      };
+      if (lastKept.of !== placed) lastKept = { of: placed, restore: keptNow() };
+      return lastKept.restore;
     },
     carry: (passage) => {
       const before = length(placed.places[hips]!);

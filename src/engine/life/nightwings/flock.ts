@@ -79,7 +79,7 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
   const speeds = new Float64Array(count * 3);
   const pushes = new Float64Array(count * 3);
   const hurry = new Float64Array(count);
-  const startledAt = new Float64Array(count).fill(NEVER);
+  let startledAt = new Float64Array(count).fill(NEVER);
   const own = Array.from({ length: count }, () => [rng(), rng(), rng()] as const);
   const near: (readonly number[])[] = Array.from({ length: count }, () => []);
   const read = (from: Float64Array, index: number): Vec3 => [from[index * 3]!, from[index * 3 + 1]!, from[index * 3 + 2]!];
@@ -126,7 +126,7 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
       const place = read(places, index);
       const scare = close.find((each) => distanceBetween(each, place) < NIGHTWING_FRIGHT.scaredWithin);
       if (!scare) continue;
-      if (!isFrightened()) for (let each = 0; each < count; each++) startledAt[each] = now + distanceBetween(scare, read(places, each)) / NIGHTWING_FRIGHT.spreadsAt + rng() * NIGHTWING_FRIGHT.dawdles;
+      if (!isFrightened()) startledAt = startledAt.map((_, each) => now + distanceBetween(scare, read(places, each)) / NIGHTWING_FRIGHT.spreadsAt + rng() * NIGHTWING_FRIGHT.dawdles);
       calmAt = now + between(NIGHTWING_FRIGHT.fliesFor);
       return;
     }
@@ -244,17 +244,13 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
     count,
     isFrightened,
     keep: () => {
-      const kept = { now, steps, calmAt, travelled, middle, whim, lastWhim };
-      const [placesKept, speedsKept, pushesKept, hurryKept, startledKept] = [places, speeds, pushes, hurry, startledAt].map((each) => each.slice()) as [Float64Array, Float64Array, Float64Array, Float64Array, Float64Array];
-      const nearKept = [...near];
+      const kept = { now, steps, calmAt, travelled, middle, whim, lastWhim, startledAt };
+      const flying = [places, speeds, pushes, hurry];
+      const flyingKept = flying.map((each) => Float32Array.from(each));
       return () => {
-        ({ now, steps, calmAt, travelled, middle, whim, lastWhim } = kept);
-        places.set(placesKept);
-        speeds.set(speedsKept);
-        pushes.set(pushesKept);
-        hurry.set(hurryKept);
-        startledAt.set(startledKept);
-        nearKept.forEach((each, index) => (near[index] = each));
+        ({ now, steps, calmAt, travelled, middle, whim, lastWhim, startledAt } = kept);
+        flying.forEach((each, index) => each.set(flyingKept[index]!));
+        near.fill([]);
       };
     },
     travelled: () => travelled,

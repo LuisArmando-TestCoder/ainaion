@@ -1,5 +1,6 @@
 /** @central Where the medusas swim. Each kind has one flock, and every medusa is about as tall as the being that watches them. The flocks chase the night: each has a place around the watcher, or at the nearest edge of the dark while the watcher stands in the day, and drifts there with the turning planet. No path is laid out. Each medusa is carried by the night current, keeps loosely with its flock, wheels around its middle, winds a slow spiral around its own course, and gives way before its strands touch a neighbour, the watcher or the tree of light. Flocks steer around each other as a whole, and over trees and rocks. The body turns towards its course like a soft spring, and the bell bends after it. A flock left far behind, under the horizon of everyone who looks, is carried to a nearer place that is still under it. Only a leap of the clock lays the flocks down anew. */
 import { type Capsule, nearestOn } from '../math/capsule.ts';
+import { keepTuples } from '../math/packed.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { liftAt, type Medusa, MEDUSA_KINDS, type MedusaKindName, type MedusaPose } from './medusa.ts';
@@ -92,6 +93,12 @@ interface Swimmer {
   readonly floor: number;
   readonly wanted: Wish;
 }
+
+const VECTORS_EACH = 9;
+type SwimmerVectors = readonly [Vec3, Vec3, Vec3, Vec3, Vec3, Vec3, Vec3, Vec3, Vec3];
+
+const vectorsOf = ({ at, velocity, course, axis, side, turning, bend, wanted, beat, floor }: Swimmer): SwimmerVectors => [at, velocity, course, axis, side, turning, bend, wanted.velocity, [wanted.hurry, beat, floor]];
+const swimmerFrom = (swimmer: Swimmer, [at, velocity, course, axis, side, turning, bend, wish, [hurry, beat, floor]]: SwimmerVectors): Swimmer => ({ ...swimmer, at, velocity, course, axis, side, turning, bend, beat, floor, wanted: { velocity: wish, hurry } });
 
 const TAU = 2 * Math.PI;
 const GOLDEN = 2.399963;
@@ -301,10 +308,13 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     lay,
     middleOf,
     keep: () => {
-      const kept = { swimmers, last, tick };
+      const kept = { last, tick };
+      const vectorsKept = keepTuples(swimmers.flatMap(vectorsOf));
       return () => {
+        const vectors = vectorsKept();
         before = swimmers;
-        ({ swimmers, last, tick } = kept);
+        swimmers = swimmers.map((swimmer, index) => swimmerFrom(swimmer, vectors.slice(index * VECTORS_EACH, (index + 1) * VECTORS_EACH) as readonly Vec3[] as SwimmerVectors));
+        ({ last, tick } = kept);
       };
     },
     step: (watcher, seconds, eyes = []) => {

@@ -2,7 +2,7 @@
 import type { Block } from '../../math/blocks.ts';
 import type { Restore } from '../../math/restore.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Bearing, createGiantBody, type PlacedGiant, WALKING } from './body.ts';
+import { type Bearing, createGiantBody, keepPlaced, type PlacedGiant, WALKING } from './body.ts';
 import { packGiantBones } from './bones.ts';
 import { cycleOf, type Foot, type Footfall, type GiantTerrain } from './gait.ts';
 import { createLooseParts } from './loose.ts';
@@ -185,10 +185,12 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
       placed = now;
     },
     keep: () => {
-      const kept = { travelled, elapsed, placed, legs, stands };
+      const kept = { travelled, elapsed, legs, stands };
+      const placedKept = placed && keepPlaced(placed);
       const restoreLoose = placed && loose.keep();
       return () => {
-        ({ travelled, elapsed, placed, legs, stands } = kept);
+        ({ travelled, elapsed, legs, stands } = kept);
+        placed = placedKept?.();
         steps = [];
         restoreLoose?.();
       };
