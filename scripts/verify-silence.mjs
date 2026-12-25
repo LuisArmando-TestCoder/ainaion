@@ -117,9 +117,7 @@ const downTheStairs = () => page.evaluate(async () => {
   }
 });
 const throughOwnPortal = async () => {
-  await pick('sand');
   await page.evaluate(() => window.ainaion.givePortals());
-  await play(1);
   await openOwnPortal(page);
   await faceOwnPortal(page);
   await page.keyboard.down('KeyW');

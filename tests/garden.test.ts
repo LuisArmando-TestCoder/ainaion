@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GARDENS, gardenSiteNear, gardenSites, type GardenSite } from '../src/engine/world/garden-sites.ts';
-import { gardenAt, gardenFolds, gardenGround, gardenIsAligned, type GardenGround } from '../src/engine/world/garden.ts';
+import { normalize, type Vec3 } from '../src/engine/math/index.ts';
+import { buildPlanet, FIRST_HOME, templeOn } from '../src/engine/world/index.ts';
+import { gardenAt, gardenFolds, gardenGround, gardenIsAligned, gateOf, looksAcrossAt, nearestGardenGate, type GardenGate, type GardenGround } from '../src/engine/world/garden.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 0.25;
@@ -104,4 +106,13 @@ test('an aligned garden repeats itself around the hub as many times as it has fo
 test('no two gardens share a plan', () => {
   const plans = gardenSites(WORLD_SEED).map((site) => plan(site.id).join());
   assert.equal(new Set(plans).size, plans.length);
+});
+
+test('the garden he is taken to never looks across at the great temple, which would be drawn whole behind it', () => {
+  const temple = templeOn(buildPlanet(WORLD_SEED))!;
+  const isOpen = (gate: GardenGate): boolean => !looksAcrossAt(gate, temple.up);
+  const closed = gardenSites(WORLD_SEED).map(gateOf).filter((gate) => !isOpen(gate));
+  assert.ok(closed.length > 0);
+  const starts: readonly Vec3[] = [normalize(FIRST_HOME), ...closed.map(({ at }) => at)];
+  for (const from of starts) assert.ok(isOpen(nearestGardenGate(from, WORLD_SEED, isOpen)!));
 });

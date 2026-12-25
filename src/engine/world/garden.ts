@@ -142,7 +142,14 @@ export function gateOf(site: GardenSite): GardenGate {
   return { at, facing: [-site.north[0], -site.north[1], -site.north[2]] };
 }
 
-export function nearestGardenGate(from: Vec3, seed: number): GardenGate | undefined {
+export function looksAcrossAt({ at, facing }: GardenGate, landmark: Vec3): boolean {
+  const upward = dot(landmark, at);
+  const isNear = Math.acos(Math.min(1, upward)) * PLANET.radius < GARDENS.looksAcrossMetres;
+  const along = normalize([landmark[0] - at[0] * upward, landmark[1] - at[1] * upward, landmark[2] - at[2] * upward]);
+  return isNear && dot(along, facing) > GARDENS.looksAcrossCosine;
+}
+
+export function nearestGardenGate(from: Vec3, seed: number, isOpen: (gate: GardenGate) => boolean = () => true): GardenGate | undefined {
   const heightOf = (site: GardenSite): number => surfaceHeight(site.centre[0], site.centre[1], site.centre[2], seed);
   const dry = gardenSites(seed).filter((site) => heightOf(site) > TERRAIN.seaLevel + GARDENS.dryAboveSea);
   if (dry.length === 0) return undefined;
@@ -151,5 +158,6 @@ export function nearestGardenGate(from: Vec3, seed: number): GardenGate | undefi
     const radius = PLANET.radius + heightOf(site);
     return biomeAt([up[0] * radius, up[1] * radius, up[2] * radius], up, seed).meadow > GARDENS.greenAboveMeadow;
   });
-  return gateOf((green.length > 0 ? green : dry).reduce((best, site) => (dot(site.centre, from) > dot(best.centre, from) ? site : best)));
+  const open = green.filter((site) => isOpen(gateOf(site)));
+  return gateOf([open, green, dry].find((sites) => sites.length > 0)!.reduce((best, site) => (dot(site.centre, from) > dot(best.centre, from) ? site : best)));
 }

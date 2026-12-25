@@ -34,6 +34,8 @@ export const GARDENS = {
   bedDensity: 0.9,
   gateViewMetres: 5,
   gateGladeMetres: 7,
+  looksAcrossMetres: 300,
+  looksAcrossCosine: 0.5,
   dryAboveSea: 1,
   greenAboveMeadow: 0.7,
   pathTint: [0.62, 0.55, 0.44],
