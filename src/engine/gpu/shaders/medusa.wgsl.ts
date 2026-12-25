@@ -5,7 +5,7 @@ import { CUT_WGSL } from './cut.wgsl.ts';
 import { MEDUSA_BODY_WGSL } from './medusa-body.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export const BELL_GRID = { along: 48, across: 144 } as const;
+export const BELL_GRID = { along: 48, across: 288 } as const;
 export const WING_GRID = { along: 448, across: 8 } as const;
 export const THREAD_GRID = { along: 72, across: 1 } as const;
 export const BELL_LAYERS = 2;
@@ -26,6 +26,8 @@ export const MEDUSA_LOOK = {
   heartTight: 6.5,
   moonlight: [0.36, 0.62, 0.7],
   shine: [0.75, 0.95, 1.25],
+  tints: 0.55,
+  tintsAtRim: 0.5,
 } as const;
 
 const L = MEDUSA_LOOK;
@@ -154,6 +156,24 @@ fn bellFragment(in: BellOut, @builtin(front_facing) isFront: bool) -> @location(
   light += tintOfNight(n, body.axis.xyz) * (0.015 + 0.05 * along);
   let fringe = 1.0 - 0.5 * hem;
   return vec4f(light * shown, cover * fringe * shown);
+}
+
+fn jellyTint(body: Medusa, v: f32) -> vec3f {
+  let jelly = mix(body.crown.rgb, body.veil.rgb, smoothstep(0.1, 0.8, v)) + body.rim.rgb * 0.15;
+  return jelly / max(max(jelly.r, jelly.g), jelly.b);
+}
+
+@fragment
+fn tintFragment(in: BellOut) -> @location(0) vec4f {
+  if (cutAway(in.world)) {
+    discard;
+    return vec4f(1.0);
+  }
+  let body = medusas[in.which.x];
+  let facing = abs(dot(normalize(in.normal), normalize(frame.camera.xyz - in.world)));
+  let thick = ${f(L.tints)} + ${f(L.tintsAtRim)} * (min(1.0 / max(facing, 0.2), 5.0) - 1.0);
+  let through = pow(max(jellyTint(body, in.spot.x), vec3f(0.04)), vec3f(thick));
+  return vec4f(mix(vec3f(1.0), through, body.look.y), 1.0);
 }
 
 fn tintOfNight(n: vec3f, up: vec3f) -> vec3f {

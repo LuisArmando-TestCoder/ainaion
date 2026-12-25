@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MEDUSA_BODY } from '../src/engine/gpu/medusa-layout.ts';
-import { levelFor, MEDUSA_DETAIL, MEDUSA_LEVELS, type MedusaLevel, medusasInView, medusasWatched, packMedusa, shownUnder, stepsFor } from '../src/engine/gpu/medusa-pass.ts';
+import { closestOf, levelFor, MEDUSA_DETAIL, MEDUSA_LEVELS, type MedusaLevel, medusasInView, medusasWatched, packMedusa, sharpnessOf, shownUnder, stepsFor } from '../src/engine/gpu/medusa-pass.ts';
 import { MEDUSA_WATER } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { BELL_GRID, BELL_LAYERS, WING_GRID } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { add, anyPerpendicular, distanceBetween, dot, invert, length, lookAt, multiply, nearestOn, normalize, mix, perspectiveReversedInfinite, scale, sidePlanes, sphereTouches, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { stridedGridIndices } from '../src/engine/mesh/strided-grid.ts';
 import { bodyOf, createMedusaShoal, DAY_SECONDS, darkNear, FIRST_HOME, liftAt, MEDUSA, MEDUSA_DANCE, MEDUSA_FLOCKS, MEDUSA_KINDS, MEDUSA_SHOAL, type MedusaPose, nightCurrentAt, PLANET, squeezeAt, sunDirection } from '../src/engine/world/index.ts';
 
-const MOST_POINTS = 0.52e6;
+const MOST_POINTS = { near: 0.52e6, close: 0.7e6 };
+const ROUND_ENOUGH = 24;
 const SHARES = { middle: 0.25, far: 0.07, tiny: 0.02, speck: 0.006 };
 const STEP = 1 / 20;
 const FASTEST = 3.6;
@@ -41,7 +42,7 @@ test('a farther medusa uses the corners of the near one, reaches the same edge a
     return stridedGridIndices(BELL_GRID, ...bell).length * BELL_LAYERS * 2 + stridedGridIndices(WING_GRID, ...wing).length * MEDUSA.arms * MEDUSA.wings + threads * 146 + motes * 4;
   };
   const lastCorner = (WING_GRID.along + 1) * (WING_GRID.across + 1) - 1;
-  assert.ok(pointsOf(MEDUSA_LEVELS.near) < MOST_POINTS, `${pointsOf(MEDUSA_LEVELS.near)} points`);
+  for (const name of ['close', 'near'] as const) assert.ok(pointsOf(MEDUSA_LEVELS[name]) < MOST_POINTS[name], `${name}: ${pointsOf(MEDUSA_LEVELS[name])} points`);
   for (const name of ['middle', 'far', 'tiny', 'speck'] as const) {
     assert.equal(stridedGridIndices(WING_GRID, ...MEDUSA_LEVELS[name].wing).reduce((most, corner) => Math.max(most, corner)), lastCorner);
     assert.ok(pointsOf(MEDUSA_LEVELS[name]) < SHARES[name] * pointsOf(MEDUSA_LEVELS.near), `${name}: ${pointsOf(MEDUSA_LEVELS[name])} points`);
@@ -157,6 +158,29 @@ test('a medusa is moved and drawn only while the player or a portal looks its wa
   assert.deepEqual([...medusasWatched(shoal.medusas, { ...awayFrom, window })], medusasInView(shoal.medusas, towards).map(({ slot }) => slot));
   const byDay = { ...towards, sun: normalize(middle) };
   assert.equal(medusasInView(shoal.medusas, byDay).length, 0);
+});
+
+test('only the medusa that is near and looked at has the finest body, and a struggling computer never makes it coarse', () => {
+  const medusa = { ...MEDUSA_FLOCKS[0]![0]!, radius: 0.33 };
+  const poseAt = (at: Vec3): MedusaPose => ({ at, axis: [0, 1, 0], side: [1, 0, 0], bend: [0, 0, 0], beat: 0, presence: 1 });
+  const closestAmong = (places: readonly Vec3[]): number | undefined => {
+    const view = { ...lookingAt([0, 480, 0], [0, 480, -10], places.map(poseAt), [0, 1, 0]), detail: 0 };
+    const shoal = places.map(() => medusa);
+    return closestOf(shoal, medusasInView(shoal, view), view);
+  };
+  assert.equal(closestAmong([[0, 480, -6], [0, 480, -2.5], [1, 480, -4]]), 1);
+  assert.equal(closestAmong([[1.6, 480, -2.8], [0, 480, -3]]), 1);
+  assert.equal(closestAmong([[0, 480, 2]]), undefined);
+  assert.equal(closestAmong([[0, 480, -9]]), undefined);
+  const { close } = MEDUSA_LEVELS;
+  assert.deepEqual([close.bell, close.wing], [[1, 1], [1, 1]]);
+});
+
+test('on a struggling computer a medusa within a few metres still has a round bell', () => {
+  for (const metres of [1, 2, 3, 6]) {
+    const [, around] = MEDUSA_LEVELS[levelFor((0.33 / metres) * sharpnessOf(0))].bell;
+    assert.ok(BELL_GRID.across / around >= ROUND_ENOUGH, `${BELL_GRID.across / around} sides at ${metres} metres`);
+  }
 });
 
 test('a part of the screen holds only what shows in that part', () => {

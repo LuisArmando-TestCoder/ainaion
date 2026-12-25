@@ -1,11 +1,11 @@
-/** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has. */
+/** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has, but a struggling computer never thins them below `leastShare`. The one medusa that is near and looked at has the finest body of all, however slow the frames are, and what shows through it takes the colour of its jelly. */
 import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { stridedGridIndices } from '../mesh/strided-grid.ts';
 import { MEDUSA, MEDUSA_KINDS, type Medusa, type MedusaPose } from '../world/medusa.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
-import type { ScreenRegion } from '../world/portal.ts';
+import { projected, type ScreenRegion } from '../world/portal.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { MEDUSA_BODY } from './medusa-layout.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -15,6 +15,9 @@ import { BELL_GRID, BELL_LAYERS, medusaWgsl, QUAD_VERTICES, THREAD_GRID, WING_GR
 import type { FrameView } from './view.ts';
 
 export const MEDUSA_DETAIL = {
+  closeFrom: 0.055,
+  asideCounts: 1.5,
+  leastShare: 0.4,
   nearFrom: 0.14,
   middleFrom: 0.06,
   farFrom: 0.02,
@@ -33,11 +36,12 @@ export interface MedusaLevel {
 }
 
 export const MEDUSA_LEVELS = {
-  near: { bell: [1, 1], wing: [1, 1], threads: MEDUSA.threads, motes: MEDUSA.motes },
-  middle: { bell: [2, 3], wing: [2, 2], threads: 30, motes: 160 },
-  far: { bell: [4, 6], wing: [4, 4], threads: 20, motes: 90 },
-  tiny: { bell: [6, 12], wing: [8, 8], threads: 9, motes: 24 },
-  speck: { bell: [12, 24], wing: [32, 8], threads: 3, motes: 8 },
+  close: { bell: [1, 1], wing: [1, 1], threads: MEDUSA.threads, motes: MEDUSA.motes },
+  near: { bell: [1, 2], wing: [1, 1], threads: MEDUSA.threads, motes: MEDUSA.motes },
+  middle: { bell: [2, 6], wing: [2, 2], threads: 30, motes: 160 },
+  far: { bell: [4, 12], wing: [4, 4], threads: 20, motes: 90 },
+  tiny: { bell: [6, 24], wing: [8, 8], threads: 9, motes: 24 },
+  speck: { bell: [12, 48], wing: [32, 8], threads: 3, motes: 8 },
 } as const satisfies Readonly<Record<string, MedusaLevel>>;
 
 type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'medusas' | 'sun'>;
@@ -48,18 +52,40 @@ export interface MedusaPass {
   readonly draw: (encoder: GPUCommandEncoder, view: Watching, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
+interface Painting {
+  readonly cullMode?: GPUCullMode;
+  readonly finish?: string;
+  readonly blend?: GPUBlendState;
+}
+
 const KNOT_BYTES = 48;
 const LONGEST_PASS = MEDUSA_WATER.mostSteps * MEDUSA_WATER.longestStep;
 const WINGS = MEDUSA.arms * MEDUSA.wings;
 const NOWHERE: Vec3 = [0, 0, 0];
 const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+const TINTS: GPUBlendState = { color: { srcFactor: 'zero', dstFactor: 'src' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const COLOURS = ['crown', 'veil', 'rim', 'heart', 'armRoot', 'armMiddle', 'armTip', 'thread'] as const;
 
-export function levelFor(size: number): keyof typeof MEDUSA_LEVELS {
+export type MedusaLevelName = keyof typeof MEDUSA_LEVELS;
+
+export function levelFor(size: number): MedusaLevelName {
   if (size > MEDUSA_DETAIL.nearFrom) return 'near';
   if (size > MEDUSA_DETAIL.middleFrom) return 'middle';
   if (size > MEDUSA_DETAIL.farFrom) return 'far';
   return size > MEDUSA_DETAIL.tinyFrom ? 'tiny' : 'speck';
+}
+
+export const sharpnessOf = (detail: number): number => Math.max(MEDUSA_DETAIL.leastShare, detail);
+
+export function closestOf(shoal: readonly Medusa[], seen: readonly MedusaInView[], { viewProjection, medusas }: Watching): number | undefined {
+  const looked = seen
+    .map(({ slot, away }) => {
+      const [x, y, ahead] = projected(viewProjection, medusas[slot]!.at);
+      const size = shoal[slot]!.radius / away;
+      return { slot, size, share: ahead > 0 ? size / (1 + (MEDUSA_DETAIL.asideCounts * (x * x + y * y)) / (ahead * ahead)) : 0 };
+    })
+    .filter(({ size, share }) => size > MEDUSA_DETAIL.closeFrom && share > 0);
+  return looked.reduce<(typeof looked)[number] | undefined>((best, one) => (best && best.share >= one.share ? best : one), undefined)?.slot;
 }
 
 export function stepsFor(passed: number): number {
@@ -160,17 +186,18 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   const cells = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label: 'medusas', layout, entries: [{ binding: 0, resource: { buffer: frame } }, ...buffers, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: cells }] });
   const module = device.createShaderModule({ label: 'medusas', code: medusaWgsl() });
-  const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, cullMode: GPUCullMode = 'none'): Late<GPURenderPipeline> =>
+  const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, { cullMode = 'none', finish = part, blend = OVER }: Painting = {}): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: `${part}Vertex` },
-      fragment: { module, entryPoint: `${part}Fragment`, targets: [{ format: SCENE_FORMAT, blend: OVER }] },
+      fragment: { module, entryPoint: `${finish}Fragment`, targets: [{ format: SCENE_FORMAT, blend }] },
       primitive: { topology, cullMode },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
     });
-  const bellInside = pipelineOf('medusa bell inside', 'bell', 'triangle-list', 'back');
-  const bellOutside = pipelineOf('medusa bell outside', 'bell', 'triangle-list', 'front');
+  const bellInside = pipelineOf('medusa bell inside', 'bell', 'triangle-list', { cullMode: 'back' });
+  const bellOutside = pipelineOf('medusa bell outside', 'bell', 'triangle-list', { cullMode: 'front' });
+  const bellTint = pipelineOf('medusa bell tint', 'bell', 'triangle-list', { cullMode: 'front', finish: 'tint', blend: TINTS });
   const wings = pipelineOf('medusa arms', 'wing', 'triangle-list');
   const threads = pipelineOf('medusa threads', 'thread', 'triangle-strip');
   const motes = pipelineOf('medusa motes', 'mote', 'triangle-strip');
@@ -181,7 +208,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
     return { buffer, count: indices.length };
   };
   const drawnAs = ({ bell, wing, threads: threadCount, motes: moteCount }: MedusaLevel) => ({ bell: cornersOf(stridedGridIndices(BELL_GRID, ...bell)), wing: cornersOf(stridedGridIndices(WING_GRID, ...wing)), threads: threadCount, motes: moteCount });
-  const levels = { near: drawnAs(MEDUSA_LEVELS.near), middle: drawnAs(MEDUSA_LEVELS.middle), far: drawnAs(MEDUSA_LEVELS.far), tiny: drawnAs(MEDUSA_LEVELS.tiny), speck: drawnAs(MEDUSA_LEVELS.speck) };
+  const levels = { close: drawnAs(MEDUSA_LEVELS.close), near: drawnAs(MEDUSA_LEVELS.near), middle: drawnAs(MEDUSA_LEVELS.middle), far: drawnAs(MEDUSA_LEVELS.far), tiny: drawnAs(MEDUSA_LEVELS.tiny), speck: drawnAs(MEDUSA_LEVELS.speck) };
 
   let shown: readonly MedusaPose[] = [];
   let steppedTo = -Infinity;
@@ -238,13 +265,16 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
       });
       confine(pass, region, output);
       pass.setBindGroup(0, group);
+      const closest = closestOf(shoal, seen, view);
       seen.forEach(({ slot, away }) => {
-        const detail = levels[levelFor((shoal[slot]!.radius / away) * view.detail)];
+        const isClosest = slot === closest;
+        const detail = levels[isClosest ? 'close' : levelFor((shoal[slot]!.radius / away) * sharpnessOf(view.detail))];
         const spun = (pipeline: Late<GPURenderPipeline>, first: number, layers: number): void => {
           pass.setPipeline(pipeline.now);
           pass.setIndexBuffer(detail.bell.buffer, 'uint32');
           pass.drawIndexed(detail.bell.count, layers, 0, 0, slot * BELL_LAYERS + first);
         };
+        if (isClosest) spun(bellTint, 0, 1);
         pass.setPipeline(halo.now);
         pass.draw(QUAD_VERTICES, 1, 0, slot);
         spun(bellInside, 0, BELL_LAYERS);
