@@ -1,15 +1,10 @@
-/** @central The materials things are built of, painted by their own grain: wood whose fibres and hair cracks run along the piece they are in, metal worn dull with a breath of rust or verdigris, stone made of many small crystals with blotches, fine cracks and a skin one can feel. Every detail fades before it grows smaller than a pixel, so nothing flickers. `alongOf` reads from a corner's last number the way its piece runs, which the shapes wrote there (mesh/work-shapes.ts). */
+/** @central The materials things are built of, painted by their own grain: boards laid side by side in old wood (old-wood.wgsl.ts), metal worn dull with a breath of rust or verdigris, stone made of many small crystals with blotches, fine cracks and a skin one can feel. Every detail fades before it grows smaller than a pixel, so nothing flickers. `alongOf` reads from a corner's last number the way its piece runs, which the shapes wrote there (mesh/work-shapes.ts). */
 import { TEMPLE_MOSS } from '../../mesh/temple-moss.ts';
 import { WORK_ALONG } from '../../mesh/work-shapes.ts';
-import { f } from './wgsl-values.ts';
+import { OLD_WOOD, OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const WORK_GRAIN = {
-  stretch: 0.045,
-  figure: 0.2,
-  fibre: 0.24,
-  crack: 0.5,
-  crackWide: 0.045,
-  paintLetsThrough: 0.62,
   rust: 0.2,
   speckles: 150,
   blotches: 0.2,
@@ -19,6 +14,7 @@ export const WORK_GRAIN = {
 const G = WORK_GRAIN;
 
 export const WORK_MATERIALS_WGSL = `
+${OLD_WOOD_WGSL}
 fn matterOf(code: f32) -> u32 {
   return u32(code) % ${WORK_ALONG.matters}u;
 }
@@ -28,38 +24,6 @@ fn alongOf(code: f32) -> vec3f {
   let flat_ = vec2f(f32(packed % ${WORK_ALONG.steps + 1}u), f32(packed / ${WORK_ALONG.steps + 1}u)) / ${f(WORK_ALONG.steps / 2)} - 1.0;
   let high = 1.0 - abs(flat_.x) - abs(flat_.y);
   return normalize(vec3f(flat_.x, high, flat_.y));
-}
-
-fn keptAt(size: f32, pixel: f32) -> f32 {
-  return 1.0 - smoothstep(0.2 * size, 0.55 * size, pixel);
-}
-
-struct Pixel {
-  right: vec3f,
-  down: vec3f,
-}
-
-fn pixelAcross(pixel: Pixel, along: vec3f) -> f32 {
-  return max(length(pixel.right - along * dot(pixel.right, along)), length(pixel.down - along * dot(pixel.down, along)));
-}
-
-fn woodAt(p: vec3f, along: vec3f, pixel: Pixel) -> f32 {
-  let wide = pixelAcross(pixel, along);
-  if (wide > 0.12) {
-    return 1.0;
-  }
-  let run = dot(p, along);
-  let across = p - along * run;
-  let figure = gradientNoise3((across + along * run * ${f(G.stretch)}) * 6.5, 401u);
-  let rings = sin((figure * 2.6 + dot(across, vec3f(5.1, 6.3, 5.7))) * 6.2831853);
-  var tone = 1.0 + ${f(G.figure)} * (0.55 * rings + figure) * keptAt(0.16, wide);
-  if (wide < 0.012) {
-    tone += ${f(G.fibre)} * gradientNoise3((across + along * run * 0.022) * 90.0, 402u) * keptAt(0.02, wide);
-    let split = abs(gradientNoise3((across + along * run * 0.05) * 12.0, 403u));
-    let where_ = smoothstep(0.12, 0.34, gradientNoise3((across + along * run * 0.4) * 2.3, 404u));
-    tone *= 1.0 - ${f(G.crack)} * (1.0 - smoothstep(0.0, ${f(G.crackWide)}, split)) * where_ * keptAt(0.02, wide);
-  }
-  return tone;
 }
 
 fn rustAt(p: vec3f, pixel: f32) -> f32 {
@@ -98,20 +62,34 @@ fn stoneAt(p: vec3f, n: vec3f, paint: vec3f, pixel: f32) -> vec3f {
   return mix(colour, vec3f(0.23, 0.25, 0.15), 0.3 * lichen);
 }
 
-fn boardsAt(p: vec3f, n: vec3f, along: vec3f, wide: f32, pixel: Pixel) -> vec2f {
+fn agedBoards(p: vec3f, n: vec3f, along: vec3f, paint: vec3f, wide: f32, weather: f32, worn: f32, pixel: Pixel) -> Aged {
   let side = normalize(cross(along, n) + vec3f(1e-5, 0.0, 0.0));
   let run = dot(p, along);
   let board = dot(p, side) / wide;
   let which = floor(board);
-  let length_ = run / 3.7 + 0.31 * which;
-  let own = f32(hash3(vec3i(i32(which), i32(floor(length_)), 5), 81u) & 255u) / 255.0;
+  let startsAt = f32(hash3(vec3i(i32(which), 2, 5), 449u) & 1023u) / 1023.0;
+  let length_ = run / 3.7 + startsAt;
+  let chance = hash3(vec3i(i32(which), i32(floor(length_)), 5), 81u);
+  let own = f32(chance & 255u) / 255.0;
+  let sun = f32((chance >> 8u) & 255u) / 255.0;
   let apart = pixelAcross(pixel, along);
-  let edge = min(fract(board), 1.0 - fract(board)) * wide;
+  let over = fract(board);
+  let edge = min(over, 1.0 - over) * wide;
   let end = min(fract(length_), 1.0 - fract(length_)) * 3.7;
-  let gap = 1.0 - smoothstep(0.003, 0.009, min(edge, end));
-  let nail = 1.0 - smoothstep(0.006, 0.01, length(vec2f(end - 0.05, abs(edge - 0.05))));
-  let grain = woodAt(p + along * own * 13.0 + side * own * 0.7, along, pixel);
-  return vec2f((0.72 + 0.5 * own) * grain * mix(1.0 - 0.012 / wide, 1.0 - 0.72 * gap, keptAt(0.05, apart)) * (1.0 - 0.5 * nail * keptAt(0.03, apart)), own);
+  let ragged = 0.003 * woodNoise(vec3f(run * 5.0, which * 3.7, 1.0), 450u) * keptAt(0.03, apart);
+  let gap = 1.0 - smoothstep(0.003, 0.011, min(edge, end) + ragged);
+  let round_ = (1.0 - smoothstep(0.0, 0.02, edge)) * keptAt(0.04, apart);
+  let nailed = vec2f(end - 0.05, abs(edge - 0.05));
+  let nail = (1.0 - smoothstep(0.006, 0.01, length(nailed))) * keptAt(0.03, apart);
+  let weeps = (1.0 - smoothstep(0.0, 0.075, length(nailed * vec2f(0.35, 1.6)))) * keptAt(0.06, apart) * sun;
+  let shifted = p + along * own * 13.0 + side * sun * 0.7;
+  let grain = grainOf(shifted, along, side, apart);
+  let patch_ = agePatches(p) + 0.5 * (sun - 0.5);
+  var colour = woodUnder(grain, patch_, paint, weather, worn) * (0.8 + 0.4 * own);
+  colour = mix(colour, ${vec3(OLD_WOOD.rust)}, clamp(0.85 * nail + 0.4 * weeps, 0.0, 1.0));
+  colour *= mix(1.0 - 0.012 / wide, 1.0 - 0.78 * gap, keptAt(0.05, apart)) * (1.0 - 0.12 * round_);
+  let cups = (0.09 * (over - 0.5) * weather + 0.045 * (own - 0.5) + 0.35 * round_ * sign(over - 0.5)) * keptAt(0.2, apart);
+  return Aged(colour, normalize(feltGrain(n, side, grain, weather, worn) + side * cups));
 }
 
 fn mossiness(p: vec3f) -> f32 {

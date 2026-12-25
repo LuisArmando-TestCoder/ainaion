@@ -51,12 +51,12 @@ export const GARDEN_FURNITURE: SolidSet<GardenObjectKind> = {
   lantern: { parts: STREET_LANTERN_PARTS, motion: 'float', reachMetres: 140, light: LAMP_LIGHTS.street },
   'pond lantern': { motion: 'bob', reachMetres: 140, light: LAMP_LIGHTS.pond, parts: [
     gardenPart(lathe([[0.03, 0.15], [0.08, 0.185], [0.17, 0.2], [0.26, 0.185], [0.31, 0.15]], 16), palettePaint('light'), { matter: 'lamp' }),
-    gardenPart(lathe([[-0.04, 0.2], [0.03, 0.21], [0.04, 0.16]], 16), WOOD),
-    gardenPart(lathe([[0.3, 0.155], [0.33, 0.155], [0.34, 0.11]], 16), WOOD),
+    gardenPart(lathe([[-0.04, 0.2], [0.03, 0.21], [0.04, 0.16]], 16), WOOD, { matter: 'post' }),
+    gardenPart(lathe([[0.3, 0.155], [0.33, 0.155], [0.34, 0.11]], 16), WOOD, { matter: 'post' }),
   ] },
-  fence: { motion: 'still', reachMetres: 140, parts: [gardenPart(moved(cane(1.2, 0.05), [0, -0.3, -1]), BAMBOO), gardenPart(moved(cane(1.2, 0.05), [0, -0.3, 1]), BAMBOO), gardenPart(rail(0.72), BAMBOO), gardenPart(rail(0.4), BAMBOO)] },
+  fence: { motion: 'still', reachMetres: 140, parts: [gardenPart(moved(cane(1.2, 0.05), [0, -0.3, -1]), BAMBOO, { matter: 'post' }), gardenPart(moved(cane(1.2, 0.05), [0, -0.3, 1]), BAMBOO, { matter: 'post' }), gardenPart(rail(0.72), BAMBOO, { matter: 'beam' }), gardenPart(rail(0.4), BAMBOO, { matter: 'beam' })] },
   'garden gate': { parts: TORII_PARTS, motion: 'still', reachMetres: 140 },
-  bench: { motion: 'still', reachMetres: 140, parts: [...[-0.17, 0, 0.17].map((x) => gardenPart(plank(x, 0.46, 0.75, 0.075, 0.025), WOOD)), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD)))] },
+  bench: { motion: 'still', reachMetres: 140, parts: [...[-0.17, 0, 0.17].map((x) => gardenPart(plank(x, 0.46, 0.75, 0.075, 0.025), WOOD, { matter: 'beam' })), ...[-0.15, 0.15].flatMap((x) => [-0.58, 0.58].map((z) => gardenPart(benchLeg(x, z), WOOD, { matter: 'post' })))] },
 };
 
 export const GARDEN_OBJECTS = {

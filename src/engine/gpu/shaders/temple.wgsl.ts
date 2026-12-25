@@ -4,6 +4,7 @@ import { lampFlames } from '../../mesh/temple-courts.ts';
 import { longestCloth } from '../../mesh/temple-hangings.ts';
 import { HANGINGS } from '../../world/hangings.ts';
 import { SHRINE } from '../../world/shrine.ts';
+import { TEMPLE } from '../../world/temple.ts';
 import { SOLIDS } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -12,7 +13,7 @@ import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { HALL_LIGHT, TEMPLE_LIGHT_WGSL } from './temple-light.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { WORK_GRAIN, WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
+import { WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
 
 export const TEMPLE_LOOK = {
   brick: 0.46,
@@ -24,12 +25,16 @@ export const TEMPLE_LOOK = {
   underLamps: 2.2,
   nightGlass: 0.55,
   goldShine: 1.1,
+  underEaves: 0.42,
+  indoors: 0.16,
+  boards: 0.24,
   dullAtMidnight: 0.85,
   goneByLens: 1.7,
   clearOfLens: 3,
 } as const;
 
 const { hall, well } = SHRINE;
+const { walk } = TEMPLE;
 const matter = (name: WorkMatter): string => `${WORK_MATTERS.indexOf(name)}u`;
 
 export function templeWgsl(seed: number): string {
@@ -122,6 +127,25 @@ fn troddenAt(p: vec3f) -> f32 {
   let way = select(0.0, 1.0 - smoothstep(1.6, 3.0, abs(p.z)), p.x > 17.0);
   let court = 1.0 - smoothstep(9.5, 12.0, length(p.xz));
   return max(way, court);
+}
+
+fn walkHere(p: vec3f, soft: f32) -> f32 {
+  let along = smoothstep(${f(walk.from - 0.6)} - soft, ${f(walk.from - 0.6)} + soft, p.x) * (1.0 - smoothstep(${f(walk.to + 0.6)} - soft, ${f(walk.to + 0.6)} + soft, p.x));
+  let across = abs(p.z);
+  return along * smoothstep(${f(walk.inner)} - soft, ${f(walk.inner)} + soft, across) * (1.0 - smoothstep(${f(walk.outer)} - soft, ${f(walk.outer)} + soft, across));
+}
+
+fn weatherAt(p: vec3f, n: vec3f, isHall: bool) -> f32 {
+  let roofed = select(walkHere(p, 0.9) * (1.0 - smoothstep(5.7, 6.1, p.y)), 1.0 - smoothstep(${f(hall.front + 1.2)}, ${f(hall.front + 4.6)}, max(abs(p.x), abs(p.z) - ${f(hall.side - hall.front)})), isHall);
+  return clamp((0.68 + 0.32 * n.y) * mix(1.0, ${f(TEMPLE_LOOK.underEaves)}, roofed), 0.0, 1.0);
+}
+
+fn wornAt(p: vec3f, n: vec3f, isHall: bool) -> f32 {
+  if (n.y < 0.7 || isHall) {
+    return 0.0;
+  }
+  let middle = walkHere(p, 0.9) * (1.0 - smoothstep(0.5, 2.0, abs(abs(p.z) - ${f((walk.inner + walk.outer) / 2)}) + 0.5 * gradientNoise3(p * 0.5, 451u)));
+  return clamp(max(middle, 0.8 * troddenAt(p)), 0.0, 1.0);
 }
 
 fn roundel(q: vec2f, petals: f32) -> f32 {
@@ -330,9 +354,9 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       albedo = mix(albedo, vec3f(dot(albedo, vec3f(0.3, 0.5, 0.2))), frame.midnightDark.w * ${f(TEMPLE_LOOK.dullAtMidnight)});
     }
     var worldNormal = worldOf(in, n);
-    var wet = 0.0;
     var rust = 0.0;
-    var polish = 1.0;
+    var isDry = false;
+    let isHall = in.isHall == 1u;
     if (made == ${matter('stone')}) {
       albedo = stoneAt(p, n, albedo, foot_);
       if (in.isHall == 0u) {
@@ -342,12 +366,19 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       worldNormal = worldOf(in, n);
     } else if (made == ${matter('plaster')}) {
       albedo *= 1.0 - 0.22 * smoothstep(0.0, 0.6, gradientNoise3(p * vec3f(3.4, 0.35, 3.4), 323u)) + 0.06 * gradientNoise3(p * 6.0, 324u) * near;
-    } else if (made == ${matter('wood')}) {
-      albedo *= woodAt(p, in.along, pixel);
-    } else if (made == ${matter('lacquer')}) {
-      let grain = woodAt(p, in.along, pixel);
-      polish = 1.0 + 0.8 * (grain - 1.0);
-      albedo *= mix(1.0, grain, ${f(WORK_GRAIN.paintLetsThrough)}) * (1.0 + 0.1 * gradientNoise3(p * 0.9, 325u));
+    } else if (made == ${matter('wood')} || made == ${matter('lacquer')} || made == ${matter('planks')}) {
+      let weather = weatherAt(p, n, isHall);
+      var aged: Aged;
+      if (made == ${matter('lacquer')}) {
+        aged = agedPaint(p, n, in.along, albedo, weather, pixel);
+      } else if (made == ${matter('planks')}) {
+        aged = agedBoards(p, n, in.along, albedo, ${f(TEMPLE_LOOK.boards)}, weather, wornAt(p, n, isHall), pixel);
+      } else {
+        aged = agedWood(p, n, in.along, albedo, weather, 0.0, pixel);
+      }
+      albedo = aged.colour;
+      worldNormal = worldOf(in, aged.normal);
+      isDry = true;
     } else if (made == ${matter('gold')} || made == ${matter('bronze')}) {
       rust = rustAt(p, foot_);
       let worn = select(vec3f(0.3, 0.14, 0.045), vec3f(0.07, 0.2, 0.15), made == ${matter('bronze')});
@@ -359,21 +390,23 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       albedo = mossOver(albedo, p, n, 0.9 * pavingGap(p, foot_), 0.6 * troddenAt(p), foot_);
       n = stoneNormal(p, n, foot_);
       worldNormal = worldOf(in, n);
-    } else if (made == ${matter('planks')}) {
-      albedo *= boardsAt(p, n, in.along, 0.24, pixel).x;
-      wet = smoothstep(-0.25, 0.45, gradientNoise3(p * 0.33, 83u)) * step(0.7, n.y);
-      albedo *= 1.0 - 0.42 * wet;
     } else if (made == ${matter('bark')}) {
-      let layer = p.y * 9.0 + gradientNoise3(p * 1.7, 84u) * 0.7;
-      albedo *= 0.82 + 0.34 * gradientNoise3(p * vec3f(3.0, 9.0, 3.0), 85u) + 0.3 * smoothstep(0.35, 0.95, fract(layer)) * near;
-      albedo = mossOver(albedo, p, n, 0.4 * smoothstep(0.5, 0.9, fract(layer)) * near, 0.1, foot_);
+      let aged = agedBark(p, n, albedo, foot_);
+      albedo = mossOver(aged.colour, p, n, 0.4 * gradientNoise3(p * 5.0, 85u) * near, 0.1, foot_);
+      worldNormal = worldOf(in, aged.normal);
+      isDry = true;
     } else if (made == ${matter('moss')}) {
       albedo = mossPaint(p, albedo, foot_);
+      isDry = true;
     } else if (made == ${matter('rafters')}) {
       let isAcross = abs(n.x) > abs(n.z);
       let bar = fract(select(p.x, p.z, isAcross) / 0.34);
       let slope = normalize(select(vec3f(0.0, -n.z, n.y), vec3f(-n.y, n.x, 0.0), isAcross) + vec3f(1e-5));
-      albedo = mix(vec3f(0.32, 0.27, 0.2) * 0.4, albedo, mix(0.55, smoothstep(0.24, 0.29, abs(bar - 0.5)), near)) * mix(1.0, woodAt(p, slope, pixel), 0.8);
+      let isBar = mix(0.55, smoothstep(0.24, 0.29, abs(bar - 0.5)), near);
+      let aged = agedWood(p, n, slope, mix(vec3f(0.32, 0.27, 0.2) * 0.4, albedo, isBar), 0.3, 0.0, pixel);
+      albedo = aged.colour;
+      worldNormal = worldOf(in, aged.normal);
+      isDry = true;
     } else if (made == ${matter('gravel')}) {
       let out = length(p.xz);
       let ripple = out * 11.0 + 0.5 * gradientNoise3(p * 0.8, 88u);
@@ -389,7 +422,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       n = normalize(n + select(vec3f(bend, 0.0, 0.0), vec3f(0.0, 0.0, bend), isAcross));
       worldNormal = worldOf(in, n);
     }
-    var lit = litSurface(in.world, worldNormal, albedo, 1.0);
+    var lit = surfaceLight(in.world, worldNormal, albedo, 1.0, select(1.0, 0.0, isDry));
     let burns = 1.0 - smoothstep(${f(SOLIDS.fullGlowBelowSun)}, ${f(SOLIDS.glowsBelowSun)}, dot(sun, normalize(in.world)));
     if (burns > 0.0 && in.isHall == 0u && away < 90.0 && p.y < 9.0 && p.y > 0.0) {
       lit += albedo * vec3f(1.0, 0.56, 0.24) * underLamps(p, n) * burns * ${f(TEMPLE_LOOK.underLamps)};
@@ -397,11 +430,6 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     if (made == ${matter('gold')} || made == ${matter('tile')} || made == ${matter('bronze')}) {
       let shine = select(select(0.35, 0.9, made == ${matter('bronze')}), 1.0, made == ${matter('gold')}) * (1.0 - 1.6 * rust);
       lit += in.paint * shine * (pow(max(dot(worldNormal, normalize(sun + view)), 0.0), 34.0) * 0.9 * sunLight * sunVisibility(in.world + worldNormal * 0.05, sun, SHADOW_STEPS_NEAR) + skyAmbient(reflect(-view, worldNormal), sun) * 0.4);
-    }
-    if (wet > 0.0 || made == ${matter('lacquer')}) {
-      let glancing = pow(clamp(1.0 - dot(worldNormal, view), 0.0, 1.0), 4.0);
-      let gloss = select(0.16 * max(polish, 0.0), wet, wet > 0.0);
-      lit += gloss * ((0.03 + 0.5 * glancing) * skyAmbient(reflect(-view, worldNormal), sun) + pow(max(dot(worldNormal, normalize(sun + view)), 0.0), 90.0) * 0.5 * sunLight * sunVisibility(in.world + worldNormal * 0.05, sun, SHADOW_STEPS_NEAR));
     }
     if (made == ${matter('lantern')}) {
       let paper = paperLamp(p, dot(n, look), foot_);
@@ -454,10 +482,11 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   } else if (made == ${matter('mural')}) {
     albedo = select(vec3f(0.42, 0.09, 0.045) * (0.95 + 0.1 * gradientNoise3(p * 3.0, 66u)), inkLandscape(p, in.paint), isLow);
   } else if (made == ${matter('lacquer')}) {
-    let grain = woodAt(p, in.along, pixel);
-    albedo *= mix(1.0, grain, ${f(WORK_GRAIN.paintLetsThrough)}) * (1.0 + 0.1 * gradientNoise3(p * 0.9, 67u));
-    shine = ${f(HALL_LIGHT.lacquerShine)} * clamp(grain, 0.5, 1.2);
-    rough = 0.09;
+    let aged = agedPaint(p, n, in.along, albedo, ${f(TEMPLE_LOOK.indoors)}, pixel);
+    albedo = aged.colour;
+    n = aged.normal;
+    shine = ${f(HALL_LIGHT.woodShine)};
+    rough = 0.5;
   } else if (made == ${matter('painted')}) {
     albedo = beamPaint(p, in.paint);
   } else if (made == ${matter('coffer')}) {
@@ -468,9 +497,11 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     albedo = weavePaint(in.paint, near);
   } else if (made == ${matter('wood')}) {
     let panel = min(fract((p.x + p.z) / 0.62), 1.0 - fract((p.x + p.z) / 0.62));
-    albedo *= woodAt(p, in.along, pixel) * smoothstep(0.0, 0.03, panel);
-    shine = 0.12;
-    rough = 0.15;
+    let aged = agedWood(p, n, in.along, albedo, ${f(TEMPLE_LOOK.indoors)}, 0.3, pixel);
+    albedo = aged.colour * smoothstep(0.0, 0.03, panel);
+    n = aged.normal;
+    shine = ${f(HALL_LIGHT.woodShine)};
+    rough = 0.5;
   } else if (made == ${matter('gold')} || made == ${matter('bronze')} || made == ${matter('chime')}) {
     metal = 1.0;
     rough = select(0.12, 0.2, made == ${matter('bronze')});

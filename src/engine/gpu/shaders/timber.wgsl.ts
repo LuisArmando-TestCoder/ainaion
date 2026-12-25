@@ -169,7 +169,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
     albedo = woodAt(in, in.kind.x < 0.5, close);
   }
   let open = 0.62 + 0.38 * smoothstep(-0.6, 0.5, dot(normal, up));
-  let lit = litSurface(in.world, normal, albedo * open, open);
+  let lit = drySurface(in.world, normal, albedo * open, open);
   return vec4f(lit, ${f(TIMBER_LOOK.dryMark)});
 }
 `;

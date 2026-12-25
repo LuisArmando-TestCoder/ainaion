@@ -42,9 +42,9 @@ function pillar(side: 1 | -1): readonly GardenPart[] {
   const wedge = (x: 1 | -1): GardenPart => gardenPart(block([0.035, 0.03, 0.17], [x * 0.03, T.tieHeight + 0.13, side * inside(T.tieHeight)]), black, { faceted: true });
   return [
     gardenPart(lathe([[-0.5, 0.3], [0, 0.3], [0.05, 0.29], [0.1, 0.24], [0.12, 0.2]], 20, foot, lean), stone),
-    gardenPart(lathe([[0.08, r * 1.24], [0.38, r * 1.2], [0.41, r * 1.12], [0.42, r]], 20, foot, lean), black),
-    gardenPart(lathe([[0.3, r], [1.2, r * 0.98], [2.2, r * 0.9], [T.pillarHeight - 0.08, r * 0.82]], 20, foot, lean), vermilion),
-    gardenPart(lathe([[T.pillarHeight - 0.16, r * 0.9], [T.pillarHeight - 0.13, r * 1.25], [T.pillarHeight - 0.07, r * 1.32], [T.pillarHeight - 0.02, r * 1.25]], 20, foot, lean), vermilion),
+    gardenPart(lathe([[0.08, r * 1.24], [0.38, r * 1.2], [0.41, r * 1.12], [0.42, r]], 20, foot, lean), black, { matter: 'painted post' }),
+    gardenPart(lathe([[0.3, r], [1.2, r * 0.98], [2.2, r * 0.9], [T.pillarHeight - 0.08, r * 0.82]], 20, foot, lean), vermilion, { matter: 'painted post' }),
+    gardenPart(lathe([[T.pillarHeight - 0.16, r * 0.9], [T.pillarHeight - 0.13, r * 1.25], [T.pillarHeight - 0.07, r * 1.32], [T.pillarHeight - 0.02, r * 1.25]], 20, foot, lean), vermilion, { matter: 'painted post' }),
     wedge(1),
   ];
 }
@@ -73,12 +73,12 @@ function streamer(index: number): GardenPart {
 export const TORII_PARTS: readonly GardenPart[] = [
   ...pillar(-1),
   ...pillar(1),
-  gardenPart(beam(inside(T.tieHeight) + 0.42, 0.06, 0.1, () => T.tieHeight, 2), vermilion, { faceted: true }),
-  gardenPart(beam(T.lintelHalf, 0.12, 0.085, (z) => T.lintelHeight + sweep(z), 18, 0.5), vermilion, { faceted: true }),
-  gardenPart(beam(T.lintelHalf + 0.16, 0.16, 0.085, (z) => T.lintelHeight + 0.17 + sweep(z), 18, 0.9), vermilion, { faceted: true }),
-  gardenPart(beam(T.roofHalf, 0.25, 0.032, (z) => T.lintelHeight + 0.285 + sweep(z), 22, 1.6), black, { faceted: true }),
-  gardenPart(beam(T.roofHalf - 0.05, 0.11, 0.03, (z) => T.lintelHeight + 0.345 + sweep(z), 22, 1.6), black, { faceted: true }),
-  gardenPart(block([0.05, 0.21, 0.08], [0, T.tieHeight + 0.29, 0]), vermilion, { faceted: true }),
+  gardenPart(beam(inside(T.tieHeight) + 0.42, 0.06, 0.1, () => T.tieHeight, 2), vermilion, { faceted: true, matter: 'painted beam' }),
+  gardenPart(beam(T.lintelHalf, 0.12, 0.085, (z) => T.lintelHeight + sweep(z), 18, 0.5), vermilion, { faceted: true, matter: 'painted beam' }),
+  gardenPart(beam(T.lintelHalf + 0.16, 0.16, 0.085, (z) => T.lintelHeight + 0.17 + sweep(z), 18, 0.9), vermilion, { faceted: true, matter: 'painted beam' }),
+  gardenPart(beam(T.roofHalf, 0.25, 0.032, (z) => T.lintelHeight + 0.285 + sweep(z), 22, 1.6), black, { faceted: true, matter: 'painted beam' }),
+  gardenPart(beam(T.roofHalf - 0.05, 0.11, 0.03, (z) => T.lintelHeight + 0.345 + sweep(z), 22, 1.6), black, { faceted: true, matter: 'painted beam' }),
+  gardenPart(block([0.05, 0.21, 0.08], [0, T.tieHeight + 0.29, 0]), vermilion, { faceted: true, matter: 'painted post' }),
   gardenPart(block([0.075, 0.21, 0.16], [0, T.tieHeight + 0.3, 0]), ownPaint(TORII_PAINT.gold, 0.9, 'accent'), { faceted: true }),
   gardenPart(block([0.082, 0.175, 0.125], [0, T.tieHeight + 0.3, 0]), black, { faceted: true }),
   rope(),

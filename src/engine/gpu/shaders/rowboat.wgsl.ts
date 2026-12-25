@@ -1,7 +1,9 @@
-/** @central Paints the rowing boats: wood with grain running along each plank, worn paint that lets the wood show, a dark wet band by the waterline, and a soft shine where the varnish faces the sun. */
+/** @central Paints the rowing boats: old wood gone silver in uneven patches with grain running along each plank, faded paint that lets the wood show, and a dark wet band by the waterline. The varnish is long gone, so only a trace of shine is left on what is bronze. */
 import { BOAT_PAINTS } from '../../world/rowboat.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
+import { OLD_WOOD, OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const DRY_MARK = 2;
@@ -13,12 +15,13 @@ export const ROWBOAT_LOOK = {
   wearsBelow: 0.4,
   wetReaches: 0.07,
   wetDark: 0.5,
-  shine: 90,
-  shineGain: 0.55,
+  shine: 40,
+  shineGain: 0.05,
+  skyGain: 0.03,
+  silvers: 0.68,
   ownTint: 0.12,
 } as const;
 
-const f = (value: number): string => value.toFixed(4);
 const paints = Object.values(BOAT_PAINTS);
 
 export function rowboatWgsl(seed: number): string {
@@ -27,6 +30,7 @@ ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
+${OLD_WOOD_WGSL}
 
 struct Placed {
   turn: vec4f,
@@ -83,6 +87,9 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let wear = gradientNoise3(vec3f(in.grain * vec2f(2.6, 9.0), in.own * 3.1), 313u) + 0.35 * fibre;
   albedo = mix(albedo, BARE * (0.6 + 0.6 * streaks), smoothstep(${f(ROWBOAT_LOOK.wearsBelow)}, ${f(ROWBOAT_LOOK.wearsBelow + 0.12)}, wear) * (1.0 - grain) * 0.75);
   albedo *= 1.0 + ${f(ROWBOAT_LOOK.ownTint)} * sin(in.own * 12.9 + f32(in.paint) * 1.7);
+  let isWood = step(paint.a, 0.95);
+  let patch_ = agePatches(place * vec3f(1.0, 0.16, 2.0));
+  albedo = mix(albedo, ${vec3(OLD_WOOD.silver)} * (0.7 + 0.6 * streaks), isWood * clamp(${f(ROWBOAT_LOOK.silvers)} * (0.75 + patch_) * (0.35 + 0.65 * grain), 0.0, 0.75));
   let over = length(in.world) - SEA_RADIUS;
   let wet = 1.0 - smoothstep(0.02, ${f(ROWBOAT_LOOK.wetReaches)}, over + 0.02 * fibre);
   albedo *= 1.0 - ${f(ROWBOAT_LOOK.wetDark)} * wet * step(0.99, in.open);
@@ -90,10 +97,10 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let normal = normalize(in.normal);
   let n = select(normal, -normal, dot(normal, view) < 0.0 && in.open > 0.99);
   let sun = frame.sun.xyz;
-  let lit = litSurface(in.world, n, albedo * mix(in.open, 1.0, 0.25), in.open);
-  let shine = pow(max(dot(n, normalize(sun + view)), 0.0), ${f(ROWBOAT_LOOK.shine)}) * paint.a * ${f(ROWBOAT_LOOK.shineGain)};
+  let lit = surfaceLight(in.world, n, albedo * mix(in.open, 1.0, 0.25), in.open, 1.0 - isWood);
+  let shine = pow(max(dot(n, normalize(sun + view)), 0.0), ${f(ROWBOAT_LOOK.shine)}) * paint.a * mix(0.55, ${f(ROWBOAT_LOOK.shineGain)}, isWood);
   let seen = clamp(dot(lit, vec3f(0.333)) / max(dot(albedo, vec3f(0.333)), 0.01), 0.0, 6.0);
-  let skyShine = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * paint.a * 0.22 * in.open;
+  let skyShine = pow(max(1.0 - max(dot(n, view), 0.0), 0.0), 4.0) * paint.a * mix(0.22, ${f(ROWBOAT_LOOK.skyGain)}, isWood) * in.open;
   return vec4f(lit + shine * seen * vec3f(1.0, 0.92, 0.8) + skyShine * skyAmbient(reflect(-view, n), sun), select(1.0, ${f(DRY_MARK)}, in.open < 0.99));
 }
 `;

@@ -1,4 +1,4 @@
-/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, and pools of light laid over the ground. */
+/** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), and pools of light laid over the ground. */
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
@@ -7,6 +7,7 @@ import { LEAF_SNOW } from '../../world/leaf-snow.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import { MOTIONS, SOLIDS, SOLIDS_EACH, type Motion, type SolidSet } from '../../world/solid-set.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
@@ -31,6 +32,7 @@ ${PALETTE_BLEND_WGSL}
 ${PASSING_SHADE_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${FLOATING_LANTERN_WGSL}
+${OLD_WOOD_WGSL}
 struct Paint {
   own: vec4f,
   look: vec4f,
@@ -44,6 +46,9 @@ const REACHES = array<f32, ${kinds.length}>(${kinds.map((kind) => f(kind.reachMe
 const LAMP = ${matter('lamp')};
 const FLAME = ${matter('flame')};
 const LEAF = ${matter('leaf')};
+const POST = ${matter('post')};
+const BEAM = ${matter('beam')};
+const PAINTED_POST = ${matter('painted post')};
 const GLOW = ${vec3(SOLIDS.glow)};
 
 struct SolidIn {
@@ -63,6 +68,7 @@ struct SolidOut {
   @location(7) local: vec3f,
   @location(8) @interpolate(flat) snowPaint: vec3f,
   @location(9) @interpolate(flat) own: f32,
+  @location(10) facing: vec3f,
 }
 
 fn painted(paint: Paint, biome: u32, states: vec4f) -> vec3f {
@@ -145,6 +151,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   out.local = in.at.xyz;
   out.snowPaint = linearOfOklab(ruledThroughDay(biome, 3u, states));
   out.own = own;
+  out.facing = in.normal.xyz;
   return out;
 }
 
@@ -169,6 +176,7 @@ fn flameLight(in: SolidOut) -> vec3f {
 @fragment
 fn solidFragment(in: SolidOut) -> @location(0) vec4f {
   let facet = normalize(cross(dpdx(in.world), dpdy(in.world)));
+  let pixel = Pixel(dpdx(in.local), dpdy(in.local));
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -193,8 +201,19 @@ fn solidFragment(in: SolidOut) -> @location(0) vec4f {
     let grain = grainFacing(vec3i(floor(in.world * ${f(LEAF_SNOW.grainsPerMetre)})));
     sparkle = smoothstep(${f(LEAF_SNOW.sparkleFrom)}, 1.0, dot(grain, halfway)) * snow * (1.0 - smoothstep(${f(LEAF_SNOW.sparkleNear)}, ${f(LEAF_SNOW.sparkleFar)}, length(toCamera)));
   }
+  let isWood = in.matter >= POST;
+  if (isWood) {
+    let along = select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), in.matter == POST || in.matter == PAINTED_POST);
+    let place = in.local + vec3f(in.own * 53.0, 0.0, in.own * 31.0);
+    let weather = clamp(0.7 + 0.3 * dot(n, up), 0.0, 1.0);
+    if (in.matter > BEAM) {
+      color = agedPaint(place, normalize(in.facing + vec3f(0.0, 1e-4, 0.0)), along, color, weather, pixel).colour;
+    } else {
+      color = agedWood(place, normalize(in.facing + vec3f(0.0, 1e-4, 0.0)), along, color, weather, 0.0, pixel).colour;
+    }
+  }
   let lit = sunLight * clamp(dot(n, sun), 0.0, 1.0) + skyAmbient(n, sun) + groundLight(n, up, sun, sunLight);
-  let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * ${f(SOLIDS.shine)};
+  let shine = pow(max(dot(n, halfway), 0.0), ${f(SOLIDS.shineSharpness)}) * select(${f(SOLIDS.shine)}, 0.0, isWood);
   return vec4f(color * lit + sunLight * shine + sparkle * ${f(LEAF_SNOW.sparkle)} * (sunLight + skyAmbient(up, sun)) + in.glow, 1.0);
 }
 `;

@@ -179,7 +179,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   if (in.matter == ${matter('wood')}u) {
     let fibre = gradientNoise3(vec3f(in.lies.x * 7.0, in.lies.y * 22.0, 3.0), 422u);
     albedo = ${rgb(L.wood)} * (1.0 + 0.7 * fibre);
-    gloss = 0.35;
+    gloss = 0.04;
   } else if (in.matter == ${matter('lacquer')}u) {
     let cord = max(ruled(repeated(in.lies.x, 0.235), 0.011, 0.002), ruled(repeated(in.lies.x + 0.018, 0.235), 0.0035, 0.0015));
     albedo = mix(${rgb(L.lacquer)} * (1.0 + 0.25 * worn), ${rgb(L.gold)}, cord);

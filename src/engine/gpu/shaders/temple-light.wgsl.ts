@@ -19,7 +19,7 @@ export const HALL_LIGHT = {
   candleLight: 0.6,
   settled: [0.05, 0.04, 0.032],
   brickShine: 0.55,
-  lacquerShine: 0.35,
+  woodShine: 0.012,
 } as const;
 
 const H = HALL_LIGHT;
