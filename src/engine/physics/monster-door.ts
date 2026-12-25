@@ -1,4 +1,4 @@
-/** @central Turns the monster's door into a real pair of portals, and sets its body on both sides while it walks through: each copy is cut at the plane of its own portal. */
+/** @central Turns the monster's door into a real pair of portals outlined in ink, and sets its body on both sides while it walks through: each copy is cut at the plane of its own portal. */
 import type { Capsule } from '../life/creature-shape.ts';
 import type { Door, DoorSpot, Monster } from '../life/monster.ts';
 import { carriedSeat, type Seat } from '../life/wendigo-body.ts';
@@ -23,7 +23,8 @@ export function doorAt(spot: DoorSpot): Portal {
 }
 
 export function doorPair(door: Door): PortalPair {
-  return { near: { ...doorAt(door.here), openness: door.openness }, far: { ...doorAt(door.there), openness: door.openness } };
+  const poured = { openness: door.openness, outline: 'ink' } as const;
+  return { near: { ...doorAt(door.here), ...poured }, far: { ...doorAt(door.there), ...poured } };
 }
 
 export function throughDoor(door: Door): Passage {

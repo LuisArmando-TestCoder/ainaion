@@ -32,6 +32,8 @@ export interface PortalSize {
   readonly height: number;
 }
 
+export type PortalOutline = 'light' | 'ink';
+
 export interface Portal extends PortalSize {
   readonly origin: Vec3;
   readonly right: Vec3;
@@ -39,6 +41,7 @@ export interface Portal extends PortalSize {
   readonly normal: Vec3;
   readonly openness?: number;
   readonly isPlain?: boolean;
+  readonly outline?: PortalOutline;
 }
 
 export type Plane = readonly [number, number, number, number];

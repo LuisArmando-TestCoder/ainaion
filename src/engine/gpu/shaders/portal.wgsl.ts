@@ -1,20 +1,32 @@
-/** @central A portal's arch: its lines of light, and the window onto the view beyond. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. */
+/** @central A portal's arch: its outline, of light or of ink, and the window onto the view beyond. The hole and the room around it come measured from world/portal-opening.ts, and every outline has faded to nothing where that room ends, so it is never cut off. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. Ink marks itself like the white room's paper: no glow falls on it, and no gold is drawn around it or over it. */
 import { PORTAL } from '../../world/portal.ts';
+import { PORTAL_OPENING } from '../../world/portal-opening.ts';
+import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
+import { INK_WGSL } from './ink.wgsl.ts';
+import { WHITE_SIDE } from './white-side.wgsl.ts';
 
 export const PORTAL_SLOTS = 16;
-export const PORTAL_FLOATS = 16;
+export const PORTAL_FLOATS = 20;
 
 const f = (value: number): string => value.toFixed(3);
+const ofRoom = (metres: number): string => f(metres / PORTAL_OPENING.lightReach);
 
 export const PORTAL_WGSL = `
 ${FRAME.wgsl}
+${WORLD_WGSL}
+${INK_WGSL}
 
 struct PortalFrame {
-  origin: vec4f,
-  right: vec4f,
-  up: vec4f,
-  normal: vec4f,
+  middle: vec3f,
+  shows: f32,
+  right: vec3f,
+  halfWidth: f32,
+  up: vec3f,
+  halfHeight: f32,
+  normal: vec3f,
+  room: f32,
+  isInk: f32,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -22,7 +34,7 @@ struct PortalFrame {
 @group(0) @binding(2) var beyond: texture_2d<f32>;
 @group(0) @binding(3) var beyondSampler: sampler;
 
-const RIM = ${f(PORTAL.rim)};
+const PIXELS_BESIDE = 3.0;
 const LINE_CORE = vec3f(0.7, 3.4, 11.0);
 const LINE_GLOW = vec3f(0.05, 0.32, 1.0);
 
@@ -30,28 +42,28 @@ struct PortalOut {
   @builtin(position) clip: vec4f,
   @location(0) local: vec2f,
   @location(1) @interpolate(flat) which: u32,
+  @location(2) margin: f32,
 }
 
-struct ArchLight {
+struct Outline {
   light: vec3f,
+  ink: f32,
   isWindow: bool,
+}
+
+fn pixelMetresAt(world: vec3f) -> f32 {
+  let rows = transpose(frame.viewProjection);
+  return 2.0 * abs(dot(rows[3], vec4f(world, 1.0))) / (frame.screen.y * length(rows[1].xyz));
 }
 
 @vertex
 fn portalVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) which: u32) -> PortalOut {
   let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
   let portal = portals[which];
-  let local = corners[vertex] * (halfOf(portal) + vec2f(RIM * 1.5 * grandnessOf(portal))) * (1.5 - 0.5 * portal.right.w);
-  let world = portal.origin.xyz + portal.right.xyz * local.x + portal.up.xyz * local.y;
-  return PortalOut(frame.viewProjection * vec4f(world, 1.0), local, which);
-}
-
-fn halfOf(portal: PortalFrame) -> vec2f {
-  return vec2f(portal.normal.w, portal.up.w);
-}
-
-fn grandnessOf(portal: PortalFrame) -> f32 {
-  return sqrt(portal.up.w / ${f(PORTAL.height / 2)});
+  let margin = select(0.0, portal.room + PIXELS_BESIDE * pixelMetresAt(portal.middle), portal.room > 0.0);
+  let local = corners[vertex] * (vec2f(portal.halfWidth, portal.halfHeight) + vec2f(margin));
+  let world = portal.middle + portal.right * local.x + portal.up * local.y;
+  return PortalOut(frame.viewProjection * vec4f(world, 1.0), local, which, margin);
 }
 
 fn archDistance(p: vec2f, half: vec2f) -> f32 {
@@ -67,39 +79,56 @@ fn lightLine(away: f32, at: f32, width: f32, pixel: f32) -> f32 {
   return (1.0 - smoothstep(drawn * 0.5, drawn * 0.5 + pixel, abs(away - at))) * sqrt(width / drawn);
 }
 
-fn archLight(in: PortalOut) -> ArchLight {
+fn lightAt(local: vec2f, away: f32, room: f32, margin: f32) -> vec3f {
+  let pixel = length(fwidth(local));
+  let shimmer = 0.88 + 0.12 * sin(frame.camera.w * 2.3 + local.y * 5.0 + local.x * 3.0);
+  let core = lightLine(away, 0.0, ${ofRoom(PORTAL.line)} * room, pixel) + 0.45 * lightLine(away, ${ofRoom(PORTAL.outerLineAt)} * room, ${ofRoom(PORTAL.outerLine)} * room, pixel);
+  let faded = max(1.0 - abs(away) / room, 0.0);
+  return (LINE_CORE * core * smoothstep(0.0, 0.4, 1.0 - abs(away) / margin) + LINE_GLOW * faded * faded * faded * 0.55) * shimmer;
+}
+
+fn outlineOf(in: PortalOut) -> Outline {
   let portal = portals[in.which];
-  let openness = portal.right.w;
-  let spread = vec2f(smoothstep(0.15, 1.0, openness), smoothstep(0.0, 0.6, openness)) + vec2f(0.004);
-  let away = archDistance(in.local / spread, halfOf(portal)) * min(spread.x, spread.y);
-  let pixel = length(fwidth(in.local));
-  let grandness = grandnessOf(portal);
-  let reach = RIM * 1.5 * grandness;
-  let shimmer = (0.88 + 0.12 * sin(frame.camera.w * 2.3 + in.local.y * 5.0 + in.local.x * 3.0)) * smoothstep(0.0, 0.2, openness);
-  let core = lightLine(away, 0.0, ${f(PORTAL.line)} * grandness, pixel) + 0.45 * lightLine(away, ${f(PORTAL.outerLineAt)} * grandness, ${f(PORTAL.outerLine)} * grandness, pixel);
-  let faded = max(1.0 - abs(away) / reach, 0.0);
-  let light = (LINE_CORE * core + LINE_GLOW * faded * faded * faded * 0.55) * shimmer * step(portal.origin.w, 1.5);
-  return ArchLight(light, away < 0.0 && portal.origin.w > 0.5);
+  let away = archDistance(in.local, vec2f(portal.halfWidth, portal.halfHeight));
+  let isInk = portal.isInk > 0.5;
+  let isLit = portal.shows < 1.5 && !isInk;
+  let light = lightAt(in.local, away, portal.room, in.margin);
+  let out = inkReach(away, in.margin);
+  var depth = 0.0;
+  if (isInk) {
+    depth = inkDepth(in.local, out, frame.camera.w);
+  }
+  let ink = inkCover(depth, out);
+  return Outline(select(vec3f(0.0), light, isLit), select(0.0, ink, isInk), away < 0.0 && portal.shows > 0.5);
 }
 
 @fragment
 fn lineFragment(in: PortalOut) -> @location(0) vec4f {
-  let arch = archLight(in);
-  if (arch.isWindow) {
+  let outline = outlineOf(in);
+  if (outline.isWindow) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  return vec4f(arch.light, 0.0);
+  return vec4f(outline.light, outline.ink);
+}
+
+@fragment
+fn inkMarkFragment(in: PortalOut) -> @location(0) vec4f {
+  if (outlineOf(in).ink < 0.5) {
+    discard;
+    return vec4f(0.0);
+  }
+  return vec4f(${f(WHITE_SIDE.mark)});
 }
 
 @fragment
 fn windowFragment(in: PortalOut) -> @location(0) vec4f {
-  let arch = archLight(in);
-  if (!arch.isWindow) {
+  let outline = outlineOf(in);
+  if (!outline.isWindow) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
   let seen = textureSampleLevel(beyond, beyondSampler, in.clip.xy / frame.screen.xy, 0.0);
-  return vec4f(seen.rgb + arch.light, seen.a);
+  return vec4f((seen.rgb + outline.light) * (1.0 - outline.ink), seen.a);
 }
 `;

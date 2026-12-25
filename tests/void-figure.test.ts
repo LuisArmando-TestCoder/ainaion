@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { beingOnScreen } from '../src/engine/gpu/halo-pass.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
+import { WHITE_SIDE } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { lensOf } from '../src/app/portal-views.ts';
 import { haloBearings, haloStrength, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
 
@@ -36,7 +37,7 @@ test('the rim stays a thin line at any resolution and never thinner than a pixel
 });
 
 test('one outline is laid over the finished picture, around the being here and the part of it seen through a portal', () => {
-  assert.match(SHADERS.portal!, /return vec4f\(seen\.rgb \+ arch\.light, seen\.a\);/, 'the window forgets where the being is black');
+  assert.match(SHADERS.portal!, /return vec4f\(\(seen\.rgb \+ outline\.light\) \* \(1\.0 - outline\.ink\), seen\.a\);/, 'the window forgets where the being is black');
   assert.match(SHADERS['void mask']!, /textureLoad\(picture/);
   assert.doesNotMatch(SHADERS.composite!, /HALO_/, 'an outline drawn before the portals is covered by them');
 });
@@ -52,4 +53,10 @@ test('the outline is looked for everywhere on the screen the being can reach, an
   assert.ok(spot.right - spot.left < 0.1 && spot.left < 0.5 && spot.right > 0.5);
   const away = lensOf({ ...seenFrom(3), target: [0, 421.3, -9] }, 1.6);
   assert.equal(beingOnScreen(away.viewProjection, away.camera, being), null);
+});
+
+test('ink never passes for the being: it is marked as paper, and no mark fades from paper to world by way of blackness', () => {
+  assert.ok(WHITE_SIDE.mark <= -1);
+  assert.match(SHADERS.portal!, /fn inkMarkFragment/);
+  assert.match(SHADERS.settle!, /select\(share, 0\.0, crossesBlackness\)/);
 });

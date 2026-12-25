@@ -158,11 +158,12 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   let past = historyAt(was);
   let share = lens.camera.w * mix(1.0, ${f(FINISH.quickKeeps)}, clamp(quick, 0.0, 1.0));
+  let crossesBlackness = leastMark < -0.5 && mostMark > 0.5;
   let offset = toBrightnessAndTint(squeezed(past.rgb)) - mean;
   let excess = abs(offset) / max(spread, vec3f(1e-4));
   let believable = mean + offset / max(1.0, max(excess.x, max(excess.y, excess.z)));
   let kept = mix(toBrightnessAndTint(squeezed(now.rgb)), believable, share);
-  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(min(now.a, 1.0), clamp(past.a, leastMark, mostMark), share));
+  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(min(now.a, 1.0), clamp(past.a, leastMark, mostMark), select(share, 0.0, crossesBlackness)));
 }
 `;
 
