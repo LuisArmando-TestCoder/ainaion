@@ -1,6 +1,7 @@
 /** @central The look of the great ship and of the wrecks it is made from. Every prism belongs to a piece, and every piece has a pose, a tone, a heat and a power of its own: the tone carries the paint from the old ships to the great one as a bright line that sweeps along the piece, the heat is what the fall left glowing under the soot, and the power lights the engines. Panes of glass that face backwards are left out, so the pilot looks through one window after another. */
-import { GREAT_PAINTS } from '../../world/great-ship.ts';
+import { CORE_PIECE, GREAT_PAINTS, LOWER_ENGINES, SHIP_OPENED } from '../../world/great-ship.ts';
 import { paintAt, SHIP_PAINTS } from '../../world/ship.ts';
+import { DECK } from '../../world/ship-deck.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
@@ -36,6 +37,9 @@ const OLD_LOOKS = array<vec2f, ${old.length}>(${traits(old)});
 const GREAT_COLORS = array<vec3f, ${great.length}>(${colors(great)});
 const GREAT_LOOKS = array<vec2f, ${great.length}>(${traits(great)});
 
+const CORE = ${CORE_PIECE}u;
+const LOWER_ENGINES = ${LOWER_ENGINES}u;
+const INSIDE = ${f(SHIP_OPENED.inside)};
 const PLATE = ${paintAt('plate')}u;
 const MARK = ${paintAt('mark')}u;
 const GLASS = ${paintAt('glass')}u;
@@ -52,6 +56,19 @@ struct PieceOut {
   @location(6) @interpolate(flat) normal: vec3f,
   @location(7) place: vec2f,
   @location(8) @interpolate(flat) about: vec2f,
+  @location(9) ship: vec3f,
+  @location(10) @interpolate(flat) opened: f32,
+}
+
+fn isWithinShip(at: vec3f, opened: f32) -> bool {
+  let aside = abs(at.x);
+  if (opened >= INSIDE) {
+    return aside < 1.38 && at.y > -1.5 && at.y < 2.12 && at.z > -5.6 && at.z < 7.0;
+  }
+  let isInHold = aside < 1.18 && at.y > ${f(DECK.floor)} && at.y < 1.16 && at.z > ${f(DECK.aft)} && at.z < 3.34;
+  let isInHatch = aside < ${f(DECK.hatch.half + 0.05)} && at.y > -1.4 && at.y < ${f(DECK.floor + 0.08)} && at.z > ${f(DECK.hatch.hullEnds)} && at.z < ${f(DECK.hatch.hinge)};
+  let isOnStairs = aside < 0.6 && at.y > ${f(DECK.floor)} && at.y < 1.76 && at.z > 3.0 && at.z < 5.15;
+  return isInHold || isInHatch || isOnStairs;
 }
 
 @vertex
@@ -65,7 +82,16 @@ fn pieceVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) insta
     let mouth = max(prism.start.z, prism.stop.z);
     point.local.z = mouth + (point.local.z - mouth) * mix(${f(GREAT_LOOK.jetLeast)}, 1.0, clamp(piece.state.z, 0.0, 1.0));
   }
+  let core = pieces[CORE];
+  let opened = select(0.0, core.state.y, core.state.w > 1.5 && core.state.x >= 1.0 && core.state.y >= 1.0);
+  if (tag / ${PAINTS_EACH}u == LOWER_ENGINES && opened >= 1.0) {
+    let parted = ${f(DECK.hatch.half + 0.14)} * clamp((opened - 1.0) * ${f(SHIP_OPENED.partsBy)}, 0.0, 1.0);
+    point.local.x = select(1.0, -1.0, point.local.x < 0.0) * max(abs(point.local.x), parted);
+  }
   var out: PieceOut;
+  out.opened = opened;
+  let fromCore = (piece.frame[3] - core.frame[3]).xyz + (piece.frame * vec4f(point.local, 0.0)).xyz;
+  out.ship = fromCore * mat3x3f(core.frame[0].xyz, core.frame[1].xyz, core.frame[2].xyz);
   out.world = (piece.frame * vec4f(point.local, 1.0)).xyz;
   out.clip = frame.viewProjection * vec4f(out.world, 1.0);
   let isInnerPane = tag % ${PAINTS_EACH}u == GLASS && point.normal.z < -0.99;
@@ -90,6 +116,10 @@ fn pieceFragment(in: PieceOut) -> @location(0) vec4f {
   let placeDx = dpdx(in.place);
   let placeDy = dpdy(in.place);
   if (cutAway(in.world)) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  if (in.opened >= 1.0 && isWithinShip(in.ship, in.opened)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

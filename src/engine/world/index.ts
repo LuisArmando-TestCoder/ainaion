@@ -115,6 +115,8 @@ export * from './space-whale.ts';
 export * from './prism.ts';
 export * from './ship.ts';
 export * from './great-ship.ts';
+export * from './ship-deck.ts';
+export * from './ship-interior.ts';
 export * from './landing-ground.ts';
 export * from './sun-rays.ts';
 export * from './time-zone.ts';

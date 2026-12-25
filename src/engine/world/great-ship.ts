@@ -105,9 +105,7 @@ const legs: readonly Part[] = [
   ...chain('block', 'z', 'metal', [end(0, -0.7, 9.4, 0.22, 0.14), end(0, -3.35, 9.9, 0.13, 0.09)]),
   ...chain('block', 'z', 'plate', [end(0, -0.8, 10, 0.08, 0.06), end(0, -2.6, 9.8, 0.06, 0.05)]),
   ...chain('block', 'x', 'plate', [end(0, -3.45, 9.3, 0.42, 0.08), end(0, -3.45, 10.5, 0.28, 0.08)]),
-  ...chain('block', 'x', 'plate', [end(0, -1.05, 1.6, 0.62, 0.07), end(0, -3.46, 4.9, 0.62, 0.05)]),
   ...withMirror([
-    ...chain('block', 'x', 'metal', [end(0.64, -0.98, 1.6, 0.05, 0.13), end(0.64, -3.42, 4.9, 0.05, 0.1)]),
     ...chain('block', 'z', 'metal', [end(2.9, -0.5, -2.4, 0.32, 0.18), end(3.5, -3.35, -2.8, 0.17, 0.12)]),
     ...chain('block', 'z', 'plate', [end(2.6, -0.6, -1.6, 0.09, 0.07), end(3.36, -2.5, -2.6, 0.07, 0.06)]),
     ...chain('block', 'x', 'plate', [end(3.5, -3.45, -3.7, 0.4, 0.08), end(3.5, -3.45, -2.1, 0.3, 0.08)]),
@@ -167,6 +165,8 @@ export const GREAT_PIECES: readonly GreatPiece[] = [
 export const BROKEN_PIECES = broken.length;
 export const CORE_PIECE = broken.length;
 export const LEGS_PIECE = broken.length + 1;
+export const LOWER_ENGINES = GREAT_PIECES.findIndex(({ name, from }) => name === 'engines' && from === 'other');
+export const SHIP_OPENED = { shut: 0, hatch: 1, inside: 3, partsBy: 2.5 } as const;
 
 const mounted = (from: 'one' | 'other', name: ShipBreak, point: Vec3): Vec3 => {
   const { shift, roll } = MOUNTS[from][name];
@@ -198,5 +198,5 @@ export const GREAT_JOINTS: readonly GreatJoint[] = [
     ];
   })),
   ...SIDES.map((side): GreatJoint => ({ pieces: [CORE_PIECE, pieceAt(onLeft(side), 'hull')], at: [side * 1.4, 0, -1] })),
-  { pieces: [CORE_PIECE, LEGS_PIECE], at: [0, -0.9, 1.6] },
+  { pieces: [CORE_PIECE, LEGS_PIECE], at: [0, -0.8, 9.42] },
 ];

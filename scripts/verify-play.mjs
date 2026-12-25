@@ -53,12 +53,13 @@ const fly = () => {
   const { hold, until, go, state } = window.play;
   go('great-ship');
   let walked = 0;
-  for (; walked < 30 && state().adventure.mode === 'afoot'; walked += 0.6) {
+  for (; walked < 30 && state().adventure.inside.led === 'free'; walked += 0.6) {
     hold(['KeyW'], 0.5);
     hold(['KeyE'], 0.1);
   }
   const carried = state().glider.stage;
-  until('the being climbs in', ({ adventure }) => adventure.mode === 'standing', 2);
+  until('the hatch comes down', ({ adventure }) => adventure.inside.hatch > 0.8, 8);
+  until('the being climbs in by himself', ({ adventure }) => adventure.mode === 'standing', 40);
   until('the ship lifts off', ({ adventure }) => adventure.mode === 'flying', 12, ['Space']);
   hold(['KeyW', 'ShiftLeft', 'ArrowUp'], 1);
   hold(['KeyW'], 4);
@@ -70,7 +71,8 @@ const fly = () => {
   }
   until('the ship lands', ({ adventure }) => adventure.mode === 'standing', 60);
   hold(['KeyE'], 0.1);
-  until('the being steps out', ({ adventure }) => adventure.mode === 'afoot' || adventure.mode === 'standing', 3);
+  until('the being gets up', ({ adventure }) => adventure.mode === 'afoot', 3);
+  until('the being walks out and the hatch shuts', ({ adventure }) => adventure.inside.led === 'free' && adventure.inside.hatch === 0 && adventure.inside.rooms === 'absent', 40);
   if (state().glider.stage !== carried) throw new Error(`the staff was ${carried} before the flight and ${state().glider.stage} after it`);
   return `the great ship was boarded with the staff ${carried}, flew at ${fast.toFixed(0)} m/s, landed and was left`;
 };

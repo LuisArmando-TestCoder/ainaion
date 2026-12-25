@@ -325,7 +325,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       chance: createRng(WRECK_SEED),
     },
     space: { surfaceRadius: (direction) => skyline(direction) + overTheWood(direction), seaRadius: SEA_RADIUS, rooms: treeRooms(treeSite) },
-    stepOutAt: (direction, facing) => arriveAt(direction, facing),
+    standOnDeck: (place, facing) => perchAt(place, facing),
+    steppedOut: (toward) => {
+      perchAt(simulation.walker().position, normalize(tangentPart(toward, normalize(simulation.walker().position))));
+      input.lookTo(0, 0);
+    },
+    sunAt: () => simulation.sun(),
     boarded: () => input.centreStick(),
     meeting: (at) => {
       const here = simulation.walker().position;
@@ -966,7 +971,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       if (arrival) camera.aim(arrival.eyeBefore(camera.pose().target, camera.pose().eye, metresSeenPast));
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }
-    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
+    camera.look(adventure.look(camera.pose(), controls, pointOfView.isFirstPerson(), seconds));
   };
   const tape = createLifeTape();
   let stepsSinceBack = LIFE_TAPE.everySteps - 1;
@@ -1020,12 +1025,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const isPiloting = adventure.isSeated();
     if (isPiloting) {
       leapsAlone = controls.helm.leaps ? 0 : Math.max(0, leapsAlone - seconds);
-      const { at, forward } = adventure.fly({ ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, controls.isUsing, seconds);
+      const { at, forward } = adventure.fly({ ...controls, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 } }, seconds);
       simulation.ride(at, forward, seconds);
     } else {
       ending.step(seconds);
-      if (controls.boards && ending.phase() === 'free') simulation.stepAboard();
-      if (ending.phase() === 'free') {
+      const isFree = ending.phase() === 'free' && !adventure.isLed();
+      if (controls.boards && isFree) simulation.stepAboard();
+      if (isFree) {
         if (controls.wings) simulation.turnWings();
         if (controls.staff) simulation.turnStaff();
         if (controls.sits && !adventure.hasAtHand()) simulation.turnSeat();
@@ -1034,7 +1040,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       const oars = hands.oars(controls.hands, cameraForward, simulation.walker().forward);
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
-      simulation.step(ending.intent({ ...steered, oars, flyer }, seconds), seconds);
+      simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, flyer }), seconds), seconds);
       arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);
     }
     document.body.toggleAttribute('data-aboard', isPiloting);
@@ -1054,7 +1060,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const meeting = meetings.now();
     stepLittleGiant(crossed, meeting, seconds);
     giants.attend(meetings.step(littleGiant.isFriend() && littleGiant.presence() > 0 ? littleGiant.beak() : null, giants.each.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), seconds)?.little ?? null);
-    const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival;
+    const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival && !adventure.isLed();
     const { position: feet, forward, grounded } = simulation.walker();
     revealing.step({ feet, forward, eye: seen.eye }, isFreeOnFoot, seconds);
     prepareWays();
@@ -1063,8 +1069,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     picked = undefined;
     pair = travel.lag() ? widened(pair, pairInPlay()) : pairInPlay();
     arches = travel.lag() ? arches.map((arch) => [pair?.near, pair?.far].find((door) => door?.origin === arch.origin) ?? arch) : archesInPlay();
-    digging.step(simulation.walker(), !isCarried && !isFlying && !isSeated && controls.move.digging && ending.phase() === 'free', seconds);
-    adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !arrival && !isRowing && !isFlying && !isSeated, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
+    digging.step(simulation.walker(), !isCarried && !isFlying && !isSeated && !adventure.isLed() && controls.move.digging && ending.phase() === 'free', seconds);
+    adventure.step({ rises: controls.boards, isInFirstPerson: pointOfView.isFirstPerson(), fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !arrival && !isRowing && !isFlying && !isSeated, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
@@ -1108,7 +1114,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || pointOfView.ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;

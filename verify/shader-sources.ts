@@ -48,6 +48,7 @@ import { spaceWhaleWgsl } from '../src/engine/gpu/shaders/space-whale.wgsl.ts';
 import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/ship.wgsl.ts';
 import { SKIN_BAKE_WGSL, SKIN_SHRINK_WGSL } from '../src/engine/gpu/shaders/ship-skin.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
+import { INTERIOR_LAY_WGSL, shipInteriorWgsl } from '../src/engine/gpu/shaders/ship-interior.wgsl.ts';
 import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { meteoriteWgsl } from '../src/engine/gpu/shaders/meteorite.wgsl.ts';
@@ -128,6 +129,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'ship flames': flameWgsl(SEED),
   'ship drag': shipDragWgsl(),
   'great ship': greatShipWgsl(SEED),
+  'ship interior': shipInteriorWgsl(SEED),
+  'ship interior laid': INTERIOR_LAY_WGSL,
   plumes: plumeWgsl(SEED, 0.05),
   'whale shade': whaleShadeWgsl(SEED),
   'whale fluid': whaleFluidWgsl(),

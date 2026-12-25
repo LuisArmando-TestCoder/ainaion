@@ -76,7 +76,7 @@ export interface ShipJourney {
   readonly wreckAt: () => Vec3 | null;
   readonly lying: () => readonly Vec3[];
   readonly fires: () => readonly Vec3[];
-  readonly pieces: (now: number, ship: Pose, power: number, legs: number) => readonly (PieceShown | undefined)[];
+  readonly pieces: (now: number, ship: Pose, power: number, legs: number, opened?: number) => readonly (PieceShown | undefined)[];
   readonly puffs: (now: number, ship: Pose) => readonly Puff[];
   readonly casting: (now: number, ship: Pose, eye: Vec3) => readonly CastingBody[];
   readonly topAt: (direction: Vec3) => number;
@@ -358,7 +358,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     wreckAt: () => (isStanding() ? site.at : landings[OPEN_PIECE] && story.chapter !== 'calm' ? landingPoint(landings[OPEN_PIECE]) : null),
     lying: () => pieces.flatMap((state) => (state.kind === 'fallen' ? [landingPoint(state.landing)] : [])),
     fires: () => pieces.flatMap((state) => (state.kind === 'fallen' && !state.landing.isWater ? [landingPoint(state.landing)] : [])),
-    pieces: (now, ship, power, legs) => {
+    pieces: (now, ship, power, legs, opened = 0) => {
       const tone = forgeShare(now);
       return GREAT_PIECES.map((_, index): PieceShown | undefined => {
         const pose = poseOf(index, now, ship);
@@ -369,7 +369,7 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
         const heat = JOURNEY.wreckHeat.least + (1 - JOURNEY.wreckHeat.least) * Math.exp(-Math.max(0, cooled) / JOURNEY.wreckHeat.fades);
         const swept = share(tone / JOURNEY.sweepShare - (1 / JOURNEY.sweepShare - 1) * ((index % 4) / 4));
         if (index === LEGS_PIECE) return legs <= 0 || !isStanding() ? undefined : { pose: { ...pose, at: add(pose.at, rotateByQuaternion(pose.turn, [0, JOURNEY.legsFold * (1 - legs), 0])) }, tone: story.chapter === 'whole' ? 1 : share((now - (state as { since: number }).since) / STORY.risesSeconds), heat: 0, power: 0, isPrinted: true };
-        return { pose, tone: printed ? tone : swept, heat: tone > 0 || state.kind === 'mounted' ? 0.12 * (1 - tone) : isDoused(state, now) ? 0 : heat, power: tone >= 1 ? power : 0.25 * swept, isPrinted: printed };
+        return { pose, tone: printed ? tone : swept, heat: index === CORE_PIECE && opened > 0 && tone >= 1 ? opened : tone > 0 || state.kind === 'mounted' ? 0.12 * (1 - tone) : isDoused(state, now) ? 0 : heat, power: tone >= 1 ? power : 0.25 * swept, isPrinted: printed };
       });
     },
     puffs: (now, ship) => {

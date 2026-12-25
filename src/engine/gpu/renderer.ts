@@ -43,6 +43,7 @@ import { createCreaturePass } from './creature-pass.ts';
 import { createShipPass } from './ship-pass.ts';
 import { createShipSkin } from './ship-skin.ts';
 import { createGreatShipPass } from './great-ship-pass.ts';
+import { createShipInteriorPass } from './ship-interior-pass.ts';
 import { createPlumePass } from './plume-pass.ts';
 import { createSpaceWhalePass } from './space-whale-pass.ts';
 import { createPitPass } from './pit-pass.ts';
@@ -111,6 +112,7 @@ export interface Renderer {
   readonly growTree: (seconds: number) => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
+  readonly interiorHeld: () => { readonly sections: readonly string[]; readonly bytes: number };
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
 }
@@ -206,6 +208,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const ships = part('ships', () => createShipPass(device, world, shipSkin, seed));
   yield;
   const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, seed));
+  const interior = part('ship interior', () => createShipInteriorPass(device, world, seed));
   const plumes = part('plumes', () => createPlumePass(device, world, seed));
   yield;
   const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, seed));
@@ -281,7 +284,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -312,6 +315,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     brea.upload(view.blots, view.blotCount);
     ships.upload(view);
     greatShip.upload(view.pieces);
+    if (hasArrived('ship interior')) interior.upload(view.interior);
     plumes.upload(view.puffs, view.puffCount);
     nightwings.upload(view.nightwings);
     whales.upload(view.seconds, worldSideOf(view).camera, worldSideOf(view).sun);
@@ -341,6 +345,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     growTree: glowTree.settle,
     settleGas: whales.settle,
     showRays: whales.showRays,
+    interiorHeld: interior.held,
     timeParts: (isWatched) => {
       isTimed = isWatched;
     },

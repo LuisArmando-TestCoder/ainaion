@@ -1,4 +1,4 @@
-/** @central The seat in the great ship: getting in and out, the camera that flies along behind it or sits in its cockpit, the light of its engines and the air streaming past. How the ship flies is physics/spaceflight.ts; this turns the pilot's hands into a helm and the flight into a picture. */
+/** @central The seat in the great ship: getting in and out, the camera that flies along behind it, the light of its engines and the air streaming past. How the ship flies is physics/spaceflight.ts; this turns the pilot's hands into a helm and the flight into a picture. */
 import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type Puff } from '../engine/life/index.ts';
@@ -10,8 +10,6 @@ import { standingPose } from './ship-journey.ts';
 
 export const COCKPIT = {
   boardWithin: 17,
-  stepsOut: 13,
-  looksAlong: 0.35,
   blendSeconds: 1.3,
   chase: { behind: 25, above: 6.4, looksAhead: 34, swings: 3.4, boostBehind: 9, leansWithBank: 0.35 },
   parked: { behind: 23, above: 8 },
@@ -35,11 +33,14 @@ export interface Cockpit {
   readonly craft: () => Craft | null;
   readonly isBeside: (being: Vec3) => boolean;
   readonly enter: (from: CameraPose) => void;
-  readonly leave: (from: CameraPose) => { readonly at: Vec3; readonly facing: Vec3 } | null;
+  readonly leave: (from: CameraPose) => boolean;
+  readonly ease: (from: CameraPose | null) => void;
+  readonly isGlancing: () => boolean;
   readonly abandon: () => void;
   readonly launch: () => void;
   readonly step: (helm: Helm, wantsOut: boolean, seconds: number) => void;
-  readonly look: (walking: CameraPose, zoom: number, inside: boolean, hands: GlanceHands, seconds: number) => CameraPose;
+  readonly look: (walking: CameraPose, zoom: number, hands: GlanceHands, seconds: number) => CameraPose;
+  readonly fieldOfViewInside: () => number;
   readonly pose: (blend: number) => Pose;
   readonly power: () => number;
   readonly legs: () => number;
@@ -101,12 +102,6 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
     return { eye, target: add(ship.at, scale(swung.nose, chase.looksAhead)), up: normalize(mix(normalize(add(tilted, scale(up, 0.4))), tilted, high)), fieldOfView: widened(ship, between(COCKPIT.fieldOfView.calm, COCKPIT.fieldOfView.fast, eased(clamped((length(ship.velocity) - 40) / 200)))) };
   };
 
-  const insideView = (ship: Craft): CameraPose => {
-    const pose = shownPose(ship, GREAT_SHIP.size);
-    const eye = placedBy(pose, GREAT_SHIP.cockpit);
-    return { eye, target: add(eye, scale(noseOf(ship), 40)), up: rotateByQuaternion(pose.turn, [0, 1, 0]), fieldOfView: widened(ship, COCKPIT.fieldOfView.inside) };
-  };
-
   const poseAt = (blend: number): Pose => {
     const now = shownPose(craft!, GREAT_SHIP.size);
     return before && distanceBetween(before.at, craft!.at) < COCKPIT.jumpMetres + length(craft!.velocity) * STEP_SECONDS * 2 ? poseBetween(shownPose(before, GREAT_SHIP.size), now, blend) : now;
@@ -126,11 +121,15 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       [isSeated, seatedFor, wantedOut, swung, from, blended] = [true, 0, true, null, view, 0];
     },
     leave: (view) => {
-      if (!craft || craft.mode !== 'standing') return null;
+      if (!craft || craft.mode !== 'standing') return false;
       [isSeated, from, blended] = [false, view, 0];
-      const side = normalize(cross(topOf(craft), noseOf(craft)));
-      return { at: normalize(add(craft.at, scale(side, COCKPIT.stepsOut))), facing: normalize(add(scale(side, -1), scale(noseOf(craft), COCKPIT.looksAlong))) };
+      return true;
     },
+    ease: (view) => {
+      [from, blended] = [view, view ? 0 : 1];
+    },
+    isGlancing: () => isGlancing,
+    fieldOfViewInside: () => (craft ? widened(craft, COCKPIT.fieldOfView.inside) : COCKPIT.fieldOfView.inside),
     abandon: () => {
       if (!isSeated) return;
       craft = craft?.mode === 'standing' ? craft : parked;
@@ -170,13 +169,12 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       if (craft.mode === 'standing') parked = craft;
       if (wasFlying === 'landing' && craft.mode === 'standing') seatedFor = 0;
     },
-    look: (walking, zoom, inside, hands, seconds) => {
+    look: (walking, zoom, hands, seconds) => {
       const isFlying = isSeated && craft?.mode === 'flying';
       isGlancing = isFlying && isLeaping(craft!) && hands.isDragging;
       glance = glanced(glance, hands, isGlancing, isFlying, seconds);
       const seated = (ship: Craft): CameraPose => {
-        const straight = inside ? insideView(ship) : chaseView(ship, zoom, seconds);
-        return turnedView(straight, inside ? straight.eye : ship.at, topOf(ship), glance);
+        return turnedView(chaseView(ship, zoom, seconds), ship.at, topOf(ship), glance);
       };
       const wished = isSeated && craft ? seated(craft) : walking;
       blended = Math.min(1, blended + seconds / COCKPIT.blendSeconds);

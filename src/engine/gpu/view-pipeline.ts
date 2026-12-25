@@ -28,6 +28,7 @@ import type { OcclusionPass } from './occlusion-pass.ts';
 import type { SolidPass } from './solid-pass.ts';
 import type { ShipPass } from './ship-pass.ts';
 import type { GreatShipPass } from './great-ship-pass.ts';
+import type { ShipInteriorPass } from './ship-interior-pass.ts';
 import type { PlumePass } from './plume-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
@@ -79,6 +80,7 @@ export interface ScenePasses {
   readonly whales: SpaceWhalePass;
   readonly ships: ShipPass;
   readonly greatShip: GreatShipPass;
+  readonly interior: ShipInteriorPass;
   readonly plumes: PlumePass;
   readonly figure: FigurePass;
   readonly fog: FogPass;
@@ -137,11 +139,12 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
     plumes.forget(scene);
+    interior.forget(scene);
     whales.forget(scene);
     caves.forget(scene);
   };
@@ -228,13 +231,14 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const gliderTriangles = runs('glider') ? glider.draw(pass, view) : 0;
     if (runs('wendigo')) wendigo.draw(pass);
     const shipTriangles = runs('great ship') ? greatShip.draw(pass) : 0;
+    const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (runs('butterflies')) butterflies.draw(pass);
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles + boatTriangles + timberTriangles + gliderTriangles };
+    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles + interiorTriangles + boatTriangles + timberTriangles + gliderTriangles };
   };
 
   const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
@@ -312,6 +316,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
+  const aboard: Stage = ({ view, level, scene, output, region, runs, encoder }) => {
+    if (level === levelAt(0) && view.interior?.isInside && !view.white && runs('ship interior')) interior.drawAround(encoder(), scene, output, region);
+    return {};
+  };
+
   const hollow = (seen: CaveSeen): Stage => ({ view, scene, region, runs, encoder }) => {
     stopwatch.part('caves');
     caves.look(view, seen);
@@ -331,7 +340,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const LAND: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals];
+  const LAND: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals, aboard];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runsAnywhere: Runs, depth: number): RenderStats => {
     const runs: Runs = view.white ? (name) => ON_THE_WHITE_SIDE.has(name) && runsAnywhere(name) : runsAnywhere;
