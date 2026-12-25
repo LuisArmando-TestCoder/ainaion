@@ -54,6 +54,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - `gpu/hyperdrive-pass.ts` draws it over the finished picture, and nothing at all in plain flight. `HYPERDRIVE_LOOK` in its shader holds the threads, the gas and how far things are drawn out.
 - `app/glance.ts` lets the pilot look round in hyperdrive: drag, or hold C to look back.
 - `app/point-of-view.ts` is the view through the being's eyes: a drag turns it all the way around, and from the sky to the feet.
+- The being's body fades from its own sight on the way into first person. That is `ownBodyShown` in the FrameView of the one who looks, never part of the simulation, so anyone else still sees the whole body, and its shadow stays. `POINT_OF_VIEW.bodyFades` says when, and `node scripts/shoot-own-body.mjs <folder> <place>` photographs it.
 - A page with `data-opens="hyperdrive"` on its body starts in the ship and leaps by itself.
 
 ## Music

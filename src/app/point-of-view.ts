@@ -1,6 +1,6 @@
-/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes. There a drag turns the look all the way around, and from straight up to straight down, and the look stays where it was left until the being has walked on for a moment; without a drag it eases to where the body faces. The menu or V toggles between them, and the camera eases over, passing beside the head and never through it. */
+/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes. There a drag turns the look all the way around, and from straight up to straight down, and the look stays where it was left until the being has walked on for a moment; without a drag it eases to where the body faces. The menu or V toggles between them, and the camera eases over, passing beside the head and never through it. On the way in the being's body fades from this one picture, so it never stands in its own sight; its pose, its shadow and what anyone else sees of it know nothing of that. */
 import { type CameraPose, topOver } from '../engine/camera/index.ts';
-import { add, cross, dot, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3, wrapped } from '../engine/math/index.ts';
+import { add, cross, dot, mix, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3, wrapped } from '../engine/math/index.ts';
 
 export const POINT_OF_VIEW = {
   switchSeconds: 0.7,
@@ -14,6 +14,7 @@ export const POINT_OF_VIEW = {
   nodsAtMost: 1.5,
   returnsAfter: 1.5,
   headTurnsPerSecond: 12,
+  bodyFades: [0.25, 0.7],
 } as const;
 
 function eased(share: number): number {
@@ -40,6 +41,8 @@ export function towardTheBeingsEyes(pose: CameraPose, being: Vec3, facing: Vec3,
   };
 }
 
+export const ownBodyShownAt = (share: number): number => 1 - smoothstep(...POINT_OF_VIEW.bodyFades, share);
+
 export interface EyesTurned {
   readonly turned: readonly [around: number, up: number];
   readonly isLooking: boolean;
@@ -52,6 +55,7 @@ export const EYES_LEFT_ALONE: EyesTurned = { turned: [0, 0], isLooking: false, i
 export interface PointOfView {
   readonly toggle: () => void;
   readonly isFirstPerson: () => boolean;
+  readonly ownBodyShown: () => number;
   readonly view: (pose: CameraPose, being: Vec3, facing: Vec3, seconds: number, lowered?: number, eyes?: EyesTurned) => CameraPose;
   readonly carry: (direction: (world: Vec3) => Vec3) => void;
   readonly lookAhead: () => void;
@@ -77,6 +81,7 @@ export function createPointOfView(): PointOfView {
       firstPerson = !firstPerson;
     },
     isFirstPerson: () => firstPerson,
+    ownBodyShown: () => ownBodyShownAt(eased(switched)),
     lookAhead,
     view: (pose, being, facing, seconds, lowered = 0, { turned, isLooking, isMoving, isCarried } = EYES_LEFT_ALONE) => {
       const step = seconds / POINT_OF_VIEW.switchSeconds;

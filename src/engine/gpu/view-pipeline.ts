@@ -360,7 +360,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       stopwatch.part('finish');
       if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
-      veil?.(encoder(), halo.marked(), finish.settled());
+      veil?.(encoder(), runs('figure') ? halo.marked() : undefined, finish.settled());
       stopwatch.gather(encoder());
       submit();
       stopwatch.read();

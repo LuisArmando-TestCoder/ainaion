@@ -23,7 +23,7 @@ const standing = add(add(near.origin, scale(near.normal, 9)), scale(near.right, 
 function seenWith(eye: Vec3, walker: Vec3 = standing): FrameView {
   const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
   const view = { ...lensOf(camera, 1.6), portals: [near, far], walker, centre: walker } as unknown as FrameView;
-  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null, emergingFrom: null }, { pair: { near, far }, arches: [near, far], sight });
+  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair: { near, far }, arches: [near, far], sight });
 }
 
 const eyeAt = (turn: number, metres: number): Vec3 => add(add(near.origin, scale(near.up, 1)), add(scale(near.normal, Math.cos(turn) * metres), scale(near.right, Math.sin(turn) * metres)));
@@ -75,4 +75,16 @@ test('an open portal hides the lines of the portals behind it: portals are drawn
   const packed = packPortals(standing, 0, near.origin, new Float32Array(PORTAL_SLOTS * PORTAL_FLOATS));
   const drawn = standing.map((_, slot) => ({ metres: Math.round(packed[slot * PORTAL_FLOATS + 2]! - near.origin[2]), isOpen: packed[slot * PORTAL_FLOATS + 3] === 1 }));
   assert.deepEqual(drawn, [{ metres: 60, isOpen: false }, { metres: 20, isOpen: false }, { metres: 6, isOpen: true }]);
+});
+
+test('a being that has faded from its own sight is as it was for everyone else: same pose, same shadow, same place', () => {
+  const eye = eyeAt(0.3, 12);
+  const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
+  const [figureBones, casting] = [new Float32Array(8).fill(3), []];
+  const seenBy = (ownBodyShown: number): FrameView => withPortals({ ...lensOf(camera, 1.6), portals: [near, far], walker: standing, centre: standing, figureBones, casting, ownBodyShown } as unknown as FrameView, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, detail: 1, lag: null, emergingFrom: null, ownBodyShown }, { pair: { near, far }, arches: [near, far], sight });
+  const [own, others] = [seenBy(0), seenBy(1)];
+  const { window: ownWindow, ...ownRest } = own;
+  const { window: othersWindow, ...othersRest } = others;
+  assert.deepEqual({ ...ownRest, ownBodyShown: 1 }, othersRest);
+  assert.deepEqual({ ...ownWindow!.beyond, ownBodyShown: 1 }, othersWindow!.beyond);
 });

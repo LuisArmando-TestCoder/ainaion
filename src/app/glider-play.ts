@@ -1,9 +1,9 @@
 /** @central Between the controls and the staff glider: which short help to show, where a visitor is set down to find it, and how its row is read for the picture. */
-import { add, cross, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import type { GliderStage } from '../engine/physics/index.ts';
-import type { LastCanyon } from '../engine/world/index.ts';
+import { add, cross, normalize, scale, smoothstep, type Vec3 } from '../engine/math/index.ts';
+import type { GliderStage, Gliding } from '../engine/physics/index.ts';
+import { GLIDER_ROW, type LastCanyon } from '../engine/world/index.ts';
 
-export const GLIDER_PLAY = { shownFor: 9, leapShownFor: 12, stands: { back: 2, aside: 0.7 }, lookUp: -0.05 } as const;
+export const GLIDER_PLAY = { shownFor: 9, leapShownFor: 12, stands: { back: 2, aside: 0.7 }, lookUp: -0.05, leavesTheBack: [0, 0.4] } as const;
 
 export type GliderHelp = 'none' | 'take' | 'open' | 'leap' | 'fly';
 
@@ -25,6 +25,14 @@ export function createGliderHint(): GliderHint {
       return spent[help] < (help === 'open' ? GLIDER_PLAY.shownFor : GLIDER_PLAY.leapShownFor) ? help : 'none';
     },
   };
+}
+
+export function staffInOwnSight(row: Float32Array, { stage, carried }: Pick<Gliding, 'stage' | 'carried'>, ownBodyShown: number): Float32Array {
+  if (stage() === 'waiting' || stage() === 'taking') return row;
+  const drawn = smoothstep(...GLIDER_PLAY.leavesTheBack, carried());
+  const seen = Float32Array.from(row);
+  seen[GLIDER_ROW.shown]! *= ownBodyShown + (1 - ownBodyShown) * drawn;
+  return seen;
 }
 
 export function besideTheGlider({ at, facing }: LastCanyon): { readonly at: Vec3; readonly facing: Vec3 } {

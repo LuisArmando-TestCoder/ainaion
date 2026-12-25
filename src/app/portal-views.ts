@@ -29,6 +29,7 @@ export interface Shot {
   readonly detail: number;
   readonly lag: Crossing | null;
   readonly emergingFrom: Portal | null;
+  readonly ownBodyShown: number;
 }
 
 interface Lens {

@@ -43,10 +43,10 @@ export function buildFrameView(simulation: Simulation, being: Being, wendigo: We
   const view = mainView(simulation, being, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, gateways.room?.seconds);
   const { isAboard, casting, ...wrecks } = adventure;
   const [ownShade, ...others] = view.casting;
-  return withPortals({ ...view, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, isUnderRoof: isAboard }, shot, gateways);
+  return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, isUnderRoof: isAboard }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'isUnderRoof' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
+function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);

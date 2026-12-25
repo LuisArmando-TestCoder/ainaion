@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, dot, normalize, sub } from '../src/engine/math/vec3.ts';
-import { GLIDER, GLIDER_ROW } from '../src/engine/world/glider.ts';
+import { staffInOwnSight } from '../src/app/glider-play.ts';
+import type { GliderStage } from '../src/engine/physics/gliding.ts';
+import { GLIDER, GLIDER_ROW, GLIDER_ROW_FLOATS } from '../src/engine/world/glider.ts';
 import { frameOf } from '../src/engine/body/frames.ts';
 import { closestToStaff, furthestJump, type Outing, RADIUS, TRUNK_SKIN, withWingsOpen } from './support/glider-outing.ts';
 
@@ -75,4 +77,16 @@ test('being set down elsewhere keeps the staff, shut and on the back', () => {
   out.go(0.1);
   assert.equal(out.gliding.stage(), 'back');
   assert.ok(distanceBetween(out.gliding.placed().at, out.simulation.body().chest) < 0.5);
+});
+
+test('the staff on the back leaves the being\'s own sight with its body, and is seen again as the hand draws it', () => {
+  const row = new Float32Array(GLIDER_ROW_FLOATS).fill(1);
+  const seen = (stage: GliderStage, carried: number, ownBodyShown: number): number => staffInOwnSight(row, { stage: () => stage, carried: () => carried }, ownBodyShown)[GLIDER_ROW.shown]!;
+  assert.equal(seen('back', 0, 0), 0);
+  assert.equal(seen('back', 0, 1), 1);
+  assert.equal(seen('hand', 1, 0), 1);
+  assert.equal(seen('flying', 2, 0), 1);
+  assert.equal(seen('waiting', 0, 0), 1, 'the staff that still stands on the canyon is nobody\'s body');
+  assert.equal(seen('taking', 0, 0), 1);
+  assert.equal(row[GLIDER_ROW.shown], 1, 'the row that is packed for everyone was changed');
 });

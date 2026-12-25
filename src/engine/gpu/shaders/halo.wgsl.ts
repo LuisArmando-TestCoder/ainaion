@@ -1,9 +1,9 @@
-/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal, and where something see-through stands in front only the greater part of each small patch counts; then one line is laid around everything marked. A being that is halfway through a portal is one shape with one outline. */
+/** @central The golden line around the being. First the pixels where the finished picture shows its blackness are marked, whether they were drawn here or seen through a portal, and where something see-through stands in front only the greater part of each small patch counts; then one line is laid around everything marked. A body that fades from its own sight loses the line before it turns into loose dots. A being that is halfway through a portal is one shape with one outline. */
 import { FRAME } from '../frame-layout.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
 import { HALO_WGSL, VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
-export const HALO_MASK = { filledFrom: 0.52, keptFrom: 0.3 } as const;
+export const HALO_MASK = { filledFrom: 0.52, keptFrom: 0.3, goneBelow: 0.6 } as const;
 
 export const VOID_MASK_WGSL = `
 ${VOID_MARK_WGSL}
@@ -51,8 +51,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let scale = frame.screen.y / HALO_REFERENCE_HEIGHT;
-  let rim = voidAround(pixel, max(1.0, HALO_RIM_PIXELS * scale));
-  let glow = voidAround(pixel, max(1.0, HALO_GLOW_PIXELS * scale));
+  let shown = smoothstep(${HALO_MASK.goneBelow}, 1.0, frame.ownBody.x);
+  let rim = voidAround(pixel, max(1.0, HALO_RIM_PIXELS * scale)) * shown;
+  let glow = voidAround(pixel, max(1.0, HALO_GLOW_PIXELS * scale)) * shown;
   let flow = 0.5 + 0.5 * sin((clip.y + 3.0 * sin(clip.x * HALO_FLOW_PER_PIXEL / scale)) * HALO_FLOW_PER_PIXEL / scale - frame.camera.w * HALO_FLOW_PER_SECOND);
   let lava = mix(HALO_EMBER, HALO_GOLD, 0.35 + 0.65 * flow);
   return vec4f(lava * (HALO_RIM_GAIN * rim + glow * HALO_GLOW_GAIN * (1.0 - rim)), rim);

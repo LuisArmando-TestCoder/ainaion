@@ -8,6 +8,8 @@ const HEAD_RADIUS = 0.13;
 const AHEAD: Vec3 = [0, 0, 1];
 const STEP = 1 / 60;
 const FASTEST_LOOK_TURN = 3;
+const FASTEST_FADE = 0.15;
+const BODY_REACH = 1.3;
 const SETTLED = Math.ceil(POINT_OF_VIEW.switchSeconds / STEP) + 2;
 const third = { eye: add(GROUND, [0, 3, -6] as Vec3), target: add(GROUND, [0, 1, 0] as Vec3), up: [0, 1, 0] as Vec3, fieldOfView: 1 };
 
@@ -145,4 +147,24 @@ test('arriving somewhere else looks ahead again', () => {
   for (let step = 0; step < 20; step++) frame({ turned: [DRAG, DRAG], isLooking: true });
   view.lookAhead();
   assert.ok(dot(lookOf(frame({})), AHEAD) > 1 - 1e-9);
+});
+
+test('the being is wholly there from outside, fades without a jump, and is gone from its own sight before the eye comes near its body', () => {
+  const view = createPointOfView();
+  view.view(third, GROUND, AHEAD, STEP);
+  assert.equal(view.ownBodyShown(), 1);
+  const middle = add(GROUND, [0, 1, 0]);
+  for (const isGoingIn of [true, false]) {
+    view.toggle();
+    let last = view.ownBodyShown();
+    for (let frame = 0; frame < SETTLED; frame++) {
+      const { eye } = view.view(third, GROUND, AHEAD, STEP);
+      const shown = view.ownBodyShown();
+      assert.ok(isGoingIn ? shown <= last : shown >= last, `turned back at frame ${frame}`);
+      assert.ok(Math.abs(shown - last) < FASTEST_FADE, `jumped by ${Math.abs(shown - last)} at frame ${frame}`);
+      if (distanceBetween(eye, middle) < BODY_REACH) assert.equal(shown, 0, `the eye is inside a body still shown ${shown}`);
+      last = shown;
+    }
+    assert.equal(last, isGoingIn ? 0 : 1);
+  }
 });

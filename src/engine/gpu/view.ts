@@ -62,6 +62,7 @@ export interface FrameView {
   readonly clip: Plane;
   readonly centre: Vec3;
   readonly figure: FigureShot | undefined;
+  readonly ownBodyShown: number;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;

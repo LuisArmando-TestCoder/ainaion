@@ -3,6 +3,7 @@ import { GLIDER } from '../../world/glider.ts';
 import { GLIDER_MATTERS } from '../../mesh/glider-mesh.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
+import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const GLIDER_LOOK = {
@@ -31,6 +32,7 @@ ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}
 
+${INTERLEAVED_WGSL}
 struct Placed {
   turn: vec4f,
   at: vec4f,
@@ -152,7 +154,7 @@ fn drumAt(lies: vec4f) -> f32 {
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
   let blur = max(length(fwidth(in.lies.xy * vec2f(1.0, max(in.lies.x, 0.05) * 0.45))) * 0.7, 0.0006);
-  if (cutAway(in.world)) {
+  if (cutAway(in.world) || interleaved(in.clip.xy, frame.screen.z % 64.0) >= placed.air.w) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

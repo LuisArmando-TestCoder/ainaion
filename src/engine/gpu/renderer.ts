@@ -263,6 +263,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
     put('walker', [...view.walker, 0]);
+    put('ownBody', [view.ownBodyShown, 0, 0, 0]);
     put('centre', [...view.centre, 0]);
     const bed = bedHolding(view.sandBeds, view.centre, view.sandBedPressed);
     world.showSandBed(bed);
