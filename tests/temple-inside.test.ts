@@ -1,10 +1,13 @@
 /** @central The great temple on its mountain can be reached, entered and walked, and is worth it: the long stair leads up under its torii, the door lets one in, flights lead to the galleries and the balcony, walls hold, eyes and ears stop at the walls, the court under the tree is flat and empty, every bench can be reached, and what is drawn is sound. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createWalls, windThroughWalls } from '../src/app/audio/walls.ts';
 import { steerIntent, STILL } from '../src/app/steering.ts';
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { courtMasses, courtTrim } from '../src/engine/mesh/temple-courts.ts';
+import { parseGiant } from '../src/engine/life/index.ts';
+import { gardenGiant, GIANT_STATUE } from '../src/engine/mesh/giant-statue.ts';
 import { hallWork } from '../src/engine/mesh/temple-hall.ts';
 import { shellTrim, templeShell } from '../src/engine/mesh/temple-shell.ts';
 import { matterOf, WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
@@ -42,6 +45,8 @@ function led(stops: readonly Vec3[], seconds: number): { readonly end: Vec3; rea
   }
   return { end: simulation.walker().position, reached: next - 1 };
 }
+
+const giant = parseGiant(readFileSync('assets/giant.bin'));
 
 test('the long stair leads from the meadow through the gates and over the court to the door, and into the hall', () => {
   const [bottom] = temple.treads;
@@ -190,9 +195,9 @@ test('every window lies within its wall, and no two of a wall touch', () => {
 });
 
 test('everything drawn is sound: finite points, unit normals, known matters', () => {
-  const inside = hallWork(cuts.map(drapeCloth));
+  const inside = hallWork(giant, cuts.map(drapeCloth));
   for (const chore of inside.chores) chore();
-  for (const data of [inside.finished(), templeShell(), shellTrim(), courtMasses(temple), courtTrim(temple)]) {
+  for (const data of [inside.finished(), gardenGiant(giant, GIANT_STATUE.near), gardenGiant(giant, GIANT_STATUE.far), templeShell(), shellTrim(), courtMasses(temple), courtTrim(temple)]) {
     assert.equal(data.length % (3 * WORK_VERTEX_FLOATS), 0);
     for (let start = 0; start < data.length; start += WORK_VERTEX_FLOATS) {
       const vertex = data.subarray(start, start + WORK_VERTEX_FLOATS);

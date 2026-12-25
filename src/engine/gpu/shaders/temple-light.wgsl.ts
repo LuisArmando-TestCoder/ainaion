@@ -212,8 +212,8 @@ fn sunInHall(p: vec3f, sun: vec3f) -> vec3f {
     return vec3f(0.0);
   }
   return glass.rgb * clearOfColumns(p, sun)
-    * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.7 * statue, 0])}, vec3f(${[0.42, 0.95, 0.62].map((size) => f(size * statue)).join(', ')}))
-    * clearOfBody(p, sun, ${vec3([seat[0] + 0.05, seat[1] + 1.8 * statue, 0])}, vec3f(${[0.22, 0.3, 0.2].map((size) => f(size * statue)).join(', ')}));
+    * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.62 * statue, 0])}, vec3f(${[0.32, 0.1, 0.1].map((size) => f(size * statue)).join(', ')}))
+    * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.82 * statue, 0])}, vec3f(${[0.14, 0.11, 0.3].map((size) => f(size * statue)).join(', ')}));
 }
 
 fn hallGlow(p: vec3f, n: vec3f, lit: Lit, sky: array<vec3f, ${AREAS.length}>) -> vec3f {

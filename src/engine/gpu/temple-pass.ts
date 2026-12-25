@@ -3,6 +3,7 @@ import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, distanceBetween, scale } from '../math/vec3.ts';
 import { courtTrim } from '../mesh/temple-courts.ts';
 import { mossCushions } from '../mesh/temple-moss.ts';
+import { GIANT_STATUE, gardenGiant, type GiantSkin } from '../mesh/giant-statue.ts';
 import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
 import { shellTrim } from '../mesh/temple-shell.ts';
 import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
@@ -60,7 +61,7 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   };
 }
 
-export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined): TemplePass {
+export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin): TemplePass {
   const label = 'temples';
   const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   const glass = stainedGlass(device, sampler);
@@ -106,11 +107,15 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
   const atHall = add(shrine.floor, scale(shrine.up, hall.middle));
   const atCourts = add(foot, scale(up, courts.middle));
   const masses = [{ ...filled(temple.shell), index: 0 }, { ...filled(temple.courts), index: 1 }];
+  const farStatue = { ...filled(temple.statue), index: 1 };
+  let nearStatue: typeof farStatue | undefined;
   const trims: { readonly buffer: GPUBuffer; readonly count: number; readonly index: number }[] = [];
   const trimWork = [(): void => void trims.push({ ...filled(shellTrim()), index: 0 }), (): void => void trims.push({ ...filled(courtTrim(temple)), index: 1 }), (): void => {
     const works = { data: [] };
     mossCushions(works, temple);
     trims.push({ ...filled(finished(works)), index: 1 });
+  }, (): void => {
+    nearStatue = { ...filled(gardenGiant(giant, GIANT_STATUE.near)), index: 1 };
   }];
   let building: HallWork | undefined;
   let built = 0;
@@ -122,7 +127,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       if (metres > TEMPLES_SEEN.trimWithin) return;
     }
     if (inside) return;
-    building ??= hallWork(temple.cloths);
+    building ??= hallWork(giant, temple.cloths);
     const until = metres < TEMPLES_SEEN.hallWithin ? building.chores.length : built + 1;
     while (built < until) building.chores[built++]!();
     if (built < building.chores.length) return;
@@ -141,7 +146,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       glass.paint();
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      const parts = [...(inside && metres < TEMPLES_SEEN.hallWithin ? [{ ...inside, index: 0 }] : []), ...masses, ...(fromCourts < TEMPLES_SEEN.trimWithin ? trims : [])];
+      const parts = [...(inside && metres < TEMPLES_SEEN.hallWithin ? [{ ...inside, index: 0 }] : []), ...masses, (fromCourts < TEMPLES_SEEN.trimWithin && nearStatue) || farStatue, ...(fromCourts < TEMPLES_SEEN.trimWithin ? trims : [])];
       const shown = parts.filter(({ index }) => (index === 0 ? seesHall : seesCourts));
       const drawAll = (): void => shown.forEach(({ buffer, count, index }) => {
         pass.setVertexBuffer(0, buffer);

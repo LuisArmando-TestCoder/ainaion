@@ -11,6 +11,7 @@ import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
+import { gardenGiant, GIANT_STATUE } from '../mesh/giant-statue.ts';
 import { courtMasses } from '../mesh/temple-courts.ts';
 import { templeShell } from '../mesh/temple-shell.ts';
 import type { Drape } from '../world/hangings.ts';
@@ -168,7 +169,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
   const mouthShelf = createMouthShelf(device, ways.caves.view.space);
-  const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple) };
+  const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
   const worksShelf = createWorksShelf(device, { temple: masses, trails });
   yield;
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, mouthShelf)])));
@@ -176,7 +177,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, seed));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, mouthShelf));
   const shrines = temple ? [temple.shrine] : [];
-  const temples = part('temples', () => createTemplePass(device, world, seed, masses));
+  const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));

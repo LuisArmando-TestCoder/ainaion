@@ -8,7 +8,7 @@ import { strawRope, toriiGate, toriiRope } from './torii-gate.ts';
 import { block, finished, movedTo, type Paint, paintedAs, type Place, quad, slab, smoothTurned, stick, WORK_PAINT, type Works } from './work-shapes.ts';
 
 export type TempleStairs = Pick<Temple, 'treads' | 'landings'>;
-const { court, walk, tower, pagoda, dance, shelters, guardians, shrines, rail, rim, stair, laid, bench } = TEMPLE;
+const { court, walk, tower, pagoda, dance, shelters, guardians, giant, shrines, rail, rim, stair, laid, bench } = TEMPLE;
 const P = WORK_PAINT;
 export const onGround: Place = (x, height, z) => bent([x, height, z]);
 const UNDER = { paint: P.darkWood, matter: 'wood' } as const;
@@ -348,6 +348,12 @@ function plinths(works: Works): void {
   }
 }
 
+function giantBase(works: Works): void {
+  const { at: [x, z], turn, base: { half: [long, wide], tall } } = giant;
+  const place = movedTo(onGround, x, laid, z, turn);
+  for (const [low, less, high] of [[-0.4, 0, 0.75], [0.35, 0.45, tall - 0.6], [tall - 0.25, 0.12, 0.25]] as const) block(works, place, { at: [0, low, 0], half: [long - less, wide - less], tall: high }, P.granite, 'stone');
+}
+
 function benchesOutside(works: Works, stairs: TempleStairs): void {
   for (const { at: [x, z], low, isAlong } of seatsOf(stairs)) {
     const place = movedTo(onGround, x, low, z, isAlong ? 0 : Math.PI / 2);
@@ -377,6 +383,7 @@ export function courtMasses(stairs: TempleStairs): Float32Array<ArrayBuffer> {
   pagodaTower(works);
   stages(works);
   plinths(works);
+  giantBase(works);
   for (const shrine of smallShrinesOf(stairs)) smallShrine(works, shrine);
   for (const { at, scale: size } of toriiOnStair) toriiGate(works, gatePlace(stairs, at), size);
   const masses = finished(works);

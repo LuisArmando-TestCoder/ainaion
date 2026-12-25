@@ -23,6 +23,7 @@ export const WORKS_SEEN = { trail: { within: 130, reach: 62 }, castsWithin: 90 }
 export interface TempleMasses extends Pick<Temple, 'foot' | 'ahead' | 'shrine'> {
   readonly shell: Float32Array<ArrayBuffer>;
   readonly courts: Float32Array<ArrayBuffer>;
+  readonly statue: Float32Array<ArrayBuffer>;
 }
 
 export interface MountainWorks {
@@ -55,8 +56,8 @@ export const workVertexBuffer: GPUVertexBufferLayout = {
 };
 
 export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
-  const meshes = [...(temple ? [temple.shell, temple.courts] : []), ...trails.map(trailWorks)];
-  const firstTrail = temple ? 2 : 0;
+  const meshes = [...(temple ? [temple.shell, temple.courts, temple.statue] : []), ...trails.map(trailWorks)];
+  const firstTrail = temple ? 3 : 0;
   const label = 'mountain works';
   const vertices = device.createBuffer({ label, size: meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   let offset = 0;
@@ -67,7 +68,7 @@ export function createWorksShelf(device: GPUDevice, { temple, trails }: Mountain
     return range;
   });
   const placedWorks = [
-    ...(temple ? [{ foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, middle: temple.shrine.floor, within: 0, reach: 20, ...ranges[0]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[1]!, onlyCasts: true }] : []),
+    ...(temple ? [{ foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, middle: temple.shrine.floor, within: 0, reach: 20, ...ranges[0]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[1]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[2]!, onlyCasts: true }] : []),
     ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + firstTrail]!, onlyCasts: false })),
   ];
   const rows = new Float32Array(Math.max(1, placedWorks.length) * ROCK_INSTANCE_FLOATS);

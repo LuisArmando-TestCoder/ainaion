@@ -23,6 +23,7 @@ export const TEMPLE = {
   dance: { at: [2, -39.4], half: 4, floor: 0.7, column: 0.19, tall: 3.7 },
   shelters: { at: [[-23, 52], [-23, -52], [39, 43], [39, -43]], half: 2.7, column: 0.16, tall: 2.9 },
   guardians: { at: [[24.6, 10.4], [24.6, -10.4]], reach: 0.85, tall: 2.3 },
+  giant: { at: [43.5, 15], turn: -0.3, tall: 11, base: { half: [3.5, 2.5], tall: 1.5 } },
   lamps: [[35, 6], [35, -6], [43, 6], [43, -6], [27.4, 6], [27.4, -6], [13.6, 13.6], [13.6, -13.6], [-13, 13.6], [-13, -13.6]],
   lamp: { reach: 0.24, tall: 3.6, everyTreads: 17 },
   rim: { at: 53.4, half: 0.2, tall: 0.95, opens: 4.4 },
@@ -255,6 +256,12 @@ function smallShrineAt(x: number, z: number, { at, low, faces }: SmallShrine): n
   return side < half + 0.45 && Math.abs(front) < deep + 0.6 ? low + base * (front > deep + 0.3 ? 0.5 : 1) : NONE;
 }
 
+function inGiantBase(x: number, z: number): boolean {
+  const { at, turn, base: { half } } = T.giant;
+  const [dx, dz, cos, sin] = [x - at[0], z - at[1], Math.cos(turn), Math.sin(turn)];
+  return Math.abs(dx * cos + dz * sin) < half[0] && Math.abs(dz * cos - dx * sin) < half[1];
+}
+
 function standsAt(x: number, z: number): number {
   let top = NONE;
   const raise = (height: number): void => {
@@ -262,6 +269,7 @@ function standsAt(x: number, z: number): number {
   };
   for (const [atX, atZ] of T.lamps) if (isRound(x, z, atX, atZ, T.lamp.reach)) raise((atX > court.to ? T.laid : court.top) + T.lamp.tall);
   for (const [atX, atZ] of T.guardians.at) if (isRound(x, z, atX, atZ, T.guardians.reach)) raise(T.guardians.tall);
+  if (inGiantBase(x, z)) raise(T.laid + T.giant.base.tall);
   for (const [atX, atZ] of walkColumns) if (isRound(x, z, atX, atZ, T.walk.reach + 0.06)) raise(court.top + T.walk.tall);
   for (const [atX, atZ] of T.tower.at) if (isBox(x, z, atX - T.tower.half, atX + T.tower.half, T.tower.half, atZ)) raise(T.tower.tall + 3);
   const [pagodaX, pagodaZ] = [Math.abs(x - T.pagoda.at[0]), Math.abs(z - T.pagoda.at[1])];
@@ -360,6 +368,7 @@ export function templeGrounds(temple: Temple): readonly { readonly up: Vec3; rea
     [T.court.to, 38, -13, 13] as const,
     [38, temple.treads[0]!.from, -T.stair.half - 0.4, T.stair.half + 0.4] as const,
     ...T.tower.at.map(([x, z]) => [x - 3, x + 3, z - 3, z + 3] as const),
+    [T.giant.at[0] - 4, T.giant.at[0] + 4, T.giant.at[1] - 3.2, T.giant.at[1] + 3.2] as const,
     ...smallShrinesOf(temple).map(({ at: [x, z] }) => [x - 2.2, x + 2.2, z - 2.2, z + 2.2] as const),
     ...T.shrines.at.map(([x, z]) => [x - 1.6, x + 1.6, z - Math.sign(z) * 6 - 4, z - Math.sign(z) * 6 + 4] as const),
   ];
@@ -375,6 +384,7 @@ function isMassAt(temple: Temple, point: Vec3): boolean {
   if ((onLevel(x, z, S.court) || onLevel(x, z, S.terrace)) && height < S.court.top - 0.1) return true;
   if (T.tower.at.some(([atX, atZ]) => isBox(x, z, atX - T.tower.half, atX + T.tower.half, T.tower.half, atZ)) && height < T.tower.tall) return true;
   if (Math.max(Math.abs(x - T.pagoda.at[0]), Math.abs(z - T.pagoda.at[1])) < T.pagoda.half && height < S.pagoda.top + T.pagoda.tier * T.pagoda.tiers) return true;
+  if (inGiantBase(x, z) && height < T.laid + T.giant.base.tall - 0.1) return true;
   const walkRoof = T.court.top + T.walk.tall;
   return Math.abs(Math.abs(z) - (T.walk.inner + T.walk.outer) / 2) < 3.4 && x > T.walk.from - 1 && x < T.walk.to + 1 && height > walkRoof && height < walkRoof + 1;
 }

@@ -25,6 +25,8 @@ export const TEMPLE_LOOK = {
   underLamps: 2.2,
   nightGlass: 0.55,
   goldShine: 1.1,
+  goldInTheOpen: 1.75,
+  goldByNight: [0.05, 0.035, 0.02],
   underEaves: 0.42,
   indoors: 0.16,
   boards: 0.24,
@@ -319,6 +321,21 @@ fn templeDepth(in: TempleOut) -> @location(0) vec4f {
   return vec4f(0.0, 0.0, 0.0, 1.0);
 }
 
+fn goldInTheOpen(world: vec3f, n: vec3f, view: vec3f, gold: vec3f, rust: f32, burns: f32) -> vec3f {
+  let sun = frame.sun.xyz;
+  let up = normalize(world);
+  let back = reflect(-view, n);
+  let sunLight = sunLightAt(world, sun, frame.sun.w) * sunVisibility(world + n * 0.05, sun, SHADOW_STEPS_NEAR);
+  let toSun = dot(n, normalize(sun + view));
+  let height = dot(back, up);
+  let sky = skyAmbient(normalize(back + up * max(0.05 - height, 0.0)), sun) * (0.75 + 0.9 * smoothstep(0.1, 0.9, height));
+  let earth = vec3f(0.3, 0.27, 0.2) * (skyAmbient(up, sun) * 0.5 + 0.22 * sunLight);
+  let around = mix(earth, sky, smoothstep(-0.18, 0.12, height)) + ${vec3(TEMPLE_LOOK.goldByNight)} * burns;
+  let glints = sunLight * (0.16 * pow(max(toSun, 0.0), 14.0) + 1.1 * pow(max(toSun, 0.0), 110.0));
+  let held = gold * vec3f(1.12, 0.88, 0.66);
+  return held * ((around + glints) * (1.0 - rust) * ${f(TEMPLE_LOOK.goldInTheOpen)} + 0.3 * sunLight * max(dot(n, sun), 0.0) + 0.12 * skyAmbient(up, sun));
+}
+
 @fragment
 fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   let pixel = Pixel(dpdx(in.at), dpdy(in.at));
@@ -427,8 +444,10 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     if (burns > 0.0 && in.isHall == 0u && away < 90.0 && p.y < 9.0 && p.y > 0.0) {
       lit += albedo * vec3f(1.0, 0.56, 0.24) * underLamps(p, n) * burns * ${f(TEMPLE_LOOK.underLamps)};
     }
-    if (made == ${matter('gold')} || made == ${matter('tile')} || made == ${matter('bronze')}) {
-      let shine = select(select(0.35, 0.9, made == ${matter('bronze')}), 1.0, made == ${matter('gold')}) * (1.0 - 1.6 * rust);
+    if (made == ${matter('gold')}) {
+      lit = goldInTheOpen(in.world, worldNormal, view, albedo, rust, burns);
+    } else if (made == ${matter('tile')} || made == ${matter('bronze')}) {
+      let shine = select(0.35, 0.9, made == ${matter('bronze')}) * (1.0 - 1.6 * rust);
       lit += in.paint * shine * (pow(max(dot(worldNormal, normalize(sun + view)), 0.0), 34.0) * 0.9 * sunLight * sunVisibility(in.world + worldNormal * 0.05, sun, SHADOW_STEPS_NEAR) + skyAmbient(reflect(-view, worldNormal), sun) * 0.4);
     }
     if (made == ${matter('lantern')}) {

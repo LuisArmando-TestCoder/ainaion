@@ -1,13 +1,13 @@
-/** @central The inside of the great hall as triangles, in hall space: a brick floor, painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar with its seated Buddha, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. */
+/** @central The inside of the great hall as triangles, in hall space: a brick floor, painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar where the white giant stands in gold between two golden spheres, like the stone spheres of Costa Rica, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. */
 import { add, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { isGlazed, SHRINE } from '../world/shrine.ts';
-import { blended, ellipsoid, limb, type SoftSolid, softSolid } from './blended-solid.ts';
 import type { Drape } from '../world/hangings.ts';
+import { altarGiant, type GiantSkin } from './giant-statue.ts';
 import { hangChimes, hangCloths } from './temple-hangings.ts';
 import { frame, inHall, railing, wallsOf } from './temple-shell.ts';
-import { block, finished, type Paint, type Place, quad, smoothTurned, stick, turnedShape, paintedAs, WORK_PAINT, type WorkMatter, type Works } from './work-shapes.ts';
+import { block, finished, type Paint, type Place, quad, smoothTurned, stick, turnedShape, WORK_PAINT, type WorkMatter, type Works } from './work-shapes.ts';
 
-const { hall, well, dome, door, column, altar, seat, censer, drum, bell, attendants, lanterns, gallery, flight, benches, bench, statue } = SHRINE;
+const { hall, well, dome, door, column, altar, seat, censer, drum, bell, attendants, attendant, lanterns, gallery, flight, benches, bench } = SHRINE;
 
 export const HALL_THINGS = {
   coffer: 1.45,
@@ -15,41 +15,10 @@ export const HALL_THINGS = {
   posts: { side: [-9.2, -5.55, -1.85, 1.85, 5.55, 9.2], across: [-12.2, -7.5, -2.5, 2.5, 7.5, 12.2], reach: 0.24 },
   props: { front: [-7.2, -3, 3.1, 6.45], side: [-6.6, -2.6, 2.6, 6.6] },
   candles: [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4],
-  statueCell: 0.042,
   domeRings: 9,
 } as const;
 
 const T = HALL_THINGS;
-
-export function seatedBuddha(): SoftSolid {
-  const skin = (x: number, y: number, z: number): number => {
-    const side = Math.abs(z);
-    let body = ellipsoid(x - 0.22, y - 0.17, z, [0.5, 0.2, 0.8]);
-    body = blended(body, limb(x, y, side, [0.05, 0.2, 0.4], [0.42, 0.17, 0.62], 0.19), 0.12);
-    body = blended(body, limb(x, y, z, [0.55, 0.2, -0.5], [0.6, 0.2, 0.5], 0.14), 0.12);
-    body = blended(body, ellipsoid(x, y - 0.62, z, [0.3, 0.5, 0.38]), 0.16);
-    body = blended(body, ellipsoid(x - 0.02, y - 1.02, z, [0.27, 0.32, 0.43]), 0.14);
-    body = blended(body, limb(x, y, side, [-0.02, 1.2, 0.36], [0.06, 0.74, 0.56], 0.13), 0.08);
-    body = blended(body, limb(x, y, side, [0.06, 0.74, 0.56], [0.45, 0.46, 0.14], 0.1), 0.07);
-    const folds = Math.sin((y * 0.9 + z * 0.55 + Math.abs(x) * 0.35) * 34) * 0.011 * Math.max(0, Math.min(1, (1.25 - y) * 4));
-    body = blended(body + folds, ellipsoid(x - 0.47, y - 0.44, z, [0.14, 0.055, 0.2]), 0.03);
-    body = blended(body, limb(x, y, z, [0, 1.3, 0], [0.02, 1.52, 0], 0.115), 0.07);
-    let head = ellipsoid(x - 0.035, y - 1.76, z, [0.2, 0.26, 0.19]);
-    head = blended(head, ellipsoid(x + 0.01, y - 1.98, z, [0.12, 0.1, 0.115]), 0.05);
-    head = blended(head, ellipsoid(x - 0.23, y - 1.72, z, [0.035, 0.07, 0.028]), 0.03);
-    head = blended(head, ellipsoid(x - 0.205, y - 1.625, z, [0.03, 0.018, 0.055]), 0.02);
-    head = blended(head, ellipsoid(x - 0.19, y - 1.805, side - 0.075, [0.03, 0.012, 0.05]), 0.02);
-    head = blended(head, ellipsoid(x - 0.01, y - 1.7, side - 0.195, [0.045, 0.14, 0.026]), 0.02);
-    return blended(body, head, 0.03);
-  };
-  return softSolid(skin, [-0.55, -0.12, -1.02], [0.9, 2.18, 1.02], T.statueCell);
-}
-
-function put(works: Works, { corners }: SoftSolid, at: Vec3, size: number, turn: number, paint: Paint, matter: WorkMatter): void {
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const turned = ([x, y, z]: Vec3): Vec3 => [x * cos - z * sin, y, x * sin + z * cos];
-  for (const [place, normal] of corners) works.data.push(...add(at, scale(turned(place), size)), ...turned(normal), ...paint, paintedAs(matter, [0, 1, 0]));
-}
 
 function petals(works: Works, [front, low, side]: Vec3, radius: number, count: number, tall: number, opens: number, paint: Paint, matter: WorkMatter): void {
   for (let index = 0; index < count; index++) {
@@ -239,7 +208,7 @@ function highDome(works: Works): void {
   smoothTurned(works, inHall, [0, 0], [[top + 0.02, 0.001], [top, 0.42], [top - 0.05, 0.3], [top - 0.02, 0.16], [top - 0.14, 0.09], [top - 0.2, 0.001]], 16, WORK_PAINT.gold, 'gold');
 }
 
-function statueAndAltar(works: Works, figure: SoftSolid): void {
+function altarAndSpheres(works: Works): void {
   const [front, side] = [altar.front, altar.side];
   const slab = (low: number, tall: number, grows: number, paint: Paint, matter: WorkMatter): void => block(works, inHall, { at: [front, low, side], half: [altar.deep + grows, altar.wide + grows], tall }, paint, matter);
   slab(0, 0.16, 0.1, WORK_PAINT.marble, 'stone');
@@ -258,17 +227,10 @@ function statueAndAltar(works: Works, figure: SoftSolid): void {
   smoothTurned(works, inHall, [x, z], [[altar.tall, 1.3], [altar.tall + 0.08, 1.34], [altar.tall + 0.14, 1.12], [altar.tall + 0.3, 1.1], [y, 1.36], [y + 0.02, 0.001]], 32, WORK_PAINT.gold, 'gold');
   petals(works, [x, altar.tall + 0.14, z], 1.12, 22, 0.42, 0.28, WORK_PAINT.gold, 'gold');
   petals(works, [x, altar.tall + 0.1, z], 1.26, 22, 0.26, 0.32, [0.95, 0.5, 0.12], 'gold');
-  put(works, figure, [x - 0.1, y, z], statue, 0, WORK_PAINT.gold, 'gold');
-  const halo = (turn: number, radius: number): Vec3 => [x - 0.5, y + 1.78 * statue + Math.sin(turn) * radius * 1.35, z + Math.cos(turn) * radius * 1.35];
-  for (let part = 0; part < 48; part++) {
-    const [from, to] = [(part / 48) * 2 * Math.PI, ((part + 1) / 48) * 2 * Math.PI];
-    stick(works, halo(from, 0.62), halo(to, 0.62), 0.022, WORK_PAINT.gold, 'gold', 5);
-    if (part % 2 === 0) stick(works, halo(from, 0.62), halo(from, part % 4 === 0 ? 0.86 : 0.74), 0.013, WORK_PAINT.gold, 'gold', 4);
-  }
-  stick(works, [x - 0.5, y, z], halo(-Math.PI / 2, 0.62), 0.03, WORK_PAINT.gold, 'gold', 6);
   for (const [f, s] of attendants) {
-    smoothTurned(works, inHall, [f, s], [[0, 0.62], [0.12, 0.62], [0.18, 0.5], [0.7, 0.5], [0.8, 0.62], [0.9, 0.62], [0.91, 0.001]], 20, WORK_PAINT.marble, 'stone');
-    put(works, figure, [f - 0.05, 0.9, s], 0.66, 0, WORK_PAINT.bronze, 'bronze');
+    smoothTurned(works, inHall, [f, s], [[0, 0.6], [0.1, 0.6], [0.14, 0.52], [0.15, 0.001]], 32, WORK_PAINT.marble, 'stone');
+    const { reach } = attendant;
+    smoothTurned(works, inHall, [f, s], Array.from({ length: 33 }, (_, ring) => [0.06 + reach - reach * Math.cos((ring / 32) * Math.PI), Math.max(0.001, reach * Math.sin((ring / 32) * Math.PI))] as const), 64, WORK_PAINT.gold, 'gold');
   }
 }
 
@@ -374,9 +336,9 @@ export interface HallWork {
   readonly finished: () => Float32Array<ArrayBuffer>;
 }
 
-export function hallWork(drapes: readonly Drape[] = []): HallWork {
+export function hallWork(skin: GiantSkin, drapes: readonly Drape[] = []): HallWork {
   const works: Works = { data: [] };
-  let figure: SoftSolid = { corners: [] };
+  let giant = new Float32Array();
   return {
     chores: [
       () => room(works),
@@ -385,9 +347,9 @@ export function hallWork(drapes: readonly Drape[] = []): HallWork {
       () => ceiling(works),
       () => highDome(works),
       () => {
-        figure = seatedBuddha();
+        giant = altarGiant(skin);
       },
-      () => statueAndAltar(works, figure),
+      () => altarAndSpheres(works),
       () => offerings(works),
       () => lamps(works),
       () => restingPlaces(works),
@@ -395,6 +357,12 @@ export function hallWork(drapes: readonly Drape[] = []): HallWork {
       () => hangCloths(works, drapes),
       () => hangChimes(works),
     ],
-    finished: () => finished(works),
+    finished: () => {
+      const rest = finished(works);
+      const whole = new Float32Array(rest.length + giant.length);
+      whole.set(rest);
+      whole.set(giant, rest.length);
+      return whole;
+    },
   };
 }
