@@ -404,7 +404,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     home,
     footing,
     plantAround: forest.plantAround,
-    isFree: (direction) => freeGround(direction, VIEW_ROOM.portals) && !rocks.near(direction, VIEW_ROOM.portals) && clearOfTrees(trunkAt, direction, VIEW_ROOM.portals) && clearOfSnow(direction, VIEW_ROOM.portals),
+    isFree: (direction, way) => (way === 'temple' || freeGround(direction, VIEW_ROOM.portals)) && !rocks.near(direction, VIEW_ROOM.portals) && clearOfTrees(trunkAt, direction, VIEW_ROOM.portals) && clearOfSnow(direction, VIEW_ROOM.portals),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],
     find: {
       garden: (from) => atOnce(() => {

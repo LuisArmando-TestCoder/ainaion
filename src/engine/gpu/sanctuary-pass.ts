@@ -84,6 +84,10 @@ export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
   };
 }
 
+export function buildOrder<Each extends Pick<Plot, 'isStirring'>>(gardens: readonly Each[], lone: readonly Each[]): readonly Each[] {
+  return [...gardens.filter(({ isStirring }) => isStirring), ...lone, ...gardens.filter(({ isStirring }) => !isStirring)];
+}
+
 interface Standing {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
@@ -166,8 +170,10 @@ export function createSanctuaryPass(device: GPUDevice, world: WorldResources, se
 
   return {
     upload: (shown, revealing, casters) => {
-      const plots = [...shown.map(sanctuaryPlot), ...(revealing ? [loneTreePlot(revealing)] : [])];
-      buildSome(plots);
+      const gardens = shown.map(sanctuaryPlot);
+      const lone = revealing ? [loneTreePlot(revealing)] : [];
+      const plots = [...gardens, ...lone];
+      buildSome(buildOrder(gardens, lone));
       drawn = plots.filter(({ key, isUp }) => isUp && standing.has(key));
       for (let slot = 0; slot < CASTERS.sanctuaries; slot++) {
         const each = drawn[slot];

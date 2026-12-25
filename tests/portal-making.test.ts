@@ -10,7 +10,7 @@ import { createSanctuaries } from '../src/app/sanctuaries.ts';
 import { createWays, FOUND_WAYS, type FoundWay, outlookFrom, WAYS } from '../src/app/ways.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 import { packGlass } from '../src/engine/gpu/glass-pass.ts';
-import { loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
+import { buildOrder, loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
 import { atOnce, hurried } from '../src/engine/math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryModel, SHADE_VOLUME, STUFFS } from '../src/engine/mesh/sanctuary/model.ts';
@@ -398,6 +398,22 @@ test('every way is found from home, kept apart, and skipped when its place has n
   assert.deepEqual([...one.ready().keys()], FOUND_WAYS.filter((way) => way !== 'snow'));
   const origins = [...one.ready().values(), ...others].map(({ origin }) => origin);
   origins.forEach((origin, index) => origins.slice(index + 1).forEach((other) => assert.ok(distanceBetween(origin, other) > MADE_PORTAL.apart)));
+});
+
+test('the pink tree is built before the gardens that rest, and only a garden that stirs comes before it', () => {
+  const plot = (name: string, isStirring = false) => ({ name, isStirring });
+  const order = buildOrder([plot('resting'), plot('stirring', true), plot('far')], [plot('tree')]);
+  assert.deepEqual(order.map(({ name }) => name), ['stirring', 'tree', 'resting', 'far']);
+});
+
+test('ground that is kept free of portals can still let in the one way that stands on it', () => {
+  const place = away(140);
+  const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'temple' || way === 'mountain' ? { at: place, toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
+  const isFree = (direction: Vec3, way: FoundWay): boolean => way === 'temple' || distanceBetween(scale(direction, GROUND), scale(place, GROUND)) > 60;
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footing: flat, isFree, others: () => [] });
+  hurried(ways.prepare());
+  assert.deepEqual([...ways.ready().keys()], ['temple']);
+  assert.ok(distanceBetween(ways.ready().get('temple')!.origin, scale(place, GROUND)) < 5);
 });
 
 test('a way without a view of its own looks where the land rises a little', () => {

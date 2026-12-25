@@ -19,7 +19,7 @@ export interface WayFinders {
   readonly find: Readonly<Record<FoundWay, (from: Vec3) => Patient<Viewpoint | undefined>>>;
   readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly footing: Footing;
-  readonly isFree: (direction: Vec3) => boolean;
+  readonly isFree: (direction: Vec3, way: FoundWay) => boolean;
   readonly others: () => readonly Portal[];
 }
 
@@ -48,7 +48,7 @@ export function createWays({ home, find, plantAround, footing, isFree, others }:
         if (!view) continue;
         yield* plantAround(normalize(view.at), PLANTED_METRES);
         yield;
-        const portal = portalNear(view.at, view.toward, footing, [...others(), ...ready.values()], isFree);
+        const portal = portalNear(view.at, view.toward, footing, [...others(), ...ready.values()], (direction) => isFree(direction, way));
         if (portal) ready.set(way, portal);
       }
     },
