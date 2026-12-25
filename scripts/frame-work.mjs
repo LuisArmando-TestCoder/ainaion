@@ -1,4 +1,4 @@
-/** @central Counts what each place asks of the graphics card: the points and the passes of one picture. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. */
+/** @central Counts what each place asks of the graphics card: the points and the passes of one picture. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. Every place is counted at its own moment of the world's life, so the count is the same whichever places are counted with it. */
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { createServer } from 'node:http';
@@ -14,11 +14,13 @@ function inHall({ hour, being, eye, target }, now) {
   return { at, from, toward, facing: normalize(sub(toward, at)), wait: ((hour - localClock(shrine.up, now).hour + 24) % 24) * (DAY_SECONDS / 24) };
 }
 const START = 'tree';
+const startOf = (place) => 5 + Object.keys(BUDGET).indexOf(place) * 2 * DAY_SECONDS;
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
-const places = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(BUDGET);
-const unknown = places.filter((place) => !BUDGET[place]);
+const asked = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(BUDGET);
+const unknown = asked.filter((place) => !BUDGET[place]);
 if (unknown.length > 0) throw new Error(`No budget for ${unknown.join(', ')}`);
+const places = Object.keys(BUDGET).filter((place) => asked.includes(place));
 
 function countWork() {
   const work = { isCounting: false, passes: 0, draws: [] };
@@ -68,7 +70,8 @@ function countWork() {
     reader.destroy();
     return each * instances;
   };
-  window.workOf = async (place, { width, height }, { hour, zoom, hall, from }) => {
+  window.workOf = async (place, { width, height }, { hour, zoom, hall, from, startsAt }) => {
+    window.ainaion.skip(startsAt - window.ainaion.state().seconds);
     for (const stop of [from, place]) {
       document.querySelector(`[data-place="${stop}"]`)?.click();
       window.ainaion.advance(1);
@@ -110,9 +113,9 @@ await page.waitForFunction(() => document.body.dataset.state !== 'loading', { ti
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
 for (const place of places) {
   const budget = BUDGET[place];
-  const now = await page.evaluate(() => window.ainaion.state().seconds);
-  const hall = budget.hall && inHall(budget.hall, now);
-  const { passes, parts } = await page.evaluate((at, picture, asked) => window.workOf(at, picture, asked), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START });
+  const startsAt = startOf(place);
+  const hall = budget.hall && inHall(budget.hall, startsAt);
+  const { passes, parts } = await page.evaluate((at, picture, how) => window.workOf(at, picture, how), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START, startsAt });
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const isInside = points > 0 && points <= budget.points && passes <= budget.passes;
   if (!isInside) process.exitCode = 1;
