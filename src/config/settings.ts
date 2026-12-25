@@ -18,8 +18,8 @@ import { CAVERN } from '../engine/physics/caverns.ts';
 import { CAVE, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, CAVE_MOUTH, CAVE_ROCK, CAVE_SHELTER, CAVE_SITE, CAVE_SPACE, CAVE_WILD, CREATURES, GALLERY, GALLERY_HALL, GROWTH, HOLLOWS, PLANTING } from '../engine/world/index.ts';
 import { AIRBORNE, BOARD_KEYS, FEATS, GAIT, IDLE, HANDS_IN_MOTION, RAIL_GRIP, REACHING, ROWER, SHIELD, SWIM, SWIM_LEG } from '../engine/anim/index.ts';
 import { ARM_HANG, FINGER_FLESH, FOREARM_TURN, GRIPPING, HAND_SHAPES, SHOULDER_GIRDLE, BREATH, CHEST_SWELL_SHARE, CONTACT_RADIUS, EFFORT, HEAD_TURN_SHARE, JOINT_FLICKER, JOINT_TOP_QUICKENING, JOINT_TOP_SPEED, LIMB } from '../engine/body/index.ts';
-import { ARM_LIMITS, GLIDING_POSE, HOLDING } from '../engine/anim/index.ts';
-import { FLIGHT, GLIDING, TOUCHDOWN } from '../engine/physics/index.ts';
+import { ARM_LIMITS, GLIDING_POSE, HOLDING, SITTING } from '../engine/anim/index.ts';
+import { FLIGHT, GLIDING, SEATING, TOUCHDOWN } from '../engine/physics/index.ts';
 import { GLIDER, GLIDER_ROW, OPENING_OF_WINGS } from '../engine/world/glider.ts';
 import { GLIDER_SEEN } from '../engine/gpu/glider-pass.ts';
 import { GLIDER_LOOK } from '../engine/gpu/shaders/glider.wgsl.ts';
@@ -68,6 +68,7 @@ import { WORK_ALONG } from '../engine/mesh/work-shapes.ts';
 import { CHIME, HANGINGS } from '../engine/world/hangings.ts';
 import { TEMPLE } from '../engine/world/temple.ts';
 import { PANE_PITCH, SHRINE, SHRINE_WINDOWS } from '../engine/world/shrine.ts';
+import { RESTS } from '../engine/world/resting-places.ts';
 import { HALL_THINGS } from '../engine/mesh/temple-hall.ts';
 import { HALL_LIGHT } from '../engine/gpu/shaders/temple-light.wgsl.ts';
 import { TEMPLE_LOOK } from '../engine/gpu/shaders/temple.wgsl.ts';
@@ -303,6 +304,7 @@ import { PORTAL_VIEW } from '../app/portal-views.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
 import { LATCH, STEERING } from '../app/steering.ts';
 import { ROWERS_EYES, ROWING_HELP } from '../app/rowing.ts';
+import { RESTING_HELP } from '../app/resting.ts';
 import { BOAT_DETAIL } from '../engine/mesh/rowboat-mesh.ts';
 import { ROWBOATS_SEEN } from '../engine/gpu/rowboat-pass.ts';
 import { ROWBOAT_LOOK } from '../engine/gpu/shaders/rowboat.wgsl.ts';
@@ -359,6 +361,7 @@ export const SETTINGS = {
   boats: { MOORINGS, ROWBOAT, OAR, BOAT_PAINTS, BOAT_DETAIL, STROKE, HULL, TILT, BOARDING, BOARD_KEYS, RAIL_GRIP, REACHING, COMING_ALONGSIDE, WAKE, HULL_WAVES, ROWER, ROWBOATS_SEEN, ROWBOAT_LOOK, ROWERS_EYES, ROWING_HELP },
   glider: { GLIDER, OPENING_OF_WINGS, GLIDER_ROW, FLIGHT, TOUCHDOWN, GLIDING, GLIDING_POSE, HOLDING, ARM_LIMITS, GLIDER_SEEN, GLIDER_LOOK, GLIDER_PLAY },
   madePortals: { REVEALING_TREE, REVEALING, REVELATION, GIFT, MADE_PORTAL, PORTAL_MAKING },
+  seats: { RESTS, SITTING, SEATING, RESTING_HELP },
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
   caves: { CAVE_VOICE, CAVE_ECHO, HALL_ECHO, CAVE_WILD, CAVE_SHELTER, CAVE, CAVE_ROCK, HOLLOWS, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
   gallery: { GALLERY, GALLERY_HALL, GALLERY_LOOK, WORK_FRAME, WORK_PICTURE },

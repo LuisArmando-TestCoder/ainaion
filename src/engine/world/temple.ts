@@ -179,24 +179,26 @@ export interface Seat {
   readonly at: readonly [ahead: number, aside: number];
   readonly low: number;
   readonly isAlong: boolean;
+  readonly faces: readonly [ahead: number, aside: number];
+  readonly isOpenBehind?: false;
 }
 
 const walkBays = Math.round((T.walk.to - T.walk.from) / T.walk.pitch);
 export const walkSeats: readonly Seat[] = [1, -1].flatMap((sign) =>
   Array.from({ length: walkBays }, (_, bay) => bay).flatMap((bay): readonly Seat[] => {
     const x = T.walk.from + (bay + 0.5) * T.walk.pitch;
-    return [{ at: [x, sign * (T.walk.outer - 0.35)] as const, low: T.court.top + T.walk.floor, isAlong: true }, ...(bay % 2 === 1 ? [{ at: [x, sign * (T.walk.inner + 0.35)] as const, low: T.court.top + T.walk.floor, isAlong: true }] : [])];
+    return [{ at: [x, sign * (T.walk.outer - 0.35)] as const, low: T.court.top + T.walk.floor, isAlong: true, faces: [0, -sign], isOpenBehind: false }, ...(bay % 2 === 1 ? [{ at: [x, sign * (T.walk.inner + 0.35)] as const, low: T.court.top + T.walk.floor, isAlong: true, faces: [0, sign] as const, isOpenBehind: false as const }] : [])];
   }),
 );
 export const summitSeats: readonly Seat[] = [
   ...walkSeats,
-  ...[9, 0, -9].map((z): Seat => ({ at: [-45.9, z], low: terrace.top, isAlong: false })),
-  ...T.shelters.at.map(([x, z]): Seat => ({ at: [x, z + Math.sign(z) * 1.6], low: (x > 0 ? S.frontStages : S.backStages)[0]!.top, isAlong: true })),
-  ...[1, -1].flatMap((sign) => [-28, -18].map((x): Seat => ({ at: [x, sign * 55.6], low: S.backStages[0]!.top, isAlong: true }))),
-  ...[-5.4, 9.4].map((x): Seat => ({ at: [x, -45.6], low: S.dance.top, isAlong: true })),
-  { at: [-5.6, 39.4], low: S.pagoda.top, isAlong: false },
+  ...[9, 0, -9].map((z): Seat => ({ at: [-45.9, z], low: terrace.top, isAlong: false, faces: [-1, 0] })),
+  ...T.shelters.at.map(([x, z]): Seat => ({ at: [x, z + Math.sign(z) * 1.6], low: (x > 0 ? S.frontStages : S.backStages)[0]!.top, isAlong: true, faces: [0, Math.sign(z)] })),
+  ...[1, -1].flatMap((sign) => [-28, -18].map((x): Seat => ({ at: [x, sign * 55.6], low: S.backStages[0]!.top, isAlong: true, faces: [0, sign] }))),
+  ...[-5.4, 9.4].map((x): Seat => ({ at: [x, -45.6], low: S.dance.top, isAlong: true, faces: [0, -1], isOpenBehind: false })),
+  { at: [-5.6, 39.4], low: S.pagoda.top, isAlong: false, faces: [-1, 0] },
 ];
-export const seatsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Seat[] => [...summitSeats, ...landings.map(({ x, z, top }): Seat => ({ at: [x[1] - 1.1, (z[0] + z[1]) / 2 + Math.sign(z[0]) * 1.5], low: top, isAlong: false }))];
+export const seatsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Seat[] => [...summitSeats, ...landings.map(({ x, z, top }): Seat => ({ at: [x[1] - 1.4, (z[0] + z[1]) / 2 + Math.sign(z[0]) * 1.5], low: top, isAlong: false, faces: [1, 0] }))];
 
 const seatAt = (x: number, z: number, seats: readonly Seat[]): number =>
   seats.reduce((top, { at, low, isAlong }) => {

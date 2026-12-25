@@ -14,7 +14,6 @@ export const HALL_THINGS = {
   beam: { low: 9.2, tall: 0.55, half: 0.2 },
   posts: { side: [-9.2, -5.55, -1.85, 1.85, 5.55, 9.2], across: [-12.2, -7.5, -2.5, 2.5, 7.5, 12.2], reach: 0.24 },
   props: { front: [-7.2, -3, 3.1, 6.45], side: [-6.6, -2.6, 2.6, 6.6] },
-  cushions: { front: [2.6, 1.2, -0.2, -1.6], sides: [1.3, 2.7], reach: 0.38, tall: 0.15 },
   candles: [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4],
   statueCell: 0.042,
   domeRings: 9,
@@ -339,14 +338,14 @@ function lamps(works: Works): void {
 
 function restingPlaces(works: Works): void {
   const cushion = (front: number, low: number, side: number): void => {
-    const { reach, tall } = T.cushions;
+    const { reach, tall } = SHRINE.cushion;
     smoothTurned(works, inHall, [front, side], [[low, reach * 0.9], [low + tall * 0.5, reach], [low + tall * 0.9, reach * 0.86], [low + tall, reach * 0.5], [low + tall * 0.92, 0.001]], 18, WORK_PAINT.ochre, 'silk');
   };
-  for (const front of T.cushions.front) for (const side of T.cushions.sides) for (const sign of [1, -1]) cushion(front, 0, sign * side);
-  for (const side of [-10.6, -8.2, 8.2, 10.6]) cushion(8.4, gallery.level, side);
+  for (const [front, side] of SHRINE.cushions.hall) cushion(front, 0, side);
+  for (const [front, side] of SHRINE.cushions.gallery) cushion(front, gallery.level, side);
   for (const [front, side] of benches) {
     block(works, inHall, { at: [front, bench.tall - 0.09, side], half: [bench.half, bench.deep], tall: 0.09 }, WORK_PAINT.timber, 'wood');
-    block(works, inHall, { at: [front, bench.tall, side], half: [bench.half - 0.08, bench.deep - 0.05], tall: 0.05 }, WORK_PAINT.jade, 'silk');
+    block(works, inHall, { at: [front, bench.tall, side], half: [bench.half - 0.08, bench.deep - 0.05], tall: bench.pad }, WORK_PAINT.jade, 'silk');
     for (const sign of [1, -1]) block(works, inHall, { at: [front + sign * (bench.half - 0.2), 0, side], half: [0.06, bench.deep - 0.04], tall: bench.tall - 0.09 }, WORK_PAINT.lacquer, 'lacquer');
   }
 }

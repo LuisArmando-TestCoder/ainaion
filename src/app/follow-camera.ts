@@ -17,6 +17,7 @@ export interface CameraIntent {
   readonly resting: boolean;
   readonly gliding?: boolean;
   readonly overSteps?: number;
+  readonly seated?: boolean;
 }
 
 export interface FollowCamera {
@@ -74,10 +75,11 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
     update: (walker, intent, seconds) => {
       zoom = settleNext ? intent.zoom : zoom + (intent.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
       reactToBody(walker, seconds);
-      stack.sync('rest', intent.resting && Math.abs(walker.speed) < 0.05);
+      stack.sync('rest', intent.resting && !intent.seated && Math.abs(walker.speed) < 0.05);
       stack.sync('flight', airborne > AIRBORNE_SECONDS && !intent.gliding);
       stack.sync('landing', landing > 0);
       stack.sync('glide', intent.gliding === true);
+      stack.sync('seat', intent.seated === true);
       stack.sync('space', zoom > SPACE_ENTER_ZOOM);
       const profile = settleNext ? stack.settle() : stack.update(seconds);
       if (settleNext) rig.snap();

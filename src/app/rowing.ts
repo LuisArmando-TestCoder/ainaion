@@ -42,6 +42,7 @@ export interface Rower {
   readonly head: Vec3;
   readonly isAboard: boolean;
   readonly facesAhead?: boolean;
+  readonly looksLevel?: boolean;
 }
 
 export interface RowersEyes {
@@ -58,11 +59,11 @@ export function createRowersEyes(): RowersEyes {
   let easing: { readonly from: Vec3; readonly spent: number } | null = null;
   return {
     lowered: () => lowered,
-    standing: ({ walker, head, isAboard }, seconds) => {
+    standing: ({ walker, head, isAboard, looksLevel = false }, seconds) => {
       const place = isAboard ? sub(head, scale(normalize(head), POINT_OF_VIEW.eyeHeight - ROWERS_EYES.aboveHead)) : walker.position;
       if (isAboard !== wasAboard && last !== null && distanceBetween(last, place) < ROWERS_EYES.farthestEase) easing = { from: last, spent: 0 };
       wasAboard = isAboard;
-      lowered += ((isAboard ? ROWERS_EYES.looksDown : 0) - lowered) * (1 - Math.exp(-ROWERS_EYES.lowersPerSecond * seconds));
+      lowered += ((isAboard && !looksLevel ? ROWERS_EYES.looksDown : 0) - lowered) * (1 - Math.exp(-ROWERS_EYES.lowersPerSecond * seconds));
       if (easing) easing = easing.spent + seconds < ROWERS_EYES.settlesIn ? { ...easing, spent: easing.spent + seconds } : null;
       const share = easing ? easing.spent / ROWERS_EYES.settlesIn : 1;
       last = easing ? mix(easing.from, place, share * share * (3 - 2 * share)) : place;

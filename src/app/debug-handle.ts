@@ -2,7 +2,7 @@ import { type Capture, createCaptureTexture, type PartCosts, readTexture } from 
 import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
 import type { Way } from './ways.ts';
-import type { LastCanyon, PortalPair } from '../engine/world/index.ts';
+import type { LastCanyon, PortalPair, RestingPlace } from '../engine/world/index.ts';
 import { SETTINGS } from '../config/settings.ts';
 
 export interface DebugState {
@@ -17,6 +17,7 @@ export interface DebugState {
   readonly ruins: readonly number[];
   readonly portals: { readonly stage: string; readonly isOwned: boolean; readonly help: string; readonly isChoosing: boolean; readonly offered: readonly Way[]; readonly chosen: Way | undefined; readonly ready: readonly string[]; readonly pair: PortalPair | null };
   readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
+  readonly seat: { readonly share: number; readonly isNear: boolean };
   readonly glider: { readonly stage: string; readonly carried: number; readonly airspeed: number; readonly sink: number; readonly bank: number; readonly prone: number; readonly above: number };
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly adventure: { readonly toward: readonly number[] | null; readonly lying: readonly (readonly number[])[]; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
@@ -43,6 +44,8 @@ export interface DebugHandle {
   readonly pickWay: (way: Way) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
   readonly caves: () => CaveLandmarks | undefined;
+  readonly rests: () => readonly RestingPlace[];
+  readonly sit: () => boolean;
   readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
   readonly watchCreature: (index: number | null) => void;
@@ -114,6 +117,8 @@ export interface DebugHooks {
   readonly makePortal: DebugHandle['makePortal'];
   readonly pickWay: DebugHandle['pickWay'];
   readonly timber: DebugHandle['timber'];
+  readonly rests: DebugHandle['rests'];
+  readonly sit: DebugHandle['sit'];
   readonly drawInto: (output: GPUTexture) => void;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
@@ -143,6 +148,8 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     makePortal: hooks.makePortal,
     pickWay: hooks.pickWay,
     timber: hooks.timber,
+    rests: hooks.rests,
+    sit: hooks.sit,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,

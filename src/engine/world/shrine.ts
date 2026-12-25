@@ -31,7 +31,12 @@ export const SHRINE = {
   attendant: { reach: 0.66, tall: 2.2 },
   porch: { front: 13.25, sides: [-12.6, -8.6, -4.4, 4.4, 8.6, 12.6], reach: 0.22 },
   benches: [[2.6, 11.9], [-2.6, 11.9], [2.6, -11.9], [-2.6, -11.9]],
-  bench: { half: 1.1, deep: 0.3, tall: 0.44 },
+  bench: { half: 1.1, deep: 0.3, tall: 0.44, pad: 0.05 },
+  cushions: {
+    hall: [2.6, 1.2, -0.2, -1.6].flatMap((front) => [1.3, -1.3, 2.7, -2.7].map((side) => [front, side] as const)),
+    gallery: [-10.6, -8.2, 8.2, 10.6].map((side) => [8.4, side] as const),
+  },
+  cushion: { reach: 0.38, tall: 0.15 },
   lanterns: [[3, 6.6, -4.9], [3, 6.6, 4.9], [-3, 6.6, -4.9], [-3, 6.6, 4.9], [7.9, 3.1, -5], [7.9, 3.1, 5], [0, 9.6, 0]],
   body: 0.28,
   hallReach: 15.4,

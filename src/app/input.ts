@@ -12,6 +12,7 @@ export interface Controls {
   readonly staff: boolean;
   readonly portal: boolean;
   readonly turns: number;
+  readonly sits: boolean;
   readonly looking: boolean;
   readonly orbit: number;
   readonly pitch: number;
@@ -30,6 +31,7 @@ export interface Input {
   readonly stepAboard: () => void;
   readonly turnWings: () => void;
   readonly makePortal: () => void;
+  readonly takeSeat: () => void;
   readonly nudge: (up: number) => void;
   readonly looks: () => Pick<Controls, 'orbit' | 'pitch' | 'zoom'>;
   readonly lockSprint: (locked: boolean) => void;
@@ -89,6 +91,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   let portal = false;
   let turns = 0;
   let isTurning = false;
+  let sits = false;
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
@@ -108,6 +111,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (event.code === BOARD_KEY && !event.repeat) boards = true;
     if (event.code === WINGS_KEY && !event.repeat) wings = true;
     if (event.code === STAFF_KEY && !event.repeat) staff = true;
+    if (USE_KEYS.includes(event.code) && !event.repeat) sits = true;
     if (event.code === PORTAL_KEY && !event.repeat) portal = true;
     const turn = TURN_KEYS[event.code];
     if (isTurning && turn) {
@@ -155,6 +159,7 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (justPressed(PAD.portal)) portal = true;
     if (isTurning) turns += Number(justPressed(PAD.turnOn)) - Number(justPressed(PAD.turnBack));
     else if (justPressed(PAD.staff)) staff = true;
+    if (PAD.useButtons.some(justPressed)) sits = true;
     padButtonsBefore = pressed;
     const squeezed = (forward: number, back: number): number => (pad.buttons[forward]?.value ?? 0) - (pad.buttons[back]?.value ?? 0);
     const move = withoutDeadZone(pad.axes[PAD.moveX] ?? 0, pad.axes[PAD.moveY] ?? 0);
@@ -199,8 +204,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
         hard: sprintLocked || sprintLatched || anyHeld(SPRINT_KEYS),
         hold: move.jumping,
       };
-      const asked = { boards, wings, staff, portal, turns };
-      [boards, wings, staff, portal, turns] = [false, false, false, false, 0];
+      const asked = { boards, wings, staff, portal, turns, sits };
+      [boards, wings, staff, portal, turns, sits] = [false, false, false, false, 0, false];
       const glance: GlanceHands = { dragged, isDragging: drag !== undefined, back: anyHeld(LOOK_BACK_KEYS) || pad.lookingBack };
       dragged = [0, 0];
       return { move, glance, isUsing: anyHeld(USE_KEYS) || pad.using, helm, fires: drag !== undefined || move.digging || pad.firing, hands, ...asked, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
@@ -223,6 +228,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     },
     makePortal: () => {
       portal = true;
+    },
+    takeSeat: () => {
+      sits = true;
     },
     looks: () => ({ orbit, pitch, zoom }),
     nudge: (up) => {

@@ -135,13 +135,21 @@ export function inComfort(root: Vec3, end: Vec3, bones: readonly [number, number
   return bentBy(weighed.reduce((sum, { swivel, weight }) => sum + swivel * weight, 0) / total);
 }
 
-export function reachedPose(stance: Stance): Reached {
-  const { hips, lean, turn, feet } = stance;
-  const faced = facedBy(stance.facing);
+type Trunk = Pick<Stance, 'hips' | 'facing' | 'lean' | 'turn' | 'hipShare'>;
+
+function trunkOf({ hips, facing, lean, turn, hipShare }: Trunk) {
+  const faced = facedBy(facing);
   const swung = (joint: Joint, share: number, from: Vec3, at: Vec3): Vec3 => add(at, faced(rotateAround(rotateAround(sub(REST_POSE[joint], from), UP, turn * DEGREE * share), RIGHT, lean * DEGREE * share)));
-  const hipped = (joint: Joint): Vec3 => swung(joint, stance.hipShare, REST_MID_HIP, hips);
+  const hipped = (joint: Joint): Vec3 => swung(joint, hipShare, REST_MID_HIP, hips);
   const belly = hipped('belly');
-  const upper = (joint: Joint): Vec3 => swung(joint, 1, REST_POSE.belly, belly);
+  return { faced, swung, hipped, belly, upper: (joint: Joint): Vec3 => swung(joint, 1, REST_POSE.belly, belly) };
+}
+
+export const shoulderOf = (trunk: Trunk, side: Side): Vec3 => trunkOf(trunk).upper(`shoulder${side}`);
+
+export function reachedPose(stance: Stance): Reached {
+  const { feet } = stance;
+  const { faced, swung, hipped, belly, upper } = trunkOf(stance);
   const neck = upper('neck');
   const held = {} as Record<Side, HandPose>;
   const trunk = { pelvis: hipped('pelvis'), belly, chest: upper('chest'), neck, head: swung('head', stance.headShare, REST_POSE.neck, neck), hipL: hipped('hipL'), hipR: hipped('hipR'), shoulderL: upper('shoulderL'), shoulderR: upper('shoulderR') } as Limbs;

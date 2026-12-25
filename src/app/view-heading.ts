@@ -6,25 +6,37 @@ export const VIEW_FOLLOW = {
   restSeconds: 1.5,
   movingSpeed: 0.3,
   inFlight: { radiansPerSecond: 1.5, restSeconds: 0.6 },
+  seated: { radiansPerSecond: 0.75, eases: 0.7, aligned: 0.02 },
 } as const;
 
 export interface ViewHeading {
-  readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, isFlying?: boolean) => Vec3;
+  readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, isFlying?: boolean, seat?: Vec3 | null) => Vec3;
   readonly carry: (through: (direction: Vec3) => Vec3) => void;
 }
 
 export function createViewHeading(start: Vec3): ViewHeading {
   let heading = start;
   let sinceLook = 0;
+  let turnsToView = true;
   return {
     carry: (through) => {
       heading = through(heading);
     },
-    step: (walker, cameraForward, looking, seconds, isFlying = false) => {
+    step: (walker, cameraForward, looking, seconds, isFlying = false, seat = null) => {
       const { radiansPerSecond, restSeconds } = isFlying ? VIEW_FOLLOW.inFlight : VIEW_FOLLOW;
       const up = upOf(walker);
       heading = normalize(tangentPart(heading, up));
       sinceLook = looking ? 0 : sinceLook + seconds;
+      if (seat) {
+        if (looking) turnsToView = false;
+        const seen = normalize(tangentPart(cameraForward, up));
+        const off = Math.atan2(dot(up, cross(seen, seat)), dot(seen, seat));
+        if (Math.abs(off) < VIEW_FOLLOW.seated.aligned) turnsToView = false;
+        const pace = Math.max(-1, Math.min(1, off / VIEW_FOLLOW.seated.eases)) * VIEW_FOLLOW.seated.radiansPerSecond;
+        if (turnsToView) heading = normalize(rotateAround(heading, up, pace * seconds));
+        return heading;
+      }
+      turnsToView = true;
       const settled = sinceLook > restSeconds && Math.abs(walker.speed) > VIEW_FOLLOW.movingSpeed;
       if (!settled) return heading;
       const seen = normalize(tangentPart(cameraForward, up));
