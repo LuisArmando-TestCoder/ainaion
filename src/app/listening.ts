@@ -145,6 +145,8 @@ export function templeSilence(temple: Temple | undefined, position: Vec3): numbe
   return temple ? 1 - smoothstep(TEMPLE.reach, TEMPLE.stair.starts, distanceBetween(temple.foot, position)) : 0;
 }
 
+export const hasMusic = (temple: Temple | undefined, position: Vec3): boolean => templeSilence(temple, position) === 0;
+
 export function hoursOver(sun: Vec3, up: Vec3): Hours {
   const { elevation, rising } = sunOver(sun, up);
   const [dawn, noon, dusk, midnight] = dayStateShares(elevation, rising);

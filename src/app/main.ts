@@ -69,7 +69,7 @@ import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
 import { DUET, type Listening, QUIET } from '../engine/music/index.ts';
-import { createListener } from './listening.ts';
+import { createListener, hasMusic } from './listening.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import { CAVE_ECHO, caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
@@ -675,7 +675,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         }
         const here = normalize(simulation.walker().position);
         const gate = place === 'portal' ? pair?.near : place === 'far-portal' ? pair?.far : undefined;
-        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : isGround(place) ? nearestPlace(planet, place, here, SWIM.depth) : undefined;
+        const there = gate ? normalize(add(gate.origin, scaled(gate.normal, PORTAL_VIEW_METRES))) : place === 'tree' ? ringAround(treeSite.up, TREE_VIEW_METRES)[0] : isGround(place) ? nearestPlace(planet, place, here, SWIM.depth, (spot) => hasMusic(temple, scaled(spot, radiusUnder(spot)))) : undefined;
         const boat = place === 'boat' ? boating.nearest(here) : null;
         if (boat) {
           const beside = shoreSideOf(planet, boat);
