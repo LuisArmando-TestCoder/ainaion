@@ -1,6 +1,6 @@
 /** @central A page to look at the medusas outside the world. It moves and draws them with the same code as the world, over a plain night, and the camera drifts beside the flock of the chosen kind, or stands back until all the flocks are in sight. */
 import { startFixedStepLoop, STEP_SECONDS } from '../src/engine/clock/index.ts';
-import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, createGpuContext, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
+import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, createGpuContext, createHallAir, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, invert, lookAt, mix, multiply, normalize, perspectiveReversedInfinite, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createMedusaShoal, darkNear, FIRST_HOME, MEDUSA_FLOCKS, MEDUSA_KINDS, type MedusaKindName, OPEN_SPACE, PLANET, sunDirection } from '../src/engine/world/index.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
@@ -9,7 +9,6 @@ import { createBackdrop } from './medusa-backdrop.ts';
 const SEED = 7;
 const FIELD_OF_VIEW = 0.6;
 const NEAR = 0.1;
-const SHARPNESS = 2;
 const LOOKS_BELOW = 0.6;
 const FLOCK_REACH = 1.25;
 const ALL_FIVE = { roomBeside: 12, fromAbove: 0.5 };
@@ -28,7 +27,6 @@ interface Looking {
   yaw: number;
   pitch: number;
   away: number;
-  detail: number;
 }
 
 interface Followed {
@@ -36,7 +34,7 @@ interface Followed {
   readonly reach: number;
 }
 
-function cameraBeside({ target, reach }: Followed, { yaw, pitch, away }: Omit<Looking, 'detail'>): { readonly eye: Vec3; readonly up: Vec3 } {
+function cameraBeside({ target, reach }: Followed, { yaw, pitch, away }: Looking): { readonly eye: Vec3; readonly up: Vec3 } {
   const up = normalize(target);
   const right = normalize(tangentPart(anyPerpendicular(FIRST_HOME), up));
   const level = add(scale(right, Math.cos(yaw)), scale(cross(up, right), Math.sin(yaw)));
@@ -57,10 +55,10 @@ async function open(): Promise<void> {
   const stopwatch = createStopwatch(device);
   const viewerAt = (seconds: number): Vec3 => scale(darkNear(FIRST_HOME, sunDirection(seconds)), PLANET.radius);
   const shoal = createMedusaShoal(MEDUSA_FLOCKS, { skyline: () => PLANET.radius, closed: [] }, viewerAt(OPENS_AT), OPENS_AT);
-  const medusas = createMedusaPass(device, frame, noise, shoal.medusas);
+  const medusas = createMedusaPass(device, frame, noise, shoal.medusas, createHallAir(device));
   await compiled(device);
   let choice: Choice = 'blossom';
-  const looking: Looking = { yaw: 0.35, pitch: LEVEL, away: ZOOM.start, detail: SHARPNESS };
+  const looking: Looking = { yaw: 0.35, pitch: LEVEL, away: ZOOM.start };
   const reachAround = (middle: Vec3): number => {
     const widest = Math.max(...MEDUSA_FLOCKS.map((_, flock) => distanceBetween(shoal.middleOf(flock), middle))) + ALL_FIVE.roomBeside;
     const widthSeen = 2 * Math.tan(FIELD_OF_VIEW / 2) * Math.max(1, canvas.clientWidth / canvas.clientHeight);
@@ -103,7 +101,7 @@ async function open(): Promise<void> {
     device.queue.writeBuffer(frame, 0, data);
     const scene = targets(output.width, output.height);
     const picture = finish.pictureFor(output);
-    const view = { camera: eye, viewProjection, detail: looking.detail, medusas: shoal.poses(blend), sun, seconds, window: undefined };
+    const view = { camera: eye, viewProjection, medusas: shoal.poses(blend), sun, seconds, window: undefined };
     stopwatch.wind(true);
     const encoder = stopwatch.time(device.createCommandEncoder());
     stopwatch.part('strands');

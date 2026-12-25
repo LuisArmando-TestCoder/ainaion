@@ -69,6 +69,7 @@ import { breaWgsl } from '../src/engine/gpu/shaders/brea.wgsl.ts';
 import { EMBER_DUSK } from '../src/engine/world/ember-dusk.ts';
 import { nightwingWgsl } from '../src/engine/gpu/shaders/nightwing.wgsl.ts';
 import { emberWgsl } from '../src/engine/gpu/shaders/ember.wgsl.ts';
+import { HALL_VEILS_WGSL } from '../src/engine/gpu/shaders/hall-veils.wgsl.ts';
 import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
@@ -97,6 +98,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'mountain works': mountainWorksWgsl(SEED),
   temples: templeWgsl(SEED),
   'hall shafts': sunShaftsWgsl(SEED),
+  'hall veils': HALL_VEILS_WGSL,
   'hall daylight': hallDayWgsl(SEED),
   'cave rock': CAVE_ROCK_WGSL,
   'cave growth': CAVE_GROWTH_WGSL,

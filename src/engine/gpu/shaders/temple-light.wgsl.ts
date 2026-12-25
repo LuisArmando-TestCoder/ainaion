@@ -55,9 +55,10 @@ struct HallDay {
 `;
 
 export const SUN_SHAFTS = { size: 512, reach: Math.hypot(hall.front, well.tall / 2, hall.side), middle: well.tall / 2, redrawnAfterTurn: 0.0015, group: 8 } as const;
+export const HALL_VEILS = { most: 16, startsBelow: 0.1, fullBelow: 0.45, deepest: -1000, tints: 0.85, armsTint: 0.6, wide: 1.05, margin: 1.7, focuses: 1.7 } as const;
 export const SHAFT_MAP_FORMAT = 'rgba16float';
 
-const SUN_SHAFTS_WGSL = `
+export const SUN_SHAFTS_WGSL = `
 struct SunShafts {
   sun: vec4f,
   right: vec4f,
@@ -65,8 +66,45 @@ struct SunShafts {
 }
 `;
 
+export const SHAFT_LOOK_WGSL = `
+${SUN_SHAFTS_WGSL}${HALL_DAY_WGSL}
+@group(1) @binding(4) var<uniform> hallDay: HallDay;
+@group(1) @binding(5) var<uniform> sunShafts: SunShafts;
+@group(1) @binding(6) var shaftMap: texture_2d_array<f32>;
+
+const HALL_HALF = vec3f(${f(hall.front)}, ${f(hall.tall)}, ${f(hall.side)});
+const WELL_HALF = vec3f(${f(well.front)}, ${f(well.tall)}, ${f(well.side)});
+
+fn isUnderGallery(p: vec3f, way: vec3f) -> bool {
+  if (p.y >= ${f(gallery.level)} || way.y <= 1e-5) {
+    return false;
+  }
+  let over = p + way * ((${f(gallery.level)} - p.y) / way.y);
+  return all(abs(over.xz) < HALL_HALF.xz) && (over.x > ${f(gallery.front)} || abs(over.z) > ${f(gallery.side)});
+}
+
+fn fromMiddle(p: vec3f) -> vec3f {
+  return p - vec3f(0.0, ${f(SUN_SHAFTS.middle)}, 0.0);
+}
+
+fn inShaftMap(p: vec3f) -> vec2f {
+  let offset = fromMiddle(p);
+  return vec2f(dot(offset, sunShafts.right.xyz), dot(offset, sunShafts.over.xyz)) * ${f(0.5 / SUN_SHAFTS.reach)} + 0.5;
+}
+
+fn shaftAt(p: vec3f) -> vec3f {
+  if (isUnderGallery(p, sunShafts.sun.xyz)) {
+    return vec3f(0.0);
+  }
+  return textureSampleLevel(shaftMap, clean, inShaftMap(p), select(0, 1, p.y >= HALL_HALF.y), 0.0).rgb;
+}
+
+`;
+
 export const TEMPLE_LIGHT_WGSL = `
-${SUN_SHAFTS_WGSL}${HALL_DAY_WGSL}struct Pane {
+${SHAFT_LOOK_WGSL}
+@group(1) @binding(8) var veilMap: texture_2d<f32>;
+struct Pane {
   along: f32,
   low: f32,
   half: f32,
@@ -82,9 +120,6 @@ struct HallNumbers {
 }
 
 @group(1) @binding(3) var<uniform> hallNumbers: HallNumbers;
-@group(1) @binding(4) var<uniform> hallDay: HallDay;
-@group(1) @binding(5) var<uniform> sunShafts: SunShafts;
-@group(1) @binding(6) var shaftMap: texture_2d_array<f32>;
 
 struct Lit {
   way: vec3f,
@@ -92,8 +127,6 @@ struct Lit {
   open: vec3f,
 }
 
-const HALL_HALF = vec3f(${f(hall.front)}, ${f(hall.tall)}, ${f(hall.side)});
-const WELL_HALF = vec3f(${f(well.front)}, ${f(well.tall)}, ${f(well.side)});
 const LANTERNS = array<vec3f, ${lanterns.length}>(${lanterns.map(([a, b, c]) => vec3([a, b + 0.35, c])).join(', ')});
 const COLUMN_AT = vec2f(${f(column.front)}, ${f(column.side)});
 
@@ -170,28 +203,11 @@ fn throughPane(row: u32, along: f32, height: f32, slope: vec2f, metres: f32, thi
   return glassColour(pane, middle.x, middle.y, metres * ${f(H.sunDisc)}).rgb * open;
 }
 
-fn isUnderGallery(p: vec3f, way: vec3f) -> bool {
-  if (p.y >= ${f(gallery.level)} || way.y <= 1e-5) {
-    return false;
-  }
-  let over = p + way * ((${f(gallery.level)} - p.y) / way.y);
-  return all(abs(over.xz) < HALL_HALF.xz) && (over.x > ${f(gallery.front)} || abs(over.z) > ${f(gallery.side)});
-}
-
 fn windowAhead(p: vec3f, way: vec3f, withEaves: bool) -> vec4f {
   if (isUnderGallery(p, way)) {
     return vec4f(0.0);
   }
   return windowBeyond(p, way, withEaves);
-}
-
-fn shaftAt(p: vec3f) -> vec3f {
-  if (isUnderGallery(p, sunShafts.sun.xyz)) {
-    return vec3f(0.0);
-  }
-  let offset = p - vec3f(0.0, ${f(SUN_SHAFTS.middle)}, 0.0);
-  let uv = vec2f(dot(offset, sunShafts.right.xyz), dot(offset, sunShafts.over.xyz)) * ${f(0.5 / SUN_SHAFTS.reach)} + 0.5;
-  return textureSampleLevel(shaftMap, clean, uv, select(0, 1, p.y >= HALL_HALF.y), 0.0).rgb;
 }
 
 fn windowBeyond(p: vec3f, way: vec3f, withEaves: bool) -> vec4f {
@@ -247,12 +263,20 @@ fn clearOfBody(p: vec3f, d: vec3f, middle: vec3f, size: vec3f) -> f32 {
   return select(1.0, smoothstep(0.9, 1.1, length(origin + way * along)), along > 0.0 && dot(origin, origin) > 1.3);
 }
 
+fn veilAt(p: vec3f) -> vec3f {
+  if (sunShafts.sun.w == 0.0) {
+    return vec3f(1.0);
+  }
+  let veil = textureSampleLevel(veilMap, clean, inShaftMap(p), 0.0);
+  return mix(vec3f(1.0), veil.rgb, smoothstep(${f(HALL_VEILS.startsBelow)}, ${f(HALL_VEILS.fullBelow)}, veil.a - dot(fromMiddle(p), sunShafts.sun.xyz)));
+}
+
 fn sunInHall(p: vec3f, sun: vec3f) -> vec3f {
   let glass = windowAhead(p, sun, true);
   if (glass.w <= 0.0 || max(glass.r, max(glass.g, glass.b)) <= 0.001) {
     return vec3f(0.0);
   }
-  return glass.rgb * clearOfColumns(p, sun)
+  return glass.rgb * veilAt(p) * clearOfColumns(p, sun)
     * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.62 * statue, 0])}, vec3f(${[0.32, 0.1, 0.1].map((size) => f(size * statue)).join(', ')}))
     * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.82 * statue, 0])}, vec3f(${[0.14, 0.11, 0.3].map((size) => f(size * statue)).join(', ')}));
 }
@@ -321,7 +345,7 @@ fn hazeInHall(eye: vec3f, p: vec3f, lit: Lit, dither: f32) -> vec3f {
     let light = shaftAt(at);
     if (max(light.r, max(light.g, light.b)) > 0.002) {
       let curl = 0.72 + 0.6 * gradientNoise3(at * vec3f(0.9, 0.6, 0.9) + vec3f(0.0, -frame.camera.w * 0.035, frame.camera.w * 0.02), 911u);
-      total += light * clearOfColumns(at, lit.sun) * curl;
+      total += light * veilAt(at) * clearOfColumns(at, lit.sun) * curl;
     }
   }
   let toward = dot(d, lit.sun);

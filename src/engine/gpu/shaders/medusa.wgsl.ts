@@ -3,6 +3,7 @@ import { MEDUSA } from '../../world/medusa.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { MEDUSA_BODY_WGSL } from './medusa-body.wgsl.ts';
+import { SHAFT_LOOK_WGSL } from './temple-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const BELL_GRID = { along: 48, across: 288 } as const;
@@ -28,6 +29,10 @@ export const MEDUSA_LOOK = {
   shine: [0.75, 0.95, 1.25],
   tints: 0.55,
   tintsAtRim: 0.5,
+  jellyInShaft: 0.1,
+  veilInShaft: 0.16,
+  armsInShaft: 0.12,
+  againstSun: 0.5,
 } as const;
 
 const L = MEDUSA_LOOK;
@@ -41,6 +46,16 @@ ${MEDUSA_BODY_WGSL}
 @group(0) @binding(2) var<storage, read> knots: array<Knot>;
 @group(0) @binding(3) var cells: texture_3d<f32>;
 @group(0) @binding(4) var cellSampler: sampler;
+@group(1) @binding(2) var clean: sampler;
+${SHAFT_LOOK_WGSL}
+struct HallPlace {
+  floor: vec4f,
+  front: vec4f,
+  up: vec4f,
+  side: vec4f,
+}
+@group(1) @binding(0) var<uniform> hallPlace: HallPlace;
+
 
 const HIDDEN = vec4f(0.0, 0.0, -1.0, 1.0);
 const WINGS = ${MEDUSA.wings}u;
@@ -58,6 +73,19 @@ fn metresPerPixel(at: vec3f) -> f32 {
 
 fn heartOf(i: u32) -> vec3f {
   return medusas[i].place.xyz + medusas[i].axis.xyz * medusas[i].place.w * ${f(L.heartHeight)} * medusas[i].shape.x;
+}
+
+fn shaftOn(world: vec3f) -> vec3f {
+  let offset = world - hallPlace.floor.xyz;
+  let p = vec3f(dot(offset, hallPlace.front.xyz), dot(offset, hallPlace.up.xyz), dot(offset, hallPlace.side.xyz));
+  if (any(abs(p.xz) >= HALL_HALF.xz) || p.y <= 0.0 || p.y >= WELL_HALF.y) {
+    return vec3f(0.0);
+  }
+  return hallDay.open.rgb * shaftAt(p);
+}
+
+fn scattered(view: vec3f) -> f32 {
+  return 1.0 + ${f(L.againstSun)} * pow(max(-dot(view, frame.sun.xyz), 0.0), 4.0) * 6.0;
 }
 
 struct BellOut {
@@ -130,11 +158,13 @@ fn bellFragment(in: BellOut, @builtin(front_facing) isFront: bool) -> @location(
     discard;
     return vec4f(0.0);
   }
+  let shaft = shaftOn(in.world) * scattered(view);
   if (in.which.y == 0u) {
     let deep = min(1.0 / max(facing, 0.16), 6.0) - 1.0;
     let tint = mix(body.crown.rgb, mix(body.crown.rgb, body.veil.rgb, 0.7), smoothstep(0.25, 0.95, v));
     let edge = along * along * along * 1.7 + along * 0.12;
     light = tint * (0.03 + 0.05 * deep) + body.rim.rgb * (edge + ribs) + ${vec3(L.shine)} * shineOn(n, view, body.axis.xyz) * step(0.0, outside);
+    light += shaft * mix(jellyTint(body, v), vec3f(1.0), 0.35 * along) * ${f(L.jellyInShaft)} * (0.35 + 1.4 * along);
     light += (body.rim.rgb * 0.5 + body.veil.rgb * 0.8) * seam * 0.3;
     cover = clamp(0.02 + 0.04 * deep + 0.25 * along, 0.0, 0.8) * (1.0 - 0.4 * body.look.x);
   } else {
@@ -146,6 +176,7 @@ fn bellFragment(in: BellOut, @builtin(front_facing) isFront: bool) -> @location(
     light = tint * (glowing + 0.4 * along * low) + (body.veil.rgb + body.rim.rgb * 0.5) * (canal * 0.16 + fine * 0.22) * body.limbs.z;
     light += (body.heart.rgb * 0.2 + body.veil.rgb * 0.3) * spotted * (0.1 + 0.75 * low);
     light += (body.veil.rgb + vec3f(0.5)) * seam * 0.45;
+    light += shaft * jellyTint(body, v) * ${f(L.veilInShaft)} * (0.3 + 0.7 * low + canal + fine);
     let toHeart = heartOf(i) - frame.camera.xyz;
     let missed = length(cross(toHeart, view)) / body.place.w;
     let beating = 0.75 + 0.5 * squeezeAt(body.axis.w - 0.05);
@@ -231,6 +262,7 @@ struct WingOut {
   @location(1) normal: vec3f,
   @location(2) spot: vec2f,
   @location(3) @interpolate(flat) which: vec2u,
+  @location(4) shaft: vec3f,
 }
 
 @vertex
@@ -250,6 +282,7 @@ fn wingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
   out.normal = normalize(cross(down, across) + vec3f(1e-9));
   out.spot = vec2f(s, u);
   out.which = vec2u(i, limb);
+  out.shaft = shaftOn(at);
   return out;
 }
 
@@ -280,6 +313,7 @@ fn wingFragment(in: WingOut) -> @location(0) vec4f {
   var light = tint * (0.05 + 0.1 * above + 0.3 * through * through + 0.12 * veins) + warmth * (0.08 + 0.12 * above);
   light += (tint * 1.6 + body.rim.rgb * 0.16) * edge * (0.15 + 0.9 * grain.b);
   light += ${vec3(L.moonlight)} * 0.05 * above;
+  light += in.shaft * scattered(view) * tint / max(max(tint.r, tint.g), tint.b) * ${f(L.armsInShaft)} * (0.4 + 0.8 * through + edge);
   let cover = clamp(0.12 + 0.22 * (1.0 - u) + 0.42 * through, 0.0, 0.92) * lace * (1.0 - 0.45 * smoothstep(0.5, 1.0, s));
   return vec4f(light * fades * lace * body.look.y, cover * body.look.y);
 }

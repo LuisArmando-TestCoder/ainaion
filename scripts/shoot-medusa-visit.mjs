@@ -35,6 +35,8 @@ try {
   page.on('pageerror', ({ message }) => console.log(`[pageerror] ${message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await page.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
+  const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
+  if (failure) throw new Error(failure);
   for (const name of chosen.split(',')) {
     const { hour, being, eye, target } = VIEWS[name];
     const now = await page.evaluate(() => window.ainaion.state().seconds);

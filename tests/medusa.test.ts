@@ -10,6 +10,7 @@ import { bodyOf, createMedusaShoal, DAY_SECONDS, darkNear, FIRST_HOME, liftAt, M
 
 const MOST_POINTS = { near: 0.52e6, close: 0.7e6 };
 const ROUND_ENOUGH = 24;
+const COARSEST_PICTURE = 372;
 const SHARES = { middle: 0.25, far: 0.07, tiny: 0.02, speck: 0.006 };
 const STEP = 1 / 20;
 const FASTEST = 3.6;
@@ -140,7 +141,7 @@ test('the night current neither piles up nor runs out anywhere, and is slower th
 
 const lookingAt = (camera: Vec3, target: Vec3, poses: readonly MedusaPose[], up: Vec3) => {
   const viewProjection = multiply(perspectiveReversedInfinite(1, 1.2, 0.05), lookAt(camera, target, up));
-  return { viewProjection, inverseViewProjection: invert(viewProjection), camera, detail: 1, medusas: poses, sun: sunDirection(0), seconds: 0, window: undefined };
+  return { viewProjection, inverseViewProjection: invert(viewProjection), camera, medusas: poses, sun: sunDirection(0), seconds: 0, window: undefined };
 };
 
 test('a medusa is moved and drawn only while the player or a portal looks its way', () => {
@@ -160,11 +161,11 @@ test('a medusa is moved and drawn only while the player or a portal looks its wa
   assert.equal(medusasInView(shoal.medusas, byDay).length, 0);
 });
 
-test('only the medusa that is near and looked at has the finest body, and a struggling computer never makes it coarse', () => {
+test('only the medusa that is near and looked at has the finest body, and nothing out of sight or far away does', () => {
   const medusa = { ...MEDUSA_FLOCKS[0]![0]!, radius: 0.33 };
   const poseAt = (at: Vec3): MedusaPose => ({ at, axis: [0, 1, 0], side: [1, 0, 0], bend: [0, 0, 0], beat: 0, presence: 1 });
   const closestAmong = (places: readonly Vec3[]): number | undefined => {
-    const view = { ...lookingAt([0, 480, 0], [0, 480, -10], places.map(poseAt), [0, 1, 0]), detail: 0 };
+    const view = lookingAt([0, 480, 0], [0, 480, -10], places.map(poseAt), [0, 1, 0]);
     const shoal = places.map(() => medusa);
     return closestOf(shoal, medusasInView(shoal, view), view);
   };
@@ -176,9 +177,9 @@ test('only the medusa that is near and looked at has the finest body, and a stru
   assert.deepEqual([close.bell, close.wing], [[1, 1], [1, 1]]);
 });
 
-test('on a struggling computer a medusa within a few metres still has a round bell', () => {
+test('in the coarsest picture a medusa within a few metres still has a round bell', () => {
   for (const metres of [1, 2, 3, 6]) {
-    const [, around] = MEDUSA_LEVELS[levelFor((0.33 / metres) * sharpnessOf(0))].bell;
+    const [, around] = MEDUSA_LEVELS[levelFor((0.33 / metres) * sharpnessOf(COARSEST_PICTURE))].bell;
     assert.ok(BELL_GRID.across / around >= ROUND_ENOUGH, `${BELL_GRID.across / around} sides at ${metres} metres`);
   }
 });

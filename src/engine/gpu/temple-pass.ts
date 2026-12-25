@@ -11,6 +11,7 @@ import { hallOutlook } from '../world/hall-outlook.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import { OPEN_SPACE, type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { glassPictures } from '../world/shrine.ts';
+import type { Medusa } from '../world/medusa.ts';
 import type { Drape } from '../world/hangings.ts';
 import type { Temple } from '../world/temple.ts';
 import { computePipeline, renderPipeline } from './late-pipeline.ts';
@@ -21,7 +22,9 @@ import { STAINED_GLASS, STAINED_GLASS_WGSL } from './shaders/stained-glass.wgsl.
 import { hallDayWgsl } from './shaders/hall-day.wgsl.ts';
 import { HALL_DAY_BYTES, hallNumbers } from './shaders/temple-light.wgsl.ts';
 import { templeWgsl } from './shaders/temple.wgsl.ts';
+import { createHallAir, type HallAir } from './hall-air.ts';
 import { createSunShafts } from './hall-shafts.ts';
+import { createHallVeils } from './hall-veils.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -29,6 +32,7 @@ export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 1
 const GLASS_FORMAT = 'rgba8unorm-srgb';
 
 export interface TemplePass {
+  readonly air: HallAir;
   readonly light: (pass: GPUComputePassEncoder, view: FrameView) => void;
   readonly outlook: (view: FrameView) => ScreenRegion | null;
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView, outlook: ScreenRegion | null) => number;
@@ -67,7 +71,7 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   };
 }
 
-export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin): TemplePass {
+export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin, medusas: readonly Medusa[]): TemplePass {
   const label = 'temples';
   const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   const glass = stainedGlass(device, sampler);
@@ -81,6 +85,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
       { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
       { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ],
   });
   const module = device.createShaderModule({ label, code: templeWgsl(seed) });
@@ -109,14 +114,15 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
   device.queue.writeBuffer(numbers, 0, known);
   const pictures = glass.texture.createView({ dimension: '2d-array' });
   const shafts = createSunShafts(device, world, seed, { pictures, sampler, numbers });
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }] });
+  const veils = createHallVeils(device, shafts.lens, medusas);
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }, { binding: 8, resource: veils.map }] });
   const dayGroup = device.createBindGroup({ label: 'hall daylight', layout: dayLayout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: { buffer: day } }] });
   const filled = (data: Float32Array<ArrayBuffer>): { readonly buffer: GPUBuffer; readonly count: number } => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
     return { buffer, count: data.length / WORK_VERTEX_FLOATS };
   };
-  if (!temple) return { light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
+  if (!temple) return { air: createHallAir(device), light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
   const { shrine, foot, up } = temple;
   const { hall, courts, stair } = TEMPLES_SEEN;
   const atHall = add(shrine.floor, scale(shrine.up, hall.middle));
@@ -150,10 +156,13 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
     building = undefined;
   };
   return {
-    light: (pass, { camera, sun }) => {
-      if (distanceBetween(atHall, camera) > TEMPLES_SEEN.within) return;
+    air: createHallAir(device, { shrine, sampler, day, lens: shafts.lens, map: shafts.map }),
+    light: (pass, { camera, sun, medusas: poses }) => {
+      const metres = distanceBetween(atHall, camera);
+      if (metres > TEMPLES_SEEN.within) return;
       glass.paint();
       shafts.follow(pass, shrine, sun);
+      veils.follow(pass, shrine, metres < TEMPLES_SEEN.hallWithin ? poses : []);
       pass.setPipeline(daylight.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, dayGroup);

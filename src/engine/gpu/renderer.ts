@@ -158,7 +158,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds));
   const whales = part('whales', () => createSpaceWhalePass(device, world, noise, seed, inhabitants.whale, inhabitants.herd));
   yield;
-  const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas));
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
   const fog = part('fog', () => createFogPass(device, world, seed));
   yield;
@@ -185,7 +184,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, seed));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, mouthShelf));
   const shrines = temple ? [temple.shrine] : [];
-  const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant));
+  const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
+  const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
   const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));

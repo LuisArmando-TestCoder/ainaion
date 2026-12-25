@@ -1,4 +1,4 @@
-/** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has, but a struggling computer never thins them below `leastShare`. The one medusa that is near and looked at has the finest body of all, however slow the frames are, and what shows through it takes the colour of its jelly. */
+/** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has, where small means few points of the picture, so a coarser picture thins them only as much as it shows less. The one medusa that is near and looked at has the finest body of all, however slow the frames are, and what shows through it takes the colour of its jelly. */
 import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
@@ -6,6 +6,7 @@ import { stridedGridIndices } from '../mesh/strided-grid.ts';
 import { MEDUSA, MEDUSA_KINDS, type Medusa, type MedusaPose } from '../world/medusa.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import { projected, type ScreenRegion } from '../world/portal.ts';
+import type { HallAir } from './hall-air.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { MEDUSA_BODY } from './medusa-layout.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -17,7 +18,7 @@ import type { FrameView } from './view.ts';
 export const MEDUSA_DETAIL = {
   closeFrom: 0.055,
   asideCounts: 1.5,
-  leastShare: 0.4,
+  fullFromLines: 900,
   nearFrom: 0.14,
   middleFrom: 0.06,
   farFrom: 0.02,
@@ -44,7 +45,7 @@ export const MEDUSA_LEVELS = {
   speck: { bell: [12, 48], wing: [32, 8], threads: 3, motes: 8 },
 } as const satisfies Readonly<Record<string, MedusaLevel>>;
 
-type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'detail' | 'medusas' | 'sun'>;
+type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'medusas' | 'sun'>;
 type Watched = Watching & Pick<FrameView, 'seconds' | 'window'>;
 
 export interface MedusaPass {
@@ -75,7 +76,7 @@ export function levelFor(size: number): MedusaLevelName {
   return size > MEDUSA_DETAIL.tinyFrom ? 'tiny' : 'speck';
 }
 
-export const sharpnessOf = (detail: number): number => Math.max(MEDUSA_DETAIL.leastShare, detail);
+export const sharpnessOf = (lines: number): number => Math.min(1, lines / MEDUSA_DETAIL.fullFromLines);
 
 export function closestOf(shoal: readonly Medusa[], seen: readonly MedusaInView[], { viewProjection, medusas }: Watching): number | undefined {
   const looked = seen
@@ -151,7 +152,7 @@ function earlier(pose: MedusaPose, perSecond: Vec3, seconds: number): MedusaPose
   return { ...pose, at: sub(pose.at, scale(perSecond, seconds)) };
 }
 
-export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, shoal: readonly Medusa[]): MedusaPass {
+export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, shoal: readonly Medusa[], air: HallAir): MedusaPass {
   if (shoal.length > MEDUSA.mostShown) throw new Error(`Only ${MEDUSA.mostShown} medusas can be shown, not ${shoal.length}.`);
   const data = new Float32Array(MEDUSA.mostShown * MEDUSA_BODY.floats);
   const bodies = device.createBuffer({ label: 'medusas', size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -189,7 +190,7 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   const pipelineOf = (label: string, part: string, topology: GPUPrimitiveTopology, { cullMode = 'none', finish = part, blend = OVER }: Painting = {}): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, air.layout] }),
       vertex: { module, entryPoint: `${part}Vertex` },
       fragment: { module, entryPoint: `${finish}Fragment`, targets: [{ format: SCENE_FORMAT, blend }] },
       primitive: { topology, cullMode },
@@ -265,10 +266,11 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
       });
       confine(pass, region, output);
       pass.setBindGroup(0, group);
+      pass.setBindGroup(1, air.group);
       const closest = closestOf(shoal, seen, view);
       seen.forEach(({ slot, away }) => {
         const isClosest = slot === closest;
-        const detail = levels[isClosest ? 'close' : levelFor((shoal[slot]!.radius / away) * sharpnessOf(view.detail))];
+        const detail = levels[isClosest ? 'close' : levelFor((shoal[slot]!.radius / away) * sharpnessOf(output.height))];
         const spun = (pipeline: Late<GPURenderPipeline>, first: number, layers: number): void => {
           pass.setPipeline(pipeline.now);
           pass.setIndexBuffer(detail.bell.buffer, 'uint32');

@@ -43,6 +43,7 @@ export * from './view-pipeline.ts';
 export * from './view.ts';
 export * from './brea-pass.ts';
 export * from './medusa-pass.ts';
+export { createHallAir } from './hall-air.ts';
 export * from './nightwing-pass.ts';
 export * from './wendigo-pass.ts';
 export * from './white-room-pass.ts';
