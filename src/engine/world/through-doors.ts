@@ -9,3 +9,8 @@ export function eyesThrough(eye: Vec3, pair: PortalPair | null): readonly Vec3[]
 }
 
 export const metresFromNearest = (eyes: readonly Vec3[], at: Vec3): number => Math.min(...eyes.map((eye) => distanceBetween(eye, at)));
+
+export function nearestOf(eyes: readonly Vec3[], at: Vec3): number {
+  const metres = eyes.map((eye) => distanceBetween(eye, at));
+  return metres.indexOf(Math.min(...metres));
+}

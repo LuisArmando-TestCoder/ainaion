@@ -27,6 +27,7 @@ struct GiantPrint {
 struct GiantPrints {
   bounds: vec4f,
   count: vec4f,
+  beyond: vec4f,
   each: array<GiantPrint, ${sizes.shown}>,
 }
 
@@ -82,18 +83,21 @@ fn pressedBy(print: GiantPrint, point: vec3f, height: f32) -> f32 {
 
 export function giantGroundWgsl(sizes: PrintSizes): string {
   return `
-fn nearGiantPrints(point: vec3f) -> bool {
-  let away = point - giantPrints.bounds.xyz;
-  return giantPrints.count.x > 0.0 && dot(away, away) < giantPrints.bounds.w * giantPrints.bounds.w;
+fn withinPrints(point: vec3f, bounds: vec4f) -> bool {
+  let away = point - bounds.xyz;
+  return dot(away, away) < bounds.w * bounds.w;
+}
+
+fn giantPrintsNear(point: vec3f) -> vec2i {
+  let split = i32(giantPrints.count.z);
+  return vec2i(select(split, 0, withinPrints(point, giantPrints.bounds)), select(split, i32(giantPrints.count.x), withinPrints(point, giantPrints.beyond)));
 }
 
 fn giantPress(point: vec3f) -> f32 {
-  if (!nearGiantPrints(point)) {
-    return 0.0;
-  }
+  let near = giantPrintsNear(point);
   var hole = 0.0;
   var rim = 0.0;
-  for (var index = 0; index < i32(giantPrints.count.x); index++) {
+  for (var index = near.x; index < near.y; index++) {
     let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
     hole = min(hole, change);
     rim = max(rim, change);
@@ -102,10 +106,8 @@ fn giantPress(point: vec3f) -> f32 {
 }
 
 fn insideGiantPrint(point: vec3f, share: f32) -> bool {
-  if (!nearGiantPrints(point)) {
-    return false;
-  }
-  for (var index = 0; index < i32(giantPrints.count.x); index++) {
+  let near = giantPrintsNear(point);
+  for (var index = near.x; index < near.y; index++) {
     if (insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
       return true;
     }

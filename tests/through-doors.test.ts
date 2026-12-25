@@ -8,7 +8,7 @@ import { createNightwings, NIGHTWING_NIGHTS } from '../src/app/nightwings.ts';
 import { GIANT, LITTLE_GIANT, parseGiant } from '../src/engine/life/index.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createLittleGiant, createTrodden, type Giants } from '../src/engine/physics/index.ts';
-import { type CaveView, eyesThrough, giantPrintsIn, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { type CaveView, eyesThrough, giantPrintsHere, giantPrintsIn, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const asset = parseGiant(readFileSync('assets/giant.bin'));
 const FIELD_OF_VIEW = 1;
@@ -77,6 +77,19 @@ test('the prints of a great giant are drawn beyond the door too', () => {
   trodden.step([{ lastStep: () => 0, footfall: () => footfall } as unknown as Giants['each'][number]], beyond);
   assert.equal(giantPrintsIn(trodden.shown([eye])), 0);
   assert.ok(giantPrintsIn(trodden.shown(eyesThrough(eye, pair))) > 0);
+});
+
+test('prints around the eye and prints beyond a door are bounded apart, so the ground between asks about neither', () => {
+  const trodden = createTrodden();
+  const unpressed = { depth: 0, rim: 1 };
+  const walkers = [eye, beyond].map((at) => ({ lastStep: () => 0, footfall: (_: unknown, step: number) => ({ at, forward: far.right, print: step === 0 ? { depth: 0.7, rim: 1 } : unpressed, pressed: 1, liftedFor: 0 }) }));
+  trodden.step(walkers as unknown as Giants['each'], eye);
+  const packed = trodden.shown(eyesThrough(eye, pair));
+  const [here, there] = [packed.subarray(0, 4), packed.subarray(8, 12)];
+  const between = distanceBetween(eye, beyond);
+  assert.ok(giantPrintsHere(packed) > 0 && giantPrintsHere(packed) < giantPrintsIn(packed));
+  assert.ok(distanceBetween([here[0]!, here[1]!, here[2]!], eye) < 1 && distanceBetween([there[0]!, there[1]!, there[2]!], beyond) < 1);
+  assert.ok(here[3]! + there[3]! < between);
 });
 
 test('a flock of night butterflies stays awake on the side the being has left', () => {

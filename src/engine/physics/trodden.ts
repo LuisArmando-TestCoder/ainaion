@@ -1,11 +1,11 @@
-/** @central The ground as the giants leave it. Every print still open on the planet follows from how far each giant has walked, so nothing is stored that could drift. From them come the few prints a picture needs, nearest first and fading in with distance, and how far the ground under the being has sunk or risen. */
+/** @central The ground as the giants leave it. Every print still open on the planet follows from how far each giant has walked, so nothing is stored that could drift. From them come the few prints a picture needs, nearest first and fading in with distance, those around the eye kept apart from those seen through a door so that ground far from both asks about neither, and how far the ground under the being has sunk or risen. */
 import type { GiantPrintResponse } from '../life/giant/gait.ts';
 import type { Giant } from '../life/giant/pair.ts';
 import { GIANT, giantSpeed, LEG_NAMES, strideMetres } from '../life/giant/plan.ts';
 import { distanceBetween, dot, length, scale, type Vec3 } from '../math/vec3.ts';
 import { GIANT_PRINT, GIANT_PRINT_FLOATS, type GiantPrint, packGiantPrints, pressedByAll } from '../world/giant-print.ts';
 import { printResponse, type GroundKind } from '../world/ground-kind.ts';
-import { metresFromNearest } from '../world/through-doors.ts';
+import { metresFromNearest, nearestOf } from '../world/through-doors.ts';
 
 export interface Trodden {
   readonly step: (giants: readonly Giant[], around: Vec3) => void;
@@ -53,12 +53,13 @@ export function createTrodden(): Trodden {
     prints: () => prints,
     shown: (eyes) => {
       const nearest = prints
-        .map((print) => ({ print, metres: metresFromNearest(eyes, print.at) }))
+        .map((print) => ({ print, metres: metresFromNearest(eyes, print.at), isHere: nearestOf(eyes, print.at) === 0 }))
         .filter(({ metres }) => metres < GIANT_PRINT.seenWithin)
         .sort((a, b) => a.metres - b.metres);
       const farthest = nearest[GIANT_PRINT.shown]?.metres ?? GIANT_PRINT.seenWithin;
-      const fading = ({ print, metres }: { readonly print: GiantPrint; readonly metres: number }): GiantPrint => ({ ...print, depth: print.depth * Math.min(1, (1 - metres / farthest) / GIANT_PRINT.fadesOver) });
-      return packGiantPrints(nearest.slice(0, GIANT_PRINT.shown).map(fading), GIANT.height, target);
+      const drawn = nearest.slice(0, GIANT_PRINT.shown).map(({ print, metres, isHere }) => ({ isHere, print: { ...print, depth: print.depth * Math.min(1, (1 - metres / farthest) / GIANT_PRINT.fadesOver) } }));
+      const on = (isHere: boolean): readonly GiantPrint[] => drawn.filter((one) => one.isHere === isHere).map(({ print }) => print);
+      return packGiantPrints({ here: on(true), beyond: on(false) }, GIANT.height, target);
     },
   };
 }
