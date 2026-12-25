@@ -1,9 +1,9 @@
-/** @central Vibrato as string players use it. A hand rocks five and a half to six and a half times a second, about a third of a semitone wide at most. At the end of a phrase it starts late and blooms while the note is held, then dies away with it; at the start of a phrase it is there at once and calms down. Several players never share one hand: each has a speed, a moment and a tuning of their own, so a group shimmers where one player sings. */
+/** @central Vibrato as string players use it. A hand rocks five and a half to six and a half times a second, about a sixth of a semitone wide at most. At the end of a phrase it starts late and blooms while the note is held, then dies away with it; at the start of a phrase it is there at once and calms down. Several players never share one hand: each has a speed, a moment and a tuning of their own, so a group shimmers where one player sings. */
 import type { Rng } from '../../../engine/rng/index.ts';
 
 export const VIBRATO = {
   hertz: [5.4, 6.4],
-  cents: [18, 30],
+  cents: [9, 17],
   closing: { waits: 0.16, blooms: 0.5, fades: 0.8 },
   opening: { arrives: 0.06, calmsBy: 0.6 },
   groupCents: 9,

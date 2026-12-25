@@ -1,11 +1,12 @@
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type Listening, type SongName } from '../../engine/music/index.ts';
+import { type Duet, type Listening, type SongName } from '../../engine/music/index.ts';
 import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
 import { createChimeVoice } from './chime-voice.ts';
+import { createDuetSound } from './duet-sound.ts';
 import { createSnowChimeVoice } from './snow-chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
@@ -13,10 +14,11 @@ import { renderWater } from './bubbles.ts';
 import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
-import { type Burst, burstsFor, grainsOf, type Softness, splashesAround, WIND_OVER } from './voices.ts';
+import { type Burst, burstsFor, grainsOf, isStep, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, dropLanding, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
 import { worldFor } from './music/mix.ts';
+import { createWorkshop } from './music/blend.ts';
 import { createMusic } from './music/music.ts';
 import { createShipVoice, type ShipHeard } from './ship-voice.ts';
 import { createWhaleSound } from './whale-sound.ts';
@@ -40,6 +42,7 @@ export interface Soundscape {
   readonly windAt: (position: Vec3) => Vec3;
   readonly windOver: (position: Vec3) => Vec3;
   readonly shrines: readonly Shrine[];
+  readonly meeting: Duet | null;
   readonly snowfall: number;
 }
 
@@ -94,8 +97,10 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const master = context.createGain();
   master.gain.value = MASTER_LEVEL;
   const world = context.createGain();
+  const air = context.createGain();
   const steps = context.createGain();
   world.connect(master);
+  air.connect(master);
   steps.connect(master);
   const softening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
   const slowing = context.createGain();
@@ -114,7 +119,9 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const scored = context.createGain();
   const musicSoftening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
   scored.connect(musicSoftening).connect(context.destination);
-  const music = createMusic(context, scored, noise);
+  const workshop = createWorkshop(context);
+  const music = createMusic(context, scored, noise, workshop);
+  const duet = createDuetSound(context, scored, noise, workshop);
   const loops: AudioBufferSourceNode[] = [];
   const loopOf = (offset = 0): AudioBufferSourceNode => {
     const loop = startLoop(context, noise, offset);
@@ -135,7 +142,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     };
   };
   const windWalls = wallAround();
-  windWalls.out.connect(world);
+  windWalls.out.connect(air);
   const whaleWalls = WHALES.map(wallAround);
   const whaleSound = createWhaleSound(context, world, WHALES.map((whale) => whale.lengthMetres), (whale, voice) => {
     voice.connect(whaleWalls[whale]!.into);
@@ -261,7 +268,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const giants = Array.from({ length: GIANT_VOICES }, () => {
     const voice = createGiantVoice(context, noise, random);
     const wall = wallAround();
-    wall.out.connect(world);
+    wall.out.connect(air);
     return { voice, wall, place: placeFarSound(context, voice, wall.into) };
   });
   const tread = ({ giants: heard, whales, walls, mouth, ears }: Soundscape, seconds: number, now: number): void =>
@@ -316,7 +323,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     place.positionX.value = heard.position[0];
     place.positionY.value = heard.position[1];
     place.positionZ.value = heard.position[2];
-    place.connect(heard.own ? steps : world);
+    place.connect(heard.own ? steps : isStep(heard) ? air : world);
     bursts.forEach((burst) => strike(burst, start, place));
     if (splashesAround(heard)) pour(heard.kind === 'drip' ? dropLanding(heard.strength, heard.waterDepth, random) : splash(heard.strength, heard.waterDepth, random), start, place);
   };
@@ -345,6 +352,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);
+      duet.hear(scape.meeting, scape.ears.position);
       chimeVoice.hear(scape.shrines, scape.ears.position, scape.windAt, seconds);
       snowChimes.hear({ snowfall: scape.snowfall, windSpeed: length(scape.windAt(scape.mouth)), song }, scape.ears.position, seconds);
       shipVoice.hear(scape.ship, scape.ears, seconds);
@@ -355,8 +363,10 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       song = listening.song;
       follow(world.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
       follow(worldRinging.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
+      follow(air.gain, levels.air, context.currentTime, WORLD_FOLLOWS_SECONDS);
       follow(steps.gain, levels.steps, context.currentTime, WORLD_FOLLOWS_SECONDS);
       follow(musicSoftening.frequency, SLOWED.openHertz * (SLOWED.softHertz / SLOWED.openHertz) ** (listening.song === 'laboratory' ? 0 : slowed), context.currentTime, SLOWED.followSeconds);
+      duet.sing(listening.duet);
       music.listen(listening);
     },
     play: () => {

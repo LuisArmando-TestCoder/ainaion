@@ -1,4 +1,4 @@
-/** @central How the being feels, as far as the music can tell. `Listening` is what the world says this moment. `sway` lets the world's values reach the music slowly, each in its own time, so nothing changes at once. `stepMood` turns them into slower ones still: energy follows how fast he moves, tiredness gathers while he breathes hard and leaves slowly while he rests, and noon calms. `power` is how important the moment is; brass and deep bass sound only as far as it goes. `silence` is the share of the music that a place takes away, `hush` the share of every other sound but his steps, and `rise` how far the camera has climbed above the sounds of the world. */
+/** @central How the being feels, as far as the music can tell. `Listening` is what the world says this moment. `sway` lets the world's values reach the music slowly, each in its own time, so nothing changes at once. `stepMood` turns them into slower ones still: energy follows how fast he moves, tiredness gathers while he breathes hard and leaves slowly while he rests, and noon calms. `power` is how important the moment is; brass and deep bass sound only as far as it goes. `silence` is the share of the music that a place takes away, `hush` the share of every other sound but his steps, `duet` how much two giants who sing to each other silence all but the air and the footsteps, and `rise` how far the camera has climbed above the sounds of the world. */
 import type { SongName } from './songs.ts';
 
 export interface Hours {
@@ -25,6 +25,7 @@ export interface Listening {
   readonly rise: number;
   readonly hush: number;
   readonly silence: number;
+  readonly duet: number;
 }
 
 export interface Mood {
@@ -41,11 +42,11 @@ export const MOOD = {
   livensSeconds: 3,
 } as const;
 
-export const SWAYS = { tempo: 2.5, enclosed: 1.5, whales: 1.5, giants: 1.5, dread: 1, power: 0.8, gaze: 4, wind: 1.6, rise: 0.6, hush: 0.5, silence: 0.5 } as const;
+export const SWAYS = { tempo: 2.5, enclosed: 1.5, whales: 1.5, giants: 1.5, dread: 1, power: 0.8, gaze: 4, wind: 1.6, rise: 0.6, hush: 0.5, silence: 0.5, duet: 0.5 } as const;
 export const HOURS_SWAY = 4;
 
 export const RESTED_MOOD: Mood = { energy: 0, tiredness: 0, calm: 0 };
-export const QUIET: Listening = { song: 'white-room', pace: 0, tempo: 1, breathsPerMinute: MOOD.calmBreaths, lungs: 0, enclosed: 0, whales: 0, giants: 0, dread: 0, power: 0, gaze: 0, wind: 0, hours: { dawn: 0, noon: 1, dusk: 0, midnight: 0 }, rise: 0, hush: 0, silence: 0 };
+export const QUIET: Listening = { song: 'white-room', pace: 0, tempo: 1, breathsPerMinute: MOOD.calmBreaths, lungs: 0, enclosed: 0, whales: 0, giants: 0, dread: 0, power: 0, gaze: 0, wind: 0, hours: { dawn: 0, noon: 1, dusk: 0, midnight: 0 }, rise: 0, hush: 0, silence: 0, duet: 0 };
 
 const unit = (value: number): number => Math.max(0, Math.min(1, value));
 const nearing = (value: number, goal: number, seconds: number, over: number): number => goal + (value - goal) * Math.exp(-seconds / over);

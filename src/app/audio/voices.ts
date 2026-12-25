@@ -82,7 +82,7 @@ export function groundHeard(waterDepth: number): GroundHeard {
   return { dry: 1 - damp, damp: damp * (1 - ramp(waterDepth, 0, SHORE.drownedDepth)) };
 }
 
-const isStep = ({ kind }: Noise): boolean => kind === 'footstep' || kind === 'patter';
+export const isStep = ({ kind }: Noise): boolean => kind === 'footstep' || kind === 'patter';
 
 export function burstsFor(noise: Noise): readonly Burst[] {
   const heard = groundHeard(noise.waterDepth);

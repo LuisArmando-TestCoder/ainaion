@@ -6,3 +6,4 @@ export * from './mood.ts';
 export * from './phrases.ts';
 export * from './score.ts';
 export * from './conductor.ts';
+export * from './duet.ts';

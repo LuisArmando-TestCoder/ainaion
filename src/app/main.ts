@@ -827,10 +827,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const caveHeard = isOutside && caverns.isOpen() ? caveView.seenFrom(ears.eye, position) : undefined;
     const isByCaves = caveHeard !== undefined || length(sub(ears.eye, caveRoom.mouthFoot)) < CAVE_ECHO.opensWithin;
     const closeness = walls.step(head, [...whales.map(({ at }) => at), ...treading.map((tread) => tread.position)], seconds);
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...heard.noises(), ...monsters], limbsInWater: heard.limbsInWater(), giants: treading, ship: adventure.heard(), water: heard.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), shrines, echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: isOutside ? kindUnder(position) : 'rock', snowfall: isOutside ? snowfallHeard(ears.eye, closeness.openness) : 0, windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
-    return { whales, treading, closeness, caveHeard };
+    const meeting = null;
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...heard.noises(), ...monsters], limbsInWater: heard.limbsInWater(), giants: treading, ship: adventure.heard(), water: heard.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), shrines, meeting, echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: isOutside ? kindUnder(position) : 'rock', snowfall: isOutside ? snowfallHeard(ears.eye, closeness.openness) : 0, windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
+    return { whales, treading, closeness, caveHeard, meeting };
   };
-  const followJourney = (ears: CameraPose, { whales, treading, closeness, caveHeard }: ReturnType<typeof hear>, seconds: number): void => {
+  const followJourney = (ears: CameraPose, { whales, treading, closeness, caveHeard, meeting }: ReturnType<typeof hear>, seconds: number): void => {
     const walker = simulation.walker();
     const lookingAlong = normalize(sub(ears.target, ears.eye));
     const monster = simulation.monster();
@@ -860,6 +861,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         happened: adventure.heard().events.map(({ kind }) => kind),
         passages,
         isCameraBehind: travel.lag() !== null,
+        meeting,
       },
       seconds,
     );
@@ -1002,7 +1004,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     blend = stepBlend;
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
-    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0 });
+    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0 });
     sound.play();
     const clock = localClock(simulation.walker().position, simulation.seconds());
     menu.paint(frameSeconds, clock.hour);

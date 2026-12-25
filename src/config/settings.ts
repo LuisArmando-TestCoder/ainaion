@@ -340,13 +340,17 @@ import { EYES, LIGHT_BANDS } from '../engine/world/relativity.ts';
 import { GLANCE } from '../app/glance.ts';
 import { SHIP_SOUNDS, SHIP_VOICE } from '../app/audio/ship-voice.ts';
 import { MIX } from '../app/audio/music/mix.ts';
+import { DUET_SOUND } from '../app/audio/duet-sound.ts';
 import { MUSIC } from '../app/audio/music/music.ts';
+import { BLEND } from '../app/audio/music/blend.ts';
+import { GRAINS } from '../app/audio/music/grains.ts';
+import { WAVE_SHAPES } from '../app/audio/music/shapes.ts';
 import { INSTRUMENTS } from '../app/audio/music/timbres.ts';
 import { VIBRATO } from '../app/audio/music/vibrato.ts';
 import { VOICES } from '../app/audio/music/voices.ts';
 import { LISTENING } from '../app/listening.ts';
 import { MOMENT_SWELL, MOMENTS } from '../app/moments.ts';
-import { CONDUCTOR, MOOD, PHRASE, SCORE, SONGS, SWAYS, TUNING } from '../engine/music/index.ts';
+import { CONDUCTOR, DUET, MOOD, PHRASE, SCORE, SONGS, SWAYS, TUNING } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { STICK } from '../app/input.ts';
 import { ADVENTURE } from '../app/ship-adventure.ts';
@@ -385,7 +389,7 @@ export const SETTINGS = {
   camera: { CAMERA_PROFILES, VIEW_FOLLOW, ENTRANCE, MEETING },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, SKY_LIGHT, FOG, UNDERWATER, CASTERS, PASSING_SHADE, SIGHT, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK, GIANT_LOOK, SHED_LOOK, TREE_FLARE, NIGHTWING_LOOK, SNOWFALL_LOOK },
   sound: { SPATIAL, FOOTSTEP_ON, SOFT_STEP, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE, WALL_SOUND, GIANT_VOICE, GIANT_GROUNDS, LAKE_CRASH, CHIME_VOICE, SNOW_CHIMES, RAIN, CASCADE, FAR_SOUND },
-  music: { SONGS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, VOICES, VIBRATO },
+  music: { SONGS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, WAVE_SHAPES, GRAINS, BLEND, VOICES, VIBRATO, DUET, DUET_SOUND },
   laboratory: { ASSEMBLY, SHAPE, TRAIT_LIMITS, ROCK_MAKEUP, STONE_PARTS, BENCH, CHEMIST, CHEMISTRY, MOLECULE_PICTURE, MOLECULE_VIEW, LEAVES, ATOM_PICKER, INKS, WIRE_FORMS },
   controls: { SANCTUARY_PLAY, STEERING, WAY_KEEPING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, ENDING },
   menuPictures: { LIVE_PICTURES, PICTURE_GRID, LINE_LOOK, GLASS_PANELS, GLASS },

@@ -72,9 +72,9 @@ test('the choir is full at dawn, silent at noon, lower and slower at dusk, and m
 });
 
 test('in the gallery only steps remain, and with the camera far above only the music', () => {
-  assert.deepEqual(worldFor({ rise: 0, hush: 1, gaze: 0 }), { world: 0, steps: 1 });
-  assert.deepEqual(worldFor({ rise: 1, hush: 0, gaze: 0 }), { world: 0, steps: 0 });
-  assert.deepEqual(worldFor(QUIET), { world: 1, steps: 1 });
+  assert.deepEqual(worldFor({ ...QUIET, hush: 1 }), { world: 0, air: 0, steps: 1 });
+  assert.deepEqual(worldFor({ ...QUIET, rise: 1 }), { world: 0, air: 0, steps: 0 });
+  assert.deepEqual(worldFor(QUIET), { world: 1, air: 1, steps: 1 });
 });
 
 test('the world reaches the music slowly: no value moves far in one frame', () => {

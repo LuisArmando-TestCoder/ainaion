@@ -63,37 +63,20 @@ function throatOf(context: BaseAudioContext, lengthMetres: number, into: AudioNo
   }, into);
 }
 
-export function createWhaleSound(context: BaseAudioContext, into: AudioNode, lengths: readonly number[], behindWalls: BehindWalls = IN_THE_OPEN): WhaleSound {
-  const random = createRng(WHALE_TIMBRE.seed);
-  const choir = createChoir(lengths, WHALE_TIMBRE.seed);
+export type CallThrough = (call: SungCall, into: AudioNode, start: number) => void;
+
+export function createWhaleThroat(context: BaseAudioContext, random: () => number): CallThrough {
   const breath = breathOf(context, random);
   const waves = Object.fromEntries(Object.entries(WHALE_CALLS).map(([kind, { harmonics }]) => [kind, wavesOf(context, harmonics)])) as Record<SungCall['kind'], PeriodicWave>;
-  const ceiling = new WaveShaperNode(context, { curve: ceilingCurve(WHALE_TIMBRE.ceilingPoints) });
-  ceiling.connect(into);
-  const echo = echoOf(context, random);
-  echo.connect(new GainNode(context, { gain: WHALE_TIMBRE.echoLevel })).connect(ceiling);
-
-  const singers = lengths.map((lengthMetres, whale) => {
-    const place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0 });
-    const dry = new GainNode(context, { gain: 0 });
-    const wet = new GainNode(context, { gain: 0 });
-    const air = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.5 });
-    const heard = behindWalls(whale, air);
-    heard.connect(dry).connect(place).connect(ceiling);
-    heard.connect(wet).connect(echo);
-    return { place, dry, wet, air, throat: throatOf(context, lengthMetres, air) };
-  });
-
-  const sing = (call: SungCall): void => {
+  return (call, into, start) => {
     const { hertz, level, fullness, whisper } = callCurves(call);
-    const start = context.currentTime + WHALE_TIMBRE.soonSeconds;
     const shape = WHALE_CALLS[call.kind];
     const follow = (param: AudioParam, curve: Float32Array<ArrayBuffer>): void => void param.setValueCurveAtTime(curve, start, call.seconds);
     const swell = new GainNode(context, { gain: 0 });
     follow(swell.gain, level.map((value) => value * shape.level * WHALE_TIMBRE.level));
     const mouth = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.5 });
     follow(mouth.frequency, hertz.map((value, index) => value * (WHALE_TIMBRE.opensFrom + (WHALE_TIMBRE.opensTo - WHALE_TIMBRE.opensFrom) * level[index]!)));
-    mouth.connect(swell).connect(singers[call.whale]!.throat);
+    mouth.connect(swell).connect(into);
 
     const voices = [
       { wave: waves.wave, curve: hertz, gain: fullness.map((full) => 1 - full) },
@@ -121,6 +104,29 @@ export function createWhaleSound(context: BaseAudioContext, into: AudioNode, len
     air.start(start);
     air.stop(start + call.seconds);
   };
+}
+
+export function createWhaleSound(context: BaseAudioContext, into: AudioNode, lengths: readonly number[], behindWalls: BehindWalls = IN_THE_OPEN): WhaleSound {
+  const random = createRng(WHALE_TIMBRE.seed);
+  const choir = createChoir(lengths, WHALE_TIMBRE.seed);
+  const callThrough = createWhaleThroat(context, random);
+  const ceiling = new WaveShaperNode(context, { curve: ceilingCurve(WHALE_TIMBRE.ceilingPoints) });
+  ceiling.connect(into);
+  const echo = echoOf(context, random);
+  echo.connect(new GainNode(context, { gain: WHALE_TIMBRE.echoLevel })).connect(ceiling);
+
+  const singers = lengths.map((lengthMetres, whale) => {
+    const place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0 });
+    const dry = new GainNode(context, { gain: 0 });
+    const wet = new GainNode(context, { gain: 0 });
+    const air = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.5 });
+    const heard = behindWalls(whale, air);
+    heard.connect(dry).connect(place).connect(ceiling);
+    heard.connect(wet).connect(echo);
+    return { place, dry, wet, air, throat: throatOf(context, lengthMetres, air) };
+  });
+
+  const sing = (call: SungCall): void => callThrough(call, singers[call.whale]!.throat, context.currentTime + WHALE_TIMBRE.soonSeconds);
 
   return {
     sing,

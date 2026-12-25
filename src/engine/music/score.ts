@@ -35,7 +35,7 @@ export const SCORE = {
   brass: { from: 5, apart: 4, peakAt: 0.24, sinksBy: 0.5, rests: 0.12 },
   middle: { from: 19, rungs: 7, singsFromRepeat: 2, afterPhrase: 4, shortest: 12, glides: 3 },
   bass: { from: 0, atRest: 0.4 },
-  choir: { from: 38, apart: 3, bars: 2 },
+  choir: { from: 31, apart: 3, bars: 2 },
   power: { least: 0.06, great: 0.6, overlaps: 2, overlapped: 0.75 },
 } as const;
 

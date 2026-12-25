@@ -1,4 +1,4 @@
-/** @central How loud each voice of the music is, moment by moment. Big animals get room: a whale takes the middle to itself, a giant takes the depths. A tired being dulls the high voices. Near the Wendigo the music does not grow louder; it sinks and darkens. The hour colours everything: the choir is full at dawn, silent at noon and lower at dusk, and midnight darkens every voice. Wind lifts the music a little, and whales before the rising sun open up the echo. `worldFor` is the share of the world's own sounds that remain: they fall away as the camera climbs, sink a little while he looks at the sun, and in the gallery only his steps are left. */
+/** @central How loud each voice of the music is, moment by moment. Big animals get room: a whale takes the middle to itself, a giant takes the depths. A tired being dulls the high voices. Near the Wendigo the music does not grow louder; it sinks and darkens. The hour colours everything: the choir is full at dawn, silent at noon and lower at dusk, and midnight darkens every voice. Wind lifts the music a little, and whales before the rising sun open up the echo. `worldFor` is the share of the world's own sounds that remain: they fall away as the camera climbs, sink a little while he looks at the sun, and in the gallery only his steps are left. While two giants sing to each other, the music and the world make way, and the wind and every footstep, which are `air`, stay. */
 import type { Hours, Listening, Mood, Swells, Voice } from '../../../engine/music/index.ts';
 
 export const MIX = {
@@ -35,6 +35,7 @@ export interface Mixed {
 
 export interface WorldLevels {
   readonly world: number;
+  readonly air: number;
   readonly steps: number;
 }
 
@@ -43,12 +44,13 @@ export function swellsFor({ hours, power }: Pick<Listening, 'hours' | 'power'>):
   return { power, choir: hours.dawn * choirAt.dawn + hours.noon * choirAt.noon + hours.dusk * choirAt.dusk + hours.midnight * choirAt.midnight, isSlow: hours.dusk > 0.5 };
 }
 
-export function worldFor({ rise, hush, gaze }: Pick<Listening, 'rise' | 'hush' | 'gaze'>): WorldLevels {
+export function worldFor({ rise, hush, gaze, duet }: Pick<Listening, 'rise' | 'hush' | 'gaze' | 'duet'>): WorldLevels {
   const steps = 1 - rise;
-  return { world: steps * (1 - hush) * (1 - MIX.gazeTakes * gaze), steps };
+  const air = steps * (1 - hush) * (1 - MIX.gazeTakes * gaze);
+  return { world: air * (1 - duet), air, steps };
 }
 
-export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence, wind, power }: Listening, { tiredness }: Mood): Mixed {
+export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence, duet, wind, power }: Listening, { tiredness }: Mood): Mixed {
   const { whaleTakes, giantTakes, dreadTakes, tiredTakes, heaves, noonTakes, duskTakes, windAdds, powerAdds, clearHertz, dullHertz, dreadHertz, openHertz, midnightHertz, enclosedEcho, powerEcho, level } = MIX;
   const dulled = clearHertz * (dullHertz / clearHertz) ** tiredness;
   const high = (1 - whaleTakes.high * whales) * (1 - dreadTakes.high * dread) * (1 - tiredTakes * tiredness);
@@ -67,6 +69,6 @@ export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence,
     highHertz: dulled * (dreadHertz / clearHertz) ** (dread * 0.8),
     wholeHertz: openHertz * (midnightHertz / openHertz) ** hours.midnight,
     echo: 1 + enclosedEcho * enclosed + powerEcho * power,
-    level: level * (1 - silence) * (1 + windAdds * wind) * (1 + powerAdds * power) * (1 - noonTakes * hours.noon) * (1 - duskTakes * hours.dusk),
+    level: level * (1 - Math.max(silence, duet)) * (1 + windAdds * wind) * (1 + powerAdds * power) * (1 - noonTakes * hours.noon) * (1 - duskTakes * hours.dusk),
   };
 }

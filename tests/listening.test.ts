@@ -1,9 +1,10 @@
 /** @central What he hears follows where he is and what he sees. The music dies away on the stairs of the great temple and is gone inside its circle; creatures count only when they are really in sight. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createListener, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
+import { worldFor } from '../src/app/audio/music/mix.ts';
+import { type Around, createListener, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
 import { MOMENTS } from '../src/app/moments.ts';
-import { type Listening } from '../src/engine/music/index.ts';
+import { DUET, type Listening } from '../src/engine/music/index.ts';
 import { add, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeAt, buildPlanet, CHAMBERS, gardenSites, nearestPlace, PLANET, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
 
@@ -14,7 +15,7 @@ const HOME = normalize([0.5579, 0.1228, -0.8208]);
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
 const at = (direction: Vec3): Whereabouts => ({ position: scale(direction, surfaceRadius(planet, direction)), speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isInLaboratory: false, cave: null, voyage: AFOOT });
 const NOTHING: Looking = { eye: scale(HOME, PLANET.radius + 5), forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
-const AIR = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, growths: [], happened: [], passages: 0, isCameraBehind: false };
+const AIR = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, growths: [], happened: [], passages: 0, isCameraBehind: false, meeting: null };
 const open = { clear: () => true };
 const listener = (clear = open) => createListener({ seed: WORLD_SEED, temple, tree: scale(HOME, -PLANET.radius), standing: () => [], plots: () => [], butterflies: new Float32Array(0), sight: clear });
 
@@ -141,4 +142,37 @@ test('the world falls silent under the music as the camera climbs, and boarding 
   const aboard = live(12, () => ({ ...at(HOME), voyage: { mode: 'standing', height: 5, speed: 0, isLeaping: false } }));
   assert.equal(aboard[60]!.silence, 1);
   assert.equal(aboard.at(-1)!.silence, 0);
+});
+
+const settled = (looking: Looking, around: typeof AIR | Around, where = at(HOME), seconds = 20): Listening => {
+  const hears = listener();
+  return Array.from({ length: seconds / STEP }, () => hears.step(where, looking, around, STEP)).at(-1)!;
+};
+
+test('two giants who sing to each other silence the music and the world but not the air, only near them and only while they sing', () => {
+  const { position } = at(HOME);
+  const meeting = { big: add(position, [60, 0, 0]), little: position, secondsIn: 5 };
+  const heard = settled(NOTHING, { ...AIR, meeting });
+  assert.ok(heard.duet > 0.99);
+  const levels = worldFor(heard);
+  assert.ok(levels.world < 0.01 && levels.air > 0.9 && levels.steps > 0.9);
+  assert.equal(settled(NOTHING, { ...AIR, meeting: { ...meeting, big: add(position, [LISTENING.duet.far, 0, 0]) } }).duet, 0);
+  assert.equal(settled(NOTHING, { ...AIR, meeting }, { ...at(HOME), isInLaboratory: true }).duet, 0);
+  const hears = listener();
+  const song = Array.from({ length: (DUET.seconds + 15) / STEP }, (_, step) => hears.step(at(HOME), NOTHING, { ...AIR, meeting: step * STEP < DUET.seconds ? meeting : null }, STEP).duet);
+  assert.ok(song.every((duet, step) => step === 0 || Math.abs(duet - song[step - 1]!) < 0.03));
+  assert.ok(song.at(-1)! < 0.01);
+});
+
+test('in the gallery only the Wendigo, seen close by, lets music in, and the world stays silent', () => {
+  const inGallery: Whereabouts = { ...at(HOME), cave: { inward: 60, square: 1, depth: 4, toGallery: 0 } };
+  const { eye } = NOTHING;
+  const alone = settled(NOTHING, AIR, inGallery);
+  assert.equal(alone.silence, 1);
+  const visited = settled({ ...NOTHING, wendigo: add(eye, [0, 15, 0]) }, AIR, inGallery);
+  assert.equal(visited.song, 'wendigo');
+  assert.ok(visited.silence < 0.01 && visited.hush === 1);
+  assert.ok(visited.power <= MOMENTS.wendigoSeen.power);
+  assert.equal(settled({ ...NOTHING, wendigo: add(eye, [0, 50, 0]) }, AIR, inGallery).silence, 1);
+  assert.equal(settled({ ...NOTHING, wendigo: add(eye, [0, -15, 0]) }, AIR, inGallery).silence, 1);
 });

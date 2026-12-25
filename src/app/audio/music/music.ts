@@ -1,16 +1,20 @@
-/** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. The music keeps a clock of its own that runs a little faster when he hurries, so its tempo can lean without breaking the bars. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
+/** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, so its tempo can lean without breaking the bars. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
 import { createRng } from '../../../engine/rng/index.ts';
 import { createConductor, type Listening, type PartHeard, QUIET, RESTED_MOOD, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
 import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
 import { mixFor, swellsFor } from './mix.ts';
+import { playBlend, type Workshop } from './blend.ts';
+import { warm } from './shapes.ts';
 import { INSTRUMENTS } from './timbres.ts';
 import { handsOf } from './vibrato.ts';
-import { brassWave, duckUnder, middleWave, playBass, playBrass, playChoir, playHat, playHigh, playKick, playMiddle, playSnare } from './voices.ts';
+import { duckUnder, playBass, playBrass, playChoir, playHat, playKick, playMiddle, playSnare } from './voices.ts';
 
 export const MUSIC = {
   echo: { seconds: 5.5, fallsBySeconds: 4.6, delays: [0.0313, 0.0379, 0.0427, 0.0491, 0.0571, 0.0647, 0.0719, 0.0811], darkens: 0.32, restsFrom: 0.7, seed: 31 } satisfies EchoShape,
   echoLevel: 0.7,
   highFrom: 260,
+  bodyFrom: 110,
+  drives: { high: 3, figure: 3, choir: 2, middle: 4, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
   followSeconds: 0.25,
   fadesSeconds: 1.2,
   lingersSeconds: 9,
@@ -34,7 +38,7 @@ interface Gates {
   heardAt: number;
 }
 
-export function createMusic(context: BaseAudioContext, into: AudioNode, noise: AudioBuffer): Music {
+export function createMusic(context: BaseAudioContext, into: AudioNode, noise: AudioBuffer, workshop: Workshop): Music {
   const random = createRng(MUSIC.seed);
   const conductor = createConductor();
   const whole = new GainNode(context, { gain: 0 });
@@ -46,11 +50,11 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
   const buses = Object.fromEntries(VOICE_NAMES.map((voice) => [voice, new GainNode(context)])) as Record<Voice, GainNode>;
   const clearness = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.4, frequency: 9000 });
   const wandering = new StereoPannerNode(context);
-  const lowCut = new BiquadFilterNode(context, { type: 'highpass', Q: 0.5, frequency: MUSIC.highFrom });
-  RINGING.forEach((voice) => buses[voice].connect(lowCut));
+  const lowCut = new BiquadFilterNode(context, { type: 'highpass', Q: 0.5, frequency: MUSIC.bodyFrom });
+  const driven = (voice: Voice): AudioNode => buses[voice].connect(warm(context, MUSIC.drives[voice]));
+  RINGING.forEach((voice) => driven(voice).connect(lowCut));
   lowCut.connect(clearness).connect(wandering).connect(whole);
-  VOICE_NAMES.filter((voice) => !RINGING.includes(voice)).forEach((voice) => buses[voice].connect(whole));
-  const waves = { brass: brassWave(context), middle: middleWave(context) };
+  VOICE_NAMES.filter((voice) => !RINGING.includes(voice)).forEach((voice) => driven(voice).connect(whole));
   const gates = new Map<number, Gates>();
   let heard: Listening | null = null;
   let listening = QUIET;
@@ -79,19 +83,19 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
     return made;
   };
   const echoSend = new GainNode(context);
-  echoSend.connect(echo.input);
+  echoSend.connect(new BiquadFilterNode(context, { type: 'highpass', Q: 0.5, frequency: MUSIC.highFrom })).connect(echo.input);
 
   const strike = (note: TimedNote): void => {
     if (note.at < context.currentTime) return;
     const song = SONGS[note.song];
     const { into: gate, ducked } = gatesOf({ id: note.part, song: note.song });
-    const pluck = (timbre: Timbre, players: number): void => playHigh(context, gate[note.voice], INSTRUMENTS[timbre], note, random() * 2 - 1, handsOf(players, random));
+    const pluck = (timbre: Timbre, players: number): void => playBlend(context, gate[note.voice], workshop, INSTRUMENTS[timbre], note, random() * 2 - 1, handsOf(players, random));
     const play: Readonly<Record<Voice, () => void>> = {
       high: () => pluck(song.timbre, song.players),
       figure: () => song.figure && pluck(song.figure.timbre, 1),
-      choir: () => playChoir(context, gate.choir, waves.brass, note),
-      brass: () => playBrass(context, gate.brass, waves.brass, note),
-      middle: () => playMiddle(context, gate.middle, waves.middle, noise, note),
+      choir: () => playChoir(context, gate.choir, workshop, note),
+      brass: () => playBrass(context, gate.brass, workshop.shapes, note),
+      middle: () => playMiddle(context, gate.middle, workshop, noise, note),
       kick: () => {
         playKick(context, gate.kick, note);
         if (song.machine?.ducks) duckUnder(ducked.gain, song.machine.ducks, note.at);
@@ -129,6 +133,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       const seconds = Math.min(MUSIC.longestPause, passed);
       last = now;
       echo.open();
+      workshop.grains.open();
       played += passed * listening.tempo;
       listening = sway(listening, heard ?? QUIET, seconds);
       mood = stepMood(mood, listening, seconds);

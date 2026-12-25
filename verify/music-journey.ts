@@ -1,4 +1,5 @@
 /** @central Music to listen to, played by the game's own composer into a recording. One scene for each song, and journeys that pass from place to place. `scripts/listen-music.mjs` renders them in a browser so that they can be heard and measured. */
+import { createWorkshop } from '../src/app/audio/music/blend.ts';
 import { createMusic } from '../src/app/audio/music/music.ts';
 import { type Listening, QUIET, type SongName, type TimedNote } from '../src/engine/music/index.ts';
 import { smoothstep } from '../src/engine/math/index.ts';
@@ -34,7 +35,7 @@ export async function recordMusic(name: string, seconds: number, power = 0): Pro
   const random = createRng(11);
   const noise = new AudioBuffer({ length: RATE * 2, sampleRate: RATE });
   noise.getChannelData(0).set(Float32Array.from({ length: noise.length }, () => random() * 2 - 1));
-  const music = createMusic(context, context.destination, noise);
+  const music = createMusic(context, context.destination, noise, createWorkshop(context));
   const scene = sceneOf(name, power);
   const played: TimedNote[] = [];
   for (let tick = 0; tick < Math.floor(seconds / STEP) - 1; tick++) {
