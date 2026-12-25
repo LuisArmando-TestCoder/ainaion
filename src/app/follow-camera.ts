@@ -1,4 +1,4 @@
-import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT } from '../engine/camera/index.ts';
+import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, type PitchReach, pitchReach } from '../engine/camera/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
 import { type Passage, PLANET, type Sight } from '../engine/world/index.ts';
@@ -28,6 +28,7 @@ export interface FollowCamera {
   readonly quake: (amplitude: number) => void;
   readonly look: (pose: CameraPose) => void;
   readonly pose: () => CameraPose;
+  readonly reach: () => PitchReach;
   readonly states: () => readonly string[];
 }
 
@@ -101,6 +102,7 @@ export function createFollowCamera(sight: Sight, startZoom: number): FollowCamer
     },
     quake: rig.kick,
     pose: () => current,
+    reach: () => pitchReach(stack.profile()),
     states: stack.states,
   };
 }

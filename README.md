@@ -11,7 +11,7 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - On the GPU a cube-map lookup texture turns a direction into a cell, so shaders can march the voxel columns for shadows.
 - Far-field LOD is chosen by pixel size, not distance. Once a hex cell covers less than a couple of pixels, the shader drops the voxel shading (shadows, AO, ripples) and shades the smooth skin, so the planet doesn't shimmer from space.
 - Sky follows Hillaire (EGSR 2020): Earth's Rayleigh, Mie and ozone media scaled to this planet, a transmittance LUT and a multi-scattering LUT baked by compute, and a jittered ray march lit by both the sun and the moon. It also has a Worley-noise cloud shell (Beer's law, powder term, Henyey-Greenstein) and stars that fade with daylight.
-- The camera is a push/pop state stack over a typed profile table (walk, rest, dig, flight, landing, space) whose fields blend continuously. Pitch is clamped to ±70° of local up, distance follows a pitch curve, a voxel ray plus two whisker rays pull it in before it hits a dune and it recovers slowly, and footsteps and landings add a small shake. Scrolling from space down to the walker is one continuous blend.
+- The camera is a push/pop state stack over a typed profile table (walk, rest, dig, flight, landing, space) whose fields blend continuously. The view turns without end, sideways and over the top (`pitch.ts`); only from space does the planet stop it, and an upside-down view rights itself once the walker moves. Distance follows a pitch curve, a voxel ray plus two whisker rays pull it in before it hits a dune and it recovers slowly, and footsteps and landings add a small shake. Scrolling from space down to the walker is one continuous blend.
 - Sand follows the Journey recipe: contrast diffuse, grain normals, Fresnel rim, ocean specular, glitter, and shallow and steep ripples that follow the slope.
 - Footprints are volume-conserving stamps in the walker's tangent frame and slowly fill back in.
 - Two white giants walk around the planet, always on opposite sides, so only one is ever near enough to be drawn in full. `scripts/import-giant.mjs` rebuilds the skeleton of the source model and writes `assets/giant.bin`; `GIANT` in `src/engine/life/giant/plan.ts` sets how tall they are; `scripts/film-giant.mjs` films the walk and names every frame that flashes.
@@ -53,6 +53,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - `world/hyperdrive.ts` turns the ship's speed into the bend. `HYPERDRIVE.lightShare` is the share of light speed shown at full speed.
 - `gpu/hyperdrive-pass.ts` draws it over the finished picture, and nothing at all in plain flight. `HYPERDRIVE_LOOK` in its shader holds the threads, the gas and how far things are drawn out.
 - `app/glance.ts` lets the pilot look round in hyperdrive: drag, or hold C to look back.
+- `app/point-of-view.ts` is the view through the being's eyes: a drag turns it all the way around, and from the sky to the feet.
 - A page with `data-opens="hyperdrive"` on its body starts in the ship and leaps by itself.
 
 ## Music

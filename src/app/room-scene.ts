@@ -1,4 +1,5 @@
 /** @central The white room as the first scene: the being first walks in by itself, and from then on is steered and followed here by the very same input and camera that the world will use, so that nothing jumps when the world takes over. With a lead the player's keys do nothing, the lead moves the being, and the camera keeps the direction the player gave it, so that the being's back does not turn in front of whom it meets. */
+import { headingOf } from '../engine/camera/index.ts';
 import { normalize, sub, type Vec3 } from '../engine/math/index.ts';
 import type { WhiteRoomPass } from '../engine/gpu/index.ts';
 import type { Entrance } from './entrance.ts';
@@ -7,7 +8,7 @@ import type { FollowCamera } from './follow-camera.ts';
 import type { Input } from './input.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { type HeadingLatch, steerIntent, STILL } from './steering.ts';
-import type { ViewHeading } from './view-heading.ts';
+import { isMoving, type ViewHeading } from './view-heading.ts';
 import { ROOM_ZOOM, type WhiteRoom } from './white-room.ts';
 
 export interface Scene {
@@ -58,12 +59,13 @@ export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: Wh
     const controls = input.read(seconds);
     const move = lead ? STILL : controls.move;
     const seen = camera.pose();
-    const cameraForward = sub(seen.target, seen.eye);
+    const cameraForward = headingOf(sub(seen.target, seen.eye), seen.up, normalize(simulation.walker().position));
     const steerBy = latch.reference(move, cameraForward, normalize(simulation.walker().position));
     const walker = simulation.walker();
     simulation.step(lead ? lead(walker) : steerIntent(move, steerBy, walker), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking || lead !== undefined, seconds);
     follow(seconds);
+    input.settlePitch(camera.reach(), isMoving(simulation.walker()), seconds);
   };
   awaitBeing(0);
   let previous = snapshot();

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAMERA_PROFILES, CAMERA_STATES, GROUND_PITCH_LIMIT, mixProfiles, type CameraProfile } from '../src/engine/camera/profiles.ts';
-import { clampPitch, createCameraRig, desiredDistance, type Occluder } from '../src/engine/camera/rig.ts';
+import { CAMERA_PROFILES, CAMERA_STATES, mixProfiles, type CameraProfile } from '../src/engine/camera/profiles.ts';
+import { elevationOf, headingOf, levelOf, pitchReach, rightedPitch, topOver, turnedPitch } from '../src/engine/camera/pitch.ts';
+import { type CameraPose, createCameraRig, desiredDistance, type Occluder } from '../src/engine/camera/rig.ts';
 import { createShake } from '../src/engine/camera/shake.ts';
 import { createCameraStack } from '../src/engine/camera/state-stack.ts';
-import { dot, length, normalize, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { wrapped } from '../src/engine/math/angle.ts';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 
 const STEP = 1 / 60;
@@ -14,24 +16,61 @@ const FORWARD: Vec3 = [0, 0, 1];
 const open: Occluder = () => 1;
 const fields = Object.keys(CAMERA_PROFILES.walk) as (keyof CameraProfile)[];
 
-test('every ground profile keeps pitch within ±70° of local up', () => {
-  const random = createRng(8);
+const UP = normalize(ANCHOR);
+const DRAGS = 1200;
+
+function dragged(profile: CameraProfile, zoom: number, by: number): readonly { readonly pose: CameraPose; readonly level: number }[] {
+  const rig = createCameraRig();
+  const reach = pitchReach(profile);
+  let pitchOffset = 0;
+  return Array.from({ length: DRAGS }, () => {
+    pitchOffset = turnedPitch(pitchOffset, by, reach);
+    return { pose: rig.update({ anchor: ANCHOR, forward: FORWARD, yaw: 0, pitchOffset, zoom, profile }, open, STEP), level: levelOf(pitchOffset, profile) };
+  });
+}
+
+test('over land a drag turns the view up, over and under without end, evenly and without a flip', () => {
   for (const state of CAMERA_STATES.filter((name) => CAMERA_PROFILES[name].overview === 0)) {
-    for (let i = 0; i < 200; i++) {
-      const pitch = clampPitch((random() - 0.5) * 10, CAMERA_PROFILES[state]);
-      assert.ok(Math.abs(pitch) <= GROUND_PITCH_LIMIT + 1e-12, `${state} pitch ${pitch}`);
+    for (const by of [0.02, -0.02]) {
+      const seen = dragged(CAMERA_PROFILES[state], 1, by);
+      seen.slice(1).forEach(({ pose, level }, index) => {
+        const last = seen[index]!;
+        assert.ok(Math.abs(wrapped(level - last.level) - by) < 1e-9, `${state} stopped at ${level}`);
+        const [now, before] = [pose, last.pose].map(({ eye, target, up }) => [normalize(sub(target, eye)), normalize(cross(cross(sub(target, eye), up), sub(target, eye)))] as const) as [readonly [Vec3, Vec3], readonly [Vec3, Vec3]];
+        assert.ok(dot(now[0], before[0]) > 0.999 && dot(now[1], before[1]) > 0.999, `${state} the picture flipped at ${level}`);
+      });
     }
   }
 });
 
-test('the rig never pitches past the clamp, whatever the input', () => {
-  const rig = createCameraRig();
-  const random = createRng(9);
-  for (let i = 0; i < 300; i++) {
-    const pose = rig.update({ anchor: ANCHOR, forward: FORWARD, yaw: random() * 6, pitchOffset: (random() - 0.5) * 20, zoom: 1, profile: CAMERA_PROFILES.walk }, open, STEP);
-    const toEye = normalize(sub(pose.eye, pose.target));
-    const elevation = Math.asin(dot(toEye, normalize(ANCHOR)));
-    assert.ok(Math.abs(elevation) <= GROUND_PITCH_LIMIT + 1e-6, `elevation ${elevation}`);
+test('from space a drag goes over the top from horizon to horizon, stops above the ground and turns back at once', () => {
+  const profile = CAMERA_PROFILES.space;
+  for (const by of [0.02, -0.02]) {
+    const seen = dragged(profile, 70, by);
+    assert.ok(seen.every(({ level }) => elevationOf(level) >= profile.lowest - 1e-9));
+    assert.equal(seen.at(-1)!.level > Math.PI / 2, by > 0);
+  }
+  const reach = pitchReach(profile);
+  const atTheStop = turnedPitch(0, -9, reach);
+  assert.ok(Math.abs(levelOf(turnedPitch(atTheStop, 0.1, reach), profile) - profile.lowest - 0.1) < 1e-9);
+});
+
+test('a view left upside down comes upright again, and an upright one is left alone', () => {
+  const profile = CAMERA_PROFILES.walk;
+  const reach = pitchReach(profile);
+  for (const start of [2, 2.8, -2, -2.8]) {
+    const settled = Array.from({ length: 180 }).reduce<number>((pitch) => rightedPitch(pitch, reach, STEP), start);
+    assert.ok(Math.cos(levelOf(settled, profile)) > 0.15, `${start} ended at ${levelOf(settled, profile)}`);
+    assert.equal(Math.sign(levelOf(settled, profile)), Math.sign(start));
+  }
+  for (const start of [-1.2, 0, 1]) assert.equal(rightedPitch(start, reach, STEP), start);
+});
+
+test('the way ahead stays the same however far the view is turned over the top', () => {
+  for (let level = -3.1; level < 3.1; level += 0.05) {
+    const back = scale(FORWARD, -1);
+    const looking = scale(add(scale(back, Math.cos(level)), scale(UP, Math.sin(level))), -1);
+    assert.ok(dot(headingOf(looking, topOver(level, back, UP), UP), FORWARD) > 1 - 1e-9, `turned at ${level}`);
   }
 });
 

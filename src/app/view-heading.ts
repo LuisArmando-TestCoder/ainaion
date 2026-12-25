@@ -9,6 +9,8 @@ export const VIEW_FOLLOW = {
   seated: { radiansPerSecond: 0.75, eases: 0.7, aligned: 0.02 },
 } as const;
 
+export const isMoving = ({ speed }: Pick<WalkerState, 'speed'>): boolean => Math.abs(speed) > VIEW_FOLLOW.movingSpeed;
+
 export interface ViewHeading {
   readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, isFlying?: boolean, seat?: Vec3 | null) => Vec3;
   readonly carry: (through: (direction: Vec3) => Vec3) => void;
@@ -37,7 +39,7 @@ export function createViewHeading(start: Vec3): ViewHeading {
         return heading;
       }
       turnsToView = true;
-      const settled = sinceLook > restSeconds && Math.abs(walker.speed) > VIEW_FOLLOW.movingSpeed;
+      const settled = sinceLook > restSeconds && isMoving(walker);
       if (!settled) return heading;
       const seen = normalize(tangentPart(cameraForward, up));
       const behind = Math.atan2(dot(up, cross(seen, walker.forward)), dot(seen, walker.forward));

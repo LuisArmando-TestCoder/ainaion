@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPointOfView, POINT_OF_VIEW, towardTheBeingsEyes } from '../src/app/point-of-view.ts';
-import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { createPointOfView, EYES_LEFT_ALONE, type EyesTurned, POINT_OF_VIEW, towardTheBeingsEyes } from '../src/app/point-of-view.ts';
+import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
 const GROUND: Vec3 = [0, 420, 0];
 const HEAD_RADIUS = 0.13;
@@ -76,4 +76,73 @@ test('the eye sits ahead of the head along the body, not along the camera', () =
   approach.toggle();
   const pose = settled(approach, { ...third, eye: add(GROUND, [-6, 3, 0] as Vec3) });
   assert.ok(pose.eye[2] - GROUND[2] > POINT_OF_VIEW.eyeAhead - 1e-6 && Math.abs(pose.eye[0]) < 1e-6);
+});
+
+const DRAG = 0.05;
+const UP = normalize(GROUND);
+
+function throughTheEyes() {
+  const view = createPointOfView();
+  view.toggle();
+  settled(view, third);
+  const frame = (eyes: Partial<EyesTurned>, facing = AHEAD): typeof third => view.view(third, GROUND, facing, STEP, 0, { ...EYES_LEFT_ALONE, ...eyes });
+  const lookOf = (pose: typeof third): Vec3 => normalize(sub(pose.target, pose.eye));
+  return { view, frame, lookOf };
+}
+
+test('in first person a drag turns the look all the way around, step for step, and the eye never enters the head', () => {
+  for (const by of [DRAG, -DRAG]) {
+    const { frame, lookOf } = throughTheEyes();
+    const head = add(GROUND, scale(UP, POINT_OF_VIEW.eyeHeight));
+    for (let turned = by; Math.abs(turned) < 4 * Math.PI; turned += by) {
+      const pose = frame({ turned: [by, 0], isLooking: true });
+      assert.ok(dot(lookOf(pose), rotateAround(AHEAD, UP, turned)) > 1 - 1e-6, `fell behind at ${turned}`);
+      assert.ok(distanceBetween(pose.eye, head) > HEAD_RADIUS);
+      assert.ok(dot(sub(pose.eye, head), lookOf(pose)) > HEAD_RADIUS, 'the head is in the picture');
+    }
+  }
+});
+
+test('in first person a drag looks from the sky to the feet without turning the picture over', () => {
+  const { frame, lookOf } = throughTheEyes();
+  const heights = [-DRAG, DRAG].map((by) => {
+    let pose = third;
+    for (let step = 0; step < 100; step++) pose = frame({ turned: [0, by], isLooking: true });
+    assert.ok(dot(pose.up, cross(cross(lookOf(pose), pose.up), lookOf(pose))) > 0 && dot(pose.up, UP) > 0);
+    return dot(lookOf(pose), UP);
+  });
+  assert.ok(heights[0]! > 0.99 && heights[1]! < -0.99, `${heights}`);
+});
+
+test('the look stays where it was left while the being stands, and turns ahead once it has walked on', () => {
+  const { frame, lookOf } = throughTheEyes();
+  for (let step = 0; step < 40; step++) frame({ turned: [DRAG, 0], isLooking: true });
+  const left = lookOf(frame({}));
+  let pose = third;
+  for (let step = 0; step < 600; step++) pose = frame({});
+  assert.ok(dot(lookOf(pose), left) > 1 - 1e-9, 'the look was pulled back');
+  let before = lookOf(pose);
+  for (let step = 0; step < 600; step++) {
+    const now = lookOf(frame({ isMoving: true }));
+    assert.ok(Math.acos(Math.min(1, dot(now, before))) / STEP < FASTEST_LOOK_TURN);
+    before = now;
+  }
+  assert.ok(dot(before, AHEAD) > 0.999, 'the look never came back ahead');
+});
+
+test('in a boat the drag is followed at once and counted once', () => {
+  const { frame, lookOf } = throughTheEyes();
+  let turned = 0;
+  for (let step = 0; step < 200; step++) {
+    turned += DRAG;
+    const bow = rotateAround(AHEAD, UP, turned);
+    assert.ok(dot(lookOf(frame({ turned: [DRAG, 0], isLooking: true, isCarried: true }, bow)), bow) > 1 - 1e-6);
+  }
+});
+
+test('arriving somewhere else looks ahead again', () => {
+  const { view, frame, lookOf } = throughTheEyes();
+  for (let step = 0; step < 20; step++) frame({ turned: [DRAG, DRAG], isLooking: true });
+  view.lookAhead();
+  assert.ok(dot(lookOf(frame({})), AHEAD) > 1 - 1e-9);
 });

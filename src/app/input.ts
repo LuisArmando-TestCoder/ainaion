@@ -1,4 +1,5 @@
 import { FARTHEST_ZOOM, NEAREST_ZOOM } from './follow-camera.ts';
+import { type PitchReach, pitchReach, CAMERA_PROFILES, rightedPitch, turnedPitch } from '../engine/camera/index.ts';
 import type { Helm } from '../engine/physics/index.ts';
 import type { GlanceHands } from './glance.ts';
 import { handsFrom, type HandsCommand } from './rowing.ts';
@@ -16,6 +17,7 @@ export interface Controls {
   readonly looking: boolean;
   readonly orbit: number;
   readonly pitch: number;
+  readonly turned: readonly [around: number, up: number];
   readonly zoom: number;
   readonly isUsing: boolean;
   readonly helm: Helm;
@@ -27,6 +29,7 @@ export interface Input {
   readonly read: (seconds: number, isChoosing?: boolean) => Controls;
   readonly setZoom: (zoom: number) => void;
   readonly lookTo: (around: number, up: number) => void;
+  readonly settlePitch: (reach: PitchReach, isMoving: boolean, seconds: number) => void;
   readonly centreStick: () => void;
   readonly stepAboard: () => void;
   readonly turnWings: () => void;
@@ -64,7 +67,6 @@ const PAD = { moveX: 0, moveY: 1, lookX: 2, lookY: 3, sprintButtons: [7], slideB
 export const STICK = { reach: 0.42, still: 0.05, curve: 1.6 } as const;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const LOOK_RADIANS_PER_SECOND = 2.2;
-const PITCH_INPUT_LIMIT = 1.4;
 
 export function stickFrom(x: number, y: number): readonly [number, number] {
   const tilt = Math.hypot(x, y);
@@ -72,8 +74,6 @@ export function stickFrom(x: number, y: number): readonly [number, number] {
   const live = Math.min(1, (tilt - STICK.still) / (1 - STICK.still)) ** STICK.curve;
   return [(x / tilt) * live, (y / tilt) * live];
 }
-
-const clampPitch = (pitch: number): number => Math.min(PITCH_INPUT_LIMIT, Math.max(-PITCH_INPUT_LIMIT, pitch));
 
 function connectedPad(): Gamepad | undefined {
   return [...navigator.getGamepads()].find((pad): pad is Gamepad => pad !== null && pad.mapping === 'standard');
@@ -94,6 +94,9 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
   let padButtonsBefore: readonly boolean[] = [];
   let orbit = initialOrbit;
   let pitch = 0;
+  let reach = pitchReach(CAMERA_PROFILES.walk);
+  let turned: readonly [number, number] = [0, 0];
+  let isLooking = false;
   let zoom = initialZoom;
   let drag: { x: number; y: number } | undefined;
   let dragged: readonly [number, number] = [0, 0];
@@ -101,6 +104,12 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
 
   const anyHeld = (keys: readonly string[]): boolean => keys.some((key) => held.has(key));
   const axis = (positive: readonly string[], negative: readonly string[]): number => (anyHeld(positive) ? 1 : 0) - (anyHeld(negative) ? 1 : 0);
+
+  const turnView = (around: number, up: number): void => {
+    orbit += around;
+    pitch = turnedPitch(pitch, up, reach);
+    turned = [turned[0] + around, turned[1] + up];
+  };
 
   const heard = { signal };
   window.addEventListener('keydown', (event) => {
@@ -131,12 +140,12 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
     if (drag === undefined) return;
     const [around, up] = [(event.clientX - drag.x) * DRAG_RADIANS_PER_PIXEL, (event.clientY - drag.y) * DRAG_RADIANS_PER_PIXEL];
     dragged = [dragged[0] + around, dragged[1] + up];
-    orbit += around;
-    pitch = clampPitch(pitch + up);
+    turnView(around, up);
     drag = { x: event.clientX, y: event.clientY };
   }, heard);
   target.addEventListener('pointerleave', () => (stick = [0, 0]), heard);
   target.addEventListener('pointerup', () => (drag = undefined), heard);
+  target.addEventListener('pointercancel', () => (drag = undefined), heard);
   target.addEventListener(
     'wheel',
     (event) => {
@@ -175,8 +184,8 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
       const usingKeys = keys[0] !== 0 || keys[1] !== 0;
       const lookX = pad.look[0] + axis(LOOK_RIGHT_KEYS, LOOK_LEFT_KEYS);
       const lookY = pad.look[1] + axis(LOOK_DOWN_KEYS, LOOK_UP_KEYS);
-      orbit -= lookX * LOOK_RADIANS_PER_SECOND * seconds;
-      pitch = clampPitch(pitch + lookY * LOOK_RADIANS_PER_SECOND * seconds);
+      isLooking = drag !== undefined || lookX !== 0 || lookY !== 0;
+      if (lookX !== 0 || lookY !== 0) turnView(-lookX * LOOK_RADIANS_PER_SECOND * seconds, lookY * LOOK_RADIANS_PER_SECOND * seconds);
       const move: MoveCommand = {
         ...STILL,
         aside: usingKeys ? keys[0] : pad.move[0],
@@ -207,14 +216,20 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
       [boards, wings, staff, portal, turns, sits] = [false, false, false, false, 0, false];
       const glance: GlanceHands = { dragged, isDragging: drag !== undefined, back: anyHeld(LOOK_BACK_KEYS) || pad.lookingBack };
       dragged = [0, 0];
-      return { move, glance, isUsing: anyHeld(USE_KEYS) || pad.using, helm, fires: drag !== undefined || move.digging || pad.firing, hands, ...asked, looking: drag !== undefined || lookX !== 0 || lookY !== 0, orbit, pitch, zoom };
+      const turnedNow = turned;
+      turned = [0, 0];
+      return { move, glance, isUsing: anyHeld(USE_KEYS) || pad.using, helm, fires: drag !== undefined || move.digging || pad.firing, hands, ...asked, looking: isLooking, turned: turnedNow, orbit, pitch, zoom };
     },
     setZoom: (value) => {
       zoom = value;
     },
     lookTo: (around, up) => {
       orbit = around;
-      pitch = clampPitch(-up);
+      pitch = -up;
+    },
+    settlePitch: (within, isMoving, seconds) => {
+      reach = within;
+      if (isMoving && !isLooking) pitch = rightedPitch(pitch, reach, seconds);
     },
     centreStick: () => {
       stick = [0, 0];

@@ -1,7 +1,8 @@
 /** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. */
 import { add, cross, mix, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { PITCH_DISTANCE_CURVE, sampleCurve, type CameraProfile } from './profiles.ts';
+import { elevationOf, levelOf, topOver } from './pitch.ts';
+import { PITCH_DISTANCE_CURVE, sampleCurve, STEEP_PITCH, type CameraProfile } from './profiles.ts';
 import { createShake } from './shake.ts';
 
 export interface CameraPose {
@@ -42,12 +43,8 @@ const FEELER_ANGLES = Array.from({ length: FEELERS.each }, (_, index) => (index 
 const ORBIT_FREEDOM = 0.2;
 const CLEAR_OF_THE_HORIZON = 0.2;
 
-export function clampPitch(pitch: number, profile: CameraProfile): number {
-  return Math.min(profile.pitchMax, Math.max(profile.pitchMin, pitch));
-}
-
 export function desiredDistance(zoom: number, pitch: number, profile: CameraProfile): number {
-  const groundCurve = sampleCurve(PITCH_DISTANCE_CURVE, pitch);
+  const groundCurve = sampleCurve(PITCH_DISTANCE_CURVE, elevationOf(pitch));
   return DISTANCE_UNIT * zoom * profile.distance * (groundCurve + (1 - groundCurve) * profile.overview);
 }
 
@@ -76,25 +73,26 @@ export function createCameraRig(): CameraRig {
       const chest = add(input.anchor, scale(up, profile.targetHeight));
       const target = mix(chest, focus, occluder(chest, focus));
 
-      const level = clampPitch(profile.pitch + input.pitchOffset, profile);
+      const level = levelOf(input.pitchOffset, profile);
+      const steepest = Math.max(level, STEEP_PITCH);
       const back = scale(rotateAround(input.forward, up, input.yaw), -1);
+      const across = normalize(cross(back, up));
       const boomAt = (angle: number): Vec3 => normalize(add(scale(back, Math.cos(angle)), scale(up, Math.sin(angle))));
       const wanted = desiredDistance(input.zoom, level, profile);
       const roomAlong = (ray: Vec3): number => {
-        const beside = normalize(cross(ray, up));
-        const above = cross(beside, ray);
+        const above = cross(across, ray);
         const reach = wanted * occluder(target, add(target, scale(ray, wanted)));
         const end = add(target, scale(ray, reach));
-        const corners = [-LENS_ROOM, LENS_ROOM].flatMap((aside) => [add(end, scale(beside, aside)), add(end, scale(above, aside))]);
+        const corners = [-LENS_ROOM, LENS_ROOM].flatMap((aside) => [add(end, scale(across, aside)), add(end, scale(above, aside))]);
         return reach * Math.min(...corners.map((corner) => occluder(target, corner))) - COLLISION_MARGIN;
       };
-      const roomAt = (angle: number): number => wanted * occluder(target, add(target, scale(boomAt(clampPitch(angle, profile)), wanted))) - COLLISION_MARGIN;
+      const roomAt = (angle: number): number => wanted * occluder(target, add(target, scale(boomAt(Math.min(steepest, angle)), wanted))) - COLLISION_MARGIN;
       const behind = roomAt(Math.max(level, LIFT.leastPitch));
       const over = level + LIFT.radians;
       const roomier = roomAt(over) > roomAt(LIFT.leastPitch) ? over : LIFT.leastPitch;
-      const cramped = (1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind)) * smoothstep(0, LIFT.worthwhile, roomAt(roomier) - behind);
+      const cramped = smoothstep(0, Math.cos(STEEP_PITCH), Math.cos(level)) * (1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind)) * smoothstep(0, LIFT.worthwhile, roomAt(roomier) - behind);
       lift += (cramped * (roomier - level) - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
-      const pitch = clampPitch(level + lift, profile);
+      const pitch = Math.min(steepest, level + lift);
       const offset = boomAt(pitch);
 
       const direct = roomAlong(offset);
@@ -106,7 +104,7 @@ export function createCameraRig(): CameraRig {
         return reach - COLLISION_MARGIN + apart * FEELERS.metresPerRadian;
       };
       const anticipated = Math.min(...[...beside, ...above].map(roomToward));
-      const freedom = smoothstep(0, ORBIT_FREEDOM, profile.overview) * smoothstep(0, CLEAR_OF_THE_HORIZON, pitch);
+      const freedom = smoothstep(0, ORBIT_FREEDOM, profile.overview) * smoothstep(0, CLEAR_OF_THE_HORIZON, elevationOf(pitch));
       const limit = Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom);
       const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
       const allowed = collided + (wanted - collided) * freedom;
@@ -120,11 +118,10 @@ export function createCameraRig(): CameraRig {
       snapNext = false;
 
       const [shakeX, shakeY] = shake.update(seconds);
-      const side = normalize(cross(offset, up));
       const still = add(target, scale(offset, distance));
-      const shaken = add(add(still, scale(side, shakeX)), scale(up, shakeY));
+      const shaken = add(add(still, scale(across, shakeX)), scale(up, shakeY));
       const eye = occluder(still, shaken) === 1 ? shaken : still;
-      return { eye, target, up, fieldOfView: profile.fieldOfView };
+      return { eye, target, up: Math.abs(pitch) <= STEEP_PITCH ? up : topOver(pitch, back, up), fieldOfView: profile.fieldOfView };
     },
   };
 }

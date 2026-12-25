@@ -34,6 +34,7 @@ test('a held key moves the being only once it has arrived, and the picture never
   const input = {
     looks: () => looks,
     lookTo: (orbit: number, up: number) => (looks = { ...looks, orbit, pitch: -up }),
+    settlePitch: () => {},
     read: () => ({ move: { ...STILL, ahead: 1, walking: true }, looking: false }) as Controls,
   } as unknown as Input;
   const device = { createCommandEncoder: () => ({ finish: () => ({}) }), queue: { submit: () => {} } } as unknown as GPUDevice;

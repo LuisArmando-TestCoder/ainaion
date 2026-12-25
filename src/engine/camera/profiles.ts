@@ -8,14 +8,13 @@ export interface CameraProfile {
   readonly targetHeight: number;
   readonly shoulder: number;
   readonly pitch: number;
-  readonly pitchMin: number;
-  readonly pitchMax: number;
+  readonly lowest: number;
   readonly focusRate: number;
   readonly overview: number;
   readonly blendRate: number;
 }
 
-export const GROUND_PITCH_LIMIT = (70 * Math.PI) / 180;
+export const STEEP_PITCH = (70 * Math.PI) / 180;
 
 const WALK: CameraProfile = {
   fieldOfView: 0.9,
@@ -23,8 +22,7 @@ const WALK: CameraProfile = {
   targetHeight: 1.3,
   shoulder: 0.35,
   pitch: 0.14,
-  pitchMin: -GROUND_PITCH_LIMIT,
-  pitchMax: GROUND_PITCH_LIMIT,
+  lowest: -Math.PI / 2,
   focusRate: 6.6,
   overview: 0,
   blendRate: 1.6,
@@ -38,13 +36,13 @@ export const CAMERA_PROFILES: Readonly<Record<CameraState, CameraProfile>> = {
   landing: { ...WALK, fieldOfView: 0.95, distance: 1.1, pitch: 0.22, focusRate: 8, blendRate: 2 },
   glide: { ...WALK, fieldOfView: 1.05, distance: 1.45, targetHeight: 1.5, shoulder: 0, pitch: 0.24, focusRate: 14, blendRate: 1.4 },
   seat: { ...WALK, fieldOfView: 1.02, distance: 0.62, targetHeight: 1.3, shoulder: 0.55, pitch: 0.17, focusRate: 1.6, blendRate: 0.55 },
-  space: { ...WALK, shoulder: 0, pitch: 1.39, pitchMin: 0.2, pitchMax: 1.45, overview: 1, blendRate: 0.9 },
+  space: { ...WALK, shoulder: 0, pitch: 1.39, lowest: 0.2, overview: 1, blendRate: 0.9 },
 };
 
 export const PITCH_DISTANCE_CURVE: readonly (readonly [number, number])[] = [
-  [-GROUND_PITCH_LIMIT, 0.45],
+  [-STEEP_PITCH, 0.45],
   [0, 1],
-  [GROUND_PITCH_LIMIT, 1.3],
+  [STEEP_PITCH, 1.3],
 ];
 
 export function sampleCurve(curve: readonly (readonly [number, number])[], x: number): number {
@@ -68,8 +66,7 @@ export function mixProfiles(a: CameraProfile, b: CameraProfile, t: number): Came
     targetHeight: lerp(a.targetHeight, b.targetHeight),
     shoulder: lerp(a.shoulder, b.shoulder),
     pitch: lerp(a.pitch, b.pitch),
-    pitchMin: lerp(a.pitchMin, b.pitchMin),
-    pitchMax: lerp(a.pitchMax, b.pitchMax),
+    lowest: lerp(a.lowest, b.lowest),
     focusRate: lerp(a.focusRate, b.focusRate),
     overview: lerp(a.overview, b.overview),
     blendRate: lerp(a.blendRate, b.blendRate),

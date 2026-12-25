@@ -1,6 +1,6 @@
-/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes, looking where the body faces. The menu or V toggles between them, and the camera eases over, passing beside the head and never through it. */
-import type { CameraPose } from '../engine/camera/index.ts';
-import { add, cross, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
+/** @central The being's two points of view and the switch between them. Third person is the follow camera untouched; first person puts the eye at the being's own eyes. There a drag turns the look all the way around, and from straight up to straight down, and the look stays where it was left until the being has walked on for a moment; without a drag it eases to where the body faces. The menu or V toggles between them, and the camera eases over, passing beside the head and never through it. */
+import { type CameraPose, topOver } from '../engine/camera/index.ts';
+import { add, cross, dot, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3, wrapped } from '../engine/math/index.ts';
 
 export const POINT_OF_VIEW = {
   switchSeconds: 0.7,
@@ -10,6 +10,10 @@ export const POINT_OF_VIEW = {
   roundTheHead: 0.45,
   roundsLate: 3,
   gazeTurnsPerSecond: 1.6,
+  gazeEases: 1,
+  nodsAtMost: 1.5,
+  returnsAfter: 1.5,
+  headTurnsPerSecond: 12,
 } as const;
 
 function eased(share: number): number {
@@ -17,43 +21,85 @@ function eased(share: number): number {
   return t * t * (3 - 2 * t);
 }
 
-const between = (a: Vec3, b: Vec3, share: number): Vec3 => add(a, scale(add(b, scale(a, -1)), share));
+const within = (angle: number, most: number): number => Math.max(-most, Math.min(most, angle));
+const angleBetween = (from: Vec3, to: Vec3, up: Vec3): number => Math.atan2(dot(up, cross(from, to)), dot(from, to));
 
-export function towardTheBeingsEyes(pose: CameraPose, being: Vec3, facing: Vec3, gaze: Vec3, share: number, lowered = 0): CameraPose {
+export function towardTheBeingsEyes(pose: CameraPose, being: Vec3, facing: Vec3, gaze: Vec3, share: number, nod = 0): CameraPose {
   if (share <= 0) {
     return pose;
   }
-  const eyes = add(being, add(scale(normalize(being), POINT_OF_VIEW.eyeHeight), scale(facing, POINT_OF_VIEW.eyeAhead)));
-  const pastTheShoulder = scale(cross(normalize(being), facing), POINT_OF_VIEW.roundTheHead * Math.sin(Math.PI * share ** POINT_OF_VIEW.roundsLate));
-  return { ...pose, eye: add(between(pose.eye, eyes, share), pastTheShoulder), target: between(pose.target, add(eyes, scale(sub(gaze, scale(normalize(being), lowered)), POINT_OF_VIEW.looksAhead)), share) };
+  const up = normalize(being);
+  const eyes = add(being, add(scale(up, POINT_OF_VIEW.eyeHeight), scale(facing, POINT_OF_VIEW.eyeAhead)));
+  const pastTheShoulder = scale(cross(up, facing), POINT_OF_VIEW.roundTheHead * Math.sin(Math.PI * share ** POINT_OF_VIEW.roundsLate));
+  const looking = add(scale(gaze, Math.cos(nod)), scale(up, -Math.sin(nod)));
+  return {
+    ...pose,
+    eye: add(mix(pose.eye, eyes, share), pastTheShoulder),
+    target: mix(pose.target, add(eyes, scale(looking, POINT_OF_VIEW.looksAhead)), share),
+    up: normalize(mix(pose.up, topOver(nod, scale(gaze, -1), up), share)),
+  };
 }
+
+export interface EyesTurned {
+  readonly turned: readonly [around: number, up: number];
+  readonly isLooking: boolean;
+  readonly isMoving: boolean;
+  readonly isCarried: boolean;
+}
+
+export const EYES_LEFT_ALONE: EyesTurned = { turned: [0, 0], isLooking: false, isMoving: false, isCarried: false };
 
 export interface PointOfView {
   readonly toggle: () => void;
   readonly isFirstPerson: () => boolean;
-  readonly view: (pose: CameraPose, being: Vec3, facing: Vec3, seconds: number, lowered?: number) => CameraPose;
+  readonly view: (pose: CameraPose, being: Vec3, facing: Vec3, seconds: number, lowered?: number, eyes?: EyesTurned) => CameraPose;
   readonly carry: (direction: (world: Vec3) => Vec3) => void;
+  readonly lookAhead: () => void;
 }
 
 export function createPointOfView(): PointOfView {
   let gaze: Vec3 | null = null;
   let firstPerson = false;
   let switched = 0;
+  let nod = 0;
+  let headTurn = 0;
+  let isHeld = false;
+  let sinceLook = 0;
   const alongTheGround = (direction: Vec3, being: Vec3): Vec3 => normalize(tangentPart(direction, normalize(being)));
+  const lookAhead = (): void => {
+    gaze = null;
+    nod = 0;
+    headTurn = 0;
+    isHeld = false;
+  };
   return {
     toggle: () => {
       firstPerson = !firstPerson;
     },
     isFirstPerson: () => firstPerson,
-    view: (pose, being, facing, seconds, lowered) => {
+    lookAhead,
+    view: (pose, being, facing, seconds, lowered = 0, { turned, isLooking, isMoving, isCarried } = EYES_LEFT_ALONE) => {
       const step = seconds / POINT_OF_VIEW.switchSeconds;
       switched = Math.min(1, Math.max(0, switched + (firstPerson ? step : -step)));
       const share = eased(switched);
+      if (share <= 0) {
+        lookAhead();
+        gaze = alongTheGround(sub(pose.target, pose.eye), being);
+        return pose;
+      }
+      const up = normalize(being);
       const ahead = alongTheGround(facing, being);
-      const from = share <= 0 || gaze === null ? alongTheGround(sub(pose.target, pose.eye), being) : gaze;
-      const turned = share <= 0 ? 0 : 1 - Math.exp(-POINT_OF_VIEW.gazeTurnsPerSecond * seconds);
-      gaze = alongTheGround(between(from, ahead, turned), being);
-      return towardTheBeingsEyes(pose, being, ahead, gaze, share, lowered);
+      sinceLook = isLooking ? 0 : sinceLook + seconds;
+      isHeld = !isCarried && (isLooking || (isHeld && !(isMoving && sinceLook > POINT_OF_VIEW.returnsAfter)));
+      const seen = rotateAround(alongTheGround(gaze ?? ahead, being), up, turned[0]);
+      const back = within(angleBetween(seen, ahead, up), POINT_OF_VIEW.gazeEases) * (1 - Math.exp(-POINT_OF_VIEW.gazeTurnsPerSecond * seconds));
+      gaze = isHeld || isLooking ? seen : rotateAround(seen, up, back);
+      nod = within(nod + turned[1], POINT_OF_VIEW.nodsAtMost);
+      const wanted = isHeld ? angleBetween(ahead, gaze, up) : 0;
+      const swung = headTurn + (isHeld ? turned[0] : 0);
+      headTurn = wrapped(swung + wrapped(wanted - swung) * (1 - Math.exp(-POINT_OF_VIEW.headTurnsPerSecond * seconds)));
+      const leaning = within(nod + Math.atan(lowered), POINT_OF_VIEW.nodsAtMost);
+      return towardTheBeingsEyes(pose, being, rotateAround(ahead, up, headTurn), gaze, share, leaning);
     },
     carry: (direction) => {
       gaze = gaze === null ? null : direction(gaze);
