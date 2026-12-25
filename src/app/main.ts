@@ -485,7 +485,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         previous = { ...previous, camera: carriedCamera(previous.camera, passage) };
       },
     ],
-  });
+  }, () => arrival !== undefined);
   const standAt = (direction: Vec3, facing?: Vec3): void => {
     forest.plantFrom(direction, FOREST.onArrivalMetres);
     simulation.teleport(shrineUnder(shrines, direction) ? direction : clearOfTrunk(forest, rocks.clearOf(direction)), facing);
@@ -1167,6 +1167,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         footprints: simulation.footprints.at(simulation.seconds()).length,
         seconds: simulation.seconds(),
         isCameraFollowingThrough: travel.lag() !== null,
+        gaze: [...normalize(sub(camera.pose().target, camera.pose().eye))],
         blocked: walker.blocked,
         chunksDrawn: stats.chunksDrawn,
         triangles: stats.triangles,

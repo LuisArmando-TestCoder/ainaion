@@ -202,6 +202,10 @@ export function eyeHasReturned(exit: Portal, eye: Vec3): boolean {
   return inPortal(exit, eye)[2] < -(PORTAL.thickness + PORTAL.eyeSlack);
 }
 
+export function isInOpening(portal: Portal, point: Vec3): boolean {
+  return inOpening(portal, inPortal(portal, point));
+}
+
 export function solidGround(planet: Planet): Solid {
   return (point) => solidAt(planet, point);
 }

@@ -37,6 +37,9 @@ interface Walk {
   readonly pitch: number;
   readonly isFirstPerson: boolean;
   readonly aside: number;
+  readonly sways?: { readonly wide: number; readonly pace: number };
+  readonly stops?: number;
+  readonly hasNoReturn?: boolean;
 }
 
 const groundAt = (portal: Portal, across: number, ahead: number): Vec3 => {
@@ -44,7 +47,7 @@ const groundAt = (portal: Portal, across: number, ahead: number): Vec3 => {
   return scale(normalize(point), PLANET.radius);
 };
 
-function filmed({ metresPerSecond, zoom, pitch, isFirstPerson, aside }: Walk): Shown[] {
+function filmed({ metresPerSecond, zoom, pitch, isFirstPerson, aside, sways = { wide: 0, pace: 0 }, stops = Infinity, hasNoReturn = false }: Walk): Shown[] {
   const camera = createFollowCamera(openAir, zoom);
   const pointOfView = createPointOfView();
   if (isFirstPerson) pointOfView.toggle();
@@ -59,15 +62,24 @@ function filmed({ metresPerSecond, zoom, pitch, isFirstPerson, aside }: Walk): S
       previous = carriedCamera(previous, passage);
       side = side === near ? far : near;
     }],
-  });
+  }, () => hasNoReturn && isOut);
+  let yaw = 0;
+  let isOut = false;
+  let walkedPast = 0;
+  let swaying = 0;
   for (let frame = 0; frame * STEP * metresPerSecond < WALK.runUp + WALK.metres + metresPerSecond; frame++) {
     previous = camera.pose();
     const before = position;
-    position = scale(normalize(add(position, scale(heading, metresPerSecond * STEP))), PLANET.radius);
+    const paced = walkedPast < stops ? metresPerSecond * STEP : 0;
+    position = scale(normalize(add(position, scale(heading, paced))), PLANET.radius);
     travel.beingMoved(before, position);
+    isOut ||= travel.lag() !== null;
+    walkedPast += isOut ? paced : 0;
+    swaying += isOut ? STEP : 0;
+    yaw = sways.wide * Math.sin(sways.pace * swaying);
     const walker = { position, forward: heading, speed: metresPerSecond, grounded: true, fallSpeed: 0, phase: 0 } as unknown as WalkerState;
     const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: 0, pitch, zoom, resting: false }, STEP);
+    camera.update(followed.walker, { heading: followed.heading, yaw, pitch, zoom, resting: false }, STEP);
     camera.look(pointOfView.view(camera.pose(), followed.walker.position, followed.walker.forward, STEP));
     camera.aim(travel.squeezedEye(camera.pose(), STEP));
     travel.cameraMoved(camera.pose().eye, followed.walker.position);
@@ -154,4 +166,26 @@ test('the past picture is carried through with the camera', () => {
   const [was, is] = [projected(viewProjection, spot), projected(carried.viewProjection, passage.point(spot))];
   assert.ok(distanceBetween(was, is) < 1e-2, `moved ${distanceBetween(was, is)}`);
   assert.ok(distanceBetween(carried.camera, passage.point(camera.eye)) < 1e-9);
+});
+
+const SWAYS = [-1.6, -0.8, 0.8, 1.6].flatMap((wide) => [2, 3.5, 5].flatMap((pace) => [0.4, 0.8, 1.6, 2.6].map((stops) => ({ metresPerSecond: 1.6, zoom: 1, pitch: 0, isFirstPerson: false, aside: 0, sways: { wide, pace }, stops }))));
+const swayOf = ({ sways, stops }: Walk): string => `swaying ${sways?.wide} rad at ${sways?.pace}, ${stops} m past the door`;
+
+test('a camera that sways round him while he stands before the door he came out of goes back only through the opening', () => {
+  for (const walk of SWAYS) {
+    const shots = filmed(walk);
+    shots.slice(1).forEach((shot, index) => {
+      if (shot.side === shots[index]!.side || shot.hasPassed) return;
+      const [across, above] = inPortal(near, inOneSpace(shot).eye);
+      assert.ok(Math.abs(across) <= near.width / 2 && Math.abs(above) <= near.height / 2, `${swayOf(walk)}: it went back ${across.toFixed(2)} m aside, ${above.toFixed(2)} m above`);
+    });
+  }
+});
+
+test('through a door without return the camera goes once, however it sways', () => {
+  for (const walk of SWAYS) {
+    const shots = filmed({ ...walk, hasNoReturn: true });
+    const changes = shots.slice(1).filter(({ side }, index) => side !== shots[index]!.side).length;
+    assert.ok(changes <= 1, `${swayOf(walk)}: it changed worlds ${changes} times`);
+  }
 });

@@ -1,4 +1,4 @@
-/** @central Goes through the first door in every way a visitor may, from both of its sides, straight, slanted and running, with real keys and mouse. Each time the being must come out at the place of the whales, stand still when no key is held, turn its camera at once, and find the door gone soon after: node scripts/verify-arrival.mjs [page] [one way or all] [folder for pictures]. */
+/** @central Goes through the first door in every way a visitor may, from both of its sides, straight, slanted and running, with real keys and mouse. Each time the being must come out at the place of the whales, stand still when no key is held, turn its camera at once, and find the door gone soon after. From the crossing on every single frame is followed: the camera goes through once, never back, and never jumps: node scripts/verify-arrival.mjs [page] [one way or all] [folder for pictures]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -15,12 +15,17 @@ const AIMED = 0.2;
 const TOGETHER = 2;
 const GONE_BY = 5;
 const DRIFTS = 0.6;
+const FRAMES = 60;
+const FOLLOWED_SECONDS = 4;
+const MOST_TURN = 0.12;
 const WAYS = [
   { name: 'front', side: -1, slant: 0 },
   { name: 'front slanted', side: -1, slant: 1 },
   { name: 'front running', side: -1, slant: 0, runs: true },
+  { name: 'front looking around', side: -1, slant: 0, glances: 2.2 },
   { name: 'behind', side: 1, slant: 0 },
   { name: 'behind slanted', side: 1, slant: -1 },
+  { name: 'behind looking around', side: 1, slant: 0, glances: -2.2 },
   { name: 'behind running', side: 1, slant: 0.6, runs: true },
 ];
 const html = await readFile(pagePath);
@@ -28,7 +33,7 @@ const server = createServer((_, response) => response.setHeader('content-type', 
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 if (folder) await mkdir(folder, { recursive: true });
 
-async function goThrough(browser, { name, side, slant, runs }) {
+async function goThrough(browser, { name, side, slant, runs, glances = 0 }) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
   await page.goto(`http://127.0.0.1:${server.address().port}/?frozen=opening`);
@@ -62,8 +67,13 @@ async function goThrough(browser, { name, side, slant, runs }) {
     const image = await page.evaluate(() => window.ainaion.capture(640, 360));
     await writeFile(`${folder}/${name.replaceAll(' ', '-')}-${moment}.png`, Buffer.from(image.split(',')[1], 'base64'));
   };
-  const walkTo = async (across, ahead, isThere) => {
-    for (let step = 0; step < 80; step++) {
+  const followFrames = (seconds) => page.evaluate((count, pace) => Array.from({ length: count }, () => {
+    window.ainaion.advance(pace);
+    const { meeting, isCameraFollowingThrough, gaze } = window.ainaion.state();
+    return { isBehind: isCameraFollowingThrough, inRoom: meeting?.holdsCamera ?? false, gaze };
+  }), Math.round(seconds * FRAMES), 1 / FRAMES);
+  const walkTo = async (across, ahead, isThere, pace = TURN) => {
+    for (let step = 0; step < 20 / pace; step++) {
       const { meeting } = await look();
       if (!meeting?.isInRoom || !meeting.atDoor) return;
       const { atDoor } = meeting;
@@ -74,7 +84,7 @@ async function goThrough(browser, { name, side, slant, runs }) {
         await page.keyboard.up('KeyW');
         await drag(Math.atan2(Math.sin(off), Math.cos(off)));
       } else await page.keyboard.down('KeyW');
-      await pass(TURN);
+      await pass(pace);
     }
     throw new Error(`could not walk to ${across}, ${ahead}: ${JSON.stringify((await look()).meeting)}`);
   };
@@ -89,18 +99,27 @@ async function goThrough(browser, { name, side, slant, runs }) {
   }
   await walkTo(slant * 1.5, side * 2.4, within(slant * 1.5, side * 2.4));
   if (runs) await page.keyboard.down('ShiftLeft');
-  await walkTo(0, -side * 0.3, () => false);
+  await walkTo(0, -side * 0.3, () => false, 1 / 20);
   const { meeting } = await look();
   if (meeting?.atDoor && Math.sign(meeting.atDoor.ahead) !== -side) throw new Error(`went in from the other side: ${JSON.stringify(meeting.atDoor)}`);
   await page.keyboard.up('KeyW');
   if (runs) await page.keyboard.up('ShiftLeft');
   await shoot('through');
   const isAtWhales = ({ position }) => Math.acos(position.reduce((sum, value, axis) => sum + value * WHALES_AT[axis], 0) / Math.hypot(...position)) < NEAR;
-  await pass(1);
+  const frames = await followFrames(0.5);
+  if (glances) await drag(glances);
+  const turnsFrom = frames.length;
+  frames.push(...await followFrames(FOLLOWED_SECONDS));
+  const through = frames.findIndex(({ isBehind }) => !isBehind);
+  const back = frames.findIndex(({ isBehind, inRoom }, at) => at > through && (isBehind || inRoom));
+  if (through < 0 || back >= 0) throw new Error(`the camera ${through < 0 ? 'never came out' : `went back into the room ${((back - through) / FRAMES).toFixed(2)} s after it came out`}`);
+  const turns = frames.map(({ gaze }, at) => (at <= through || at === turnsFrom ? 0 : Math.acos(Math.min(1, gaze.reduce((sum, value, axis) => sum + value * frames[at - 1].gaze[axis], 0)))));
+  const quickest = Math.max(...turns);
+  if (quickest > MOST_TURN) throw new Error(`the camera jumped by ${quickest.toFixed(2)} rad, ${((turns.indexOf(quickest) - through) / FRAMES).toFixed(2)} s after it came out`);
   const stopped = await look();
   if (!isAtWhales(stopped)) throw new Error(`came out elsewhere: ${stopped.position}`);
   await shoot('out');
-  const gone = await until('the door is gone', ({ meeting }) => !meeting || (!meeting.holdsCamera && meeting.openness === 0), GONE_BY - 1);
+  await until('the door is gone', ({ meeting }) => !meeting || (!meeting.holdsCamera && meeting.openness === 0), GONE_BY - FOLLOWED_SECONDS);
   await pass(2);
   const rested = await look();
   if (!isAtWhales(rested)) throw new Error(`was taken elsewhere: ${rested.position}`);
@@ -108,7 +127,7 @@ async function goThrough(browser, { name, side, slant, runs }) {
   if (drift > DRIFTS) throw new Error(`walked ${drift.toFixed(1)} m by itself`);
   await shoot('free');
   await page.close();
-  return `ok ${name}: drifts ${drift.toFixed(2)} m, camera through ${!gone.isCameraFollowingThrough}`;
+  return `ok ${name}: drifts ${drift.toFixed(2)} m, camera out after ${(through / FRAMES).toFixed(2)} s, turns at most ${quickest.toFixed(3)} rad a frame`;
 }
 
 const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: LOADING_MILLISECONDS });
@@ -121,5 +140,7 @@ await Promise.all(Array.from({ length: TOGETHER }, async () => {
     });
   }
 }));
-await browser.close();
+server.closeAllConnections();
 server.close();
+await browser.close();
+process.exit();

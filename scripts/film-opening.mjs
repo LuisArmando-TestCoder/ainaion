@@ -67,6 +67,8 @@ try {
   console.error(`[failed] ${error.message}`);
   process.exitCode = 1;
 } finally {
-  await browser.close();
+  server.closeAllConnections();
   server.close();
+  await browser.close();
+  process.exit();
 }
