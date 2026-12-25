@@ -10,7 +10,7 @@ export const DRAWING_LIMITS = {
   'far-portal': { points: 5.2e6, passes: 52 },
   'sand-grass': { points: 2.2e6, passes: 38, hour: 'noon' },
   medusas: { points: 3.1e6, passes: 38 },
-  evening: { points: 5.1e6, passes: 48 },
+  evening: { points: 5.1e6, passes: 56 },
   stairs: { points: 1.5e6, passes: 38, hour: 'noon' },
   mountain: { points: 3.3e6, passes: 41 },
   temple: { points: 3.1e6, passes: 35 },
