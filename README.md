@@ -54,7 +54,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 ## Music
 
-- `engine/music/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, a soft figure under the melody, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
+- `engine/music/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
 - A bar has 64 ticks. A phrase is one bar played four times, four of those make a theme and four themes make a round.
 - `phrases.ts` writes the melodies, `score.ts` lays out one bar for all voices and `conductor.ts` carries one song into the next as a polyrhythm. They are pure and replay the same.
 - `app/moments.ts` lists the moments that matter. Brass and full deep bass sound only in them.

@@ -1,5 +1,5 @@
 /** @central Plays the notes the conductor hands over. The higher a tone, the quieter it is: `airiness` tilts every tone and overtone down above a full voice, so the highs keep their place without ever leading. The melody is played in blend.ts; every other voice is one function here that builds a note, lets it ring and lets go of it: the long warm brass, the voice in the middle that sings like a whale but rests on the notes of the song, the choir that opens its mouth above them, and for the machines drums and a saw bass whose filter sways slowly so that it strokes the ear. */
-import { brassSwell, hertzOf, type Mood, type Machine } from '../../../engine/music/index.ts';
+import { brassSwell, hertzOf, type Mood, type Machine, type Pitches } from '../../../engine/music/index.ts';
 import { smoothstep } from '../../../engine/math/index.ts';
 import type { Workshop } from './blend.ts';
 import { GRAINS } from './grains.ts';
@@ -25,7 +25,7 @@ const cents = (value: number): number => 2 ** (value / 1200);
 export interface Struck {
   readonly at: number;
   readonly seconds: number;
-  readonly pitches: readonly number[];
+  readonly pitches: Pitches;
   readonly strength: number;
   readonly mood: Mood;
   readonly vibrato?: Rocking;
@@ -71,7 +71,7 @@ export function playBrass(context: BaseAudioContext, into: AudioNode, shapes: Sh
   };
   const tones = [
     ...pitches.flatMap((pitch, index) => (['bright', 'reed'] as const).map((shape, side) => blown(shape, hertzOf(pitch), 2 * side - 1, index === 0 ? 0.6 : 0.45))),
-    blown('hollow', hertzOf(pitches[0]!), 0, under),
+    blown('hollow', hertzOf(pitches[0]), 0, under),
   ];
   [vibrato, ...tones].forEach((tone) => {
     tone.start(at);
@@ -199,7 +199,7 @@ export function playKick(context: BaseAudioContext, into: AudioNode, { at, stren
 
 export function playBass(context: BaseAudioContext, into: AudioNode, { caress }: Machine, bar: number, { at, seconds, pitches, strength, mood }: Struck): void {
   const { level, twinCents, lowHertz, highHertz, sharpness, attack, release, under } = VOICES.bass;
-  const hertz = hertzOf(pitches[0]!);
+  const hertz = hertzOf(pitches[0]);
   const ends = at + Math.max(attack + release, seconds);
   const swell = new GainNode(context, { gain: 0 });
   swell.gain.setValueAtTime(0, at);

@@ -61,7 +61,7 @@ export function createDuetSound(context: BaseAudioContext, into: AudioNode, nois
       choir: () => playChoir(context, throat, workshop, struck),
       whistle: () => playMiddle(context, throat, workshop, noise, struck),
       cry: () => playMiddle(context, throat, workshop, noise, struck),
-      whale: () => callThrough({ whale: 0, kind: whaleCalls[singer], hertz: hertzOf(pitches[0]!), seconds, seed: Math.floor(random() * 2 ** 32), opening: openingFor(seconds, WHALE_CHOIR.leapSemitones, 1, random) }, throat, at),
+      whale: () => callThrough({ whale: 0, kind: whaleCalls[singer], hertz: hertzOf(pitches[0]), seconds, seed: Math.floor(random() * 2 ** 32), opening: openingFor(seconds, WHALE_CHOIR.leapSemitones, 1, random) }, throat, at),
     };
     voices[voice]();
   };

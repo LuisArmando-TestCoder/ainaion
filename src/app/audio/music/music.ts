@@ -14,7 +14,7 @@ export const MUSIC = {
   echoLevel: 0.7,
   highFrom: 260,
   bodyFrom: 110,
-  drives: { high: 3, figure: 3, choir: 2, middle: 4, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
+  drives: { high: 3, arpeggio: 3, choir: 2, middle: 4, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
   followSeconds: 0.25,
   fadesSeconds: 1.2,
   lingersSeconds: 9,
@@ -25,7 +25,7 @@ export const MUSIC = {
   seed: 77,
 } as const;
 
-const RINGING: readonly Voice[] = ['high', 'figure', 'choir'];
+const RINGING: readonly Voice[] = ['high', 'choir'];
 
 export interface Music {
   readonly listen: (listening: Listening) => void;
@@ -67,7 +67,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
     if (known) return known;
     const { levels, echo: wet, machine } = SONGS[song];
     const louder = machine?.louder ?? 1;
-    const shareOf = (voice: Voice): number => louder * (voice === 'high' || voice === 'figure' ? levels.high : voice === 'middle' || voice === 'brass' ? levels[voice] : 1);
+    const shareOf = (voice: Voice): number => louder * (voice === 'high' || voice === 'arpeggio' ? levels.high : voice === 'middle' || voice === 'brass' ? levels[voice] : 1);
     const ducked = new GainNode(context);
     ducked.connect(buses.bass);
     const opened = Object.fromEntries(
@@ -92,7 +92,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
     const pluck = (timbre: Timbre, players: number): void => playBlend(context, gate[note.voice], workshop, INSTRUMENTS[timbre], note, random() * 2 - 1, handsOf(players, random));
     const play: Readonly<Record<Voice, () => void>> = {
       high: () => pluck(song.timbre, song.players),
-      figure: () => song.figure && pluck(song.figure.timbre, 1),
+      arpeggio: () => pluck(song.timbre, song.players),
       choir: () => playChoir(context, gate.choir, workshop, note),
       brass: () => playBrass(context, gate.brass, workshop.shapes, note),
       middle: () => playMiddle(context, gate.middle, workshop, noise, note),

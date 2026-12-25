@@ -164,15 +164,24 @@ test('two giants who sing to each other silence the music and the world but not 
   assert.ok(song.at(-1)! < 0.01);
 });
 
-test('in the gallery only the Wendigo, seen close by, lets music in, and the world stays silent', () => {
+test('no song can start in the gallery, whatever he meets there: only his steps are left', () => {
   const inGallery: Whereabouts = { ...at(HOME), cave: { inward: 60, square: 1, depth: 4, toGallery: 0 } };
   const { eye } = NOTHING;
-  const alone = settled(NOTHING, AIR, inGallery);
-  assert.equal(alone.silence, 1);
-  const visited = settled({ ...NOTHING, wendigo: add(eye, [0, 15, 0]) }, AIR, inGallery);
-  assert.equal(visited.song, 'wendigo');
-  assert.ok(visited.silence < 0.01 && visited.hush === 1);
-  assert.ok(visited.power <= MOMENTS.wendigoSeen.power);
-  assert.equal(settled({ ...NOTHING, wendigo: add(eye, [0, 50, 0]) }, AIR, inGallery).silence, 1);
-  assert.equal(settled({ ...NOTHING, wendigo: add(eye, [0, -15, 0]) }, AIR, inGallery).silence, 1);
+  const ahead = (metres: number): Vec3 => add(eye, [0, metres, 0]);
+  const met: readonly Looking[] = [
+    NOTHING,
+    ...[3, 10, 24, 50].flatMap((metres) => [{ ...NOTHING, wendigo: ahead(metres) }, { ...NOTHING, giants: [ahead(metres)] }, { ...NOTHING, medusas: [ahead(metres)] }, { ...NOTHING, nightwings: [ahead(metres)] }]),
+  ];
+  const meeting = { big: ahead(20), little: ahead(5), secondsIn: 5 };
+  const everything = { ...AIR, happened: ['blast', 'whole'], passages: 1, isCameraBehind: true, meeting };
+  met.forEach((looking) => [AIR, everything].forEach((around) => {
+    const hears = listener();
+    Array.from({ length: 12 / STEP }, () => hears.step(inGallery, looking, around, STEP)).forEach((heard) => {
+      assert.equal(heard.silence, 1);
+      assert.equal(heard.power, 0);
+      assert.equal(heard.duet, 0);
+      assert.deepEqual(worldFor(heard), { world: 0, air: 0, steps: 1 });
+    });
+  }));
+  assert.equal(listener().step(at(HOME), { ...NOTHING, wendigo: ahead(10) }, AIR, STEP).silence, 0);
 });

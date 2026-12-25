@@ -57,7 +57,7 @@ export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence,
   return {
     levels: {
       high,
-      figure: high * (1 - heaves * tiredness * (1 - lungs)),
+      arpeggio: 1,
       choir: 1 - dreadTakes.choir * dread,
       middle: (1 - whaleTakes.middle * whales) * (1 - giantTakes.middle * giants) * (1 - dreadTakes.middle * dread) * (1 - heaves * tiredness * (1 - lungs)),
       brass: (1 - whaleTakes.brass * whales) * (1 - dreadTakes.brass * dread),

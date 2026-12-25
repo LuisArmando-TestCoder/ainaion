@@ -1,8 +1,8 @@
-/** @central Writes the high phrases the way melodies are built all over the world. Most of them arch or fall; they walk by small steps, leap rarely and turn back after a leap; a small cell of rhythm repeats inside them; the last note is the longest (Tierney, Russo and Patel 2011; McBride and others 2024; Huron). Groups pair up as question and answer: the first of a pair ends open, the second comes home to the root. A motif is drawn once from the song's seed, and the sections of a theme turn it over, lift it or end it elsewhere, add ornaments on their finest grid and give it vibrato. What comes out is one bar that is then played four times. */
+/** @central Writes the high phrases the way melodies are built all over the world. Most of them arch or fall; they walk by small steps, leap rarely and turn back after a leap; a small cell of rhythm repeats inside them; the last note is the longest (Tierney, Russo and Patel 2011; McBride and others 2024; Huron). Groups pair up as question and answer: the first of a pair ends open, the second comes home to the root. A motif is drawn once from the song's seed, and the sections of a theme turn it over, lift it or end it elsewhere, add ornaments on their finest grid and give it vibrato. What comes out is one bar that is then played four times. An arpeggio belongs to the ship alone; it stays low and in the middle, and while it runs there is no high phrase. */
 import { createRng, type Rng } from '../rng/rng.ts';
 import { FOUR, type Grid, placeOfBar, TICKS, ticksOf } from './meter.ts';
 import type { Mood } from './mood.ts';
-import type { Figure, Section, Song, Turn } from './songs.ts';
+import type { Section, Song, Turn } from './songs.ts';
 import { classOf, ladder, nearestAmong, type PitchClass } from './tuning.ts';
 
 export interface PhraseNote {
@@ -35,9 +35,8 @@ export const PHRASE = {
   ornamentStrength: 0.45,
   busyAdds: 1,
   calmTakes: 1,
-  figureRungs: 6,
   returning: [0, 0, 1, 0],
-  arpeggioRungs: 7,
+  arpeggio: { from: 17, rungs: 4 },
 } as const;
 
 export function seedFrom(...parts: readonly number[]): number {
@@ -134,33 +133,17 @@ export function ornamentsFor({ ornaments }: Section, { energy, tiredness, calm }
   return Math.max(0, Math.round(ornaments + PHRASE.busyAdds * energy - PHRASE.calmTakes * calm - (ornaments + PHRASE.busyAdds) * tiredness));
 }
 
-function arpeggioOf(song: Song, grid: Grid, harmony: readonly PitchClass[], groupsPlayed: number): readonly PhraseNote[] {
-  const rungs = ladder(harmony, song.from, PHRASE.arpeggioRungs);
+export function arpeggioFor(song: Song, bar: number, bridge?: readonly PitchClass[]): readonly PhraseNote[] {
+  const { group, groupsPlayed } = placeOfBar(bar);
+  const grid = song.machine?.arpeggio[group];
+  if (!grid) return [];
+  const rungs = ladder(song.harmonies[groupsPlayed % 2]!, PHRASE.arpeggio.from, PHRASE.arpeggio.rungs);
   const apart = ticksOf(grid);
   const turns = 2 * (rungs.length - 1);
   return Array.from({ length: TICKS / apart }, (_, index) => {
     const at = (index + groupsPlayed) % turns;
-    return { tick: index * apart, pitch: rungs[at < rungs.length ? at : turns - at]!, strength: index % (16 / apart) === 0 ? 0.85 : 0.55, weight: index % 2 === 0 ? 0.8 : 0.3 };
-  });
-}
-
-const WAYS: Readonly<Record<Figure['way'], (index: number, rungs: number) => number>> = {
-  rises: (index, rungs) => index % rungs,
-  falls: (index, rungs) => rungs - 1 - (index % rungs),
-  rocks: (index, rungs) => Math.abs(((index * 2) % (2 * (rungs - 1))) - (rungs - 1)),
-};
-
-export function figureFor(song: Song, bar: number, bridge?: readonly PitchClass[]): readonly PhraseNote[] {
-  const { group, groupsPlayed } = placeOfBar(bar);
-  const grid = song.figure?.grids[group];
-  if (!song.figure || !grid) return [];
-  const { way, level } = song.figure;
-  const rungs = ladder(song.harmonies[groupsPlayed % 2]!, song.from, PHRASE.figureRungs);
-  const apart = ticksOf(grid);
-  return Array.from({ length: grid }, (_, index) => {
-    const pitch = rungs[WAYS[way](index, rungs.length)]!;
-    const isOnBeat = (index * apart) % ticksOf(FOUR) === 0;
-    return { tick: index * apart, pitch: bridge ? nearestAmong(pitch, bridge) : pitch, strength: level * (isOnBeat ? 1 : 0.7), weight: isOnBeat ? 0.4 : 0.15 };
+    const pitch = rungs[at < rungs.length ? at : turns - at]!;
+    return { tick: index * apart, pitch: bridge ? nearestAmong(pitch, bridge) : pitch, strength: index % (16 / apart) === 0 ? 0.85 : 0.55, weight: index % 2 === 0 ? 0.8 : 0.3 };
   });
 }
 
@@ -169,8 +152,7 @@ export function phraseFor(song: Song, bar: number, mood: Mood, bridge?: readonly
   const section = song.sections[group]!;
   const harmony = song.harmonies[groupsPlayed % 2]!;
   const settled = (note: PhraseNote): PhraseNote => (bridge ? { ...note, pitch: nearestAmong(note.pitch, bridge) } : note);
-  const arpeggio = song.machine?.arpeggio[group];
-  if (arpeggio) return arpeggioOf(song, arpeggio, harmony, groupsPlayed).map(settled);
+  if (song.machine?.arpeggio[group]) return [];
   const rungs = ladder(song.scale, song.from, PHRASE.rungs);
   const random = createRng(seedFrom(song.seed, theme, group, 7));
   const turned = TURNS[section.turn](motifOf(song, theme, gridWithin(section.finest)));

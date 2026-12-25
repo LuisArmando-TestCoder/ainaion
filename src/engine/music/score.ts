@@ -1,12 +1,12 @@
-/** @central Lays out one bar of a song for all its voices. The high phrase speaks first, over the soft figure of its song. Brass sounds only when the moment has `power`. A little power gives one long breath for a whole group, which swells while the phrase is new and sinks before the third time, so that the voice in the middle may sing in the room the phrase leaves at the end of the bar. Great power gives overlapping breaths on every bar, and the middle makes way. The choir joins as far as the hour and the power call for it, on slower breaths at dusk. A machine adds its drums and its bass, which stays small until there is power. */
+/** @central Lays out one bar of a song for all its voices. The high phrase speaks first, or on the ship a low arpeggio runs in its place. Brass sounds only when the moment has `power`. A little power gives one long breath for a whole group, which swells while the phrase is new and sinks before the third time, so that the voice in the middle may sing in the room the phrase leaves at the end of the bar. Great power gives overlapping breaths on every bar, and the middle makes way. A chord is never empty: when two songs cross and share none of its notes, that voice rests. The choir joins as far as the hour and the power call for it, on slower breaths at dusk. A machine adds its drums and its bass, which stays small until there is power. */
 import { createRng } from '../rng/rng.ts';
 import { FOUR, placeOfBar, TICKS, ticksOf } from './meter.ts';
 import type { Mood } from './mood.ts';
-import { figureFor, phraseFor, seedFrom } from './phrases.ts';
+import { arpeggioFor, phraseFor, seedFrom } from './phrases.ts';
 import type { Song } from './songs.ts';
-import { ladder, type PitchClass, sharedNotes, voicing } from './tuning.ts';
+import { ladder, type PitchClass, type Pitches, sharedNotes, sounding, voicing } from './tuning.ts';
 
-export const VOICE_NAMES = ['high', 'figure', 'choir', 'middle', 'brass', 'kick', 'snare', 'hat', 'bass'] as const;
+export const VOICE_NAMES = ['high', 'arpeggio', 'choir', 'middle', 'brass', 'kick', 'snare', 'hat', 'bass'] as const;
 export type Voice = (typeof VOICE_NAMES)[number];
 
 export interface Swells {
@@ -21,7 +21,7 @@ export interface Note {
   readonly voice: Voice;
   readonly tick: number;
   readonly ticks: number;
-  readonly pitches: readonly number[];
+  readonly pitches: Pitches;
   readonly strength: number;
   readonly weight: number;
   readonly vibrato?: 'opening' | 'closing';
@@ -31,7 +31,6 @@ export interface Note {
 export const SCORE = {
   repeats: [0.8, 1, 0.9, 0.72],
   highRings: 12,
-  calmTakes: 0.4,
   brass: { from: 5, apart: 4, peakAt: 0.24, sinksBy: 0.5, rests: 0.12 },
   middle: { from: 19, rungs: 7, singsFromRepeat: 2, afterPhrase: 4, shortest: 12, glides: 3 },
   bass: { from: 0, atRest: 0.4 },
@@ -60,25 +59,28 @@ function middleCall(song: Song, bar: number, phraseEnds: number, notes: readonly
   const start = starts[Math.floor(random() ** 2 * starts.length)]!;
   const steps = ladder(notes, from, rungs);
   let rung = Math.floor(random() * steps.length);
-  const pitches = Array.from({ length: glides }, (_, index) => {
-    if (index > 0) rung = Math.max(0, Math.min(steps.length - 1, rung + (random() < 0.5 ? -1 : 1) * (1 + Math.floor(random() * 2))));
+  const next = (): number => {
+    rung = Math.max(0, Math.min(steps.length - 1, rung + (random() < 0.5 ? -1 : 1) * (1 + Math.floor(random() * 2))));
     return steps[rung]!;
-  });
+  };
+  const pitches: Pitches = [steps[rung]!, ...Array.from({ length: glides - 1 }, next)];
   return [{ voice: 'middle', tick: start, ticks: TICKS - start, pitches, strength: 0.75 + 0.25 * random(), weight: 0.5 }];
 }
 
 const isGreat = ({ power }: Swells): boolean => power >= SCORE.power.great;
 
-function chordOf(song: Song, bar: number, from: number, apart: number, bridge?: readonly PitchClass[]): readonly number[] {
+function chordOf(song: Song, bar: number, from: number, apart: number, bridge?: readonly PitchClass[]): Pitches | null {
   const harmony = song.harmonies[placeOfBar(bar).groupsPlayed % 2]!;
-  return voicing(bridge ? sharedNotes(harmony, bridge) : harmony, from, apart);
+  return sounding(voicing(bridge ? sharedNotes(harmony, bridge) : harmony, from, apart));
 }
 
 function brassBreath(song: Song, bar: number, swells: Swells, bridge?: readonly PitchClass[]): readonly Note[] {
   const { least, overlaps, overlapped } = SCORE.power;
   if (swells.power < least || (!isGreat(swells) && placeOfBar(bar).repeat !== 0)) return [];
   const [bars, share] = isGreat(swells) ? [overlaps, overlapped] : [FOUR, 1];
-  return [{ voice: 'brass', tick: 0, ticks: bars * TICKS, pitches: chordOf(song, bar, SCORE.brass.from, SCORE.brass.apart, bridge), strength: share * swells.power, weight: 1 }];
+  const pitches = chordOf(song, bar, SCORE.brass.from, SCORE.brass.apart, bridge);
+  if (!pitches) return [];
+  return [{ voice: 'brass', tick: 0, ticks: bars * TICKS, pitches, strength: share * swells.power, weight: 1 }];
 }
 
 function choirBreath(song: Song, bar: number, { power, choir, isSlow }: Swells, bridge?: readonly PitchClass[]): readonly Note[] {
@@ -86,7 +88,9 @@ function choirBreath(song: Song, bar: number, { power, choir, isSlow }: Swells, 
   const bars = isSlow ? FOUR : SCORE.choir.bars;
   const strength = song.choir * Math.max(choir, power);
   if (strength < SCORE.power.least || bar % bars !== 0) return [];
-  return [{ voice: 'choir', tick: 0, ticks: bars * TICKS, pitches: chordOf(song, bar, from, apart, bridge), strength, weight: 0.8 }];
+  const pitches = chordOf(song, bar, from, apart, bridge);
+  if (!pitches) return [];
+  return [{ voice: 'choir', tick: 0, ticks: bars * TICKS, pitches, strength, weight: 0.8 }];
 }
 
 function machineOf({ machine, harmonies }: Song, bar: number, { power }: Swells): readonly Note[] {
@@ -109,9 +113,9 @@ export function scoreBar(song: Song, bar: number, mood: Mood, swells: Swells = N
   const { repeat } = placeOfBar(bar);
   const louder = SCORE.repeats[repeat]!;
   const phrase = phraseFor(song, bar, mood, bridge);
-  const phraseEnds = phrase.at(-1)?.tick ?? 0;
+  const running = arpeggioFor(song, bar, bridge);
+  const phraseEnds = (phrase.at(-1) ?? running.at(-1))?.tick ?? 0;
   const high = phrase.map(({ tick, pitch, strength, weight, isLast, hasVibrato }): Note => ({ voice: 'high', tick, ...(isLast && { isLast }), ...(hasVibrato && { vibrato: isLast ? 'closing' : 'opening' }), ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder, weight }));
-  const figure = figureFor(song, bar, bridge).map(({ tick, pitch, strength, weight }): Note => ({ voice: 'figure', tick, ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder * (1 - SCORE.calmTakes * mood.calm), weight }));
-  const breaths = [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge)].filter(({ pitches }) => pitches.length > 0);
-  return [...breaths, ...high, ...figure, ...(isGreat(swells) ? [] : middleCall(song, bar, phraseEnds, bridge ?? song.scale)), ...machineOf(song, bar, swells)];
+  const arpeggio = running.map(({ tick, pitch, strength, weight }): Note => ({ voice: 'arpeggio', tick, ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder, weight }));
+  return [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge), ...high, ...arpeggio, ...(isGreat(swells) ? [] : middleCall(song, bar, phraseEnds, bridge ?? song.scale)), ...machineOf(song, bar, swells)];
 }

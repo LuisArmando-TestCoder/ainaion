@@ -1,4 +1,4 @@
-/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where only his steps are left until he sees the Wendigo near him there, and while two giants sing to each other. */
+/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. */
 import { type Duet, type Hours, type Listening, type SongName, MOOD } from '../engine/music/index.ts';
 import { distanceBetween, dot, length, normalize, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, PLANET, type Plot, type Sight, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
@@ -17,7 +17,6 @@ export const LISTENING = {
   caveFrom: 4,
   cavePower: { entering: 0.1, deepest: 0.4, byGallery: 0.9, near: 6, far: 55 },
   gallery: [0.25, 0.6],
-  galleryVisit: { within: 25, comesSeconds: 2.5 },
   looksAroundEvery: 0.5,
   inView: 0.74,
   medusas: { within: 105, remembered: 16 },
@@ -202,7 +201,6 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
   let giantSong: SongName = 'giant';
   let dread = 0;
   let duet = 0;
-  let visit = 0;
   let turn = 0;
   let wasLeaping = false;
   let growths: readonly number[] = [];
@@ -330,14 +328,11 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
       const feared = !ship && mind.wendigo > 0 ? leastDread + (1 - leastDread) * closeToWendigo : 0;
       dread = feared + (dread - feared) * Math.exp(-seconds / LISTENING.dreadFollows);
 
+      const hush = cave && !ship ? smoothstep(LISTENING.gallery[0], LISTENING.gallery[1], cave.square) : 0;
       const { near, far, comesSeconds, goesSeconds } = LISTENING.duet;
-      const sung = around.meeting && !ship && !where.isInLaboratory ? 1 - smoothstep(near, far, distanceBetween(around.meeting.big, position)) : 0;
+      const sung = around.meeting && !ship && !where.isInLaboratory ? (1 - hush) * (1 - smoothstep(near, far, distanceBetween(around.meeting.big, position))) : 0;
       duet = sung + (duet - sung) * Math.exp(-seconds / (sung > duet ? comesSeconds : goesSeconds));
 
-      const hush = cave && !ship ? smoothstep(LISTENING.gallery[0], LISTENING.gallery[1], cave.square) : 0;
-      const { within: visitedWithin, comesSeconds: visitComes } = LISTENING.galleryVisit;
-      const isVisited = mind.wendigo > 0 && looking.wendigo !== null && distanceBetween(looking.wendigo, position) < visitedWithin;
-      visit = Number(isVisited) + (visit - Number(isVisited)) * Math.exp(-seconds / visitComes);
       const isUnderground = cave !== null && cave.inward > LISTENING.caveFrom;
       const treesNear = standing().map(({ sanctuary }) => nearness(LISTENING.sanctuaryTree, distanceBetween(scale(sanctuary.up, length(position)), position)));
       const lasting = ship ? 0 : isUnderground ? cavePower(cave) * (1 - hush) : Math.max(nearness(LISTENING.tree, distanceBetween(tree, position)), mind.sunrise > 0 ? 1 : 0, ...treesNear);
@@ -355,13 +350,13 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
         whales: ship ? 0 : around.whales,
         giants: ship ? 0 : looking.giants.reduce((most, giant) => Math.max(most, 1 - smoothstep(LISTENING.giants.near, LISTENING.giants.far, distanceBetween(giant, position))), 0),
         dread,
-        power: moments.step(lasting, hush > 0.5 && !isVisited, seconds),
+        power: moments.step(lasting, hush > 0.5, seconds),
         gaze: isOutside && mind.sun > 0 ? 1 : 0,
         wind: isOutside ? smoothstep(LISTENING.wind[0], LISTENING.wind[1], around.wind) : 0,
         hours,
         rise: ship || isUnderground ? 0 : smoothstep(LISTENING.rise[0], LISTENING.rise[1], distanceBetween(looking.eye, position)),
         hush,
-        silence: Math.max(hush * (1 - visit), boarding, ship ? 0 : templeSilence(temple, position)),
+        silence: Math.max(hush, boarding, ship ? 0 : templeSilence(temple, position)),
         duet,
       };
     },

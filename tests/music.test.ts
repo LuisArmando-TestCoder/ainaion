@@ -1,7 +1,7 @@
 /** @central The rules O gave for the music, as facts that must hold for every song: everything counts in four, a phrase sounds four times, only high notes make phrases, nothing starts off the grid of its section, no drum sounds outside the ship and the white giant, brass waits for the moments that matter and sinks before the middle voice sings, whales and music share one tuning, and one song becomes the next through shared notes and crossing rhythms. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barSeconds, brassSwell, classOf, type Conducted, CONDUCTOR, createConductor, FOUR, GIANT_SONGS, hertzOf, type Hours, LAND_SONGS, type Listening, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rungsAlong, SCORE, scoreBar, sharedNotes, SONG_NAMES, type SongName, SONGS, stepMood, sway, type Swells, QUIET, TICKS, ticksOf, type TimedNote, voicing } from '../src/engine/music/index.ts';
+import { barSeconds, brassSwell, classOf, type Conducted, CONDUCTOR, createConductor, FOUR, GIANT_SONGS, hertzOf, type Hours, LAND_SONGS, type Listening, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rungsAlong, SCORE, scoreBar, sharedNotes, SHIP_SONGS, SONG_NAMES, type SongName, SONGS, stepMood, sway, type Swells, QUIET, TICKS, ticksOf, type TimedNote, voicing } from '../src/engine/music/index.ts';
 import { WHALE_CHOIR } from '../src/app/audio/whale-choir.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 import { handsOf, rockingAt, rockingCurve, VIBRATO } from '../src/app/audio/music/vibrato.ts';
@@ -16,7 +16,7 @@ const everyBar = (check: (name: SongName, bar: number, mood: Mood) => void): voi
 test('every phrase sounds exactly four times, and only its loudness changes', () => {
   everyBar((name, bar, mood) => {
     const { repeat } = placeOfBar(bar);
-    const phrase = (at: number): string => JSON.stringify(scoreBar(SONGS[name], at, mood).filter(({ voice }) => voice === 'high').map(({ tick, pitches }) => [tick, pitches]));
+    const phrase = (at: number): string => JSON.stringify(scoreBar(SONGS[name], at, mood).filter(({ voice }) => voice === 'high' || voice === 'arpeggio').map(({ tick, pitches }) => [tick, pitches]));
     assert.equal(phrase(bar), phrase(bar - repeat), `${name}, bar ${bar}`);
     assert.notEqual(phrase(bar), '[]');
   });
@@ -35,9 +35,9 @@ test('nothing starts off the finest grid of its section, and no grid is finer th
   everyBar((name, bar, mood) => {
     const { finest } = SONGS[name].sections[placeOfBar(bar).group]!;
     assert.ok(finest <= 64);
-    scoreBar(SONGS[name], bar, mood).filter(({ voice }) => voice === 'high' || voice === 'middle').forEach(({ tick, voice }) => {
+    scoreBar(SONGS[name], bar, mood).filter(({ voice }) => voice === 'high' || voice === 'middle' || voice === 'arpeggio').forEach(({ tick, voice }) => {
       const arpeggio = SONGS[name].machine?.arpeggio[placeOfBar(bar).group];
-      assert.equal(tick % ticksOf(voice === 'high' && arpeggio ? arpeggio : finest), 0, `${name}, ${voice} at tick ${tick}`);
+      assert.equal(tick % ticksOf(voice === 'arpeggio' && arpeggio ? arpeggio : finest), 0, `${name}, ${voice} at tick ${tick}`);
     });
   });
 });
@@ -48,7 +48,7 @@ const GREAT: Swells = { power: 1, choir: 1, isSlow: false };
 test('drums belong to the ship and the white giant alone, and nothing on land strikes faster than a string', () => {
   LAND_SONGS.forEach((name) => {
     BARS.forEach((bar) => assert.ok(scoreBar(SONGS[name], bar, RESTED_MOOD, GREAT).every(({ voice }) => !DRUMS.includes(voice)), name));
-    [SONGS[name].timbre, ...(SONGS[name].figure ? [SONGS[name].figure.timbre] : [])].forEach((timbre) => assert.ok(INSTRUMENTS[timbre].attack >= 0.006, name));
+    assert.ok(INSTRUMENTS[SONGS[name].timbre].attack >= 0.006, name);
   });
   [...GIANT_SONGS, 'ship-hyperdrive' as const].forEach((name) => ['kick', 'snare', 'hat'].forEach((drum) => assert.ok(BARS.some((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).some(({ voice }) => voice === drum)), `${name}: ${drum}`)));
 });
@@ -291,4 +291,12 @@ test('the highs keep their place but never lead: each octave above a full voice 
   const octaves = [440, 880, 1760, 3520].map(airiness);
   octaves.forEach((share, index) => assert.ok(share > 0 && (index === 0 || share <= octaves[index - 1]! / 2)));
   assert.equal(airiness(VOICES.high.fullHertz / 2), 1);
+});
+
+test('arpeggios belong to the ship alone and never climb to the top: each note stays below the lowest high phrase', () => {
+  everyBar((name, bar, mood) => scoreBar(SONGS[name], bar, mood).filter(({ voice }) => voice === 'arpeggio').forEach(({ pitches }) => {
+    assert.ok((SHIP_SONGS as readonly SongName[]).includes(name), name);
+    assert.ok(hertzOf(pitches[0]) < 440, name);
+  }));
+  assert.ok(BARS.every((bar) => scoreBar(SONGS['ship-hyperdrive'], bar, RESTED_MOOD).some(({ voice }) => voice === 'arpeggio')));
 });

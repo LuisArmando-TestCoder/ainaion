@@ -22,7 +22,7 @@ export function playBlend(context: BaseAudioContext, into: AudioNode, { shapes, 
   const { at, pitches, strength, mood, vibrato, isLast } = note;
   const { layers, filter, attack, holds = 0, rings, level } = instrument;
   const { high } = VOICES;
-  const hertz = hertzOf(pitches[0]!);
+  const hertz = hertzOf(pitches[0]);
   const intensity = intensityOf(note);
   const longer = isLast ? high.lastRings : 1;
   const held = attack + holds * longer;

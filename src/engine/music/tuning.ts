@@ -4,6 +4,8 @@ export const TUNING = { rootHertz: 55, stepsPerOctave: 12 } as const;
 export const PITCH_CLASSES = ['A', 'Bb', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'] as const;
 export type PitchClass = (typeof PITCH_CLASSES)[number];
 
+export type Pitches = readonly [number, ...number[]];
+
 const STEPS = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8] as const;
 
 export const classOf = (pitch: number): PitchClass => PITCH_CLASSES[((pitch % TUNING.stepsPerOctave) + TUNING.stepsPerOctave) % TUNING.stepsPerOctave]!;
@@ -28,6 +30,10 @@ export function nearestAmong(pitch: number, notes: readonly PitchClass[]): numbe
 }
 
 export const sharedNotes = (one: readonly PitchClass[], other: readonly PitchClass[]): readonly PitchClass[] => one.filter((note) => other.includes(note));
+
+export function sounding([first, ...others]: readonly number[]): Pitches | null {
+  return first === undefined ? null : [first, ...others];
+}
 
 export function voicing(harmony: readonly PitchClass[], from: number, apart: number): readonly number[] {
   return harmony.reduce<readonly number[]>((tones, note) => {
