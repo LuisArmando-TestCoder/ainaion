@@ -53,7 +53,7 @@ await page.waitForFunction(() => document.body.dataset.state !== 'loading', { ti
 await page.evaluate(() => {
   window.ainaion.advance(0.5);
   document.querySelector('[data-place="great-ship"]').click();
-  document.querySelector('[data-hour="noon"]').click();
+  document.querySelector('[data-hour="noon"]:not([data-place])').click();
   window.ainaion.advance(1);
 });
 for (const metres of HEIGHTS) {

@@ -80,7 +80,7 @@ function countWork() {
   window.workOf = async (place, { width, height }, hour) => {
     window.ainaion.advance(1);
     document.querySelector(`[data-place="${place}"]`)?.click();
-    if (hour) document.querySelector(`[data-hour="${hour}"]`).click();
+    if (hour) document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
     window.ainaion.advance(1.3);
     await window.ainaion.capture(width, height);
     Object.assign(work, { isCounting: true, passes: 0, draws: [] });

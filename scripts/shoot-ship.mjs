@@ -32,7 +32,7 @@ await mkdir(folder, { recursive: true });
 await page.evaluate((hour, up) => {
   window.ainaion.advance(0.5);
   document.querySelector('[data-place="great-ship"]').click();
-  document.querySelector(`[data-hour="${hour}"]`).click();
+  document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
   window.ainaion.advance(1);
   if (up > 0) window.ainaion.raiseGreatShip(up);
 }, hour, Number(process.env.UP ?? 0));

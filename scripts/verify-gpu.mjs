@@ -144,7 +144,7 @@ for (const place of NOON.places) {
     const [width, height] = [320, 180];
     document.querySelector(`[data-place="${at}"]`)?.click();
     window.ainaion.advance(0.2);
-    document.querySelector('[data-hour="noon"]').click();
+    document.querySelector('[data-hour="noon"]:not([data-place])').click();
     window.ainaion.advance(1.3);
     for (let frame = 0; frame < 20; frame++) {
       window.ainaion.advance(0.1);
