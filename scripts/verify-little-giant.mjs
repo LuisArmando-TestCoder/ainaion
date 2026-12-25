@@ -50,7 +50,9 @@ const walkThrough = async (keys) => {
 
 await page.evaluate(() => { window.ainaion.befriendLittleGiant(); window.ainaion.givePortals(); });
 const failures = [];
+const { position: home } = await state();
 for (const { name, place, keys, rests } of TRIES) {
+  await page.evaluate((at) => window.ainaion.standAt(at), home);
   await page.evaluate((where) => document.querySelector(`[data-place="${where}"]`).click(), place);
   await advance(3);
   await openOwnPortal(page);
