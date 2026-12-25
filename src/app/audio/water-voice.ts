@@ -84,6 +84,22 @@ export function splash(strength: number, depth: number, random: Random): { reado
   };
 }
 
+export const DROP = { radius: [0.0013, 0.0031], loudness: 1.8, sinks: 0.035, rises: 0.3, echoes: 0.45, slap: 0.09 } as const;
+
+export function dropLanding(strength: number, depth: number, random: Random): { readonly bubbles: readonly Bubble[]; readonly slap: Slap } {
+  const [smallest, largest] = DROP.radius;
+  const radius = Math.min(largestBubble(depth), smallest + (largest - smallest) * random() * strength);
+  const loudness = DROP.loudness * strength * (radius / largest) ** 0.75;
+  const after = DROP.sinks * (0.7 + 0.6 * random());
+  return {
+    bubbles: [
+      { delay: after, radius, loudness, rise: DROP.rises },
+      ...(random() < DROP.echoes ? [{ delay: after * (2.2 + random()), radius: radius * 0.62, loudness: loudness * 0.4, rise: DROP.rises }] : []),
+    ],
+    slap: { level: DROP.slap * strength, hertz: 5200, seconds: 0.0025 },
+  };
+}
+
 export function limbSound(limb: LimbInWater, wetness: Wetness, seconds: number, random: Random): { readonly sound: WaterSound; readonly wetness: Wetness } {
   const strength = share(limb.speed, WATER_STEPS.hardestSpeed);
   const stirring = share(limb.speed, WATER_STEPS.stirringSpeed) ** 2 * share(limb.under, WATER_STEPS.stirringDepth);

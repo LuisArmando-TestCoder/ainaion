@@ -1,6 +1,6 @@
-/** @central A whole sanctuary as one mesh, and the shade it casts. The shade is a small volume of the ruin's own frame: red holds stone, green holds the leaves of the tree, so the shade of the tree can fade as the tree lets go. The same tree can also stand alone, on a floor that is not a sanctuary's. */
+/** @central A whole sanctuary as one mesh, and the shade it casts. The shade is a small volume of the ruin's own frame: red holds stone, green holds the leaves of the tree, so the shade of the tree can fade as the tree lets go. The same tree can also stand alone, on a floor that is not a sanctuary's, and then it holds one petal more, the only one that can come loose. */
 import type { FloraBiome } from '../../world/palettes.ts';
-import { floraPaintOf } from '../../world/sanctuary-paint.ts';
+import { floraPaintOf, TREE_PAINT } from '../../world/sanctuary-paint.ts';
 import { diceOf, floorAt, levelAt, SANCTUARY, stoneSpans, type SanctuaryPlan, type Span } from '../../world/sanctuary-plan.ts';
 import type { Sanctuary } from '../../world/sanctuary-site.ts';
 import { bedChores, emberChore } from './beds.ts';
@@ -16,6 +16,7 @@ export const SHADE_VOLUME = { across: 256, high: 52, cell: 0.55, lowest: -1, cha
 
 const SHADE_ROWS_EACH_CHORE = 8;
 const LEAST_SHADE = 1;
+const LOOSE_DAB = { at: [0, 0, 0], normal: [0, 1, 0], along: [0, 0, 1], wide: 1, tall: 1 } as const;
 
 export interface SanctuaryModel {
   readonly mesh: SanctuaryMesh;
@@ -56,7 +57,7 @@ export function loneTreeWork(seed: number, biome: FloraBiome): SanctuaryWork {
     for (let i = across / 2 - reach; i < across / 2 + reach; i++) fillLeaves(i, k);
   };
   return {
-    chores: [...treeChores(brush, seed, 0, floraPaintOf(biome)), () => Array.from({ length: 2 * reach }, (_, row) => shadeRow(across / 2 - reach + row)).length],
+    chores: [...treeChores(brush, seed, 0, floraPaintOf(biome)), () => brush.dab(LOOSE_DAB, { colour: TREE_PAINT.lit[0], stuff: 'petal', own: 0.5 }), () => Array.from({ length: 2 * reach }, (_, row) => shadeRow(across / 2 - reach + row)).length],
     finished: () => ({ mesh: brush.finished(), shade }),
   };
 }

@@ -5,7 +5,7 @@ import { CAVE_PLAY } from '../app/caves/cave-play.ts';
 import { CAVES_SEEN } from '../engine/gpu/cave-pass.ts';
 import { MOUTH_SEEN } from '../engine/gpu/cave-mouth-pass.ts';
 import { WORK_PICTURE } from '../engine/gpu/gallery-works.ts';
-import { CAVE_AIR } from '../engine/gpu/shaders/cave-air.wgsl.ts';
+import { CAVE_AIR, FALLING_DROP, POOL_RINGS } from '../engine/gpu/shaders/cave-air.wgsl.ts';
 import { CAVE_LIGHT } from '../engine/gpu/shaders/cave-common.wgsl.ts';
 import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
@@ -16,6 +16,7 @@ import { NEWT_JOINTS } from '../engine/mesh/cave/cave-growth.ts';
 import { CAVE_MESH } from '../engine/mesh/cave/cave-mesh.ts';
 import { WORK_FRAME } from '../engine/mesh/cave/gallery-mesh.ts';
 import { MOUTH_MESH } from '../engine/mesh/cave/mouth-mesh.ts';
+import { CAVE_DRIPS } from '../engine/physics/cave-drips.ts';
 import { CAVERN } from '../engine/physics/caverns.ts';
 import { AIR_FOLLOWS, CAVE, CAVE_CLIMATES, CAVE_FLOOR, CAVE_MOSS, CAVE_MOUTH, CAVE_ROCK, CAVE_SHELTER, CAVE_SITE, CAVE_SPACE, CAVE_WILD, CREATURES, GALLERY, GALLERY_HALL, GROWTH, HOLLOWS, PLANTING } from '../engine/world/index.ts';
 import { AIRBORNE, BOARD_KEYS, FEATS, GAIT, IDLE, HANDS_IN_MOTION, RAIL_GRIP, REACHING, ROWER, SHIELD, SWIM, SWIM_LEG } from '../engine/anim/index.ts';
@@ -30,6 +31,7 @@ import { PORTAL_MAKING } from '../app/portal-making.ts';
 import { REVEALING } from '../app/revealing.ts';
 import { GIFT } from '../engine/gpu/shaders/sanctuary.wgsl.ts';
 import { REVELATION } from '../engine/physics/revelation.ts';
+import { LOOSE_PETAL } from '../engine/physics/loose-petal.ts';
 import { MADE_PORTAL } from '../engine/world/made-portals.ts';
 import { REVEALING_TREE } from '../engine/world/revealing-tree.ts';
 import { CAMERA_PROFILES } from '../engine/camera/index.ts';
@@ -276,7 +278,7 @@ import { BREA_LOOK } from '../engine/gpu/shaders/brea.wgsl.ts';
 import { SLOWED } from '../app/audio/sound.ts';
 import { FOOTSTEP_ON, SHORE, SOFT_STEP, WIND_OVER } from '../app/audio/voices.ts';
 import { BUBBLE } from '../app/audio/bubbles.ts';
-import { DEEP_TONE, WATER_STEPS } from '../app/audio/water-voice.ts';
+import { DEEP_TONE, DROP, WATER_STEPS } from '../app/audio/water-voice.ts';
 import { POURING } from '../app/audio/pouring-voice.ts';
 import { BESIDE_GIANT } from '../app/creature-camera.ts';
 import { SANCTUARY_PLAY } from '../app/sanctuaries.ts';
@@ -373,10 +375,10 @@ export const SETTINGS = {
   medusas: { MEDUSA, MEDUSA_KINDS, MEDUSA_FLOCK, MEDUSA_DANCE, MEDUSA_SHOAL, NIGHT_CURRENT, MEDUSA_SHAPE, MEDUSA_WATER, MEDUSA_LOOK, MEDUSA_DETAIL, MEDUSA_LEVELS, BELL_GRID, WING_GRID, THREAD_GRID },
   boats: { MOORINGS, ROWBOAT, OAR, BOAT_PAINTS, BOAT_DETAIL, STROKE, HULL, TILT, BOARDING, BOARD_KEYS, RAIL_GRIP, REACHING, COMING_ALONGSIDE, WAKE, HULL_WAVES, ROWER, ROWBOATS_SEEN, ROWBOAT_LOOK, ROWERS_EYES, ROWING_HELP },
   glider: { GLIDER, OPENING_OF_WINGS, GLIDER_ROW, FLIGHT, TOUCHDOWN, GLIDER_ARMS, GLIDING, GLIDING_POSE, HOLDING, ARM_LIMITS, GLIDER_SEEN, GLIDER_LOOK, GLIDER_PLAY },
-  madePortals: { REVEALING_TREE, REVEALING, REVELATION, GIFT, MADE_PORTAL, PORTAL_MAKING },
+  madePortals: { REVEALING_TREE, REVEALING, REVELATION, LOOSE_PETAL, GIFT, MADE_PORTAL, PORTAL_MAKING },
   seats: { RESTS, SITTING, SEATING, RESTING_HELP },
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
-  caves: { CAVE_VOICE, CAVE_ECHO, HALL_ECHO, CAVE_WILD, CAVE_SHELTER, CAVE, CAVE_ROCK, HOLLOWS, CAVE_CLIMATES, AIR_FOLLOWS, NEWT, NEWT_LIFE, CAVE_DENS, NEWT_JOINTS, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
+  caves: { CAVE_VOICE, CAVE_ECHO, HALL_ECHO, CAVE_WILD, CAVE_SHELTER, CAVE, CAVE_ROCK, HOLLOWS, CAVE_CLIMATES, AIR_FOLLOWS, NEWT, NEWT_LIFE, CAVE_DENS, NEWT_JOINTS, CAVE_DRIPS, POOL_RINGS, FALLING_DROP, DROP, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
   gallery: { GALLERY, GALLERY_HALL, GALLERY_LOOK, WORK_FRAME, WORK_PICTURE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW, ENTRANCE, OPENING },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, SKY_LIGHT, FOG, UNDERWATER, CASTERS, PASSING_SHADE, SIGHT, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK, GIANT_LOOK, SHED_LOOK, TREE_FLARE, NIGHTWING_LOOK, SNOWFALL_LOOK },

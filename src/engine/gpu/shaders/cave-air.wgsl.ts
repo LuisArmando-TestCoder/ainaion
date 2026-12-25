@@ -1,5 +1,7 @@
-/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that ripples around the being and shows the lit rock above it. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last the weather of the climate: rain, drifting light, spores, embers or snow. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
+/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
+import { POOL_SHORE } from '../../world/cave/cave-view.ts';
+import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
@@ -18,6 +20,10 @@ export const CAVE_AIR = {
   mirrorStride: 0.45,
   mirrorGrows: 1.32,
 } as const;
+
+export const MOST_DROPS = 32;
+export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
+export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
 
 export const MOTE_PLACE_WGSL = `
 fn dice(index: u32, salt: u32) -> f32 {
@@ -43,6 +49,12 @@ ${CAVE_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 @group(1) @binding(2) var sceneSampler: sampler;
+struct PoolRing {
+  place: vec4f,
+  force: vec4f,
+}
+@group(0) @binding(5) var<uniform> ripples: array<PoolRing, ${RIPPLE_SLOTS}>;
+@group(0) @binding(6) var<uniform> falling: array<vec4f, ${MOST_DROPS}>;
 ${SCREEN_WGSL}
 
 fn metresTo(pixel: vec2i, direction: vec3f, ndc: vec2f) -> f32 {
@@ -58,24 +70,32 @@ fn onScreen(world: vec3f) -> vec3f {
   return vec3f(clip.xy / max(clip.w, 1e-4) * vec2f(0.5, -0.5) + 0.5, clip.w);
 }
 
-fn ripplesAt(p: vec2f, seconds: f32) -> vec2f {
+fn breathOf(p: vec2f, seconds: f32) -> vec2f {
   var slope = vec2f(0.0);
   slope += cos(dot(p, vec2f(1.7, 2.3)) + seconds * 0.9) * vec2f(1.7, 2.3) * 0.004;
   slope += cos(dot(p, vec2f(-3.1, 1.3)) + seconds * 1.3) * vec2f(-3.1, 1.3) * 0.003;
   slope += cos(dot(p, vec2f(2.2, -4.7)) - seconds * 1.7) * vec2f(2.2, -4.7) * 0.0016;
-  let origin = p - cave.being.xz;
-  let metres = length(origin);
-  let stirred = exp(-metres * 0.75) * smoothstep(0.05, 0.9, cave.being.w) * step(cave.being.y, cave.pool.y);
-  slope += origin / max(metres, 0.1) * cos(metres * 7.0 - seconds * 8.0) * 0.17 * stirred;
-  for (var drop = 0; drop < 5; drop++) {
-    let own = f32(drop) * 1.7 + 0.37;
-    let beat = seconds * (0.23 + 0.05 * f32(drop)) + own;
-    let turn = floor(beat) * 2.399 + own * 5.0;
-    let at = cave.pool.xz + vec2f(cos(turn), sin(turn)) * cave.pool.w * fract(floor(beat) * 0.618 + own) * 0.9;
-    let away = p - at;
+  return slope;
+}
+
+fn ringsAt(p: vec2f) -> vec2f {
+  var slope = vec2f(0.0);
+  for (var index = 0u; index < min(u32(frame.screen.w), ${RIPPLE_SLOTS}u); index++) {
+    let ring = ripples[index];
+    if (ring.force.z > 0.5) {
+      continue;
+    }
+    let at = caveLocal(ring.place.xyz);
+    let away = p - at.xz;
     let reach = length(away);
-    let ring = fract(beat) * 3.2;
-    slope += away / max(reach, 0.05) * cos((reach - ring) * 13.0) * exp(-abs(reach - ring) * 5.0) * 0.12 * (1.0 - fract(beat));
+    let front = ring.place.w * ${f(RIPPLE.metresPerSecond)};
+    let off = reach - front;
+    if (abs(at.y - cave.pool.y) > 1.5 || abs(off) > ${f(POOL_RINGS.wide)}) {
+      continue;
+    }
+    let fades = exp(-ring.place.w * ${f(POOL_RINGS.fades)}) * smoothstep(0.0, 0.08, ring.place.w) / (1.0 + front * ${f(POOL_RINGS.thins)});
+    let band = 1.0 - off * off * ${f(1 / POOL_RINGS.wide ** 2)};
+    slope += away / max(reach, 0.05) * cos(off * ${f(POOL_RINGS.tight)}) * band * band * ring.force.x * fades * ${f(POOL_RINGS.steep)};
   }
   return slope;
 }
@@ -117,8 +137,10 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let toWater = (cave.pool.y - cave.eye.y) / local.y;
     let spot = cave.eye.xyz + local * toWater;
     let spread = distance(spot.xz, cave.pool.xz);
-    if (toWater < metres && spread < cave.pool.w * 1.25) {
-      let slope = ripplesAt(spot.xz, frame.camera.w) * exp(-toWater * 0.03);
+    if (toWater < metres && spread < cave.pool.w * ${f(POOL_SHORE)}) {
+      let rings = ringsAt(spot.xz) * exp(-toWater * 0.03);
+      let slope = rings + breathOf(spot.xz, frame.camera.w) * exp(-toWater * 0.03);
+      let lit = max(dot(rings, normalize(local.xz + vec2f(1e-5, 0.0))), 0.0);
       let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
       let deep = metres - toWater;
       let bentUv = clamp(uv + slope * 0.35 * min(deep, 1.0) / (1.0 + toWater * 0.2), vec2f(0.001), vec2f(0.999));
@@ -129,7 +151,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       let glow = caveInk(cave.inward.w, 0.3 + 0.12 * way.y) * 0.55;
       let above = mirrored(frame.camera.xyz + direction * toWater, caveTurned(way));
       let fresnel = 0.05 + 0.95 * pow(1.0 - clamp(dot(-local, n), 0.0, 1.0), 5.0);
-      color = mix(tinted, mix(glow, above.rgb, above.a), fresnel);
+      color = mix(tinted, mix(glow, above.rgb, above.a), fresnel) + mix(caveNeon(cave.inward.w), vec3f(0.8), 0.2) * lit / (lit + 0.25) * ${f(POOL_RINGS.glint)};
       mark = max(mark, smoothstep(0.02, 0.25, deep));
       reach = toWater;
     }
@@ -240,6 +262,24 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + right * corner.x * size + over * corner.y * tall, 1.0), shown > 0.0 && f32(index) < cave.air.x * ${f(CAVE_AIR.motes)});
   out.spot = corner;
   out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(0.7), 0.25) * cave.air.y * 0.42 * shown, away);
+  return out;
+}
+
+@vertex
+fn dropVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> MoteOut {
+  let corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
+  let corner = corners[vertex];
+  let drop = falling[index];
+  let centre = caveWorld(drop.xyz);
+  let away = distance(centre, frame.camera.xyz);
+  let right = normalize(cross(cave.up.xyz, (frame.camera.xyz - centre) / max(away, 1e-3)));
+  let swollen = clamp(1.0 + drop.w, 0.0, 1.0);
+  let size = max(${f(FALLING_DROP.wide)} * swollen, away / frame.screen.y * 1.1);
+  let tall = max(size, max(drop.w - 1.0, 0.0) * 0.5);
+  var out: MoteOut;
+  out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(centre + right * corner.x * size + cave.up.xyz * (corner.y + 1.0) * tall, 1.0), !cutAway(centre));
+  out.spot = corner;
+  out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(1.0), 0.45) * ${f(FALLING_DROP.shine)} * swollen, away);
   return out;
 }
 

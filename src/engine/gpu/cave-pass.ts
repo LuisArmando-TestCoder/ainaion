@@ -22,7 +22,7 @@ import type { CloudNoise } from './cloud-noise.ts';
 import { createGalleryWorks, type GalleryWork } from './gallery-works.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { CAVE_AIR, CAVE_AIR_WGSL } from './shaders/cave-air.wgsl.ts';
+import { CAVE_AIR, CAVE_AIR_WGSL, MOST_DROPS } from './shaders/cave-air.wgsl.ts';
 import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
 import { CAVE_ROCK_WGSL } from './shaders/cave-rock.wgsl.ts';
@@ -104,9 +104,12 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 2, visibility: both, buffer: { type: 'uniform' } },
       { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 5, visibility: FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 6, visibility: VERTEX, buffer: { type: 'uniform' } },
     ],
   });
-  const caveGroup = device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }] });
+  const drops = uniform(MOST_DROPS * 16, 'cave drops');
+  const caveGroup = device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }] });
   const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
   const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const galleryLayout = device.createBindGroupLayout({
@@ -145,6 +148,8 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const mossHalos = aired('cave moss light', ['mossHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
   const creatureHalos = aired('cave creature light', ['creatureHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
   const motes = aired('cave weather', ['moteVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
+
+  const falling = aired('cave drops', ['dropVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
 
   const growths = caveGrowths();
   const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
@@ -232,6 +237,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
       device.queue.writeBuffer(frame, 0, frameData);
+      if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
     },
     drawSolids: (pass, _, seen) => {
@@ -260,7 +266,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setPipeline(creatures.now);
       return triangles + drawRuns(pass, seen, skin.creatures, CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
     },
-    drawAir: (encoder, _, seen, scene, output, region) => {
+    drawAir: (encoder, view, seen, scene, output, region) => {
       if (!skin) return;
       const pass = encoder.beginRenderPass({ label: 'cave air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       confine(pass, region, output);
@@ -279,6 +285,10 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         for (const { centre, radius, first, count } of skin.creatures) if (isShown(seen, centre, radius, CAVES_SEEN.creatures)) pass.draw(6, count, 0, first);
         pass.setPipeline(motes.now);
         pass.draw(6, Math.floor(climateAt(seen.depth).density * CAVE_AIR.motes));
+        if (view.drops && view.drops.count > 0) {
+          pass.setPipeline(falling.now);
+          pass.draw(6, view.drops.count);
+        }
       }
       pass.end();
     },

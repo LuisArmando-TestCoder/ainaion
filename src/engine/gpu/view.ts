@@ -74,6 +74,7 @@ export interface FrameView {
   readonly opening: OpeningShown;
   readonly caves: CaveView | undefined;
   readonly newts: Float32Array | undefined;
+  readonly drops: { readonly rows: Float32Array; readonly count: number } | undefined;
   readonly isUnderRoof: boolean;
 }
 

@@ -9,11 +9,11 @@ import { createChimeVoice } from './chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
 import { renderWater } from './bubbles.ts';
-import { type CaveAir, CAVE_VOICE, dripIn } from './cave-voice.ts';
+import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, type Softness, splashesAround, WIND_OVER } from './voices.ts';
-import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
+import { DRY_LIMB, limbSound, DEEP_TONE, dropLanding, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
 import { worldFor } from './music/mix.ts';
 import { createMusic } from './music/music.ts';
@@ -242,21 +242,9 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const hushTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 600, Q: CAVE_VOICE.sharpness });
   const hush = new GainNode(context, { gain: 0 });
   loopOf(random() * NOISE_SECONDS).connect(hushTone).connect(hush).connect(world);
-  const hearCave = (air: CaveAir | null, seconds: number, now: number): void => {
+  const hearCave = (air: CaveAir | null, now: number): void => {
     hush.gain.setTargetAtTime(air?.hush ?? 0, now, CAVE_VOICE.followSeconds);
     if (air) hushTone.frequency.setTargetAtTime(air.hertz, now, CAVE_VOICE.followSeconds);
-    const drip = dripIn(air, seconds, random);
-    if (!drip) return;
-    const ends = now + CAVE_VOICE.drip.seconds;
-    const tone = new OscillatorNode(context, { frequency: drip.hertz });
-    const level = new GainNode(context, { gain: 0 });
-    tone.frequency.exponentialRampToValueAtTime(drip.hertz * CAVE_VOICE.drip.rises, ends);
-    level.gain.setValueAtTime(0, now);
-    level.gain.linearRampToValueAtTime(drip.level, now + 0.004);
-    level.gain.exponentialRampToValueAtTime(1e-4, ends);
-    tone.connect(level).connect(new StereoPannerNode(context, { pan: drip.aside })).connect(world);
-    tone.start(now);
-    tone.stop(ends);
   };
   const spill = (pouring: Pouring | null, seconds: number, now: number): void => {
     const levels = pouringLevels(pouring);
@@ -328,7 +316,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     place.positionZ.value = heard.position[2];
     place.connect(heard.own ? steps : world);
     bursts.forEach((burst) => strike(burst, start, place));
-    if (splashesAround(heard)) pour(splash(heard.strength, heard.waterDepth, random), start, place);
+    if (splashesAround(heard)) pour(heard.kind === 'drip' ? dropLanding(heard.strength, heard.waterDepth, random) : splash(heard.strength, heard.waterDepth, random), start, place);
   };
 
   const shipVoice = createShipVoice(context, noise, random, world);
@@ -349,7 +337,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       hearWhales(scape, seconds, now);
       blow(scape, now);
       spill(scape.pouring, seconds, now);
-      hearCave(scape.cave, seconds, now);
+      hearCave(scape.cave, now);
       ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);

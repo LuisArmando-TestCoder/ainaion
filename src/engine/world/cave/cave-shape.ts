@@ -14,7 +14,7 @@ export const CAVE_ROCK = {
   roughMetres: 3.6,
   floorMetres: 1.7,
   noise: 77,
-  poolDepth: 1.05,
+  poolDepth: { least: 0.8, perMetre: 0.16, most: 2.3 },
   waterBelowFloor: 0.14,
   squareFrom: 0.25,
   hallOutside: 0.07,
@@ -22,6 +22,8 @@ export const CAVE_ROCK = {
   breaksThrough: 0.62,
   galleryEdge: 0.12,
 } as const;
+
+export const poolDepthOf = (radius: number): number => Math.min(CAVE_ROCK.poolDepth.most, CAVE_ROCK.poolDepth.least + CAVE_ROCK.poolDepth.perMetre * radius);
 
 type Hollow = (around: number, rise: number) => number;
 
@@ -242,9 +244,10 @@ export function shapeCave(plan: CavePlan): CaveShape {
       const aside = Math.hypot(dx, dz);
       if (aside > radius * 1.2 + CAVE_ROCK.reach) continue;
       sections.push({ aside, floor: at[1], width: radius, height, around: Math.atan2(dz, dx), power: 2, hollow });
-      const sunk = pool > 0 ? CAVE_ROCK.poolDepth * smoothstep(1, 0.45, aside / pool) : 0;
+      const deepest = poolDepthOf(pool);
+      const sunk = pool > 0 ? deepest * smoothstep(1, 0.45, aside / pool) : 0;
       weigh(aside / radius, at[1] - sunk, depth, CAVE_ROCK.roughness.chamber);
-      if (sunk > 0) weigh(-1.5 * (sunk / CAVE_ROCK.poolDepth), at[1] - sunk, depth, CAVE_ROCK.roughness.chamber);
+      if (sunk > 0) weigh(-1.5 * (sunk / deepest), at[1] - sunk, depth, CAVE_ROCK.roughness.chamber);
     }
     if (sections.length === 0) return undefined;
     const calm = 1 - square;

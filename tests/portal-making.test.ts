@@ -13,7 +13,8 @@ import { packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
 import { atOnce, hurried } from '../src/engine/math/patience.ts';
 import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { loneTreeWork, sanctuaryModel, SHADE_VOLUME } from '../src/engine/mesh/sanctuary/model.ts';
+import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryModel, SHADE_VOLUME, STUFFS } from '../src/engine/mesh/sanctuary/model.ts';
+import { createLoosePetal } from '../src/engine/physics/loose-petal.ts';
 import { createRevelation, REVELATION } from '../src/engine/physics/revelation.ts';
 import { mossyWoodPatiently, nearestMossyWood } from '../src/engine/world/forest.ts';
 import { floraPaintOf } from '../src/engine/world/sanctuary-paint.ts';
@@ -44,7 +45,7 @@ function shelf(): Pick<Storage, 'getItem' | 'setItem'> & { readonly kept: Map<st
   return { kept, getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => void kept.set(name, value) };
 }
 const keepOn = (store = shelf()): PortalKeep => openPortalKeep(7, () => store as unknown as Storage);
-const makingWith = (keep = keepOn(), ready: ReadonlyMap<FoundWay, Portal> = READY): PortalMaking => createPortalMaking({ footing: flat, others: () => [], isClear: open, ready: () => ready, keep });
+const makingWith = (keep = keepOn(), ready: ReadonlyMap<FoundWay, Portal> = READY, footing = flat): PortalMaking => createPortalMaking({ footing, others: () => [], isClear: open, ready: () => ready, keep });
 const standing = (at: Vec3 = feet, changes: Partial<MakerNow> = {}): MakerNow => ({ feet: at, forward, mayAct: true, isPassing: false, ...changes });
 function wait(making: PortalMaking, seconds: number, maker = standing()): void {
   for (let spent = 0; spent < seconds; spent += STEP_SECONDS) making.step(maker, STILL, STEP_SECONDS);
@@ -70,8 +71,7 @@ test('the gift is given once, always at the same moment, and slows the world gen
     for (let step = 0; step < 40 / STEP_SECONDS; step++) {
       const event = revelation.step(3, true, STEP_SECONDS);
       if (event) told.push(`${event} ${step}`);
-      const { orbit, arch, glow } = revelation.gift();
-      assert.ok([orbit, arch, glow].every((share) => share >= 0 && share <= 1));
+      assert.ok(revelation.glow() >= 0 && revelation.glow() <= 1);
       assert.ok(revelation.pace() >= REVELATION.slowest - 1e-9 && revelation.pace() <= 1);
       assert.ok(revelation.whiteness() <= REVELATION.whitest);
     }
@@ -83,14 +83,13 @@ test('the gift is given once, always at the same moment, and slows the world gen
   assert.deepEqual(play(), play());
 });
 
-test('the petals never jump, from the first one that leaves to the last one that is home', () => {
+test('the light of the tree never jumps, from the first glow to the greeting', () => {
   const revelation = createRevelation(false);
-  let before = revelation.gift();
+  let before = revelation.glow();
   for (let step = 0; step < 25 / STEP_SECONDS; step++) {
     revelation.step(3, true, STEP_SECONDS);
-    const now = revelation.gift();
-    for (const part of ['orbit', 'arch', 'glow'] as const) assert.ok(Math.abs(now[part] - before[part]) < 0.02, `${part} jumped at ${(step * STEP_SECONDS).toFixed(2)} s`);
-    before = now;
+    assert.ok(Math.abs(revelation.glow() - before) < 0.02, `it jumped at ${(step * STEP_SECONDS).toFixed(2)} s`);
+    before = revelation.glow();
   }
 });
 
@@ -105,26 +104,89 @@ test('the gift waits for the being to come near on foot, and finishes even if it
   assert.deepEqual(told, ['gathering', 'granted']);
 });
 
-test('whoever already has the power is greeted by a few petals and nothing more', () => {
+test('whoever already has the power is met by the same petal, which goes home once they leave', () => {
   const revelation = createRevelation(true);
-  for (let step = 0; step < 600; step++) assert.equal(revelation.step(3, true, STEP_SECONDS), undefined);
-  const { orbit, arch } = revelation.gift();
-  assert.ok(orbit > 0.3 && orbit <= REVELATION.greeting);
-  assert.equal(arch, 0);
+  const headingAt = (metres: number): string => {
+    assert.equal(revelation.step(metres, true, STEP_SECONDS), undefined);
+    return revelation.heading();
+  };
+  assert.deepEqual([20, REVELATION.greetsWithin + 1, REVELATION.greetsWithin - 1, REVELATION.greetsWithin + 1, REVELATION.partsBeyond + 1].map(headingAt), ['crown', 'crown', 'being', 'being', 'crown']);
   assert.equal(revelation.pace(), 1);
 });
 
-test('near the tree no sanctuary wakes and no portal opens until the power is given, then the first one opens inside the petals', () => {
+test('one single petal of the revealing tree can come loose, and a sanctuary has none', () => {
+  const loose = STUFFS.indexOf('petal');
+  const petalsIn = ({ vertices }: { readonly vertices: ArrayBuffer }): number => {
+    const bytes = new Uint8Array(vertices);
+    let corners = 0;
+    for (let at = SANCTUARY_VERTEX.stroke + 2; at < bytes.length; at += SANCTUARY_VERTEX.bytes) corners += Number(bytes[at] === loose);
+    return corners / 4;
+  };
+  const work = loneTreeWork(createSanctuaries(WORLD_SEED).treeSeed, 'meadow');
+  work.chores.forEach((chore) => chore());
+  assert.equal(petalsIn(work.finished().mesh), 1);
+  assert.equal(petalsIn(sanctuaryModel(sanctuariesOf(WORLD_SEED)[0]!).mesh), 0);
+});
+
+const settled = (quickness: number, toward: Vec3): ReturnType<typeof createLoosePetal> => {
+  const petal = createLoosePetal();
+  petal.setHome([0, 7.6, 0]);
+  for (let step = 0; step < 30 / STEP_SECONDS; step++) petal.step(toward, quickness, STEP_SECONDS);
+  return petal;
+};
+
+test('a jump does not carry the petal: it stays behind and only stirs', () => {
+  const toward: Vec3 = [3, 1.45, 0];
+  const [followed, alone] = [settled(REVEALING.keepsCompany, toward), settled(REVEALING.keepsCompany, toward)];
+  const jump = { metres: 1.5, seconds: 1 };
+  let [most, atTop] = [0, 0];
+  for (let seconds = 0; seconds < 12; seconds += STEP_SECONDS) {
+    const share = Math.min(1, seconds / jump.seconds);
+    const rise = 4 * jump.metres * share * (1 - share);
+    followed.step([toward[0], toward[1] + rise, toward[2]], REVEALING.keepsCompany, STEP_SECONDS);
+    alone.step(toward, REVEALING.keepsCompany, STEP_SECONDS);
+    const stirred = Math.abs(followed.shown(1).at[1] - alone.shown(1).at[1]);
+    most = Math.max(most, stirred);
+    if (Math.abs(share - 0.5) < STEP_SECONDS) atTop = stirred;
+  }
+  assert.ok(atTop < 0.1 * jump.metres, `at the top of the jump it had risen ${atTop.toFixed(2)} m`);
+  assert.ok(most < 0.2 * jump.metres, `it rose ${most.toFixed(2)} m`);
+  assert.ok(Math.abs(followed.shown(1).at[1] - alone.shown(1).at[1]) < 0.05);
+});
+
+test('the petal floats at a calm pace and never jumps, even when the being runs or is suddenly elsewhere', () => {
+  const petal = createLoosePetal();
+  petal.setHome([0, 7.6, 0]);
+  let before = petal.shown(1);
+  assert.equal(before.open, 0);
+  for (let step = 0; step < 60 / STEP_SECONDS; step++) {
+    const seconds = step * STEP_SECONDS;
+    const toward: Vec3 | undefined = seconds < 20 ? [5 * seconds, 1.4, 0] : seconds < 30 ? [-40, 1.4, 60] : undefined;
+    petal.step(toward, REVEALING.gives, STEP_SECONDS);
+    const now = petal.shown(1);
+    const pace = distanceBetween(now.at, before.at) / STEP_SECONDS;
+    assert.ok(pace < 2.6, `it went ${pace.toFixed(1)} m/s at ${seconds.toFixed(1)} s`);
+    assert.ok(Math.abs(now.open - before.open) < 0.05);
+    before = now;
+  }
+});
+
+test('near the tree no sanctuary wakes and no portal opens until the power is given, then the first one opens around the petal', () => {
   const sanctuaries = createSanctuaries(WORLD_SEED);
-  const making = makingWith();
+  const making = makingWith(keepOn(), READY, { ...flat, under: () => ({ radius: length(tree.at) }) });
   const revealing = createRevealing(tree, sanctuaries.treeSeed, making);
   const maker = { feet: scale(up, GROUND + 40), forward };
   const near = metresFromTree(tree, maker.feet);
   const beside = { feet: scale(away(5), GROUND + 40), forward };
   assert.ok(near > REVELATION.beginsWithin && metresFromTree(tree, beside.feet) < REVELATION.beginsWithin);
-  let seconds = 0;
+  const frame = frameOfTree(tree);
+  const petalAt = (): Vec3 => revealing.shown(1)!.gift.petal.at;
+  const chest = add(onTreeFloor(frame, beside.feet), [0, REVEALING.handHigh, 0]);
+  let [seconds, closest, highest] = [0, Infinity, 0];
   while (!making.isOwned()) {
     revealing.step(beside, true, STEP_SECONDS);
+    if (seconds < REVELATION.leadsFrom) closest = Math.min(closest, distanceBetween(petalAt(), chest));
+    highest = Math.max(highest, petalAt()[1]);
     making.step(standing(beside.feet), STILL, STEP_SECONDS);
     if (!making.isOwned()) assert.equal(making.pair(), null);
     seconds += STEP_SECONDS;
@@ -134,10 +196,10 @@ test('near the tree no sanctuary wakes and no portal opens until the power is gi
   making.step(standing(beside.feet), STILL, STEP_SECONDS);
   const pair = making.pair();
   assert.ok(pair);
-  const { gift } = revealing.shown(1)!;
-  const arch = onTreeFloor(frameOfTree(tree), pair.near.origin);
-  assert.ok(Math.hypot(arch[0] - gift.archMiddle[0], arch[2] - gift.archMiddle[2]) < 0.01);
-  assert.ok(Math.abs(Math.hypot(...gift.archRight) - 1) < 1e-3);
+  const fromPetal = distanceBetween(petalAt(), onTreeFloor(frame, pair.near.origin));
+  assert.ok(highest > REVEALING.crownHigh - 0.5, 'it comes down from the crown');
+  assert.ok(closest < 0.9, `it came within ${closest.toFixed(2)} m of the being`);
+  assert.ok(fromPetal < 1.1, `the portal opened ${fromPetal.toFixed(2)} m from the petal`);
   assert.equal(sanctuaries.pair(), null);
   assert.ok(sanctuaries.standing().every(({ lift }) => lift <= 0));
 });
@@ -165,14 +227,14 @@ test('the lone tree is the very tree of a sanctuary, crown, bark and all', () =>
 });
 
 test('on a mountain the tree keeps its size, stands on its floor and blocks only its trunk', () => {
-  const { uniform, shade } = loneTreePlot({ tree, seed: 1, gift: { being: [0, 0, 0], orbit: 0, archMiddle: [0, 0, 0], archRight: [1, 0, 0], arch: 0, glow: 0 } });
+  const { uniform, shade } = loneTreePlot({ tree, seed: 1, gift: { petal: { at: [0, 0, 0], open: 0, tilt: 0 }, glow: 0 } });
   const [ux, uy, uz, lift, ex, ey, ez] = uniform() as readonly number[] as readonly [number, number, number, number, number, number, number];
   const place = (x: number): Vec3 => scale(normalize(add(scale([ux, uy, uz], SEA_RADIUS), scale([ex, ey, ez], x))), SEA_RADIUS + lift);
   assert.ok(distanceBetween(place(0), tree.at) < 1e-6);
   assert.ok(Math.abs(distanceBetween(place(8), tree.at) - 8) < 0.01);
   const local = (dot(place(8), shade.east) * SEA_RADIUS) / dot(place(8), shade.up);
   assert.ok(Math.abs(local - 8) < 0.01, `its shade falls ${local} m away`);
-  assert.equal(uniform().length, 32);
+  assert.equal(uniform().length, 28);
   assert.ok(trunkTopOf(tree, tree.up) > length(tree.at) + 3);
   assert.equal(trunkTopOf(tree, away(9 + SANCTUARY.trunkRadius + 0.2)), -Infinity);
   assert.equal(isTreeBelowHorizon(tree, scale(away(60), GROUND + 2)), false);

@@ -2,6 +2,7 @@
 export * from './awakening.ts';
 export * from './boating.ts';
 export * from './body-lean.ts';
+export * from './cave-drips.ts';
 export * from './caverns.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
@@ -31,3 +32,4 @@ export * from './wind.ts';
 export * from './star-hunt.ts';
 export * from './cloth-drape.ts';
 export * from './revelation.ts';
+export * from './loose-petal.ts';

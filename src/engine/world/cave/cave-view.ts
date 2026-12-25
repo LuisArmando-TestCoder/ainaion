@@ -1,6 +1,6 @@
 /** @central What a pair of eyes in the caves needs to know about the place it is in: how deep it is, whether the rock around is still rock or already a white wall, and the nearest water. The picture, the sound and the air all read this. */
 import { CHAMBERS } from './cave-look.ts';
-import type { Spot } from './cave-plan.ts';
+import type { CavePlan, Spot } from './cave-plan.ts';
 import { CAVE_ROCK, type CaveShape } from './cave-shape.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { CaveSpace } from './cave-space.ts';
@@ -25,12 +25,18 @@ export interface CaveView {
   readonly seenFrom: (eye: Vec3, being: Vec3) => CaveSeen | undefined;
 }
 
-export function createCaveView(space: CaveSpace, shape: CaveShape): CaveView {
-  const { plan } = shape;
-  const pools = plan.places.flatMap(({ at, chamber }) => {
+export const POOL_SHORE = 1.04;
+
+export function cavePools({ places }: CavePlan): readonly CavePools[] {
+  return places.flatMap(({ at, chamber }) => {
     const pool = chamber === undefined ? 0 : CHAMBERS[chamber]!.pool;
     return pool > 0 ? [{ at: [at[0], at[1] - CAVE_ROCK.waterBelowFloor, at[2]] as Spot, radius: pool }] : [];
   });
+}
+
+export function createCaveView(space: CaveSpace, shape: CaveShape): CaveView {
+  const { plan } = shape;
+  const pools = cavePools(plan);
   const squared = (a: Spot, b: Spot): number => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
   let depth = 0;
   return {

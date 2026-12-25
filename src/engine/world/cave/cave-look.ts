@@ -21,11 +21,11 @@ export interface Climate {
 }
 
 export const CAVE_CLIMATES: Readonly<Record<ClimateName, Climate>> = {
-  rain: { fall: 5.5, drift: 0.05, stretch: 22, size: 0.006, density: 0.8, shine: 0.7, hazeMetres: 60, hush: 0.05, hertz: 2600, dripsPerSecond: 1.6 },
-  lagoon: { fall: -0.01, drift: 0.3, stretch: 1, size: 0.016, density: 0.4, shine: 1.6, hazeMetres: 52, hush: 0.025, hertz: 420, dripsPerSecond: 1.1 },
+  rain: { fall: 0.02, drift: 0.3, stretch: 1, size: 0.012, density: 0.35, shine: 1, hazeMetres: 60, hush: 0.018, hertz: 520, dripsPerSecond: 1.5 },
+  lagoon: { fall: -0.01, drift: 0.3, stretch: 1, size: 0.016, density: 0.4, shine: 1.6, hazeMetres: 52, hush: 0.025, hertz: 420, dripsPerSecond: 1.2 },
   spores: { fall: -0.02, drift: 0.5, stretch: 1, size: 0.02, density: 0.75, shine: 1.4, hazeMetres: 54, hush: 0.015, hertz: 700, dripsPerSecond: 0.25 },
   ember: { fall: -0.12, drift: 0.7, stretch: 1.6, size: 0.011, density: 0.55, shine: 3.2, hazeMetres: 58, hush: 0.04, hertz: 180, dripsPerSecond: 0 },
-  frost: { fall: 0.45, drift: 0.45, stretch: 1, size: 0.015, density: 0.9, shine: 0.9, hazeMetres: 64, hush: 0.03, hertz: 1100, dripsPerSecond: 0.15 },
+  frost: { fall: 0.45, drift: 0.45, stretch: 1, size: 0.015, density: 0.9, shine: 0.9, hazeMetres: 64, hush: 0.03, hertz: 1100, dripsPerSecond: 0.4 },
 };
 
 export interface ChamberLook {

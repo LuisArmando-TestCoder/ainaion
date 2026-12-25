@@ -217,6 +217,7 @@ interface Moved {
   readonly splashes: readonly Noise[];
 }
 
+const DRIP_RING = 0.65;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([])): Simulation {
@@ -246,7 +247,12 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let breath = CALM;
   const lean = createLeanFilter();
   const terrain = { under: bare.under, waterRadius: PLANET.radius + TERRAIN.seaLevel };
-  const waters = { ground, waterRadius: terrain.waterRadius };
+  const waters: Waters = {
+    ground,
+    get waterRadius() {
+      return ground.sea ?? terrain.waterRadius;
+    },
+  };
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const shelter = land.shelter ?? OPEN_AIR;
@@ -474,10 +480,13 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
         ...knocks.map(({ at, strength }) => noiseAt('plank', at, strength, false, waters)),
         ...footfallsBetween(herdBefore, herd.creatures()).map((foot) => noiseAt('patter', foot, PATTER_STRENGTH, false, waters)),
       ];
+      const drips = (caverns?.dripped(walker.position, seconds) ?? []).filter(({ strength }) => strength > 0);
+      drips.filter(({ waterDepth }) => waterDepth > 0).forEach(({ position, strength }) => ripples.add(position, elapsed, strength * DRIP_RING));
       noises.filter((heard) => heard.wet && !(isRowing && heard.own)).forEach((heard) => ripples.add(scale(normalize(heard.position), waters.waterRadius), elapsed, heard.strength));
+      noises = [...noises, ...drips.map(({ position, strength, waterDepth }): Noise => ({ kind: 'drip', position, strength, wet: waterDepth > 0, waterDepth, own: false, ground: 'rock' }))];
       sinceWaterSearch += seconds;
       if (sinceWaterSearch >= WATER_SEARCH_SECONDS) {
-        water = nearestWater(walker.position, walker.forward, waters);
+        water = caverns?.isBeneath() ? null : nearestWater(walker.position, walker.forward, waters);
         sinceWaterSearch = 0;
       }
     },

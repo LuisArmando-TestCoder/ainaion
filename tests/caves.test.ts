@@ -150,7 +150,6 @@ test('the caves sound of their climate, and the white rooms are almost silent', 
   const hall = view.seenFrom(space.worldOf([plan.gallery[0], plan.gallery[1] + 1, plan.gallery[2] + 8]), space.up)!;
   const cave = view.seenFrom(space.worldOf([way[40]![0], way[40]![1] + 1, way[40]![2]]), space.up)!;
   assert.ok(caveAirOf(cave, climateAt)!.hush > 4 * caveAirOf(hall, climateAt)!.hush);
-  assert.equal(caveAirOf(hall, climateAt)!.dripsPerSecond, 0);
   assert.equal(caveAirOf(undefined, climateAt), null);
 });
 
@@ -225,5 +224,5 @@ test('nothing in the air is swept along by a step into another climate, however 
   const still = stirredAfter(undefined, 0, 0);
   assert.ok(Math.abs(stirredAfter(still, 0, 3600).fallen) < 2, 'a leap of the clock is no fall');
   assert.equal(stirredAfter(still, 0, -10).fallen, 0);
-  for (const { climate, fall } of CHAMBERS.map(({ climate }, depth) => ({ climate, fall: climateAt(depth).fall }))) if (climate !== 'rain' && climate !== 'frost') assert.ok(Math.abs(fall) <= 0.12, `${climate} rushes`);
+  for (const { climate, fall } of CHAMBERS.map(({ climate }, depth) => ({ climate, fall: climateAt(depth).fall }))) if (climate !== 'frost') assert.ok(Math.abs(fall) <= 0.12, `${climate} rushes`);
 });

@@ -3,10 +3,12 @@ import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
 import { CAVE_MOUTH, moundRock, mouthFloor, mouthRock } from '../world/cave/cave-mouth.ts';
 import type { Spot } from '../world/cave/cave-plan.ts';
+import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
 import type { CaveShape } from '../world/cave/cave-shape.ts';
 import { CAVE_SPACE, type CaveSpace } from '../world/cave/cave-space.ts';
 import { GALLERY, galleryClearance, type GalleryPlan } from '../world/cave/gallery-plan.ts';
 import type { Sight } from '../world/voxel-sight.ts';
+import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Ground } from './walker.ts';
 
 export const CAVERN = {
@@ -14,7 +16,14 @@ export const CAVERN = {
   shoulder: 0.28,
   outcrop: { step: 0.4, halvings: 5, top: 13, headroom: 1.9, startsAt: 1.1, cell: 0.25, near: 26, shutUntilOpen: -0.6 },
   lookStep: 0.3,
+  poolWithin: 5,
 } as const;
+
+export interface Drip {
+  readonly position: Vec3;
+  readonly strength: number;
+  readonly waterDepth: number;
+}
 
 export interface Caverns {
   readonly open: (floor: CaveFloor) => void;
@@ -23,6 +32,8 @@ export interface Caverns {
   readonly leave: () => void;
   readonly holds: (position: Vec3) => boolean;
   readonly isBeneath: () => boolean;
+  readonly dripped: (being: Vec3, seconds: number) => readonly Drip[];
+  readonly falling: (sinceStep: number) => FallingDrops | undefined;
   readonly withCaves: (land: Ground) => Ground;
   readonly holdsRock: (point: Vec3) => boolean;
   readonly sight: (open: Sight) => Sight;
@@ -35,7 +46,10 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const { centre, reach } = CAVE_MOUTH;
   const outcropReach = Math.max(...reach) + Math.hypot(centre[0], centre[2]) + 3;
   let floor: CaveFloor | undefined;
+  const pools = cavePools(plan);
   let isBeneath = false;
+  let waterLevel = -Infinity;
+  let drips: CaveDrips | undefined;
   const outcrop = new Map<number, number>();
 
   const inRooms = (x: number, z: number): Spot | undefined => (z >= plan.gallery[2] - 0.5 ? [x - plan.gallery[0], 0, z - plan.gallery[2]] : undefined);
@@ -105,6 +119,11 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     return CAVE_SPACE.radius + heightUnder(x, z);
   };
 
+  const levelOver = ([x, y, z]: Spot): number => {
+    const pool = pools.find(({ at, radius }) => Math.hypot(at[0] - x, at[2] - z) < radius * POOL_SHORE && Math.abs(at[1] - y) < CAVERN.poolWithin);
+    return pool ? CAVE_SPACE.radius + pool.at[1] : -Infinity;
+  };
+
   const isAir = (x: number, y: number, z: number): boolean => {
     const room = inRooms(x, z);
     if (room) return y > plan.gallery[1] && y < plan.gallery[1] + GALLERY.height && galleryClearance(gallery, room[0], room[2]) > 0;
@@ -116,18 +135,25 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   return {
     open: (laid) => {
       floor = laid;
+      drips = createCaveDrips(plan, laid);
     },
     isOpen: () => floor !== undefined,
     attend: (position) => {
       isBeneath = space.holds(position);
+      waterLevel = isBeneath ? levelOver(space.localOf(position)) : -Infinity;
     },
     leave: () => {
       isBeneath = false;
     },
     holds: space.holds,
     isBeneath: () => isBeneath,
+    dripped: (being, seconds) => (isBeneath && drips ? drips.step(space.localOf(being), seconds) : []).map(({ at, ...landing }) => ({ ...landing, position: space.worldOf(at) })),
+    falling: (sinceStep) => (isBeneath ? drips?.falling(sinceStep) : undefined),
     withCaves: (land) => ({
       ...land,
+      get sea() {
+        return isBeneath ? waterLevel : (land.sea ?? -Infinity);
+      },
       under: (direction) => (isBeneath ? { radius: beneath(direction) } : { radius: landUnder(direction, land.under(direction).radius) }),
       looseAt: (direction) => (isBeneath ? 0 : (land.looseAt?.(direction) ?? 0)),
       kindAt: (direction) => {

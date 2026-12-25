@@ -1,4 +1,4 @@
-/** @central Plays the revelation of the pink tree and the making of a portal in a real browser, and keeps a picture of each moment. Give it a folder for the pictures, the tree's place and the size of the window. */
+/** @central Plays the revelation of the pink tree and the making of a portal in a real browser, and keeps a picture of each moment. Give it a folder for the pictures, the way up to where the tree already stands (or nothing, to plant one nearby) and the size of the window. */
 import { createServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -42,8 +42,8 @@ await page.evaluate((at) => {
   const place = at ? at.split(',').map(Number) : up.map((value, axis) => value + (east[axis] * 13) / 420);
   const long = Math.hypot(...place);
   const tree = place.map((value) => value / long);
-  ainaion.plantRevealingTree(tree);
-  const from = tree.map((value, axis) => value - (east[axis] * 17) / 420);
+  if (!at) ainaion.plantRevealingTree(tree);
+  const from = tree.map((value, axis) => value - (east[axis] * 11) / 420);
   ainaion.standAt(from, east);
   ainaion.trial = { tree, east };
 }, treeAt);
@@ -54,9 +54,9 @@ console.log(await portals());
 await page.evaluate(() => {
   const { ainaion } = window;
   const { tree, east } = ainaion.trial;
-  ainaion.standAt(tree.map((value, axis) => value - (east[axis] * 6.8) / 420), east.map((value) => -value));
+  ainaion.standAt(tree.map((value, axis) => value - (east[axis] * 6.8) / 420), east);
 });
-for (const [name, seconds] of [['2-loosens', 2.5], ['3-circles', 3], ['4-gathers', 2.9], ['5-granted', 1.2], ['6-opens', 0.8]]) {
+for (const [name, seconds] of [['2-leaves', 1.8], ['3-falls', 1.6], ['4-arrives', 2.2], ['5-leads', 2.2], ['6-opens', 1.4], ['6b-keeps-company', 6]]) {
   await pass(seconds);
   await keep(name);
   console.log(name, await portals(), await failure());
@@ -96,4 +96,5 @@ await pass(1.5);
 await keep('9-another');
 console.log(await portals(), await failure());
 await browser.close();
+server.closeAllConnections();
 server.close();

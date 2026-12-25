@@ -1,6 +1,7 @@
 /** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. */
 import { scale, type Vec3 } from '../math/vec3.ts';
 import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
+import type { PetalShown } from '../world/petal.ts';
 import { floraPaintOf } from '../world/sanctuary-paint.ts';
 import { frameOfTree, isTreeBelowHorizon, type RevealingTree } from '../world/revealing-tree.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
@@ -26,11 +27,7 @@ export interface SanctuaryShown {
 }
 
 export interface GiftShown {
-  readonly being: Vec3;
-  readonly orbit: number;
-  readonly archMiddle: Vec3;
-  readonly archRight: Vec3;
-  readonly arch: number;
+  readonly petal: PetalShown;
   readonly glow: number;
 }
 
@@ -45,9 +42,9 @@ export interface SanctuaryPass {
   readonly draw: (pass: GPURenderPassEncoder, eye: Vec3) => number;
 }
 
-const UNIFORM_FLOATS = 32;
+const UNIFORM_FLOATS = 28;
 const LONE_TREE_BIOME = 'meadow';
-const NO_GIFT = Array.from({ length: 12 }, () => 0);
+const NO_GIFT = Array.from({ length: 8 }, () => 0);
 
 interface Plot {
   readonly key: object;
@@ -75,7 +72,7 @@ function sanctuaryPlot({ sanctuary, lift, gone, pour, wet, growth, still, embers
 export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
   const { up, east, north, floor } = frameOfTree(tree);
   const [lift, widens] = [floor - SEA_RADIUS, floor / SEA_RADIUS];
-  const { being, orbit, archMiddle, archRight, arch, glow } = gift;
+  const { petal, glow } = gift;
   return {
     key: tree,
     work: () => loneTreeWork(seed, LONE_TREE_BIOME),
@@ -83,7 +80,7 @@ export function loneTreePlot({ tree, seed, gift }: RevealingTreeShown): Plot {
     isUp: true,
     isHidden: (eye) => isTreeBelowHorizon(tree, eye),
     shade: { up, east: scale(east, widens), north: scale(north, widens), lift, gone: 0 },
-    uniform: () => [...up, lift, ...scale(east, 1 / widens), 0, ...scale(north, 1 / widens), 0, ...floraPaintOf(LONE_TREE_BIOME).greens[0]!, 0, 1, 1, 0, 0, ...being, orbit, ...archMiddle, arch, ...archRight, glow],
+    uniform: () => [...up, lift, ...scale(east, 1 / widens), 0, ...scale(north, 1 / widens), 0, ...floraPaintOf(LONE_TREE_BIOME).greens[0]!, 0, 1, 1, 0, 0, ...petal.at, petal.open, petal.tilt, glow, 0, 0],
   };
 }
 

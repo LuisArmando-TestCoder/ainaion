@@ -1,7 +1,6 @@
-/** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown: a share of its petals leaves on its own to circle the being and to draw an arch in the air, which GIFT describes. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
+/** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
-import { PORTAL } from '../../world/portal.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
 import { TREE_GROWTH } from '../../world/tree-growth.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -35,22 +34,16 @@ export const SANCTUARY_LIFE = {
 } as const;
 
 export const GIFT = {
-  petals: 0.1,
+  tall: 0.26,
+  slim: 0.8,
+  narrows: 0.34,
+  notch: 0.34,
+  notchSlope: 1.5,
+  pale: 0.45,
+  edgeOn: 0.4,
   crownFrom: 6,
-  uneven: 0.55,
-  bows: 3.4,
-  turnSeconds: 7,
-  nearest: 1.2,
-  widens: 2,
-  lowest: -0.9,
-  tall: 2.6,
-  bobs: 0.22,
-  fansOut: 0.09,
-  flowSeconds: 16,
-  footFades: 0.05,
-  petalSize: 0.2,
   crownGlow: 0.5,
-  petalGlow: 1.6,
+  petalGlow: 2.2,
 } as const;
 
 export const SANCTUARY_LOOK = {
@@ -90,9 +83,8 @@ struct Sanctuary {
   north: vec4f,
   moss: vec4f,
   tree: vec4f,
-  being: vec4f,
-  arch: vec4f,
-  across: vec4f,
+  petal: vec4f,
+  gift: vec4f,
 }
 
 @group(1) @binding(0) var<uniform> sanctuary: Sanctuary;
@@ -109,6 +101,7 @@ const SPRAY = ${stuff('spray')};
 const SHOOT = ${stuff('shoot')};
 const SPROUT = ${stuff('sprout')};
 const EMBER = ${stuff('ember')};
+const PETAL = ${stuff('petal')};
 const EMBER_LIGHT = ${rgb(SANCTUARY_LOOK.emberLight)};
 
 struct StrokeIn {
@@ -179,7 +172,7 @@ fn grownPart(middle: vec3f, kind: u32, born: f32) -> Grown {
 }
 
 fn isStroke(kind: u32) -> bool {
-  return kind == PLANT || kind == CANOPY || kind == SPROUT;
+  return kind == PLANT || kind == CANOPY || kind == SPROUT || kind == PETAL;
 }
 
 fn swayAt(middle: vec3f, reach: f32) -> vec3f {
@@ -210,59 +203,8 @@ fn flightOf(middle: vec3f, own: f32) -> Flight {
   return Flight(vec3f(gathered * cos(angle), height, gathered * sin(angle)), size, turning, share);
 }
 
-struct Given {
-  middle: vec3f,
-  share: f32,
-  size: f32,
-}
-
 fn giftGlow() -> f32 {
-  return sanctuary.across.w;
-}
-
-fn archOutline(share: f32) -> vec2f {
-  let half = vec2f(${f(PORTAL.width / 2)}, ${f(PORTAL.height / 2)});
-  let leg = 2.0 * half.y - half.x;
-  let bow = ${f(Math.PI)} * half.x;
-  let along = share * (2.0 * leg + bow);
-  if (along < leg) {
-    return vec2f(-half.x, -half.y + along);
-  }
-  if (along < leg + bow) {
-    let angle = ${f(Math.PI)} - (along - leg) / half.x;
-    return vec2f(cos(angle) * half.x, half.y - half.x + sin(angle) * half.x);
-  }
-  return vec2f(half.x, half.y - half.x - (along - leg - bow));
-}
-
-fn orderedShare(whole: f32, order: f32) -> f32 {
-  let late = order * ${f(GIFT.uneven)};
-  return smoothstep(late, late + ${f(1 - GIFT.uneven)}, whole);
-}
-
-fn givenPetal(rest: vec3f, own: f32) -> Given {
-  let salt = own + dot(rest, vec3f(0.017, 0.011, 0.013));
-  let rolls = vec3f(ownRoll(salt, 7.0), ownRoll(salt, 8.0), ownRoll(salt, 9.0));
-  let leaves = step(ownRoll(salt, 6.0), ${f(GIFT.petals)}) * step(${f(GIFT.crownFrom)}, rest.y);
-  let share = orderedShare(sanctuary.being.w, rolls.x) * leaves;
-  if (share <= 0.0) {
-    return Given(rest, 0.0, 1.0);
-  }
-  let seconds = frame.camera.w;
-  let turn = seconds * ${f((2 * Math.PI) / GIFT.turnSeconds)} * (0.7 + 0.6 * rolls.y) + rolls.z * ${f(2 * Math.PI)};
-  let reach = ${f(GIFT.nearest)} + ${f(GIFT.widens)} * rolls.y;
-  let height = ${f(GIFT.lowest)} + ${f(GIFT.tall)} * rolls.x + ${f(GIFT.bobs)} * sin(seconds * 1.3 + rolls.z * 40.0);
-  let circling = sanctuary.being.xyz + vec3f(cos(turn) * reach, height, sin(turn) * reach);
-  let bowed = normalize(vec3f(circling.z - rest.z, 0.0, rest.x - circling.x) + vec3f(1e-4, 0.0, 0.0));
-  let flown = mix(rest, circling, share) + (bowed * (rolls.z - 0.3) + vec3f(0.0, 0.35, 0.0)) * ${f(GIFT.bows)} * sin(share * ${f(Math.PI)});
-  let gathered = orderedShare(sanctuary.arch.w, rolls.z);
-  let along = fract(rolls.x + seconds / ${f(GIFT.flowSeconds)});
-  let fan = (vec2f(rolls.y, rolls.z) - 0.5) * ${f(2 * GIFT.fansOut)};
-  let line = archOutline(along) + fan;
-  let side = sanctuary.across.xyz;
-  let drawn = sanctuary.arch.xyz + side * line.x + vec3f(-side.z, 0.0, side.x) * fan.y + vec3f(0.0, line.y, 0.0);
-  let atFoot = smoothstep(0.0, ${f(GIFT.footFades)}, along) * smoothstep(0.0, ${f(GIFT.footFades)}, 1.0 - along);
-  return Given(mix(flown, drawn, gathered), share, mix(1.0, ${f(GIFT.petalSize)}, share) * mix(1.0, atFoot, gathered));
+  return sanctuary.gift.y;
 }
 
 struct Ember {
@@ -346,19 +288,14 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
   }
   var turnsToEye = 0.0;
   if (kind == CANOPY || kind == SPROUT) {
-    var flight = flightOf(standsAt, in.paint.a);
-    var given = Given(standsAt, 0.0, 1.0);
-    if (sanctuary.being.w > 0.0) {
-      given = givenPetal(standsAt, in.paint.a);
-      flight = Flight(given.middle, given.size, 0.0, given.share);
-    }
+    let flight = flightOf(standsAt, in.paint.a);
     local = flight.middle + turned(offset, flight.spin) * flight.size + swayAt(in.middle, in.normal.w) * (1.0 - flight.share) + raised;
     normal = turned(normal, flight.spin);
     offset *= flight.size;
     standsAt = flight.middle;
     turnsToEye = smoothstep(0.0, ${f(SANCTUARY_LIFE.turnsToEyeBy)}, flight.share);
     out.loose = turnsToEye;
-    out.light.y = turnsToEye + giftGlow() * (${f(GIFT.crownGlow)} * smoothstep(${f(GIFT.crownFrom - 2)}, ${f(GIFT.crownFrom)}, in.middle.y) + ${f(GIFT.petalGlow)} * given.share);
+    out.light.y = turnsToEye + giftGlow() * ${f(GIFT.crownGlow)} * smoothstep(${f(GIFT.crownFrom - 2)}, ${f(GIFT.crownFrom)}, in.middle.y);
   } else if (kind == PLANT) {
     local += swayAt(in.middle, in.normal.w);
   } else if (kind == FALL) {
@@ -370,16 +307,26 @@ fn strokeVertex(in: StrokeIn) -> StrokeOut {
     local = sprayed(in);
   }
   var world = worldOf(local);
-  let middle = worldOf(standsAt + raised);
+  var middle = worldOf(standsAt + raised);
   if (turnsToEye > 0.0) {
     let facing = facingEye(middle);
     let half = length(offset);
     let least = select(0.0, distance(middle, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}, half > 1e-4);
-    let tumbles = in.paint.a * 40.0 + turnsToEye * (gone() + sin(frame.camera.w * 0.4 + in.paint.a * 60.0) * sanctuary.being.w) * ${f(SANCTUARY_LIFE.tumbles)} * (in.paint.a - 0.5);
+    let tumbles = in.paint.a * 40.0 + turnsToEye * gone() * ${f(SANCTUARY_LIFE.tumbles)} * (in.paint.a - 0.5);
     let petal = (corner - 0.5) * vec2f(${f(SANCTUARY_LIFE.petalSlim)}, 1.0);
     let spun = vec2f(petal.x * cos(tumbles) - petal.y * sin(tumbles), petal.x * sin(tumbles) + petal.y * cos(tumbles));
     let faced = middle + (facing.right * spun.x + facing.upward * spun.y) * max(half * 1.7, least);
     world = mix(world, faced, turnsToEye);
+  }
+  if (kind == PETAL) {
+    middle = worldOf(sanctuary.petal.xyz + raised);
+    let facing = facingEye(middle);
+    let tall = max(${f(GIFT.tall)}, distance(middle, frame.camera.xyz) * ${f(SANCTUARY_LIFE.leastAngle)}) * sanctuary.petal.w;
+    let tilt = sanctuary.gift.x;
+    let petal = (corner - 0.5) * vec2f(${f(GIFT.slim)} * mix(${f(GIFT.edgeOn)}, 1.0, cos(tilt)), 1.0) * tall;
+    world = middle + facing.right * (petal.x * cos(tilt) - petal.y * sin(tilt)) + facing.upward * (petal.x * sin(tilt) + petal.y * cos(tilt));
+    turnsToEye = 1.0;
+    out.light.y = ${f(GIFT.petalGlow)};
   }
   if (kind == EMBER) {
     let ember = emberOf(in.middle, in.paint.a);
@@ -412,6 +359,17 @@ fn bristles(in: StrokeOut) -> f32 {
     return 0.0;
   }
   return 0.82 + 0.34 * ownRoll(in.own + floor(in.stroke.x * 5.0) * 0.271, 4.0);
+}
+
+fn petalPaint(in: StrokeOut) -> vec3f {
+  let across = abs(in.stroke.x * 2.0 - 1.0);
+  let ahead = in.stroke.y * 2.0 - 1.0;
+  let wide = sqrt(max(1.0 - ahead * ahead, 0.0)) * (1.0 - ${f(GIFT.narrows)} * (1.0 - ahead));
+  if (across > wide || ahead > 1.0 - max(${f(GIFT.notch)} - across * ${f(GIFT.notchSlope)}, 0.0)) {
+    discard;
+    return vec3f(0.0);
+  }
+  return mix(vec3f(1.0), in.color, 1.0 - ${f(GIFT.pale)} * (1.0 - across) * (0.5 + 0.5 * ahead));
 }
 
 fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
@@ -497,6 +455,10 @@ fn strokeFragment(in: StrokeOut) -> @location(0) vec4f {
       return vec4f(0.0, 0.0, 0.0, 1.0);
     }
     return vec4f(EMBER_LIGHT * in.light.y * (1.25 - away), 1.0);
+  }
+  if (in.stuff == PETAL) {
+    let color = petalPaint(in);
+    return vec4f(strokeLight(in, color) + color * in.light.y * ${f(SANCTUARY_LOOK.flightGlow)}, 1.0);
   }
   if (isStroke(in.stuff)) {
     let color = in.color * bristles(in);
