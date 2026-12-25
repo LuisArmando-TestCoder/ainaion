@@ -1,23 +1,24 @@
-/** @central Plays the notes the conductor hands over. Each voice is one function that builds a note, lets it ring and lets go of it: the high voice, the long brass, the voice in the middle that sings like a whale but only on the notes of the song, the choir that opens its mouth above them, and for the machines drums and a saw bass whose filter sways slowly so that it strokes the ear. */
+/** @central Plays the notes the conductor hands over. The higher a tone, the quieter it is: `airiness` tilts every tone and overtone down above a full voice, so the highs keep their place without ever leading. Each voice is one function that builds a note, lets it ring and lets go of it: the high voice, the long brass, the voice in the middle that sings like a whale but only on the notes of the song, the choir that opens its mouth above them, and for the machines drums and a saw bass whose filter sways slowly so that it strokes the ear. */
 import { brassSwell, hertzOf, type Mood, type Machine } from '../../../engine/music/index.ts';
 import { smoothstep } from '../../../engine/math/index.ts';
 import type { Instrument } from './timbres.ts';
 import { type Hand, type Rocking, rockingAt, rockingCurve } from './vibrato.ts';
 
 export const VOICES = {
-  high: { level: 0.1, aside: 0.55, quietest: 1e-3, lastRings: 1.6, together: 0.6 },
+  high: { level: 0.085, fullHertz: 330, tilts: 1.15, aside: 0.55, quietest: 1e-3, lastRings: 1.6, together: 0.6 },
   brass: { level: 0.072, harmonics: 14, falls: 1.15, twinCents: 7, closedHertz: 170, opensBy: 1100, points: 96, vibratoHertz: 5.5, vibratoCents: 9 },
   middle: { level: 0.1, pointsPerSecond: 60, restsShare: 0.62, driftCents: 9, driftHertz: 0.37, rocksHertz: 5.6, rocksCents: 22, opensFrom: 1.8, opensTo: 5, breath: 0.14, tiredBreath: 0.55, risesBy: 0.3, fallsFrom: 0.62 },
   kick: { level: 0.17, from: 118, to: 46, dropsSeconds: 0.055, seconds: 0.3 },
   duck: { fallsSeconds: 0.008, staysSeconds: 0.07, returnsSeconds: 0.09 },
   snare: { level: 0.09, hertz: 1900, bodyHertz: 185, body: 0.5, seconds: 0.2 },
-  hat: { level: 0.028, hertz: 7600, seconds: 0.055 },
-  choir: { level: 0.05, twinCents: 11, formants: [620, 1080], sharpness: 2.2, vibratoHertz: 5.2, vibratoCents: 12, points: 64 },
+  hat: { level: 0.012, hertz: 6200, seconds: 0.055 },
+  choir: { level: 0.036, twinCents: 11, formants: [620, 1080], sharpness: 2.2, vibratoHertz: 5.2, vibratoCents: 12, points: 64 },
   bass: { level: 0.075, twinCents: 9, lowHertz: 190, highHertz: 1500, sharpness: 4, attack: 0.012, release: 0.08, under: 0.4 },
 } as const;
 
 const TAU = 2 * Math.PI;
 const MIDDLE_HARMONICS = [0, 1, 0.2, 0.12, 0.06, 0.02];
+export const airiness = (hertz: number): number => Math.min(1, (VOICES.high.fullHertz / hertz) ** VOICES.high.tilts);
 const cents = (value: number): number => 2 ** (value / 1200);
 
 export interface Struck {
@@ -74,7 +75,7 @@ export function playHigh(context: BaseAudioContext, into: AudioNode, { overtones
       const tone = new OscillatorNode(context, { type: wave, frequency: hertz * ratio });
       if (vibrato || hand.offCents !== 0) tone.detune.setValueCurveAtTime(rockingCurve(hand, vibrato, lasts), starts, lasts);
       const swell = new GainNode(context, { gain: 0 });
-      const peak = (loudness * share * (player === 0 ? 1 : VOICES.high.together)) / Math.sqrt(hands.length);
+      const peak = (loudness * share * airiness(hertz * ratio) * (player === 0 ? 1 : VOICES.high.together)) / Math.sqrt(hands.length);
       swell.gain.setValueAtTime(0, starts);
       swell.gain.linearRampToValueAtTime(peak, starts + attack);
       swell.gain.setValueAtTime(peak, starts + held);
@@ -150,7 +151,7 @@ export function playChoir(context: BaseAudioContext, into: AudioNode, wave: Peri
   swell.connect(into);
   const mouths = formants.map((frequency) => new BiquadFilterNode(context, { type: 'peaking', frequency, Q: sharpness, gain: 7 }));
   const [throat, lips] = mouths as [BiquadFilterNode, BiquadFilterNode];
-  throat.connect(lips).connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 3200, Q: 0.5 })).connect(swell);
+  throat.connect(lips).connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 2000, Q: 0.5 })).connect(swell);
   const vibrato = new OscillatorNode(context, { frequency: vibratoHertz });
   const shakes = new GainNode(context, { gain: vibratoCents });
   vibrato.connect(shakes);

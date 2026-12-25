@@ -22,6 +22,9 @@ const BUDGET = {
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
+const places = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(BUDGET);
+const unknown = places.filter((place) => !BUDGET[place]);
+if (unknown.length > 0) throw new Error(`No budget for ${unknown.join(', ')}`);
 
 function countWork() {
   const work = { isCounting: false, passes: 0, draws: [] };
@@ -105,7 +108,8 @@ await page.evaluateOnNewDocument(countWork);
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 900000 });
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
-for (const [place, budget] of Object.entries(BUDGET)) {
+for (const place of places) {
+  const budget = BUDGET[place];
   const { passes, parts } = await page.evaluate((at, picture, hour) => window.workOf(at, picture, hour), place, PICTURE, budget.hour);
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const isInside = points > 0 && points <= budget.points && passes <= budget.passes;

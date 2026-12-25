@@ -5,7 +5,7 @@ import { barSeconds, brassSwell, classOf, type Conducted, CONDUCTOR, createCondu
 import { WHALE_CHOIR } from '../src/app/audio/whale-choir.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 import { handsOf, rockingAt, rockingCurve, VIBRATO } from '../src/app/audio/music/vibrato.ts';
-import { glidingPitch, middleSwell } from '../src/app/audio/music/voices.ts';
+import { airiness, glidingPitch, middleSwell, VOICES } from '../src/app/audio/music/voices.ts';
 import { INSTRUMENTS } from '../src/app/audio/music/timbres.ts';
 import { mixFor, swellsFor, worldFor } from '../src/app/audio/music/mix.ts';
 
@@ -270,4 +270,10 @@ test('a group of players never rocks as one hand, and stays within what violinis
     assert.ok(hand.hertz >= 5 && hand.hertz <= 8);
     assert.ok(Math.max(...rockingCurve(hand, 'closing', 3).map(Math.abs)) <= VIBRATO.cents[1] + VIBRATO.groupCents);
   });
+});
+
+test('the highs keep their place but never lead: each octave above a full voice is at least 6 dB quieter, and none is lost', () => {
+  const octaves = [440, 880, 1760, 3520].map(airiness);
+  octaves.forEach((share, index) => assert.ok(share > 0 && (index === 0 || share <= octaves[index - 1]! / 2)));
+  assert.equal(airiness(VOICES.high.fullHertz / 2), 1);
 });
