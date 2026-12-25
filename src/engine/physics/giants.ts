@@ -47,6 +47,7 @@ export interface GiantHeard {
 }
 
 export interface Giants {
+  readonly attend: (to: Vec3 | null) => void;
   readonly skip: (metres: number) => void;
   readonly each: readonly Giant[];
   readonly step: (seconds: number, now: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
@@ -113,6 +114,7 @@ export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripp
 
   return {
     each: pair.giants,
+    attend: pair.attend,
     skip: pair.skip,
     step: (seconds, now, windAt, eyes) => {
       pair.step(seconds, windAt, eyes);

@@ -28,9 +28,15 @@ export const FLUTTER = { gusts: 0.8, seconds: 5.3, perJoint: 0.7, perChain: 1.9 
 
 export const WING_BREATH = { radians: 0.035, seconds: 7.4 } as const;
 
+export interface LooseBuild {
+  readonly height: number;
+  readonly quickness: number;
+}
+
 export interface LooseParts {
   readonly bones: readonly number[];
   readonly settle: (placed: PlacedGiant) => void;
+  readonly carry: () => void;
   readonly step: (placed: PlacedGiant, wind: Vec3, seconds: number) => void;
 }
 
@@ -82,7 +88,7 @@ function chainsOf({ bones }: GiantAsset): Chains {
   return { depth, seat, carrier, share: depth.map((value, index) => value / deepest[seat[index]!]!) };
 }
 
-function jointsOf(asset: GiantAsset): readonly Joint[] {
+function jointsOf(asset: GiantAsset, { height, quickness }: LooseBuild): readonly Joint[] {
   const { depth, share, seat, carrier } = chainsOf(asset);
   return asset.bones.flatMap(({ limb, parent, at }, bone): readonly Joint[] => {
     if (parent < 0) return [];
@@ -92,10 +98,10 @@ function jointsOf(asset: GiantAsset): readonly Joint[] {
     const looseness = LOOSE[kind];
     return [{
       ...looseness, bone, parent, carrier: carrier[bone]!, seat: seat[bone]!, depth: depth[bone]!,
-      fromCarrier: scale(sub(at, asset.bones[carrier[bone]!]!.at), GIANT.height),
+      fromCarrier: scale(sub(at, asset.bones[carrier[bone]!]!.at), height),
       rest: normalize(asset.offsets[bone]!),
-      metres: length(asset.offsets[bone]!) * GIANT.height,
-      rate: looseness.springs + (looseness.tipSprings - looseness.springs) * share[bone]!,
+      metres: length(asset.offsets[bone]!) * height,
+      rate: (looseness.springs + (looseness.tipSprings - looseness.springs) * share[bone]!) * quickness,
       breathes: kind === 'wing' ? WING_BREATH.radians : 0,
     }];
   });
@@ -111,8 +117,10 @@ function bentBy(rest: Vec3, bend: Vec3): Quaternion {
   return turnBetween(rest, size > 0 ? rotateAround(rest, normalize(cross(rest, bend)), size) : rest);
 }
 
-export function createLooseParts(asset: GiantAsset): LooseParts {
-  const joints = jointsOf(asset);
+const FULL_SIZE: LooseBuild = { height: GIANT.height, quickness: 1 };
+
+export function createLooseParts(asset: GiantAsset, build: LooseBuild = FULL_SIZE): LooseParts {
+  const joints = jointsOf(asset, build);
   const bends: Vec3[] = asset.bones.map(() => NONE);
   const speeds: Vec3[] = asset.bones.map(() => NONE);
   const motions = new Map<number, Motion>();
@@ -151,8 +159,9 @@ export function createLooseParts(asset: GiantAsset): LooseParts {
       [bends, speeds].forEach((state) => state.fill(NONE));
       lay(placed, () => NONE);
     },
+    carry: () => motions.clear(),
     step: (placed, wind, seconds) => {
-      elapsed += seconds;
+      elapsed += seconds * build.quickness;
       joints.forEach((joint) => {
         const { bone, parent, rest, rate, damping, follows, mostBend } = joint;
         const target = softly(tangentPart(add(pushOn(joint, placed, wind, seconds), scale(bends[parent]!, follows)), rest), mostBend);

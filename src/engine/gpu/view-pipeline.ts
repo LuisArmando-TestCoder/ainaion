@@ -228,7 +228,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const gliderTriangles = runs('glider') ? glider.draw(pass, view) : 0;
     if (runs('wendigo')) wendigo.draw(pass);
     const shipTriangles = runs('great ship') ? greatShip.draw(pass) : 0;
-    const giantTriangles = runs('giants') ? giants.draw(pass) + giantWater.draw(pass) : 0;
+    const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
     if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (runs('butterflies')) butterflies.draw(pass);
     if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
@@ -319,9 +319,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     confine(pass, region, scene.color);
     const triangles = caves.drawSolids(pass, view, seen);
     if (runs('glider')) glider.draw(pass, view);
+    const giantTriangles = runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
-    return { triangles };
+    return { triangles: triangles + giantTriangles };
   };
 
   const caveAir = (seen: CaveSeen): Stage => ({ view, scene, output, region, encoder }) => {

@@ -24,6 +24,7 @@ export interface DebugState {
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly meeting: { readonly isInRoom: boolean; readonly holdsCamera: boolean; readonly errand: string; readonly metres: number; readonly openness: number } | null;
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
+  readonly littleGiant: { readonly isFriend: boolean; readonly presence: number; readonly at: readonly number[] | null; readonly meeting: number | null };
   readonly nightwings: readonly { readonly isFrightened: boolean; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
@@ -44,6 +45,7 @@ export interface DebugHandle {
   readonly pickWay: (way: Way) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
   readonly caves: () => CaveLandmarks | undefined;
+  readonly befriendLittleGiant: () => void;
   readonly rests: () => readonly RestingPlace[];
   readonly sit: () => boolean;
   readonly timber: () => { readonly decks: readonly (readonly (readonly [number, number, number])[])[]; readonly lastCanyon: LastCanyon | undefined; readonly awake: number; readonly fallen: number };
@@ -120,6 +122,7 @@ export interface DebugHooks {
   readonly timber: DebugHandle['timber'];
   readonly rests: DebugHandle['rests'];
   readonly sit: DebugHandle['sit'];
+  readonly befriendLittleGiant: DebugHandle['befriendLittleGiant'];
   readonly drawInto: (output: GPUTexture) => void;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
@@ -150,6 +153,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     timber: hooks.timber,
     rests: hooks.rests,
     sit: hooks.sit,
+    befriendLittleGiant: hooks.befriendLittleGiant,
     watchCreature: hooks.watchCreature,
     watchWhale: hooks.watchWhale,
     watchShip: hooks.watchShip,

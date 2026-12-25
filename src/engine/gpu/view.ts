@@ -2,6 +2,7 @@
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { StruckRocks } from './meteorite-pass.ts';
 import type { Mat4, Vec3 } from '../math/mat4.ts';
+import type { Colour } from '../world/colour.ts';
 import type { Rush } from '../world/hyperdrive.ts';
 import type { Plot } from '../world/forest.ts';
 import type { MedusaPose } from '../world/medusa.ts';
@@ -112,6 +113,9 @@ export interface WendigoCopy {
 export interface GiantShown {
   readonly bones: Float32Array;
   readonly levels: readonly LevelShown[];
+  readonly clip: Plane;
+  readonly height: number;
+  readonly hall: Colour | null;
 }
 
 export interface DugView {

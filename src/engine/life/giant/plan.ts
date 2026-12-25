@@ -27,6 +27,8 @@ export const GIANT = {
   gazeSeconds: 41,
 } as const;
 
+export const GIANT_REST = { slowsSeconds: 2.2, stopsBelow: 0.02, settlesSeconds: 2.6, looksAside: 0.85, singsUp: 0.3, breathes: 0.05, breathSeconds: 9 } as const;
+
 export const LEG_NAMES = ['hind left', 'fore left', 'hind right', 'fore right'] as const;
 export type LegName = (typeof LEG_NAMES)[number];
 

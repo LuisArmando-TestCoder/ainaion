@@ -34,7 +34,7 @@ export interface Caverns {
   readonly isBeneath: () => boolean;
   readonly dripped: (being: Vec3, seconds: number) => readonly Drip[];
   readonly falling: (sinceStep: number) => FallingDrops | undefined;
-  readonly withCaves: (land: Ground) => Ground;
+  readonly withCaves: (land: Ground, standing?: () => Vec3) => Ground;
   readonly holdsRock: (point: Vec3) => boolean;
   readonly sight: (open: Sight) => Sight;
   readonly placeAt: (at: readonly [x: number, z: number]) => Vec3 | undefined;
@@ -149,19 +149,23 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     isBeneath: () => isBeneath,
     dripped: (being, seconds) => (isBeneath && drips ? drips.step(space.localOf(being), seconds) : []).map(({ at, ...landing }) => ({ ...landing, position: space.worldOf(at) })),
     falling: (sinceStep) => (isBeneath ? drips?.falling(sinceStep) : undefined),
-    withCaves: (land) => ({
-      ...land,
-      get sea() {
-        return isBeneath ? waterLevel : (land.sea ?? -Infinity);
-      },
-      under: (direction) => (isBeneath ? { radius: beneath(direction) } : { radius: landUnder(direction, land.under(direction).radius) }),
-      looseAt: (direction) => (isBeneath ? 0 : (land.looseAt?.(direction) ?? 0)),
-      kindAt: (direction) => {
-        if (isBeneath) return 'rock';
-        const radius = land.under(direction).radius;
-        return landUnder(direction, radius) > radius ? 'rock' : (land.kindAt?.(direction) ?? 'rock');
-      },
-    }),
+    withCaves: (land, standing) => {
+      const isUnder = (): boolean => (standing ? space.holds(standing()) : isBeneath);
+      const levelNow = (): number => (standing ? levelOver(space.localOf(standing())) : waterLevel);
+      return {
+        ...land,
+        get sea() {
+          return isUnder() ? levelNow() : (land.sea ?? -Infinity);
+        },
+        under: (direction) => (isUnder() ? { radius: beneath(direction) } : { radius: landUnder(direction, land.under(direction).radius) }),
+        looseAt: (direction) => (isUnder() ? 0 : (land.looseAt?.(direction) ?? 0)),
+        kindAt: (direction) => {
+          if (isUnder()) return 'rock';
+          const radius = land.under(direction).radius;
+          return landUnder(direction, radius) > radius ? 'rock' : (land.kindAt?.(direction) ?? 'rock');
+        },
+      };
+    },
     holdsRock: (point) => {
       if (!floor) return false;
       const [x, y, z] = space.mouthLocalOf(point);

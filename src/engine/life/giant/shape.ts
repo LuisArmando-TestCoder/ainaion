@@ -24,9 +24,9 @@ function girthOf(name: string, limb: GiantLimb): number {
   return own in GIANT_GIRTH ? GIANT_GIRTH[own as keyof typeof GIANT_GIRTH] : GIANT_GIRTH.end;
 }
 
-export function createGiantShape(asset: GiantAsset): (placed: PlacedGiant) => readonly GiantCapsule[] {
+export function createGiantShape(asset: GiantAsset, height: number = GIANT.height, isFeathered = true): (placed: PlacedGiant) => readonly GiantCapsule[] {
   const { bones } = asset;
-  const girths = bones.map(({ name, limb }) => girthOf(name, limb) * GIANT.height);
+  const girths = bones.map(({ name, limb }) => girthOf(name, limb) * height);
   const root = giantBone(asset, 'hips');
   const rods = bones.flatMap(({ parent, limb, name }, bone) => (bone !== root && SOLID.includes(limb) && !(limb === 'body' && bones[parent]!.limb !== 'body') && name !== 'beak' ? [[parent, bone] as const] : []));
   const lastOf = new Map<number, number>();
@@ -36,6 +36,6 @@ export function createGiantShape(asset: GiantAsset): (placed: PlacedGiant) => re
     while (bones[bones[first]!.parent]!.limb === 'feather') first = bones[first]!.parent;
     lastOf.set(first, bone);
   });
-  const all = [...rods, ...lastOf.entries()];
+  const all = isFeathered ? [...rods, ...lastOf.entries()] : rods;
   return ({ places }) => all.map(([from, to]) => ({ from: places[from]!, to: places[to]!, fromRadius: girths[from]!, toRadius: girths[to]! }));
 }

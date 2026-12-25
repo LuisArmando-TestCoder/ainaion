@@ -1,10 +1,10 @@
-/** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant at one level, with the share of pixels it owns while two levels cross-fade. Until the pictures arrive a giant is plain white. */
+/** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Until the pictures arrive a giant is plain white. */
 import { GIANT } from '../life/giant/plan.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { GIANT_BONES, GIANT_COUNT, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
+import { GIANT_BONES, GIANT_COUNT, GIANT_DRAW_FLOATS, GIANT_DRAWS, GIANT_VERTEX_BYTES, giantWgsl } from './shaders/giant.wgsl.ts';
 import type { GiantShown } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 import { renderPipeline } from './late-pipeline.ts';
@@ -13,10 +13,9 @@ export { GIANT_BONES, GIANT_COUNT } from './shaders/giant.wgsl.ts';
 
 export interface GiantPass {
   readonly upload: (giants: readonly GiantShown[]) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => number;
+  readonly draw: (pass: GPURenderPassEncoder, where: 'land' | 'halls') => number;
 }
 
-const DRAW_FLOATS = 4;
 const BONE_BYTES = GIANT_BONES * DUAL_QUATERNION_FLOATS * 4;
 const FLAT_RELIEF = [128, 128, 255, 255];
 const WHITE = [225, 225, 222, 255];
@@ -34,7 +33,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, seed: 
   const vertices = filled(asset.vertices, GPUBufferUsage.VERTEX);
   const indices = filled(asset.indices, GPUBufferUsage.INDEX);
   const bones = device.createBuffer({ label, size: BONE_BYTES * GIANT_COUNT, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const drawData = new Float32Array(DRAW_FLOATS * GIANT_DRAWS);
+  const drawData = new Float32Array(GIANT_DRAW_FLOATS * GIANT_DRAWS);
   const draws = device.createBuffer({ label, size: drawData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 });
   const visibility = GPUShaderStage.FRAGMENT;
@@ -80,30 +79,28 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, seed: 
   void Promise.all([decodedTexture(device, 'rgba8unorm-srgb', asset.colour, SHEET_SIZES), decodedTexture(device, 'rgba8unorm', asset.relief, SHEET_SIZES)]).then(([colour, relief]) => {
     group = groupWith(colour, relief);
   });
-  let shownLevels: readonly number[] = [];
+  let shown: readonly { readonly level: number; readonly isInHalls: boolean }[] = [];
   return {
     upload: (giants) => {
-      const wanted = giants.flatMap(({ levels }, giant) => levels.map((shown) => ({ ...shown, giant }))).slice(0, GIANT_DRAWS);
-      shownLevels = wanted.map(({ level }) => level);
+      const wanted = giants.flatMap(({ levels, ...own }, giant) => levels.map((shown) => ({ ...shown, ...own, giant }))).slice(0, GIANT_DRAWS);
+      shown = wanted.map(({ level, hall }) => ({ level, isInHalls: hall !== null }));
       if (wanted.length === 0) return;
       giants.forEach(({ bones: turns, levels }, giant) => {
         if (levels.length > 0) device.queue.writeBuffer(bones, giant * BONE_BYTES, turns as Float32Array<ArrayBuffer>);
       });
-      wanted.forEach(({ giant, level, from, to }, draw) => drawData.set([giant, asset.levels[level]!.plain ? 1 : 0, from, to], draw * DRAW_FLOATS));
+      wanted.forEach(({ giant, level, from, to, clip, height, hall }, draw) => drawData.set([giant, asset.levels[level]!.plain ? 1 : 0, from, to, ...clip, ...(hall ?? [0, 0, 0]), hall ? 1 : 0, height], draw * GIANT_DRAW_FLOATS));
       device.queue.writeBuffer(draws, 0, drawData);
     },
-    draw: (pass) => {
-      if (shownLevels.length === 0) return 0;
+    draw: (pass, where) => {
+      const here = shown.flatMap(({ level, isInHalls }, draw) => (isInHalls === (where === 'halls') ? [{ ...asset.levels[level]!, draw }] : []));
+      if (here.length === 0) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
       pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint32');
-      shownLevels.forEach((level, draw) => {
-        const { count, first } = asset.levels[level]!;
-        pass.drawIndexed(count, 1, first, 0, draw);
-      });
-      return shownLevels.reduce((sum, level) => sum + asset.levels[level]!.count / 3, 0);
+      here.forEach(({ count, first, draw }) => pass.drawIndexed(count, 1, first, 0, draw));
+      return here.reduce((sum, { count }) => sum + count / 3, 0);
     },
   };
 }

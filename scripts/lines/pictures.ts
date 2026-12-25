@@ -366,6 +366,7 @@ export const PICTURES = {
     tree: () => picture(treeOfLight(), { pitch: 0.1, seconds: 9 }),
     monster: () => picture(wendigo(), { ...alive, seconds: 3 }),
     giant: () => picture(giant(), { ...alive, seconds: 9 }),
+    'little-giant': () => picture(joined(standing(standingStill(420), 1.7), placed(giant(520), { size: 1.25, at: [0.95, 0, 0.35] })), { ...alive, seconds: 5 }),
     nightwings: () => picture(fluttering(), { pitch: 0.24, seconds: 4 }),
     'nightwing-giant': () => picture(joined(placed(giant(420), { size: 2 }), crossing(12, 1, 0.5, 1.9, 1.5)), { ...alive, seconds: 9 }),
     'whale-rays': () => picture(beforeSun(), { ...sky, seconds: 9 }),

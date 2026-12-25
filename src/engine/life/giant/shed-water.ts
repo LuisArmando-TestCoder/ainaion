@@ -31,7 +31,7 @@ export function shedAmount(liftedFor: number, waterDepth: number): number {
 
 export function shedNow(giant: Giant, leg: LegName, depthAt: (at: Vec3) => number, secondsAgo = 0): number {
   const { liftedFor, step } = giant.footAgo(leg, secondsAgo);
-  return liftedFor > 0 ? shedAmount(liftedFor, depthAt(giant.footfall(leg, step).at)) : 0;
+  return liftedFor > 0 ? shedAmount(liftedFor, depthAt(giant.footfall(leg, step).at)) * (1 - giant.stands()) : 0;
 }
 
 export function sheddingFeet(giant: Giant, depthAt: (at: Vec3) => number, secondsAgo = 0): readonly SheddingFoot[] {

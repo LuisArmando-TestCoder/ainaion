@@ -1,12 +1,13 @@
-/** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. The farthest levels carry no pictures and are coloured from one shade per vertex. */
+/** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. The farthest levels carry no pictures and are coloured from one shade per vertex. */
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 export const GIANT_BONES = 216;
-export const GIANT_COUNT = 2;
+export const GIANT_COUNT = 4;
 export const GIANT_DRAWS = GIANT_COUNT * 2;
+export const GIANT_DRAW_FLOATS = 16;
 export const GIANT_VERTEX_BYTES = 24;
 export const GIANT_LOOK = {
   relief: 1.1,
@@ -15,16 +16,19 @@ export const GIANT_LOOK = {
   shadeTint: [0.94, 1, 1.07],
   paleTint: [1.01, 1, 0.975],
   ownShadowFrom: 0.05,
+  littleShadowFrom: 0.08,
   grainMetres: 0.22,
   grainDepth: 0.1,
   grainFadesFrom: 25,
   grainFadesTo: 70,
+  hallFromBelow: 0.7,
+  hallRim: 0.16,
 } as const;
 
 const f = (value: number): string => value.toFixed(4);
 const tint = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 
-export function giantWgsl(seed: number, height: number): string {
+export function giantWgsl(seed: number, tallest: number): string {
   return `
 ${commonWgsl(seed)}
 ${WORLD_BINDINGS_WGSL}
@@ -36,6 +40,9 @@ struct GiantDraw {
   giant: f32,
   plain: f32,
   owned: vec2f,
+  cut: vec4f,
+  hall: vec4f,
+  height: f32,
 }
 
 @group(1) @binding(0) var<storage, read> bones: array<DualQuaternion, ${GIANT_BONES * GIANT_COUNT}>;
@@ -79,7 +86,7 @@ fn boneBlend(joints: vec4u, weights: vec4f, first: u32) -> DualQuaternion {
 @vertex
 fn giantVertex(in: SkinIn, @builtin(instance_index) which: u32) -> SkinOut {
   let bone = boneBlend(in.joints, in.weights, u32(draws[which].giant) * ${GIANT_BONES}u);
-  let rest = in.position.xyz * ${f(height)};
+  let rest = in.position.xyz * draws[which].height;
   let world = rotateBy(bone.real, rest) + translationOf(bone);
   return SkinOut(frame.viewProjection * vec4f(world, 1.0), world, rotateBy(bone.real, in.normalShade.xyz), in.uv, rest, in.normalShade.w, which);
 }
@@ -101,6 +108,12 @@ fn plainColour(shade: f32) -> vec3f {
   return mix(${tint(GIANT_LOOK.shadeTint)}, ${tint(GIANT_LOOK.paleTint)}, shade) * shade;
 }
 
+fn hallLit(world: vec3f, n: vec3f, skin: vec3f, light: vec3f) -> vec3f {
+  let fromAbove = 0.5 + 0.5 * dot(n, normalize(world));
+  let edge = pow(1.0 - clamp(dot(n, normalize(frame.camera.xyz - world)), 0.0, 1.0), 3.0);
+  return light * (skin * mix(${f(GIANT_LOOK.hallFromBelow)}, 1.0, fromAbove) + edge * ${f(GIANT_LOOK.hallRim)});
+}
+
 fn ownedPixel(pixel: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(floor(pixel), vec2f(0.06711056, 0.00583715))));
 }
@@ -113,15 +126,23 @@ fn giantFragment(in: SkinOut) -> @location(0) vec4f {
   let smoothNormal = normalize(in.normal);
   let n = select(bumped(in.world, smoothNormal, in.uv, bump), smoothNormal, draw.plain > 0.5);
   let owner = ownedPixel(in.clip.xy);
-  if (owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world)) {
+  if (owner < draw.owned.x || owner >= draw.owned.y || cutAway(in.world) || dot(draw.cut.xyz, in.world) + draw.cut.w < 0.0) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  let nearness = 1.0 - smoothstep(${f(GIANT_LOOK.grainFadesFrom)}, ${f(GIANT_LOOK.grainFadesTo)}, distance(in.world, frame.camera.xyz));
-  let grain = gradientNoise3(in.rest * vec3f(1.0, 0.25, 1.0) / ${f(GIANT_LOOK.grainMetres)}, 151u) + 0.5 * gradientNoise3(in.rest / ${f(GIANT_LOOK.grainMetres * 0.31)}, 152u);
+  let grown = sqrt(draw.height / ${f(tallest)});
+  let nearness = 1.0 - smoothstep(${f(GIANT_LOOK.grainFadesFrom)}, ${f(GIANT_LOOK.grainFadesTo)}, distance(in.world, frame.camera.xyz) / grown);
+  let grained = in.rest / (${f(GIANT_LOOK.grainMetres)} * grown);
+  let grain = gradientNoise3(grained * vec3f(1.0, 0.25, 1.0), 151u) + 0.5 * gradientNoise3(grained / 0.31, 152u);
   let base = select(picture, plainColour(in.shade), draw.plain > 0.5) * ${f(GIANT_LOOK.lift)} + ${f(GIANT_LOOK.darkest)};
-  largeShadowStartsAt = ${f(GIANT_LOOK.ownShadowFrom * height)};
-  return vec4f(litSurface(in.world, n, base * (1.0 + grain * nearness * ${f(GIANT_LOOK.grainDepth)}), 1.0), 1.0);
+  let skin = base * (1.0 + grain * nearness * ${f(GIANT_LOOK.grainDepth)});
+  if (draw.hall.w > 0.0) {
+    return vec4f(hallLit(in.world, n, skin, draw.hall.rgb), 1.0);
+  }
+  let isGreat = draw.height > ${f(tallest / 2)};
+  largeShadowStartsAt = select(0.0, ${f(GIANT_LOOK.ownShadowFrom)} * draw.height, isGreat);
+  smallShadowStartsAt = select(${f(GIANT_LOOK.littleShadowFrom)} * draw.height, 0.0, isGreat);
+  return vec4f(litSurface(in.world, n, skin, 1.0), 1.0);
 }
 `;
 }

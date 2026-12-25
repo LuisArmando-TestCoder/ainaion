@@ -1,4 +1,4 @@
-/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it. The staff glider is the one flat caster: a sun ray is met with the plane of each wing, and its distance from the wing's three fans sets the edge, so the shadow has the wings' shape and softens as they climb. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
+/** @central Soft sun shadows cast by things that are not terrain. The being and the creatures are capsules, so the closest pass of a sun ray to each one is solved exactly; a sanctuary is a small volume of shade in its own frame, stone and leaves apart, that a sun ray is marched through; the meadow trees are a picture of their depth seen from the sun, in tree-shade.wgsl.ts. How closely a ray passes sets how soft the shadow is. A body wider than `largeFrom` throws its shadow farther and is looked for from farther away, and what is part of it starts its own ray `largeShadowStartsAt` metres out, so it shades itself without its own capsules swallowing it; `smallShadowStartsAt` does the same for the little giant. The staff glider is the one flat caster: a sun ray is met with the plane of each wing, and its distance from the wing's three fans sets the edge, so the shadow has the wings' shape and softens as they climb. Bodies move every frame, so anything that stores a shadow may only include STANDING_SHADOW_WGSL. */
 import { SHADE_VOLUME } from '../../mesh/sanctuary/model.ts';
 import { FANS_A_SIDE, GLIDER } from '../../world/glider.ts';
 import { TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
@@ -91,6 +91,7 @@ fn rayNears(origin: vec3f, direction: vec3f, bounds: vec4f, farthest: f32) -> bo
 
 const BODIES_WGSL = `
 var<private> largeShadowStartsAt: f32 = 0.0;
+var<private> smallShadowStartsAt: f32 = 0.0;
 
 fn capsulePass(origin: vec3f, direction: vec3f, capsule: CasterCapsule) -> f32 {
   let axis = capsule.tip.xyz - capsule.tail.xyz;
@@ -163,7 +164,7 @@ fn bodiesShadow(origin: vec3f, direction: vec3f) -> f32 {
     if (away > group.span.w || !rayNears(origin, direction, group.bounds, group.span.z)) {
       continue;
     }
-    let start = origin + direction * select(0.0, largeShadowStartsAt, group.bounds.w > ${f(CASTERS.largeFrom)});
+    let start = origin + direction * select(smallShadowStartsAt, largeShadowStartsAt, group.bounds.w > ${f(CASTERS.largeFrom)});
     let first = i32(group.span.x);
     for (var c = first; c < first + i32(group.span.y); c++) {
       lit = min(lit, capsulePass(start, direction, casters.capsules[c]));

@@ -64,6 +64,7 @@ export interface Self {
 
 export interface Simulation {
   readonly ground: Ground;
+  readonly groundUnder: (standing: () => Vec3) => Ground;
   readonly footprints: FootprintField;
   readonly isOnFoot: () => boolean;
   readonly footDrags: () => readonly FootDrag[];
@@ -226,6 +227,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ground = caverns?.withCaves(decked) ?? decked;
+  const groundUnder = (standing: () => Vec3): Ground => {
+    const own = timbers?.withDecksUnder(land, standing) ?? land;
+    return caverns?.withCaves(own, standing) ?? own;
+  };
   caverns?.attend(start);
   const footprints = createFootprintField();
   const ripples = createRippleField();
@@ -449,6 +454,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
   return {
     ground,
+    groundUnder,
     footprints,
     ripples,
     wind,

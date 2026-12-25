@@ -10,10 +10,10 @@ import { SWIM } from '../engine/anim/index.ts';
 import { DRAWN_BONES, lungFill, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
-import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
+import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
-import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating } from '../engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf } from '../engine/world/index.ts';
+import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant } from '../engine/physics/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -54,6 +54,7 @@ import { NIGHTWING_VIEW, type NightwingView, nightwingView } from './nightwing-v
 import { createNightwings } from './nightwings.ts';
 import { buildFrameView } from './frame-view.ts';
 import { createShownGiants } from './giants-shown.ts';
+import { createShownLittleGiant, LITTLE_SHOWN } from './little-giant-shown.ts';
 import { type Gateways, lensOf, type RoomSeen } from './portal-views.ts';
 import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel, sightThrough } from './portal-travel.ts';
@@ -66,7 +67,7 @@ import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
-import { type Listening, QUIET } from '../engine/music/index.ts';
+import { DUET, type Listening, QUIET } from '../engine/music/index.ts';
 import { createListener } from './listening.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
@@ -232,7 +233,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
-  const caverns = createCaverns(caveRoom, caveShape, planGallery());
+  const gallery = planGallery();
+  const caverns = createCaverns(caveRoom, caveShape, gallery);
   const caveMiddle = normalize(caveRoom.mouthWorldOf(CAVE_MOUTH.centre));
   const openGround: typeof freeGround = (direction, metres) => freeGround(direction, metres) && distanceBetween(direction, caveMiddle) * PLANET.radius > metres + CAVE_MOUTH.clears;
   const walkways = walkwaysOf(timberwork, temple);
@@ -331,6 +333,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const host = createWendigo(wendigoAsset, room.simulation.monster(), room.simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
+  const littleGiant = createLittleGiant(giantAsset, simulation.groundUnder, simulation.walker().position);
+  const shownLittleGiant = createShownLittleGiant(littleGiant, giantAsset, caveView);
+  const meetings = createMeetings(DUET.seconds);
   const obstacles = createNightwingObstacles(giants, wendigo);
   const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -559,7 +564,18 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     gliderElement.dataset.help = help;
     if (help !== 'none') gliderElement.dataset.shows = help;
   };
-  let isAwaitedInGallery = false;
+  let awaitedPlace: 'gallery' | 'little-giant' | undefined;
+  const visitLittleGiant = (): boolean => {
+    if (littleGiant.isFriend()) {
+      littleGiant.call();
+      return true;
+    }
+    const waits = cavePlay.littleOnesPlace(caveRoom);
+    if (!waits) return enterCaves('gallery');
+    perchAt(add(waits.at, scaled(waits.facing, CAVE_PLAY.before.little)), scaled(waits.facing, -1));
+    input.lookTo(0, CAVE_PLAY.lookUp);
+    return true;
+  };
   const enterCaves = (place: 'cave' | 'gallery'): boolean => {
     const { at, facing } = cavePlay.wayTo(place, caveRoom);
     perchAt(at, facing);
@@ -567,8 +583,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return true;
   };
   const awaited = cavesLoading.then(() => {
-    if (isAwaitedInGallery) enterCaves('gallery');
-    isAwaitedInGallery = false;
+    const waits = cavePlay.littleOnesPlace(caveRoom);
+    if (waits) littleGiant.waitAt(waits.at, waits.facing);
+    if (awaitedPlace === 'gallery') enterCaves('gallery');
+    if (awaitedPlace === 'little-giant') visitLittleGiant();
+    awaitedPlace = undefined;
   });
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
   const seatElement = document.getElementById('seat');
@@ -585,7 +604,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
-        isAwaitedInGallery = place === 'gallery' && !caverns.isOpen();
+        awaitedPlace = (place === 'gallery' || place === 'little-giant') && !caverns.isOpen() ? place : undefined;
         ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
@@ -614,6 +633,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
           return true;
         }
         if (place === 'cave' || place === 'gallery') return enterCaves(place);
+        if (place === 'little-giant') return visitLittleGiant();
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {
           const under = normalize(shoal.middleOf(0));
@@ -830,7 +850,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const caveHeard = isOutside && caverns.isOpen() ? caveView.seenFrom(ears.eye, position) : undefined;
     const isByCaves = caveHeard !== undefined || length(sub(ears.eye, caveRoom.mouthFoot)) < CAVE_ECHO.opensWithin;
     const closeness = walls.step(head, [...whales.map(({ at }) => at), ...treading.map((tread) => tread.position)], seconds);
-    const meeting = null;
+    const meeting = meetings.now();
     sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...heard.noises(), ...monsters], limbsInWater: heard.limbsInWater(), giants: treading, ship: adventure.heard(), water: heard.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), shrines, meeting, echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: isOutside ? kindUnder(position) : 'rock', snowfall: isOutside ? snowfallHeard(ears.eye, closeness.openness) : 0, windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
     return { whales, treading, closeness, caveHeard, meeting };
   };
@@ -869,6 +889,20 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       seconds,
     );
     sound.score(listening);
+  };
+  const stepLittleGiant = (crossed: Crossing | null, meeting: GiantMeeting | null, seconds: number): void => {
+    const walker = simulation.walker();
+    const { eye, target } = travel.inBeingSpace(camera.pose());
+    const looking = normalize(sub(target, eye));
+    littleGiant.step({
+      friend: { at: walker.position, heading: walker.forward, speed: Math.abs(walker.speed), head: simulation.body().head, isOnFoot: simulation.isOnFoot() && (walker.grounded || walker.swim > 0.5) },
+      crossed,
+      doors: pair,
+      isSeen: (at) => dot(normalize(sub(at, eye)), looking) > LITTLE_SHOWN.seenWithin && sight.clear(eye, at),
+      wind: simulation.wind.at(walker.position),
+      song: meeting && { to: meeting.big, share: singingShare(meeting) },
+    }, seconds);
+    shownLittleGiant.look(cameraPose().eye, cameraPose().fieldOfView, seconds);
   };
   const advance = (seconds: number): void => {
     previous = snapshot();
@@ -913,7 +947,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
     stepLife(seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds, isFlying, isPiloting ? null : simulation.seating.faces());
+    const crossed = isCarried || !pair ? null : crossingOf(pair, before, simulation.walker().position);
     if (!isCarried) travel.beingMoved(before, simulation.walker().position);
+    const meeting = meetings.now();
+    stepLittleGiant(crossed, meeting, seconds);
+    giants.attend(meetings.step(littleGiant.isFriend() && littleGiant.presence() > 0 ? littleGiant.beak() : null, giants.each.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), seconds)?.little ?? null);
     const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival;
     const { position: feet, forward, grounded } = simulation.walker();
     revealing.step({ feet, forward }, isFreeOnFoot, seconds);
@@ -931,7 +969,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const walker = simulation.walker();
     const { head } = simulation.body();
     const ears = travel.inBeingSpace(camera.pose());
-    followJourney(ears, hear(simulation, wendigo.noises(), ears, seconds), seconds);
+    followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds), seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
@@ -975,7 +1013,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(shown.camera.eye) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() ? new Set([...skips, 'figure' as const]) : skips;
@@ -1041,6 +1079,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     caves: () => (caverns.isOpen() ? { newts: newts?.each().map(({ body }) => caveRoom.localOf(body.spine[4]!)) ?? [], mouth: caveRoom.mouthFoot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL } : undefined),
     rests: () => restingPlacesOf(temple),
     sit: simulation.turnSeat,
+    befriendLittleGiant: littleGiant.befriend,
     timber: () => ({ decks: timberwork.decks.map(({ at }) => at), lastCanyon: survey.timber.lastCanyon, awake: timbers.awake(), fallen: timbers.fallen().length }),
     setView: (zoom, orbit, pitch = 0) => {
       input.setZoom(zoom);
@@ -1099,6 +1138,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         monster: monsterState(simulation),
         meeting: isInRoom || arrival ? { isInRoom, holdsCamera: holdsCamera(), ...monsterState(room.simulation) } : null,
         giants: giants.each.map((giant, index) => ({ metres: Number(distanceBetween(giant.middle(), walker.position).toFixed(1)), awake: giant.isAwake(), travelled: Number(giant.travelled().toFixed(1)), levels: shownGiants.shown(0, 1)[index]!.levels.map(({ level }) => level) })),
+        littleGiant: { isFriend: littleGiant.isFriend(), presence: littleGiant.presence(), at: littleGiant.at(), meeting: meetings.now()?.secondsIn ?? null },
         nightwings: nightwings.flocks().map((flock) => ({ isFrightened: flock.isFrightened(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),
         creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };

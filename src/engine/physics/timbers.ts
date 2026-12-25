@@ -53,6 +53,7 @@ export interface Timbers {
   readonly attend: (walker: WalkerState | null) => void;
   readonly expect: (position: Vec3) => void;
   readonly withDecks: (land: Ground) => Ground;
+  readonly withDecksUnder: (land: Ground, standing: () => Vec3) => Ground;
   readonly kept: (walker: WalkerState, land: Ground) => WalkerState;
   readonly holds: (position: Vec3) => boolean;
   readonly step: (being: { readonly walker: WalkerState; readonly body: BodyPose; readonly bodyBefore: BodyPose; readonly steps: number } | null, land: Ground, wind: Vec3, seconds: number) => readonly Knock[];
@@ -268,6 +269,16 @@ export function createTimbers(work: Timberwork): Timbers {
       kindAt: (direction) => {
         const deck = isOnDeck ? deckRadius(normalize(direction)) : undefined;
         return deck && deck.radius >= land.under(direction).radius ? 'wood' : land.kindAt?.(direction) ?? 'rock';
+      },
+    }),
+    withDecksUnder: (land, standing) => ({
+      ...land,
+      under: (direction) => {
+        const bare = land.under(direction);
+        const from = standing();
+        if (!isNearTimber(from)) return bare;
+        const highest = length(from) + STEP_UP;
+        return floors.at(normalize(direction), liftOf).reduce((best, floor) => (isInside(decks[floor.deck]!, floor) && floor.radius <= highest && floor.radius > best.radius ? { radius: floor.radius } : best), bare);
       },
     }),
     kept: (stepped, land) => {
