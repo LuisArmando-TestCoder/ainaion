@@ -33,6 +33,6 @@ export function isPlace(planet: Planet, place: Place, direction: Vec3, swimDepth
   return depth < -SHORE_MARGIN && groundKindAt(planet, direction) === (place satisfies GroundKind);
 }
 
-export function nearestPlace(planet: Planet, place: Place, origin: Vec3, swimDepth: number): Vec3 | null {
-  return nearestWhere(origin, (direction) => isPlace(planet, place, direction, swimDepth));
+export function nearestPlace(planet: Planet, place: Place, origin: Vec3, swimDepth: number, isWelcome: (direction: Vec3) => boolean = () => true): Vec3 | null {
+  return nearestWhere(origin, (direction) => isWelcome(direction) && isPlace(planet, place, direction, swimDepth));
 }

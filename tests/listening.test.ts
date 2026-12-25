@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { worldFor } from '../src/app/audio/music/mix.ts';
-import { type Around, createListener, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
+import { type Around, createListener, hasMusic, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
 import { MOMENTS } from '../src/app/moments.ts';
 import { DUET, type Listening } from '../src/engine/music/index.ts';
-import { add, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
-import { biomeAt, buildPlanet, CHAMBERS, gardenSites, nearestPlace, PLANET, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
+import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { biomeAt, buildPlanet, CHAMBERS, gardenSites, nearestPlace, PLACES, PLANET, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const planet = buildPlanet(WORLD_SEED);
@@ -184,4 +184,31 @@ test('no song can start in the gallery, whatever he meets there: only his steps 
     });
   }));
   assert.equal(listener().step(at(HOME), { ...NOTHING, wendigo: ahead(10) }, AIR, STEP).silence, 0);
+});
+
+test('every silence belongs to its place: whichever way he leaves it, the music and the world come back', () => {
+  const RETURNS_WITHIN = 10;
+  const seenFrom = ({ position }: Whereabouts): Looking => ({ ...NOTHING, eye: position });
+  const templeAt: Whereabouts = { ...at(HOME), position: templePlace(temple, [0, 0, 0]) };
+  const galleryAt: Whereabouts = { ...at(HOME), cave: { inward: 60, square: 1, depth: 4, toGallery: 0 } };
+  const caveAt: Whereabouts = { ...galleryAt, cave: { inward: 30, square: 0, depth: 3, toGallery: 40 } };
+  const meeting = { big: add(at(HOME).position, [0, 20, 0]), little: at(HOME).position, secondsIn: 5 };
+  const far = at(nearestPlace(planet, 'sand', HOME, 1.4, (direction) => hasMusic(temple, at(direction).position) && distanceBetween(at(direction).position, at(HOME).position) > LISTENING.duet.far + 20)!);
+  const silences = [[templeAt, AIR], [galleryAt, AIR], [at(HOME), { ...AIR, meeting }]] as const;
+  const exits = [[at(HOME), AIR], [far, AIR], [caveAt, AIR], [far, { ...AIR, meeting }]] as const;
+  for (const [silent, during] of silences) for (const stays of [0.3, 30]) for (const [outside, after] of exits) {
+    const hears = listener();
+    for (let second = 0; second < stays; second += STEP) hears.step(silent, seenFrom(silent), during, STEP);
+    for (let second = 0; second < RETURNS_WITHIN; second += STEP) hears.step(outside, seenFrom(outside), after, STEP);
+    const heard = hears.step(outside, seenFrom(outside), after, STEP);
+    assert.equal(heard.silence, 0);
+    assert.ok(heard.duet < 0.05 && worldFor({ ...heard, gaze: 0 }).world > 0.95, `${heard.duet} ${heard.hush} ${heard.rise}`);
+  }
+});
+
+test('from inside the great temple every kind of ground is found where the music plays', () => {
+  const inside = normalize(templePlace(temple, [0, 0, 0]));
+  const isWelcome = (direction: Vec3): boolean => hasMusic(temple, at(direction).position);
+  assert.ok(!isWelcome(inside));
+  for (const place of PLACES) assert.equal(listener().step(at(nearestPlace(planet, place, inside, 1.4, isWelcome)!), NOTHING, AIR, STEP).silence, 0, place);
 });
