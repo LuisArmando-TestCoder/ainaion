@@ -11,6 +11,7 @@ const MEADOW = vec3f(0.2, 0.44, 0.1);
 const MEADOW_SUN = vec3f(0.36, 0.58, 0.13);
 const STRAW = vec3f(0.66, 0.58, 0.34);
 const SNOW_LATITUDE = ${f(TERRAIN.snowLatitude)};
+const SNOW_BAND = ${f(B.snowBand)};
 const SEA_LEVEL = ${f(TERRAIN.seaLevel)};
 
 struct Biome {
@@ -23,6 +24,10 @@ struct Biome {
   straw: f32,
 }
 
+fn coldnessAt(up: vec3f, height: f32) -> f32 {
+  return abs(up.y) + ${f(TERRAIN.snowLapse)} * (height - ${f(B.snowReferenceHeight)});
+}
+
 fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let radius = length(p);
   let up = p / radius;
@@ -30,8 +35,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let height = radius - PLANET_RADIUS;
   let rocky = max(max(bareAt(up), mountBareAt(up)), smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
   let dry = greenedByMount(dryness(up * PLANET_RADIUS, SEED), up);
-  let snowLine = warmedByMount(up) + abs(up.y) + ${f(TERRAIN.snowLapse)} * (height - ${f(B.snowReferenceHeight)}) + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
-  let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + ${f(B.snowBand)}, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));
+  let snowLine = warmedByMount(up) + coldnessAt(up, height) + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
+  let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + SNOW_BAND, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));
   let edge = ${f(B.edgeNoise)} * (gradientNoise3(p * ${f(B.edgeNoiseFrequency)}, SEED + 17u) + ${f(B.edgeDetail)} * gradientNoise3(p * ${f(B.edgeDetailFrequency)}, SEED + 18u));
   let green = 1.0 - smoothstep(${f(B.meadowDryStart)}, ${f(B.meadowDryEnd)}, dry + edge);
   let tundra = smoothstep(SNOW_LATITUDE - ${f(B.tundraBand)}, SNOW_LATITUDE - ${f(B.tundraGap)}, snowLine);

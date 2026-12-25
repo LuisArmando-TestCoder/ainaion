@@ -1,6 +1,7 @@
 /** @central The public entry of engine/world: the shape and settings of the world: planet, biomes, sky, grass, wind and portals. Code outside the engine imports this layer only through here. */
 export * from './atmosphere.ts';
 export * from './biome.ts';
+export * from './snowfall.ts';
 export * from './cube-sphere.ts';
 export * from './dug-volume.ts';
 export * from './footprint.ts';

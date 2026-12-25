@@ -75,6 +75,7 @@ import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
+import { snowfallWgsl } from '../src/engine/gpu/shaders/snowfall.wgsl.ts';
 import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
@@ -98,6 +99,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'gallery works made smaller': GALLERY_SHRINK_WGSL,
   'stained glass': STAINED_GLASS_WGSL,
   'rock cast': ROCK_CAST_WGSL,
+  snowfall: snowfallWgsl(SEED),
   'storm debris': stormDebrisWgsl(SEED),
   'white room': WHITE_ROOM_BOX_WGSL,
   'white room being': whiteRoomFigureWgsl(FIGURE_BONES.length),

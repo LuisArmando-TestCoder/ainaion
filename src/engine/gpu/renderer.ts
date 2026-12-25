@@ -89,6 +89,7 @@ import { createWindTexture } from './wind-texture.ts';
 import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
 import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats } from './view.ts';
 import { createStopwatch, type PartCosts } from './stopwatch.ts';
+import { createSnowfallPass } from './snowfall-pass.ts';
 import { createStormDebrisPass } from './storm-debris-pass.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
@@ -208,6 +209,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const pits = part('pits', () => createPitPass(device, world, seed));
   const butterflies = part('butterflies', () => createButterflyPass(device, world, seed, ways.butterflies));
   const debris = part('storm debris', () => createStormDebrisPass(device, world, seed, treeSite.base));
+  const snowfall = part('snowfall', () => createSnowfallPass(device, world, seed, (direction) => surfaceRadius(planet, direction)));
   yield;
   let dugShown = -1;
   const casters = new Float32Array(CASTER_FLOATS);
@@ -273,7 +275,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,

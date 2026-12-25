@@ -18,6 +18,8 @@ export interface Biome {
 
 const noiseAt = (p: Point, frequency: number, seed: number): number => gradientNoise3(p[0] * frequency, p[1] * frequency, p[2] * frequency, seed);
 
+export const coldnessAt = (up: Point, height: number): number => Math.abs(up[1]) + TERRAIN.snowLapse * (height - B.snowReferenceHeight);
+
 export function biomeAt(p: Point, normal: Point, seed: number, hasMount = true): Biome {
   const radius = Math.hypot(...p);
   const up: Point = [p[0] / radius, p[1] / radius, p[2] / radius];
@@ -27,7 +29,7 @@ export function biomeAt(p: Point, normal: Point, seed: number, hasMount = true):
   const rocky = Math.max(striped, smoothstep(B.rockSteepStart, B.rockSteepEnd, steepness + B.rockNoise * noiseAt(p, B.rockNoiseFrequency, seed + 12)));
   const wildDry = dryness(up[0] * PLANET.radius, up[1] * PLANET.radius, up[2] * PLANET.radius, seed);
   const dry = hasMount ? greenedByMount(wildDry, up, seed) : wildDry;
-  const coldness = Math.abs(up[1]) + TERRAIN.snowLapse * (height - B.snowReferenceHeight) + B.snowNoise * noiseAt(p, B.snowNoiseFrequency, seed + 14);
+  const coldness = coldnessAt(up, height) + B.snowNoise * noiseAt(p, B.snowNoiseFrequency, seed + 14);
   const snowLine = hasMount ? warmedByMount(coldness, up, seed) : coldness;
   const snowy = smoothstep(TERRAIN.snowLatitude, TERRAIN.snowLatitude + B.snowBand, snowLine) * (1 - smoothstep(B.snowSteepStart, B.snowSteepEnd, steepness));
   const edge = B.edgeNoise * (noiseAt(p, B.edgeNoiseFrequency, seed + 17) + B.edgeDetail * noiseAt(p, B.edgeDetailFrequency, seed + 18));

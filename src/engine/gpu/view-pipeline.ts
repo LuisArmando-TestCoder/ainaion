@@ -42,6 +42,7 @@ import type { TemplePass } from './temple-pass.ts';
 import type { GliderPass } from './glider-pass.ts';
 import type { TimberPass } from './timber-pass.ts';
 import type { RockPass } from './rock-pass.ts';
+import type { SnowfallPass } from './snowfall-pass.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -58,6 +59,7 @@ export interface ScenePasses {
   readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
   readonly debris: StormDebrisPass;
+  readonly snowfall: SnowfallPass;
   readonly creatures: CreaturePass;
   readonly boats: RowboatPass;
   readonly works: MountainWorksPass;
@@ -133,7 +135,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -294,6 +296,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const drifting: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('nightwings')) nightwings.draw(encoder(), view, scene, output, region);
     if (runs('medusas')) medusas.draw(encoder(), view, scene, output, region);
+    if (runs('snowfall')) snowfall.draw(encoder(), view, scene, output, region);
     return {};
   };
 
