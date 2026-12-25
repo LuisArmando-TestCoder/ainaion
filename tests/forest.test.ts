@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { distanceBetween, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
-import { BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, clearOfTrunk, createForest, FIRST_HOME, FOREST, KINDS, kindFor, nearestMossyWood, PLANET, radiusOnTrunk, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
+import { GARDENS, gardenSites, gateOf, BAND_NAMES, BANDS, bandShare, buildPlanet, clearOfGrounds, clearOfTrunk, createForest, FIRST_HOME, FOREST, KINDS, kindFor, nearestMossyWood, PLANET, radiusOnTrunk, ringAround, surfaceRadius, TERRAIN, TREE_KINDS, type Forest, type PlantedTree } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(7);
 const glade = { up: normalize(FIRST_HOME), metres: 12 };
@@ -89,5 +89,17 @@ test('mossy ground grows leaners and dry ground grows wild crowns', () => {
 test('a tree is drawn in some band at every distance until the last band ends', () => {
   for (let metres = 0; metres < BANDS.speck.until * 0.8; metres += 0.5) {
     assert.ok(BAND_NAMES.some((band) => bandShare(band, metres) >= 0.5), `${metres} m`);
+  }
+});
+
+test('no tree stands at the gate of a garden, where whoever comes to see it arrives', () => {
+  const wood = createForest(planet, clearOfGrounds(planet));
+  for (const site of gardenSites(planet.seed)) {
+    const { at } = gateOf(site);
+    const spots = [at, ...ringAround(at, 3), ...ringAround(at, GARDENS.gateGladeMetres)];
+    for (const spot of spots) {
+      const tree = wood.treeAt(spot);
+      assert.ok(!tree || Math.acos(Math.min(1, dot(tree.up, at))) * PLANET.radius >= GARDENS.gateGladeMetres, `garden ${site.id}`);
+    }
   }
 });

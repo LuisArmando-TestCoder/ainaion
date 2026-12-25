@@ -5,6 +5,7 @@ import { biomeAt, type Biome } from './biome.ts';
 import { type Cell, createCellGrid } from './cell-grid.ts';
 import { FACES, faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
+import { gateOf } from './garden.ts';
 import { clearingsOf } from './ground.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
@@ -158,7 +159,7 @@ const collarOf = ({ kind, size }: PlantedTree): number => KINDS[kind].collar * s
 const gapBetween = (tree: PlantedTree, other: PlantedTree): number => distanceBetween(tree.foot, other.foot) - collarOf(tree) - collarOf(other);
 
 export function clearOfGrounds(planet: Planet, glades: readonly { readonly up: Vec3; readonly metres: number }[] = []): Clearance {
-  const kept = [...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), metres: GARDENS.radius })), ...clearingsOf(planet.seed).map(({ up, radius }) => ({ up, metres: radius })), ...glades];
+  const kept = [...gardenSites(planet.seed).flatMap((site) => [{ up: normalize(site.centre), metres: GARDENS.radius }, { up: gateOf(site).at, metres: GARDENS.gateGladeMetres }]), ...clearingsOf(planet.seed).map(({ up, radius }) => ({ up, metres: radius })), ...glades];
   return (direction, metres) => kept.every((ground) => metresBetween(ground.up, direction) > ground.metres + metres);
 }
 

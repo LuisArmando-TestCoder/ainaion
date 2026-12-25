@@ -33,6 +33,7 @@ export const GARDENS = {
   dotFill: 0.36,
   bedDensity: 0.9,
   gateViewMetres: 5,
+  gateGladeMetres: 7,
   dryAboveSea: 1,
   greenAboveMeadow: 0.7,
   pathTint: [0.62, 0.55, 0.44],
