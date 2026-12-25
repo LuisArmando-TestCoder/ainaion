@@ -1,0 +1,71 @@
+/** @central Draws the paths and lights of a lesson over a composited view, hidden by whatever stands before them. While no lesson draws anything it records no pass at all. */
+import type { Vec3 } from '../math/vec3.ts';
+import type { ScreenRegion } from '../world/portal.ts';
+import { renderPipeline } from './late-pipeline.ts';
+import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { TRACE_FLOATS, TRACE_VERTICES, traceWgsl } from './shaders/trace.wgsl.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export { TRACE_FLOATS };
+export const MOST_TRACES = 1600;
+
+export interface Trace {
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly wide: number;
+  readonly strength: number;
+  readonly paint: Vec3;
+}
+
+export interface TracesShown {
+  readonly rows: Float32Array;
+  readonly count: number;
+}
+
+export interface TracePass {
+  readonly upload: (shown: TracesShown | undefined) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+}
+
+const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+
+export function packTrace({ from, to, wide, strength, paint }: Trace, out: Float32Array, index: number): void {
+  out.set([...from, wide, ...to, strength, ...paint, 0], index * TRACE_FLOATS);
+}
+
+export function createTracePass(device: GPUDevice, world: WorldResources, seed: number): TracePass {
+  const label = 'traces';
+  const buffer = device.createBuffer({ label, size: MOST_TRACES * TRACE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
+  const module = device.createShaderModule({ label, code: traceWgsl(seed) });
+  const pipeline = renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    vertex: { module, entryPoint: 'traceVertex' },
+    fragment: { module, entryPoint: 'traceFragment', targets: [{ format: SCENE_FORMAT, blend: OVER }] },
+    primitive: { topology: 'triangle-strip', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
+  });
+  let count = 0;
+  return {
+    upload: (shown) => {
+      count = Math.min(shown?.count ?? 0, MOST_TRACES);
+      if (shown && count > 0) device.queue.writeBuffer(buffer, 0, shown.rows as Float32Array<ArrayBuffer>, 0, count * TRACE_FLOATS);
+    },
+    draw: (encoder, scene, output, region) => {
+      if (count === 0) return;
+      const pass = encoder.beginRenderPass({
+        label,
+        colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
+        depthStencilAttachment: { view: scene.depth.createView(), depthReadOnly: true },
+      });
+      confine(pass, region, output);
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, group);
+      pass.setPipeline(pipeline.now);
+      pass.draw(TRACE_VERTICES, count);
+      pass.end();
+    },
+  };
+}

@@ -372,6 +372,14 @@ import { MOMENT_SWELL, MOMENTS } from '../app/moments.ts';
 import { COLOURS, CONDUCTOR, DUET, EMOTIONS, MOOD, PHRASE, SCORE, SONGS, SWAYS, TUNING } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { STICK } from '../app/input.ts';
+import { CLASSROOM } from '../app/classroom/classroom.ts';
+import { FIRST_LESSON } from '../app/classroom/first-lesson.ts';
+import { LESSON_PLACE } from '../app/classroom/lesson-place.ts';
+import { STONE_CAMERA } from '../app/classroom/stone-camera.ts';
+import { STONE_TRACES } from '../app/classroom/stone-traces.ts';
+import { THROWING } from '../app/classroom/throwing.ts';
+import { TRACE_LOOK } from '../engine/gpu/shaders/trace.wgsl.ts';
+import { STONE } from '../engine/physics/thrown-stone.ts';
 import { ADVENTURE } from '../app/ship-adventure.ts';
 import { MARKS } from '../app/flight-marks.ts';
 import { FAR_ROCK_DARKNESS } from '../engine/world/index.ts';
@@ -411,6 +419,7 @@ export const SETTINGS = {
   sound: { SPATIAL, FOOTSTEP_ON, SOFT_STEP, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE, WALL_SOUND, GIANT_VOICE, GIANT_GROUNDS, LAKE_CRASH, CHIME_VOICE, SNOW_CHIMES, RAIN, CASCADE, FAR_SOUND },
   music: { SONGS, EMOTIONS, COLOURS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, WAVE_SHAPES, GRAINS, BLEND, VOICES, VIBRATO, DUET, DUET_SOUND },
   laboratory: { ASSEMBLY, SHAPE, TRAIT_LIMITS, ROCK_MAKEUP, STONE_PARTS, BENCH, CHEMIST, CHEMISTRY, MOLECULE_PICTURE, MOLECULE_VIEW, LEAVES, ATOM_PICKER, INKS, WIRE_FORMS },
+  classroom: { CLASSROOM, FIRST_LESSON, LESSON_PLACE, STONE, THROWING, STONE_CAMERA, STONE_TRACES, TRACE_LOOK },
   controls: { SANCTUARY_PLAY, STEERING, WAY_KEEPING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, ENDING },
   menuPictures: { LIVE_PICTURES, PICTURE_GRID, LINE_LOOK, GLASS_PANELS, GLASS },
 } as const;

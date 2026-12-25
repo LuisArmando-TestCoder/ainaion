@@ -30,6 +30,7 @@ import type { ShipPass } from './ship-pass.ts';
 import type { GreatShipPass } from './great-ship-pass.ts';
 import type { ShipInteriorPass } from './ship-interior-pass.ts';
 import type { PlumePass } from './plume-pass.ts';
+import type { TracePass } from './trace-pass.ts';
 import type { SpaceWhalePass } from './space-whale-pass.ts';
 import type { PitPass } from './pit-pass.ts';
 import type { SanctuaryPass } from './sanctuary-pass.ts';
@@ -82,6 +83,7 @@ export interface ScenePasses {
   readonly greatShip: GreatShipPass;
   readonly interior: ShipInteriorPass;
   readonly plumes: PlumePass;
+  readonly traces: TracePass;
   readonly figure: FigurePass;
   readonly fog: FogPass;
   readonly composite: CompositePass;
@@ -140,7 +142,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -320,6 +322,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const burning: Stage = ({ scene, output, region, runs, encoder }) => {
     if (runs('embers')) embers.draw(encoder(), scene, output, region);
     if (runs('plumes')) plumes.draw(encoder(), scene, output, region);
+    if (runs('traces')) traces.draw(encoder(), scene, output, region);
     return {};
   };
 

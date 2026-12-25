@@ -35,3 +35,4 @@ export * from './star-hunt.ts';
 export * from './cloth-drape.ts';
 export * from './revelation.ts';
 export * from './loose-petal.ts';
+export * from './thrown-stone.ts';

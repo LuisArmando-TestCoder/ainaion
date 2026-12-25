@@ -29,7 +29,7 @@ test('the page offers every place, every hour, every switch, resume and restart'
   for (const place of CHEAT_PLACES) assert.ok(page.includes(`data-place="${place}"`), `no way to ${place}`);
   for (const hour of CHEAT_HOURS) assert.ok(page.includes(`data-hour="${hour}"`), `no ${hour}`);
   for (const name of SWITCHES) assert.ok(page.includes(`data-cheat="${name}"`), `no switch for ${name}`);
-  for (const act of ['resume', 'restart', 'laboratory']) assert.ok(page.includes(`data-act="${act}"`));
+  for (const act of ['resume', 'restart', 'classroom', 'laboratory']) assert.ok(page.includes(`data-act="${act}"`));
 });
 
 test('everything the menu offers has a picture of its own, and nothing there is only words', () => {

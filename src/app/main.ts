@@ -52,6 +52,9 @@ import { createShipAdventure } from './ship-adventure.ts';
 import { createCabinet } from './laboratory/cabinet.ts';
 import { atomsIn } from '../engine/matter/index.ts';
 import { createShipLaboratory } from './ship-laboratory.ts';
+import { createClassroom } from './classroom/classroom.ts';
+import { openLessonKeep } from './classroom/lesson-keep.ts';
+import { landOver, lessonPlaceOn } from './classroom/lesson-place.ts';
 import { createFlightMarks } from './flight-marks.ts';
 import { createShipWords } from './ship-words.ts';
 import { createNightwingObstacles } from './nightwing-obstacles.ts';
@@ -112,6 +115,7 @@ const FIRST_ROCK_RADIUS = 5;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
 const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
+const LESSON_VIEW = { lookUp: -0.12, zoom: 1.3 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -517,6 +521,20 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     view.carry(() => heading);
     camera.snap();
   };
+  const underStones = landOver((direction) => Math.max(SEA_RADIUS, skyline(direction), temple ? templeTopAt(temple, direction) : -Infinity));
+  const classroom = createClassroom({
+    page: document.body,
+    place: temple && lessonPlaceOn(temple, underStones.topAt),
+    land: underStones,
+    keep: openLessonKeep(),
+    standThere: ({ feet, toward }) => {
+      perchAt(feet, toward);
+      input.lookTo(0, LESSON_VIEW.lookUp);
+      input.setZoom(LESSON_VIEW.zoom);
+    },
+    being: () => simulation.walker().position,
+    now: simulation.seconds,
+  }, signal);
   let previous = snapshot();
   let hasArrived = false;
   let blend = 1;
@@ -757,6 +775,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       },
       restart,
       openLaboratory: laboratory.open,
+      openClassroom: () => {
+        ending.release();
+        adventure.abandonSeat();
+        return classroom.open();
+      },
       turn: {
         sprint: input.lockSprint,
         wind: simulation.wind.blowHard,
@@ -972,6 +995,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }
     camera.look(adventure.look(camera.pose(), controls, pointOfView.isFirstPerson(), seconds));
+    camera.look(classroom.look(camera.pose(), simulation.sun(), seconds));
   };
   const tape = createLifeTape();
   let stepsSinceBack = LIFE_TAPE.everySteps - 1;
@@ -1108,13 +1132,13 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const seenThroughGlass = (): FrameView['prism'] => {
     const prism = motion.prism();
     if (prism) return { ...prism, glass, glassStrength: prism.openness };
-    return chooser.strength() > 0 ? { openness: 0, seconds: 0, glass, glassStrength: chooser.strength() } : undefined;
+    return glass.length > 0 && (chooser.strength() > 0 || classroom.isOpen()) ? { openness: 0, seconds: 0, glass, glassStrength: 1 } : undefined;
   };
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || pointOfView.ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1165,7 +1189,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     if (motion.openness() > 0) glass = laboratory.isOpen() ? laboratory.glass(frameSeconds) : menu.glass(frameSeconds);
-    else if (chooser.strength() > 0) glass = chooser.glass(frameSeconds);
+    else glass = [...(chooser.strength() > 0 ? chooser.glass(frameSeconds).map((panel) => ({ ...panel, strength: panel.strength * chooser.strength() })) : []), ...classroom.glass(frameSeconds)];
+    classroom.tell();
     if (!holdsCamera()) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;

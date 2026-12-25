@@ -22,6 +22,7 @@ export * from './grass-pass.ts';
 export * from './great-ship-pass.ts';
 export * from './plume-pass.ts';
 export * from './ship-interior-pass.ts';
+export * from './trace-pass.ts';
 export * from './scattered-pass.ts';
 export * from './height-bake.ts';
 export * from './occlusion-pass.ts';

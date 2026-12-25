@@ -97,6 +97,31 @@ __LOOK__
   body[data-menu="open"] #marks { visibility: hidden; }
   body[data-laboratory] :is(.corner, #journey, #marks, #boat, #glider, #portal, #ways, #seat) { visibility: hidden; }
   body[data-aboard] #world { cursor: crosshair; }
+  #lesson { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--edge) + var(--dock) + 3 * var(--rim)); box-sizing: border-box; width: min(24em, 100vw - 2 * var(--edge)); max-height: calc(100vh - 2 * var(--edge) - var(--dock) - 6 * var(--rim)); padding: 1.1em 1.25em; border-radius: 24px; background: rgba(8, 12, 22, 0.46); font-size: clamp(13px, 1.95vmin, 17px); line-height: 1.45; letter-spacing: 0; text-shadow: var(--legible); }
+  #lesson[hidden], #lesson [hidden], body[data-menu="open"] #lesson, body[data-laboratory] #lesson { display: none; }
+  #lesson p { margin: 0.6em 0 0; }
+  #lesson p:empty { display: none; }
+  #lesson :is(header, footer, form, nav, div) { display: flex; align-items: center; justify-content: space-between; gap: 0.7em; }
+  #lesson :is(form, div) { justify-content: flex-start; margin-top: 0.9em; }
+  #lesson [data-hint]:not([hidden]) { display: block; }
+  #lesson:has([data-hint]:not([hidden])) :is([data-asks], [data-says]) { display: none; }
+  #lesson footer { margin-top: 0.9em; }
+  #lesson h3 { margin: 0.5em 0 0; font-size: 1.35em; line-height: 1.15; font-weight: 700; }
+  #lesson nav { gap: 0.2em; }
+  #lesson [data-step] { min-width: 1.8em; line-height: 1.8em; text-align: center; border-radius: 50%; opacity: 0.6; font-size: var(--small); }
+  #lesson [data-step][data-done] { opacity: 1; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+  #lesson [data-step][aria-current] { opacity: 1; font-weight: 700; color: #10131c; background: #fff; text-shadow: none; }
+  #lesson label { display: flex; align-items: baseline; gap: 0.45em; }
+  #lesson input { box-sizing: border-box; width: 5em; padding: 0.3em 0.55em; font: inherit; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 0.5em; outline-offset: 2px; }
+  #lesson input[aria-invalid="true"] { border-color: #ffb37a; }
+  #lesson :is([data-show], [data-answer]) { padding: 0.32em 0.95em; border-radius: 999px; font-weight: 700; color: #10131c; background: #fff; text-shadow: none; }
+  #lesson button:disabled { opacity: 0.4; pointer-events: none; }
+  #lesson [data-watch] { margin: 0; font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #lesson [data-on] { font-weight: 700; padding: 0.32em 0.95em; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #fff; }
+  #lesson :is([data-leave], [data-hints]) { font-size: var(--small); opacity: 0.85; cursor: pointer; }
+  #lesson [data-formula] { display: block; margin-top: 0.4em; white-space: pre-wrap; }
+  body[data-state="loading"] #lesson { display: none; }
+  @media (max-height: 480px) and (orientation: landscape) { #lesson { width: min(36em, 66vw); max-height: none; padding: 0.5em 1em; line-height: 1.3; } #lesson :is(form, div, footer) { margin-top: 0.5em; } #lesson p { margin-top: 0.4em; } #lesson [data-watch] { margin: 0; } #lesson[data-busy] { width: 17em; } #lesson[data-busy] :is([data-asks], form) { display: none; } }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   body[data-state="loading"] { background: #f4f6f5; }
   #invitation { position: fixed; z-index: 1; bottom: 11vh; left: var(--edge); right: var(--edge); text-align: center; color: #fff; text-shadow: var(--legible); pointer-events: none; }
@@ -116,7 +141,7 @@ __LOOK__
 <div id="menu" role="dialog" aria-label="Menu" tabindex="-1" inert>
   <div id="sky" class="corner top middle" data-glass="pill" data-picture="clock"><div id="clock" class="lines"></div></div>
   <div class="slides" data-slides>
-    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="entries" data-beside="figure"><button data-act="resume">Resume</button><button data-act="restart">Restart</button></div><p><span data-glass="pill">Vrikshavalliyam ha, soya re vanachare</span></p></div></section>
+    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="entries" data-beside="figure"><button data-act="resume">Resume</button><button data-act="restart">Restart</button><button data-act="classroom" data-added>Classroom</button></div><p><span data-glass="pill">Vrikshavalliyam ha, soya re vanachare</span></p></div></section>
     <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mountain</button><button data-place="temple">Temple</button><button data-place="sierra">Sierra</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button><button data-place="boat">Boat</button><button data-place="glider" data-added>Glider</button></div></div></section>
     <section class="slide" aria-label="Built"><div class="spread"><h2>Built</h2><div class="entries"><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button><button data-place="stairs" data-added>Stairs</button><button data-place="cave" data-added>Cave</button><button data-place="gallery" data-added>Gallery</button></div></div></section>
     <section class="slide" aria-label="Living"><div class="spread"><h2>Living</h2><div class="entries"><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="little-giant" data-added>Little giant</button><button data-place="whale-rays">Sun whale</button><button data-place="medusas">Medusas</button><button data-place="nightwings" data-hour="midnight" aria-label="Butterflies at night">Butterflies</button><button data-place="nightwing-giant" data-hour="midnight" aria-label="Butterflies crossing a giant">Crossing</button><button data-place="ships">Ships</button><button data-place="ship-formation">Formation</button><button data-place="ship-stunt">Aerobatics</button><button data-place="ship-crash">Collision</button><button data-place="great-ship">Great ship</button><button data-act="laboratory">Laboratory</button></div></div></section>
@@ -129,6 +154,16 @@ __LOOK__
 </div>
 <div id="farewell" role="status">You belong to the Wendigo now. To begin again, open the Menu and choose Restart.</div>
 <div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"></i><i data-mark="toward"></i><i data-mark="home"></i></div>
+<section id="lesson" class="lines" data-glass="card" aria-label="Lesson" hidden>
+  <header><small>Introductory mechanics</small><nav aria-label="Questions"><button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button></nav></header>
+  <h3 data-title></h3>
+  <p data-asks></p>
+  <div><button data-show>Throw</button><p data-watch role="timer" aria-live="off"></p></div>
+  <form><label><span data-label></span><input inputmode="decimal" autocomplete="off" size="6"><span data-unit></span></label><button data-answer></button></form>
+  <p data-says role="status"></p>
+  <div data-hint hidden><p data-idea></p><b data-formula></b></div>
+  <footer><button data-on>Next</button><button data-hints aria-expanded="false">Show the idea</button><button data-leave>Leave the lesson</button></footer>
+</section>
 <div id="hints">
   <button id="portal" class="lines" data-help="none"><span data-when="given">The tree gives you its power over portals<br><b>T</b> opens one, <b>&larr;</b> <b>&rarr;</b> choose where it leads, then walk in</span><span data-when="choose"><b>&larr;</b> <b>&rarr;</b> choose where it leads, then walk in<br><b>T</b> close</span><span data-when="no-room">A portal needs level, open ground</span><span data-when="soon">The ways are still opening</span><span data-when="not-yet">Only the pink tree of the great temple gives this power</span></button>
   <button id="boat" class="lines" data-help="none"><span data-when="board">Step into the boat <b>B</b></span><span data-when="row"><b>Q</b> pull left oar, <b>E</b> pull right oar<br><b>A</b> push left, <b>D</b> push right, <b>W</b> both, <b>S</b> both back<br><b>Shift</b> harder, <b>Space</b> brake, <b>B</b> get out</span></button>

@@ -16,6 +16,7 @@ export interface MenuActions {
   readonly setHour: (hour: CheatHour) => void;
   readonly restart: () => void;
   readonly openLaboratory: () => void;
+  readonly openClassroom: () => boolean;
   readonly turn: Readonly<Record<Switch, (isOn: boolean) => void>>;
 }
 
@@ -60,8 +61,8 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     actions.turn[name](isOn);
   };
   const flip = (name: Switch): void => press(name, part(`[data-cheat=${name}]`).getAttribute('aria-pressed') !== 'true');
-  const go = (place: CheatPlace): void => {
-    if (actions.goTo(place)) show(false);
+  const closeIf = (isFound: boolean): void => {
+    if (isFound) show(false);
     else status.textContent = NOT_FOUND;
   };
 
@@ -83,11 +84,12 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
       const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
       const { place, hour, cheat, act } = button.dataset;
-      if (isCheatPlace(place)) go(place);
+      if (isCheatPlace(place)) closeIf(actions.goTo(place));
       if (isCheatHour(hour)) actions.setHour(hour);
       if (isSwitch(cheat)) flip(cheat);
       if (act === 'resume') show(false);
       if (act === 'restart') actions.restart();
+      if (act === 'classroom') closeIf(actions.openClassroom());
       if (act === 'laboratory') {
         show(false);
         actions.openLaboratory();

@@ -6,7 +6,7 @@ import type { Switch } from '../../src/app/menu-panel.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
-import { blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
@@ -31,6 +31,15 @@ const grassOn = (ground: Ground, count: number, salt: number, tall: number, bend
 const nightSky = (high: number, size = 0.2): Form => joined(moon([0.42, high, -0.1], size), star([-0.55, high + 0.08, 0.1], 0.07), star([-0.1, high + 0.22, -0.3], 0.05, 0.4), star([-0.8, high - 0.2, -0.2], 0.05, 0.7));
 
 const waterMolecule = (): Form => ballsAndEdges([{ at: [0, 0.16, 0], size: 0.4 }, { at: [0.76, -0.42, 0], size: 0.26 }, { at: [-0.76, -0.42, 0], size: 0.26 }], [[0, 1], [0, 2]], 1);
+
+const roundTheWorld = (): Form => {
+  const orbit = (share: number): Vec3 => [0.94 * Math.sin(TURN * share), 0.94 * Math.cos(TURN * share), 0];
+  const fallen = strand(listed(10, (share): Vec3 => [0.62 * Math.sin(0.8 * share), 0.94 * Math.cos(0.8 * share) - 0.42 * share ** 2, 0]));
+  return joined(globe(0.62), circle([0, 0, 0], 0.94, 40), fallen, moving(ball(0.09, 0.09, 1), (share) => ([x, y, z]) => {
+    const [across, up] = orbit(share);
+    return [x + across, y + up, z];
+  }));
+};
 
 const dunes = (): Ground => groundAt(placeUp('sand'), { metres: 34, relief: 3, most: 0.1, shaped: (x, z, height) => height + 0.2 * Math.abs(Math.sin(2.1 * x + 0.9 * z + 0.6)) ** 1.6 - 0.1 });
 const meadow = (): Ground => groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1 });
@@ -389,7 +398,7 @@ export const PICTURES = {
     sound: () => picture(sound(), { ...sky, seconds: 3 }),
     speed: () => picture(joined(dial(), needle((share) => 0.55 + 0.2 * Math.sin(TURN * share) * Math.cos(Math.PI * share))), sky),
   },
-  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }) },
+  act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),

@@ -35,7 +35,8 @@ export function bindGlass(root: ParentNode): GlassPanels {
   };
   const renew = (): void => {
     const known = new Map(panes.map((pane) => [pane.element, pane]));
-    panes = [...root.querySelectorAll<HTMLElement>('.entries > *, [data-glass]')].map((element) => known.get(element) ?? paneOf(element));
+    const itself = root instanceof HTMLElement && root.dataset.glass !== undefined ? [root] : [];
+    panes = [...itself, ...root.querySelectorAll<HTMLElement>('.entries > *, [data-glass]')].map((element) => known.get(element) ?? paneOf(element));
   };
   renew();
   return {

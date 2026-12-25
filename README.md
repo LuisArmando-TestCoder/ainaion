@@ -71,6 +71,15 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
 - Tests: `tests/music` and `tests/listening`.
 
+## Classroom
+
+The menu's Classroom opens a lesson in the world, in the order of Susan Fowler's guide to learning physics. The learner's number is the experiment: what they type is what happens, and the card only says what the world showed.
+
+- `src/app/classroom/first-lesson.ts` holds the questions. To add one, add an entry to `QUESTIONS` and a step to `#lesson` in the page; `tests/classroom.test.ts` then demands that it can be answered from the numbers on its own card.
+- `src/engine/physics/thrown-stone.ts` moves the stone. Its gravity weakens with the square of the distance from the middle of the world and is 9.8 at the sea. The being and everything that walks keep a constant 9.8.
+- `src/engine/gpu/trace-pass.ts` draws paths and lights in the world, for any lesson.
+- `npm run verify:classroom` takes the lesson with a real keyboard and mouse, and checks that the card fits phones.
+
 ## Layout
 
 ```
