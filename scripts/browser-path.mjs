@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 const PLACES = ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 
-const SOFTWARE_CARD = ['--no-sandbox', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist'];
+const SOFTWARE_CARD = ['--no-sandbox', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'];
 
 export const browserArgs = ['--enable-unsafe-webgpu', ...(process.platform === 'darwin' ? [] : SOFTWARE_CARD)];
 

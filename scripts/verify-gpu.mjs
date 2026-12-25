@@ -51,6 +51,7 @@ const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="m
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({
+  protocolTimeout: 900000,
   executablePath: browserPath(),
   headless: 'new',
   args: browserArgs,
