@@ -1,10 +1,11 @@
 import { blendDualQuaternions, DUAL_QUATERNION_FLOATS, dualQuaternionFromRigid, rotateByQuaternion, transformByDualQuaternion, type DualQuaternion } from '../math/dual-quaternion.ts';
 import { add, cross, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { LIMB, PARENT, type BodyPose, type Joint } from './anatomy.ts';
+import { LIMB, PARENT, sideSign, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { FIGURE_BONES, FIGURE_REST } from './figure-rig.ts';
 import { frameOf, orthogonalTo, type FrameName } from './frames.ts';
 import { DRAWN_BONES, HAND_SIDES } from './hand-rig.ts';
-import { EASY_HANDS, fingersOf, palmOf, rollToFace, turnedBy as apply, type HandsPose, type Rigid } from './hands.ts';
+import { EASY_HANDS, fingersOf, palmOf, turnedBy as apply, type HandPose, type HandsPose, type Rigid } from './hands.ts';
+import { armTwist } from './arm-joints.ts';
 import { withShoulderGirdle } from './shoulder-girdle.ts';
 import { solveTwoBone } from './two-bone.ts';
 
@@ -91,6 +92,19 @@ function rolled(basis: Basis, angle: number): Basis {
   return [basis[0], side, cross(basis[0], side)];
 }
 
+export const ARM_ROLL = { forearmTakes: 1.75 } as const;
+
+function rollsOf(pose: BodyPose, side: Side, resting: Vec3, { palm, held }: HandPose): { readonly upper: number; readonly hand: number } {
+  if (held <= 0) return { upper: 0, hand: 0 };
+  const hand = held * sideSign(side) * (armTwist(pose, side, palm) - armTwist(pose, side, resting));
+  return { upper: Math.sign(hand) * Math.max(0, Math.abs(hand) - ARM_ROLL.forearmTakes), hand };
+}
+
+export function palmDrawn(posed: BodyPose, side: Side): Vec3 {
+  const hand: Joint = `hand${side}`;
+  return palmOf(rotationBetween(REST_BASES.get(hand)!, boneBasis(posed, hand)));
+}
+
 export function boneTransforms(posed: BodyPose, headTurn = 0, chestSwell = 0, hands: HandsPose = EASY_HANDS): BoneTransform[] {
   const chest = frameOf(posed, 'chest');
   const pose = withHeldHands(withShoulderGirdle(posed), posed, hands);
@@ -104,11 +118,11 @@ export function boneTransforms(posed: BodyPose, headTurn = 0, chestSwell = 0, ha
   const drawnHands = HAND_SIDES.flatMap((side) => {
     const [hand, forearm] = [`hand${side}`, `wrist${side}`] as const;
     const basis = boneBasis(pose, hand, 0, posed);
-    const { shape, palm, held } = hands[side];
-    const roll = held * rollToFace(basis[0], palmOf(rotationBetween(REST_BASES.get(hand)!, basis)), palm);
-    const drawn = placedAs(hand, rolled(basis, roll));
+    const rolls = rollsOf(pose, side, palmOf(rotationBetween(REST_BASES.get(hand)!, basis)), hands[side]);
+    const drawn = placedAs(hand, rolled(basis, rolls.hand));
     body[FIGURE_BONES.indexOf(hand)] = drawn;
-    return [placedAs(forearm, rolled(boneBasis(pose, forearm, 0, posed), roll)), ...fingersOf(drawn, shape, side)];
+    if (rolls.upper !== 0) for (const bone of [`elbow${side}`, forearm] as const) body[FIGURE_BONES.indexOf(bone)] = placedAs(bone, rolled(boneBasis(pose, bone, 0, posed), rolls.upper));
+    return [placedAs(forearm, rolled(boneBasis(pose, forearm, 0, posed), rolls.hand)), ...fingersOf(drawn, hands[side].shape, side)];
   });
   return [...body, ...drawnHands];
 }

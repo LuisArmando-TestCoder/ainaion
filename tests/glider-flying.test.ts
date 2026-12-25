@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { cross, distanceBetween, dot, length, normalize, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { dragAt, FLIGHT, type FlightState, type FlyerAsk, groundCushion, launched, liftAt, readingOf, STALL_SPEED, stepFlight, wingAxes } from '../src/engine/physics/glider-flight.ts';
 import { GRAVITY } from '../src/engine/physics/walker.ts';
-import { flown, RADIUS, STEP } from './support/glider-outing.ts';
+import { flown, mostForced, RADIUS, STEP } from './support/glider-outing.ts';
 
 const CALM: Vec3 = [0, 0, 0];
 const HIGH = 400;
@@ -91,7 +90,7 @@ test('running off the edge becomes flight, and the being lies along the wing wit
   assert.ok(dot(sub(chest, ankleL), nose) > 0.9, 'the legs do not trail behind');
   const across = distanceBetween(wristL, wristR);
   assert.ok(across > 0.2 && across < 0.9);
-  assert.ok(worstExcess(out.simulation.body()).degrees < 16);
+  assert.ok(mostForced(out).degrees < 1);
 });
 
 test('the run that ends in a leap is not taken for a dive until forward is let go', () => {

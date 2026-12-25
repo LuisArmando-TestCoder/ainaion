@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { dot, length, normalize, sub } from '../src/engine/math/vec3.ts';
 import type { FlyerAsk } from '../src/engine/physics/glider-flight.ts';
-import { flown, furthestJump, mesa, RADIUS, withWingsOpen } from './support/glider-outing.ts';
+import { flown, furthestJump, mesa, mostForced, RADIUS, withWingsOpen } from './support/glider-outing.ts';
 
 const ASKS: Readonly<Record<string, FlyerAsk>> = { easy: { bank: 0, pitch: 0 }, turning: { bank: 0.7, pitch: 0 }, slow: { bank: 0, pitch: -1 }, diving: { bank: 0, pitch: 1 } };
 
@@ -27,11 +26,11 @@ for (const height of [12, 25, 60]) {
       let strained = 0;
       const seconds = out.until('back', {}, (moment) => {
         jumped = Math.max(jumped, furthestJump(moment));
-        strained = Math.max(strained, worstExcess(moment.after).degrees);
+        strained = Math.max(strained, mostForced(out).degrees);
       }, 20);
       assert.ok(seconds > 3 && seconds < 12, `stowed after ${seconds.toFixed(1)} s`);
       assert.ok(jumped < 0.4, `a joint jumped ${jumped.toFixed(2)} m`);
-      assert.ok(strained < 34, `a joint was forced by ${strained.toFixed(0)} degrees`);
+      assert.ok(strained < 1, `a joint was forced by ${strained.toFixed(0)} degrees`);
       const { position, grounded, speed } = out.simulation.walker();
       assert.ok(grounded && Math.abs(speed) < 0.3);
       assert.ok(Math.abs(length(position) - RADIUS) < 0.02);

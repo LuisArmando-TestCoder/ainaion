@@ -1,5 +1,5 @@
 /** @central How the hands are held. A hand has a shape, how far each finger is folded at each of its three joints and how the thumb lies across the palm, and a palm that may be asked to face a way, which rolls the hand at the wrist and turns the forearm with it as the two forearm bones do. A held hand is drawn exactly where the body's joints put it, whatever the collarbone does to the arm above it. The joints themselves know nothing of this: they say where a hand is, and this says what it does there. */
-import { add, cross, dot, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Side } from './anatomy.ts';
 import { FIGURE_REST } from './figure-rig.ts';
 import { FINGERS, HAND_REST, PHALANGES, type Finger } from './hand-rig.ts';
@@ -22,8 +22,6 @@ export const HAND_SHAPES = {
   paddling: { across: 0.1, thumb: [0.25, 0.1, 0.05], index: [0.06, 0.06, 0.03], middle: [0.05, 0.05, 0.03], ring: [0.06, 0.06, 0.03], pinky: [0.08, 0.08, 0.04] },
   leaning: { across: 0.15, thumb: [0, 0, 0], index: [-0.12, 0.12, 0.1], middle: [-0.14, 0.12, 0.1], ring: [-0.12, 0.12, 0.1], pinky: [-0.08, 0.12, 0.1] },
 } as const satisfies Record<string, HandShape>;
-
-export const FOREARM_TURN = { most: 1.75 } as const;
 
 const PALM_DOWN: Vec3 = [0, -1, 0];
 const ALONG_ARM: Vec3 = [1, 0, 0];
@@ -83,13 +81,6 @@ export function fingersOf(hand: Rigid, shape: HandShape, side: Side): readonly R
 
 export function palmOf(hand: readonly number[]): Vec3 {
   return turnedBy(hand, PALM_DOWN);
-}
-
-export function rollToFace(along: Vec3, palm: Vec3, wanted: Vec3): number {
-  const aim = sub(wanted, scale(along, dot(wanted, along)));
-  if (Math.hypot(...aim) < 1e-4) return 0;
-  const angle = Math.atan2(dot(cross(palm, aim), along), dot(palm, aim));
-  return Math.max(-FOREARM_TURN.most, Math.min(FOREARM_TURN.most, angle));
 }
 
 export function blendedShape(from: HandShape, to: HandShape, share: number): HandShape {

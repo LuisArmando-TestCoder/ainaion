@@ -37,9 +37,10 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 - `world/glider.ts` holds its size, its fans and pleats, and the order in which they open. `mesh/glider-mesh.ts` turns that into triangles, `gpu/shaders/glider.wgsl.ts` paints the silk and lets it billow.
 - `physics/glider-flight.ts` is the flight model: lift, drag, stall, bank and the flare near the ground. `physics/gliding.ts` holds the staff itself. One number, `carried`, runs from 0 on the back through 1 in the hand to 2 open overhead, so stowing is drawing run backwards.
-- `anim/holding.ts` lets one arm hold the staff while the rest of the body walks, runs or stands.
+- `body/arm-joints.ts` tells an arm by its seven joint turns and holds `ARM_RANGE`, how far each goes in a person. `reachedArm` searches only inside that range. Joint points alone cannot show a wrung wrist, so test arms with `armExcess`, not `worstExcess`.
+- `anim/holding.ts` moves an arm from hanging free to a hold, and from one hold to the next, joint by joint. `GLIDER_ARMS` in `physics/gliding.ts` holds the poses it passes through. With one hand on the staff, the staff follows the hand; between the hand and overhead it makes half a spin in the open hand, so the wrist never has to.
 - The wings' shadow is worked out exactly from their three fans in `casters.wgsl.ts`. Keep it free of loops: a loop over the outline cost every frame 1.4 ms, even with the wing shut.
-- Tests: `tests/glider-pickup`, `glider-flying`, `glider-landing` and `glider-stowing`.
+- Tests: `tests/glider-pickup`, `glider-flying`, `glider-landing`, `glider-stowing`, and `glider-joints`, which watches every joint through all of it. `arm-joints` tests the ranges and the search.
 
 ## Hyperdrive
 

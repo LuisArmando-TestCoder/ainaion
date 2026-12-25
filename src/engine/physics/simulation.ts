@@ -2,6 +2,7 @@
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { CALM, lungFill, stepBreath, type BreathState } from '../body/breath.ts';
 import { RESTED, stepEffort, type Demand, type EffortState } from '../body/effort.ts';
+import { enforceLimits } from '../body/joint-limits.ts';
 import { heldSteady } from '../body/joint-speeds.ts';
 import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/hands.ts';
 import { blendedBodily, withWristsMoved } from '../body/pose-blend.ts';
@@ -366,7 +367,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const moved = liftedClearOfGround(feetClearOfSteps(riding, heldSteady(ownBefore, own, coming.pose, seconds), floor), floor);
     [ownBefore, own] = [own, moved];
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
-    if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: walker.position };
+    if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
     return { ...arrived, landed: isJoining ? [] : turned.landed, footing, demands: movementDemands(walker), splashes: stroke };
   };
@@ -410,7 +411,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     shield = UNSHIELDED;
     headTurn = 0;
     impacts = [];
-    const arrived = joined(flown.pose, flown.hands, seconds);
+    const coming = joined(flown.pose, flown.hands, seconds);
+    const jointed = { ...coming.pose };
+    if (joining) enforceLimits(jointed);
+    const arrived = gliding.grasp({ pose: jointed, hands: coming.hands }, seconds);
     if (flown.hasLanded) {
       stand(walker);
       joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.landing, movesWith: walker.position };

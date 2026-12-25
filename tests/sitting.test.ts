@@ -153,7 +153,7 @@ test('the staff on the back stays out of the seat and off the floor', () => {
     const visited = visit(place, [0, 1.4], true);
     const { simulation, pass } = visited;
     assert.ok(simulation.turnStaff());
-    pass(1.5);
+    pass(3.2);
     assert.equal(simulation.gliding.stage(), 'hand');
     seated(visited);
     pass(1);

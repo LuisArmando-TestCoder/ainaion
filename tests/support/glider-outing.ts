@@ -1,9 +1,11 @@
 /** @central A small world for trying the staff glider: a mesa with a level top, open ground far below it, and a staff planted on the top. */
 import { readFileSync } from 'node:fs';
-import { type BodyPose, JOINTS } from '../../src/engine/body/anatomy.ts';
+import { type BodyPose, JOINTS, SIDES } from '../../src/engine/body/anatomy.ts';
+import { armExcess, armTurns } from '../../src/engine/body/arm-joints.ts';
+import { JOINT_LIMITS, limitExcess } from '../../src/engine/body/joint-limits.ts';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../../src/engine/body/figure-mesh.ts';
 import { DRAWN_BONES } from '../../src/engine/body/hand-rig.ts';
-import { boneDualQuaternions, skinVertex } from '../../src/engine/body/skinning.ts';
+import { boneDualQuaternions, palmDrawn, skinVertex } from '../../src/engine/body/skinning.ts';
 import { distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { createGliding, type Gliding, type GliderStage } from '../../src/engine/physics/gliding.ts';
 import type { FlyerAsk } from '../../src/engine/physics/glider-flight.ts';
@@ -74,6 +76,23 @@ export function flown(height?: number, ground?: Ground): Outing {
 }
 
 export const furthestJump = ({ before, after }: Moment): number => Math.max(...JOINTS.map((joint) => distanceBetween(sub(after[joint], after.pelvis), sub(before[joint], before.pelvis))));
+
+const OF_AN_ARM = /^(shoulder|elbow|wrist)/;
+
+export interface Forced {
+  readonly joint: string;
+  readonly degrees: number;
+}
+
+export function mostForced({ simulation }: Pick<Outing, 'simulation'>): Forced {
+  const [pose, hands] = [simulation.body(), simulation.hands()];
+  const trunk = JOINT_LIMITS.filter(({ pivot }) => !OF_AN_ARM.test(pivot)).map((limit) => ({ joint: limit.pivot as string, degrees: limitExcess(pose, limit) }));
+  const arms = SIDES.map((side) => {
+    const { turn, degrees } = armExcess(armTurns(pose, side, hands[side].held > 0.5 ? hands[side].palm : palmDrawn(pose, side)));
+    return { joint: `${turn} of the arm ${side}`, degrees };
+  });
+  return [...trunk, ...arms].reduce((worst, next) => (next.degrees > worst.degrees ? next : worst));
+}
 
 const mesh = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
 
