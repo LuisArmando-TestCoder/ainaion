@@ -46,11 +46,11 @@ import type { RockPass } from './rock-pass.ts';
 import type { SnowfallPass } from './snowfall-pass.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
-import type { ScreenRegion } from '../world/portal.ts';
+import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
 import type { WhiteSidePass } from './white-side-pass.ts';
-import { type FigureShot, type FrameView, ON_THE_WHITE_SIDE, type PassName, type RenderStats, worldSideOf } from './view.ts';
+import { type FigureShot, type FrameView, ON_THE_WHITE_SIDE, OUT_OF_DOORS, type PassName, type RenderStats, worldSideOf } from './view.ts';
 
 export const VIEW_PIPELINE = { deepestWindow: 1 } as const;
 
@@ -130,6 +130,7 @@ interface Shot {
   readonly scene: SceneTargets;
   readonly output: GPUTexture;
   readonly region: ScreenRegion | undefined;
+  readonly outlook: ScreenRegion | null;
   readonly runs: Runs;
   readonly encoder: () => GPUCommandEncoder;
 }
@@ -199,11 +200,13 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const looksForBlades = runs('grass blades');
     const stirsTrees = runs('trees');
     const fillsFog = runs('fog');
+    const lightsHall = runs('temples');
     stopwatch.part('fog and choosing');
     const choosing = encoder().beginComputePass({ label: 'sight and fog' });
     if (looksForBlades) level.blades.forEach((layer) => layer.look(choosing, view.camera, centre));
     if (stirsTrees) level.trees.stir(choosing);
     if (fillsFog) fog.fill(choosing);
+    if (lightsHall) temples.light(choosing, view);
     choosing.end();
   };
 
@@ -217,28 +220,44 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const ground: Stage = (shot) => {
     prepare(shot);
     castMeadow(shot);
-    const { view, level, scene, region, runs, encoder } = shot;
+    const { view, level, scene, region, outlook, runs, encoder } = shot;
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     if (view.white && runs('white side')) whiteSide.drawFloor(pass);
-    const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
-    const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
-    const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
+    const isIndoors = outlook !== WHOLE_SCREEN;
+    const drawTemples = (): number => (runs('temples') ? temples.draw(pass, view, outlook) : 0);
+    const outside = <Drawn>(draw: () => Drawn): Drawn => {
+      if (!isIndoors || !outlook) return draw();
+      confine(pass, outlook, scene.color);
+      const drawn = draw();
+      confine(pass, region ?? WHOLE_SCREEN, scene.color);
+      return drawn;
+    };
+    const hall = isIndoors ? drawTemples() : 0;
+    const land = outside(() => {
+      const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
+      const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
+      const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
+      return { chunks: drawn.chunks, triangles: wood + drawn.triangles + stone };
+    });
     if (runs('creatures')) creatures.draw(pass);
-    const boatTriangles = (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0) + (runs('temples') ? temples.draw(pass, view) : 0) + (runs('cave mouth') ? mouth.draw(pass, view) : 0);
-    const timberTriangles = runs('timber') ? timber.draw(pass, view) : 0;
+    const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
+    const temple = isIndoors ? hall : drawTemples();
+    const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
     const gliderTriangles = runs('glider') ? glider.draw(pass, view) : 0;
     if (runs('wendigo')) wendigo.draw(pass);
-    const shipTriangles = runs('great ship') ? greatShip.draw(pass) : 0;
+    const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass) : 0));
     const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
-    if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
-    if (runs('butterflies')) butterflies.draw(pass);
-    if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
+    outside(() => {
+      if (runs('grass blades')) level.blades.forEach((layer) => layer.draw(pass, view.camera, view.centre));
+      if (runs('butterflies')) butterflies.draw(pass);
+      if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
+    });
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
-    return { chunksDrawn: drawn.chunks, triangles: drawn.triangles + stone + wood + giantTriangles + shipTriangles + interiorTriangles + boatTriangles + timberTriangles + gliderTriangles };
+    return { chunksDrawn: land.chunks, triangles: land.triangles + built + temple + wooden + gliderTriangles + shipTriangles + interiorTriangles + giantTriangles };
   };
 
   const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
@@ -343,13 +362,15 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const LAND: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals, aboard];
 
   const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runsAnywhere: Runs, depth: number): RenderStats => {
-    const runs: Runs = view.white ? (name) => ON_THE_WHITE_SIDE.has(name) && runsAnywhere(name) : runsAnywhere;
+    const runsOutside: Runs = view.white ? (name) => ON_THE_WHITE_SIDE.has(name) && runsAnywhere(name) : runsAnywhere;
+    const outlook = runsOutside('temples') ? temples.outlook(view) : WHOLE_SCREEN;
+    const runs: Runs = outlook ? runsOutside : (name) => !OUT_OF_DOORS.has(name) && runsOutside(name);
     const level = levelAt(depth);
     const window = depth < deepest() && runs('portal') ? view.window : undefined;
     if (window) drawAt(window.beyond, level.portal.windowFor(output, window.share), window.region, runsAnywhere, depth + 1);
     const shown: FrameView = window === view.window ? view : { ...view, window };
     describe(shown, output);
-    const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, runs, encoder };
+    const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, outlook, runs, encoder };
     const seen = runs('caves') ? shown.caves?.seenFrom(shown.camera, shown.walker) : undefined;
     const stages = seen ? [hollow(seen), traveller, caveAir(seen), blackness, portals] : LAND;
     return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);

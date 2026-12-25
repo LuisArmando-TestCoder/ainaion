@@ -74,6 +74,8 @@ import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { rockWgsl } from '../src/engine/gpu/shaders/rock.wgsl.ts';
 import { templeWgsl } from '../src/engine/gpu/shaders/temple.wgsl.ts';
+import { sunShaftsWgsl } from '../src/engine/gpu/shaders/hall-shafts.wgsl.ts';
+import { hallDayWgsl } from '../src/engine/gpu/shaders/hall-day.wgsl.ts';
 import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl.ts';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
@@ -93,6 +95,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   rocks: rockWgsl(SEED),
   'mountain works': mountainWorksWgsl(SEED),
   temples: templeWgsl(SEED),
+  'hall shafts': sunShaftsWgsl(SEED),
+  'hall daylight': hallDayWgsl(SEED),
   'cave rock': CAVE_ROCK_WGSL,
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,

@@ -153,4 +153,5 @@ export type PassName = (typeof PASSES)[number];
 
 export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'glider', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall']);
 export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'figure', 'brea', 'portal', 'finish']);
+export const OUT_OF_DOORS: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'rocks', 'terrain', 'sanctuaries', 'pits', 'boats', 'mountain works', 'cave mouth', 'timber', 'great ship', 'butterflies', 'storm debris', 'whales', 'ships', 'plumes']);
 export const FOUNDATION: readonly PassName[] = PASSES.filter((name) => !ARRIVE_LATER.has(name));

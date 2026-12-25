@@ -45,8 +45,28 @@ export const hallNumbers = (): Float32Array<ArrayBuffer> => new Float32Array([
   ...lampFlames.flatMap((at) => [...at, 0]),
 ]);
 
+export const HALL_DAY_BYTES = 16 * (1 + AREAS.length);
+
+export const HALL_DAY_WGSL = `
+struct HallDay {
+  open: vec4f,
+  sky: array<vec4f, ${AREAS.length}>,
+}
+`;
+
+export const SUN_SHAFTS = { size: 512, reach: Math.hypot(hall.front, well.tall / 2, hall.side), middle: well.tall / 2, redrawnAfterTurn: 0.0015, group: 8 } as const;
+export const SHAFT_MAP_FORMAT = 'rgba16float';
+
+const SUN_SHAFTS_WGSL = `
+struct SunShafts {
+  sun: vec4f,
+  right: vec4f,
+  over: vec4f,
+}
+`;
+
 export const TEMPLE_LIGHT_WGSL = `
-struct Pane {
+${SUN_SHAFTS_WGSL}${HALL_DAY_WGSL}struct Pane {
   along: f32,
   low: f32,
   half: f32,
@@ -62,6 +82,9 @@ struct HallNumbers {
 }
 
 @group(1) @binding(3) var<uniform> hallNumbers: HallNumbers;
+@group(1) @binding(4) var<uniform> hallDay: HallDay;
+@group(1) @binding(5) var<uniform> sunShafts: SunShafts;
+@group(1) @binding(6) var shaftMap: texture_2d_array<f32>;
 
 struct Lit {
   way: vec3f,
@@ -147,18 +170,36 @@ fn throughPane(row: u32, along: f32, height: f32, slope: vec2f, metres: f32, thi
   return glassColour(pane, middle.x, middle.y, metres * ${f(H.sunDisc)}).rgb * open;
 }
 
+fn isUnderGallery(p: vec3f, way: vec3f) -> bool {
+  if (p.y >= ${f(gallery.level)} || way.y <= 1e-5) {
+    return false;
+  }
+  let over = p + way * ((${f(gallery.level)} - p.y) / way.y);
+  return all(abs(over.xz) < HALL_HALF.xz) && (over.x > ${f(gallery.front)} || abs(over.z) > ${f(gallery.side)});
+}
+
 fn windowAhead(p: vec3f, way: vec3f, withEaves: bool) -> vec4f {
+  if (isUnderGallery(p, way)) {
+    return vec4f(0.0);
+  }
+  return windowBeyond(p, way, withEaves);
+}
+
+fn shaftAt(p: vec3f) -> vec3f {
+  if (isUnderGallery(p, sunShafts.sun.xyz)) {
+    return vec3f(0.0);
+  }
+  let offset = p - vec3f(0.0, ${f(SUN_SHAFTS.middle)}, 0.0);
+  let uv = vec2f(dot(offset, sunShafts.right.xyz), dot(offset, sunShafts.over.xyz)) * ${f(0.5 / SUN_SHAFTS.reach)} + 0.5;
+  return textureSampleLevel(shaftMap, clean, uv, select(0, 1, p.y >= HALL_HALF.y), 0.0).rgb;
+}
+
+fn windowBeyond(p: vec3f, way: vec3f, withEaves: bool) -> vec4f {
   let d = select(way, vec3f(1e-5), abs(way) < vec3f(1e-5));
   var half = HALL_HALF;
   var thick = ${f(hall.wall)};
   var origin = p;
   var gone = 0.0;
-  if (p.y < ${f(gallery.level)} && d.y > 0.0) {
-    let over = p + d * ((${f(gallery.level)} - p.y) / d.y);
-    if (all(abs(over.xz) < HALL_HALF.xz) && (over.x > ${f(gallery.front)} || abs(over.z) > ${f(gallery.side)})) {
-      return vec4f(0.0);
-    }
-  }
   if (p.y < half.y) {
     let sides = (sign(d.xz) * half.xz - p.xz) / d.xz;
     let up = select(1e6, (half.y - p.y) / d.y, d.y > 0.0);
@@ -216,14 +257,14 @@ fn sunInHall(p: vec3f, sun: vec3f) -> vec3f {
     * clearOfBody(p, sun, ${vec3([seat[0], seat[1] + 0.82 * statue, 0])}, vec3f(${[0.14, 0.11, 0.3].map((size) => f(size * statue)).join(', ')}));
 }
 
-fn hallGlow(p: vec3f, n: vec3f, lit: Lit, sky: array<vec3f, ${AREAS.length}>) -> vec3f {
+fn hallGlow(p: vec3f, n: vec3f, lit: Lit) -> vec3f {
   var total = vec3f(0.0);
 ${AREAS.map(({ at, inward, size, tint, half }, index) => `  {
     let along = ${index === 4 ? 'vec3f(p.x, 0.0, p.z)' : Math.abs(inward[0]) > 0 ? 'vec3f(0.0, 0.0, p.z)' : 'vec3f(p.x, 0.0, 0.0)'};
     let to = ${vec3(at)} + clamp(along, vec3f(-${f(half)}), vec3f(${f(half)})) - p;
     let away = dot(to, to);
     let way = to / sqrt(max(away, 1e-4));
-    total += sky[${index}] * ${vec3(tint)} * ${f(size)} * max(0.15 - dot(way, ${vec3(inward)}), 0.0) * max(dot(n, way) * 0.75 + 0.25, 0.0) / (away * 3.1416 + ${f(size)});
+    total += hallDay.sky[${index}].rgb * ${vec3(tint)} * ${f(size)} * max(0.15 - dot(way, ${vec3(inward)}), 0.0) * max(dot(n, way) * 0.75 + 0.25, 0.0) / (away * 3.1416 + ${f(size)});
   }`).join('\n')}
   let entering = lit.open * max(max(abs(lit.sun.x), abs(lit.sun.z)), 0.0) * smoothstep(-0.02, 0.2, lit.sun.y);
   let warmth = vec3f(1.0, 0.72, 0.5) * ${f(H.bounce)} * (0.6 - 0.4 * n.y);
@@ -277,7 +318,7 @@ fn hazeInHall(eye: vec3f, p: vec3f, lit: Lit, dither: f32) -> vec3f {
   let steps = select(0, ${H.steps}, max(lit.open.r, lit.open.b) > 0.001);
   for (var step = 0; step < steps; step++) {
     let at = eye + d * (enters + (f32(step) + dither) * stride);
-    let light = windowAhead(at, lit.sun, true).rgb;
+    let light = shaftAt(at);
     if (max(light.r, max(light.g, light.b)) > 0.002) {
       let curl = 0.72 + 0.6 * gradientNoise3(at * vec3f(0.9, 0.6, 0.9) + vec3f(0.0, -frame.camera.w * 0.035, frame.camera.w * 0.02), 911u);
       total += light * clearOfColumns(at, lit.sun) * curl;

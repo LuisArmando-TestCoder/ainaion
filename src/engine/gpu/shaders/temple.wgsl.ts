@@ -457,15 +457,8 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     }
     return vec4f(lit, 1.0);
   }
-  let above = in.ground + normalize(in.ground) * 21.0;
-  let lit = Lit(look, inHallSpace(in, sun), sunLight * sunVisibility(above, sun, SHADOW_STEPS_NEAR) * smoothstep(-0.03, 0.03, dot(sun, normalize(in.ground))));
+  let lit = Lit(look, inHallSpace(in, sun), hallDay.open.rgb);
   let up = normalize(in.ground);
-  let sky = array<vec3f, 5>(
-    skyFacing(in.front, up, sun) + lit.open * max(lit.sun.x, 0.0) * ${f(HALL_LIGHT.windowSun)},
-    skyFacing(-in.front, up, sun) + lit.open * max(-lit.sun.x, 0.0) * ${f(HALL_LIGHT.windowSun)},
-    skyFacing(in.side, up, sun) + lit.open * max(lit.sun.z, 0.0) * ${f(HALL_LIGHT.windowSun)},
-    skyFacing(-in.side, up, sun) + lit.open * max(-lit.sun.z, 0.0) * ${f(HALL_LIGHT.windowSun)},
-    skyFacing(up, up, sun) + lit.open * ${f(HALL_LIGHT.windowSun * 0.5)});
   let dither = interleaved(in.clip.xy, frame.screen.z);
   let mayHide = mayStepAside(p, made);
   if (mayHide && isEyeIn && dither >= smoothstep(${f(TEMPLE_LOOK.goneByLens)}, ${f(TEMPLE_LOOK.clearOfLens)}, away)) {
@@ -481,7 +474,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       let through = max(dot(-look, lit.sun), 0.0);
       let ripple = 0.85 + 0.3 * gradientNoise3(p * 9.0, 81u);
       let bright = skyFacing(worldOf(in, outward), up, sun) * ${f(HALL_LIGHT.windowGlow)} + lit.open * (facing * ${f(HALL_LIGHT.windowSun * 1.6)} + 0.9 * pow(max(through, 0.0), 24.0) + 6.0 * pow(max(through, 0.0), 900.0));
-      return vec4f(glass.rgb * bright * ripple + hallGlow(p - outward * 0.3, -outward, lit, sky) * 0.015 + hazeInHall(eye, p, lit, dither), 1.0);
+      return vec4f(glass.rgb * bright * ripple + hallGlow(p - outward * 0.3, -outward, lit) * 0.015 + hazeInHall(eye, p, lit, dither), 1.0);
     }
     let world = worldOf(in, outward);
     let within = ${vec3(HALL_LIGHT.lantern)} * ${f(TEMPLE_LOOK.nightGlass)} + lit.open * 0.02;
@@ -547,7 +540,7 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   if (max(straight.r, max(straight.g, straight.b)) > 0.001) {
     straight *= bodiesShadow(in.world, sun);
   }
-  let around = (hallGlow(start, n, lit, sky) + lanternGlow(start, n) + ${vec3(HALL_LIGHT.settled)}) * held;
+  let around = (hallGlow(start, n, lit) + lanternGlow(start, n) + ${vec3(HALL_LIGHT.settled)}) * held;
   var colour = albedo * (1.0 - metal * 0.75) * (straight * max(dot(n, lit.sun), 0.0) + around) + glow;
   let back = reflect(-look, n);
   let fresnel = pow(1.0 - clamp(dot(n, look), 0.0, 1.0), 4.0);
@@ -555,7 +548,11 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
   let window = mirrored.rgb * smoothstep(1.0, 0.0, rough * mirrored.w * 0.35) * clearOfColumns(start, back);
   let seen = window * (skyFacing(worldOf(in, back), up, sun) * ${f(HALL_LIGHT.windowGlow)} + lit.open * ${f(HALL_LIGHT.windowSun)} * max(dot(back, lit.sun), 0.0));
   let spark = straight * pow(max(dot(n, normalize(lit.sun + look)), 0.0), mix(120.0, 24.0, clamp(rough * 5.0, 0.0, 1.0)));
-  colour += mix(vec3f(shine), in.paint * ${f(TEMPLE_LOOK.goldShine)}, metal) * mix(0.12 + 0.88 * fresnel, 1.0, metal) * (seen + spark + metal * (hallGlow(start, back, lit, sky) + lanternGlow(start, back) * 0.6 + flameSparks(start, back)) * held);
+  var gleam = vec3f(0.0);
+  if (metal > 0.0) {
+    gleam = metal * (hallGlow(start, back, lit) + lanternGlow(start, back) * 0.6 + flameSparks(start, back)) * held;
+  }
+  colour += mix(vec3f(shine), in.paint * ${f(TEMPLE_LOOK.goldShine)}, metal) * mix(0.12 + 0.88 * fresnel, 1.0, metal) * (seen + spark + gleam);
   return vec4f(colour + hazeInHall(eye, p, lit, dither), 1.0);
 }
 `;

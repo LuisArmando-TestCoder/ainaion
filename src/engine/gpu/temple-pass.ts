@@ -7,17 +7,21 @@ import { GIANT_STATUE, gardenGiant, type GiantSkin } from '../mesh/giant-statue.
 import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
 import { shellTrim } from '../mesh/temple-shell.ts';
 import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
+import { hallOutlook } from '../world/hall-outlook.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
+import { OPEN_SPACE, type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { glassPictures } from '../world/shrine.ts';
 import type { Drape } from '../world/hangings.ts';
 import type { Temple } from '../world/temple.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { computePipeline, renderPipeline } from './late-pipeline.ts';
 import { type TempleMasses, workVertexBuffer } from './mountain-works-pass.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { STAINED_GLASS, STAINED_GLASS_WGSL } from './shaders/stained-glass.wgsl.ts';
-import { hallNumbers } from './shaders/temple-light.wgsl.ts';
+import { hallDayWgsl } from './shaders/hall-day.wgsl.ts';
+import { HALL_DAY_BYTES, hallNumbers } from './shaders/temple-light.wgsl.ts';
 import { templeWgsl } from './shaders/temple.wgsl.ts';
+import { createSunShafts } from './hall-shafts.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -25,7 +29,9 @@ export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 1
 const GLASS_FORMAT = 'rgba8unorm-srgb';
 
 export interface TemplePass {
-  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
+  readonly light: (pass: GPUComputePassEncoder, view: FrameView) => void;
+  readonly outlook: (view: FrameView) => ScreenRegion | null;
+  readonly draw: (pass: GPURenderPassEncoder, view: FrameView, outlook: ScreenRegion | null) => number;
 }
 
 function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly texture: GPUTexture; readonly paint: () => void } {
@@ -72,6 +78,9 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
+      { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
+      { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
+      { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
     ],
   });
   const module = device.createShaderModule({ label, code: templeWgsl(seed) });
@@ -92,16 +101,22 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
   }
   const placed = device.createBuffer({ label, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(placed, 0, rows);
+  const day = device.createBuffer({ label: 'hall daylight', size: HALL_DAY_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE });
+  const dayLayout = device.createBindGroupLayout({ label: 'hall daylight', entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }] });
+  const daylight = computePipeline(device, { label: 'hall daylight', layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, dayLayout] }), compute: { module: device.createShaderModule({ label: 'hall daylight', code: hallDayWgsl(seed) }), entryPoint: 'hallDaylight' } });
   const known = hallNumbers();
   const numbers = device.createBuffer({ label: 'temple numbers', size: known.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(numbers, 0, known);
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: glass.texture.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }] });
+  const pictures = glass.texture.createView({ dimension: '2d-array' });
+  const shafts = createSunShafts(device, world, seed, { pictures, sampler, numbers });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }] });
+  const dayGroup = device.createBindGroup({ label: 'hall daylight', layout: dayLayout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: { buffer: day } }] });
   const filled = (data: Float32Array<ArrayBuffer>): { readonly buffer: GPUBuffer; readonly count: number } => {
     const buffer = device.createBuffer({ label, size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
     return { buffer, count: data.length / WORK_VERTEX_FLOATS };
   };
-  if (!temple) return { draw: () => 0 };
+  if (!temple) return { light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
   const { shrine, foot, up } = temple;
   const { hall, courts, stair } = TEMPLES_SEEN;
   const atHall = add(shrine.floor, scale(shrine.up, hall.middle));
@@ -135,13 +150,23 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
     building = undefined;
   };
   return {
-    draw: (pass, view) => {
+    light: (pass, { camera, sun }) => {
+      if (distanceBetween(atHall, camera) > TEMPLES_SEEN.within) return;
+      glass.paint();
+      shafts.follow(pass, shrine, sun);
+      pass.setPipeline(daylight.now);
+      pass.setBindGroup(0, world.group);
+      pass.setBindGroup(1, dayGroup);
+      pass.dispatchWorkgroups(1);
+    },
+    outlook: ({ clip, camera, viewProjection }) => (inside && clip === OPEN_SPACE ? hallOutlook(shrine, camera, viewProjection) : WHOLE_SCREEN),
+    draw: (pass, view, outlook) => {
       const metres = distanceBetween(atHall, view.camera);
       const fromCourts = distanceBetween(atCourts, view.camera);
       buildSome(view.revealing ? Math.min(metres, TEMPLES_SEEN.buildsWithin) : metres);
       const planes = sidePlanes(view.viewProjection);
       const seesHall = metres < TEMPLES_SEEN.within && sphereTouches(planes, atHall, hall.reach) && isOverHorizon(view.camera, atHall, hall.reach);
-      const seesCourts = fromCourts < TEMPLES_SEEN.within && sphereTouches(planes, atCourts, stair.reach) && isOverHorizon(view.camera, atCourts, courts.reach);
+      const seesCourts = outlook !== null && fromCourts < TEMPLES_SEEN.within && sphereTouches(planes, atCourts, stair.reach) && isOverHorizon(view.camera, atCourts, courts.reach);
       if (!seesHall && !seesCourts) return 0;
       glass.paint();
       pass.setBindGroup(0, world.group);
