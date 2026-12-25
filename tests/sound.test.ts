@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audible, loudnessAt, SPATIAL } from '../src/app/audio/falloff.ts';
-import { breathVoice } from '../src/app/audio/breath-voice.ts';
 import { type Burst, burstsFor, FOOTSTEP_ON, grainsOf, groundHeard, SHORE, SOFT_STEP, splashesAround, WIND_OVER } from '../src/app/audio/voices.ts';
 import { aeolianHertz, LONGEST_TRAVEL_SECONDS, SPEED_OF_SOUND, travelSeconds, WIND_VOICE, windRing, windVoice } from '../src/app/audio/wind-voice.ts';
 import { WIND } from '../src/engine/world/wind-params.ts';
@@ -145,16 +144,6 @@ test('skinks make a footfall each time a leg lands, and only then', () => {
   assert.ok(patters > 10, `only ${patters} footfalls in 20 s`);
   assert.equal(patters, landings);
   assert.ok(simulation.noises().every((heard) => heard.kind !== 'patter' || !heard.own));
-});
-
-test('calm breathing stays quieter than a little being stepping ten metres away', () => {
-  const HEARD_FROM = 10;
-  const rest = settled(0);
-  const phases = Array.from({ length: 200 }, (_, index) => index / 200);
-  const loudestBreath = Math.max(...phases.map((phase) => breathVoice({ ...rest, phase }).loudness));
-  const patter = burstFor({ kind: 'patter', position: START, strength: 0.35, wet: false, waterDepth: -1, own: false, ground: 'sand' });
-  assert.ok(loudestBreath > 0);
-  assert.ok(loudestBreath < patter.level * loudnessAt(HEARD_FROM), `${loudestBreath} against ${patter.level * loudnessAt(HEARD_FROM)}`);
 });
 
 test('every ground has its own footstep, and loose grounds crackle where rock only taps', () => {

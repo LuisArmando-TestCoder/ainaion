@@ -1,15 +1,13 @@
-import { type BreathState } from '../../engine/body/index.ts';
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
+import { type Listening } from '../../engine/music/index.ts';
 import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
-import { BREATH_VOICE, breathVoice } from './breath-voice.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
 import { createChimeVoice } from './chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
-import { gainUnder, OPEN, stepSidechain } from './sidechain.ts';
 import { renderWater } from './bubbles.ts';
 import { type CaveAir, CAVE_VOICE, dripIn } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
@@ -17,6 +15,8 @@ import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-v
 import { type Burst, burstsFor, grainsOf, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
+import { worldFor } from './music/mix.ts';
+import { createMusic } from './music/music.ts';
 import { createShipVoice, type ShipHeard } from './ship-voice.ts';
 import { createWhaleSound } from './whale-sound.ts';
 import { heardFrom, type Muffled, type Surroundings, throughWalls, WALL_SOUND, windThroughWalls } from './walls.ts';
@@ -24,7 +24,6 @@ import { LONGEST_TRAVEL_SECONDS, travelSeconds, WIND_VOICE, windRing, windVoice 
 
 export interface Soundscape {
   readonly ears: Ears;
-  readonly breath: BreathState;
   readonly mouth: Vec3;
   readonly noises: readonly Noise[];
   readonly limbsInWater: readonly LimbInWater[];
@@ -44,6 +43,8 @@ export interface Soundscape {
 
 export interface Sound {
   readonly update: (scape: Soundscape, seconds: number) => void;
+  readonly score: (listening: Listening) => void;
+  readonly play: () => void;
   readonly setMuted: (isMuted: boolean) => void;
   readonly slow: (openness: number) => void;
   readonly close: () => void;
@@ -57,6 +58,7 @@ const GRAIN_SHARPNESS = 3;
 const STEEP_SLOPE = [0.54, 1.31].map((sharpness) => 20 * Math.log10(sharpness)) as [number, number];
 const MASTER_LEVEL = 0.6;
 export const SLOWED = { openHertz: 20000, softHertz: 420, slowestRate: 0.4, quietest: 0.7, followSeconds: 0.08 } as const;
+const WORLD_FOLLOWS_SECONDS = 0.6;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
 
 function noiseBuffer(context: BaseAudioContext, random: Rng): AudioBuffer {
@@ -89,6 +91,10 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const noise = noiseBuffer(context, random);
   const master = context.createGain();
   master.gain.value = MASTER_LEVEL;
+  const world = context.createGain();
+  const steps = context.createGain();
+  world.connect(master);
+  steps.connect(master);
   const softening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
   const slowing = context.createGain();
   const dry = context.createGain();
@@ -103,6 +109,10 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     dry.gain.setTargetAtTime(mix?.dry ?? 1, now, HALL_ECHO.followSeconds);
     sent.gain.setTargetAtTime(mix?.wet ?? 0, now, HALL_ECHO.followSeconds);
   };
+  const scored = context.createGain();
+  const musicSoftening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
+  scored.connect(musicSoftening).connect(context.destination);
+  const music = createMusic(context, scored, noise);
   const loops: AudioBufferSourceNode[] = [];
   const loopOf = (offset = 0): AudioBufferSourceNode => {
     const loop = startLoop(context, noise, offset);
@@ -123,9 +133,9 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     };
   };
   const windWalls = wallAround();
-  windWalls.out.connect(master);
+  windWalls.out.connect(world);
   const whaleWalls = WHALES.map(wallAround);
-  const whaleSound = createWhaleSound(context, master, WHALES.map((whale) => whale.lengthMetres), (whale, voice) => {
+  const whaleSound = createWhaleSound(context, world, WHALES.map((whale) => whale.lengthMetres), (whale, voice) => {
     voice.connect(whaleWalls[whale]!.into);
     return whaleWalls[whale]!.out;
   });
@@ -133,15 +143,6 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     whaleWalls.forEach((wall, index) => wall.set(throughWalls(walls.behindWalls[index]!), now));
     whaleSound.update(whales.map((whale, index) => ({ ...whale, heardFrom: heardFrom(whale.at, mouth, walls.behindWalls[index]!, walls.opening) })), ears.position, seconds);
   };
-
-  const rumbleCut = new BiquadFilterNode(context, { type: 'highpass', frequency: BREATH_VOICE.rumbleHertz });
-  const throat = new BiquadFilterNode(context, { type: 'lowpass' });
-  const mouth = new BiquadFilterNode(context, { type: 'peaking', frequency: BREATH_VOICE.mouthHertz, gain: BREATH_VOICE.mouthDecibels, Q: 1 });
-  const airflow = new GainNode(context, { gain: 0 });
-  const ducking = context.createGain();
-  const breathPlace = placed(context, BREATH_VOICE.closeMetres);
-  const breathTravel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
-  loopOf().connect(rumbleCut).connect(throat).connect(mouth).connect(airflow).connect(ducking).connect(breathTravel).connect(breathPlace).connect(master);
 
   const lapping = new BiquadFilterNode(context, { type: 'bandpass', frequency: WATER.hertz, Q: WATER.sharpness });
   const swell = new GainNode(context, { gain: 1 });
@@ -152,7 +153,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const waterLevel = new GainNode(context, { gain: 0 });
   const waterPlace = placed(context);
   const waterTravel = new DelayNode(context, { maxDelayTime: LONGEST_TRAVEL_SECONDS });
-  loopOf().connect(lapping).connect(swell).connect(waterLevel).connect(waterTravel).connect(waterPlace).connect(master);
+  loopOf().connect(lapping).connect(swell).connect(waterLevel).connect(waterTravel).connect(waterPlace).connect(world);
 
   const rumbleTone = new BiquadFilterNode(context, { type: 'lowpass', frequency: WIND_VOICE.rumbleHertz, Q: 0.7 });
   const rumbleLevel = new GainNode(context, { gain: 0 });
@@ -210,7 +211,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     const middle = new BiquadFilterNode(context, { type: 'peaking', frequency: DEEP_TONE.middleHertz, Q: DEEP_TONE.middleSharpness });
     const place = placed(context);
     loopOf(random() * NOISE_SECONDS).connect(tone).connect(level).connect(bass);
-    bass.connect(middle).connect(place).connect(master);
+    bass.connect(middle).connect(place).connect(world);
     return { tone, level, bass, middle, place, wetness: DRY_LIMB };
   });
   const wade = (limbs: readonly LimbInWater[], ears: Vec3, seconds: number, now: number): void => {
@@ -229,7 +230,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   };
 
   const pouringPlace = placed(context, POURING.fullMetres);
-  pouringPlace.connect(master);
+  pouringPlace.connect(world);
   const pouringBand = (type: BiquadFilterType, frequency: number, Q: number): GainNode => {
     const level = new GainNode(context, { gain: 0 });
     loopOf(random() * NOISE_SECONDS).connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(level).connect(pouringPlace);
@@ -240,7 +241,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const grind = pouringBand('lowpass', POURING.grindHertz, 0.7);
   const hushTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 600, Q: CAVE_VOICE.sharpness });
   const hush = new GainNode(context, { gain: 0 });
-  loopOf(random() * NOISE_SECONDS).connect(hushTone).connect(hush).connect(master);
+  loopOf(random() * NOISE_SECONDS).connect(hushTone).connect(hush).connect(world);
   const hearCave = (air: CaveAir | null, seconds: number, now: number): void => {
     hush.gain.setTargetAtTime(air?.hush ?? 0, now, CAVE_VOICE.followSeconds);
     if (air) hushTone.frequency.setTargetAtTime(air.hertz, now, CAVE_VOICE.followSeconds);
@@ -253,7 +254,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     level.gain.setValueAtTime(0, now);
     level.gain.linearRampToValueAtTime(drip.level, now + 0.004);
     level.gain.exponentialRampToValueAtTime(1e-4, ends);
-    tone.connect(level).connect(new StereoPannerNode(context, { pan: drip.aside })).connect(master);
+    tone.connect(level).connect(new StereoPannerNode(context, { pan: drip.aside })).connect(world);
     tone.start(now);
     tone.stop(ends);
   };
@@ -270,7 +271,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const giants = Array.from({ length: GIANT_VOICES }, () => {
     const voice = createGiantVoice(context, noise, random);
     const wall = wallAround();
-    wall.out.connect(master);
+    wall.out.connect(world);
     return { voice, wall, place: placeFarSound(context, voice, wall.into) };
   });
   const tread = ({ giants: heard, whales, walls, mouth, ears }: Soundscape, seconds: number, now: number): void =>
@@ -325,28 +326,21 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
     place.positionX.value = heard.position[0];
     place.positionY.value = heard.position[1];
     place.positionZ.value = heard.position[2];
-    place.connect(master);
+    place.connect(heard.own ? steps : world);
     bursts.forEach((burst) => strike(burst, start, place));
     if (splashesAround(heard)) pour(splash(heard.strength, heard.waterDepth, random), start, place);
   };
 
-  const shipVoice = createShipVoice(context, noise, random, master);
-  const chimeVoice = createChimeVoice(context, master, echo);
-  let sidechain = OPEN;
+  const shipVoice = createShipVoice(context, noise, random, world);
+  const worldRinging = context.createGain();
+  worldRinging.connect(echo.input);
+  const chimeVoice = createChimeVoice(context, world, { ...echo, input: worldRinging });
   let slowed = 0;
   return {
     update: (scape, seconds) => {
       if (!isHeard()) return;
       const now = context.currentTime;
       hear(context, scape.ears, now);
-      const voice = breathVoice(scape.breath);
-      sidechain = stepSidechain(sidechain, scape.noises.filter((heard) => heard.own).map((heard) => heard.strength), seconds);
-      airflow.gain.setTargetAtTime(voice.loudness, now, GLIDE_SECONDS);
-      throat.frequency.setTargetAtTime(voice.brightness, now, GLIDE_SECONDS);
-      throat.Q.setTargetAtTime(voice.sharpness, now, GLIDE_SECONDS);
-      ducking.gain.setTargetAtTime(gainUnder(sidechain), now, GLIDE_SECONDS / 6);
-      moveTo(breathPlace, scape.mouth, now);
-      breathTravel.delayTime.setTargetAtTime(travelSeconds(scape.mouth, scape.ears.position), now, GLIDE_SECONDS);
       waterLevel.gain.setTargetAtTime(scape.water ? WATER.level : 0, now, WATER.fadeSeconds);
       if (scape.water) {
         moveTo(waterPlace, scape.water, now);
@@ -363,7 +357,19 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
+    score: (listening) => {
+      const levels = worldFor(listening);
+      follow(world.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
+      follow(worldRinging.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
+      follow(steps.gain, levels.steps, context.currentTime, WORLD_FOLLOWS_SECONDS);
+      follow(musicSoftening.frequency, SLOWED.openHertz * (SLOWED.softHertz / SLOWED.openHertz) ** (listening.song === 'laboratory' ? 0 : slowed), context.currentTime, SLOWED.followSeconds);
+      music.listen(listening);
+    },
+    play: () => {
+      if (isHeard()) music.play();
+    },
     setMuted: (isMuted) => {
+      scored.gain.setTargetAtTime(isMuted ? 0 : 1, context.currentTime, GLIDE_SECONDS);
       master.gain.setTargetAtTime(isMuted ? 0 : MASTER_LEVEL, context.currentTime, GLIDE_SECONDS);
       ringing.gain.setTargetAtTime(isMuted ? 0 : 1, context.currentTime, GLIDE_SECONDS);
     },

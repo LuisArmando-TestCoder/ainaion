@@ -7,7 +7,7 @@ import lineModelBytes from '../../assets/line-models.bin';
 import surveyBytes from '../../assets/survey.bin';
 import clothBytes from '../../assets/cloths.bin';
 import { SWIM } from '../engine/anim/index.ts';
-import { DRAWN_BONES, parseFigureMesh } from '../engine/body/index.ts';
+import { DRAWN_BONES, lungFill, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION, WHOLLY_OPEN } from '../engine/gpu/index.ts';
 import { FLOCK, giantSpeed, headOf, parseGiant, routeThrough, parseWendigo } from '../engine/life/index.ts';
@@ -66,6 +66,9 @@ import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading } from './view-heading.ts';
 import { createSound } from './audio/sound.ts';
+import { type Listening, QUIET } from '../engine/music/index.ts';
+import { createListener } from './listening.ts';
+import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import { CAVE_ECHO, caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { loadCaves } from './caves/cave-loader.ts';
@@ -85,6 +88,7 @@ const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { moun
 const FORMATION_LOOK_UP = -0.12;
 const isGround = (place: CheatPlace): place is Place => (PLACES as readonly string[]).includes(place);
 const MONSTER_VIEW_METRES = 10;
+const MONSTER_EYES = 1.6;
 const GIANT_VIEW_METRES = 95;
 const GIANT_LOOK_UP = 0.3;
 const CROWN_CLEARED = 0.7;
@@ -323,6 +327,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const sight = caverns.sight(sightInShrines(sightInTemple(sightAmong(createSight(volume), sanctuaries.standing), temple), shrines));
   const cavePlay = createCavePlay(caveShape, caverns);
   const walls = createWalls(sight);
+  const listener = createListener({ seed, temple, tree: treeSite.base, standing: sanctuaries.standing, plots: forest.plots, butterflies, sight });
   const digging = createDigging(planet, dug, volume, kindUnder);
   const pointOfView = createPointOfView();
   const sand = new Float32Array(SAND_FLOATS);
@@ -398,10 +403,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let picked: Way | undefined;
   let arches = archesInPlay();
   const gateways = (): Gateways => ({ pair, arches, sight });
+  let passages = 0;
   const travel = createPortalTravel(() => pair, {
     being: [
       simulation.carry,
       () => sanctuaries.crossed(pair),
+      () => void (passages += 1),
       (passage) => view.carry(passage.direction),
       (passage) => latch.carry(passage.direction),
       (passage) => {
@@ -440,6 +447,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let previous = snapshot();
   let hasArrived = false;
   let blend = 1;
+  let listening: Listening = QUIET;
   let leapsAlone = 0;
   const openInHyperdrive = (): void => {
     if (!adventure.greatShipNear(simulation.walker().position)) return;
@@ -795,7 +803,40 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const feltIn = (wind: (position: Vec3) => Vec3) => (isFlying ? (position: Vec3): Vec3 => sub(wind(position), simulation.gliding.flight()?.velocity ?? [0, 0, 0]) : wind);
     const caveHeard = caverns.isOpen() ? caveView.seenFrom(ears.eye, walker.position) : undefined;
     const isByCaves = caveHeard !== undefined || length(sub(ears.eye, caveRoom.mouthFoot)) < CAVE_ECHO.opensWithin;
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, breath: simulation.breath(), mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), shrines, echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds), ground: kindUnder(walker.position), windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
+    const closeness = walls.step(head, [...whales.map(({ at }) => at), ...treading.map(({ position }) => position)], seconds);
+    const lookingAlong = normalize(sub(ears.target, ears.eye));
+    const monster = simulation.monster();
+    const { ships, formation } = skyFlock.flock();
+    const cave = caveHeard ? { inward: caveHeard.being[2], square: caveHeard.square, depth: caveHeard.depth, toGallery: length(sub(caveHeard.being, caveView.gallery)) } : null;
+    listening = listener.step(
+      { position: walker.position, speed: walker.speed, airspeed: isFlying ? (simulation.gliding.flight()?.airspeed ?? 0) : null, isOnWater: walker.swim > 0.5, isRowing, isGathering: adventure.state().chapter === 'gathering', isInLaboratory: laboratory.isOpen(), cave, voyage: adventure.voyage() },
+      {
+        eye: ears.eye,
+        forward: lookingAlong,
+        medusas: MEDUSA_FLOCKS.map((_, flock) => shoal.middleOf(flock)),
+        nightwings: nightwings.flocks().map((flock) => flock.middle()),
+        giants: treading.map(({ position }) => position),
+        whales: whales.map(({ at }) => at),
+        ship: ships[0]?.at ?? null,
+        formation: formation.shape,
+        wendigo: monster.errand === 'sink' ? null : add(monster.at, scaled(normalize(monster.at), MONSTER_EYES)),
+      },
+      {
+        sun: simulation.sun(),
+        wind: length(simulation.wind.at(head)),
+        breathsPerMinute: simulation.breath().breathsPerMinute,
+        lungs: lungFill(simulation.breath()),
+        openness: closeness.openness,
+        whales: Math.max(0, ...hearWhales(whales, ears.eye).map(({ loudness }) => loudness)),
+        growths: sanctuaries.growths(),
+        happened: adventure.heard().events.map(({ kind }) => kind),
+        passages,
+        isCameraBehind: travel.lag() !== null,
+      },
+      seconds,
+    );
+    sound.score(listening);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...simulation.noises(), ...wendigo.noises()], limbsInWater: simulation.limbsInWater(), giants: treading, ship: adventure.heard(), water: simulation.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), cave: caveAirOf(caveHeard, climateAt), shrines, echo: isByCaves ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: kindUnder(walker.position), windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
@@ -864,6 +905,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     blend = stepBlend;
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
+    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0 });
+    sound.play();
     const clock = localClock(simulation.walker().position, simulation.seconds());
     menu.paint(frameSeconds, clock.hour);
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();

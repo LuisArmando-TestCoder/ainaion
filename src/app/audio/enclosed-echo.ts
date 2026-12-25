@@ -14,17 +14,26 @@ export const HALL_ECHO = {
   seed: 1724,
 } as const;
 
+export interface EchoShape {
+  readonly seconds: number;
+  readonly fallsBySeconds: number;
+  readonly delays: readonly number[];
+  readonly darkens: number;
+  readonly restsFrom: number;
+  readonly seed: number;
+}
+
 const ECHO_SLICE = 8192;
-export const echoGain = (delay: number): number => 10 ** ((-3 * delay) / HALL_ECHO.fallsBySeconds);
+export const echoGain = (delay: number, fallsBySeconds: number = HALL_ECHO.fallsBySeconds): number => 10 ** ((-3 * delay) / fallsBySeconds);
 
 type BothSides = readonly [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
 
-export function* hallEchoPatiently(sampleRate: number, random: Rng): Patient<BothSides> {
-  const { seconds, delays, darkens, restsFrom } = HALL_ECHO;
+export function* hallEchoPatiently(sampleRate: number, random: Rng, shape: EchoShape = HALL_ECHO): Patient<BothSides> {
+  const { seconds, delays, darkens, restsFrom, fallsBySeconds } = shape;
   const count = Math.floor(sampleRate * seconds);
   const out = [new Float32Array(count), new Float32Array(count)] as const;
   const lines = delays.map((delay) => new Float64Array(Math.round(delay * sampleRate)));
-  const gains = delays.map(echoGain);
+  const gains = delays.map((delay) => echoGain(delay, fallsBySeconds));
   const softened = delays.map(() => 0);
   const heads = delays.map(() => 0);
   const fed = delays.map(() => 0);
@@ -74,9 +83,9 @@ export interface EnclosedEcho {
   readonly open: () => void;
 }
 
-export function createEnclosedEcho(context: BaseAudioContext, into: AudioNode): EnclosedEcho {
+export function createEnclosedEcho(context: BaseAudioContext, into: AudioNode, shape: EchoShape = HALL_ECHO): EnclosedEcho {
   const input = new GainNode(context, { gain: 1 });
-  const working = hallEchoPatiently(context.sampleRate, createRng(HALL_ECHO.seed));
+  const working = hallEchoPatiently(context.sampleRate, createRng(shape.seed), shape);
   let isOpen = false;
   return {
     input,

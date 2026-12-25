@@ -255,7 +255,6 @@ import {
   LANDING,
   SNOW_CLEAR,
 } from '../engine/world/index.ts';
-import { BREATH_VOICE } from '../app/audio/breath-voice.ts';
 import { SPATIAL } from '../app/audio/falloff.ts';
 import { TREE_FLARE } from '../engine/gpu/shaders/tree-flare.wgsl.ts';
 import { UNDERWATER } from '../engine/gpu/shaders/underwater.wgsl.ts';
@@ -270,7 +269,6 @@ import { NIGHTWING_LOOK } from '../engine/gpu/shaders/nightwing.wgsl.ts';
 import { EMBER_LOOK } from '../engine/gpu/shaders/ember.wgsl.ts';
 import { BREA_LOOK } from '../engine/gpu/shaders/brea.wgsl.ts';
 import { SLOWED } from '../app/audio/sound.ts';
-import { SIDECHAIN } from '../app/audio/sidechain.ts';
 import { FOOTSTEP_ON, SHORE, SOFT_STEP, WIND_OVER } from '../app/audio/voices.ts';
 import { BUBBLE } from '../app/audio/bubbles.ts';
 import { DEEP_TONE, WATER_STEPS } from '../app/audio/water-voice.ts';
@@ -332,6 +330,14 @@ import { HYPERDRIVE } from '../engine/world/hyperdrive.ts';
 import { EYES, LIGHT_BANDS } from '../engine/world/relativity.ts';
 import { GLANCE } from '../app/glance.ts';
 import { SHIP_SOUNDS, SHIP_VOICE } from '../app/audio/ship-voice.ts';
+import { MIX } from '../app/audio/music/mix.ts';
+import { MUSIC } from '../app/audio/music/music.ts';
+import { INSTRUMENTS } from '../app/audio/music/timbres.ts';
+import { VIBRATO } from '../app/audio/music/vibrato.ts';
+import { VOICES } from '../app/audio/music/voices.ts';
+import { LISTENING } from '../app/listening.ts';
+import { MOMENT_SWELL, MOMENTS } from '../app/moments.ts';
+import { CONDUCTOR, MOOD, PHRASE, SCORE, SONGS, SWAYS, TUNING } from '../engine/music/index.ts';
 import { COCKPIT } from '../app/cockpit.ts';
 import { STICK } from '../app/input.ts';
 import { ADVENTURE } from '../app/ship-adventure.ts';
@@ -369,10 +375,11 @@ export const SETTINGS = {
   gallery: { GALLERY, GALLERY_HALL, GALLERY_LOOK, WORK_FRAME, WORK_PICTURE },
   camera: { CAMERA_PROFILES, VIEW_FOLLOW, ENTRANCE, OPENING },
   picture: { WHALE_FLUID, WENDIGO_LOOK, BREA_LOOK, VIEW_PIPELINE, PORTAL_VIEW, RENDER_SCALE, SKY, CLOUD_LAYER, SKY_LIGHT, FOG, UNDERWATER, CASTERS, PASSING_SHADE, SIGHT, OCCLUSION, FINISH, PRISM, FLARE, TEMPORAL, STOPWATCH, CREATURE_GROUND_SHADE, PIT, PIT_SHEET, SANCTUARY_LIFE, SANCTUARY_LOOK, POURED_WATER, EMBER_LOOK, SHIP_LOOK, GIANT_LOOK, SHED_LOOK, TREE_FLARE, NIGHTWING_LOOK },
-  sound: { BREATH_VOICE, SPATIAL, SIDECHAIN, FOOTSTEP_ON, SOFT_STEP, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE, WALL_SOUND, GIANT_VOICE, GIANT_GROUNDS, LAKE_CRASH, CHIME_VOICE, RAIN, CASCADE, FAR_SOUND },
+  sound: { SPATIAL, FOOTSTEP_ON, SOFT_STEP, WIND_OVER, WIND_VOICE, BUBBLE, WATER_STEPS, DEEP_TONE, SHORE, POURING, SLOWED, WHALE_CALLS, CALL_LIFE, WHALE_CHOIR, WHALE_REGISTERS, WHALE_ECHO, WHALE_LOUDNESS, WHALE_TIMBRE, WALL_SOUND, GIANT_VOICE, GIANT_GROUNDS, LAKE_CRASH, CHIME_VOICE, RAIN, CASCADE, FAR_SOUND },
+  music: { SONGS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, VOICES, VIBRATO },
   laboratory: { ASSEMBLY, SHAPE, TRAIT_LIMITS, ROCK_MAKEUP, STONE_PARTS, BENCH, CHEMIST, CHEMISTRY, MOLECULE_PICTURE, MOLECULE_VIEW, LEAVES, ATOM_PICKER, INKS, WIRE_FORMS },
   controls: { SANCTUARY_PLAY, STEERING, WAY_KEEPING, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, ENDING },
   menuPictures: { LIVE_PICTURES, PICTURE_GRID, LINE_LOOK, GLASS_PANELS, GLASS },
 } as const;
 
-export const NOT_SETTINGS: readonly string[] = ['NO_ECHO', 'LIFE_ROW_FLOATS', 'OPEN_AIR', 'AT_REST', 'AHEAD', 'NO_SHIP', 'HANDS_OFF', 'SHIP_BREAKS', 'ADDED_LIGHT', 'FLOWER_PART', 'ASLEEP', 'SANCTUARY_VERTEX', 'DRY_LIMB', 'SOLID_LAYERS', 'SKY_FRAME', 'STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'OPEN', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS', 'SHED_FLOATS', 'TRANSOM', 'HAND_REST', 'EASY_HANDS', 'OPEN_HANDS', 'NO_LOAD', 'HANDS_STILL', 'LEFT_ALONE', 'OAR_AT_REST', 'OPEN_SIGHT', 'WHOLLY_OPEN', 'ROCK_NAMES', 'PAGE_TITLES', 'TRAIT_WORDS', 'REPLACING', 'HYDRIDES', 'CARRIED'];
+export const NOT_SETTINGS: readonly string[] = ['NO_ECHO', 'QUIET', 'RESTED_MOOD', 'NO_SWELLS', 'LIFE_ROW_FLOATS', 'OPEN_AIR', 'AT_REST', 'AHEAD', 'NO_SHIP', 'HANDS_OFF', 'SHIP_BREAKS', 'ADDED_LIGHT', 'FLOWER_PART', 'ASLEEP', 'SANCTUARY_VERTEX', 'DRY_LIMB', 'SOLID_LAYERS', 'SKY_FRAME', 'STILL', 'GAIT_CLIPS', 'GAIT_CLIP_SWINGS', 'GAIT_CLIP_BODIES', 'NO_LEG_CLIP', 'UPRIGHT', 'UNSHIELDED', 'ON_THE_GROUND', 'CALM', 'RESTED', 'PARENT', 'FIGURE_REST', 'REST_POSE', 'REST_TOE_OUT', 'CELL_KINDS', 'MIDNIGHT', 'NOTHING_PLANNED', 'WHOLE_SCREEN', 'SETTINGS', 'SHED_FLOATS', 'TRANSOM', 'HAND_REST', 'EASY_HANDS', 'OPEN_HANDS', 'NO_LOAD', 'HANDS_STILL', 'LEFT_ALONE', 'OAR_AT_REST', 'OPEN_SIGHT', 'WHOLLY_OPEN', 'ROCK_NAMES', 'PAGE_TITLES', 'TRAIT_WORDS', 'REPLACING', 'HYDRIDES', 'CARRIED'];

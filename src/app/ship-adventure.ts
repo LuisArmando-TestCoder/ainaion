@@ -1,4 +1,5 @@
 /** @central Everything about the great ship in one place for the composition root: it waits for a stunt overhead and lets it go wrong, runs the journey and the cockpit on a clock of its own, so choosing another hour never burns a fire out, and gives the picture, the sound and the words on the screen what they need. */
+import { type ShipVoyage } from './listening.ts';
 import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type CastingBody, GREAT_PIECE_FLOATS, packPieces, packPuffs, plumeFloats } from '../engine/gpu/index.ts';
@@ -68,6 +69,7 @@ export interface ShipAdventure {
   readonly shown: (blend: number, eye: Vec3) => AdventureShown;
   readonly topAt: (direction: Vec3) => number;
   readonly heard: () => ShipHeard;
+  readonly voyage: () => ShipVoyage;
   readonly quake: () => number;
   readonly words: () => Words;
   readonly marks: () => Marked | null;
@@ -248,6 +250,10 @@ export function createShipAdventure({ hold, flock, world, space, stepOutAt, boar
         fires: journey.fires(),
         engine: craft && craft.spool > 0.01 ? { at: craft.at, spool: craft.spool, throttle: craft.throttle, boost: craft.boost, speed: length(craft.velocity), air: 1 - Math.min(1, Math.max(0, (length(craft.at) - space.seaRadius - 100) / 300)) } : null,
       };
+    },
+    voyage: () => {
+      const craft = cockpit.craft();
+      return { mode: cockpit.mode(), height: craft ? heightOf(craft.at) : 0, speed: craft ? length(craft.velocity) : 0, isLeaping: craft !== null && isLeaping(craft) };
     },
     quake: () => events.reduce((sum, { kind, at }) => sum + (kind === 'blast' ? ADVENTURE.quakes.blast : kind === 'lands' ? ADVENTURE.quakes.lands * nearness(at) : 0), 0),
     words: () => {

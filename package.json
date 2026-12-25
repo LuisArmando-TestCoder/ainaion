@@ -23,6 +23,7 @@
     "build": "node scripts/build.mjs",
     "listen": "node scripts/listen.mjs",
     "listen:whales": "node scripts/listen-whales.mjs",
+    "listen:music": "node scripts/listen-music.mjs",
     "listen:giants": "node scripts/listen-giants.mjs",
     "preview:whales": "node scripts/build-whale-preview.mjs",
     "preview:laboratory": "node scripts/build-laboratory.mjs",

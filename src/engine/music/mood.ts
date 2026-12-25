@@ -1,0 +1,64 @@
+/** @central How the being feels, as far as the music can tell. `Listening` is what the world says this moment. `sway` lets the world's values reach the music slowly, each in its own time, so nothing changes at once. `stepMood` turns them into slower ones still: energy follows how fast he moves, tiredness gathers while he breathes hard and leaves slowly while he rests, and noon calms. `power` is how important the moment is; brass and deep bass sound only as far as it goes. `silence` is the share of the music that a place takes away, `hush` the share of every other sound but his steps, and `rise` how far the camera has climbed above the sounds of the world. */
+import type { SongName } from './songs.ts';
+
+export interface Hours {
+  readonly dawn: number;
+  readonly noon: number;
+  readonly dusk: number;
+  readonly midnight: number;
+}
+
+export interface Listening {
+  readonly song: SongName;
+  readonly pace: number;
+  readonly tempo: number;
+  readonly breathsPerMinute: number;
+  readonly lungs: number;
+  readonly enclosed: number;
+  readonly whales: number;
+  readonly giants: number;
+  readonly dread: number;
+  readonly power: number;
+  readonly gaze: number;
+  readonly wind: number;
+  readonly hours: Hours;
+  readonly rise: number;
+  readonly hush: number;
+  readonly silence: number;
+}
+
+export interface Mood {
+  readonly energy: number;
+  readonly tiredness: number;
+  readonly calm: number;
+}
+
+export const MOOD = {
+  calmBreaths: 16,
+  hardestBreaths: 44,
+  tiresSeconds: 22,
+  recoversSeconds: 45,
+  livensSeconds: 3,
+} as const;
+
+export const SWAYS = { tempo: 2.5, enclosed: 1.5, whales: 1.5, giants: 1.5, dread: 1, power: 0.8, gaze: 4, wind: 1.6, rise: 0.6, hush: 0.5, silence: 0.5 } as const;
+export const HOURS_SWAY = 4;
+
+export const RESTED_MOOD: Mood = { energy: 0, tiredness: 0, calm: 0 };
+export const QUIET: Listening = { song: 'white-room', pace: 0, tempo: 1, breathsPerMinute: MOOD.calmBreaths, lungs: 0, enclosed: 0, whales: 0, giants: 0, dread: 0, power: 0, gaze: 0, wind: 0, hours: { dawn: 0, noon: 1, dusk: 0, midnight: 0 }, rise: 0, hush: 0, silence: 0 };
+
+const unit = (value: number): number => Math.max(0, Math.min(1, value));
+const nearing = (value: number, goal: number, seconds: number, over: number): number => goal + (value - goal) * Math.exp(-seconds / over);
+
+export function sway(before: Listening, heard: Listening, seconds: number): Listening {
+  const swayed = Object.fromEntries((Object.keys(SWAYS) as (keyof typeof SWAYS)[]).map((key) => [key, nearing(before[key], heard[key], seconds, SWAYS[key])])) as Pick<Listening, keyof typeof SWAYS>;
+  const hours = Object.fromEntries((Object.keys(heard.hours) as (keyof Hours)[]).map((hour) => [hour, nearing(before.hours[hour], heard.hours[hour], seconds, HOURS_SWAY)])) as unknown as Hours;
+  return { ...heard, ...swayed, hours };
+}
+
+export const breathlessness = (breathsPerMinute: number): number => unit((breathsPerMinute - MOOD.calmBreaths) / (MOOD.hardestBreaths - MOOD.calmBreaths));
+
+export function stepMood({ energy, tiredness }: Mood, { pace, breathsPerMinute, hours }: Listening, seconds: number): Mood {
+  const hard = breathlessness(breathsPerMinute);
+  return { energy: nearing(energy, unit(pace), seconds, MOOD.livensSeconds), tiredness: nearing(tiredness, hard, seconds, hard > tiredness ? MOOD.tiresSeconds : MOOD.recoversSeconds), calm: hours.noon };
+}
