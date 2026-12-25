@@ -1,4 +1,4 @@
-/** @central The Wendigo's mind. It rises from brea, walks sadly, stops to regard the character, and leaves through a door it opens in front of itself, sooner if the character comes close. Left alone on the far side it sinks into brea again, sleeps, and rises near the character. With a friend beside it nothing startles it, it strolls longer, and it holds each door open until the friend has come through. ERRANDS says what follows what. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its body is wendigo-body.ts, its brea is brea.ts. */
+/** @central The Wendigo's mind. It rises from brea, walks sadly, stops to regard the character, and leaves through a door it opens in front of itself, sooner if the character comes close. Left alone on the far side it sinks into brea again, sleeps, and rises near the character. With a friend beside it nothing startles it, it strolls longer, and it holds each door open until the friend has come through. ERRANDS says what follows what. As a host it does none of this: it walks up to its guest, opens the one door it was given, lets the guest go through alone, and closes it. A door is only two spots and an opening share here; physics/monster-door.ts turns it into a portal. Its body is wendigo-body.ts, its brea is brea.ts. */
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { findPath, type Path, type Terrain } from './pathfinding.ts';
@@ -7,6 +7,7 @@ import { onSurface } from './surface.ts';
 export const MONSTER = {
   sadPace: 0.5,
   sneakyPace: 0.72,
+  hostPace: 0.95,
   acceleration: 0.5,
   turnRate: 0.6,
   roamSeconds: [35, 70],
@@ -26,6 +27,8 @@ export const MONSTER = {
   openingSeconds: 6,
   closeSeconds: 9,
   doorAhead: 5,
+  doorBeforeGuest: 3,
+  nearestDoor: 2,
   leavesMetres: 5,
   levelEnough: 0.35,
   turnReluctance: 0.1,
@@ -38,7 +41,7 @@ export const MONSTER = {
   wakesAround: [26, 34, 44, 60],
 } as const;
 
-export type Errand = 'rise' | 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close' | 'sink';
+export type Errand = 'rise' | 'roam' | 'regard' | 'summon' | 'enter' | 'leave' | 'close' | 'sink' | 'approach' | 'host';
 
 export interface DoorSpot {
   readonly ground: Vec3;
@@ -77,10 +80,16 @@ export interface Carriage {
   readonly direction: (world: Vec3) => Vec3;
 }
 
+export interface Guest {
+  readonly gate: DoorSpot | null;
+  readonly isThrough: boolean;
+}
+
 export interface MonsterWorld {
   readonly stranger: Vec3;
   readonly terrain: Terrain;
   readonly isFriend?: boolean;
+  readonly guest?: Guest | undefined;
   readonly through: (door: Door) => Carriage;
 }
 
@@ -132,11 +141,11 @@ function mostLevel(terrain: Terrain, offers: Iterable<Offered>): Candidate | nul
 
 const TURNS_FROM_AHEAD = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
 
-function* spotsAhead(monster: Monster, terrain: Terrain): Iterable<Offered> {
+function* spotsAhead(monster: Monster, terrain: Terrain, metres: number = MONSTER.doorAhead): Iterable<Offered> {
   const up = normalize(monster.at);
   for (const turn of TURNS_FROM_AHEAD) {
     const onward = rotateAround(monster.heading, up, turn);
-    const ground = onSurface(terrain, add(monster.at, scale(onward, MONSTER.doorAhead)));
+    const ground = onSurface(terrain, add(monster.at, scale(onward, metres)));
     yield { spot: { ground, facing: level(scale(onward, -1), normalize(ground)) }, reluctance: Math.abs(turn) * MONSTER.turnReluctance };
   }
 }
@@ -176,6 +185,8 @@ interface Plan {
 const headHeight = (ground: Vec3): Vec3 => add(ground, scale(normalize(ground), 1.6));
 const intoDoor = (door: Door, metres: number): Vec3 => add(door.here.ground, scale(door.here.facing, metres));
 
+const isBeside = (monster: Monster, { stranger }: MonsterWorld): boolean => distanceBetween(monster.at, stranger) < MONSTER.startlesWithin;
+
 const STILL_PLAN: Plan = { toward: null, speed: 0, gaze: null };
 
 function planOf(monster: Monster, world: MonsterWorld): Plan {
@@ -186,7 +197,9 @@ function planOf(monster: Monster, world: MonsterWorld): Plan {
     return { toward: goal ? sub(goal, at) : null, speed: goal ? MONSTER.sadPace : 0, gaze: null };
   }
   if (errand === 'regard') return { toward: sub(world.stranger, at), speed: 0, gaze: headHeight(world.stranger) };
+  if (errand === 'approach') return { toward: sub(world.stranger, at), speed: isBeside(monster, world) ? 0 : MONSTER.hostPace, gaze: headHeight(world.stranger) };
   if (!door) return STILL_PLAN;
+  if (errand === 'host') return { toward: sub(door.here.ground, at), speed: 0, gaze: headHeight(world.stranger) };
   if (errand === 'enter') return { toward: sub(intoDoor(door, -2), at), speed: MONSTER.sneakyPace, gaze: null };
   if (errand === 'leave') return { toward: sub(intoDoor(door, MONSTER.leavesMetres + 2), at), speed: MONSTER.sneakyPace, gaze: null };
   return { toward: sub(door.here.ground, at), speed: 0, gaze: headHeight(door.here.ground) };
@@ -219,6 +232,12 @@ const summoned = (monster: Monster, world: MonsterWorld): Monster => {
   return door ? { ...begun(monster, 'summon'), door } : { ...settledIn(monster), patience: MONSTER.retrySeconds };
 };
 
+const hosted = (monster: Monster, { stranger, terrain }: MonsterWorld, gate: DoorSpot): Monster => {
+  const metres = clamped(distanceBetween(monster.at, stranger) - MONSTER.doorBeforeGuest, MONSTER.nearestDoor, MONSTER.doorAhead);
+  const here = mostLevel(terrain, spotsAhead(monster, terrain, metres));
+  return here ? { ...begun(monster, 'summon'), door: { here: here.spot, there: gate, openness: 0 } } : monster;
+};
+
 const RISEN_SECONDS = MONSTER.emergesAfter + MONSTER.emergeSeconds;
 const newWell = (monster: Monster): Monster => ({ ...monster, well: { ground: monster.at, age: 0 } });
 
@@ -233,12 +252,14 @@ export function risingAt(monster: Monster, at: Vec3, toward: Vec3): Monster {
   return newWell({ ...begun(monster, 'rise'), door: null, speed: 0, at, heading: level(sub(toward, at), normalize(at)) });
 }
 
+export const lulled = (monster: Monster): Monster => ({ ...begun(monster, 'sink'), door: null, well: null, speed: 0, spent: RISEN_SECONDS });
+
 export function riseShare({ errand, spent }: Monster): number {
   const emerged = clamped((spent - MONSTER.emergesAfter) / MONSTER.emergeSeconds, 0, 1);
   return errand === 'rise' ? emerged : errand === 'sink' ? 1 - emerged : 1;
 }
 
-const startledBy = (monster: Monster, { stranger, isFriend }: MonsterWorld): boolean => !isFriend && distanceBetween(monster.at, stranger) < MONSTER.startlesWithin;
+const startledBy = (monster: Monster, world: MonsterWorld): boolean => !world.isFriend && isBeside(monster, world);
 const strolling = (monster: Monster, { isFriend }: MonsterWorld): Monster => (isFriend ? { ...settledIn(monster), patience: between(MONSTER.strollSeconds, monster.rng()) } : settledIn(monster));
 
 function isFriendBehind({ door }: Monster, { stranger, isFriend }: MonsterWorld): boolean {
@@ -248,7 +269,12 @@ function isFriendBehind({ door }: Monster, { stranger, isFriend }: MonsterWorld)
 type Turn = (monster: Monster, world: MonsterWorld) => Monster;
 
 const ERRANDS: Readonly<Record<Errand, Turn>> = {
-  rise: (monster, world) => (monster.spent > RISEN_SECONDS + MONSTER.standsSeconds ? strolling(monster, world) : monster),
+  rise: (monster, world) => {
+    if (monster.spent <= RISEN_SECONDS + MONSTER.standsSeconds) return monster;
+    return world.guest ? begun(monster, 'approach') : strolling(monster, world);
+  },
+  approach: (monster, world) => (world.guest?.gate && isBeside(monster, world) ? hosted(monster, world, world.guest.gate) : monster),
+  host: (monster, { guest }) => (guest?.isThrough ? begun(monster, 'close') : monster),
   roam: (monster, world) => {
     const away = distanceBetween(monster.at, world.stranger);
     if (startledBy(monster, world)) return summoned(monster, world);
@@ -260,13 +286,13 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
   regard: (monster, world) => {
     return startledBy(monster, world) || monster.spent > MONSTER.regardSeconds ? summoned(monster, world) : monster;
   },
-  sink: (monster, world) => (monster.spent > RISEN_SECONDS + MONSTER.sleepSeconds ? awakened(monster, world) : monster),
-  summon: (monster) => {
+  sink: (monster, world) => (!world.guest && monster.spent > RISEN_SECONDS + MONSTER.sleepSeconds ? awakened(monster, world) : monster),
+  summon: (monster, { guest }) => {
     const door = monster.door;
     if (!door) return settledIn(monster);
     const openness = clamped((monster.spent - (MONSTER.summonSeconds - MONSTER.openingSeconds) / 2) / MONSTER.openingSeconds, 0, 1);
     const opened = { ...monster, door: { ...door, openness } };
-    return monster.spent > MONSTER.summonSeconds ? begun(opened, 'enter') : opened;
+    return monster.spent > MONSTER.summonSeconds ? begun(opened, guest ? 'host' : 'enter') : opened;
   },
   enter: (monster, world) => {
     const door = monster.door;
@@ -282,7 +308,7 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
   close: (before, world) => {
     const held = before.door !== null && before.held < MONSTER.holdsDoorFor && isFriendBehind(before, world);
     const monster = held ? { ...before, held: before.held + before.spent, spent: 0 } : before;
-    if (!monster.door || monster.spent > MONSTER.closeSeconds) return strolling(monster, world);
+    if (!monster.door || monster.spent > MONSTER.closeSeconds) return world.guest ? { ...newWell(begun(monster, 'sink')), door: null } : strolling(monster, world);
     const openness = clamped(1 - (monster.spent - (MONSTER.closeSeconds - MONSTER.openingSeconds)) / MONSTER.openingSeconds, 0, 1);
     return { ...monster, door: { ...monster.door, openness } };
   },

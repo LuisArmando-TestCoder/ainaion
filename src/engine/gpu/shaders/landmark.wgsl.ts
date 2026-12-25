@@ -256,7 +256,7 @@ fn landmarkVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i
   let second = cross(along, first);
   let crest = 0.5 + 0.5 * cos(angle * ${f(CACTI.ribs)});
   let ribbed = select(1.0 - ${f(CACTI.ribDepth)} * (1.0 - crest), 1.0, isPillar);
-  let grown = (1.0 - smoothstep(FADE_START, FADE_END, distance(lm.root.xyz, frame.centre.xyz))) * sproutedWithin(lm.root.xyz, frame.opening.x);
+  let grown = 1.0 - smoothstep(FADE_START, FADE_END, distance(lm.root.xyz, frame.centre.xyz));
   let world = mix(lm.root.xyz, here.centre + (first * cos(angle) + second * sin(angle)) * here.radius * ribbed, grown);
   let states = dayStateShares(frame.sun.xyz, normalize(lm.root.xyz));
   var litLab = ${lab(CACTI.paint, 'lit')};

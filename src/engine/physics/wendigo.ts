@@ -1,7 +1,7 @@
 /** @central The Wendigo as it is seen and heard: steps its body and its brea after the mind in the simulation has moved, says which copies to draw while it straddles a portal, and turns each footfall into a sound. */
 import { type Blot, createBreaTrail } from '../life/brea.ts';
 import { type Monster, riseShare } from '../life/monster.ts';
-import { createWendigoBody, type Seat } from '../life/wendigo-body.ts';
+import { createWendigoBody, type Seat, type Sole } from '../life/wendigo-body.ts';
 import type { WendigoAsset } from '../life/wendigo-rig.ts';
 import { bodiesShown, type ShownBody, throughDoor } from './monster-door.ts';
 import { noiseAt, type Noise } from './noises.ts';
@@ -12,6 +12,7 @@ const TREAD = 0.8;
 export interface Wendigo {
   readonly step: (monster: Monster, seconds: number) => void;
   readonly shown: () => readonly ShownBody[];
+  readonly soles: () => readonly Sole[];
   readonly bonesOn: (seat: Seat, out: Float32Array) => Float32Array;
   readonly coated: () => number;
   readonly blots: () => readonly Blot[];
@@ -31,6 +32,7 @@ export function createWendigo(asset: WendigoAsset, start: Monster, ground: Groun
       monster = now;
     },
     shown: () => (riseShare(monster) > 0 ? bodiesShown(monster, body.seat(), body.capsules()) : []),
+    soles: () => (riseShare(monster) >= 1 ? body.soles() : []),
     bonesOn: body.bonesOn,
     coated: () => 1 - Math.max(0, riseShare(monster) - 0.35) / 0.65,
     blots: brea.blots,

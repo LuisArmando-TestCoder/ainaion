@@ -71,20 +71,20 @@ export interface FrameView {
   readonly treeRage: number;
   readonly whiteness: number;
   readonly rush: Rush;
-  readonly opening: OpeningShown;
   readonly caves: CaveView | undefined;
   readonly newts: Float32Array | undefined;
   readonly drops: { readonly rows: Float32Array; readonly count: number } | undefined;
   readonly isUnderRoof: boolean;
+  readonly white: WhiteSide | undefined;
 }
 
-export interface OpeningShown {
-  readonly meadowMetres: number;
-  readonly woodMetres: number;
+export interface WhiteSide {
+  readonly floor: Plane;
+  readonly seconds: number;
+  readonly isBeyond: boolean;
 }
 
-const FAR_PAST_EVERYTHING = 1e6;
-export const WHOLLY_OPEN: OpeningShown = { meadowMetres: FAR_PAST_EVERYTHING, woodMetres: FAR_PAST_EVERYTHING };
+export const worldSideOf = (view: FrameView): FrameView => (view.white && view.window ? view.window.beyond : view);
 
 export interface GlassPanel {
   readonly x: number;
@@ -141,8 +141,9 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall'] as const;
+export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall'] as const;
 export type PassName = (typeof PASSES)[number];
 
 export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'plumes', 'boats', 'timber', 'glider', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall']);
+export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'figure', 'brea', 'portal', 'finish']);
 export const FOUNDATION: readonly PassName[] = PASSES.filter((name) => !ARRIVE_LATER.has(name));

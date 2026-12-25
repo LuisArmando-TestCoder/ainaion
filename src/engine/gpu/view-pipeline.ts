@@ -48,7 +48,8 @@ import type { TerrainPass } from './terrain-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
-import type { FigureShot, FrameView, PassName, RenderStats } from './view.ts';
+import type { WhiteSidePass } from './white-side-pass.ts';
+import { type FigureShot, type FrameView, ON_THE_WHITE_SIDE, type PassName, type RenderStats, worldSideOf } from './view.ts';
 
 export const VIEW_PIPELINE = { deepestWindow: 1 } as const;
 
@@ -88,6 +89,7 @@ export interface ScenePasses {
   readonly halo: HaloPass;
   readonly hyperdrive: HyperdrivePass;
   readonly finish: FinishPass;
+  readonly whiteSide: WhiteSidePass;
 }
 
 export interface LevelParts {
@@ -107,7 +109,7 @@ export interface ViewPipeline {
 }
 
 export type Recording = (encoder: GPUCommandEncoder) => void;
-export type Veil = (encoder: GPUCommandEncoder, being: GPUTexture | undefined) => void;
+export type Veil = (encoder: GPUCommandEncoder, being: GPUTexture | undefined, settled: GPUTextureView) => void;
 
 const WINDOWS = 'windows';
 
@@ -135,7 +137,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, plumes, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -216,6 +218,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
+    if (view.white && runs('white side')) whiteSide.drawFloor(pass);
     const wood = (runs('trees') ? level.trees.draw(pass) : 0) + (runs('rocks') ? level.rocks.draw(pass) : 0);
     const drawn = runs('terrain') ? terrain.draw(pass, view.camera, view.viewProjection, view.giantPrints) : { chunks: 0, triangles: 0 };
     const stone = (runs('sanctuaries') ? sanctuaries.draw(pass, view.camera) : 0) + (runs('pits') ? pits.draw(pass) : 0);
@@ -247,6 +250,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
 
   const atmosphere: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (view.white) {
+      if (runs('white side')) whiteSide.show(encoder(), scene, output, region);
+      return {};
+    }
     if (runs('occlusion')) occlusion.draw(encoder(), scene);
     if (runs('sky')) composite.drawSky(encoder(), scene, region);
     if (runs('glow tree')) glowTree.draw(encoder(), view, scene, composite.glowFor(scene), region);
@@ -324,10 +331,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const LAND: readonly Stage[] = [ground, traveller, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals];
 
-  const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runs: Runs, depth: number): RenderStats => {
+  const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runsAnywhere: Runs, depth: number): RenderStats => {
+    const runs: Runs = view.white ? (name) => ON_THE_WHITE_SIDE.has(name) && runsAnywhere(name) : runsAnywhere;
     const level = levelAt(depth);
     const window = depth < deepest() && runs('portal') ? view.window : undefined;
-    if (window) drawAt(window.beyond, level.portal.windowFor(output, window.share), window.region, runs, depth + 1);
+    if (window) drawAt(window.beyond, level.portal.windowFor(output, window.share), window.region, runsAnywhere, depth + 1);
     const shown: FrameView = window === view.window ? view : { ...view, window };
     describe(shown, output);
     const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, runs, encoder };
@@ -343,14 +351,14 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     draw: (view, output, runs, finishShot, oncePerFrame, veil) => {
       described = undefined;
       const picture = finish.pictureFor(output);
-      describe(view, picture);
+      describe(worldSideOf(view), picture);
       oncePerFrame(encoder());
       if (!isRushing(view.rush)) hyperdrive.rest();
       const stats = drawAt(view, picture, undefined, runs, 0);
       stopwatch.part('finish');
       if (runs('figure')) halo.draw(encoder(), picture, view.viewProjection, view.camera, view.walker);
       if (runs('finish')) finish.draw(encoder(), levelAt(0).targets(output.width, output.height), output, finishShot);
-      veil?.(encoder(), halo.marked());
+      veil?.(encoder(), halo.marked(), finish.settled());
       stopwatch.gather(encoder());
       submit();
       stopwatch.read();

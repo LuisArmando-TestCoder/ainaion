@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { FigureShape, PassName, RoomShot, WhiteRoomPass } from '../src/engine/gpu/index.ts';
+import type { FigureShape, RoomShot, WhiteRoomPass } from '../src/engine/gpu/index.ts';
 import { distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
-import { carriedSelf, createSimulation } from '../src/engine/physics/index.ts';
-import { FIRST_HOME, floorSpread, PLANET, skySpread, sunDirection, turnsAt, WHITE_ROOM_OPENS } from '../src/engine/world/index.ts';
+import { FIRST_HOME, PLANET, sunDirection } from '../src/engine/world/index.ts';
 import { createEntrance, ENTRANCE } from '../src/app/entrance.ts';
-import { createOpening, leanLeft, OPENING } from '../src/app/opening.ts';
 import { createFollowCamera } from '../src/app/follow-camera.ts';
 import type { Controls, Input } from '../src/app/input.ts';
 import { createRoomScene } from '../src/app/room-scene.ts';
 import { createHeadingLatch, STILL } from '../src/app/steering.ts';
 import { createViewHeading } from '../src/app/view-heading.ts';
-import { createWhiteRoom, OPEN_SIGHT, passageBetween } from '../src/app/white-room.ts';
+import { createWhiteRoom, OPEN_SIGHT } from '../src/app/white-room.ts';
 
 const LOOK = { aside: 0.22, up: 0.11 };
 const entranceHere = (): ReturnType<typeof createEntrance> => createEntrance(scale(FIRST_HOME, PLANET.radius), sunDirection(0), LOOK);
@@ -26,15 +24,6 @@ const shotOf = (room: ReturnType<typeof createWhiteRoom>): RoomShot => {
   const eye: Vec3 = [position[0] * 1.01, position[1] * 1.01, position[2] * 1.01 + 3];
   return room.shot({ eye, target: position, up: normalize(position), fieldOfView: 1 }, room.simulation.body(), 1.6, 1);
 };
-
-test('the opening begins at the feet of the being, spreads to the horizon, and only then climbs the sky', () => {
-  const floor = Array.from({ length: 200 }, (_, metres) => turnsAt(floorSpread(metres), 0));
-  const sky = Array.from({ length: 50 }, (_, step) => turnsAt(skySpread(step / 49), 0));
-  const inOrder = [...floor, ...sky];
-  assert.ok(turnsAt(floorSpread(0.4), 0) < 0.2);
-  inOrder.slice(1).forEach((turn, index) => assert.ok(turn >= inOrder[index]!));
-  assert.ok(sky.at(-1)! > floor.at(-1)!);
-});
 
 test('a held key moves the being only once it has arrived, and the picture never jumps when control is handed over', () => {
   const entrance = entranceHere();
@@ -61,10 +50,6 @@ test('a held key moves the being only once it has arrived, and the picture never
     assert.ok(distanceBetween(camera, shots[index]!.camera) < 0.04);
     assert.ok(Math.abs(viewProjection[2]! - shots[index]!.viewProjection[2]!) < 0.05);
   });
-});
-
-test('every tile has turned before the room is gone', () => {
-  assert.ok(turnsAt(skySpread(1), 1) + WHITE_ROOM_OPENS.turning <= WHITE_ROOM_OPENS.within + 1e-9);
 });
 
 function walkedIn(look = LOOK): { readonly entrance: ReturnType<typeof createEntrance>; readonly room: ReturnType<typeof createWhiteRoom>; readonly seconds: number } {
@@ -113,56 +98,19 @@ test('the tiles stay fixed to the ground it walks on', () => {
   assert.ok(Math.abs(Math.hypot(...walked) - distanceBetween(start, room.simulation.walker().position)) < 0.05);
 });
 
-test('the wave waits until the finished world has been drawn a few times behind the tiles', () => {
+test('the floor becomes one level plane where the being stands, without a step under its feet, and has no sea', () => {
   const room = roomWith(() => true);
-  room.open({ point: (point) => point, direction: (direction) => direction });
-  room.step(1);
-  assert.equal(room.secondsOpen(), 0);
-  for (let picture = 0; picture < 12; picture++) room.pictureShown();
-  room.step(1);
-  assert.equal(room.secondsOpen(), 1);
-});
-
-test('the way from the room into the world is rigid and lands the being where the world wants it', () => {
-  const from = { at: [0, PLANET.radius, 0] as Vec3, facing: [1, 0, 0] as Vec3 };
-  const at: Vec3 = [250, 100, -300];
-  const passage = passageBetween(from, { at, facing: [0, 1, 0] });
-  assert.ok(distanceBetween(passage.point(from.at), at) < 1e-9);
-  assert.ok(Math.abs(dot(passage.direction([0, 1, 0]), normalize(at)) - 1) < 1e-9);
-  const [a, b]: readonly [Vec3, Vec3] = [[3, PLANET.radius + 1, 2], [-1, PLANET.radius, 5]];
-  assert.ok(Math.abs(distanceBetween(passage.point(a), passage.point(b)) - distanceBetween(a, b)) < 1e-9);
-});
-
-test('a being that walks into the world keeps its stride', () => {
-  const floor = { under: () => ({ radius: PLANET.radius }) };
-  const [room, world] = [createSimulation(floor, FIRST_HOME), createSimulation(floor, [0, 0, 1])];
-  for (let step = 0; step < 60; step++) room.step({ forward: 1, turn: 0 }, 1 / 60);
-  const to = world.walker();
-  world.embody(carriedSelf(room.self(), passageBetween({ at: room.walker().position, facing: room.walker().forward }, { at: to.position, facing: to.forward })));
-  assert.equal(world.walker().speed, room.walker().speed);
-  assert.equal(world.walker().phase, room.walker().phase);
-  assert.ok(distanceBetween(world.walker().position, to.position) < 1e-9);
-  assert.ok(Math.abs(distanceBetween(world.body().head, world.body().toeL) - distanceBetween(room.body().head, room.body().toeL)) < 1e-9);
-});
-
-test('plants wait for the wave and for their own arrival, and trees come after the meadow', () => {
-  const arrived = new Set<PassName>(['grass blades']);
-  const opening = createOpening((name) => arrived.has(name));
-  opening.step(OPENING.meadow.from / 2, 1);
-  assert.equal(opening.shown().meadowMetres, 0);
-  for (let step = 0; step < 600; step++) opening.step(9, 1 / 60);
-  assert.ok(opening.shown().meadowMetres > PLANET.radius * 2);
-  assert.equal(opening.shown().woodMetres, 0);
-  assert.equal(opening.isComplete(), false);
-  (['trees', 'rocks', 'tree shade'] as const).forEach((name) => arrived.add(name));
-  for (let step = 0; step < 600; step++) opening.step(9, 1 / 60);
-  assert.equal(opening.isComplete(), true);
-});
-
-test('the camera leans all the way to the opening view, without a jump', () => {
-  assert.equal(leanLeft(0), 1);
-  assert.equal(leanLeft(OPENING.leansWithin), 0);
-  for (let seconds = 0; seconds < OPENING.leansWithin; seconds += 1 / 60) assert.ok(leanLeft(seconds) - leanLeft(seconds + 1 / 60) < 0.02);
+  const { position } = room.simulation.walker();
+  room.follow(position);
+  room.levelFloor();
+  const [x, y, z, through] = room.floor();
+  const onFloor = (away: Vec3): Vec3 => {
+    const there = sub(position, away);
+    return scale(normalize(there), room.simulation.ground.under(there).radius);
+  };
+  assert.ok(distanceBetween(onFloor([0, 0, 0]), position) < 1e-6);
+  [[30, 0, 0], [0, 25, -10]].forEach((away) => assert.ok(Math.abs(dot(onFloor(away as unknown as Vec3), [x, y, z]) - through) < 1e-6));
+  assert.equal(room.simulation.nearestWater(), null);
 });
 
 test('the room is handed the shape of the being it welcomes', () => {

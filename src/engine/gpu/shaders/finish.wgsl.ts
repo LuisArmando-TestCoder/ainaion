@@ -132,6 +132,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let now = textureLoad(picture, pixel, 0);
   var nearest = 0.0;
   var quick = 0.0;
+  var leastMark = 1.0;
+  var mostMark = -1.0;
   var mean = vec3f(0.0);
   var square = vec3f(0.0);
   for (var y = -1; y <= 1; y++) {
@@ -140,6 +142,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       nearest = max(nearest, textureLoad(sceneDepth, at, 0));
       let seen = textureLoad(picture, at, 0);
       quick = max(quick, seen.a - 1.0);
+      leastMark = min(leastMark, seen.a);
+      mostMark = max(mostMark, min(seen.a, 1.0));
       let c = toBrightnessAndTint(squeezed(seen.rgb));
       mean += c;
       square += c * c;
@@ -158,7 +162,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let excess = abs(offset) / max(spread, vec3f(1e-4));
   let believable = mean + offset / max(1.0, max(excess.x, max(excess.y, excess.z)));
   let kept = mix(toBrightnessAndTint(squeezed(now.rgb)), believable, share);
-  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(min(now.a, 1.0), past.a, share));
+  return vec4f(released(max(fromBrightnessAndTint(kept), vec3f(0.0))), mix(min(now.a, 1.0), clamp(past.a, leastMark, mostMark), share));
 }
 `;
 
@@ -303,7 +307,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     for (var column = 0; column < COLUMNS; column++) {
       let uv = (vec2f(f32(column), f32(row)) + 0.5) / vec2f(f32(COLUMNS), f32(ROWS));
       let seen = textureLoad(picture, vec2i(uv * size), 0);
-      let weight = seen.a * (1.0 - 0.7 * length(uv - 0.5));
+      let weight = abs(seen.a) * (1.0 - 0.7 * length(uv - 0.5));
       total += log2(max(luminance(seen.rgb) * ${f(FINISH.exposure)}, 1e-4)) * weight;
       weights += weight;
     }
@@ -355,7 +359,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let adapted = textureLoad(eye, vec2i(0), 0).rg;
   let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
-  let light = sharpened(vec2i(clip.xy), here.rgb) + glow * here.a * mix(1.0, lifted, lens.eye.w);
+  let light = sharpened(vec2i(clip.xy), here.rgb) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);

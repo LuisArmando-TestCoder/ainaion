@@ -32,7 +32,6 @@ export interface Input {
   readonly turnWings: () => void;
   readonly makePortal: () => void;
   readonly takeSeat: () => void;
-  readonly nudge: (up: number) => void;
   readonly looks: () => Pick<Controls, 'orbit' | 'pitch' | 'zoom'>;
   readonly lockSprint: (locked: boolean) => void;
 }
@@ -233,9 +232,6 @@ export function createInput(target: HTMLElement, initialZoom: number, initialOrb
       sits = true;
     },
     looks: () => ({ orbit, pitch, zoom }),
-    nudge: (up) => {
-      pitch = clampPitch(pitch - up);
-    },
     lockSprint: (locked) => {
       sprintLocked = locked;
     },

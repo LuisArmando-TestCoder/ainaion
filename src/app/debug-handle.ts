@@ -22,6 +22,7 @@ export interface DebugState {
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly adventure: { readonly toward: readonly number[] | null; readonly lying: readonly (readonly number[])[]; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
+  readonly meeting: { readonly isInRoom: boolean; readonly holdsCamera: boolean; readonly errand: string; readonly metres: number; readonly openness: number } | null;
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
   readonly nightwings: readonly { readonly isFrightened: boolean; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
@@ -30,7 +31,6 @@ export interface DebugState {
 export interface DebugHandle {
   readonly advance: (seconds: number) => void;
   readonly skip: (seconds: number) => void;
-  readonly enterWorld: () => void;
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
   readonly openInHyperdrive: () => void;
@@ -94,7 +94,6 @@ export interface DebugHooks {
   readonly format: GPUTextureFormat;
   readonly step: (seconds: number) => void;
   readonly stepSeconds: number;
-  readonly enterWorld: () => void;
   readonly skip: (seconds: number) => void;
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
@@ -133,7 +132,6 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
       for (let t = 0; t < seconds; t += hooks.stepSeconds) hooks.step(hooks.stepSeconds);
     },
     skip: hooks.skip,
-    enterWorld: hooks.enterWorld,
     openMenu: hooks.openMenu,
     showFrame: hooks.showFrame,
     openInHyperdrive: hooks.openInHyperdrive,

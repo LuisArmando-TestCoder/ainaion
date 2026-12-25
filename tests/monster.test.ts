@@ -6,7 +6,7 @@ import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scal
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { WENDIGO_BONES } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { type Blot, BREA } from '../src/engine/life/brea.ts';
-import { createMonster, MONSTER, riseShare, stepMonster, turnedToward, type Errand, type Monster } from '../src/engine/life/monster.ts';
+import { createMonster, MONSTER, risingAt, riseShare, stepMonster, turnedToward, type Errand, type Monster } from '../src/engine/life/monster.ts';
 import { createWendigoBody } from '../src/engine/life/wendigo-body.ts';
 import { parseWendigo, placedBones, poseAt } from '../src/engine/life/wendigo-rig.ts';
 import { createWendigo } from '../src/engine/physics/wendigo.ts';
@@ -176,4 +176,42 @@ test('it turns by stepping: planted feet neither slide nor swivel, the hips wait
     assert.ok(hipsAtFirstLanding < 0.3, 'its hips turned before its feet');
     assert.ok(dot(body.seat().ahead, goal) > 0.99, `it stopped ${((Math.acos(dot(body.seat().ahead, goal)) * 180) / Math.PI).toFixed(0)} degrees short`);
   }
+});
+
+const GATE = { ground: scale(FIRST_HOME, -PLANET.radius), facing: normalize(cross(FIRST_HOME, [0, 1, 0])) };
+const plain = { under: () => ({ radius: PLANET.radius }), waterRadius: 0 };
+const guestAt: Vec3 = scale(FIRST_HOME, PLANET.radius);
+
+function hosting(gateFrom: number, isThroughFrom: number, seconds: number): Monster[] {
+  const at = scale(normalize(add(guestAt, scale(GATE.facing, 20))), PLANET.radius);
+  const moments = [risingAt(createMonster(guestAt, plain, 3), at, guestAt)];
+  for (let step = 0; step < 60 * seconds; step++) {
+    const guest = { gate: step * STEP >= gateFrom ? GATE : null, isThrough: step * STEP >= isThroughFrom };
+    moments.push(stepMonster(moments[moments.length - 1]!, { stranger: guestAt, terrain: plain, through: throughDoor, guest }, STEP));
+  }
+  return moments;
+}
+
+test('as a host it rises, comes close, opens the door it was given, stays on its own side, and closes it for good', () => {
+  const moments = hosting(0, 60, 150);
+  assert.deepEqual(orderOf(moments), ['rise', 'approach', 'summon', 'host', 'close', 'sink']);
+  const opened = moments.find(({ door }) => door)!;
+  const away = distanceBetween(opened.at, guestAt);
+  assert.ok(away > MONSTER.startlesWithin - 0.1 && away <= MONSTER.startlesWithin, `${away.toFixed(2)} m away`);
+  assert.deepEqual(opened.door!.there, GATE);
+  moments.filter(({ door }) => door).forEach(({ at, door }) => {
+    assert.ok(dot(add(at, scale(door!.here.ground, -1)), door!.here.facing) > 1, 'it went into its own door');
+    assert.ok(distanceBetween(door!.here.ground, guestAt) > 2, 'the door opened on the guest');
+  });
+  const shutAt = moments.findIndex(({ errand }) => errand === 'sink');
+  assert.ok(moments[shutAt - 1]!.door!.openness < 0.01);
+  assert.ok(moments.slice(shutAt).every(({ door }) => door === null), 'the door came back');
+});
+
+test('as a host it waits beside its guest until there is a world to open', () => {
+  const moments = hosting(45, Infinity, 60);
+  const waiting = moments[60 * 44]!;
+  assert.equal(waiting.errand, 'approach');
+  assert.ok(waiting.speed === 0 && waiting.door === null);
+  assert.equal(moments[60 * 46]!.errand, 'summon');
 });

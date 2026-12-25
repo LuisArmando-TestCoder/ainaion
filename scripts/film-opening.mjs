@@ -1,14 +1,15 @@
+/** @central Films how everything begins, from the white room to the moment the player is free, with a visitor's own mouse and keys: node scripts/film-opening.mjs <folder> <page> <WxH> <seconds between pictures> <still|film>. Fails when a step does not happen in time. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const [folder = 'opening', roomArg = '0.4,1.2,2,3.4', worldArg = '0.3,0.7,1.1,1.6,2.2,3,4.5', keys = '', page_ = 'dist/index.html', size = '640x360'] = process.argv.slice(2);
-const times = (list) => list.split(',').filter(Boolean).map(Number);
+const [folder = 'opening', pagePath = 'dist/index.html', size = '640x360', every = '1.5'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
+const between = Number(every);
 await mkdir(folder, { recursive: true });
-const html = await readFile(page_);
+const html = await readFile(pagePath);
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 600000 });
@@ -18,27 +19,53 @@ page.on('pageerror', (error) => console.log(`[pageerror] ${error.message}`));
 await page.setViewport({ width: 1280, height: 720 });
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen=opening`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: 300000 });
-const failure = () => page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
-if (await failure()) console.log(`[failed] ${await failure()}`);
 
-const film = async (name, moments) => {
-  let filmed = 0;
-  for (const moment of moments) {
-    await page.evaluate((seconds) => window.ainaion.advance(seconds), moment - filmed);
-    filmed = moment;
-    const image = await page.evaluate((w, h) => window.ainaion.capture(w, h), width, height);
-    await writeFile(join(folder, `${name}-${moment.toFixed(2)}.png`), Buffer.from(image.split(',')[1], 'base64'));
-    if (await failure()) console.log(`[failed] ${await failure()}`);
+let seconds = 0;
+const look = () => page.evaluate(() => ({ failure: document.body.dataset.state === 'failed' && document.getElementById('notice').textContent, asks: document.getElementById('invitation').dataset.asks, ...window.ainaion.state().meeting, isOver: window.ainaion.state().meeting === null, position: window.ainaion.state().position }));
+const shoot = async (name) => {
+  const image = await page.evaluate((w, h) => window.ainaion.capture(w, h), width, height);
+  await writeFile(join(folder, `${seconds.toFixed(1).padStart(5, '0')}-${name}.png`), Buffer.from(image.split(',')[1], 'base64'));
+};
+const pass = async (passed) => {
+  await page.evaluate((amount) => window.ainaion.advance(amount), passed);
+  seconds += passed;
+};
+const until = async (name, isSo, most) => {
+  const began = seconds;
+  for (;;) {
+    const seen = await look();
+    if (seen.failure) throw new Error(seen.failure);
+    await shoot(name);
+    if (isSo(seen)) {
+      console.log(`${name}: ${(seconds - began).toFixed(1)} s ${JSON.stringify(seen)}`);
+      return;
+    }
+    if (seconds - began > most) throw new Error(`${name}: not within ${most} s. ${JSON.stringify(seen)}`);
+    await pass(between);
   }
 };
-for (const key of keys.split(',').filter(Boolean)) await page.keyboard.down(key);
-await film('room', times(roomArg));
-if (worldArg) {
-  await page.evaluate(async () => {
-    window.ainaion.enterWorld();
-    for (let picture = 0; picture < 6; picture++) await window.ainaion.capture(64, 36);
-  });
-  await film('world', times(worldArg));
+
+try {
+  await until('asks', ({ asks }) => asks === 'look', 15);
+  await page.mouse.move(640, 300);
+  await page.mouse.down();
+  await page.mouse.move(560, 300, { steps: 4 });
+  await page.mouse.up();
+  await pass(0.7);
+  await until('rises', ({ errand }) => errand === 'approach', 14);
+  await until('approaches', ({ errand }) => errand === 'summon', 20);
+  await until('opens', ({ errand }) => errand === 'host', 12);
+  await page.keyboard.down('KeyW');
+  await until('enters', ({ isInRoom }) => !isInRoom, 12);
+  await until('leaves the room', ({ holdsCamera }) => !holdsCamera, 10);
+  await until('is led', ({ isOver }) => isOver, 30);
+  await page.keyboard.up('KeyW');
+  await pass(2);
+  await shoot('is free');
+} catch (error) {
+  console.error(`[failed] ${error.message}`);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.close();
 }
-await browser.close();
-server.close();

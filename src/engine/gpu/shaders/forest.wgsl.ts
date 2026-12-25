@@ -218,7 +218,6 @@ fn keptFromSight(root: vec3f, matter: u32) -> f32 {
 @vertex
 fn treeVertex(in: TreeIn, @builtin(instance_index) index: u32) -> TreeOut {
   var tree = trees[index];
-  tree.foot.w *= sproutedWithin(tree.foot.xyz, frame.opening.y);
   let state = states[index];
   let matter = in.traits.x;
   let own = in.paint.a;

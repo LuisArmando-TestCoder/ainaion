@@ -25,6 +25,7 @@ import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
 import { creatureWgsl } from '../src/engine/gpu/shaders/creature.wgsl.ts';
 import { pitWgsl } from '../src/engine/gpu/shaders/pit.wgsl.ts';
 import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
+import { WHITE_FLOOR_WGSL, WHITE_SHOWN_WGSL } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
@@ -101,6 +102,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'rock cast': ROCK_CAST_WGSL,
   snowfall: snowfallWgsl(SEED),
   'storm debris': stormDebrisWgsl(SEED),
+  'white side': WHITE_FLOOR_WGSL,
+  'white side, shown': WHITE_SHOWN_WGSL,
   'white room': WHITE_ROOM_BOX_WGSL,
   'white room being': whiteRoomFigureWgsl(FIGURE_BONES.length),
   figure: figureWgsl(SEED, FIGURE_BONES.length),

@@ -127,7 +127,6 @@ struct RockOut {
 @vertex
 fn rockVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @builtin(instance_index) index: u32) -> RockOut {
   var rock = rocks[index];
-  rock.foot.w *= sproutedWithin(rock.foot.xyz, frame.opening.y);
   let world = rock.foot.xyz + rockTurned(rock, at * rock.foot.w);
   var out: RockOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);

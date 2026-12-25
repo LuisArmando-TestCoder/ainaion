@@ -133,7 +133,7 @@ fn solidVertex(in: SolidIn, @builtin(instance_index) instance: u32) -> SolidOut 
   let north = normalize(cross(upright, facing));
   let east = cross(north, upright);
   let reach = REACHES[kind];
-  let grown = (1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz))) * sproutedWithin(solid.root.xyz, frame.opening.x);
+  let grown = 1.0 - smoothstep(reach * ${f(1 - SOLIDS.fadesOver)}, reach, distance(solid.root.xyz, frame.centre.xyz));
   var world = root + (east * at.x + north * at.z + upright * at.y) * grown;
   let glow = mix(GLOW, GLOW * color * 2.0, ${f(SOLIDS.glowFollowsPalette)}) * lit * select(0.0, 1.0, kindOfMatter == LAMP);
   var out: SolidOut;

@@ -1,4 +1,4 @@
-/** @central Draws the white room and the being in it: on its own while the world loads, and then as a veil over the finished world until the last tile has turned. */
+/** @central Draws the white room and the being in it: on its own while the world loads, and afterwards over the graded picture of whatever else stands in it. */
 import type { Mat4 } from '../math/mat4.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
@@ -19,17 +19,20 @@ export interface RoomShot {
   readonly up: Vec3;
   readonly ahead: Vec3;
   readonly walked: readonly [number, number];
-  readonly spreadsFrom: readonly [number, number];
   readonly shadows: readonly RoomShadow[];
   readonly seconds: number;
-  readonly opening: number;
+}
+
+export interface StandingInRoom {
+  readonly being: GPUTexture | undefined;
+  readonly picture: GPUTextureView;
 }
 
 export interface WhiteRoomPass {
   readonly isReady: () => boolean;
   readonly welcome: (being: FigureShape) => void;
   readonly canShowBeing: () => boolean;
-  readonly draw: (encoder: GPUCommandEncoder, output: GPUTexture, shot: RoomShot, being?: GPUTexture) => void;
+  readonly draw: (encoder: GPUCommandEncoder, output: GPUTexture, shot: RoomShot, standing?: StandingInRoom) => void;
   readonly close: () => void;
 }
 
@@ -54,7 +57,7 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
   const uniform = device.createBuffer({ label: WALLS, size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const nobody = device.createTexture({ label: 'nobody', size: [1, 1], format: MASK_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING });
   const uniformEntry: GPUBindGroupLayoutEntry = { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } };
-  const wallsLayout = device.createBindGroupLayout({ label: WALLS, entries: [uniformEntry, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {} }] });
+  const wallsLayout = device.createBindGroupLayout({ label: WALLS, entries: [uniformEntry, { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {} }, { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} }] });
   const beingLayout = device.createBindGroupLayout({ label: BEING, entries: [uniformEntry] });
   const beingGroup = device.createBindGroup({ label: BEING, layout: beingLayout, entries: [{ binding: 0, resource: { buffer: uniform } }] });
   const walls = partOf(device, WALLS, () => {
@@ -85,17 +88,17 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
     return mask;
   };
 
-  const describe = (shot: RoomShot, { width, height }: GPUTexture): void => {
+  const describe = (shot: RoomShot, { width, height }: GPUTexture, isAlone: boolean): void => {
     const put = (name: string, values: ArrayLike<number>): void => data.set(values, ROOM.offsets[name]);
     put('viewProjection', shot.viewProjection);
     put('inverseViewProjection', shot.inverseViewProjection);
     put('camera', [...shot.camera, shot.seconds]);
-    put('feet', [...shot.feet, shot.opening]);
+    put('feet', [...shot.feet, 0]);
     put('right', [...shot.right, 0]);
     put('up', [...shot.up, 0]);
     put('ahead', [...shot.ahead, 0]);
-    put('walked', [...shot.walked, ...shot.spreadsFrom]);
-    put('screen', [width, height, 0, 0]);
+    put('walked', [...shot.walked, 0, 0]);
+    put('screen', [width, height, isAlone ? 0 : 1, 0]);
     Array.from({ length: MOST_ROOM_SHADOWS }, (_, index) => shot.shadows[index]).forEach((shadow, index) => put(`shadow${index}`, shadow ? [...shadow.at, shadow.radius] : [0, 0, 0, 0]));
     device.queue.writeBuffer(uniform, 0, data);
   };
@@ -130,13 +133,13 @@ export function createWhiteRoomPass(device: GPUDevice, format: GPUTextureFormat)
         }));
       being = { shape, pipeline };
     },
-    draw: (encoder, output, shot, marked) => {
-      describe(shot, output);
-      const isAlone = shot.opening < 0;
+    draw: (encoder, output, shot, standing) => {
+      const isAlone = standing === undefined;
+      describe(shot, output, isAlone);
       const own = isAlone && being && canShowBeing() ? markBeing(encoder, output, being) : nobody;
       const pass = encoder.beginRenderPass({ label: WALLS, colorAttachments: [{ view: output.createView(), loadOp: isAlone ? 'clear' : 'load', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       pass.setPipeline(walls.now);
-      pass.setBindGroup(0, device.createBindGroup({ label: WALLS, layout: wallsLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: (marked ?? own).createView() }] }));
+      pass.setBindGroup(0, device.createBindGroup({ label: WALLS, layout: wallsLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: (standing?.being ?? own).createView() }, { binding: 2, resource: standing?.picture ?? nobody.createView() }] }));
       pass.draw(3);
       pass.end();
     },

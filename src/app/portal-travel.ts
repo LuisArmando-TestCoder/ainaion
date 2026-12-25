@@ -28,18 +28,18 @@ export interface PortalTravel {
   readonly inBeingSpace: (pose: CameraPose) => CameraPose;
 }
 
-export function sightThrough(sight: Sight, lagNow: () => Crossing | null): Sight {
+export function sightThrough(sight: Sight, lagNow: () => Crossing | null, behind: () => Sight = () => sight): Sight {
   const clearShare = (from: Vec3, to: Vec3): number => {
     const lag = lagNow();
     const beyond = lag ? -inPortal(lag.entry, from)[2] : 0;
-    if (!lag || beyond <= 0) return sight.clearShare(from, to);
+    if (!lag || beyond <= 0) return (lag ? behind() : sight).clearShare(from, to);
     const before = Math.max(0, inPortal(lag.entry, to)[2]);
     const share = beyond / (beyond + before);
     const opening = before > 0 ? mix(from, to, share) : to;
     const passage = passageThrough(lag.entry, lag.exit);
     const inside = sight.clearShare(passage.point(from), passage.point(opening));
     if (inside < 1) return inside * share;
-    const outside = sight.clearShare(opening, to);
+    const outside = behind().clearShare(opening, to);
     return outside < 1 ? share + (1 - share) * outside : 1;
   };
   return { clear: (from, to) => clearShare(from, to) === 1, clearShare };

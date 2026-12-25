@@ -10,7 +10,7 @@ ${VOID_MARK_WGSL}
 @group(0) @binding(0) var picture: texture_2d<f32>;
 ${COVER_WGSL}
 fn voidAt(pixel: vec2i) -> f32 {
-  return step(textureLoad(picture, clamp(pixel, vec2i(0), vec2i(textureDimensions(picture)) - vec2i(1)), 0).a, VOID_MARK_BELOW);
+  return step(abs(textureLoad(picture, clamp(pixel, vec2i(0), vec2i(textureDimensions(picture)) - vec2i(1)), 0).a), VOID_MARK_BELOW);
 }
 
 @fragment

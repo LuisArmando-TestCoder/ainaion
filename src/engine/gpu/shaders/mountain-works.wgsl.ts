@@ -48,7 +48,6 @@ struct WorkOut {
 @vertex
 fn workVertex(@location(0) at: vec3f, @location(1) normal: vec3f, @location(2) paint: vec4f, @builtin(instance_index) index: u32) -> WorkOut {
   var work = works[index];
-  work.foot.w *= sproutedWithin(work.foot.xyz, frame.opening.y);
   let made = matterOf(paint.w);
   var local = at;
   if (made == ${matter('cloth')}) {

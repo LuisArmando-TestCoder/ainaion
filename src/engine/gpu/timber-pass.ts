@@ -34,9 +34,8 @@ export function createTimberPass(device: GPUDevice, world: WorldResources, seed:
       const near = sites.map((site) => ({ site, metres: distanceBetween(site.middle, view.camera) - site.reach })).filter(({ metres }) => metres < TIMBER_SEEN.within);
       if (near.length === 0) return 0;
       const planes = sidePlanes(view.viewProjection);
-      const standing = near.filter(({ site }) => distanceBetween(site.middle, view.walker) < view.opening.woodMetres);
-      const shown = standing.filter(({ site }) => sphereTouches(planes, site.middle, site.reach) && isOverHorizon(view.camera, site.middle, site.reach));
-      const strewn = standing.filter(({ site, metres }) => metres < TIMBER_SEEN.boardsWithin && site.endBoard > site.firstBoard && sphereTouches(planes, site.middle, site.reach + TIMBER_SEEN.boardsFall));
+      const shown = near.filter(({ site }) => sphereTouches(planes, site.middle, site.reach) && isOverHorizon(view.camera, site.middle, site.reach));
+      const strewn = near.filter(({ site, metres }) => metres < TIMBER_SEEN.boardsWithin && site.endBoard > site.firstBoard && sphereTouches(planes, site.middle, site.reach + TIMBER_SEEN.boardsFall));
       if (shown.length + strewn.length === 0) return 0;
       let drawn = 0;
       pass.setPipeline(pipeline.now);

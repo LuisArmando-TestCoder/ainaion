@@ -25,6 +25,7 @@ export interface FinishShot {
 
 export interface FinishPass {
   readonly pictureFor: (output: GPUTexture) => GPUTexture;
+  readonly settled: () => GPUTextureView;
   readonly carry: (passage: Passage) => void;
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, shot: FinishShot) => void;
 }
@@ -101,6 +102,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   const eyes = HISTORIES.map(() => target('eye', 1, 1).createView());
   let bound: Bound | undefined;
+  let latest: GPUTextureView = eyes[0]!;
   let past: Past | undefined;
 
   const build = (width: number, height: number): Bound => {
@@ -156,6 +158,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
 
   return {
     pictureFor: (output) => boundTo(output).picture,
+    settled: () => latest,
     carry: (passage) => {
       past = past && carriedPast(past, passage);
     },
@@ -165,6 +168,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       past = { viewProjection: shot.steady.viewProjection, camera: shot.camera, seconds: shot.seconds };
       const now = shot.frameIndex % 2;
       const before = 1 - now;
+      latest = settled[now]!;
       const buffer = { buffer: lens };
       const depth = scene.depth.createView();
       settle.run(encoder, settle.bind(buffer, depth, picture.createView(), settled[before]!, smooth), settled[now]!);

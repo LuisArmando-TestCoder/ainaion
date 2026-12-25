@@ -74,6 +74,7 @@ export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: Wh
     },
     draw: (output, blend) => {
       const shown = between(previous, snapshot(), blend);
+      room.pose(shown.body);
       const encoder = device.createCommandEncoder();
       pass.draw(encoder, output, room.shot(shown.camera, shown.body, output.width / output.height, blend));
       device.queue.submit([encoder.finish()]);

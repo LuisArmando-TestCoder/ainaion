@@ -87,16 +87,19 @@ import { createFogPass } from './fog-pass.ts';
 import { createSandPass } from './sand-pass.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
-import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats } from './view.ts';
+import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats, worldSideOf } from './view.ts';
+import { createWhiteSidePass } from './white-side-pass.ts';
+import { WHITE_SIDE } from './shaders/white-side.wgsl.ts';
 import { createStopwatch, type PartCosts } from './stopwatch.ts';
 import { createSnowfallPass } from './snowfall-pass.ts';
 import { createStormDebrisPass } from './storm-debris-pass.ts';
 import { createTerrainPass } from './terrain-pass.ts';
 import { createWorldResources } from './world-resources.ts';
 
+const evenly = (light: number): readonly [number, number, number] => [light, light, light];
 
 export type { FigureShot, FrameView, PassName, PortalWindow, RenderStats } from './view.ts';
-export { FOUNDATION, PASSES, WHOLLY_OPEN } from './view.ts';
+export { FOUNDATION, PASSES } from './view.ts';
 
 export interface Renderer {
   readonly render: (view: FrameView, output: GPUTexture, skipped?: ReadonlySet<PassName>, veil?: Veil) => RenderStats;
@@ -162,6 +165,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
   yield;
+  const whiteSide = part('white side', () => createWhiteSidePass(device, world.frame));
   const finish = part('finish', () => createFinishPass(device, format));
   yield;
   const shelf = createForestShelf(device, seed);
@@ -226,7 +230,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     const lens = offsetLens(view, offset);
     put('viewProjection', lens.viewProjection);
     put('inverseViewProjection', lens.inverseViewProjection);
-    put('camera', [...view.camera, view.seconds]);
+    put('camera', [...view.camera, view.white?.seconds ?? view.seconds]);
+    put('whiteFloor', view.white?.floor ?? [0, 0, 0, 0]);
+    put('whitePaper', view.white?.isBeyond ? [...evenly(WHITE_SIDE.throughWindow), 1] : [...evenly(WHITE_SIDE.paper), WHITE_SIDE.mark]);
     put('sun', [...view.sun, view.sunIntensity]);
     const aurora = auroraOver(view.camera, view.sun, planet.seed, view.seconds);
     const impression = impressionOver(view.camera, view.sun, planet.seed);
@@ -249,7 +255,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('skyAway', [...skyLight.away, 0]);
     put('skyAcross', [...skyLight.across, skyLight.saturn]);
     put('groundBounce', [...skyLight.bounce, 0]);
-    put('opening', [view.opening.meadowMetres, view.opening.woodMetres, 0, 0]);
     const { rush } = view;
     put('rush', [...rush.toward, isRushing(rush) ? 1 : 0]);
     put('rushOver', [...rush.over, rush.beta]);
@@ -275,7 +280,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, plumes, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -308,7 +313,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     greatShip.upload(view.pieces);
     plumes.upload(view.puffs, view.puffCount);
     nightwings.upload(view.nightwings);
-    whales.upload(view.seconds, view.camera, view.sun);
+    whales.upload(view.seconds, worldSideOf(view).camera, worldSideOf(view).sun);
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boats.upload(view.boats);
@@ -350,17 +355,19 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: seen ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: seen ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: seen ? 0 : noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: seen ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const isSunless = seen !== undefined || view.white !== undefined;
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
+      const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
-        if (runs('tree shade')) treeShade.renew(encoder, view.trees, view.walker, view.sun);
-        if (runs('cloud shade')) cloudShade(encoder, view);
+        if (runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
+        if (runs('cloud shade')) cloudShade(encoder, around);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
-        if (runs('medusas')) medusas.step(encoder, view);
+        if (runs('medusas')) medusas.step(encoder, around);
         if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
       }, veil);
     },
