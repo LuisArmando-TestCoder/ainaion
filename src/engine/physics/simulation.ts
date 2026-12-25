@@ -33,7 +33,7 @@ import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { worldTarget } from './posture.ts';
-import { aboveTheStep, feetClearOfSteps, levelRide, rideOverSteps } from './step-ride.ts';
+import { aboveTheStep, carriedRide, feetClearOfSteps, levelRide, rideOverSteps, type StepRide } from './step-ride.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
@@ -58,6 +58,7 @@ export interface Self {
   readonly shownBefore: BodyPose;
   readonly shown: BodyPose;
   readonly hands: HandsPose;
+  readonly riding: StepRide;
 }
 
 export interface Simulation {
@@ -175,6 +176,7 @@ export function carriedSelf(self: Self, passage: Passage): Self {
     shownBefore: carriedPose(self.shownBefore, passage),
     shown: carriedPose(self.shown, passage),
     hands: self.hands,
+    riding: carriedRide(self.riding, self.walker, passage),
   };
 }
 
@@ -252,9 +254,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
-  const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands });
+  const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding });
   const embody = (other: Self): void => {
-    ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands } = other);
+    ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding } = other);
     [ownBefore, own] = [shownBefore, shown];
     sinceWaterSearch = Infinity;
   };
