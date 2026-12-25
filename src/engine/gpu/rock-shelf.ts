@@ -1,8 +1,8 @@
 /** @central Holds the mesh of every rock model at every fineness in one vertex buffer, for whoever draws rocks: the picture and the shade. */
 import { mappedPatiently, type Patient } from '../math/patience.ts';
 import { ROCK_SURFACE, rockSurface } from '../mesh/rock-surface.ts';
-import { ROCK_KINDS, type RockModel } from '../world/rock-shapes.ts';
-import { ROCK_FINENESS, ROCK_SEEN, type RockRun } from './rock-lists.ts';
+import type { RockModel } from '../world/rock-shapes.ts';
+import { ROCK_FINENESS, type RockRun } from './rock-lists.ts';
 
 export const ROCK_VERTEX_BUFFER: GPUVertexBufferLayout = {
   arrayStride: ROCK_SURFACE.floats * 4,
@@ -24,12 +24,11 @@ export interface RockShelf {
 }
 
 export function createRockShelf(device: GPUDevice, models: readonly RockModel[]): RockShelf {
-  const finenessesOf = ({ kind }: RockModel): readonly number[] => (ROCK_KINDS[kind].reach >= ROCK_SEEN.giantsFrom ? [1] : ROCK_FINENESS);
   let vertices: GPUBuffer | undefined;
   let ranges: readonly (readonly Range[])[] = [];
   return {
     fill: function* () {
-      const meshes = yield* mappedPatiently(models, (model) => finenessesOf(model).map((every) => rockSurface(model, every)), 1);
+      const meshes = yield* mappedPatiently(models, (model) => ROCK_FINENESS.map((every) => rockSurface(model, every)), 1);
       const bytes = meshes.flat().reduce((sum, mesh) => sum + mesh.byteLength, 0);
       const buffer = device.createBuffer({ label: 'rocks', size: bytes, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       let offset = 0;

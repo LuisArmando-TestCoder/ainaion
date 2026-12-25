@@ -1,4 +1,4 @@
-/** @central Which rocks a lens sees and how finely each is drawn. Rocks too small for their distance, below the horizon or outside the view are passed over; the rest are sorted into one run for each model and fineness. ROCK_SEEN holds how small is too small. */
+/** @central Which rocks a lens sees and how finely each is drawn. Rocks too small for their distance, below the horizon or outside the view are passed over; the rest are sorted into one run for each model and fineness. ROCK_SEEN holds how small is too small, and from which size on a rock is drawn finer. Mesas and pillars stay at their finest for anyone on foot and grow plainer only from the air and from space. */
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { Rock } from '../world/rocks.ts';
@@ -7,8 +7,8 @@ import { PLANET } from '../world/terrain-params.ts';
 
 export const ROCK_SEEN = {
   smallestAngle: 0.0035,
-  finestAngle: 0.09,
-  middleAngle: 0.022,
+  loose: { finestAngle: 0.09, middleAngle: 0.022 },
+  giants: { finestAngle: 0.03, middleAngle: 0.016 },
   giantsFrom: 5,
 } as const;
 
@@ -36,11 +36,11 @@ export interface RockLists {
 
 const MODEL_COUNT = ROCK_NAMES.length * ROCK_VARIANTS;
 
-export function finenessOf({ kind, reach }: Pick<Rock, 'kind' | 'reach'>, metres: number): number {
-  if (ROCK_KINDS[kind].reach >= ROCK_SEEN.giantsFrom) return 0;
-  const angle = reach / metres;
-  if (angle > ROCK_SEEN.finestAngle) return 0;
-  return angle > ROCK_SEEN.middleAngle ? 1 : 2;
+export function finenessOf({ kind, reach, top }: Pick<Rock, 'kind' | 'reach' | 'top'>, metres: number): number {
+  const { finestAngle, middleAngle } = ROCK_KINDS[kind].reach >= ROCK_SEEN.giantsFrom ? ROCK_SEEN.giants : ROCK_SEEN.loose;
+  const angle = Math.max(reach, top / 2) / metres;
+  if (angle > finestAngle) return 0;
+  return angle > middleAngle ? 1 : 2;
 }
 
 function isBelowHorizon(rock: Rock, eyeUp: Vec3, eyeSees: number): boolean {

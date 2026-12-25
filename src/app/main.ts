@@ -1008,7 +1008,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, controls.zoom), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated, facesAhead: isFlying || isSeated, looksLevel: isSeated };
     camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
     input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);

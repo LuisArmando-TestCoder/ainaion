@@ -11,6 +11,7 @@ const SPRINT_METRES_PER_SECOND = 9;
 const CHEST_HEIGHT = 1.3;
 const FARTHEST_FROM_THE_CENTRE = 0.12;
 const NOTICEABLE_METRES = 0.02;
+const LONGEST_LOOK_PER_STEP = 10000;
 const START: Vec3 = [0, PLANET.radius + 8, 0];
 const GROUND_RADIUS = Math.hypot(...START);
 
@@ -99,4 +100,23 @@ test('zooming all the way out and back in ends at the very view it left, also af
     camera.run(SECONDS_TO_SETTLE, { zoom });
     assert.ok(Math.abs(distanceBetween(camera.pose().eye, camera.position()) - before) < NOTICEABLE_METRES, `closest view changed at zoom ${zoom}`);
   }
+});
+
+test('looking for walls stays cheap at every zoom, all the way out to space and back', () => {
+  let looked = 0;
+  const measured = (from: Vec3, to: Vec3): number => {
+    looked += distanceBetween(from, to);
+    return clearShare(from, to);
+  };
+  const settled: number[] = [];
+  const camera = createFollowCamera({ clearShare: measured, clear: (from, to) => measured(from, to) === 1 }, 1);
+  for (const zoom of [1, FARTHEST_ZOOM, 1, 30, 8]) {
+    for (let frame = 0; frame < SECONDS_TO_SETTLE / STEP; frame++) {
+      looked = 0;
+      camera.update(standing(START), { heading: [0, 0, 1], yaw: 0, pitch: 0, zoom, resting: false }, STEP);
+      assert.ok(looked < LONGEST_LOOK_PER_STEP, `${looked.toFixed(0)} m of sight in one step on the way to zoom ${zoom.toFixed(0)}`);
+    }
+    settled.push(looked);
+  }
+  assert.ok(settled[1]! <= settled[0]!, `${settled[1]!.toFixed(0)} m in every step from space, ${settled[0]!.toFixed(0)} m on the ground`);
 });

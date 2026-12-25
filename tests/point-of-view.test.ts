@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { FARTHEST_ZOOM, NEAREST_ZOOM } from '../src/app/follow-camera.ts';
 import { createPointOfView, EYES_LEFT_ALONE, type EyesTurned, POINT_OF_VIEW, towardTheBeingsEyes } from '../src/app/point-of-view.ts';
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 
@@ -167,4 +168,14 @@ test('the being is wholly there from outside, fades without a jump, and is gone 
     }
     assert.equal(last, isGoingIn ? 0 : 1);
   }
+});
+
+test('first person takes nothing from a zoom far out, and gives it back on return', () => {
+  const view = createPointOfView();
+  assert.equal(view.zoom(FARTHEST_ZOOM), FARTHEST_ZOOM);
+  view.toggle();
+  assert.equal(view.zoom(FARTHEST_ZOOM), POINT_OF_VIEW.zoom);
+  assert.equal(view.zoom(NEAREST_ZOOM), NEAREST_ZOOM);
+  view.toggle();
+  assert.equal(view.zoom(FARTHEST_ZOOM), FARTHEST_ZOOM);
 });

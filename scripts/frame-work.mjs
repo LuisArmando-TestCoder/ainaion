@@ -2,6 +2,7 @@ import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
 
 const BUDGET = {
   opening: { points: 4.7e6, passes: 42 },
@@ -19,6 +20,7 @@ const BUDGET = {
   sierra: { points: 7.1e6, passes: 42 },
   cave: { points: 7.1e6, passes: 44 },
   gallery: { points: 1.5e6, passes: 36 },
+  space: { points: 2.6e6, passes: 42, zoom: FARTHEST_ZOOM },
 };
 const PICTURE = { width: 356, height: 298 };
 const HEAVIEST_SHOWN = 6;
@@ -77,11 +79,12 @@ function countWork() {
     reader.destroy();
     return each * instances;
   };
-  window.workOf = async (place, { width, height }, hour) => {
+  window.workOf = async (place, { width, height }, { hour, zoom }) => {
     window.ainaion.advance(1);
     document.querySelector(`[data-place="${place}"]`)?.click();
     if (hour) document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
     window.ainaion.advance(1.3);
+    if (zoom) window.ainaion.setView(zoom, 0);
     await window.ainaion.capture(width, height);
     Object.assign(work, { isCounting: true, passes: 0, draws: [] });
     await window.ainaion.capture(width, height);
@@ -110,7 +113,7 @@ await page.waitForFunction(() => document.body.dataset.state !== 'loading', { ti
 const millions = (points) => `${(points / 1e6).toFixed(2)}M`;
 for (const place of places) {
   const budget = BUDGET[place];
-  const { passes, parts } = await page.evaluate((at, picture, hour) => window.workOf(at, picture, hour), place, PICTURE, budget.hour);
+  const { passes, parts } = await page.evaluate((at, picture, asked) => window.workOf(at, picture, asked), place, PICTURE, { hour: budget.hour, zoom: budget.zoom });
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
   const isInside = points > 0 && points <= budget.points && passes <= budget.passes;
   if (!isInside) process.exitCode = 1;

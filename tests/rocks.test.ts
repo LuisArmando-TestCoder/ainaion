@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
+import { DISTANCE_UNIT } from '../src/engine/camera/index.ts';
 import { createRockLists, ROCK_FINENESS } from '../src/engine/gpu/rock-lists.ts';
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { rockSurface } from '../src/engine/mesh/rock-surface.ts';
@@ -11,6 +13,7 @@ const isClear = clearOfGrounds(planet);
 const rocks = createRocks(planet, isClear);
 const apart = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, dot(a, b))) * PLANET.radius;
 const MEADOW = ['boulder', 'pillar', 'bluff'];
+const FINEST_WITHIN = 200;
 const TOWERS = ['mesa', 'butte', 'spire', 'pillar', 'bluff'];
 const towers = rocks.all.filter(({ kind }) => TOWERS.includes(kind));
 
@@ -110,4 +113,17 @@ test('every rock large enough to see is drawn once, finer when nearer, none over
   const drawn = Array.from({ length: lists.count() }, (_, index) => [...lists.data().subarray(index * 12, index * 12 + 3)] as unknown as Vec3);
   assert.ok(drawn.some((foot) => distanceBetween(foot, rock.foot) < 0.01));
   assert.ok(drawn.every((foot) => dot(foot, eye) / length(eye) > 0));
+});
+
+test('mesas and pillars keep their finest shape around the being and are plain from far out in space', () => {
+  const lists = createRockLists();
+  const isGiant = ({ model }: { readonly model: number }): boolean => TOWERS.includes(rocks.models[model]!.kind);
+  const finenessesFrom = (eye: Vec3, within = Infinity): readonly number[] => lists.sort(rocks.all, { eye, planes: [], within }).filter(isGiant).map(({ fineness }) => fineness);
+  for (const { up, reach } of towers.slice(0, 40)) {
+    const [beside] = ringAround(up, reach + 20);
+    const onFoot = finenessesFrom(scale(beside!, surfaceRadius(planet, beside!) + 2), FINEST_WITHIN);
+    assert.ok(onFoot.length > 0 && onFoot.every((fineness) => fineness === 0), 'a plain mesa near the being');
+    const fromSpace = finenessesFrom(scale(up, PLANET.radius + FARTHEST_ZOOM * DISTANCE_UNIT));
+    assert.ok(fromSpace.length > 0 && fromSpace.every((fineness) => fineness > 0), 'a mesa in full detail from space');
+  }
 });

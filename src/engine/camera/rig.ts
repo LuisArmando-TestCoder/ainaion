@@ -1,4 +1,4 @@
-/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. */
+/** @central The camera on its boom. The boom starts at the being, never in a wall: the point it looks at is pulled in beside the being where stone is near, the boom is as thick as the lens so it never grazes a corner, and where there is no room behind the being it rises over the shoulder. The eye therefore always stands in open air. From space nothing can stand in the way, so there the boom feels for no walls: rays that long would cost more than the whole rest of a step. */
 import { add, cross, mix, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { elevationOf, levelOf, topOver } from './pitch.ts';
@@ -42,6 +42,12 @@ const FEELERS = { apart: 0.1, each: 6, metresPerRadian: 6 } as const;
 const FEELER_ANGLES = Array.from({ length: FEELERS.each }, (_, index) => (index + 1) * FEELERS.apart);
 const ORBIT_FREEDOM = 0.2;
 const CLEAR_OF_THE_HORIZON = 0.2;
+const FREE = 1;
+
+interface BoomRoom {
+  readonly limit: number;
+  readonly allowed: number;
+}
 
 export function desiredDistance(zoom: number, pitch: number, profile: CameraProfile): number {
   const groundCurve = sampleCurve(PITCH_DISTANCE_CURVE, elevationOf(pitch));
@@ -79,35 +85,42 @@ export function createCameraRig(): CameraRig {
       const across = normalize(cross(back, up));
       const boomAt = (angle: number): Vec3 => normalize(add(scale(back, Math.cos(angle)), scale(up, Math.sin(angle))));
       const wanted = desiredDistance(input.zoom, level, profile);
+      const reachAlong = (ray: Vec3): number => wanted * occluder(target, add(target, scale(ray, wanted)));
       const roomAlong = (ray: Vec3): number => {
         const above = cross(across, ray);
-        const reach = wanted * occluder(target, add(target, scale(ray, wanted)));
+        const reach = reachAlong(ray);
         const end = add(target, scale(ray, reach));
         const corners = [-LENS_ROOM, LENS_ROOM].flatMap((aside) => [add(end, scale(across, aside)), add(end, scale(above, aside))]);
         return reach * Math.min(...corners.map((corner) => occluder(target, corner))) - COLLISION_MARGIN;
       };
-      const roomAt = (angle: number): number => wanted * occluder(target, add(target, scale(boomAt(Math.min(steepest, angle)), wanted))) - COLLISION_MARGIN;
-      const behind = roomAt(Math.max(level, LIFT.leastPitch));
-      const over = level + LIFT.radians;
-      const roomier = roomAt(over) > roomAt(LIFT.leastPitch) ? over : LIFT.leastPitch;
-      const cramped = smoothstep(0, Math.cos(STEEP_PITCH), Math.cos(level)) * (1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind)) * smoothstep(0, LIFT.worthwhile, roomAt(roomier) - behind);
-      lift += (cramped * (roomier - level) - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
+      const roomAt = (angle: number): number => reachAlong(boomAt(Math.min(steepest, angle))) - COLLISION_MARGIN;
+      const liftOverTheShoulder = (): number => {
+        const behind = roomAt(Math.max(level, LIFT.leastPitch));
+        const over = level + LIFT.radians;
+        const roomier = roomAt(over) > roomAt(LIFT.leastPitch) ? over : LIFT.leastPitch;
+        const cramped = smoothstep(0, Math.cos(STEEP_PITCH), Math.cos(level)) * (1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind)) * smoothstep(0, LIFT.worthwhile, roomAt(roomier) - behind);
+        return cramped * (roomier - level);
+      };
+      const soaring = smoothstep(0, ORBIT_FREEDOM, profile.overview);
+      lift += ((soaring === FREE ? 0 : liftOverTheShoulder()) - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
       const pitch = Math.min(steepest, level + lift);
       const offset = boomAt(pitch);
 
-      const direct = roomAlong(offset);
-      const beside = FEELER_ANGLES.flatMap((angle) => [-angle, angle].map((aside) => ({ angle, ray: rotateAround(offset, up, aside) })));
-      const above = FEELER_ANGLES.map((angle) => ({ angle, ray: boomAt(pitch + angle) }));
       const roomToward = ({ angle, ray }: { readonly angle: number; readonly ray: Vec3 }): number => {
-        const reach = wanted * occluder(target, add(target, scale(ray, wanted)));
+        const reach = reachAlong(ray);
         const apart = Math.max(0, angle - LENS_ROOM / Math.max(LENS_ROOM, reach));
         return reach - COLLISION_MARGIN + apart * FEELERS.metresPerRadian;
       };
-      const anticipated = Math.min(...[...beside, ...above].map(roomToward));
-      const freedom = smoothstep(0, ORBIT_FREEDOM, profile.overview) * smoothstep(0, CLEAR_OF_THE_HORIZON, elevationOf(pitch));
-      const limit = Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom);
-      const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
-      const allowed = collided + (wanted - collided) * freedom;
+      const roomBetweenWalls = (freedom: number): BoomRoom => {
+        const direct = roomAlong(offset);
+        const beside = FEELER_ANGLES.flatMap((angle) => [-angle, angle].map((aside) => ({ angle, ray: rotateAround(offset, up, aside) })));
+        const above = FEELER_ANGLES.map((angle) => ({ angle, ray: boomAt(pitch + angle) }));
+        const anticipated = Math.min(...[...beside, ...above].map(roomToward));
+        const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
+        return { limit: Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom), allowed: collided + (wanted - collided) * freedom };
+      };
+      const freedom = soaring * smoothstep(0, CLEAR_OF_THE_HORIZON, elevationOf(pitch));
+      const { limit, allowed } = freedom === FREE ? { limit: wanted, allowed: wanted } : roomBetweenWalls(freedom);
 
       if (distance === undefined || snapNext) distance = allowed;
       else {
