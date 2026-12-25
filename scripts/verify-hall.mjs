@@ -1,4 +1,4 @@
-/** @central Plays the farthest white hall with a visitor's own keys: whoever waits comes into view, the Wendigo rises before it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, and the little white giant has come along. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures]. */
+/** @central Plays the farthest white hall with a visitor's own keys: whoever waits comes into view, the Wendigo rises before it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, the Wendigo leaves the resting being its view, and the little white giant has come along. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -10,6 +10,8 @@ const CAVES = 3000;
 const STARTS_BEFORE = 22;
 const BETWEEN = 1;
 const COMES_WITHIN = 15;
+const KEEPS_AWAY = 2.5;
+const RESTS = 25;
 const EYES_ASIDE = 0.75;
 const SIZE = { width: 320, height: 180 };
 const html = await readFile('dist/index.html');
@@ -53,6 +55,12 @@ try {
   await until('arrives', () => seconds % 2 === 0, 2);
   await page.keyboard.up('KeyW');
   await until('closes', ({ openness }) => openness === 0, 14);
+  await until('leaves-room', ({ metres }) => metres > KEEPS_AWAY, 2);
+  const rested = seconds + RESTS;
+  await until('lets-him-look', ({ openness }) => {
+    if (openness > 0) throw new Error('a door opened beside the resting being');
+    return seconds >= rested;
+  }, RESTS + BETWEEN);
   await until('comes-along', ({ little, height }) => little.isFriend && little.at !== null && Math.abs(Math.hypot(...little.at) - height) < COMES_WITHIN, 20);
 } catch (error) {
   console.error(`FAIL ${error.message}`);

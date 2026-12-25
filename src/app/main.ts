@@ -173,6 +173,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const stepInRoom = (seconds: number): void => {
     roomScene.step(seconds);
     const { eye, target } = camera.pose();
+    room.simulation.seenFrom(eye);
     if (roomScene.isBeingSteered()) gaze.step(normalize(sub(target, eye)), room.simulation.walker().position, seconds);
     ask(meetsTheWendigo ? askedOf(roomScene.isBeingSteered(), gaze, room.simulation.monster()) : 'nothing');
   };
@@ -924,6 +925,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (arrival) input.lookTo(controls.orbit, -controls.pitch);
     const seen = travel.inBeingSpace(camera.pose());
     const cameraForward = sub(seen.target, seen.eye);
+    simulation.seenFrom(seen.eye);
     const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
     const before = simulation.walker().position;
     sanctuaries.step(before, { ...lensOf(seen, canvas.clientWidth / Math.max(1, canvas.clientHeight)), eye: seen.eye, sight, isCaughtUp: !travel.lag() }, seconds);
@@ -966,10 +968,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     giants.attend(meetings.step(littleGiant.isFriend() && littleGiant.presence() > 0 ? littleGiant.beak() : null, giants.each.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), seconds)?.little ?? null);
     const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival;
     const { position: feet, forward, grounded } = simulation.walker();
-    revealing.step({ feet, forward }, isFreeOnFoot, seconds);
+    revealing.step({ feet, forward, eye: seen.eye }, isFreeOnFoot, seconds);
     prepareWays();
     if (controls.portal && making.isOwned()) travel.catchUp();
-    making.step({ feet, forward, mayAct: isFreeOnFoot && grounded, isPassing: travel.lag() !== null }, { toggles: controls.portal, turns: controls.turns, picks: picked }, seconds);
+    making.step({ feet, forward, eye: seen.eye, mayAct: isFreeOnFoot && grounded, isPassing: travel.lag() !== null }, { toggles: controls.portal, turns: controls.turns, picks: picked }, seconds);
     picked = undefined;
     if (!travel.lag()) {
       pair = pairInPlay();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CAVE_PLAY } from '../src/app/caves/cave-play.ts';
 import { createHallMeeting, HALL_MEETING, type HallScene, marksBetween } from '../src/app/hall-meeting.ts';
-import type { Door, Guest } from '../src/engine/life/index.ts';
+import { type Door, type Guest, MONSTER } from '../src/engine/life/index.ts';
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { buildPlanet, FAR_HALL, GALLERY, PLANET, PORTAL, revealingTreeOf, templeOn, templeTopAt, treeGateOf, WORLD_SEED } from '../src/engine/world/index.ts';
 
@@ -57,6 +57,17 @@ test('it is raised once, makes the friend when the door stands open, and lets go
   meeting.step({ ...scene, isInHalls: false, waiting: null, host: { errand: 'roam', door: null } });
   assert.equal(raised[0]!(), undefined);
   assert.equal(meeting.isOn(), false);
+});
+
+test('there is level floor where the Wendigo stands aside after he came through, out of the line from the door to the tree', () => {
+  const temple = templeOn(buildPlanet(WORLD_SEED))!;
+  const { ground, facing } = treeGateOf(temple);
+  const aside = cross(normalize(ground), facing);
+  for (let share = 0; share <= 1; share += 0.1) {
+    const point = add(ground, scale(add(scale(facing, MONSTER.leavesMetres), scale(aside, MONSTER.leavesAside)), share));
+    const step = templeTopAt(temple, normalize(point)) - length(ground);
+    assert.ok(Math.abs(step) < 0.1, `${step.toFixed(2)} m of step on the way aside`);
+  }
 });
 
 test('the door stands on the open court of the great temple and looks at the pink tree', () => {

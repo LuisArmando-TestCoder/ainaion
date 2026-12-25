@@ -16,6 +16,7 @@ export const PORTAL = {
   sightClearance: 0.3,
   screenMargin: 0.02,
   walkerMiddle: 1,
+  hidesBeside: 0.6,
   thickness: 0.3,
   doorwayReach: 1.8,
   doorwayMargin: 0.4,
@@ -86,6 +87,15 @@ export function steppedThrough(portal: Portal, before: Vec3, after: Vec3): boole
   if (from[2] <= 0 || to[2] > 0) return false;
   const share = from[2] / (from[2] - to[2]);
   return inOpening(portal, [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 0]);
+}
+
+export function standsBetween(portal: Portal, eye: Vec3, feet: Vec3): boolean {
+  const from = inPortal(portal, eye);
+  const to = inPortal(portal, add(feet, scale(normalize(feet), PORTAL.walkerMiddle)));
+  if (from[2] * to[2] > 0) return false;
+  const share = from[2] / (from[2] - to[2] || 1);
+  const wide = { width: portal.width + 2 * PORTAL.hidesBeside, height: portal.height + 2 * PORTAL.hidesBeside };
+  return inOpening(wide, [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 0]);
 }
 
 export function flipped(plane: Plane): Plane {

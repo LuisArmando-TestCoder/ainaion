@@ -20,7 +20,7 @@ import { mossyWoodPatiently, nearestMossyWood } from '../src/engine/world/forest
 import { floraPaintOf } from '../src/engine/world/sanctuary-paint.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors } from '../src/engine/world/garden-portals.ts';
 import { type Footing, MADE_PORTAL, portalBefore, portalNear } from '../src/engine/world/made-portals.ts';
-import { crossingOf, footOf, passageThrough, type Portal, portalOn } from '../src/engine/world/portal.ts';
+import { crossingOf, footOf, passageThrough, type Portal, portalOn, standsBetween } from '../src/engine/world/portal.ts';
 import { frameOfTree, isTreeBelowHorizon, metresFromTree, onTreeFloor, type RevealingTree, trunkTopOf } from '../src/engine/world/revealing-tree.ts';
 import { sanctuariesOf, SEA_RADIUS } from '../src/engine/world/sanctuary-site.ts';
 import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
@@ -247,6 +247,17 @@ test('an entrance opens in front, faces its maker, and stands level with the fee
   assert.ok(Math.abs(distanceBetween(foot, feet) - MADE_PORTAL.ahead[0]) < 0.05);
   assert.ok(dot(normalize(add(foot, scale(feet, -1))), forward) > 0.99);
   assert.ok(dot(portal.normal, forward) < -0.99);
+});
+
+test('an entrance never rises between the camera and its maker: it stands to the side when the camera looks from the front', () => {
+  const eyeAt = (bearing: number): Vec3 => add(add(feet, scale(up, 2)), scale(rotateAround(forward, up, bearing), 6));
+  const straight = portalBefore({ feet, forward }, flat, [], open)!;
+  assert.ok(standsBetween(straight, eyeAt(0), feet) && !standsBetween(straight, eyeAt(Math.PI), feet));
+  assert.deepEqual(portalBefore({ feet, forward, eye: eyeAt(Math.PI) }, flat, [], open), straight);
+  for (let bearing = -3; bearing <= 3; bearing += 0.25) {
+    const portal = portalBefore({ feet, forward, eye: eyeAt(bearing) }, flat, [], open);
+    assert.ok(portal && !standsBetween(portal, eyeAt(bearing), feet), `from bearing ${bearing}`);
+  }
 });
 
 test('no entrance stands on a slope, in water, behind a wall or upon another portal', () => {

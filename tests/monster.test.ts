@@ -6,15 +6,15 @@ import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scal
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { WENDIGO_BONES } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { type Blot, BREA } from '../src/engine/life/brea.ts';
-import { createMonster, MONSTER, risingAt, riseShare, stepMonster, turnedToward, type Errand, type Monster } from '../src/engine/life/monster.ts';
+import { createMonster, MONSTER, risingAt, riseShare, stepMonster, turnedToward, type DoorSpot, type Errand, type Monster } from '../src/engine/life/monster.ts';
 import { createWendigoBody } from '../src/engine/life/wendigo-body.ts';
 import { parseWendigo, placedBones, poseAt } from '../src/engine/life/wendigo-rig.ts';
 import { createWendigo } from '../src/engine/physics/wendigo.ts';
-import { bodiesShown, doorPair, throughDoor } from '../src/engine/physics/monster-door.ts';
+import { bodiesShown, doorAt, doorPair, throughDoor } from '../src/engine/physics/monster-door.ts';
 import { planetGround } from '../src/engine/physics/simulation.ts';
 import { archesNear, gardenDoors, gardenPairNear, nearestPair } from '../src/engine/world/garden-portals.ts';
 import { buildPlanet, groundUnder } from '../src/engine/world/planet.ts';
-import { crossingOf, PORTAL } from '../src/engine/world/portal.ts';
+import { crossingOf, PORTAL, standsBetween } from '../src/engine/world/portal.ts';
 import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
@@ -216,6 +216,21 @@ test('as a host it waits beside its guest until there is a world to open', () =>
   assert.equal(moments[60 * 46]!.errand, 'summon');
 });
 
+function ledOut(seed: number): { readonly stranger: Vec3; readonly moments: readonly Monster[] } {
+  const leadsBy = scale(normalize(add(guestAt, scale(GATE.facing, 13))), PLANET.radius);
+  const between = scale(normalize(add(guestAt, scale(GATE.facing, 8))), PLANET.radius);
+  const stranger = scale(normalize(add(GATE.ground, scale(GATE.facing, 3))), PLANET.radius);
+  const moments = [risingAt(createMonster(guestAt, plain, seed), between, guestAt)];
+  let isLeading = true;
+  for (let step = 0; step < 60 * 140; step++) {
+    const isThrough = step * STEP >= 45;
+    const now = moments[moments.length - 1]!;
+    isLeading &&= now.errand !== 'roam';
+    moments.push(stepMonster(now, { stranger: isThrough ? stranger : guestAt, terrain: plain, through: throughDoor, guest: isLeading ? { gate: GATE, isThrough, leadsBy } : undefined }, STEP));
+  }
+  return { stranger, moments };
+}
+
 test('as a guide it opens the door beyond itself, goes through first, keeps it open until its guest has crossed, and then walks on', () => {
   const floor = { under: () => ({ radius: PLANET.radius * 3 }), waterRadius: 0, holds: (point: Vec3) => length(point) > PLANET.radius * 2 };
   const visitor: Vec3 = scale(FIRST_HOME, PLANET.radius * 3);
@@ -237,6 +252,33 @@ test('as a guide it opens the door beyond itself, goes through first, keeps it o
   assert.equal(moments[60 * (crossesAt + 2)]!.door!.openness, 1, 'it closed on whoever follows the guest');
   const shutAt = moments.findIndex(({ door }, index) => index > 60 * crossesAt && door === null) / 60 - crossesAt;
   assert.ok(shutAt > 5 && shutAt < 11, `it closed after ${shutAt.toFixed(1)} s`);
+});
+
+test('once it has led its guest out it stands aside, walks away before it opens another door, and never opens one between the camera and the being', () => {
+  const { stranger, moments } = ledOut(3);
+  const waits = moments.find(({ errand }) => errand === 'close')!;
+  const ahead = add(GATE.ground, scale(GATE.facing, MONSTER.leavesMetres));
+  assert.ok(distanceBetween(waits.at, ahead) > 3.5, 'it stands in the way of the view');
+  const walked = moments.findIndex(({ errand }) => errand === 'roam');
+  moments.slice(walked, walked + 60 * 30).forEach(({ door }) => assert.equal(door, null, 'it opened a door right beside its guest'));
+  assert.ok(Math.max(...moments.slice(walked).map(({ at }) => distanceBetween(at, stranger))) > MONSTER.keepsAway, 'it never walked away');
+});
+
+test('wherever the camera is, no door of its own rises between it and the being, nor right beside the being', () => {
+  let opened = 0;
+  for (let bearing = 0; bearing < 12; bearing++) {
+    const eye = add(add(guestAt, scale(normalize(guestAt), 2.5)), scale(rotateAround(GATE.facing, normalize(guestAt), (bearing * Math.PI) / 6), 9));
+    const hides = (spot: DoorSpot): boolean => standsBetween(doorAt(spot), eye, guestAt);
+    for (const metres of [0.8, 3, 6]) {
+      const start = { ...createMonster(guestAt, plain, bearing), errand: 'regard' as const, spent: 0, at: scale(normalize(add(guestAt, scale(GATE.facing, metres))), PLANET.radius) };
+      const { door } = stepMonster(start, { stranger: guestAt, terrain: plain, hides, through: throughDoor }, STEP);
+      if (!door) continue;
+      opened++;
+      assert.ok(!hides(door.here), `a door ${metres} m away hid the being from bearing ${bearing}`);
+      assert.ok(distanceBetween(door.here.ground, guestAt) > MONSTER.doorFromStranger);
+    }
+  }
+  assert.ok(opened > 12, `only ${opened} doors opened`);
 });
 
 test('as a guide it never opens the door on its guest: it waits until there is room', () => {

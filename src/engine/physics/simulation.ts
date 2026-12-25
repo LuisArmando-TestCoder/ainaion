@@ -19,8 +19,8 @@ import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
 import { DUNE_SKINK } from '../life/species.ts';
 import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintField } from './footprints.ts';
-import { createMonster, type Guest, lulled, risingAt, stepMonster, type Monster } from '../life/monster.ts';
-import { throughDoor } from './monster-door.ts';
+import { createMonster, type DoorSpot, type Guest, lulled, risingAt, stepMonster, type Monster } from '../life/monster.ts';
+import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from './noises.ts';
@@ -44,7 +44,7 @@ import { OPEN_AIR } from '../world/shelter.ts';
 import { besideWalls, limbsOutOfWalls, roomAround } from './walls.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
-import type { Passage } from '../world/portal.ts';
+import { type Passage, standsBetween } from '../world/portal.ts';
 import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { gaitWeight } from '../anim/gait.ts';
 import { handsInMotion, HANDS_IN_MOTION } from '../anim/hands.ts';
@@ -97,6 +97,7 @@ export interface Simulation {
   readonly creatures: () => readonly Creature[];
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
+  readonly seenFrom: (eye: Vec3) => void;
   readonly raiseHost: (at: Vec3, guest: () => Guest | undefined) => void;
   readonly lullMonster: () => void;
   readonly isAboard: () => boolean;
@@ -267,6 +268,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter);
   let isFriend = false;
   let guest: (() => Guest | undefined) | undefined;
+  let eye: Vec3 | undefined;
+  const hidesBeing = (spot: DoorSpot): boolean => eye !== undefined && standsBetween(doorAt(spot), eye, walker.position);
   let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
@@ -486,7 +489,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
-      monster = stepMonster(monster, { stranger: walker.position, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), through: throughDoor }, seconds);
+      monster = stepMonster(monster, { stranger: walker.position, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), hides: hidesBeing, through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,
@@ -520,7 +523,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       effort = stepEffort(effort, [], seconds);
       breath = stepBreath(breath, effort.exertion, 0, seconds);
       herd.step({ seconds: elapsed, stranger: walker, sounds: [], clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
-      monster = stepMonster(monster, { stranger: at, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), through: throughDoor }, seconds);
+      monster = stepMonster(monster, { stranger: at, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), hides: hidesBeing, through: throughDoor }, seconds);
     },
     teleport: (direction, heading = walker.forward) => {
       seating.abandon();
@@ -598,6 +601,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     befriend: (at) => {
       isFriend = true;
       monster = risingAt(monster, at, walker.position);
+    },
+    seenFrom: (from) => {
+      eye = from;
     },
     raiseHost: (at, whom) => {
       guest = whom;
