@@ -18,6 +18,7 @@
     "verify:perf": "node scripts/perf.mjs 640 360 3",
     "verify:play": "node scripts/verify-play.mjs",
     "verify:travel": "node scripts/verify-travel.mjs",
+    "verify:little-giant": "node scripts/verify-little-giant.mjs",
     "verify:caves": "node scripts/verify-caves.mjs",
     "verify:hall": "node scripts/verify-hall.mjs",
     "verify:music": "node scripts/verify-music.mjs",
@@ -35,7 +36,7 @@
     "shot:medusa": "node scripts/shoot-medusa.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:opening && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:caves && npm run verify:hall && npm run verify:ring && npm run verify:music && npm run verify:play && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:opening && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:little-giant && npm run verify:caves && npm run verify:hall && npm run verify:ring && npm run verify:music && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

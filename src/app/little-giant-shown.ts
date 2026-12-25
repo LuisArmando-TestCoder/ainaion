@@ -1,9 +1,9 @@
-/** @central What of the little giant a picture needs: its bones, gliding between steps, once or, halfway through a portal, twice, the light of the hall it stands in when it is under the hill, and its shadow. It fades as it comes back to its friend, and when the camera would otherwise look at it from inside. */
+/** @central What of the little giant a picture needs: its bones, gliding between steps, once or, halfway through a portal, twice, the light of the hall it stands in when it is under the hill, and its shadow. It fades as it comes back to its friend, and when the camera would otherwise look at it from inside. How far it is counts through an open portal too. */
 import { type CastingBody, GIANT_BONES, type GiantShown } from '../engine/gpu/index.ts';
 import { createLevelChoice, type GiantAsset, type LevelShown, LITTLE_GIANT } from '../engine/life/index.ts';
-import { distanceBetween, DUAL_QUATERNION_FLOATS, type Vec3 } from '../engine/math/index.ts';
+import { DUAL_QUATERNION_FLOATS, type Vec3 } from '../engine/math/index.ts';
 import type { LittleGiant } from '../engine/physics/index.ts';
-import { type CaveView, type Colour, paintsAt, type PortalPair } from '../engine/world/index.ts';
+import { type CaveView, type Colour, metresFromNearest, paintsAt, type PortalPair } from '../engine/world/index.ts';
 import { REFERENCE_PIXELS } from './giants-shown.ts';
 import { createInBetween } from './in-between.ts';
 
@@ -20,7 +20,7 @@ export const LITTLE_SHOWN = {
 const MOST_COPIES = 2;
 
 export interface ShownLittleGiant {
-  readonly look: (eye: Vec3, fieldOfView: number, seconds: number) => void;
+  readonly look: (eyes: readonly Vec3[], fieldOfView: number, seconds: number) => void;
   readonly shown: (doors: PortalPair | null, stepped: number, blend: number) => readonly GiantShown[];
   readonly casting: () => readonly CastingBody[];
 }
@@ -46,14 +46,14 @@ export function createShownLittleGiant(little: LittleGiant, asset: GiantAsset, c
   let isNear = false;
   const share = (): number => (isNear ? little.presence() * clearOfEye : 0);
   return {
-    look: (eye, fieldOfView, seconds) => {
+    look: (eyes, fieldOfView, seconds) => {
       const at = little.at();
-      isNear = at !== null && distanceBetween(eye, at) < LITTLE_SHOWN.farthest;
+      isNear = at !== null && metresFromNearest(eyes, at) < LITTLE_SHOWN.farthest;
       if (!isNear || little.presence() === 0) {
         choice.forget();
         return;
       }
-      const nearest = Math.min(...little.capsules().flatMap(({ from, to }) => [distanceBetween(from, eye), distanceBetween(to, eye)]));
+      const nearest = Math.min(...little.capsules().flatMap(({ from, to }) => [metresFromNearest(eyes, from), metresFromNearest(eyes, to)]));
       clearOfEye = Math.max(0, Math.min(1, (nearest - LITTLE_SHOWN.gone) / (LITTLE_SHOWN.whole - LITTLE_SHOWN.gone)));
       choice.step(REFERENCE_PIXELS / (2 * Math.tan(fieldOfView / 2)) / Math.max(0.5, nearest), seconds);
     },

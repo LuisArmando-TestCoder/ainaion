@@ -3,11 +3,13 @@ import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { add, cross, distanceBetween, normalize, rotateAround, scale, sub } from '../src/engine/math/vec3.ts';
+import { faceOwnPortal, openOwnPortal } from './own-portal.mjs';
+import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub } from '../src/engine/math/vec3.ts';
 import { gardenDoors } from '../src/engine/world/index.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const CAMERA_TURN = 0.75;
+const STANDS_OFF = 3.5;
 
 const [folder = 'shots', chosen = 'waits,close,land,runs,meets', width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -68,6 +70,31 @@ const SCENES = {
     await snap('crosses-2');
     await walks(1.5);
     await snap('crosses-3');
+  },
+  beyond: async () => {
+    await befriend();
+    await page.evaluate(() => window.ainaion.givePortals());
+    await goTo('grass');
+    await advance(3);
+    await openOwnPortal(page);
+    await advance(2);
+    await faceOwnPortal(page);
+    const crossed = async () => page.evaluate(() => window.ainaion.state().isCameraFollowingThrough);
+    await page.keyboard.down('KeyW');
+    for (let step = 0; step < 60 && !(await crossed()); step++) await advance(0.05);
+    await advance(0.6);
+    await page.keyboard.up('KeyW');
+    await advance(4);
+    console.log('the camera is still before the door:', await crossed());
+    const { near, far } = await page.evaluate(() => window.ainaion.state().portals.pair);
+    const pet = sub((await state()).littleGiant.at, far.origin);
+    const [aside, ahead] = [dot(pet, far.right), dot(pet, far.normal)];
+    const stands = STANDS_OFF / Math.hypot(aside, ahead);
+    const eye = add(near.origin, add(scale(near.right, aside * stands), scale(near.normal, ahead * stands)));
+    await page.evaluate((from, to) => window.ainaion.watchFrom(from, to), eye, near.origin);
+    await advance(0.1);
+    await snap('beyond');
+    await unwatch();
   },
   meets: async () => { await befriend(); await goTo('giant'); await advance(9); await snap('meets'); await watchPet(2.2, 0.2, -2.4); await snap('sings'); await unwatch(); },
 };

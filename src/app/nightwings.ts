@@ -2,7 +2,7 @@
 import { NIGHTWING_FLOATS, type NightwingsShown, MOST_NIGHTWING_FLOCKS } from '../engine/gpu/index.ts';
 import { createJourney, createNightwingFlock, type Journey, NIGHTWING_JOURNEY, type NightwingFlock } from '../engine/life/index.ts';
 import { add, type Block, blockOfRod, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { DAY_SECONDS, type Forest, hasDarkNights, KINDS, nightwingLight, nightwingRounds, NIGHTWINGS } from '../engine/world/index.ts';
+import { DAY_SECONDS, type Forest, hasDarkNights, KINDS, metresFromNearest, nightwingLight, nightwingRounds, NIGHTWINGS } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import { nextCrossingOf, type NightwingCrossing, type Track } from './nightwing-crossing.ts';
 
@@ -17,7 +17,7 @@ export interface NightLand {
 
 export interface NightMoment {
   readonly walker: Vec3;
-  readonly beyond: Vec3 | undefined;
+  readonly doors: readonly Vec3[];
   readonly sun: Vec3;
   readonly now: number;
   readonly scares: readonly Vec3[];
@@ -83,8 +83,8 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
     return { way, flock, slot, fresh: new Float32Array(size), glide: createInBetween(size, { stride: NIGHTWING_FLOATS, farthestMove: NIGHTWING_NIGHTS.farthestMove }), own: Array.from({ length: flock.count }, (_, index) => unitOf(index, GOLDEN)), revision: 0, reach: 0 };
   };
 
-  const chosen = ({ walker, beyond, sun, now }: NightMoment): readonly Awake[] => {
-    const away = (at: Vec3): number => Math.min(distanceBetween(at, walker), beyond ? distanceBetween(at, beyond) : Infinity);
+  const chosen = ({ walker, doors, sun, now }: NightMoment): readonly Awake[] => {
+    const away = (at: Vec3): number => metresFromNearest([walker, ...doors], at);
     const isNight = (at: Vec3): boolean => nightwingLight(dot(sun, normalize(at))) > 0;
     const kept = awake.filter(({ flock }) => away(flock.middle()) < NIGHTWING_NIGHTS.keptWithin && isNight(flock.middle()));
     const waking = ways

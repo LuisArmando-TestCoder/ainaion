@@ -5,12 +5,13 @@ import { GIANT, giantSpeed, LEG_NAMES, strideMetres } from '../life/giant/plan.t
 import { distanceBetween, dot, length, scale, type Vec3 } from '../math/vec3.ts';
 import { GIANT_PRINT, GIANT_PRINT_FLOATS, type GiantPrint, packGiantPrints, pressedByAll } from '../world/giant-print.ts';
 import { printResponse, type GroundKind } from '../world/ground-kind.ts';
+import { metresFromNearest } from '../world/through-doors.ts';
 
 export interface Trodden {
   readonly step: (giants: readonly Giant[], around: Vec3) => void;
   readonly pressAt: (direction: Vec3) => number;
   readonly prints: () => readonly GiantPrint[];
-  readonly shown: (eye: Vec3) => Float32Array;
+  readonly shown: (eyes: readonly Vec3[]) => Float32Array;
 }
 
 const AROUND_BEING = 40;
@@ -50,9 +51,9 @@ export function createTrodden(): Trodden {
       return over.length === 0 ? 0 : pressedByAll(over, scale(direction, length(over[0]!.at)), GIANT.height);
     },
     prints: () => prints,
-    shown: (eye) => {
+    shown: (eyes) => {
       const nearest = prints
-        .map((print) => ({ print, metres: distanceBetween(print.at, eye) }))
+        .map((print) => ({ print, metres: metresFromNearest(eyes, print.at) }))
         .filter(({ metres }) => metres < GIANT_PRINT.seenWithin)
         .sort((a, b) => a.metres - b.metres);
       const farthest = nearest[GIANT_PRINT.shown]?.metres ?? GIANT_PRINT.seenWithin;

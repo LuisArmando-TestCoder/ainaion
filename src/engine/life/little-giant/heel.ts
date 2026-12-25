@@ -1,5 +1,5 @@
-/** @central Where the little giant wants to go. Its friend leaves crumbs where he has walked and a gate wherever he went through a portal. While the way to his side is clear it goes straight there; otherwise it follows the crumbs, cutting across to the farthest one it can walk to, and it goes through every gate he went through. It climbs only where he has climbed. */
-import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+/** @central Where the little giant wants to go. Its friend leaves crumbs where he has walked and a gate wherever he went through a portal. While the way to his side is clear it goes straight there; otherwise it follows the crumbs, cutting across to the farthest one it can walk to, and it goes through every gate he went through, from the side he did: when it has slipped past the door it comes back before it. It climbs only where he has climbed. */
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { HEEL } from './plan.ts';
 
 export interface Crumb {
@@ -74,6 +74,15 @@ function evenlyFrom<Item>(items: readonly Item[], most: number): readonly Item[]
   return Array.from({ length: most }, (_, index) => items[Math.round((index * (items.length - 1)) / (most - 1))]!);
 }
 
+function leadsThrough(at: Vec3, sill: Vec3, beyond: Vec3): boolean {
+  const through = normalize(sub(beyond, sill));
+  const from = sub(at, sill);
+  const ahead = HEEL.gateBefore - dot(from, through);
+  if (ahead <= 0) return false;
+  const aside = length(tangentPart(sub(from, scale(through, dot(from, through))), normalize(at)));
+  return (aside * HEEL.gateBeyond) / (ahead + HEEL.gateBeyond) < HEEL.gateAside;
+}
+
 function aimOf(heel: Heel, at: Vec3, friend: Leader, canWalk: CanWalk): Pick<Heel, 'aim' | 'side'> {
   if (distanceBetween(at, friend.at) < HEEL.looksAhead) {
     const spot = spotsBeside(friend, heel.side).find(({ to }) => canWalk(friend.at, to) && canWalk(at, to));
@@ -82,7 +91,7 @@ function aimOf(heel: Heel, at: Vec3, friend: Leader, canWalk: CanWalk): Pick<Hee
   const { side } = heel;
   const [next] = heel.crumbs;
   if (!next) return { side, aim: { to: friend.at, kind: 'climb' } };
-  if (next.beyond) return { side, aim: { to: next.beyond, kind: 'gate' } };
+  if (next.beyond) return { side, aim: { to: leadsThrough(at, next.at, next.beyond) ? next.beyond : next.at, kind: 'gate' } };
   const gate = heel.crumbs.findIndex(({ beyond }) => beyond);
   const near = heel.crumbs.slice(0, gate < 0 ? undefined : gate).filter((crumb) => distanceBetween(crumb.at, at) < HEEL.looksAhead);
   const farthest = evenlyFrom(near, HEEL.looksAtCrumbs).findLast((crumb) => canWalk(at, crumb.at));

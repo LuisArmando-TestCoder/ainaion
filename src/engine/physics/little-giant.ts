@@ -7,7 +7,7 @@ import type { GiantAsset } from '../life/giant/rig.ts';
 import { createLittleBody } from '../life/little-giant/body.ts';
 import { type Course, createLittleFeet, runningShare } from '../life/little-giant/gait.ts';
 import { type CanWalk, type Heel, heelAt, type HeelWalk, type Leader, stepHeel, throughGate, trailMetres, withCrumb, withGate } from '../life/little-giant/heel.ts';
-import { LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
+import { HEEL, LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { clipPlaneOf, type Crossing, crossingOf, doorwaysOf, footOf, inOpening, inPortal, OPEN_SPACE, type Passage, passageThrough, type Plane, PORTAL, type PortalPair, steppedThrough } from '../world/portal.ts';
 import { noiseAt, type Noise } from './noises.ts';
@@ -128,7 +128,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
       const { entry } = crossed;
       const across = clamped(inPortal(entry, friendWas)[0], 0.5 - entry.width / 2, entry.width / 2 - 0.5);
       const sill = (metres: number): Vec3 => add(footOf(entry), add(scale(entry.right, across), scale(entry.normal, metres)));
-      heel = withGate(heel, sill(0.5), sill(-1.2));
+      heel = withGate(heel, sill(HEEL.gateBefore), sill(-HEEL.gateBeyond));
       gates = [...gates, crossed];
     }
     if (crossed || hasJumped) wake = [];
@@ -162,15 +162,20 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     }
     return false;
   };
-  const keepOff = (friend: Vec3): void => {
-    const away = tangentPart(sub(at, friend), normalize(at));
+  const keepOff = (friend: LittleFriend, doors: PortalPair | null, seconds: number): void => {
+    const up = normalize(at);
+    const away = tangentPart(sub(at, friend.at), up);
     const metres = length(away);
-    if (metres >= TOGETHER.keepsOff || distanceBetween(at, friend) > 2 * TOGETHER.keepsOff) return;
-    const next = onFloor(add(at, scale(metres > 0.01 ? normalize(away) : cross(ahead, normalize(at)), TOGETHER.keepsOff - metres)));
-    if (Math.abs(length(next) - length(at)) <= LITTLE_GIANT.stepsUp) at = standing = next;
+    if (metres >= TOGETHER.keepsOff || distanceBetween(at, friend.at) > 2 * TOGETHER.keepsOff) return;
+    const straight = metres > 0.01 ? normalize(away) : cross(ahead, up);
+    const push = Math.min(TOGETHER.keepsOff - metres, (TOGETHER.givesWay + friend.speed) * seconds);
+    const free = [0, Math.PI / 2, -Math.PI / 2]
+      .map((turn) => onFloor(add(at, scale(rotateAround(straight, up, turn), push))))
+      .find((next) => Math.abs(length(next) - length(at)) <= LITTLE_GIANT.stepsUp && !(doors && crossingOf(doors, at, next)));
+    if (free) at = standing = free;
   };
 
-  const follow = (walk: HeelWalk | null, friend: LittleFriend, seconds: number): void => {
+  const follow = (walk: HeelWalk | null, { friend, doors }: LittleWorld, seconds: number): void => {
     const before = at;
     const goal = walk && tangentPart(sub(walk.to, at), normalize(at));
     const facesFriend = !walk && dot(ahead, friend.heading) < Math.cos(2 * TOGETHER.turnsToFriendBeyond) ? friend.heading : null;
@@ -180,7 +185,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     speed += clamped(pace - speed, -LITTLE_GIANT.braking * seconds, LITTLE_GIANT.acceleration * (1 + friend.speed / 3) * seconds);
     const isFree = speed <= 0.02 || tread(speed * seconds, walk?.climbs ?? false);
     if (!isFree) speed = nearing(speed, 0, 12, seconds);
-    keepOff(friend.at);
+    keepOff(friend, doors, seconds);
     const [gate] = gates;
     const isAtGate = heel.crumbs[0]?.beyond !== undefined;
     if (gate && isAtGate && steppedThrough(gate.entry, waistOf(before), waistOf(at))) carry(gate);
@@ -251,7 +256,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
         const { heel: now, walk } = stepHeel(heel, at, friend, walksBetween(world.doors), seconds);
         heel = now;
         if (heel.crumbs.length === 0) gates = [];
-        follow(walk, friend, seconds);
+        follow(walk, world, seconds);
         if (isLost(friend)) {
           [bond, lostFor] = ['lost', 0];
           return;

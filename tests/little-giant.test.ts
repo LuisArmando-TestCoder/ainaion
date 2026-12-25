@@ -147,6 +147,53 @@ test('it goes through a portal after him and is drawn on both sides while it is 
   assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5);
 });
 
+test('it goes through after him at any pace, wherever it stood when he went, even behind the door', () => {
+  const pair: PortalPair = { near: portalOn(spot(flat, 8), spot(flat, 0)), far: portalOn(spot(flat, 200, 90), spot(flat, 220, 90)) };
+  for (const speed of [1.3, 3, 6]) {
+    for (const [ahead, aside] of [[0, 1.4], [6, -1.4], [8.5, 1.4], [9.5, 0], [10, -1.5], [7.8, 2.5]] as const) {
+      const trip = { ...companionOn(flat, spot(flat, ahead, aside)), doors: () => pair };
+      trip.friend.at = spot(flat, 7);
+      let waited = 0;
+      let wasHidden = false;
+      walkTo(trip, () => flat, spot(flat, 12), speed);
+      const each: Trip['each'] = () => {
+        waited += distanceBetween(trip.pet.at()!, trip.friend.at) > 100 ? STEP : 0;
+        wasHidden ||= trip.pet.presence() === 0;
+      };
+      walkTo({ ...trip, each }, () => flat, spot(flat, 206, 90), speed);
+      stay({ ...trip, each }, 8);
+      const from = `at ${speed} m/s, from ${ahead} ${aside}`;
+      assert.ok(waited < 5, `it stayed behind for ${waited.toFixed(1)} s ${from}`);
+      assert.ok(!wasHidden, `it was lost and found instead of crossing ${from}`);
+      assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5, `it was not beside him ${from}`);
+    }
+  }
+});
+
+test('when he stops right behind the door it comes out beside him and is never pushed back through', () => {
+  const pair: PortalPair = { near: portalOn(spot(flat, 8), spot(flat, 0)), far: portalOn(spot(flat, 200, 90), spot(flat, 220, 90)) };
+  for (const speed of [1.3, 3, 6]) {
+    for (const metres of [0.3, 0.5, 0.9, 1.5]) {
+      const trip = { ...companionOn(flat), doors: () => pair };
+      walkTo(trip, () => flat, spot(flat, 12), speed);
+      walkTo(trip, () => flat, spot(flat, 200 + metres, 90), speed, metres / speed);
+      let hasCome = false;
+      let steps = 0;
+      const each: Trip['each'] = (_, now) => {
+        const at = trip.pet.at()!;
+        const ahead = dot(sub(at, pair.far.origin), pair.far.normal);
+        hasCome ||= distanceBetween(at, pair.far.origin) < 5;
+        steps += now ? 1 : 0;
+        if (hasCome) assert.ok(ahead > -0.05, `it stood ${(-ahead).toFixed(2)} m behind the door, ${metres} m, ${speed} m/s, step ${steps}`);
+      };
+      stay({ ...trip, each }, 8);
+      assert.ok(hasCome, `it did not come, ${metres} m, ${speed} m/s`);
+      assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5);
+      assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) > TOGETHER.keepsOff - 0.1, 'it stood in him');
+    }
+  }
+});
+
 test('when he is suddenly somewhere else it is beside him at once', () => {
   const trip = companionOn(hills);
   stay(trip, 1);

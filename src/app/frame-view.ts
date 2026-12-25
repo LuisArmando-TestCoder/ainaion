@@ -5,7 +5,7 @@ import { creatureCapsules } from '../engine/life/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
-import { MOON, moonPosition, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
+import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import type { AdventureShown } from './ship-adventure.ts';
 import type { ShipsShown } from './sky-flock.ts';
@@ -57,7 +57,7 @@ function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants
     viewProjection,
     inverseViewProjection,
     detail,
-    casting: [[...shadowCasters(body), ...simulation.gliding.rods().map(({ from, to, radius }) => ({ from, to, fromRadius: radius, toRadius: radius }))], ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(camera.eye)],
+    casting: [[...shadowCasters(body), ...simulation.gliding.rods().map(({ from, to, radius }) => ({ from, to, fromRadius: radius, toRadius: radius }))], ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
     wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigoGlides[copy]!.mix(wendigo.bonesOn(seat, wendigoBones[copy]!), WENDIGO_BONES, monsterSeconds, blend), clip, coated: wendigo.coated() })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
     shedding: giants.shedding(blend),
