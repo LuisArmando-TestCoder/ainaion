@@ -1,4 +1,4 @@
-/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. */
+/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. What lets a body through is decided by portal-crossing.ts. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { solidAt, type Planet } from './planet.ts';
 import type { Sight } from './voxel-sight.ts';
@@ -17,6 +17,8 @@ export const PORTAL = {
   screenMargin: 0.02,
   walkerMiddle: 1,
   hidesBeside: 0.6,
+  walkerWide: 1.2,
+  walkerSteps: 0.2,
   thickness: 0.3,
   doorwayReach: 1.8,
   doorwayMargin: 0.4,
@@ -40,6 +42,7 @@ export interface Portal extends PortalSize {
   readonly up: Vec3;
   readonly normal: Vec3;
   readonly openness?: number;
+  readonly isClosing?: boolean;
   readonly isPlain?: boolean;
   readonly outline?: PortalOutline;
 }
@@ -202,21 +205,15 @@ export function eyeHasReturned(exit: Portal, eye: Vec3): boolean {
   return inPortal(exit, eye)[2] < -(PORTAL.thickness + PORTAL.eyeSlack);
 }
 
-export function isInOpening(portal: Portal, point: Vec3): boolean {
-  return inOpening(portal, inPortal(portal, point));
-}
-
 export function solidGround(planet: Planet): Solid {
   return (point) => solidAt(planet, point);
 }
 
+export type DoorOpening = PortalSize & Pick<Portal, 'openness' | 'isClosing'>;
+
 export interface PortalPair {
   readonly near: Portal;
   readonly far: Portal;
-}
-
-export function isOpen({ near }: PortalPair): boolean {
-  return (near.openness ?? 1) >= 1;
 }
 
 export interface Crossing {
@@ -245,21 +242,4 @@ export function reversed({ entry, exit }: Crossing): Crossing {
 export function comingOut(side: 'front' | 'back', { near, far }: PortalPair, feet: Vec3): PortalPair {
   const isBefore = inPortal(near, feet)[2] > 0;
   return isBefore === (side === 'front') ? { near, far } : { near: backOf(near), far };
-}
-
-const waistOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
-
-export function eyeLeading(pair: PortalPair, eye: Vec3, feet: Vec3): Crossing | null {
-  if (!isOpen(pair)) return null;
-  const waist = waistOf(feet);
-  return doorwaysOf(pair).find(({ entry }) => {
-    const [across, above, ahead] = inPortal(entry, eye);
-    const beingAhead = inPortal(entry, waist)[2];
-    return inDoorway(entry, waist) && inOpening(entry, [across, above, 0]) && beingAhead > ahead && ahead > 0 && ahead <= PORTAL.thickness;
-  }) ?? null;
-}
-
-export function crossingOf(pair: PortalPair, before: Vec3, after: Vec3): Crossing | null {
-  if (!isOpen(pair)) return null;
-  return doorwaysOf(pair).find((doorway) => steppedThrough(doorway.entry, waistOf(before), waistOf(after))) ?? null;
 }

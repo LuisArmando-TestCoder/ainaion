@@ -1,10 +1,11 @@
-/** @central Plays the farthest white hall with a visitor's own keys: whoever waits comes into view, the Wendigo rises before it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, the Wendigo leaves the resting being its view, and the little white giant has come along. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures]. */
+/** @central Plays the farthest white hall with a visitor's own keys: whoever waits comes into view, the Wendigo rises before it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, the Wendigo leaves the resting being its view, and the little white giant has come along. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures] [--hurried]. Hurried, the being walks at the door as soon as it begins to open, and must get through in one go, ahead of the Wendigo. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const [folder] = process.argv.slice(2);
+const isHurried = process.argv.includes('--hurried');
+const [folder] = process.argv.slice(2).filter((word) => word !== '--hurried');
 const LOADING_MILLISECONDS = 900000;
 const CAVES = 3000;
 const STARTS_BEFORE = 22;
@@ -12,6 +13,7 @@ const BETWEEN = 1;
 const COMES_WITHIN = 15;
 const KEEPS_AWAY = 2.5;
 const RESTS = 25;
+const COMES_NEARER = 4;
 const EYES_ASIDE = 0.75;
 const SIZE = { width: 320, height: 180 };
 const html = await readFile('dist/index.html');
@@ -46,15 +48,22 @@ try {
   };
   await page.keyboard.down('KeyW');
   await until('sees', ({ errand, metres }) => errand === 'rise' && metres < 12, 10);
+  if (isHurried) await page.evaluate((amount) => window.ainaion.advance(amount), COMES_NEARER);
   await page.keyboard.up('KeyW');
   await until('rises', ({ errand }) => errand === 'summon', 14);
-  await until('opens', ({ errand }) => errand === 'enter', 12);
-  await until('goes-first', ({ errand }) => errand === 'close', 40);
-  await page.keyboard.down('KeyW');
-  await until('follows', ({ height }) => height < CAVES, 14);
+  if (isHurried) {
+    await until('begins-to-open', ({ openness }) => openness > 0, 12);
+    await page.keyboard.down('KeyW');
+    await until('crosses-in-one-go', ({ height, errand }) => height < CAVES && (errand === 'summon' || errand === 'enter'), 6);
+  } else {
+    await until('opens', ({ errand }) => errand === 'enter', 12);
+    await until('goes-first', ({ errand }) => errand === 'close', 40);
+    await page.keyboard.down('KeyW');
+    await until('follows', ({ height }) => height < CAVES, 14);
+  }
   await until('arrives', () => seconds % 2 === 0, 2);
   await page.keyboard.up('KeyW');
-  await until('closes', ({ openness }) => openness === 0, 14);
+  await until('closes', ({ errand, openness }) => errand === 'roam' && openness === 0, isHurried ? 45 : 14);
   await until('leaves-room', ({ metres }) => metres > KEEPS_AWAY, 2);
   const rested = seconds + RESTS;
   await until('lets-him-look', ({ openness }) => {

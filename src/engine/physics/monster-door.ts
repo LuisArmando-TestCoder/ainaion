@@ -23,8 +23,8 @@ export function doorAt(spot: DoorSpot): Portal {
 }
 
 export function doorPair(door: Door): PortalPair {
-  const poured = { openness: door.openness, outline: 'ink' } as const;
-  return { near: { ...doorAt(door.here), ...poured }, far: { ...doorAt(door.there), ...poured } };
+  const state = { openness: door.openness, isClosing: door.isClosing ?? false, outline: 'ink' } as const;
+  return { near: { ...doorAt(door.here), ...state }, far: { ...doorAt(door.there), ...state } };
 }
 
 export function throughDoor(door: Door): Passage {

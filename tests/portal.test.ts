@@ -10,12 +10,12 @@ import { sanctuariesOf } from '../src/engine/world/sanctuary-site.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors, gardenPairNear } from '../src/engine/world/garden-portals.ts';
 import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
+import { crossingOf } from '../src/engine/world/portal-crossing.ts';
 import {
   clipPlaneOf,
   eyeHasPassed,
   eyeThroughOpening,
   inDoorway,
-  crossingOf,
   doorwaysOf,
   facesViewer,
   inPortal,

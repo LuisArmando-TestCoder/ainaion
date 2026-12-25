@@ -1,18 +1,19 @@
-/** @central How everything begins. The player stands in the white room and is asked to look around. Where the camera then rests, the Wendigo rises, comes close and opens its door to the world. The being goes through alone to the place where the whales will pass before the sun. Both sides of the door lead out towards them, so nobody comes out behind it. The player is free at once: the camera turns to the whales only until the player looks around alone. As soon as the body is clear of the door the camera follows it through, the Wendigo closes the door quickly from its own side, and nobody can go back. MEETING holds every number; main.ts gives this the room, the world and the camera. */
+/** @central How everything begins. The player stands in the white room and is asked to walk. The first key, whichever it is, starts the whole scene: wherever the camera looks, the Wendigo rises, comes close and opens its door to the world. From that key on the being is led: it goes up to the Wendigo, waits, and walks through the door on its own to the place where the whales will pass before the sun. The camera stays the player's all along, and turns to the whales only until the player looks around alone. Both sides of the door lead out towards them, so nobody comes out behind it. As soon as the body is clear of the door the camera follows it through, the Wendigo closes the door quickly from its own side, and at that moment the player is free and is told how to look around. MEETING holds every number; main.ts gives this the room, the world and the camera. */
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { type DoorSpot, type Monster, MONSTER, riseShare } from '../engine/life/index.ts';
 import { type Listening, QUIET } from '../engine/music/index.ts';
-import type { Ground, WalkerIntent, WalkerState } from '../engine/physics/index.ts';
+import { doorPair, type Ground, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
+import { letsThrough } from '../engine/world/index.ts';
 import type { Controls } from './input.ts';
-import type { Look } from './steering.ts';
+import { intentToward, type Look, type MoveCommand, STILL } from './steering.ts';
 
 export const MEETING = {
-  looksBy: 0.15,
-  walksBy: 2.5,
-  staysWithin: 0.04,
-  restsFor: 0.5,
-  risesAt: 20,
-  risesAside: 0.2,
+  risesAt: 14,
+  waitsBefore: 11.5,
+  greetsAt: 0.8,
+  walksAt: 1.1,
+  aimsBeyond: 1.5,
+  risesAside: 0.27,
   beyondDoor: 8,
   doorTakes: 13,
   whalesAfterDoor: 9.5,
@@ -21,39 +22,39 @@ export const MEETING = {
   turnsIn: 3.2,
   looksAlone: 1e-4,
   clearBeyond: 0.6,
-  turnsBackAt: 1,
-  endsStepAt: 1,
+  stopsAt: 2.5,
   followsIn: 0.6,
   stepsBackIn: 0.9,
   overShoulder: 0.55,
   eyeBeyond: 0.35,
-  remindsAfter: 4,
   brass: 0.45,
 } as const;
 
-const angleBetween = (a: Vec3, b: Vec3): number => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+const STANDS: WalkerIntent = { forward: 0, turn: 0 };
 
-export interface Gaze {
-  readonly step: (toward: Vec3, being: Vec3, seconds: number) => void;
-  readonly hasBegun: () => boolean;
-  readonly restsOn: () => Vec3 | null;
+const walkTo = (goal: Vec3, pace: number, walker: WalkerState): WalkerIntent => intentToward(normalize(tangentPart(sub(goal, walker.position), normalize(walker.position))), pace, walker);
+
+export function walksToHost(walker: WalkerState, { errand, door, at }: Pick<Monster, 'errand' | 'door' | 'at'>): WalkerIntent {
+  if (errand === 'sink') return STANDS;
+  if (!door || !letsThrough(doorPair(door).near)) return walkTo(at, distanceBetween(walker.position, at) > MEETING.waitsBefore ? MEETING.greetsAt : 0, walker);
+  const onward = normalize(tangentPart(sub(door.here.ground, at), normalize(door.here.ground)));
+  return walkTo(add(door.here.ground, scale(onward, -MEETING.aimsBeyond)), MEETING.walksAt, walker);
 }
 
-export function createGaze(): Gaze {
-  let first: { readonly toward: Vec3; readonly being: Vec3 } | undefined;
-  let held: Vec3 | undefined;
-  let heldFor = 0;
+export interface Lead {
+  readonly hear: (move: MoveCommand) => void;
+  readonly hasBegun: () => boolean;
+  readonly intent: (walker: WalkerState) => WalkerIntent;
+}
+
+export function createLead(host: () => Monster): Lead {
   let hasBegun = false;
   return {
-    step: (toward, being, seconds) => {
-      first ??= { toward, being };
-      hasBegun ||= angleBetween(toward, first.toward) > MEETING.looksBy || distanceBetween(being, first.being) > MEETING.walksBy;
-      const isHeld = held !== undefined && angleBetween(toward, held) < MEETING.staysWithin;
-      heldFor = isHeld ? heldFor + seconds : 0;
-      if (!isHeld) held = toward;
+    hear: ({ ahead, aside }) => {
+      hasBegun ||= ahead !== 0 || aside !== 0;
     },
     hasBegun: () => hasBegun,
-    restsOn: () => (hasBegun && held && heldFor >= MEETING.restsFor ? held : null),
+    intent: (walker) => walksToHost(walker, host()),
   };
 }
 
@@ -93,11 +94,14 @@ export interface Arrival {
   readonly looks: { readonly orbit: number; readonly pitch: number };
   readonly controls: (own: Controls) => Controls;
   readonly intent: (steered: WalkerIntent, walker: WalkerState) => WalkerIntent;
+  readonly hasLooked: () => boolean;
   readonly step: (now: Passing, seconds: number) => void;
   readonly isClear: () => boolean;
   readonly eyeBefore: (target: Vec3, eye: Vec3, metresOut: (point: Vec3) => number) => Vec3;
   readonly isOver: () => boolean;
 }
+
+const LED = { move: STILL, boards: false, wings: false, staff: false, sits: false } as const;
 
 const roundTo = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -121,15 +125,13 @@ export function createArrival({ direction, toward, look }: Destination, out: Vec
     looks: shown,
     controls: (own) => {
       hasLooked ||= Math.abs(own.orbit - shown.orbit) + Math.abs(own.pitch - shown.pitch) > MEETING.looksAlone;
-      if (hasLooked) return own;
+      const allowed = isDoorGone ? own : { ...own, ...LED };
+      if (hasLooked) return allowed;
       shown = led();
-      return { ...own, ...shown, looking: true };
+      return { ...allowed, ...shown, looking: true };
     },
-    intent: (steered, walker) => {
-      if (isDoorGone || metres > MEETING.turnsBackAt) return steered;
-      if (dot(walker.forward, out) < 0) return { ...steered, forward: 0, slide: false, jump: false };
-      return isClear() || steered.forward > 0 ? steered : { ...steered, forward: MEETING.endsStepAt };
-    },
+    intent: (steered, walker) => (isDoorGone ? steered : intentToward(out, metres < MEETING.stopsAt ? MEETING.walksAt : 0, walker)),
+    hasLooked: () => hasLooked,
     step: (now, passed) => {
       seconds += passed;
       metres = now.metresOut;
@@ -153,11 +155,10 @@ export function createArrival({ direction, toward, look }: Destination, out: Vec
   };
 }
 
-export type Asked = 'look' | 'enter' | 'nothing';
+export type Asked = 'walk' | 'look' | 'nothing';
 
-export function askedOf(isSteered: boolean, gaze: Pick<Gaze, 'hasBegun'>, host: Pick<Monster, 'errand' | 'spent'>): Asked {
-  if (host.errand === 'host') return host.spent > MEETING.remindsAfter ? 'enter' : 'nothing';
-  return isSteered && !gaze.hasBegun() ? 'look' : 'nothing';
+export function askedOf(isReady: boolean, { hasBegun }: Pick<Lead, 'hasBegun'>): Asked {
+  return isReady && !hasBegun() ? 'walk' : 'nothing';
 }
 
 export function meetingSong(host: Monster, being: Vec3): Listening {

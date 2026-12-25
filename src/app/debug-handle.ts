@@ -29,7 +29,7 @@ export interface DebugState {
   readonly ships: { readonly formation: string; readonly stunt: string | undefined; readonly pace: number };
   readonly adventure: { readonly toward: readonly number[] | null; readonly lying: readonly (readonly number[])[]; readonly chapter: string; readonly mode: string; readonly metresPerSecond: number; readonly height: number; readonly held: Readonly<Record<string, number>>; readonly broken: number; readonly target: number | null; readonly targetAt: readonly number[] | null; readonly atoms: Readonly<Record<string, number>> };
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
-  readonly meeting: { readonly isInRoom: boolean; readonly holdsCamera: boolean; readonly errand: string; readonly metres: number; readonly openness: number; readonly atDoor: AtDoor | null } | null;
+  readonly meeting: { readonly isInRoom: boolean; readonly holdsCamera: boolean; readonly errand: string; readonly metres: number; readonly openness: number; readonly besideBeing: number; readonly atDoor: AtDoor | null } | null;
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
   readonly littleGiant: { readonly isFriend: boolean; readonly presence: number; readonly at: readonly number[] | null; readonly meeting: number | null };
   readonly nightwings: readonly { readonly isFrightened: boolean; readonly metres: number }[];

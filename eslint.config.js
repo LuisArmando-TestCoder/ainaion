@@ -2,6 +2,7 @@ import tseslint from 'typescript-eslint';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { noComments } from './lint/no-comments.js';
 
+const FULLY_OPEN = { selector: 'BinaryExpression[operator=/^(>=|===|<)$/][right.value=1]:has([name=/^openness/])', message: 'Nobody waits for a door to open fully. Ask isPassable or letsThrough in engine/world/portal-crossing.ts.' };
 const RETIRED_TERRAIN = {
   group: ['**/hex-planet*', '**/hexel-*', '**/columns*', '**/cell-cube*', '**/geodesic*'],
   message: 'The planet is a smooth height field on a cube-sphere; hex cells and voxel columns were retired. Query engine/world/planet instead.',
@@ -79,7 +80,7 @@ export default tseslint.config(
     files: ['src/app/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
-      'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' }],
+      'no-restricted-syntax': ['error', FULLY_OPEN, { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' }],
     },
   },
   {
@@ -95,6 +96,11 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': ['error', { selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }],
     },
+  },
+  {
+    files: ['src/engine/world/**', 'src/engine/physics/**', 'src/engine/life/**'],
+    ignores: ['src/engine/world/portal-crossing.ts'],
+    rules: { 'no-restricted-syntax': ['error', FULLY_OPEN] },
   },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),

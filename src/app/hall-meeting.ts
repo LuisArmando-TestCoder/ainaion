@@ -9,7 +9,7 @@ export const HALL_MEETING = {
   risesBeforeOther: 10,
   risesAside: 1.5,
   opensBeforeOther: 5,
-  befriendsAt: 0.9,
+  befriendsAt: 0.5,
 } as const;
 
 export interface HallScene {

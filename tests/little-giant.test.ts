@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { LISTENING } from '../src/app/listening.ts';
+import { PORTAL_MAKING } from '../src/app/portal-making.ts';
 import type { PlacedGiant } from '../src/engine/life/giant/body.ts';
 import { GIANT_REST, LEG_NAMES } from '../src/engine/life/giant/plan.ts';
 import { giantBone } from '../src/engine/life/giant/rig.ts';
-import { type Course, createGiantPair, createLittleFeet, createMeetings, GIANT, GIANT_MEETING, giantSpeed, LITTLE_GIANT, parseGiant, routeThrough, singingShare, TOGETHER } from '../src/engine/life/index.ts';
+import { type Course, createGiantPair, createLittleFeet, createMeetings, GIANT, GIANT_MEETING, giantSpeed, LITTLE_GIANT, MONSTER, parseGiant, routeThrough, singingShare, TOGETHER } from '../src/engine/life/index.ts';
 import { DUET } from '../src/engine/music/index.ts';
 import { add, cross, distanceBetween, dot, hurried, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createCaverns, createLittleGiant, type Ground, type LittleGiant } from '../src/engine/physics/index.ts';
-import { caveSiteNear, caveSpace, type Crossing, FAR_HALL, FIRST_HOME, GALLERY, GALLERY_LEFT, galleryClearance, isGalleryCell, layCaveFloorPatiently, passageThrough, planCave, planGallery, PLANET, portalOn, type PortalPair, shapeCave, steppedThrough } from '../src/engine/world/index.ts';
+import { caveSiteNear, caveSpace, type Crossing, crossingOf, FAR_HALL, FIRST_HOME, GALLERY, GALLERY_LEFT, galleryClearance, isGalleryCell, isPassable, layCaveFloorPatiently, passageThrough, planCave, planGallery, PLANET, portalOn, type PortalPair, shapeCave } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const LASTS = DUET.seconds;
@@ -45,8 +46,7 @@ function walkTo({ pet, friend, doors = () => null, each }: Trip, ground: () => G
     friend.heading = normalize(tangentPart(rotateAround(friend.heading, here, -Math.sign(angle) * Math.min(Math.abs(angle), TURNS * STEP)), here));
     const next = onGround(ground(), add(friend.at, scale(friend.heading, speed * STEP * Math.max(0.1, Math.cos(angle)))));
     const pair = doors();
-    const waist = (at: Vec3): Vec3 => add(at, scale(normalize(at), 1));
-    const crossed: Crossing | null = pair && steppedThrough(pair.near, waist(friend.at), waist(next)) ? { entry: pair.near, exit: pair.far } : null;
+    const crossed: Crossing | null = pair && crossingOf(pair, friend.at, next);
     const passage = crossed && passageThrough(crossed.entry, crossed.exit);
     friend.at = passage ? passage.point(next) : next;
     friend.heading = passage ? passage.direction(friend.heading) : friend.heading;
@@ -166,6 +166,34 @@ test('it goes through after him at any pace, wherever it stood when he went, eve
       assert.ok(waited < 5, `it stayed behind for ${waited.toFixed(1)} s ${from}`);
       assert.ok(!wasHidden, `it was lost and found instead of crossing ${from}`);
       assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5, `it was not beside him ${from}`);
+    }
+  }
+});
+
+test('it goes through after him when he does not wait for the door to open fully, neither his own nor that of the Wendigo', () => {
+  const [near, far] = [portalOn(spot(flat, 8), spot(flat, 0)), portalOn(spot(flat, 200, 90), spot(flat, 220, 90))];
+  for (const opensIn of [PORTAL_MAKING.opensIn, MONSTER.openingSeconds]) {
+    for (const speed of [1.3, 3, 6]) {
+      for (const [ahead, aside] of [[6, 1.4], [7.6, -1.6], [9.5, 0]] as const) {
+        let opened = 0;
+        const doorsAt = (openness: number): PortalPair => ({ near: { ...near, openness }, far: { ...far, openness } });
+        const doors = (): PortalPair => doorsAt(Math.min(1, (opened += STEP) / opensIn));
+        while (!isPassable(doorsAt((opened + 0.5 / speed) / opensIn))) opened += STEP;
+        const trip = { ...companionOn(flat, spot(flat, ahead, aside)), doors };
+        trip.friend.at = spot(flat, 7.4);
+        walkTo(trip, () => flat, spot(flat, 12), speed);
+        const from = `at ${speed} m/s, from ${ahead} ${aside}, opening in ${opensIn} s`;
+        assert.ok(opened < opensIn * 0.9, `the door was open before he went ${from}`);
+        assert.ok(distanceBetween(trip.friend.at, far.origin) < 3, `he did not go through ${from}`);
+        let wasHidden = false;
+        const each: Trip['each'] = () => {
+          wasHidden ||= trip.pet.presence() === 0;
+        };
+        walkTo({ ...trip, each }, () => flat, spot(flat, 206, 90), speed);
+        stay({ ...trip, each }, 8);
+        assert.ok(!wasHidden, `it was lost and found instead of crossing ${from}`);
+        assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5, `it was not beside him ${from}`);
+      }
     }
   }
 });

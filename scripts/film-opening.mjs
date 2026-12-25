@@ -46,21 +46,15 @@ const until = async (name, isSo, most) => {
 };
 
 try {
-  await until('asks', ({ asks }) => asks === 'look', 15);
-  await page.mouse.move(640, 300);
-  await page.mouse.down();
-  await page.mouse.move(560, 300, { steps: 4 });
-  await page.mouse.up();
-  await pass(0.7);
-  await until('rises', ({ errand }) => errand === 'approach', 14);
-  await until('approaches', ({ errand }) => errand === 'summon', 20);
-  await until('opens', ({ errand }) => errand === 'host', 12);
-  await until('invites', ({ asks }) => asks === 'enter', 12);
+  await until('asks', ({ asks }) => asks === 'walk', 15);
   await page.keyboard.down('KeyW');
-  await until('enters', ({ isInRoom, asks }) => !isInRoom && asks === 'nothing', 12);
+  await pass(0.2);
+  await page.keyboard.up('KeyW');
+  await until('rises', ({ errand }) => errand === 'approach', 14);
+  await until('approaches', ({ errand }) => errand === 'summon', 10);
+  await until('is led through', ({ isInRoom }) => !isInRoom, 12);
   await until('leaves the room', ({ holdsCamera }) => !holdsCamera, 4);
   await until('closes', ({ isOver }) => isOver, 5);
-  await page.keyboard.up('KeyW');
   await pass(2);
   await shoot('is free');
 } catch (error) {

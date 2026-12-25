@@ -129,6 +129,7 @@ export function createPortalMaking({ footing, others, isClear, ready, keep }: Ma
       if (saysFor <= 0) help = 'none';
       if (maker.isPassing) {
         isChoosing = false;
+        if (next === undefined) breathe(seconds);
         return;
       }
       if (toggles && maker.mayAct) press(maker);
@@ -141,7 +142,10 @@ export function createPortalMaking({ footing, others, isClear, ready, keep }: Ma
       }
       breathe(seconds);
     },
-    pair: () => opened ? { near: { ...opened.near, openness }, far: { ...opened.far, openness } } : null,
+    pair: () => {
+      const state = { openness, isClosing: next !== undefined };
+      return opened ? { near: { ...opened.near, ...state }, far: { ...opened.far, ...state } } : null;
+    },
     offered: () => (opened ? waysFrom(opened.near, opened.before) : []),
     chosen: () => (typeof next === 'object' ? next.way : opened?.way),
     isChoosing: () => isChoosing,

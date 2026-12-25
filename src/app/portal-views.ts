@@ -2,7 +2,7 @@
 import { type BodyPose, type HandsPose } from '../engine/body/index.ts';
 import { type FrameView, type PortalWindow, type WhiteSide } from '../engine/gpu/index.ts';
 import { add, anyPerpendicular, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isOpen, OPEN_SPACE, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isPassable, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
 
 export const NEAR = 0.05;
@@ -49,9 +49,9 @@ export function cameraBeyond(camera: CameraPose, entry: Portal, exit: Portal): C
 const middleOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
 
 export function doorwayOf(pair: PortalPair | null, walker: Vec3): Crossing | null {
-  if (!pair || !isOpen(pair)) return null;
+  if (!pair || !isPassable(pair)) return null;
   const waist = middleOf(walker);
-  const entering = (portal: Portal): boolean => inDoorway(portal, waist) && inPortal(portal, waist)[2] > 0;
+  const entering = (portal: Portal): boolean => inDoorway(opened(portal), waist) && inPortal(portal, waist)[2] > 0;
   return doorwaysOf(pair).find((doorway) => entering(doorway.entry)) ?? null;
 }
 

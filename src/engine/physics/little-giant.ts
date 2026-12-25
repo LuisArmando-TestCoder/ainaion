@@ -9,7 +9,8 @@ import { type Course, createLittleFeet, runningShare } from '../life/little-gian
 import { type CanWalk, type Heel, heelAt, type HeelWalk, type Leader, stepHeel, throughGate, trailMetres, withCrumb, withGate } from '../life/little-giant/heel.ts';
 import { HEEL, LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { clipPlaneOf, type Crossing, crossingOf, doorwaysOf, footOf, inOpening, inPortal, OPEN_SPACE, type Passage, passageThrough, type Plane, PORTAL, type PortalPair, steppedThrough } from '../world/portal.ts';
+import { crossingOf, inHole, isPassable } from '../world/portal-crossing.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, footOf, inPortal, OPEN_SPACE, type Passage, passageThrough, type Plane, PORTAL, type PortalPair, steppedThrough } from '../world/portal.ts';
 import { noiseAt, type Noise } from './noises.ts';
 import type { Ground } from './walker.ts';
 
@@ -271,9 +272,9 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     placed: body.placed,
     copies: (doors) => {
       const waist = waistOf(at);
-      const doorway = doors && (doors.near.openness ?? 1) >= 1 ? doorwaysOf(doors).find(({ entry }) => {
-        const [across, above, before] = inPortal(entry, waist);
-        return before >= 0 && before < TOGETHER.straddles && inOpening(entry, [across, above, 0]);
+      const doorway = doors && isPassable(doors) ? doorwaysOf(doors).find(({ entry }) => {
+        const before = inPortal(entry, waist)[2];
+        return before >= 0 && before < TOGETHER.straddles && inHole(entry, waist);
       }) : undefined;
       if (!doorway) return [{ passage: null, clip: OPEN_SPACE }];
       return [{ passage: null, clip: clipPlaneOf(doorway.entry) }, { passage: passageThrough(doorway.entry, doorway.exit), clip: clipPlaneOf(doorway.exit) }];

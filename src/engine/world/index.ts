@@ -72,6 +72,7 @@ export * from './places.ts';
 export * from './planet.ts';
 export * from './portal.ts';
 export * from './portal-opening.ts';
+export * from './portal-crossing.ts';
 export * from './through-doors.ts';
 export * from './ruin-portals.ts';
 export * from './made-portals.ts';

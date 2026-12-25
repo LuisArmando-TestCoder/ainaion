@@ -1,5 +1,7 @@
-/** @central How sanctuaries wake, join and regrow. Coming near the outer steps of one makes it climb out of the sea, and the one farthest from it on the planet with it. Touching a mature tree opens a passage between those two: both trees let go of their paint into the sky, and only when most of it is gone do both portals open together. Until they stand open the trunk still holds the being back, so nobody falls through by touching. The paint leaves embers over the open floor, which stay until the tree is back. A passage is for one use. It shuts at both ends once the being that crossed is past the circle of no return, or walks away without crossing. Where each tree stood a tiny plant is left, which ages only while it is watched, and once it is mature again it is the very tree it was. */
+/** @central How sanctuaries wake, join and regrow. Coming near the outer steps of one makes it climb out of the sea, and the one farthest from it on the planet with it. Touching a mature tree opens a passage between those two: both trees let go of their paint into the sky, and only when most of it is gone do both portals open together. Until they let a body through the trunk still holds the being back, so nobody falls through by touching. The paint leaves embers over the open floor, which stay until the tree is back. A passage is for one use. It shuts at both ends once the being that crossed is past the circle of no return, or walks away without crossing. Where each tree stood a tiny plant is left, which ages only while it is watched, and once it is mature again it is the very tree it was. */
 import { dot, normalize, type Vec3 } from '../math/vec3.ts';
+import { letsThrough } from '../world/portal-crossing.ts';
+import { RUIN_PORTAL } from '../world/ruin-portals.ts';
 import { SANCTUARY } from '../world/sanctuary-plan.ts';
 import { outermostOf, SEA_RADIUS, type Sanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { growthAt, TREE_GROWTH, trunkShareAt } from '../world/tree-growth.ts';
@@ -81,6 +83,8 @@ export function opennessOf(joined: JoinedRuins | null): number {
 export function goneOf(joined: JoinedRuins | null): number {
   return joined ? clamped(joined.openFor / AWAKENING.dissolveSeconds) : 0;
 }
+
+const isLetThrough = (joined: JoinedRuins | null): boolean => letsThrough({ ...RUIN_PORTAL, openness: opennessOf(joined), isClosing: joined?.isShutting ?? false });
 
 export function embersOf(gone: number, age: number): number {
   if (gone > 0) return clamped((gone - AWAKENING.embersFrom) / (1 - AWAKENING.embersFrom));
@@ -164,7 +168,7 @@ export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: re
   let hasCrossed = false;
   const metresTo = (being: Vec3, { up }: Sanctuary): number => Math.acos(Math.min(1, dot(normalize(being), up))) * SEA_RADIUS;
   const standingNow = (): readonly Standing[] =>
-    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) && opennessOf(ruins.joined) >= 1 ? 0 : trunkShareAt(growthAt(ruins.wakings[index]!.age)) }));
+    sanctuaries.map((sanctuary, index) => ({ sanctuary, lift: liftOf(ruins.wakings[index]!), trunk: joins(ruins.joined, index) && isLetThrough(ruins.joined) ? 0 : trunkShareAt(growthAt(ruins.wakings[index]!.age)) }));
   let standing = standingNow();
   return {
     step: (being, watches, mayShut, seconds) => {

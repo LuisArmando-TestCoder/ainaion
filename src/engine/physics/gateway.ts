@@ -1,6 +1,7 @@
 import type { BodyPose, Joint } from '../body/anatomy.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
-import { crossingOf, passageThrough, type Crossing, type Passage, type PortalPair } from '../world/portal.ts';
+import { crossingOf } from '../world/portal-crossing.ts';
+import { passageThrough, type Crossing, type Passage, type PortalPair } from '../world/portal.ts';
 import type { RagdollState } from './ragdoll.ts';
 import type { FootHold, Placement, TurnState } from './turning.ts';
 import type { WalkerState } from './walker.ts';

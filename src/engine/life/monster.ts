@@ -25,6 +25,9 @@ export const MONSTER = {
   regardSeconds: 10,
   summonSeconds: 9,
   openingSeconds: 6,
+  entersAt: 0.7,
+  hurriesWithin: 2.2,
+  hurriedPace: 3.4,
   closeSeconds: 9,
   hostClosesIn: 1.2,
   doorAhead: 5,
@@ -56,6 +59,7 @@ export interface Door {
   readonly here: DoorSpot;
   readonly there: DoorSpot;
   readonly openness: number;
+  readonly isClosing?: boolean;
 }
 
 export interface Well {
@@ -307,6 +311,8 @@ function isAwaited({ door }: Monster, { stranger, isFriend, guest }: MonsterWorl
   return isFriend === true && door !== null && distanceBetween(stranger, door.there.ground) < distanceBetween(stranger, door.here.ground);
 }
 
+const openedAfter = (seconds: number): number => clamped((seconds - (MONSTER.summonSeconds - MONSTER.openingSeconds) / 2) / MONSTER.openingSeconds, 0, 1);
+
 type Turn = (monster: Monster, world: MonsterWorld) => Monster;
 
 const ERRANDS: Readonly<Record<Errand, Turn>> = {
@@ -332,15 +338,16 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
   summon: (monster, { guest }) => {
     const door = monster.door;
     if (!door) return settledIn(monster);
-    const openness = clamped((monster.spent - (MONSTER.summonSeconds - MONSTER.openingSeconds) / 2) / MONSTER.openingSeconds, 0, 1);
-    const opened = { ...monster, door: { ...door, openness } };
-    return monster.spent > MONSTER.summonSeconds ? begun(opened, guest && !guest.leadsBy ? 'host' : 'enter') : opened;
+    const opened = { ...monster, door: { ...door, openness: openedAfter(monster.spent) } };
+    if (guest && !guest.leadsBy) return monster.spent > MONSTER.summonSeconds ? begun(opened, 'host') : opened;
+    return opened.door.openness < MONSTER.entersAt ? opened : { ...begun(opened, 'enter'), spent: monster.spent };
   },
   enter: (monster, world) => {
     const door = monster.door;
     if (!door) return settledIn(monster);
     const isThrough = dot(sub(monster.at, door.here.ground), door.here.facing) <= 0;
-    return isThrough ? begun(carried(monster, door, world.through(door)), 'leave') : monster;
+    if (isThrough) return begun(carried(monster, door, world.through(door)), 'leave');
+    return { ...monster, door: { ...door, openness: openedAfter(monster.spent) } };
   },
   leave: (monster, { guest }) => {
     const door = monster.door;
@@ -360,7 +367,7 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
       return { ...strolling(monster, world), isAtEase: true };
     }
     const openness = clamped(1 - (monster.spent - (MONSTER.closeSeconds - MONSTER.openingSeconds)) / MONSTER.openingSeconds, 0, 1);
-    return { ...monster, door: { ...monster.door, openness } };
+    return { ...monster, door: { ...monster.door, openness, isClosing: true } };
   },
 };
 
@@ -373,8 +380,13 @@ export function createMonster(around: Vec3, terrain: Terrain, seed: number): Mon
 const FULL_AHEAD = 0.85;
 const aged = (well: Well | null, seconds: number): Well | null => well && { ...well, age: well.age + seconds };
 
+function doorPace({ door, errand }: Monster, { stranger }: MonsterWorld): number {
+  const isOpening = door !== null && (errand === 'summon' || errand === 'enter');
+  return isOpening && distanceBetween(stranger, door.here.ground) < MONSTER.hurriesWithin ? MONSTER.hurriedPace : 1;
+}
+
 export function stepMonster(before: Monster, world: MonsterWorld, seconds: number): Monster {
-  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds, well: aged(before.well, seconds) }, world);
+  const monster = ERRANDS[before.errand]({ ...before, spent: before.spent + seconds * doorPace(before, world), well: aged(before.well, seconds) }, world);
   const { toward, speed: wanted, gaze } = planOf(monster, world);
   const up = normalize(monster.at);
   const heading = toward ? turnedToward(monster.heading, toward, up, MONSTER.turnRate * seconds) : level(monster.heading, up);

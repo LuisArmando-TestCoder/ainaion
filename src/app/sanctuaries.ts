@@ -81,7 +81,8 @@ export function createSanctuaries(seed: number): Sanctuaries {
     pair: () => {
       const joined = awakenings.joined();
       const openness = opennessOf(joined);
-      return joined && { near: { ...portals[joined.from]!, openness }, far: { ...portals[joined.to]!, openness } };
+      const isClosing = joined?.isShutting ?? false;
+      return joined && { near: { ...portals[joined.from]!, openness, isClosing }, far: { ...portals[joined.to]!, openness, isClosing } };
     },
     shown: () => {
       if (metresAway > SANCTUARY_PLAY.buildsWithin) return [];

@@ -20,7 +20,8 @@ import { mossyWoodPatiently, nearestMossyWood } from '../src/engine/world/forest
 import { floraPaintOf } from '../src/engine/world/sanctuary-paint.ts';
 import { archesNear, GARDEN_PORTALS, gardenDoors } from '../src/engine/world/garden-portals.ts';
 import { type Footing, MADE_PORTAL, portalBefore, portalNear } from '../src/engine/world/made-portals.ts';
-import { crossingOf, footOf, passageThrough, type Portal, portalOn, standsBetween } from '../src/engine/world/portal.ts';
+import { crossingOf } from '../src/engine/world/portal-crossing.ts';
+import { footOf, passageThrough, type Portal, portalOn, standsBetween } from '../src/engine/world/portal.ts';
 import { frameOfTree, isTreeBelowHorizon, metresFromTree, onTreeFloor, type RevealingTree, trunkTopOf } from '../src/engine/world/revealing-tree.ts';
 import { sanctuariesOf, SEA_RADIUS } from '../src/engine/world/sanctuary-site.ts';
 import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
