@@ -1,4 +1,5 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
+import { madeOnce } from '../math/made-once.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import type { RevealingTree } from './revealing-tree.ts';
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -151,7 +152,8 @@ export const summitLevels = {
   frontStages: mirrored({ x: [33, 45], z: [27, 48], top: 0.6 }),
 } as const satisfies Record<string, Level | readonly Level[]>;
 const S = summitLevels;
-export const levelsOf = (temple: Pick<Temple, 'landings'>): readonly Level[] => [S.court, S.terrace, S.pagoda, S.dance, ...S.backStages, ...S.frontStages, ...temple.landings];
+const levelsWith = madeOnce((landings: readonly Level[]): readonly Level[] => [S.court, S.terrace, S.pagoda, S.dance, ...S.backStages, ...S.frontStages, ...landings]);
+export const levelsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Level[] => levelsWith(landings);
 
 export const flightsOf: readonly Flight[] = [
   { axis: 'x', edge: court.to, sign: 1, count: 13, deep: 0.4, middle: 0, half: 8, low: T.laid, high: court.top },
@@ -207,7 +209,8 @@ export const summitSeats: readonly Seat[] = [
   ...[-5.4, 9.4].map((x): Seat => ({ at: [x, -45.6], low: S.dance.top, isAlong: true, faces: [0, -1], isOpenBehind: false })),
   { at: [-5.6, 39.4], low: S.pagoda.top, isAlong: false, faces: [-1, 0] },
 ];
-export const seatsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Seat[] => [...summitSeats, ...landings.map(({ x, z, top }): Seat => ({ at: [x[1] - 1.4, (z[0] + z[1]) / 2 + Math.sign(z[0]) * 1.5], low: top, isAlong: false, faces: [1, 0] }))];
+const seatsWith = madeOnce((landings: readonly Level[]): readonly Seat[] => [...summitSeats, ...landings.map(({ x, z, top }): Seat => ({ at: [x[1] - 1.4, (z[0] + z[1]) / 2 + Math.sign(z[0]) * 1.5], low: top, isAlong: false, faces: [1, 0] }))]);
+export const seatsOf = ({ landings }: Pick<Temple, 'landings'>): readonly Seat[] => seatsWith(landings);
 
 const seatAt = (x: number, z: number, seats: readonly Seat[]): number =>
   seats.reduce((top, { at, low, isAlong }) => {
@@ -223,10 +226,11 @@ export interface SmallShrine {
   readonly faces: readonly [ahead: number, aside: number];
 }
 
-export const smallShrinesOf = ({ landings }: Pick<Temple, 'landings'>): readonly SmallShrine[] => [
+const smallShrinesWith = madeOnce((landings: readonly Level[]): readonly SmallShrine[] => [
   ...T.shrines.at.map(([x, z]): SmallShrine => ({ at: [x, z], low: T.laid, faces: [0, -Math.sign(z)] })),
   ...landings.map(({ x, z, top }): SmallShrine => ({ at: [x[0] + 2.9, Math.sign(z[0]) * 13.2], low: top, faces: [0, -Math.sign(z[0])] })),
-];
+]);
+export const smallShrinesOf = ({ landings }: Pick<Temple, 'landings'>): readonly SmallShrine[] => smallShrinesWith(landings);
 
 export const toriiOnStair: readonly { readonly at: number; readonly scale: number }[] = [
   ...T.torii.great.map((at) => ({ at, scale: T.torii.greatScale })),
