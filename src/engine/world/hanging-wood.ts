@@ -1,10 +1,11 @@
-/** @central The green of the sandstone pillars: small crooked trees that hold on to every shelf and head wide enough for their roots. Each pillar is one plot of the forest, so its trees are drawn, sway and cast shade like any other tree of the meadow. HANGING holds how many there are and how small they stay. */
+/** @central The green of the sandstone pillars: small crooked trees that hold on to every shelf and head wide enough for their roots. Each pillar is one plot of the forest, so its trees are drawn, sway and cast shade like any other tree of the meadow. None grows where it would reach into a stairway or a bridge. HANGING holds how many there are and how small they stay. */
 import { hash3 } from './noise.ts';
 import { FOREST, type PlantedTree, type Plot, type TreeKind } from './forest.ts';
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { placeOn, type Rock, type Rocks } from './rocks.ts';
 import type { RockModel } from './rock-shapes.ts';
 import { FULL_TURN } from './turns.ts';
+import type { EntersWay } from './walkways.ts';
 
 export const HANGING = {
   tries: { pillar: 90, bluff: 130 },
@@ -65,7 +66,7 @@ function cracksOf({ segments, out, rise }: Pick<RockModel, 'segments' | 'out' | 
   return cracks;
 }
 
-function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung): Plot | undefined {
+function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung, entersWay: EntersWay): Plot | undefined {
   const name = Math.round(rock.own * 0xffffff);
   const roll = (index: number, which: number): number => (hash3(name, index, which, SALT) >>> 8) / 0x1000000;
   const trees: PlantedTree[] = [];
@@ -76,7 +77,7 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung): Plot | undef
     chosen.push(shelf.at);
     const foot = placeOn(rock, [shelf.at[0], shelf.at[1] - (shelf.isHead ? HANGING.headSinks : HANGING.sinks), shelf.at[2]]);
     const turn = roll(index, 1) * FULL_TURN;
-    trees.push({
+    const tree: PlantedTree = {
       kind: GROWS[Math.floor(roll(index, 2) * GROWS.length)]!,
       variant: Math.floor(roll(index, 3) * FOREST.variants),
       foot,
@@ -85,7 +86,8 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung): Plot | undef
       size: (HANGING.smallest + (HANGING.largest - HANGING.smallest) * roll(index, 4)) * (shelf.isHead ? HANGING.headGrows : 1),
       wide: 1 + FOREST.widens * (roll(index, 5) * 2 - 1),
       own: roll(index, 6),
-    });
+    };
+    if (!entersWay(tree)) trees.push(tree);
   }
   if (trees.length === 0) return undefined;
   const heights = trees.map(({ foot }) => length(foot));
@@ -93,10 +95,10 @@ function woodOn(rock: Rock, shelves: readonly Shelf[], kind: Hung): Plot | undef
   return { middle: rock.up, centre: scale(rock.up, (bottom + top) / 2), top, reach: (top - bottom) / 2 + rock.reach + 4, trees, looksFarther: HANGING.looksFarther };
 }
 
-export function hangingWoods({ all, models }: Pick<Rocks, 'all' | 'models'>): readonly Plot[] {
+export function hangingWoods({ all, models }: Pick<Rocks, 'all' | 'models'>, entersWay: EntersWay = () => false): readonly Plot[] {
   const shelves = new Map(models.flatMap((model, index) => (isHung(model.kind) ? [[index, shelvesOf(model)] as const] : [])));
   return all.flatMap((rock) => {
-    const wood = isHung(rock.kind) ? woodOn(rock, shelves.get(rock.model)!, rock.kind) : undefined;
+    const wood = isHung(rock.kind) ? woodOn(rock, shelves.get(rock.model)!, rock.kind, entersWay) : undefined;
     return wood ? [wood] : [];
   });
 }

@@ -1,4 +1,4 @@
-/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
+/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
@@ -11,6 +11,7 @@ import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
+import type { EntersWay } from './walkways.ts';
 
 export const FOREST = {
   plotsPerSide: 26,
@@ -125,7 +126,7 @@ const suitsTrees = ({ meadow }: Biome): boolean => meadow >= FOREST.greenest;
 
 const { pointIn: cellPoint, cellAt } = createCellGrid(SIDE);
 
-function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree | undefined {
+function treeInCell(planet: Planet, isClear: Clearance, entersWay: EntersWay, cell: Cell): PlantedTree | undefined {
   const { seed } = planet;
   const roll = (salt: number, turn: number): number => unitOf(hash3(cell.column, cell.row, cell.face * 8 + turn, seed + salt));
   const stray = (turn: number): number => 0.5 + (roll(SALT.place, turn) * 2 - 1) * FOREST.strays;
@@ -139,7 +140,7 @@ function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree
   const east = anyPerpendicular(up);
   const turn = roll(SALT.turn, 0) * FULL_TURN;
   const north = cross(up, east);
-  return {
+  const tree: PlantedTree = {
     kind,
     variant: Math.floor(roll(SALT.shape, 1) * FOREST.variants),
     foot: scale(up, radius),
@@ -149,6 +150,7 @@ function treeInCell(planet: Planet, isClear: Clearance, cell: Cell): PlantedTree
     wide: 1 + FOREST.widens * (roll(SALT.shape, 3) * 2 - 1),
     own: roll(SALT.turn, 1),
   };
+  return entersWay(tree) ? undefined : tree;
 }
 
 export function clearOfGrounds(planet: Planet, glades: readonly { readonly up: Vec3; readonly metres: number }[] = []): Clearance {
@@ -180,7 +182,7 @@ export function treetopOf({ kind, foot, size }: PlantedTree): number {
   return length(foot) + KINDS[kind].tall * size;
 }
 
-export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds(planet), hanging: readonly Plot[] = []): Forest {
+export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds(planet), hanging: readonly Plot[] = [], entersWay: EntersWay = () => false): Forest {
   const middles = Array.from({ length: PLOT_COUNT }, (_, plot) => middleOf(plot));
   const halfPlot = (cellMetres * FOREST.cellsPerPlot) / Math.SQRT2;
   const cells: (Int16Array | undefined)[] = new Array(PLOT_COUNT);
@@ -192,7 +194,7 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
     const first = firstCellOf(bed.plot);
     for (let column = 0; column < FOREST.cellsPerPlot; column++) {
       const cell = { face: first.face, column: first.column + column, row: first.row + bed.row };
-      const tree = treeInCell(planet, isClear, cell);
+      const tree = treeInCell(planet, isClear, entersWay, cell);
       if (!tree) continue;
       bed.slots[cellInPlot(cell)] = bed.trees.length;
       bed.trees.push(tree);
