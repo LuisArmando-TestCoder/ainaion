@@ -1,4 +1,4 @@
-import { GAIT, gaitWeight, phaseRate, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
+import { footLevels, GAIT, gaitWeight, phaseRate, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
@@ -102,14 +102,12 @@ function placementOf(pose: BodyPose, side: Side, up: Vec3): Placement {
   return { ankle, toe, facing: flat(sub(toe, ankle), up) };
 }
 
-function onGround(ground: Ground, point: Vec3, height: number): Vec3 {
-  const direction = normalize(point);
-  return scale(direction, ground.under(direction).radius + height);
-}
+const groundAt = (ground: Ground, point: Vec3): number => ground.under(normalize(point)).radius;
 
 export function plantAt(ground: Ground, ankle: Vec3, facing: Vec3): Placement {
-  const heel = onGround(ground, ankle, LIMB.ankleHeight);
-  return { ankle: heel, toe: onGround(ground, add(heel, scale(facing, LIMB.footReach)), GAIT.toeClearance), facing };
+  const toe = add(scale(normalize(ankle), groundAt(ground, ankle) + LIMB.ankleHeight), scale(facing, LIMB.footReach));
+  const levels = footLevels(groundAt(ground, ankle), groundAt(ground, toe));
+  return { ankle: scale(normalize(ankle), levels.heel + LIMB.ankleHeight), toe: scale(normalize(toe), levels.toe + GAIT.toeClearance), facing };
 }
 
 export function onOneStep(ground: Ground, ankle: Vec3, facing: Vec3): Vec3 {
@@ -379,9 +377,8 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   SIDES.filter(() => !offTheGround).forEach((side) => {
     const { shown } = shownFeet[side];
     const leg = solveTwoBone(pose[`hip${side}`], shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
-    pose[`knee${side}`] = leg.middle;
-    pose[`ankle${side}`] = leg.end;
-    pose[`toe${side}`] = add(leg.end, sub(shown.toe, shown.ankle));
+    const planted = { [`knee${side}`]: leg.middle, [`ankle${side}`]: leg.end, [`toe${side}`]: add(leg.end, sub(shown.toe, shown.ankle)) };
+    Object.assign(pose, blendedPose({ ...pose, ...planted }, pose, walker.air * (1 - walker.swim)));
   });
   const stroke = Object.fromEntries(LEG_GROUP.map((joint) => [joint, sub(aboutAxis(target[joint], pivot, up, lag('pelvis')), scale(up, crouch))])) as Pick<BodyPose, (typeof LEG_GROUP)[number]>;
   const settled = blendedPose(pose, { ...pose, ...stroke }, smooth(walker.swim / SWIM_TAKES_OVER));

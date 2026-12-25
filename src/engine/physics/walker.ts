@@ -62,12 +62,18 @@ export type Pace = keyof typeof PACES;
 export const HEADWIND = { slows: 0.68, drift: 0.42, holdsBelow: 0.3 } as const;
 export const STEP_UP = 0.55;
 export const STEP_DOWN = STEP_UP;
+export const STEP_UP_WHEN_BLOCKED = 0.15;
 
-export function footingAround(ground: Ground, state: Pick<WalkerState, 'position'>): Ground {
+export const isWallFrom = (ground: Ground, highestStep: number) => (direction: Vec3, radius: number): boolean => radius - (ground.looseAt?.(direction) ?? 0) > highestStep;
+
+export const highestStepFor = ({ grounded, blocked }: Pick<WalkerState, 'grounded' | 'blocked'>): number => (grounded && blocked ? STEP_UP_WHEN_BLOCKED : STEP_UP);
+
+export function footingAround(ground: Ground, state: Pick<WalkerState, 'position' | 'grounded' | 'blocked'>): Ground {
   const standing = length(state.position);
+  const isWall = isWallFrom(ground, standing + highestStepFor(state));
   const under: Ground['under'] = (direction) => {
     const radius = ground.under(direction).radius;
-    return { radius: radius - (ground.looseAt?.(direction) ?? 0) > standing + STEP_UP ? standing : radius };
+    return { radius: isWall(direction, radius) ? standing : radius };
   };
   return { ...ground, under };
 }

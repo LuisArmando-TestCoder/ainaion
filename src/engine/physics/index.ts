@@ -28,6 +28,7 @@ export * from './timbers.ts';
 export * from './trodden.ts';
 export * from './turning.ts';
 export * from './walker.ts';
+export * from './walls.ts';
 export * from './wendigo.ts';
 export * from './wind.ts';
 export * from './star-hunt.ts';

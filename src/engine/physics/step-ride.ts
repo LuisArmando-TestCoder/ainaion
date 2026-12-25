@@ -2,6 +2,8 @@
 import { GAIT, stanceFractionAt, walkingPhase } from '../anim/gait.ts';
 import { JOINTS, LIMB, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
+import { rotateByQuaternion } from '../math/dual-quaternion.ts';
+import { turnBetween } from '../math/quaternion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
@@ -72,6 +74,13 @@ function relegged(pose: BodyPose, side: Side, hip: Vec3, ankle: Vec3, foot: Vec3
   return { [`knee${side}`]: leg.middle, [`ankle${side}`]: leg.end, [`toe${side}`]: add(leg.end, foot) };
 }
 
+export function withAnkleMoved(pose: BodyPose, side: Side, by: Vec3): BodyPose {
+  const [ankle, foot] = [pose[`ankle${side}`], sub(pose[`toe${side}`], pose[`ankle${side}`])];
+  const moved = { ...pose, ...relegged(pose, side, pose[`hip${side}`], add(ankle, by), foot) };
+  const shin = (of: BodyPose): Vec3 => normalize(sub(of[`ankle${side}`], of[`knee${side}`]));
+  return { ...moved, [`toe${side}`]: add(moved[`ankle${side}`], rotateByQuaternion(turnBetween(shin(pose), shin(moved)), foot)) };
+}
+
 const groundAt = (ground: Ground, point: Vec3): number => ground.under(normalize(point)).radius;
 
 interface Footing {
@@ -110,13 +119,12 @@ function swingingOver(pose: BodyPose, side: Side, ground: Ground, up: Vec3, forw
   return { height, foot: add(scale(along, reach), scale(up, drop)) };
 }
 
-export function feetClearOfSteps(ride: StepRide, pose: BodyPose, ground: Ground): BodyPose {
-  if (ride.share <= 0) return pose;
+export function feetClearOfSteps(pose: BodyPose, ground: Ground): BodyPose {
   return SIDES.reduce((moved, side) => {
     const [ankle, toe] = [pose[`ankle${side}`], pose[`toe${side}`]];
     const sunk = Math.max(groundAt(ground, ankle) - length(ankle), groundAt(ground, toe) - length(toe));
     if (sunk <= 0 || sunk > STEP_DOWN) return moved;
-    return { ...moved, ...relegged(pose, side, pose[`hip${side}`], add(ankle, scale(normalize(ankle), sunk)), sub(toe, ankle)) };
+    return withAnkleMoved(moved, side, scale(normalize(ankle), sunk));
   }, pose);
 }
 

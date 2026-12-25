@@ -67,6 +67,7 @@ export const GAIT = {
   toeOff: 0.7,
   heelStrike: 0.22,
   toeClearance: 0.03,
+  steepestFoot: 0.5,
   press: 0.012,
   weightSettles: 0.08,
   swingRisesEarly: 2,
@@ -182,6 +183,11 @@ function footVector(side: Side, pitch: number): Vec3 {
   return [sideSign(side) * sideSign('R') * REST_FOOT[0], REST_FOOT_LENGTH * Math.sin(pitch), REST_FOOT_LENGTH * Math.cos(pitch)];
 }
 
+export function footLevels(heel: number, toe: number): { readonly heel: number; readonly toe: number } {
+  const most = LIMB.footReach * GAIT.steepestFoot;
+  return { heel: Math.max(heel, toe - most), toe: Math.max(toe, heel - most) };
+}
+
 function placeFoot(side: Side, legPhase: number, stance: Stance, heelRaise: number): FootTarget {
   const { stride, weight, terrain } = stance;
   const x = sideSign(side) * LIMB.hipHalfWidth;
@@ -189,8 +195,7 @@ function placeFoot(side: Side, legPhase: number, stance: Stance, heelRaise: numb
   const striding = 1 - stance.slide;
   const forward = offset.forward * weight * striding + (side === 'L' ? GAIT.slideLeadFoot : GAIT.slideRearFoot) * stance.slide;
   const lift = offset.lift * weight * striding * (1 + GAIT.uphillLift * Math.max(terrain.slope, 0)) * (1 + GAIT.runLift * stance.effort);
-  const heelGround = clampHeight(terrain.ground(sideSign(side), forward));
-  const toeGround = clampHeight(terrain.ground(sideSign(side), forward + LIMB.footReach));
+  const { heel: heelGround, toe: toeGround } = footLevels(clampHeight(terrain.ground(sideSign(side), forward)), clampHeight(terrain.ground(sideSign(side), forward + LIMB.footReach)));
   const groundPitch = Math.atan2(toeGround - heelGround, LIMB.footReach);
   const planted = fraction(legPhase) < STANCE_FRACTION || stance.slide > 0.5;
   const pitch = (footPitch(legPhase) * weight - heelRaise - GAIT.dashOnToes * stance.dash) * striding;

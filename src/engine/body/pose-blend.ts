@@ -1,6 +1,6 @@
-/** @central Passing from one pose to another. `blendedPose` turns every bone from its direction in one pose to its direction in the other, so the bones keep their length on the way. Mixing joint positions instead would shorten the body when the two poses lie far apart, such as standing and swimming. `blendedBodily` does the same as seen from the body, and turns the body whole, so a limb keeps to what its joints allow while the being tips over or turns about. `withWristsMoved` carries both wrists to one side of where a blend would take them, and the elbows follow. */
+/** @central Passing from one pose to another. `blendedPose` turns every bone from its direction in one pose to its direction in the other, so the bones keep their length on the way. Mixing joint positions instead would shorten the body when the two poses lie far apart, such as standing and swimming. `blendedBodily` does the same as seen from the body, and turns the body whole, so a limb keeps to what its joints allow while the being tips over or turns about. `withWristMoved` carries a wrist to one side of where a blend would take it, and the elbow follows; `withWristsMoved` does so with both. */
 import { add, cross, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { JOINTS, LIMB, PARENT, SIDES, type BodyPose, type Joint } from './anatomy.ts';
+import { JOINTS, LIMB, PARENT, SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
 import { frameOf, orthogonalTo, toLocal, toWorld, type Frame } from './frames.ts';
 import { solveTwoBone } from './two-bone.ts';
 
@@ -39,14 +39,10 @@ export function blendedBodily(from: BodyPose, to: BodyPose, share: number): Body
   return Object.fromEntries(JOINTS.map((joint) => [joint, add(pelvis, toWorld(between, local[joint]))])) as BodyPose;
 }
 
-export function withWristsMoved(pose: BodyPose, by: Vec3): BodyPose {
-  const moved: Record<Joint, Vec3> = { ...pose };
-  for (const side of SIDES) {
-    const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
-    const arm = solveTwoBone(shoulder, add(wrist, by), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
-    moved[`elbow${side}`] = arm.middle;
-    moved[`wrist${side}`] = arm.end;
-    moved[`hand${side}`] = add(arm.end, sub(pose[`hand${side}`], wrist));
-  }
-  return moved;
+export function withWristMoved(pose: BodyPose, side: Side, by: Vec3): BodyPose {
+  const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+  const arm = solveTwoBone(shoulder, add(wrist, by), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+  return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, sub(pose[`hand${side}`], wrist)) };
 }
+
+export const withWristsMoved = (pose: BodyPose, by: Vec3): BodyPose => SIDES.reduce((moved, side) => withWristMoved(moved, side, by), pose);

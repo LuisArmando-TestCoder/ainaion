@@ -41,6 +41,7 @@ import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, s
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
+import { besideWalls, limbsOutOfWalls, roomAround } from './walls.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
 import type { Passage } from '../world/portal.ts';
@@ -242,8 +243,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let ragdoll = createRagdoll(target);
   let shown: BodyPose = ragdoll.pose;
   let shownBefore: BodyPose = shown;
-  let own: BodyPose = shown;
-  let ownBefore: BodyPose = shown;
+  let steady: BodyPose = shown;
+  let steadyBefore: BodyPose = shown;
   let impacts: readonly Impact[] = [];
   let noises: readonly Noise[] = [];
   let wetLimbs: readonly LimbInWater[] = [];
@@ -272,7 +273,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding });
   const embody = (other: Self): void => {
     ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding } = other);
-    [ownBefore, own] = [shownBefore, shown];
+    [steadyBefore, steady] = [shownBefore, shown];
     sinceWaterSearch = Infinity;
   };
   const posed = (): WalkerState => ({ ...walker, speed: posedSpeed });
@@ -362,6 +363,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
     const floor = underfoot();
     const footing = footingAround(floor, walker);
+    const room = roomAround(floor, walker);
     const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
@@ -371,15 +373,18 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, SIDES.filter((side) => turned.state.feet[side].mode === 'held'), seconds);
     riding = ridden.ride;
-    const body = stepRagdoll(ragdoll, target, ridden.pose, seconds, floor, offTheGround);
-    target = ridden.pose;
+    const besides = limbsOutOfWalls(besideWalls(ridden.pose, room), room);
+    const reached = offTheGround ? besides : feetClearOfSteps(besides, footing);
+    const body = stepRagdoll(ragdoll, target, reached, seconds, room, offTheGround);
+    target = reached;
     ragdoll = body.state;
     impacts = body.impacts;
     const isJoining = joining !== null && !joining.movesWith;
     const moving = blendedHands(hands, handsInMotion(walker.speed, walker.swim), 1 - Math.exp(-HANDS_IN_MOTION.settlesPerSecond * seconds));
     const coming = joined(ragdoll.pose, moving, seconds);
-    const moved = liftedClearOfGround(feetClearOfSteps(riding, heldSteady(ownBefore, own, coming.pose, seconds), floor), floor);
-    [ownBefore, own] = [own, moved];
+    [steadyBefore, steady] = [steady, heldSteady(steadyBefore, steady, coming.pose, seconds)];
+    const clear = limbsOutOfWalls(steady, room);
+    const moved = liftedClearOfGround(offTheGround ? clear : feetClearOfSteps(clear, footing), room);
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
     if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };
     const stroke = swimming(walker) && strokesOf(walker) !== strokesBefore ? [noiseAt('stroke', walker.position, STROKE_SPLASH, true, waters)] : [];
@@ -470,7 +475,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const knocks = timbers?.step(!isOnFoot ? null : { walker, body: moved.pose, bodyBefore: shown, steps: strokesOf(walker) }, bare, wind.at(walker.position), seconds) ?? [];
       [shownBefore, shown] = [shown, moved.pose];
       hands = moved.hands;
-      if (!isOnFoot) [ownBefore, own] = [shownBefore, shown];
+      if (!isOnFoot) [steadyBefore, steady] = [shownBefore, shown];
       if (!isRowing) wetLimbs = limbsInWater(shownBefore, shown, seconds, waters);
       elapsed += seconds;
       wind.step({ position: walker.position, velocity: scale(walker.forward, walker.speed) }, seconds);
@@ -508,7 +513,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const moved = sub(at, walker.position);
       walker = { ...walker, position: at, forward: normalize(tangentPart(forward, normalize(at))), speed: 0, fallSpeed: 0, grounded: false, swim: 0, wading: 0 };
       shown = Object.fromEntries(Object.entries(shown).map(([joint, place]) => [joint, add(place, moved)])) as unknown as BodyPose;
-      [shownBefore, ownBefore, own] = [shown, shown, shown];
+      [shownBefore, steadyBefore, steady] = [shown, shown, shown];
       [impacts, noises, wetLimbs] = [[], [], limbsInWater(shown, shown, seconds, waters)];
       elapsed += seconds;
       wind.step({ position: at, velocity: scale(moved, 1 / seconds) }, seconds);
@@ -526,7 +531,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       stand(createWalker(normalize(direction), heading, ground));
       timbers?.attend(walker);
       [shownBefore, shown] = [ragdoll.pose, ragdoll.pose];
-      [ownBefore, own] = [shown, shown];
+      [steadyBefore, steady] = [shown, shown];
       gliding.abandon(shown);
     },
     self,

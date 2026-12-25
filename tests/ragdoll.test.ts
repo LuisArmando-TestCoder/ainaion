@@ -8,6 +8,7 @@ import { worldTarget } from '../src/engine/physics/posture.ts';
 import { createRagdoll, stepRagdoll, type Impact } from '../src/engine/physics/ragdoll.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, stepWalker, type Ground } from '../src/engine/physics/walker.ts';
+import { roomAround } from '../src/engine/physics/walls.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 
 const STEP = 1 / 60;
@@ -38,7 +39,7 @@ function walk(ground: Ground, seconds: number): Run {
   for (let t = 0; t < seconds; t += STEP) {
     walker = stepWalker(walker, { forward: 1, turn: 0 }, STEP, ground).state;
     const next = worldTarget(walker, ground);
-    const step = stepRagdoll(ragdoll, target, next, STEP, ground);
+    const step = stepRagdoll(ragdoll, target, next, STEP, roomAround(ground, walker));
     target = next;
     ragdoll = step.state;
     run.impacts.push(...step.impacts);
@@ -76,12 +77,13 @@ test('feet land with an impact, and a fall lands harder than a step', () => {
   const steps = walk(incline(0), 4).impacts;
   assert.ok(steps.some((impact) => impact.joint.startsWith('toe') || impact.joint.startsWith('ankle')));
   const ground = incline(0);
-  const standing = worldTarget(createWalker(START, EAST, ground), ground);
+  const walker = createWalker(START, EAST, ground);
+  const standing = worldTarget(walker, ground);
   const lifted = Object.fromEntries(JOINTS.map((joint) => [joint, add(standing[joint], scale(START, 1.2))])) as BodyPose;
   let ragdoll = createRagdoll(lifted);
   let hardest = 0;
   for (let i = 0; i < 90; i++) {
-    const step = stepRagdoll(ragdoll, standing, standing, STEP, ground);
+    const step = stepRagdoll(ragdoll, standing, standing, STEP, roomAround(ground, walker));
     ragdoll = step.state;
     step.impacts.forEach((impact) => (hardest = Math.max(hardest, impact.speed)));
   }
