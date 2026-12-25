@@ -13,7 +13,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant } from '../engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf } from '../engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, treeGateOf, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -39,6 +39,7 @@ import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
 import { createPortalMaking, type PortalHelp } from './portal-making.ts';
 import { openPortalKeep } from './portal-keep.ts';
+import { createHallMeeting } from './hall-meeting.ts';
 import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
 import { createWays, outlookFrom, type Viewpoint, type Way } from './ways.ts';
@@ -329,7 +330,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   wrecks = adventure;
   const marks = createFlightMarks(document.getElementById('marks'));
   const words = createShipWords(document.getElementById('journey'));
-  const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.ground);
+  const wendigo = createWendigo(wendigoAsset, simulation.monster(), simulation.groundUnder(() => simulation.monster().at));
   const host = createWendigo(wendigoAsset, room.simulation.monster(), room.simulation.ground);
   const giants = createGiants(giantAsset, planet, treeSite.up, simulation.ripples, route);
   const shownGiants = createShownGiants(giants, giantAsset);
@@ -435,6 +436,17 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (arePrepared || !(making.isOwned() || revealing.isNear())) return;
     arePrepared = true;
     void lay(ways.prepare());
+  };
+  const hallMeeting = createHallMeeting({
+    gate: temple ? treeGateOf(temple) : null,
+    isClear: sight.clear,
+    raiseHost: simulation.raiseHost,
+    befriend: littleGiant.befriend,
+  });
+  const watchHalls = (): void => {
+    const { position } = simulation.walker();
+    const { eye, target } = travel.inBeingSpace(camera.pose());
+    hallMeeting.step({ being: position, eye, toward: sub(target, eye), isInHalls: caverns.holds(position), waiting: littleGiant.isFriend() ? null : littleGiant.at(), host: simulation.monster() });
   };
   let picked: Way | undefined;
   let arches = archesInPlay();
@@ -982,6 +994,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     }
     camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
     marks.show(adventure.marks(), camera.pose(), adventure.rush(), canvas.clientWidth, canvas.clientHeight);
+    if (!arrival) watchHalls();
     if (hasArrived) previous = snapshot();
     hasArrived = false;
   };
@@ -1076,7 +1089,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     standAt: (place, facing) => arriveAt(normalize(place), facing),
     perchAt: (place, facing) => perchAt(place, facing),
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
-    caves: () => (caverns.isOpen() ? { newts: newts?.each().map(({ body }) => caveRoom.localOf(body.spine[4]!)) ?? [], mouth: caveRoom.mouthFoot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL } : undefined),
+    caves: () => (caverns.isOpen() ? { newts: newts?.each().map(({ body }) => caveRoom.localOf(body.spine[4]!)) ?? [], mouth: caveRoom.mouthFoot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL, hall: littleGiant.at() ?? caveRoom.up } : undefined),
     rests: () => restingPlacesOf(temple),
     sit: simulation.turnSeat,
     befriendLittleGiant: littleGiant.befriend,

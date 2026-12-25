@@ -215,3 +215,38 @@ test('as a host it waits beside its guest until there is a world to open', () =>
   assert.ok(waiting.speed === 0 && waiting.door === null);
   assert.equal(moments[60 * 46]!.errand, 'summon');
 });
+
+test('as a guide it opens the door beyond itself, goes through first, keeps it open until its guest has crossed, and then walks on', () => {
+  const floor = { under: () => ({ radius: PLANET.radius * 3 }), waterRadius: 0, holds: (point: Vec3) => length(point) > PLANET.radius * 2 };
+  const visitor: Vec3 = scale(FIRST_HOME, PLANET.radius * 3);
+  const between = scale(normalize(add(visitor, scale(GATE.facing, 8))), PLANET.radius * 3);
+  const leadsBy = scale(normalize(add(visitor, scale(GATE.facing, 13))), PLANET.radius * 3);
+  const crossesAt = 60;
+  const moments = [risingAt(createMonster(guestAt, plain, 3), between, visitor)];
+  for (let step = 0; step < 60 * 90; step++) {
+    const isThrough = step * STEP >= crossesAt;
+    moments.push(stepMonster(moments[moments.length - 1]!, { stranger: isThrough ? GATE.ground : visitor, terrain: plain, halls: floor, through: throughDoor, guest: { gate: GATE, isThrough, leadsBy } }, STEP));
+  }
+  assert.deepEqual(orderOf(moments).slice(0, 6), ['rise', 'summon', 'enter', 'leave', 'close', 'roam']);
+  const { door } = moments.find((moment) => moment.errand === 'summon')!;
+  assert.ok(distanceBetween(door!.here.ground, leadsBy) < 0.05, 'the door opened off the way');
+  assert.ok(dot(door!.here.facing, sub(visitor, door!.here.ground)) > 0, 'the door turned its back on the guest');
+  const crossedAt = moments.findIndex(({ errand }) => errand === 'leave');
+  moments.forEach(({ at, errand }, index) => assert.ok(Math.abs(length(at) - PLANET.radius * (index < crossedAt ? 3 : 1)) < 1e-6, `${errand} at ${length(at).toFixed(1)} m`));
+  assert.equal(moments[60 * (crossesAt - 1)]!.door!.openness, 1);
+  assert.equal(moments[60 * (crossesAt + 2)]!.door!.openness, 1, 'it closed on whoever follows the guest');
+  const shutAt = moments.findIndex(({ door }, index) => index > 60 * crossesAt && door === null) / 60 - crossesAt;
+  assert.ok(shutAt > 5 && shutAt < 11, `it closed after ${shutAt.toFixed(1)} s`);
+});
+
+test('as a guide it never opens the door on its guest: it waits until there is room', () => {
+  const at = scale(normalize(add(guestAt, scale(GATE.facing, 5))), PLANET.radius);
+  let host = risingAt(createMonster(guestAt, plain, 3), at, guestAt);
+  const live = (stranger: Vec3, seconds: number): void => {
+    for (let step = 0; step < 60 * seconds; step++) host = stepMonster(host, { stranger, terrain: plain, through: throughDoor, guest: { gate: GATE, isThrough: false, leadsBy: guestAt } }, STEP);
+  };
+  live(guestAt, 20);
+  assert.deepEqual([host.errand, host.door], ['rise', null]);
+  live(scale(normalize(add(guestAt, scale(GATE.facing, 12))), PLANET.radius), 2);
+  assert.equal(host.errand, 'summon');
+});

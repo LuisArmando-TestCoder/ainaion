@@ -96,7 +96,7 @@ export interface Simulation {
   readonly creatures: () => readonly Creature[];
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
-  readonly raiseHost: (at: Vec3, guest: () => Guest) => void;
+  readonly raiseHost: (at: Vec3, guest: () => Guest | undefined) => void;
   readonly lullMonster: () => void;
   readonly isAboard: () => boolean;
   readonly isBoarding: () => boolean;
@@ -265,7 +265,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const shelter = land.shelter ?? OPEN_AIR;
   const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter);
   let isFriend = false;
-  let guest: (() => Guest) | undefined;
+  let guest: (() => Guest | undefined) | undefined;
   let isOnFoot = true;
   let elapsed = 0;
   let posedSpeed = walker.speed;
@@ -481,7 +481,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       const steps = plants.map((plant) => footstepSound(plant.position, walker.speed));
       const herdBefore = herd.creatures();
       herd.step({ seconds: elapsed, stranger: walker, sounds: steps, clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
-      monster = stepMonster(monster, { stranger: walker.position, terrain, isFriend, guest: guest?.(), through: throughDoor }, seconds);
+      monster = stepMonster(monster, { stranger: walker.position, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), through: throughDoor }, seconds);
       noises = [
         ...steps.map((step) => noiseAt('footstep', step.position, step.loudness, true, waters)),
         ...moved.splashes,
@@ -515,7 +515,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
       effort = stepEffort(effort, [], seconds);
       breath = stepBreath(breath, effort.exertion, 0, seconds);
       herd.step({ seconds: elapsed, stranger: walker, sounds: [], clockAt: (position) => localClock(position, elapsed) }, seconds, terrain);
-      monster = stepMonster(monster, { stranger: at, terrain, isFriend, guest: guest?.(), through: throughDoor }, seconds);
+      monster = stepMonster(monster, { stranger: at, terrain, halls: caverns?.halls, isFriend, guest: guest?.(), through: throughDoor }, seconds);
     },
     teleport: (direction, heading = walker.forward) => {
       seating.abandon();

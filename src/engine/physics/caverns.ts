@@ -9,6 +9,7 @@ import { CAVE_SPACE, type CaveSpace } from '../world/cave/cave-space.ts';
 import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/gallery-plan.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
+import type { Halls } from '../life/monster.ts';
 import type { Ground } from './walker.ts';
 
 export const CAVERN = {
@@ -35,6 +36,7 @@ export interface Caverns {
   readonly dripped: (being: Vec3, seconds: number) => readonly Drip[];
   readonly falling: (sinceStep: number) => FallingDrops | undefined;
   readonly withCaves: (land: Ground, standing?: () => Vec3) => Ground;
+  readonly halls: Halls;
   readonly holdsRock: (point: Vec3) => boolean;
   readonly sight: (open: Sight) => Sight;
   readonly placeAt: (at: readonly [x: number, z: number]) => Vec3 | undefined;
@@ -166,6 +168,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
         },
       };
     },
+    halls: { holds: space.holds, under: (direction) => ({ radius: beneath(direction) }), waterRadius: 0 },
     holdsRock: (point) => {
       if (!floor) return false;
       const [x, y, z] = space.mouthLocalOf(point);

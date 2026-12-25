@@ -1,6 +1,6 @@
 /** @central The temple on the summit of the great mountain, as numbers: a stone stairway up its flank under many torii, with landings that open onto terraces, then wooden platforms on many levels, a court open to the sky with room for one tree, two covered walks, a five-storey pagoda, a dance stage, viewing stages that stand on stilts over the slope, small shrines, and the great hall (shrine.ts) on the highest platform. A point of the temple is given as ahead, where the stairway arrives, height above the level summit, and aside, both measured along the ground, so every platform follows the curve of the planet; `templePlace` puts it in the world. TEMPLE holds every size in metres, `levelsOf` every platform and `flightsOf` every flight of steps between them; the meshes, the feet and the camera read the same numbers. */
 import type { RevealingTree } from './revealing-tree.ts';
-import { add, cross, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { MOUNT, mountOf, summitRadius } from './mount.ts';
 import { type Planet, surfaceRadius } from './planet.ts';
 import { hallDecks, inHallFootprint, inShrine, isWallOf, SHRINE, type Shrine, shrineOn, shrineTopAt } from './shrine.ts';
@@ -32,6 +32,7 @@ export const TEMPLE = {
   stair: { half: 3.5, wall: 0.42, wallTall: 0.62, rise: 0.17, deep: 0.36, starts: 165, step: 0.03, sinks: 4.2 },
   landings: { at: [76, 95, 127], long: 5.4, onward: 3.4, side: 15.5 },
   treeRoom: 11,
+  gateBeforeTree: 14,
   reach: 57,
   door: 24,
 } as const;
@@ -128,6 +129,11 @@ export function templeOn(planet: Planet): Temple | undefined {
     built.set(planet, mount ? make(mount) : null);
   }
   return built.get(planet) ?? undefined;
+}
+
+export function treeGateOf(temple: Temple): { readonly ground: Vec3; readonly facing: Vec3 } {
+  const ground = templePlace(temple, [T.gateBeforeTree, T.court.top, 0]);
+  return { ground, facing: normalize(tangentPart(sub(templePlace(temple, [0, T.court.top, 0]), ground), normalize(ground))) };
 }
 
 export const revealingTreeOf = (temple: Temple): RevealingTree => ({ at: templePlace(temple, [0, T.court.top, 0]), up: temple.up, free: T.treeRoom });

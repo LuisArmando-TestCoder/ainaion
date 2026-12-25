@@ -320,6 +320,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const triangles = caves.drawSolids(pass, view, seen);
     if (runs('glider')) glider.draw(pass, view);
     const giantTriangles = runs('giants') ? giants.draw(pass, 'halls') : 0;
+    if (runs('wendigo')) wendigo.draw(pass);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
     return { triangles: triangles + giantTriangles };
@@ -341,7 +342,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(shown, output);
     const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, runs, encoder };
     const seen = runs('caves') ? shown.caves?.seenFrom(shown.camera, shown.walker) : undefined;
-    const stages = seen ? [hollow(seen), traveller, caveAir(seen), portals] : LAND;
+    const stages = seen ? [hollow(seen), traveller, caveAir(seen), blackness, portals] : LAND;
     return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);
   };
 
