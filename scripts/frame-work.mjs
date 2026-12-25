@@ -1,4 +1,4 @@
-/** @central Counts what each place asks of the graphics card: the points and the passes of one picture. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. Every place is counted at its own moment of the world's life, so the count is the same whichever places are counted with it. */
+/** @central Counts what each place asks of the graphics card: the points and the passes of one picture. Nothing is painted and no program for painting is built, so it also works where no real card is, and in the temple. Every place is counted at its own moment of the world's life, so the count is the same whichever places are counted with it, and the calmest of a few pictures counts, since some work is done once and not again. */
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { createServer } from 'node:http';
@@ -15,7 +15,7 @@ function inHall({ hour, being, eye, target }, now) {
 }
 const START = 'tree';
 const startOf = (place) => 5 + Object.keys(BUDGET).indexOf(place) * 2 * DAY_SECONDS;
-const PICTURE = { width: 356, height: 298 };
+const PICTURE = { width: 356, height: 298, pictures: 3 };
 const HEAVIEST_SHOWN = 6;
 const asked = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(BUDGET);
 const unknown = asked.filter((place) => !BUDGET[place]);
@@ -70,7 +70,7 @@ function countWork() {
     reader.destroy();
     return each * instances;
   };
-  window.workOf = async (place, { width, height }, { hour, zoom, hall, from, startsAt }) => {
+  window.workOf = async (place, { width, height, pictures }, { hour, zoom, hall, from, startsAt }) => {
     window.ainaion.skip(startsAt - window.ainaion.state().seconds);
     for (const stop of [from, place]) {
       document.querySelector(`[data-place="${stop}"]`)?.click();
@@ -85,12 +85,16 @@ function countWork() {
     window.ainaion.advance(1.3);
     if (zoom) window.ainaion.setView(zoom, 0);
     await window.ainaion.capture(width, height);
-    Object.assign(work, { isCounting: true, passes: 0, draws: [] });
-    await window.ainaion.capture(width, height);
-    work.isCounting = false;
+    let calmest = { passes: Infinity, draws: [] };
+    for (let picture = 0; picture < pictures; picture++) {
+      Object.assign(work, { isCounting: true, passes: 0, draws: [] });
+      await window.ainaion.capture(width, height);
+      work.isCounting = false;
+      if (work.passes < calmest.passes) calmest = { passes: work.passes, draws: work.draws };
+    }
     const parts = {};
-    for (const entry of work.draws) parts[entry.name] = (parts[entry.name] ?? 0) + (await pointsOf(entry));
-    return { passes: work.passes, parts };
+    for (const entry of calmest.draws) parts[entry.name] = (parts[entry.name] ?? 0) + (await pointsOf(entry));
+    return { passes: calmest.passes, parts };
   };
 }
 
