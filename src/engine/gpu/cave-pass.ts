@@ -8,7 +8,7 @@ import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
 import { GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
 import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
-import { CHAMBERS, climateAt } from '../world/cave/cave-look.ts';
+import { CHAMBERS, climateAt, type StirredAir, stirredAfter } from '../world/cave/cave-look.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
 import { eastSlot, GALLERY, GALLERY_METRES, northSlot, planGallery, type GalleryPlan } from '../world/cave/gallery-plan.ts';
@@ -176,6 +176,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   let planes: readonly Plane[] = [];
   let was: { readonly at: Vec3; readonly seconds: number } | undefined;
   let speed = 0;
+  let stirred: StirredAir | undefined;
 
   const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
   const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
@@ -212,6 +213,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       const { up, across, inward } = space;
       planes = sidePlanes(view.viewProjection);
       if (was && view.seconds > was.seconds) speed += (Math.min(6, distanceBetween(seen.being, was.at) / (view.seconds - was.seconds)) - speed) * 0.2;
+      stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
       const climate = climateAt(seen.depth);
       const sky = skyLightOver(space.mouthFoot, view.sun, seed);
@@ -222,7 +224,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('eye', [...seen.eye, seen.square]);
       put('being', [...seen.being, speed]);
       put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
-      put('fall', [climate.fall, climate.drift, climate.stretch, climate.size]);
+      put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
       device.queue.writeBuffer(frame, 0, frameData);

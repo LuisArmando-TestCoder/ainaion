@@ -22,9 +22,9 @@ export interface Climate {
 
 export const CAVE_CLIMATES: Readonly<Record<ClimateName, Climate>> = {
   rain: { fall: 5.5, drift: 0.05, stretch: 22, size: 0.006, density: 0.8, shine: 0.7, hazeMetres: 60, hush: 0.05, hertz: 2600, dripsPerSecond: 1.6 },
-  lagoon: { fall: -0.08, drift: 0.3, stretch: 1, size: 0.016, density: 0.4, shine: 1.6, hazeMetres: 52, hush: 0.025, hertz: 420, dripsPerSecond: 1.1 },
-  spores: { fall: -0.28, drift: 0.5, stretch: 1, size: 0.02, density: 0.75, shine: 1.4, hazeMetres: 54, hush: 0.015, hertz: 700, dripsPerSecond: 0.25 },
-  ember: { fall: -0.9, drift: 0.7, stretch: 1.6, size: 0.011, density: 0.55, shine: 3.2, hazeMetres: 58, hush: 0.04, hertz: 180, dripsPerSecond: 0 },
+  lagoon: { fall: -0.01, drift: 0.3, stretch: 1, size: 0.016, density: 0.4, shine: 1.6, hazeMetres: 52, hush: 0.025, hertz: 420, dripsPerSecond: 1.1 },
+  spores: { fall: -0.02, drift: 0.5, stretch: 1, size: 0.02, density: 0.75, shine: 1.4, hazeMetres: 54, hush: 0.015, hertz: 700, dripsPerSecond: 0.25 },
+  ember: { fall: -0.12, drift: 0.7, stretch: 1.6, size: 0.011, density: 0.55, shine: 3.2, hazeMetres: 58, hush: 0.04, hertz: 180, dripsPerSecond: 0 },
   frost: { fall: 0.45, drift: 0.45, stretch: 1, size: 0.015, density: 0.9, shine: 0.9, hazeMetres: 64, hush: 0.03, hertz: 1100, dripsPerSecond: 0.15 },
 };
 
@@ -83,4 +83,18 @@ export function climateAt(depth: number): Climate {
   const [a, b] = [CAVE_CLIMATES[CHAMBERS[from]!.climate], CAVE_CLIMATES[CHAMBERS[from + 1]!.climate]];
   const share = place - from;
   return Object.fromEntries(Object.entries(a).map(([knob, value]) => [knob, value + (b[knob as keyof Climate] - value) * share])) as unknown as Climate;
+}
+
+export const AIR_FOLLOWS = { leapSeconds: 0.25, perSecond: 1.5 } as const;
+
+export interface StirredAir {
+  readonly fallen: number;
+  readonly drift: number;
+}
+
+export function stirredAfter(air: StirredAir | undefined, depth: number, seconds: number): StirredAir {
+  const { fall, drift } = climateAt(depth);
+  if (!air) return { fallen: 0, drift };
+  const passed = Math.max(0, Math.min(AIR_FOLLOWS.leapSeconds, seconds));
+  return { fallen: air.fallen + fall * passed, drift: air.drift + (drift - air.drift) * AIR_FOLLOWS.perSecond * passed };
 }

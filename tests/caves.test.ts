@@ -6,7 +6,7 @@ import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, galleryClearance, growCaveLife, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -211,4 +211,19 @@ test('every sound rings in the caves, and the ringing dies away by degrees into 
     assert.ok(Math.abs(here.wet - before.wet) < 0.12 * metres && Math.abs(here.dry - before.dry) < 0.12 * metres, `the echo jumps at ${spot}`);
     if (index >= steps.length - 200) assert.ok(here.wet <= before.wet + 1e-9, `the echo swells again at ${spot}`);
   });
+});
+
+test('nothing in the air is swept along by a step into another climate, however long the world has run', () => {
+  let air = stirredAfter(undefined, 3, 0);
+  for (let tick = 0; tick < 60 * 600; tick++) air = stirredAfter(air, 3, TICK);
+  for (let depth = 0; depth < CHAMBERS.length - 1; depth += 0.1) {
+    const next = stirredAfter(air, depth, TICK);
+    assert.ok(Math.abs(next.fallen - air.fallen) <= Math.abs(climateAt(depth).fall) * TICK + 1e-9);
+    assert.ok(Math.abs(next.drift - air.drift) < 0.02);
+    air = next;
+  }
+  const still = stirredAfter(undefined, 0, 0);
+  assert.ok(Math.abs(stirredAfter(still, 0, 3600).fallen) < 2, 'a leap of the clock is no fall');
+  assert.equal(stirredAfter(still, 0, -10).fallen, 0);
+  for (const { climate, fall } of CHAMBERS.map(({ climate }, depth) => ({ climate, fall: climateAt(depth).fall }))) if (climate !== 'rain' && climate !== 'frost') assert.ok(Math.abs(fall) <= 0.12, `${climate} rushes`);
 });
