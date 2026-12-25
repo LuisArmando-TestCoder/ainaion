@@ -1,5 +1,6 @@
 /** @central The living herd. Two whales chase the sun for whoever watches, one at dawn and one at dusk, and a calf swims in the first one's wake; the others keep their rings. A chaser is steered, never placed: it always swims at its own pace, turns no tighter than its body allows and leans into turns slowly, aiming at a point a little ahead on the eight of whale-chase.ts. It widens or narrows its eight a little so that it is in the crossing when the sun is. Each path is planned a minute ahead and planned again while the watcher moves; what comes in the next few seconds never changes, so nothing jumps. Only a leap of the clock lays the herd down anew; a moment outside the plan is swum straight on, because a whale that stood still would have no heading and would break the fluid around it for good. */
 import { add, cross, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { Restore } from '../math/restore.ts';
 import type { Planet } from './planet.ts';
 import { createPlanetTurn, type PlanetTurn } from './planet-turn.ts';
 import { PLANET } from './terrain-params.ts';
@@ -35,6 +36,7 @@ export interface WhaleHerd {
   readonly whales: readonly Whale[];
   readonly lay: (viewer: Vec3, seconds: number) => void;
   readonly step: (viewer: Vec3, seconds: number) => void;
+  readonly keep: () => Restore;
 }
 
 const clamped = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
@@ -145,7 +147,11 @@ function createChaser(whale: Whale, twilight: Twilight, horizon: Horizon, turn: 
     };
     return [curve(0), curve(1), curve(2)];
   };
-  return { whale: { ...whale, swims }, lay, plan };
+  const keep = (): Restore => {
+    const kept = { first, track: [...track] };
+    return () => ({ first, track } = kept);
+  };
+  return { whale: { ...whale, swims }, lay, plan, keep };
 }
 
 function inTheWakeOf(leader: Whale, calf: Whale): Whale {
@@ -177,6 +183,14 @@ export function createWhaleHerd(planet: Planet, viewer: Vec3, now: number, skyli
   return {
     whales: [chasers[0].whale, inTheWakeOf(chasers[0].whale, calf), chasers[1].whale, wanderer],
     lay: layAll,
+    keep: () => {
+      const kept = { last, planned, turn };
+      const restores = chasers.map(({ keep }) => keep());
+      return () => {
+        ({ last, planned, turn } = kept);
+        restores.forEach((restore) => restore());
+      };
+    },
     step: (from, seconds) => {
       if (Math.abs(seconds - last) > WHALE_HERD.leapSeconds) return layAll(from, seconds);
       last = seconds;

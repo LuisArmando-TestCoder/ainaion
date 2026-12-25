@@ -87,7 +87,7 @@ function filmed({ metresPerSecond, zoom, pitch, isFirstPerson, aside, sways = { 
     for (const blend of WALK.blends) {
       const shown = between({ body: STILL, hands: EASY_HANDS, camera: previous }, { body: STILL, hands: EASY_HANDS, camera: camera.pose() }, blend).camera;
       const plain = { ...lensOf(shown, 1.6), portals: [near, far], walker: position, centre: position } as unknown as FrameView;
-      const view = withPortals(plain, { camera: shown, body: STILL, aspect: 1.6, blend, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 1 }, { pair, arches: [near, far], sight: openAir });
+      const view = withPortals(plain, { camera: shown, body: STILL, aspect: 1.6, blend, span: 1 / 60, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 1 }, { pair, arches: [near, far], sight: openAir });
       shots.push({ camera: shown, side, view, hasPassed: side === far });
     }
   }

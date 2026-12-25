@@ -1,5 +1,6 @@
 /** @central Everything on a giant that hangs loose: wings, tail, feathers, plumes, ribbons. Each joint bends away from the shape the model was made in and is pulled back to it like a damped spring. What bends it is physical: the push felt when the body speeds up, slows down, tips or turns, and the air it moves through. Each joint also follows the bend of the joint before it, a moment later, so a pull at the root travels down a ribbon as a wave. A bend is measured against the solid body that carries it and never fed back into the push, so no joint can feed another one more than it was given, and nothing can whip or run away. `springs` is how fast a joint answers, in radians a second, at the root and at the tip. */
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
+import type { Restore } from '../../math/restore.ts';
 import { joined, turnBetween, undone } from '../../math/quaternion.ts';
 import { add, cross, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { PlacedGiant } from './body.ts';
@@ -38,6 +39,7 @@ export interface LooseParts {
   readonly settle: (placed: PlacedGiant) => void;
   readonly carry: () => void;
   readonly step: (placed: PlacedGiant, wind: Vec3, seconds: number) => void;
+  readonly keep: () => Restore;
 }
 
 interface Joint extends Looseness {
@@ -121,9 +123,9 @@ const FULL_SIZE: LooseBuild = { height: GIANT.height, quickness: 1 };
 
 export function createLooseParts(asset: GiantAsset, build: LooseBuild = FULL_SIZE): LooseParts {
   const joints = jointsOf(asset, build);
-  const bends: Vec3[] = asset.bones.map(() => NONE);
-  const speeds: Vec3[] = asset.bones.map(() => NONE);
-  const motions = new Map<number, Motion>();
+  let bends: Vec3[] = asset.bones.map(() => NONE);
+  let speeds: Vec3[] = asset.bones.map(() => NONE);
+  let motions = new Map<number, Motion>();
   let elapsed = 0;
 
   const carriedPlace = (placed: PlacedGiant, { carrier, fromCarrier }: Joint): Vec3 => add(placed.places[carrier]!, rotateByQuaternion(placed.turns[carrier]!, fromCarrier));
@@ -171,6 +173,10 @@ export function createLooseParts(asset: GiantAsset, build: LooseBuild = FULL_SIZ
         bends[bone] = add(bends[bone]!, scale(speed, seconds));
       });
       lay(placed, ({ bone }) => bends[bone]!);
+    },
+    keep: () => {
+      const kept = { bends: [...bends], speeds: [...speeds], motions: new Map(motions), elapsed };
+      return () => ({ bends, speeds, motions, elapsed } = kept);
     },
   };
 }

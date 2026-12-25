@@ -12,6 +12,7 @@ import { groundUnder, type Planet } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { radiusOnTrunk, type Forest } from '../world/forest.ts';
+import type { Restore } from '../math/restore.ts';
 import { createPlanetTurn, type PlanetTurn } from '../world/planet-turn.ts';
 import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/sky.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
@@ -81,6 +82,7 @@ export interface Simulation {
   readonly self: () => Self;
   readonly embody: (self: Self) => void;
   readonly skip: (seconds: number) => void;
+  readonly keep: () => Restore;
   readonly walker: () => WalkerState;
   readonly body: () => BodyPose;
   readonly hands: () => HandsPose;
@@ -552,6 +554,19 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     },
     skip: (seconds) => {
       elapsed += Math.max(0, seconds);
+    },
+    keep: () => {
+      const own = self();
+      const kept = { monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
+      const restores = [herd.keep(), ripples.keep()];
+      return () => {
+        embody(own);
+        ({ monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);
+        [impacts, noises] = [[], []];
+        footprints.forgetAfter(elapsed);
+        caverns?.attend(walker.position);
+        restores.forEach((restore) => restore());
+      };
     },
     walker: () => walker,
     isOnFoot: () => isOnFoot,

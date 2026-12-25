@@ -204,7 +204,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     scatter: (encoder, walker, seconds) => {
       const patches = grassPatches(normalize(walker), layout);
       const key = patchKey(patches);
-      if (key === scatteredKey && seconds - scatteredAt < GRASS.refreshSeconds) return;
+      if (key === scatteredKey && Math.abs(seconds - scatteredAt) < GRASS.refreshSeconds) return;
       scatteredKey = key;
       scatteredAt = seconds;
       const data = new Int32Array(PARAM_FLOATS);

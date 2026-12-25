@@ -4,6 +4,7 @@ import { smoothstep } from '../math/smoothstep.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { liftAt, type Medusa, MEDUSA_KINDS, type MedusaKindName, type MedusaPose } from './medusa.ts';
 import { nightCurrentAt } from './night-current.ts';
+import type { Restore } from '../math/restore.ts';
 import type { SunAt } from './planet-turn.ts';
 import { sunDirection } from './sky.ts';
 import { PLANET } from './terrain-params.ts';
@@ -68,6 +69,7 @@ export interface MedusaShoal {
   readonly step: (viewer: Vec3, seconds: number, eyes?: readonly Vec3[]) => void;
   readonly poses: (blend: number) => readonly MedusaPose[];
   readonly middleOf: (flock: number) => Vec3;
+  readonly keep: () => Restore;
 }
 
 interface Wish {
@@ -298,6 +300,13 @@ export function createMedusaShoal(flocks: readonly (readonly Medusa[])[], { skyl
     medusas,
     lay,
     middleOf,
+    keep: () => {
+      const kept = { swimmers, last, tick };
+      return () => {
+        before = swimmers;
+        ({ swimmers, last, tick } = kept);
+      };
+    },
     step: (watcher, seconds, eyes = []) => {
       const passed = seconds - last;
       if (passed < 0 || passed > MEDUSA_SHOAL.leapSeconds) return lay(watcher, seconds);

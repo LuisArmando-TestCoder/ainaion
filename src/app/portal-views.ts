@@ -26,6 +26,7 @@ export interface Shot {
   readonly hands?: HandsPose;
   readonly aspect: number;
   readonly blend: number;
+  readonly span: number;
   readonly detail: number;
   readonly lag: Crossing | null;
   readonly emergingFrom: Portal | null;

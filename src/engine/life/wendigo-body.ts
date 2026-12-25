@@ -1,4 +1,5 @@
 /** @central Moves the Wendigo's skeleton. Its own clips lead: `gaits` melt into one another and their cycle advances with the ground covered, so a stride never slides. Inverse kinematics then holds each planted foot where it landed, toe and heel, and fits both legs to the slope. The body never spins on its feet: when it wants to face elsewhere its head looks there first and its chest follows, one foot after the other steps around in the rhythm of the walk, its weight goes over the foot that stands, and the hips are pulled round by the feet, as heavy as they are; a damped spring lets the spine, head and arms trail behind turns, starts and footfalls. While it rises or sinks the body moves through the ground. The result is one rigid turn and place per bone in model space, plus the frame that sets it on the planet. */
+import type { Restore } from '../math/restore.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { DUAL_QUATERNION_FLOATS, dualQuaternionFromTurn, rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { joined, turnAbout, turnBetween, turnToBasis, undone } from '../math/quaternion.ts';
@@ -84,6 +85,7 @@ export interface WendigoBody {
   readonly toes: () => readonly [Vec3, Vec3];
   readonly soles: () => readonly Sole[];
   readonly head: () => Vec3;
+  readonly keep: () => Restore;
 }
 
 const ZERO: Vec3 = [0, 0, 0];
@@ -379,5 +381,9 @@ export function createWendigoBody(asset: WendigoAsset, start: Monster): WendigoB
     toes: () => [toWorld(seat, bones.places[legs[0]!.toe]!), toWorld(seat, bones.places[legs[1]!.toe]!)],
     soles: () => legs.map((leg, side) => ({ toe: toWorld(seat, bones.places[leg.toe]!), ankle: toWorld(seat, bones.places[leg.ankle]!), isPlanted: feet[side] !== undefined && feet[side].isDown && !feet[side].step })),
     head: () => toWorld(seat, bones.places[head]!),
+    keep: () => {
+      const kept = { weights, phase, feet, sag, face, lean, leaning, hips, hipsRate, crouch, striding, weight, seat, bones };
+      return () => ({ weights, phase, feet, sag, face, lean, leaning, hips, hipsRate, crouch, striding, weight, seat, bones } = kept);
+    },
   };
 }

@@ -2,7 +2,6 @@
 import { type BodyPose, boneDualQuaternions, capsulesOf, type HandsPose } from '../engine/body/index.ts';
 import { BLOT_FLOATS, CAPSULE_FLOATS, type CastingBody, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
-import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
 import { type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
@@ -40,15 +39,15 @@ export type Mood = Pick<FrameView, 'prism' | 'treeRage' | 'whiteness' | 'caves' 
 
 export function buildFrameView(simulation: Simulation, being: Being, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array): FrameView {
   const { camera, body, aspect } = shot;
-  const view = mainView(simulation, being, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, gateways.room?.seconds);
+  const view = mainView(simulation, being, wendigo, giants, little, camera, body, shot.hands, aspect, sand, ripples, shot.detail, gateways, shot.blend, shot.span, gateways.room?.seconds);
   const { isAboard, casting, ...wrecks } = adventure;
   const [ownShade, ...others] = view.casting;
   return withPortals({ ...view, ownBodyShown: shot.ownBodyShown, ...sky, ...wrecks, casting: [...(isAboard ? [] : [ownShade!]), ...casting, ...others, ...afloat.casting], dug, sanctuaries, ...mood, trees, boats: afloat.rows, timber, glider, isUnderRoof: isAboard }, shot, gateways);
 }
 
-function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
+function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, camera: CameraPose, body: BodyPose, hands: HandsPose | undefined, aspect: number, sand: SandShown, ripples: Float32Array, detail: number, { arches, pair }: Gateways, blend: number, span: number, monsterSeconds: number = simulation.seconds()): Omit<FrameView, 'caves' | 'dug' | 'sanctuaries' | 'trees' | 'boats' | 'timber' | 'glider' | 'isUnderRoof' | 'ownBodyShown' | keyof Mood | keyof SkyShown | 'pieces' | 'puffs' | 'puffCount' | 'struck' | 'rush'> {
   const stepped = simulation.seconds();
-  const seconds = Math.max(0, stepped - (1 - blend) * STEP_SECONDS);
+  const seconds = Math.max(0, stepped - (1 - blend) * span);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
   const animals = simulation.creatures().map(creatureCapsules);
   const monster = wendigo.shown();
@@ -60,7 +59,7 @@ function mainView(simulation: Simulation, being: Being, wendigo: Wendigo, giants
     casting: [[...shadowCasters(body), ...simulation.gliding.rods().map(({ from, to, radius }) => ({ from, to, fromRadius: radius, toRadius: radius }))], ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
     wendigo: monster.map(({ seat, clip }, copy) => ({ bones: wendigoGlides[copy]!.mix(wendigo.bonesOn(seat, wendigoBones[copy]!), WENDIGO_BONES, monsterSeconds, blend), clip, coated: wendigo.coated() })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
-    shedding: giants.shedding(blend),
+    shedding: giants.shedding((1 - blend) * span),
     blots,
     blotCount: packBlots(wendigo.blots(), blots),
     clip: OPEN_SPACE,

@@ -1,4 +1,5 @@
 /** @central How the little giant's feet go. A clock of the gait says when a foot may leave the ground; from then on the foot minds itself: it swings to where the hip will be when it lands, and once down it holds its spot until the next step, so it never slides. Standing, only a foot that is out of place steps. A foot the body has left too far behind steps at once. */
+import type { Restore } from '../../math/restore.ts';
 import { type Quaternion } from '../../math/dual-quaternion.ts';
 import { joined, turnAbout } from '../../math/quaternion.ts';
 import { add, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../../math/vec3.ts';
@@ -32,6 +33,7 @@ export interface Tread {
 }
 
 export interface LittleFeet {
+  readonly keep: () => Restore;
   readonly foot: (leg: LegName) => LittleFoot;
   readonly phase: () => number;
   readonly treads: () => readonly Tread[];
@@ -139,6 +141,13 @@ export function createLittleFeet(surface: Surface, start: Course): LittleFeet {
         feet.set(leg, swung(leg, { ...foot, from: foot.at, swing: 0, lasts, cycle: Math.max(cycle, foot.cycle) }, course, rate, seconds));
       }
       treads = landed;
+    },
+    keep: () => {
+      const kept = { phase, feet: new Map(feet) };
+      return () => {
+        ({ phase, feet } = kept);
+        treads = [];
+      };
     },
     carry: ({ point }) => {
       feet = new Map([...feet].map(([leg, foot]) => [leg, { ...foot, at: point(foot.at), from: point(foot.from) }]));

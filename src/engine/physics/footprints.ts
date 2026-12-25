@@ -45,6 +45,7 @@ export interface FootprintField {
   readonly add: (plant: FootPlant, seconds: number) => void;
   readonly at: (seconds: number) => readonly Footprint[];
   readonly count: () => number;
+  readonly forgetAfter: (seconds: number) => void;
 }
 
 interface Stamp extends FootPlant {
@@ -68,5 +69,8 @@ export function createFootprintField(): FootprintField {
     },
     at,
     count: () => added,
+    forgetAfter: (seconds) => {
+      while (stamps.length > 0 && stamps.at(-1)!.born > seconds) stamps.pop();
+    },
   };
 }

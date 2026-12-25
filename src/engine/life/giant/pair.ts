@@ -1,5 +1,6 @@
 /** @central The two giants and everything they do in one step. They share one journey: the second walks the mirror image of the first through the planet's centre, so they are always exactly opposite. A giant nobody could see, because the planet is in the way, keeps walking and keeps being heard, but its body is not worked out. */
 import type { Block } from '../../math/blocks.ts';
+import type { Restore } from '../../math/restore.ts';
 import { dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Bearing, createGiantBody, type PlacedGiant, WALKING } from './body.ts';
 import { packGiantBones } from './bones.ts';
@@ -49,6 +50,7 @@ export interface GiantPair {
   readonly attend: (to: Vec3 | null) => void;
   readonly skip: (metres: number) => void;
   readonly giants: readonly Giant[];
+  readonly keep: () => Restore;
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
 }
 
@@ -61,6 +63,7 @@ export function hiddenByPlanet(middle: Vec3, eye: Vec3): boolean {
 interface WalkingGiant extends Giant {
   readonly skip: (metres: number) => void;
   readonly step: (seconds: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[], rest: Rest) => void;
+  readonly keep: () => Restore;
 }
 
 export interface Rest extends Bearing {
@@ -70,7 +73,7 @@ export interface Rest extends Bearing {
 const ON_THE_WAY: Rest = { ...WALKING, pace: 1 };
 const easedIn = (share: number): number => share * share * (3 - 2 * share);
 
-export function createRest(): { readonly attend: (to: Vec3 | null) => void; readonly step: (seconds: number) => Rest } {
+export function createRest(): { readonly attend: (to: Vec3 | null) => void; readonly step: (seconds: number) => Rest; readonly keep: () => Restore } {
   let attends: Vec3 | null = null;
   let isCalled = false;
   let slowed = 0;
@@ -90,6 +93,10 @@ export function createRest(): { readonly attend: (to: Vec3 | null) => void; read
       }
       if (slowed === 0) return ON_THE_WAY;
       return { pace: 1 - easedIn(slowed), stands: easedIn(settled), attends };
+    },
+    keep: () => {
+      const kept = { attends, isCalled, slowed, settled };
+      return () => ({ attends, isCalled, slowed, settled } = kept);
     },
   };
 }
@@ -177,6 +184,15 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
       legs = wade(now, placed, seconds);
       placed = now;
     },
+    keep: () => {
+      const kept = { travelled, elapsed, placed, legs, stands };
+      const restoreLoose = placed && loose.keep();
+      return () => {
+        ({ travelled, elapsed, placed, legs, stands } = kept);
+        steps = [];
+        restoreLoose?.();
+      };
+    },
   };
 }
 
@@ -191,6 +207,10 @@ export function createGiantPair(asset: GiantAsset, terrain: GiantTerrain, route:
     step: (seconds, windAt, eyes) => {
       const now = rest.step(seconds);
       giants.forEach((giant) => giant.step(seconds, windAt, eyes, now));
+    },
+    keep: () => {
+      const restores = [rest.keep(), ...giants.map((giant) => giant.keep())];
+      return () => restores.forEach((restore) => restore());
     },
   };
 }

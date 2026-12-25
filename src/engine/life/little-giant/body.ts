@@ -1,4 +1,5 @@
 /** @central The little giant's body over its feet. The ground under the four feet sets how high and how tilted the trunk rides, it leans and bends into a turn, sinks as far as the leg that stretches most needs, and each leg folds to its foot. The neck carries the head to whatever it attends to. Feathers and ribbons are the great giants' own, only quicker. */
+import type { Restore } from '../../math/restore.ts';
 import { rotateByQuaternion, type Quaternion } from '../../math/dual-quaternion.ts';
 import { blendedTurn, joined, NO_TURN, turnAbout, turnToBasis } from '../../math/quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
@@ -19,6 +20,7 @@ export interface Attention {
 }
 
 export interface LittleBody {
+  readonly keep: () => Restore;
   readonly placed: () => PlacedGiant;
   readonly beak: () => Vec3;
   readonly settle: (course: Course, feet: LittleFeet) => void;
@@ -185,6 +187,14 @@ export function createLittleBody(asset: GiantAsset, surface: Surface, start: Cou
       ride = { ...ride, sunk: nearing(ride.sunk, Math.max(0, strain), sinksPerSecond, seconds) };
       placed = lay(course, feet, ride.sunk).body;
       loose.step(placed, wind, seconds);
+    },
+    keep: () => {
+      const kept = { ride, placed, elapsed };
+      const restoreLoose = loose.keep();
+      return () => {
+        ({ ride, placed, elapsed } = kept);
+        restoreLoose();
+      };
     },
     carry: (passage) => {
       const before = length(placed.places[hips]!);

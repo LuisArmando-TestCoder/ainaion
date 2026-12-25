@@ -8,6 +8,7 @@ import { createLittleBody } from '../life/little-giant/body.ts';
 import { type Course, createLittleFeet, runningShare } from '../life/little-giant/gait.ts';
 import { type CanWalk, type Heel, heelAt, type HeelWalk, type Leader, stepHeel, throughGate, trailMetres, withCrumb, withGate } from '../life/little-giant/heel.ts';
 import { HEEL, LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
+import type { Restore } from '../math/restore.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { crossingOf, inHole, isPassable } from '../world/portal-crossing.ts';
 import { clipPlaneOf, type Crossing, doorwaysOf, footOf, inPortal, OPEN_SPACE, type Passage, passageThrough, type Plane, PORTAL, type PortalPair, steppedThrough } from '../world/portal.ts';
@@ -47,6 +48,7 @@ export interface LittleGiant {
   readonly bonesOn: (copy: LittleCopy, out: Float32Array) => Float32Array;
   readonly capsules: () => readonly GiantCapsule[];
   readonly noises: () => readonly Noise[];
+  readonly keep: () => Restore;
 }
 
 type Bond = 'absent' | 'waiting' | 'following' | 'lost';
@@ -285,5 +287,14 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     },
     capsules: () => shape(body.placed()),
     noises: () => noises,
+    keep: () => {
+      const kept = { bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, standing };
+      const restores = bond === 'absent' ? [] : [feet.keep(), body.keep()];
+      return () => {
+        ({ bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, standing } = kept);
+        noises = [];
+        restores.forEach((restore) => restore());
+      };
+    },
   };
 }

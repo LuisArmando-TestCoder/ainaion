@@ -2,6 +2,7 @@
 import type { GiantAsset } from '../life/giant/rig.ts';
 import { type Obstacle, planRoutePatiently, type Route, routeThrough } from '../life/giant/route.ts';
 import { createNetPatiently } from '../math/even-net.ts';
+import type { Restore } from '../math/restore.ts';
 import { hurried, type Patient } from '../math/patience.ts';
 import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '../life/giant/pair.ts';
 import { LEG_NAMES, type LegName } from '../life/giant/plan.ts';
@@ -53,6 +54,7 @@ export interface Giants {
   readonly step: (seconds: number, now: number, windAt: (at: Vec3) => Vec3, eyes: readonly Vec3[]) => void;
   readonly shedding: (secondsAgo: number) => readonly SheddingFoot[];
   readonly heard: () => readonly GiantHeard[];
+  readonly keep: () => Restore;
 }
 
 function* pillarFields(planet: Planet, before: HeightGrid): Patient<readonly Obstacle[]> {
@@ -93,7 +95,7 @@ export function* giantRoutePatiently(planet: Planet, tree: Vec3): Patient<Route>
 export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripples: RippleField, route: Route = giantRoute(planet, tree)): Giants {
   const terrain = { under: (up: Vec3) => ({ radius: surfaceRadius(planet, up) }), waterRadius, printAt: (up: Vec3) => giantPrintIn(groundKindAt(planet, up)) };
   const pair = createGiantPair(asset, terrain, route);
-  const dragged = pair.giants.map(() => new Map<LegName, number>());
+  let dragged: readonly Map<LegName, number>[] = pair.giants.map(() => new Map<LegName, number>());
 
   const wave = (at: Vec3, { strength, size }: { readonly strength: number; readonly size: number }, share: number, now: number): void => ripples.add(scale(normalize(at), waterRadius), now, strength * share, size);
   const depthAt = (at: Vec3): number => Math.max(0, waterRadius - surfaceRadius(planet, normalize(at)));
@@ -116,6 +118,14 @@ export function createGiants(asset: GiantAsset, planet: Planet, tree: Vec3, ripp
     each: pair.giants,
     attend: pair.attend,
     skip: pair.skip,
+    keep: () => {
+      const kept = dragged.map((legs) => new Map(legs));
+      const restorePair = pair.keep();
+      return () => {
+        dragged = kept;
+        restorePair();
+      };
+    },
     step: (seconds, now, windAt, eyes) => {
       pair.step(seconds, windAt, eyes);
       pair.giants.forEach((giant, index) => giant.isAwake() && waveOf(giant.legsInWater(), giant.steps(), dragged[index]!, now));

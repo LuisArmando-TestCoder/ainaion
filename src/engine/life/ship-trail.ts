@@ -1,4 +1,5 @@
 /** @central The path each ship has just flown, kept so that the light of its engines lies along it: every bend, swirl and spin stays in the trail behind. The faster a ship flies, the more of its path stays lit. */
+import type { Restore } from '../math/restore.ts';
 import { FLOCK, type ShownShip, shipAxes } from './ship-flock.ts';
 import { add, distanceBetween, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 
@@ -13,6 +14,7 @@ interface Passed {
 }
 
 export interface ShipTrails {
+  readonly keep: () => Restore;
   readonly record: (ships: readonly ShownShip[], seconds: number) => void;
   readonly pack: (ships: readonly ShownShip[], target: Float32Array) => void;
 }
@@ -42,6 +44,10 @@ export function createShipTrails(): ShipTrails {
         const isBroken = !last || last.seconds >= seconds || distanceBetween(last.at, ship.at) > TRAIL_LIGHT.leap;
         return [...(isBroken ? [] : before.filter((each) => each.seconds > seconds - TRAIL_LIGHT.longest - 0.1)), { seconds, at: ship.at, side, top }];
       });
+    },
+    keep: () => {
+      const kept = paths;
+      return () => (paths = kept);
     },
     pack: (ships, target) => {
       ships.forEach((ship, index) => {

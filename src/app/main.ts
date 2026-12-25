@@ -30,7 +30,9 @@ import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
 import { menuPictures } from './pictures/catalogue.ts';
 import { unpackLineModels } from './pictures/line-models.ts';
 import { createMenuMotion } from './menu-motion.ts';
-import { bindHourDrag } from './hour-drag.ts';
+import { bindHourSlider, type HeldHour } from './hour-slider.ts';
+import { createLifeTape, LIFE_TAPE, type Moment } from './life-tape.ts';
+import { createTimeHand } from './time-hand.ts';
 import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
@@ -62,7 +64,7 @@ import { createShownLittleGiant, LITTLE_SHOWN } from './little-giant-shown.ts';
 import { type Gateways, lensOf, type RoomSeen } from './portal-views.ts';
 import { createPointOfView } from './point-of-view.ts';
 import { createPortalTravel, sightThrough } from './portal-travel.ts';
-import { createInput } from './input.ts';
+import { type Controls, createInput } from './input.ts';
 import { type BoatHelp, createBoatHint, createRowersEyes, createRowingHands } from './rowing.ts';
 import { createSeatHint, type SeatHelp } from './resting.ts';
 import { besideTheGlider, createGliderHint, GLIDER_PLAY, type GliderHelp, staffInOwnSight } from './glider-play.ts';
@@ -742,7 +744,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         if (place === 'tree') input.lookTo(0, 0);
         return true;
       },
-      setHour: (hour) => simulation.skip(untilHour(hour, simulation.walker().position)),
+      setHour: (hour) => {
+        tape.clear();
+        simulation.skip(untilHour(hour, simulation.walker().position));
+      },
       restart,
       openLaboratory: laboratory.open,
       turn: {
@@ -762,7 +767,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
   isPageOpen = () => menu.isOpen() || laboratory.isOpen();
-  paceOfTime = () => motion.pace() * revealing.pace();
+  const timeHand = createTimeHand();
+  const lifePace = (): number => {
+    const pace = timeHand.sunSeconds() === null || scene !== worldScene ? 1 : timeHand.pace();
+    return pace < 0 && tape.isEmpty() ? 0 : pace;
+  };
+  paceOfTime = () => motion.pace() * revealing.pace() * Math.abs(lifePace());
 
   const showWorld = (): void => {
     if (isWorldShown()) return;
@@ -851,7 +861,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
 
   let stepMilliseconds = 0;
   const step = (seconds: number): void => {
-    stepMilliseconds = elapsedMilliseconds(() => advance(seconds));
+    stepMilliseconds = elapsedMilliseconds(() => (lifePace() < 0 ? stepBack() : advance(seconds)));
   };
   const wayKeeper = createWayKeeper(trails);
   const alongTheWay = (wanted: Vec3): Vec3 => {
@@ -938,7 +948,59 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     }, seconds);
     shownLittleGiant.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, seconds);
   };
+  const followWithCamera = (controls: Controls, seconds: number): void => {
+    const walker = simulation.walker();
+    const { head } = simulation.body();
+    const isFlying = !adventure.isSeated() && simulation.gliding.isFlying();
+    const isSeated = !adventure.isSeated() && simulation.seating.isSeated();
+    const followed = travel.followed(walker, heading);
+    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
+    const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated, facesAhead: isFlying || isSeated, looksLevel: isSeated };
+    camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
+    input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);
+    if (!adventure.isSeated()) {
+      camera.aim(travel.squeezedEye(camera.pose(), seconds));
+      if (arrival) camera.aim(arrival.eyeBefore(camera.pose().target, camera.pose().eye, metresSeenPast));
+      travel.cameraMoved(camera.pose().eye, followed.walker.position);
+    }
+    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
+  };
+  const tape = createLifeTape();
+  let stepsSinceBack = LIFE_TAPE.everySteps - 1;
+  let drawnSpan: number = STEP_SECONDS;
+  let chapterKept = '';
+  const keepLife = (): Moment => {
+    const headingKept = heading;
+    const restores = [simulation, wendigo, herd, shoal, skyFlock, giants, nightwings, littleGiant, view, ...(newts ? [newts] : [])].map((each) => each.keep());
+    return {
+      seconds: simulation.seconds(),
+      restore: () => {
+        restores.forEach((restore) => restore());
+        heading = headingKept;
+      },
+    };
+  };
+  const stepBack = (): void => {
+    stepsSinceBack += 1;
+    if (stepsSinceBack < LIFE_TAPE.everySteps) return;
+    stepsSinceBack = 0;
+    const moment = tape.back();
+    if (!moment) return;
+    previous = snapshot();
+    const passed = simulation.seconds() - moment.seconds;
+    moment.restore();
+    drawnSpan = -passed;
+    trodden.step(giants.each, surface());
+    shownGiants.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, passed);
+    shownLittleGiant.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, passed);
+    const ears = travel.inBeingSpace(camera.pose());
+    followJourney(ears, hear(simulation, [], ears, passed), passed);
+    followWithCamera(input.read(passed), passed);
+  };
   const advance = (seconds: number): void => {
+    tape.record(keepLife);
+    stepsSinceBack = LIFE_TAPE.everySteps - 1;
+    drawnSpan = STEP_SECONDS;
     previous = snapshot();
     forest.plantFrom(normalize(surface()));
     const own = input.read(seconds, making.isChoosing());
@@ -1002,24 +1064,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     adventure.step({ fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !arrival && !isRowing && !isFlying && !isSeated, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
-    const { head } = simulation.body();
     const ears = travel.inBeingSpace(camera.pose());
     followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds), seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
-    const followed = travel.followed(walker, heading);
-    camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
-    const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated, facesAhead: isFlying || isSeated, looksLevel: isSeated };
-    camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
-    input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);
-    if (!adventure.isSeated()) {
-      camera.aim(travel.squeezedEye(camera.pose(), seconds));
-      if (arrival) camera.aim(arrival.eyeBefore(camera.pose().target, camera.pose().eye, metresSeenPast));
-      travel.cameraMoved(camera.pose().eye, followed.walker.position);
-    }
-    camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
+    followWithCamera(controls, seconds);
     marks.show(adventure.marks(), camera.pose(), adventure.rush(), canvas.clientWidth, canvas.clientHeight);
     if (!arrival) watchHalls();
+    const { chapter } = adventure.state();
+    if (hasArrived || crossed || !isFreeOnFoot || isSeated || travel.lag() || chapter !== chapterKept) tape.clear();
+    chapterKept = chapter;
     if (hasArrived) previous = snapshot();
     hasArrived = false;
   };
@@ -1051,7 +1105,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: shoal.poses(blend), nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera.eye), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || pointOfView.ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1074,15 +1128,24 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     },
   };
 
-  const hourElement = document.getElementById('hour');
-  if (hourElement) bindHourDrag(hourElement, planetTurn.turnBy, signal);
-  const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: hourElement }, [speedElement, document.querySelector('[data-speed]')]);
+  const holdTime = (): HeldHour => {
+    const at = simulation.walker().position;
+    const sunSeconds = planetTurn.sunSeconds(simulation.seconds());
+    timeHand.take(sunSeconds);
+    return { hour: simulation.clockAt(at).hour, sunHeight: (ahead) => dot(normalize(at), sunDirection(sunSeconds + ahead)) };
+  };
+  const hourSlider = document.getElementById('hour');
+  if (hourSlider) bindHourSlider(hourSlider, { take: holdTime, drag: timeHand.drag, letGo: timeHand.letGo }, signal);
+  const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: document.querySelector<HTMLElement>('#hour [data-now]') }, [speedElement, document.querySelector('[data-speed]')]);
   const helpWithPortals = (): PortalHelp => {
     const help = making.help();
     return help === 'not-yet' && revealing.stage() === 'absent' ? 'none' : help;
   };
   const draw = (stepBlend: number, frameSeconds: number): void => {
-    blend = stepBlend;
+    blend = drawnSpan < 0 ? (stepsSinceBack + stepBlend) / LIFE_TAPE.everySteps : stepBlend;
+    timeHand.step(frameSeconds);
+    const heldSun = timeHand.sunSeconds();
+    if (heldSun !== null) planetTurn.face(heldSun, simulation.seconds());
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
     if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0 });

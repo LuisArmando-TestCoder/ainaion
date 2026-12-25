@@ -1,4 +1,5 @@
 /** @central The Wendigo as it is seen and heard: steps its body and its brea after the mind in the simulation has moved, says which copies to draw while it straddles a portal, and turns each footfall into a sound. */
+import type { Restore } from '../math/restore.ts';
 import { type Blot, createBreaTrail } from '../life/brea.ts';
 import { type Monster, riseShare } from '../life/monster.ts';
 import { createWendigoBody, type Seat, type Sole } from '../life/wendigo-body.ts';
@@ -17,6 +18,7 @@ export interface Wendigo {
   readonly coated: () => number;
   readonly blots: () => readonly Blot[];
   readonly noises: () => readonly Noise[];
+  readonly keep: () => Restore;
 }
 
 export function createWendigo(asset: WendigoAsset, start: Monster, ground: Ground): Wendigo {
@@ -37,5 +39,13 @@ export function createWendigo(asset: WendigoAsset, start: Monster, ground: Groun
     coated: () => 1 - Math.max(0, riseShare(monster) - 0.35) / 0.65,
     blots: brea.blots,
     noises: () => noises,
+    keep: () => {
+      const kept = monster;
+      const restores = [body.keep(), brea.keep()];
+      return () => {
+        [monster, noises] = [kept, []];
+        restores.forEach((restore) => restore());
+      };
+    },
   };
 }

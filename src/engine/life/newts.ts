@@ -1,4 +1,5 @@
 /** @central The newts of the caves, on the same legs as the dune skink: a chain of a spine pulled by its head, feet that hold the rock until the hip has gone too far, and knees solved between the two. Each newt keeps to its den, a small patch of the drawn rock that says how high it is and where it may be trodden, so a foot is never sent to a place it cannot rest on. They wander, rest, and scurry off when the being comes close; only those near the being move at all. NEWT holds the body of a newt one metre long, NEWT_LIFE its habits. */
+import type { Restore } from '../math/restore.ts';
 import { add, distanceBetween, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { createBody, stepBody, type CreatureBody } from './creature-body.ts';
@@ -83,6 +84,7 @@ export interface Newt {
 }
 
 export interface Newts {
+  readonly keep: () => Restore;
   readonly step: (being: Vec3, seconds: number) => void;
   readonly each: () => readonly Newt[];
   readonly rows: () => Float32Array;
@@ -236,6 +238,17 @@ export function createNewts(dens: Dens, space: NewtSpace): Newts {
   return {
     each: () => newts,
     rows: () => rows,
+    keep: () => {
+      const kept = { now, newts: [...newts] };
+      return () => {
+        now = kept.now;
+        kept.newts.forEach((newt, index) => {
+          if (newts[index] === newt) return;
+          newts[index] = newt;
+          packNewt(newt, space, rows, index * NEWT_ROW_FLOATS);
+        });
+      };
+    },
     step: (being, seconds) => {
       const passed = Math.min(seconds, NEWT_LIFE.longestStep);
       now += passed;

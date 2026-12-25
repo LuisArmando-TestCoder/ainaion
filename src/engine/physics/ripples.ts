@@ -1,3 +1,4 @@
+import type { Restore } from '../math/restore.ts';
 import type { Vec3 } from '../math/vec3.ts';
 
 import { HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../world/ripple-params.ts';
@@ -22,6 +23,7 @@ export interface RippleField {
   readonly addFromHull: (kind: keyof typeof HULL_WAVES, position: Vec3, seconds: number, strength: number) => void;
   readonly at: (seconds: number) => readonly Ripple[];
   readonly pack: (seconds: number, target: Float32Array) => number;
+  readonly keep: () => Restore;
 }
 
 const lifeOf = ({ kind, size }: Ripple): number => (kind === 'ring' ? RIPPLE.lifeSeconds * Math.sqrt(size) : HULL_WAVES[kind].lifeSeconds);
@@ -49,6 +51,10 @@ export function createRippleField(): RippleField {
       ripples = withinRoom([...at(seconds), { position, born: seconds, strength, size: 1, kind }]);
     },
     at,
+    keep: () => {
+      const kept = ripples;
+      return () => (ripples = kept);
+    },
     pack: (seconds, target) => {
       const live = at(seconds);
       target.fill(0);

@@ -209,8 +209,8 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   return {
     step: (encoder, view) => {
       const { medusas, seconds, sun } = view;
-      const passed = seconds - steppedTo;
-      const isLeap = passed < 0 || passed > LONGEST_PASS;
+      const passed = Math.abs(seconds - steppedTo);
+      const isLeap = passed > LONGEST_PASS;
       const before = isLeap || shown.length === 0 ? medusas : shown;
       const speeds = medusas.map(({ at }, slot) => (passed > 0 && !isLeap ? scale(sub(at, before[slot]!.at), 1 / passed) : NOWHERE));
       const isAwake = (slot: number): boolean => !isLeap && steppedTo - lastSeen[slot]! <= MEDUSA_DETAIL.staysAwake;

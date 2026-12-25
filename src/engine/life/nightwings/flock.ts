@@ -1,4 +1,5 @@
 /** @central One flock of night butterflies in the open air. It is a flock of boids at all times: each keeps its distance, turns the way its neighbours turn and stays with them, so the flock moves as one body through all three dimensions. A turn begins at one butterfly and runs through the rest, which is what folds the flock. The whims that steer it wander up and down as well as along a journey over the land. When someone comes near, a fright runs through it and for some seconds it darts, then it calms down. It never seeks or follows a creature: a giant in its way is a solid thing like a tree, which it parts around and leaves behind. Rays at ever wider angles keep it off the ground and out of solid things. */
+import type { Restore } from '../../math/restore.ts';
 import { type Block, type Blocks, blocksOf } from '../../math/blocks.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { createRng } from '../../rng/rng.ts';
@@ -15,6 +16,7 @@ export interface NightwingAir {
 }
 
 export interface NightwingFlock {
+  readonly keep: () => Restore;
   readonly count: number;
   readonly isFrightened: () => boolean;
   readonly travelled: () => number;
@@ -241,6 +243,20 @@ export function createNightwingFlock({ count, seed, journey, metres, groundRadiu
   return {
     count,
     isFrightened,
+    keep: () => {
+      const kept = { now, steps, calmAt, travelled, middle, whim, lastWhim };
+      const [placesKept, speedsKept, pushesKept, hurryKept, startledKept] = [places, speeds, pushes, hurry, startledAt].map((each) => each.slice()) as [Float64Array, Float64Array, Float64Array, Float64Array, Float64Array];
+      const nearKept = [...near];
+      return () => {
+        ({ now, steps, calmAt, travelled, middle, whim, lastWhim } = kept);
+        places.set(placesKept);
+        speeds.set(speedsKept);
+        pushes.set(pushesKept);
+        hurry.set(hurryKept);
+        startledAt.set(startledKept);
+        nearKept.forEach((each, index) => (near[index] = each));
+      };
+    },
     travelled: () => travelled,
     middle: () => middle,
     placeOf: (index) => read(places, index),

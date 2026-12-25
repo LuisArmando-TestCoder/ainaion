@@ -1,4 +1,5 @@
 /** @central Brea: black liquid that reflects nothing. The Wendigo's well spreads from the ground, throws shadows to the sky and fades; its trail is laid stroke by stroke behind it and evaporates. Everything becomes blots, a stretch of liquid from one point to the next with how wet it still is, which brea-pass.ts draws. */
+import type { Restore } from '../math/restore.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { type Monster, MONSTER, riseShare, type Well } from './monster.ts';
 import { onSurface, type Surface } from './surface.ts';
@@ -43,6 +44,7 @@ export interface Blot {
 export interface BreaTrail {
   readonly step: (monster: Monster, ground: Surface, seconds: number) => void;
   readonly blots: () => readonly Blot[];
+  readonly keep: () => Restore;
 }
 
 const share = (value: number, from: number, over: number): number => Math.max(0, Math.min(1, (value - from) / over));
@@ -89,6 +91,10 @@ export function createBreaTrail(): BreaTrail {
     blots: () => {
       const pool = well && wellBlot(well);
       return [...(pool ? [pool] : []), ...strokes.map(strokeBlot)];
+    },
+    keep: () => {
+      const kept = { strokes, well, last, laid };
+      return () => ({ strokes, well, last, laid } = kept);
     },
   };
 }

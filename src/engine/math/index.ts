@@ -10,5 +10,6 @@ export * from './min-heap.ts';
 export * from './pose.ts';
 export * from './patience.ts';
 export * from './quaternion.ts';
+export * from './restore.ts';
 export * from './vec3.ts';
 export * from './smoothstep.ts';

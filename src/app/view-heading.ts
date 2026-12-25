@@ -1,4 +1,4 @@
-import { cross, dot, normalize, rotateAround, tangentPart, type Vec3 } from '../engine/math/index.ts';
+import { cross, dot, normalize, type Restore, rotateAround, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { upOf, type WalkerState } from '../engine/physics/index.ts';
 
 export const VIEW_FOLLOW = {
@@ -14,6 +14,7 @@ export const isMoving = ({ speed }: Pick<WalkerState, 'speed'>): boolean => Math
 export interface ViewHeading {
   readonly step: (walker: WalkerState, cameraForward: Vec3, looking: boolean, seconds: number, isFlying?: boolean, seat?: Vec3 | null) => Vec3;
   readonly carry: (through: (direction: Vec3) => Vec3) => void;
+  readonly keep: () => Restore;
 }
 
 export function createViewHeading(start: Vec3): ViewHeading {
@@ -23,6 +24,10 @@ export function createViewHeading(start: Vec3): ViewHeading {
   return {
     carry: (through) => {
       heading = through(heading);
+    },
+    keep: () => {
+      const kept = { heading, sinceLook, turnsToView };
+      return () => ({ heading, sinceLook, turnsToView } = kept);
     },
     step: (walker, cameraForward, looking, seconds, isFlying = false, seat = null) => {
       const { radiansPerSecond, restSeconds } = isFlying ? VIEW_FOLLOW.inFlight : VIEW_FOLLOW;

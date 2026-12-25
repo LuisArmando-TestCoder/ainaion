@@ -1,7 +1,7 @@
 /** @central The night's butterflies in the player's world. Every flock flies a round of its own over the open land, and where it is follows from the clock (whole rounds a day, so every midnight finds it at the same spot), so a flock that nobody watches costs nothing and is still found further along its way. It wakes the flocks near the player, or near the place a portal looks into, once the sun is down there, tells each what is solid or frightening close by, and hands their shapes to the picture. */
 import { NIGHTWING_FLOATS, type NightwingsShown, MOST_NIGHTWING_FLOCKS } from '../engine/gpu/index.ts';
 import { createJourney, createNightwingFlock, type Journey, NIGHTWING_JOURNEY, type NightwingFlock } from '../engine/life/index.ts';
-import { add, type Block, blockOfRod, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
+import { add, type Block, blockOfRod, distanceBetween, dot, normalize, type Restore, scale, type Vec3 } from '../engine/math/index.ts';
 import { DAY_SECONDS, type Forest, hasDarkNights, KINDS, metresFromNearest, nightwingLight, nightwingRounds, NIGHTWINGS } from '../engine/world/index.ts';
 import { createInBetween } from './in-between.ts';
 import { nextCrossingOf, type NightwingCrossing, type Track } from './nightwing-crossing.ts';
@@ -30,6 +30,7 @@ export interface Nightwings {
   readonly nearestAt: (from: Vec3, momentOver: (at: Vec3) => number) => readonly Vec3[];
   readonly shown: (blend: number) => readonly NightwingsShown[];
   readonly flocks: () => readonly NightwingFlock[];
+  readonly keep: () => Restore;
 }
 
 interface Way {
@@ -155,5 +156,13 @@ export function createNightwings({ seed, groundRadius, holds, trees }: NightLand
       return { slot: each.slot, count: each.flock.count, middle: each.flock.middle(), reach: each.reach, revision: each.revision, poses };
     }),
     flocks: () => awake.map(({ flock }) => flock),
+    keep: () => {
+      const kept = { awake, steppedAt };
+      const restores = awake.map(({ flock }) => flock.keep());
+      return () => {
+        ({ awake, steppedAt } = kept);
+        restores.forEach((restore) => restore());
+      };
+    },
   };
 }

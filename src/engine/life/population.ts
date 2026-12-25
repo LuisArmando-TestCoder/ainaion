@@ -1,4 +1,5 @@
 /** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays. */
+import type { Restore } from '../math/restore.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
 import { createCreature, headOf, stepCreature, type Creature, type World } from './creature.ts';
@@ -9,6 +10,7 @@ import { onSurface } from './surface.ts';
 export interface Population {
   readonly step: (world: World, seconds: number, terrain: Terrain) => void;
   readonly creatures: () => readonly Creature[];
+  readonly keep: () => Restore;
 }
 
 export const HERD = { count: 1, nearest: 45, farthest: 140, strayDistance: 170, placementTries: 8, places: 3 };
@@ -78,5 +80,9 @@ export function createPopulation(species: Species, seed: number, around: Vec3, t
       });
     },
     creatures: () => herds.flatMap((herd) => herd.creatures),
+    keep: () => {
+      const kept = { visits, herds };
+      return () => ({ visits, herds } = kept);
+    },
   };
 }
