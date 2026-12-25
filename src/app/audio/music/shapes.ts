@@ -4,6 +4,7 @@ export const WAVE_SHAPES = {
   hollow: { overtones: 15, falls: 1.5, evens: 0.06 },
   reed: { overtones: 18, falls: 1.25, evens: 0.45 },
   bright: { overtones: 24, falls: 1, evens: 1 },
+  folds: { overtones: 32, falls: 1.3, evens: 1 },
 } as const satisfies Record<string, { readonly overtones: number; readonly falls: number; readonly evens: number }>;
 
 export type Shape = keyof typeof WAVE_SHAPES;
@@ -21,7 +22,7 @@ export function shapeBank(context: BaseAudioContext): ShapeBank {
     const sines = overtonesOf(shape);
     return context.createPeriodicWave(new Float32Array(sines.length), sines);
   };
-  return { round: waveOf('round'), hollow: waveOf('hollow'), reed: waveOf('reed'), bright: waveOf('bright') };
+  return { round: waveOf('round'), hollow: waveOf('hollow'), reed: waveOf('reed'), bright: waveOf('bright'), folds: waveOf('folds') };
 }
 
 export const warmed = (value: number, drive: number): number => Math.tanh(drive * value) / drive;

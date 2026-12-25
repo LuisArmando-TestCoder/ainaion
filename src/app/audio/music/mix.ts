@@ -3,9 +3,9 @@ import type { Hours, Listening, Mood, Swells, Voice } from '../../../engine/musi
 
 export const MIX = {
   level: 0.42,
-  whaleTakes: { middle: 1, brass: 0.3, high: 0.25, pads: 0.7 },
+  whaleTakes: { middle: 1, brass: 0.3, high: 0.25, pads: 0.7, singer: 0.85 },
   giantTakes: { middle: 0.2, bass: 0.3 },
-  dreadTakes: { high: 0.4, brass: 0.45, middle: 0.2, choir: 0.6, pads: 0.25 },
+  dreadTakes: { high: 0.4, brass: 0.45, middle: 0.2, choir: 0.6, pads: 0.25, singer: 0.45 },
   tiredTakes: 0.25,
   heaves: 0.4,
   noonTakes: 0.12,
@@ -57,6 +57,8 @@ export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence,
   const pads = (1 - whaleTakes.pads * whales) * (1 - dreadTakes.pads * dread);
   return {
     levels: {
+      singer: (1 - whaleTakes.singer * whales) * (1 - dreadTakes.singer * dread) * (1 - tiredTakes * tiredness),
+      drone: pads,
       shadow: pads,
       endless: pads,
       high,

@@ -62,6 +62,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 - `engine/music/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
 - Each song `feels` one emotion. `engine/music/emotions.ts` says what an emotion does: the shape of the melodies, how long a phrase waits before it comes home, how far the tempo breathes, the notes between the keys, the slides, the drift from a played instrument into grains, the slow shadow of the theme and the line that never arrives.
+- Each song `sings` in a raga. `flow.ts` solves a small Navier-Stokes fluid once for each theme, `singer.ts` turns the path of a singer drifting in it into a line of that raga (`raga.ts`), and `app/audio/music/singing.ts` simulates the voice.
 - A bar has 64 ticks. A phrase is one bar played four times, four of those make a theme and four themes make a round.
 - `phrases.ts` writes the melodies, `score.ts` lays out one bar for all voices and `conductor.ts` carries one song into the next as a polyrhythm. They are pure and replay the same.
 - `app/moments.ts` lists the moments that matter. Brass and full deep bass sound only in them.
@@ -69,7 +70,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - Only the ship and the white giant may have drums. Everywhere else the type forbids them.
 - His breathing makes no sound. Its rhythm and depth reach the music as tiredness.
 - `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
-- Tests: `tests/music` and `tests/listening`.
+- Tests: `tests/music`, `tests/singing` and `tests/listening`.
 
 ## Classroom
 

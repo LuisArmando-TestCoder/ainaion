@@ -1,7 +1,8 @@
 /** @central Decides which song sounds and carries one into the next. A new song waits until its place has held for a moment, then enters on a bar line of the old one at another pace, so their rhythms cross. While both sound they only use the notes they share, and the old one loses its lightest notes first until nothing of it is left. `step` returns the notes that fall due soon, in seconds of the music's own clock, which runs faster when he hurries. */
-import { barSeconds, FOUR, type Pace, TICKS } from './meter.ts';
+import { barSeconds, FOUR, type Pace, placeOfBar, TICKS } from './meter.ts';
 import type { Mood } from './mood.ts';
 import { NO_SWELLS, type Note, scoreBar, type Swells } from './score.ts';
+import { rehearseNext } from './singer.ts';
 import { type SongName, SONGS } from './songs.ts';
 import { type PitchClass, sharedNotes } from './tuning.ts';
 
@@ -13,7 +14,7 @@ export const CONDUCTOR = {
   entersAt: 0.4,
 } as const;
 
-export interface TimedNote extends Pick<Note, 'voice' | 'pitches' | 'strength' | 'vibrato' | 'isLast' | 'touch'> {
+export interface TimedNote extends Pick<Note, 'voice' | 'pitches' | 'strength' | 'vibrato' | 'isLast' | 'touch' | 'sung'> {
   readonly part: number;
   readonly song: SongName;
   readonly at: number;
@@ -93,8 +94,8 @@ export function createConductor(): Conductor {
       const lost = isLeaving ? blendedAt(start) : 0;
       scoreBar(SONGS[part.song], part.nextBar, part.mood, swells, isBridging ? bridge : undefined).forEach((note) => {
         if (note.weight < lost) return;
-        const { voice, pitches, strength, vibrato, isLast, touch } = note;
-        due.push({ voice, pitches, strength, ...(vibrato && { vibrato }), ...(isLast && { isLast }), ...(touch && { touch }), part: part.id, song: part.song, at: start + note.tick * tick, seconds: note.ticks * tick, bar: seconds, mood: part.mood });
+        const { voice, pitches, strength, vibrato, isLast, touch, sung } = note;
+        due.push({ voice, pitches, strength, ...(vibrato && { vibrato }), ...(isLast && { isLast }), ...(touch && { touch }), ...(sung && { sung }), part: part.id, song: part.song, at: start + note.tick * tick, seconds: note.ticks * tick, bar: seconds, mood: part.mood });
       });
       part.nextBar += 1;
     }
@@ -107,6 +108,7 @@ export function createConductor(): Conductor {
       const bridge = entering && sharedNotes(SONGS[playing!.song].scale, SONGS[entering.song].scale);
       const parts = [playing!, ...(entering ? [entering] : [])];
       const blended = blendedAt(now);
+      rehearseNext([{ song: SONGS[wanted], theme: 0 }, ...parts.map(({ song, nextBar }) => ({ song: SONGS[song], theme: placeOfBar(nextBar).theme + 1 }))]);
       return {
         notes: parts.flatMap((part) => dueFrom(part, now, mood, swells, bridge ?? undefined)),
         parts: parts.map(({ id, song, pace }, index) => ({ id, song, pace, presence: index === 1 ? CONDUCTOR.entersAt + (1 - CONDUCTOR.entersAt) * blended : 1 - blended })),

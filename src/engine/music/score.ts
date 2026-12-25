@@ -1,13 +1,14 @@
-/** @central Lays out one bar of a song for all its voices. The high phrase speaks first, or on the ship a low arpeggio runs in its place. Brass sounds only when the moment has `power`. A little power gives one long breath for a whole group, which swells while the phrase is new and sinks before the third time, so that the voice in the middle may sing in the room the phrase leaves at the end of the bar. Great power gives overlapping breaths on every bar, and the middle makes way. The voice in the middle sings the phrase again, lower, and brings the home note that the phrase holds back. The `shadow` is the phrase four times slower, one phrase to a group, so the same melody moves at two speeds at once. The `endless` line climbs or falls through three octaves at a time, louder in the middle than at its ends, so it goes on forever; it grows through a question and its answer and leaves the last bar empty, a breath before the next question. A chord is never empty: when two songs cross and share none of its notes, that voice rests. The choir joins as far as the hour and the power call for it, on slower breaths at dusk. A machine adds its drums and its bass, which stays small until there is power. */
+/** @central Lays out one bar of a song for all its voices. The high phrase speaks first, or on the ship a low arpeggio runs in its place. Brass sounds only when the moment has `power`. A little power gives one long breath for a whole group, which swells while the phrase is new and sinks before the third time, so that the voice in the middle may sing in the room the phrase leaves at the end of the bar. Great power gives overlapping breaths on every bar, and the middle makes way. The voice in the middle sings the phrase again, lower, and brings the home note that the phrase holds back. The `shadow` is the phrase four times slower, one phrase to a group, so the same melody moves at two speeds at once. The `endless` line climbs or falls through three octaves at a time, louder in the middle than at its ends, so it goes on forever; it grows through a question and its answer and leaves the last bar empty, a breath before the next question. In every question the singer of the song takes the place of the middle voice over his drone, and the melody steps back; he rests while two songs cross. A chord is never empty: when two songs cross and share none of its notes, that voice rests. The choir joins as far as the hour and the power call for it, on slower breaths at dusk. A machine adds its drums and its bass, which stays small until there is power. */
 import { createRng } from '../rng/rng.ts';
 import { FOUR, placeOfBar, TICKS, ticksOf } from './meter.ts';
 import { EMOTIONS } from './emotions.ts';
 import type { Mood } from './mood.ts';
 import { arpeggioFor, comesHome, PHRASE, phraseFor, type PhraseNote, seedFrom } from './phrases.ts';
+import { dronePlucks, entrancesOf, singsIn, type Sung } from './singer.ts';
 import type { Song } from './songs.ts';
 import { ladder, nearestAmong, type PitchClass, type Pitches, sharedNotes, sounding, TUNING, voicing } from './tuning.ts';
 
-export const VOICE_NAMES = ['high', 'arpeggio', 'choir', 'middle', 'shadow', 'endless', 'brass', 'kick', 'snare', 'hat', 'bass'] as const;
+export const VOICE_NAMES = ['high', 'arpeggio', 'choir', 'middle', 'shadow', 'endless', 'singer', 'drone', 'brass', 'kick', 'snare', 'hat', 'bass'] as const;
 export type Voice = (typeof VOICE_NAMES)[number];
 
 export interface Swells {
@@ -34,6 +35,7 @@ export interface Note {
   readonly vibrato?: 'opening' | 'closing';
   readonly isLast?: boolean;
   readonly touch?: Touch;
+  readonly sung?: Sung;
 }
 
 export const SCORE = {
@@ -44,6 +46,7 @@ export const SCORE = {
   shadow: { from: 17, slower: FOUR, overlaps: 1.3 },
   endless: { from: 12, octaves: 3, steps: 2 * FOUR - 1, bars: 2, atRest: 0.45 },
   bass: { from: 0, atRest: 0.4 },
+  singer: { makesRoom: 0.6, droneRings: 80, weight: 0.6 },
   choir: { from: 31, apart: 3, bars: 2 },
   power: { least: 0.06, great: 0.6, overlaps: 2, overlapped: 0.75 },
 } as const;
@@ -151,15 +154,24 @@ function machineOf({ machine, harmonies }: Song, bar: number, { power }: Swells)
   ];
 }
 
+function singing(song: Song, bar: number, phrase: readonly Pick<PhraseNote, 'tick' | 'pitch'>[]): readonly Note[] {
+  const { weight, droneRings } = SCORE.singer;
+  const lines = entrancesOf(song, bar, phrase).map(({ tick, ticks, sung }): Note => ({ voice: 'singer', tick, ticks, pitches: [sung.swaras[0]!.pitch, ...sung.swaras.slice(1).map(({ pitch }) => pitch)], strength: 1, weight, sung }));
+  const drone = song.machine || !song.sings || !singsIn(song, bar) ? [] : dronePlucks(song.sings).map(({ tick, pitch, strength }): Note => ({ voice: 'drone', tick, ticks: droneRings, pitches: [pitch], strength, weight }));
+  return [...lines, ...drone];
+}
+
 export function scoreBar(song: Song, bar: number, mood: Mood, swells: Swells = NO_SWELLS, bridge?: readonly PitchClass[]): readonly Note[] {
   const { repeat, group } = placeOfBar(bar);
-  const louder = SCORE.repeats[repeat]!;
+  const isSung = !bridge && singsIn(song, bar);
+  const louder = SCORE.repeats[repeat]! * (isSung ? SCORE.singer.makesRoom : 1);
   const phrase = phraseFor(song, bar, mood, bridge);
   const running = arpeggioFor(song, bar, bridge);
   const { slides, clouds } = EMOTIONS[song.feels];
   const cloud = (clouds * group) / (FOUR - 1);
   const notes = bridge ?? song.scale;
+  const spoken = phrase.length > 0 ? phrase : running;
   const high = phrase.map(({ tick, pitch, strength, weight, isLast, hasVibrato, leansCents = 0 }): Note => ({ voice: 'high', tick, ...(isLast && { isLast }), ...(hasVibrato && { vibrato: isLast ? 'closing' : 'opening' }), touch: { leansCents, slidesCents: hasVibrato ? slides : 0, cloud }, ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder, weight }));
   const arpeggio = running.map(({ tick, pitch, strength, weight }): Note => ({ voice: 'arpeggio', tick, ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder, weight }));
-  return [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge), ...high, ...arpeggio, ...shadowOf(song, bar, phrase), ...endlessLine(song, bar, swells, notes), ...(isGreat(swells) ? [] : middleCall(song, bar, phrase.length > 0 ? phrase : running, notes)), ...machineOf(song, bar, swells)];
+  return [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge), ...high, ...arpeggio, ...shadowOf(song, bar, phrase), ...endlessLine(song, bar, swells, notes), ...(isSung ? singing(song, bar, spoken) : isGreat(swells) ? [] : middleCall(song, bar, spoken, notes)), ...machineOf(song, bar, swells)];
 }

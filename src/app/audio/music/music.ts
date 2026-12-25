@@ -1,10 +1,11 @@
 /** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, and breathes with the feeling of the song, so its tempo can lean without breaking the bars; a machine keeps strict time. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
 import { createRng } from '../../../engine/rng/index.ts';
-import { createConductor, EMOTIONS, type Listening, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { createConductor, EMOTIONS, type Listening, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, type Song, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
 import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
 import { mixFor, swellsFor } from './mix.ts';
 import { playBlend, type Workshop } from './blend.ts';
 import { warm } from './shapes.ts';
+import { playDrone, playSinger } from './singing.ts';
 import { INSTRUMENTS } from './timbres.ts';
 import { handsOf } from './vibrato.ts';
 import { duckUnder, playBass, playBrass, playChoir, playHat, playKick, playMiddle, playPad, playSnare } from './voices.ts';
@@ -14,7 +15,7 @@ export const MUSIC = {
   echoLevel: 0.7,
   highFrom: 260,
   bodyFrom: 110,
-  drives: { high: 3, arpeggio: 3, choir: 2, middle: 4, shadow: 3, endless: 2, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
+  drives: { high: 3, arpeggio: 3, choir: 2, middle: 4, shadow: 3, endless: 2, singer: 2, drone: 2, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
   followSeconds: 0.25,
   rubatoFollowsSeconds: 4,
   fadesSeconds: 1.2,
@@ -26,7 +27,14 @@ export const MUSIC = {
   seed: 77,
 } as const;
 
-const RINGING: readonly Voice[] = ['high', 'choir'];
+const RINGING: readonly Voice[] = ['high', 'choir', 'singer'];
+
+const LEVEL_OF: Partial<Readonly<Record<Voice, keyof Song['levels']>>> = { high: 'high', arpeggio: 'high', middle: 'middle', singer: 'middle', drone: 'middle', brass: 'brass' };
+
+export function shareIn(levels: Song['levels'], voice: Voice): number {
+  const level = LEVEL_OF[voice];
+  return level ? levels[level] : 1;
+}
 
 export interface Music {
   readonly listen: (listening: Listening) => void;
@@ -70,7 +78,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
     if (known) return known;
     const { levels, echo: wet, machine } = SONGS[song];
     const louder = machine?.louder ?? 1;
-    const shareOf = (voice: Voice): number => louder * (voice === 'high' || voice === 'arpeggio' ? levels.high : voice === 'middle' || voice === 'brass' ? levels[voice] : 1);
+    const shareOf = (voice: Voice): number => louder * shareIn(levels, voice);
     const ducked = new GainNode(context);
     ducked.connect(buses.bass);
     const opened = Object.fromEntries(
@@ -99,6 +107,8 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       choir: () => playChoir(context, gate.choir, workshop, note),
       shadow: () => playPad(context, gate.shadow, workshop, 'shadow', note),
       endless: () => playPad(context, gate.endless, workshop, 'endless', note),
+      singer: () => note.sung && playSinger(context, gate.singer, workshop, noise, { ...note, sung: note.sung }),
+      drone: () => playDrone(context, gate.drone, workshop, note),
       brass: () => playBrass(context, gate.brass, workshop.shapes, note),
       middle: () => playMiddle(context, gate.middle, workshop, noise, note),
       kick: () => {
