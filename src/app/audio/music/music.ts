@@ -1,21 +1,22 @@
-/** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, so its tempo can lean without breaking the bars. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
+/** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, and breathes with the feeling of the song, so its tempo can lean without breaking the bars; a machine keeps strict time. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
 import { createRng } from '../../../engine/rng/index.ts';
-import { createConductor, type Listening, type PartHeard, QUIET, RESTED_MOOD, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { createConductor, EMOTIONS, type Listening, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
 import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
 import { mixFor, swellsFor } from './mix.ts';
 import { playBlend, type Workshop } from './blend.ts';
 import { warm } from './shapes.ts';
 import { INSTRUMENTS } from './timbres.ts';
 import { handsOf } from './vibrato.ts';
-import { duckUnder, playBass, playBrass, playChoir, playHat, playKick, playMiddle, playSnare } from './voices.ts';
+import { duckUnder, playBass, playBrass, playChoir, playHat, playKick, playMiddle, playPad, playSnare } from './voices.ts';
 
 export const MUSIC = {
   echo: { seconds: 5.5, fallsBySeconds: 4.6, delays: [0.0313, 0.0379, 0.0427, 0.0491, 0.0571, 0.0647, 0.0719, 0.0811], darkens: 0.32, restsFrom: 0.7, seed: 31 } satisfies EchoShape,
   echoLevel: 0.7,
   highFrom: 260,
   bodyFrom: 110,
-  drives: { high: 3, arpeggio: 3, choir: 2, middle: 4, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
+  drives: { high: 3, arpeggio: 3, choir: 2, middle: 4, shadow: 3, endless: 2, brass: 6, kick: 5, snare: 4, hat: 1, bass: 7 } satisfies Record<Voice, number>,
   followSeconds: 0.25,
+  rubatoFollowsSeconds: 4,
   fadesSeconds: 1.2,
   lingersSeconds: 9,
   longestPause: 0.25,
@@ -59,6 +60,8 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
   let heard: Listening | null = null;
   let listening = QUIET;
   let played = 0;
+  let tempo = 1;
+  let rubato = 0;
   let mood = RESTED_MOOD;
   let last = context.currentTime;
 
@@ -94,6 +97,8 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       high: () => pluck(song.timbre, song.players),
       arpeggio: () => pluck(song.timbre, song.players),
       choir: () => playChoir(context, gate.choir, workshop, note),
+      shadow: () => playPad(context, gate.shadow, workshop, 'shadow', note),
+      endless: () => playPad(context, gate.endless, workshop, 'endless', note),
       brass: () => playBrass(context, gate.brass, workshop.shapes, note),
       middle: () => playMiddle(context, gate.middle, workshop, noise, note),
       kick: () => {
@@ -134,10 +139,13 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       last = now;
       echo.open();
       workshop.grains.open();
-      played += passed * listening.tempo;
+      played += passed * tempo;
       listening = sway(listening, heard ?? QUIET, seconds);
       mood = stepMood(mood, listening, seconds);
-      const { tempo } = listening;
+      const { machine, feels } = SONGS[listening.song];
+      const wanted = machine ? 0 : EMOTIONS[feels].rubato;
+      rubato += (wanted - rubato) * (1 - Math.exp(-seconds / MUSIC.rubatoFollowsSeconds));
+      tempo = listening.tempo * rubatoAt(rubato, played);
       const { notes: written, parts } = conductor.step(played, listening.song, mood, swellsFor(listening));
       const notes = written.map((note) => ({ ...note, at: now + (note.at - played) / tempo, seconds: note.seconds / tempo, bar: note.bar / tempo }));
       const mixed = mixFor(listening, mood);

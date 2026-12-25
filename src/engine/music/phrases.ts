@@ -1,6 +1,7 @@
-/** @central Writes the high phrases the way melodies are built all over the world. Most of them arch or fall; they walk by small steps, leap rarely and turn back after a leap; a small cell of rhythm repeats inside them; the last note is the longest (Tierney, Russo and Patel 2011; McBride and others 2024; Huron). Groups pair up as question and answer: the first of a pair ends open, the second comes home to the root. A motif is drawn once from the song's seed, and the sections of a theme turn it over, lift it or end it elsewhere, add ornaments on their finest grid and give it vibrato. What comes out is one bar that is then played four times. An arpeggio belongs to the ship alone; it stays low and in the middle, and while it runs there is no high phrase. */
+/** @central Writes the high phrases the way melodies are built all over the world. Most of them arch or fall; they walk by small steps, leap rarely and turn back after a leap; a small cell of rhythm repeats inside them; the last note is the longest (Tierney, Russo and Patel 2011; McBride and others 2024; Huron). Groups pair up as question and answer, and the feeling of the song decides how long the answer waits before it comes home to the root. A motif is drawn once from the song's seed, and the sections of a theme turn it over, play it backwards, lift it or end it elsewhere, add ornaments on their finest grid and give it vibrato. What comes out is one bar that is then played four times. An arpeggio belongs to the ship alone; it stays low and in the middle, and while it runs there is no high phrase. */
 import { createRng, type Rng } from '../rng/rng.ts';
 import { FOUR, type Grid, placeOfBar, TICKS, ticksOf } from './meter.ts';
+import { type Contour, type Contours, colourCents, EMOTIONS, type Feeling } from './emotions.ts';
 import type { Mood } from './mood.ts';
 import type { Section, Song, Turn } from './songs.ts';
 import { classOf, ladder, nearestAmong, type PitchClass } from './tuning.ts';
@@ -12,6 +13,7 @@ export interface PhraseNote {
   readonly weight: number;
   readonly isLast?: boolean;
   readonly hasVibrato?: boolean;
+  readonly leansCents?: number;
 }
 
 interface Step {
@@ -24,9 +26,7 @@ interface Step {
 export const PHRASE = {
   rungs: 9,
   motifGrid: 8,
-  contours: { arch: 0.48, fall: 0.3, wave: 0.12, rise: 0.1 },
   peaksAt: [0.4, 0.65],
-  reach: [3, 5],
   farthestStep: 2,
   leap: 3,
   leaps: 0.35,
@@ -53,12 +53,10 @@ const between = ([least, most]: readonly [number, number], random: Rng): number 
 
 export const motifNumber = (theme: number): number => Math.floor(theme / FOUR) * 2 + PHRASE.returning[theme % FOUR]!;
 
-type Contour = keyof typeof PHRASE.contours;
-
-function contourFrom(chance: number): Contour {
+function contourFrom(contours: Contours, chance: number): Contour {
   let left = chance;
-  const kinds = Object.keys(PHRASE.contours) as Contour[];
-  return kinds.find((kind) => (left -= PHRASE.contours[kind]) < 0) ?? 'arch';
+  const kinds = Object.keys(contours) as Contour[];
+  return kinds.find((kind) => (left -= contours[kind]) < 0) ?? 'arch';
 }
 
 function heightOn(contour: Contour, share: number, peaksAt: number): number {
@@ -77,10 +75,10 @@ function rhythmOf(notes: number, room: number, random: Rng): readonly number[] {
   return onsets();
 }
 
-export function rungsAlong(count: number, random: Rng): readonly number[] {
-  const contour = contourFrom(random());
+export function rungsAlong(count: number, { contours, reach: ranges }: Pick<Feeling, 'contours' | 'reach'>, random: Rng): readonly number[] {
+  const contour = contourFrom(contours, random());
   const peaksAt = PHRASE.peaksAt[0] + (PHRASE.peaksAt[1] - PHRASE.peaksAt[0]) * random();
-  const reach = between(PHRASE.reach, random);
+  const reach = between(ranges, random);
   const lowest = Math.floor(random() * (PHRASE.rungs - reach));
   const leapsAt = random() < PHRASE.leaps ? 1 + Math.floor(random() * Math.max(1, count - 2)) : -1;
   const rungs = [Math.round(lowest + reach * heightOn(contour, 0, peaksAt))];
@@ -101,13 +99,14 @@ function motifOf(song: Song, theme: number, grid: Grid): readonly Step[] {
   const apart = ticksOf(grid);
   const count = between(song.notes, random);
   const onsets = rhythmOf(count, Math.floor((song.speaks - 1) / apart), random);
-  return rungsAlong(onsets.length, random).map((rung, index) => ({ tick: onsets[index]! * apart, rung, weight: index === 0 ? 1 : index === onsets.length - 1 ? 0.9 : 0.35 + 0.5 * random() }));
+  return rungsAlong(onsets.length, EMOTIONS[song.feels], random).map((rung, index) => ({ tick: onsets[index]! * apart, rung, weight: index === 0 ? 1 : index === onsets.length - 1 ? 0.9 : 0.35 + 0.5 * random() }));
 }
 
 const TURNS: Readonly<Record<Turn, (steps: readonly Step[]) => readonly Step[]>> = {
   plain: (steps) => steps,
   answer: (steps) => steps.map((step, index) => (index >= steps.length - 2 ? { ...step, rung: folded(step.rung + (step.rung > PHRASE.rungs / 2 ? -2 : 2)) } : step)),
   mirror: (steps) => steps.map((step) => ({ ...step, rung: folded(2 * steps[0]!.rung - step.rung) })),
+  backwards: (steps) => steps.map((step) => ({ ...step, tick: steps.at(-1)!.tick - step.tick })).reverse(),
   lift: (steps) => steps.map((step) => ({ ...step, rung: folded(step.rung + PHRASE.liftsBy) })),
 };
 
@@ -147,6 +146,13 @@ export function arpeggioFor(song: Song, bar: number, bridge?: readonly PitchClas
   });
 }
 
+export function comesHome(song: Song, bar: number): boolean {
+  const { group, theme } = placeOfBar(bar);
+  const closesTheme = group === FOUR - 1;
+  const homes: Readonly<Record<Feeling['resolves'], boolean>> = { answer: group % 2 === 1, theme: closesTheme, round: closesTheme && theme % FOUR === FOUR - 1, never: false };
+  return homes[EMOTIONS[song.feels].resolves];
+}
+
 export function phraseFor(song: Song, bar: number, mood: Mood, bridge?: readonly PitchClass[]): readonly PhraseNote[] {
   const { group, theme, groupsPlayed } = placeOfBar(bar);
   const section = song.sections[group]!;
@@ -158,13 +164,15 @@ export function phraseFor(song: Song, bar: number, mood: Mood, bridge?: readonly
   const turned = TURNS[section.turn](motifOf(song, theme, gridWithin(section.finest)));
   const last = turned.length - 1;
   const [root, ...others] = harmony;
-  const isAnswer = group % 2 === 1;
-  const closing = isAnswer || others.every((note) => note === root) ? [root!] : others.filter((note) => note !== root);
+  const closing = comesHome(song, bar) || others.every((note) => note === root) ? [root!] : others.filter((note) => note !== root);
   const leaning = (rung: number, notes: readonly PitchClass[]): number => rungs.reduce((best, pitch, at) => (notes.includes(classOf(pitch)) && Math.abs(at - rung) < Math.abs(best - rung) ? at : best), Infinity);
   const steps = turned.map((step, index) => (index === last ? { ...step, rung: leaning(step.rung, closing) } : index === 0 ? { ...step, rung: leaning(step.rung, harmony) } : step));
   const opens = steps[0]!.tick;
   const ends = steps[last]!.tick;
   const { vibrato } = section;
+  const { colour } = EMOTIONS[song.feels];
+  const home = ladder([root!], 0, 1)[0]!;
+  const leansCents = (pitch: number): number => (bridge || harmony.includes(classOf(pitch)) ? 0 : colourCents(colour, pitch, home));
   return ornamented(steps, ornamentsFor(section, mood), section.finest, random).map(({ tick, rung, weight, isOrnament }) =>
     settled({
       tick,
@@ -172,6 +180,7 @@ export function phraseFor(song: Song, bar: number, mood: Mood, bridge?: readonly
       strength: isOrnament ? PHRASE.ornamentStrength : 0.6 + 0.4 * weight,
       weight,
       isLast: tick === ends,
+      leansCents: leansCents(rungs[rung]!),
       hasVibrato: (tick === opens && (vibrato === 'start' || vibrato === 'both')) || (tick === ends && (vibrato === 'end' || vibrato === 'both')),
     }),
   );

@@ -13,7 +13,7 @@ export const CONDUCTOR = {
   entersAt: 0.4,
 } as const;
 
-export interface TimedNote extends Pick<Note, 'voice' | 'pitches' | 'strength' | 'vibrato' | 'isLast'> {
+export interface TimedNote extends Pick<Note, 'voice' | 'pitches' | 'strength' | 'vibrato' | 'isLast' | 'touch'> {
   readonly part: number;
   readonly song: SongName;
   readonly at: number;
@@ -93,8 +93,8 @@ export function createConductor(): Conductor {
       const lost = isLeaving ? blendedAt(start) : 0;
       scoreBar(SONGS[part.song], part.nextBar, part.mood, swells, isBridging ? bridge : undefined).forEach((note) => {
         if (note.weight < lost) return;
-        const { voice, pitches, strength, vibrato, isLast } = note;
-        due.push({ voice, pitches, strength, ...(vibrato && { vibrato }), ...(isLast && { isLast }), part: part.id, song: part.song, at: start + note.tick * tick, seconds: note.ticks * tick, bar: seconds, mood: part.mood });
+        const { voice, pitches, strength, vibrato, isLast, touch } = note;
+        due.push({ voice, pitches, strength, ...(vibrato && { vibrato }), ...(isLast && { isLast }), ...(touch && { touch }), part: part.id, song: part.song, at: start + note.tick * tick, seconds: note.ticks * tick, bar: seconds, mood: part.mood });
       });
       part.nextBar += 1;
     }

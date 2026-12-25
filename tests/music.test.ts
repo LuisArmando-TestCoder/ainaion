@@ -1,11 +1,12 @@
 /** @central The rules O gave for the music, as facts that must hold for every song: everything counts in four, a phrase sounds four times, only high notes make phrases, nothing starts off the grid of its section, no drum sounds outside the ship and the white giant, brass waits for the moments that matter and sinks before the middle voice sings, whales and music share one tuning, and one song becomes the next through shared notes and crossing rhythms. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barSeconds, brassSwell, classOf, type Conducted, CONDUCTOR, createConductor, FOUR, GIANT_SONGS, hertzOf, type Hours, LAND_SONGS, type Listening, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rungsAlong, SCORE, scoreBar, sharedNotes, SHIP_SONGS, SONG_NAMES, type SongName, SONGS, stepMood, sway, type Swells, QUIET, TICKS, ticksOf, type TimedNote, voicing } from '../src/engine/music/index.ts';
+import { barSeconds, brassSwell, classOf, colourCents, comesHome, type Conducted, CONDUCTOR, createConductor, type Emotion, EMOTIONS, endlessShare, FOUR, GIANT_SONGS, hertzOf, type Hours, LAND_SONGS, type Listening, type Mood, NO_SWELLS, paceBeside, placeOfBar, phraseFor, RESTED_MOOD, rubatoAt, RUBATO_SECONDS, rungsAlong, SCORE, scoreBar, sharedNotes, SHIP_SONGS, SONG_NAMES, type SongName, SONGS, stepMood, sway, type Swells, QUIET, TICKS, ticksOf, type TimedNote, voicing } from '../src/engine/music/index.ts';
 import { WHALE_CHOIR } from '../src/app/audio/whale-choir.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 import { handsOf, rockingAt, rockingCurve, VIBRATO } from '../src/app/audio/music/vibrato.ts';
 import { airiness, glidingPitch, middleSwell, VOICES } from '../src/app/audio/music/voices.ts';
+import { cloudedShares } from '../src/app/audio/music/blend.ts';
 import { INSTRUMENTS } from '../src/app/audio/music/timbres.ts';
 import { mixFor, swellsFor, worldFor } from '../src/app/audio/music/mix.ts';
 
@@ -22,12 +23,14 @@ test('every phrase sounds exactly four times, and only its loudness changes', ()
   });
 });
 
-test('the first theme comes back in every round of four', () => {
+test('the first theme comes back in every round of four, and where home waits for the round only its last note differs', () => {
   LAND_SONGS.forEach((name) => {
     const theme = (number: number): string => JSON.stringify(Array.from({ length: FOUR * FOUR }, (_, bar) => scoreBar(SONGS[name], number * FOUR * FOUR + bar, { energy: 0, tiredness: 1, calm: 0 }).filter(({ voice }) => voice === 'high')));
+    const melody = (number: number): readonly number[] => Array.from({ length: FOUR }, (_, group) => phraseFor(SONGS[name], (number * FOUR + group) * FOUR, { energy: 0, tiredness: 1, calm: 0 }).map(({ pitch }) => pitch)).flat();
     assert.equal(theme(1), theme(0), name);
-    assert.equal(theme(3), theme(0), name);
     assert.notEqual(theme(2), theme(0), name);
+    if (EMOTIONS[SONGS[name].feels].resolves === 'round') assert.deepEqual(melody(3).slice(0, -1), melody(0).slice(0, -1), name);
+    else assert.equal(theme(3), theme(0), name);
   });
 });
 
@@ -240,7 +243,7 @@ test('a whale takes the middle to itself, the Wendigo makes the music quieter, a
 
 test('phrases are shaped like melodies: they arch or fall, walk by small steps and turn back after a leap', () => {
   const random = createRng(5);
-  const lines = Array.from({ length: 3000 }, () => rungsAlong(5, random));
+  const lines = Array.from({ length: 3000 }, (_, index) => rungsAlong(5, EMOTIONS[LAND_SONGS.map((name) => SONGS[name].feels)[index % LAND_SONGS.length]!], random));
   const steps = lines.flatMap((line) => line.slice(1).map((rung, index) => Math.abs(rung - line[index]!)));
   assert.ok(steps.filter((step) => step <= 2).length / steps.length > 0.85);
   assert.ok(steps.every((step) => step <= 3));
@@ -253,13 +256,108 @@ test('phrases are shaped like melodies: they arch or fall, walk by small steps a
   assert.ok(leaps.length > 100 && leaps.filter(Boolean).length / leaps.length > 0.8);
 });
 
-test('groups pair up as question and answer: the first ends open, the second on the root', () => {
-  LAND_SONGS.forEach((name) => Array.from({ length: 16 }, (_, group) => group).forEach((group) => {
-    const [root, ...others] = SONGS[name].harmonies[group % 2]!;
-    const last = phraseFor(SONGS[name], group * FOUR, RESTED_MOOD).find(({ isLast }) => isLast)!;
-    if (group % 2 === 1) assert.equal(classOf(last.pitch), root, name);
-    else if (others.some((note) => note !== root)) assert.notEqual(classOf(last.pitch), root, name);
+test('a phrase comes home as late as its feeling asks, and until then it ends open', () => {
+  const homes: Readonly<Record<(typeof EMOTIONS)[Emotion]['resolves'], number>> = { answer: 8, theme: 4, round: 1, never: 0 };
+  LAND_SONGS.forEach((name) => {
+    const groups = Array.from({ length: 16 }, (_, group) => group * FOUR);
+    assert.equal(groups.filter((bar) => comesHome(SONGS[name], bar)).length, homes[EMOTIONS[SONGS[name].feels].resolves], name);
+    groups.forEach((bar) => {
+      const [root, ...others] = SONGS[name].harmonies[placeOfBar(bar).groupsPlayed % 2]!;
+      const last = phraseFor(SONGS[name], bar, RESTED_MOOD).find(({ isLast }) => isLast)!;
+      if (comesHome(SONGS[name], bar)) assert.equal(classOf(last.pitch), root, name);
+      else if (others.some((note) => note !== root)) assert.notEqual(classOf(last.pitch), root, name);
+    });
+  });
+});
+
+test('when an answer is held back, the voice in the middle brings the home note, except in dread', () => {
+  const restsAtHome = (name: SongName): readonly boolean[] =>
+    BARS.filter((bar) => placeOfBar(bar).group % 2 === 1 && !comesHome(SONGS[name], bar)).flatMap((bar) =>
+      scoreBar(SONGS[name], bar, RESTED_MOOD).filter(({ voice }) => voice === 'middle').map(({ pitches }) => classOf(pitches.at(-1)!) === SONGS[name].harmonies[placeOfBar(bar).groupsPlayed % 2]![0]));
+  assert.ok(restsAtHome('dunes').length > 0 && restsAtHome('dunes').every(Boolean));
+  assert.ok(restsAtHome('wendigo').length > 0 && !restsAtHome('wendigo').some(Boolean));
+});
+
+test('every feeling is heard somewhere, and joy ranges wider than sadness', () => {
+  (Object.keys(EMOTIONS) as Emotion[]).forEach((emotion) => assert.ok(SONG_NAMES.some((name) => SONGS[name].feels === emotion), emotion));
+  assert.ok(EMOTIONS.joy.reach[0] >= EMOTIONS.solitude.reach[1]);
+  Object.values(EMOTIONS).forEach(({ contours }) => assert.ok(Math.abs(Object.values(contours).reduce((sum, share) => sum + share, 0) - 1) < 1e-9));
+});
+
+test('the shadow is the same melody four times slower and lower, once in every group, and never deep bass', () => {
+  const sameNote = (one: number, other: number): boolean => classOf(one) === classOf(other);
+  SONG_NAMES.filter((name) => EMOTIONS[SONGS[name].feels].shadow > 0).forEach((name) =>
+    BARS.filter((bar) => bar % FOUR === 0).forEach((bar) => {
+      const melody = phraseFor(SONGS[name], bar, { energy: 0, tiredness: 1, calm: 0 });
+      const shadow = Array.from({ length: FOUR }, (_, repeat) => scoreBar(SONGS[name], bar + repeat, { energy: 0, tiredness: 1, calm: 0 }).filter(({ voice }) => voice === 'shadow').map(({ tick, pitches }) => ({ tick: repeat * TICKS + tick, pitch: pitches[0] }))).flat();
+      assert.deepEqual(shadow.map(({ tick }) => tick), melody.map(({ tick }) => tick * FOUR), name);
+      shadow.forEach(({ pitch }, index) => assert.ok(sameNote(pitch, melody[index]!.pitch) && hertzOf(pitch) >= 140 && hertzOf(pitch) < 294, name));
+    }),
+  );
+});
+
+test('the endless line only ever climbs in awe and falls in dread, has no seam, and leaves a breath at the end of every answer', () => {
+  const lineOf = (name: SongName): readonly (readonly number[])[] => BARS.flatMap((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).filter(({ voice }) => voice === 'endless').map(({ pitches }) => pitches));
+  const heardAt = (pitches: readonly number[]): number => {
+    const weights = pitches.map(endlessShare);
+    return pitches.reduce((sum, pitch, index) => sum + pitch * weights[index]!, 0) / weights.reduce((sum, weight) => sum + weight, 0);
+  };
+  ([['sunrise', 1], ['wendigo', -1]] as const).forEach(([name, way]) => {
+    const line = lineOf(name);
+    line.slice(1).forEach((pitches, index) => {
+      const moved = (((way * (pitches[0]! - line[index]![0]!)) % 12) + 12) % 12;
+      assert.ok(moved > 0 && moved <= 4, `${name} moved ${moved}`);
+      assert.ok(Math.abs(heardAt(pitches) - heardAt(line[index]!)) < 7, name);
+    });
+    BARS.filter((bar) => bar % 8 === 7).forEach((bar) => assert.ok(scoreBar(SONGS[name], bar, RESTED_MOOD).every(({ voice }) => voice !== 'endless')));
+  });
+  assert.ok(endlessShare(SCORE.endless.from) < 1e-9 && endlessShare(SCORE.endless.from + 12 * SCORE.endless.octaves) < 1e-9);
+  assert.equal(lineOf('meadow').length, 0);
+});
+
+test('a phrase played backwards mirrors its rhythm in time', () => {
+  const [plain, backwards] = (['plain', 'backwards'] as const).map((turn) => {
+    const { sections } = SONGS['cave-spores'];
+    const section = { ...sections[0], turn, ornaments: 0 };
+    return phraseFor({ ...SONGS['cave-spores'], sections: [section, section, section, section] }, 0, RESTED_MOOD).map(({ tick }) => tick);
+  }) as [number[], number[]];
+  assert.deepEqual(backwards, plain.map((tick) => plain.at(-1)! - tick).reverse());
+});
+
+test('only passing notes of the melody lean between the keys, by little more than a quarter tone, and never while two songs cross', () => {
+  let leaning = 0;
+  SONG_NAMES.forEach((name) => BARS.forEach((bar) => {
+    const harmony = SONGS[name].harmonies[placeOfBar(bar).groupsPlayed % 2]!;
+    phraseFor(SONGS[name], bar, RESTED_MOOD).forEach(({ pitch, leansCents = 0 }) => {
+      if (harmony.includes(classOf(pitch))) assert.equal(leansCents, 0, name);
+      assert.ok(Math.abs(leansCents) < 75, `${name}: ${leansCents}`);
+      leaning += leansCents === 0 ? 0 : 1;
+    });
+    assert.ok(phraseFor(SONGS[name], bar, RESTED_MOOD, SONGS[name].scale).every(({ leansCents }) => leansCents === 0));
   }));
+  assert.ok(leaning > 100);
+  assert.ok(Math.abs(hertzOf(10) * 2 ** (colourCents('seventh', 10, 0) / 1200) / hertzOf(0) - 7 / 4) < 1e-9);
+});
+
+test('the tempo breathes by less than a tenth and returns to its own speed', () => {
+  Object.values(EMOTIONS).forEach(({ rubato }) => {
+    const speeds = Array.from({ length: 64 }, (_, index) => rubatoAt(rubato, (index * RUBATO_SECONDS) / 64));
+    assert.ok(speeds.every((speed) => Math.abs(speed - 1) < 0.1));
+    assert.ok(Math.abs(speeds.reduce((sum, speed) => sum + speed, 0) / 64 - 1) < 1e-9);
+  });
+});
+
+test('an instrument that turns into a cloud stays as loud as it was', () => {
+  Object.values(INSTRUMENTS).forEach(({ layers }) => [0, 0.5, 1].forEach((cloud) => {
+    const sum = (shares: readonly number[]): number => shares.reduce((total, share) => total + share, 0);
+    assert.ok(Math.abs(sum(cloudedShares(layers, cloud)) - sum(layers.map(({ share }) => share))) < 1e-9);
+  }));
+});
+
+test('a sliding note starts below its place and has arrived within a quarter of a second', () => {
+  const [hand] = handsOf(1, createRng(3));
+  const curve = rockingCurve(hand!, undefined, 2, 90);
+  assert.ok(Math.abs(curve[0]! + 90) < 1e-3 && Math.abs(curve[Math.ceil(0.25 * VIBRATO.pointsPerSecond)]!) < 1e-3);
 });
 
 test('vibrato opens or closes a phrase and never touches the notes between', () => {

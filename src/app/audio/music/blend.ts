@@ -1,12 +1,14 @@
-/** @central Plays one note of a blended instrument: every layer of it, for every player, through one filter into one place. How hard a note is struck changes its colour and not only its loudness: a strong note shakes its keys more and opens its filter further, and a tired being plays duller. */
-import { hertzOf } from '../../../engine/music/index.ts';
+/** @central Plays one note of a blended instrument: every layer of it, for every player, through one filter into one place. How hard a note is struck changes its colour and not only its loudness: a strong note shakes its keys more and opens its filter further, and a tired being plays duller. As a theme goes on its `cloud` grows: the played layers give their share to the grains, and the whole stays as loud as it was. */
+import { hertzOf, type Touch } from '../../../engine/music/index.ts';
 import { createGrains, GRAINS, type Grains } from './grains.ts';
 import { type ShapeBank, shapeBank } from './shapes.ts';
 import type { Analog, Grainy, Instrument, Keys, Layer } from './timbres.ts';
 import { type Hand, rockingCurve } from './vibrato.ts';
 import { airiness, type Struck, VOICES } from './voices.ts';
 
-export const BLEND = { quietest: 1e-3, sharpness: 0.8, highestHertz: 7000, softest: 0.35, energyOpens: 0.35, tiredCloses: 0.4, closesTo: 0.75 } as const;
+export const BLEND = { quietest: 1e-3, sharpness: 0.8, highestHertz: 7000, softest: 0.35, energyOpens: 0.35, tiredCloses: 0.4, closesTo: 0.75, cloudTakes: 0.7 } as const;
+
+const PLAIN_TOUCH: Touch = { leansCents: 0, slidesCents: 0, cloud: 0 };
 
 export interface Workshop {
   readonly shapes: ShapeBank;
@@ -18,11 +20,21 @@ export const createWorkshop = (context: BaseAudioContext): Workshop => ({ shapes
 export const intensityOf = ({ strength, mood }: Pick<Struck, 'strength' | 'mood'>): number =>
   Math.max(0, Math.min(1, strength ** 1.5 * (1 - BLEND.tiredCloses * mood.tiredness) + BLEND.energyOpens * mood.energy * strength));
 
+export function cloudedShares(layers: readonly Layer[], cloud: number): readonly number[] {
+  const total = layers.reduce((sum, { share }) => sum + share, 0);
+  const played = layers.reduce((sum, { kind, share }) => (kind === 'grains' ? sum : sum + share), 0);
+  if (played === total) return layers.map(({ share }) => share);
+  const keeps = 1 - BLEND.cloudTakes * cloud;
+  const grows = 1 + ((1 - keeps) * played) / (total - played);
+  return layers.map(({ kind, share }) => share * (kind === 'grains' ? grows : keeps));
+}
+
 export function playBlend(context: BaseAudioContext, into: AudioNode, { shapes, grains }: Workshop, instrument: Instrument, note: Struck, aside: number, hands: readonly Hand[]): void {
-  const { at, pitches, strength, mood, vibrato, isLast } = note;
+  const { at, pitches, strength, mood, vibrato, isLast, touch: { leansCents, slidesCents, cloud } = PLAIN_TOUCH } = note;
   const { layers, filter, attack, holds = 0, rings, level } = instrument;
   const { high } = VOICES;
-  const hertz = hertzOf(pitches[0]);
+  const hertz = hertzOf(pitches[0]) * 2 ** (leansCents / 1200);
+  const shares = cloudedShares(layers, cloud);
   const intensity = intensityOf(note);
   const longer = isLast ? high.lastRings : 1;
   const held = attack + holds * longer;
@@ -36,12 +48,12 @@ export function playBlend(context: BaseAudioContext, into: AudioNode, { shapes, 
   mouth.connect(place);
   const loudness = high.level * level * strength * (1 - 0.35 * mood.tiredness);
 
-  const sound = (layer: Layer, hand: Hand, player: number): readonly AudioScheduledSourceNode[] => {
+  const sound = (layer: Layer, share: number, hand: Hand, player: number): readonly AudioScheduledSourceNode[] => {
     const starts = at + hand.late;
     const lasts = held + rings * longer * (layer.rings ?? 1);
     const ends = starts + lasts;
     const tone = hertz * 2 ** layer.octave;
-    const peak = (loudness * layer.share * airiness(tone) * (player === 0 ? 1 : high.together)) / Math.sqrt(hands.length);
+    const peak = (loudness * share * airiness(tone) * (player === 0 ? 1 : high.together)) / Math.sqrt(hands.length);
     const swell = new GainNode(context, { gain: 0 });
     swell.gain.setValueAtTime(0, starts);
     swell.gain.linearRampToValueAtTime(peak, starts + attack);
@@ -49,7 +61,7 @@ export function playBlend(context: BaseAudioContext, into: AudioNode, { shapes, 
     swell.gain.exponentialRampToValueAtTime(BLEND.quietest * peak, ends);
     swell.connect(mouth);
     const rocks = (detune: AudioParam, apart = 0): void => {
-      if (vibrato || hand.offCents !== 0) detune.setValueCurveAtTime(rockingCurve(hand, vibrato, lasts).map((value) => value + apart), starts, lasts);
+      if (vibrato || slidesCents !== 0 || hand.offCents !== 0) detune.setValueCurveAtTime(rockingCurve(hand, vibrato, lasts, slidesCents).map((value) => value + apart), starts, lasts);
       else detune.value = apart;
     };
     const run = (sources: readonly AudioScheduledSourceNode[]): readonly AudioScheduledSourceNode[] => {
@@ -98,7 +110,7 @@ export function playBlend(context: BaseAudioContext, into: AudioNode, { shapes, 
     return layer.kind === 'keys' ? makes.keys(layer) : layer.kind === 'analog' ? makes.analog(layer) : makes.grains(layer);
   };
 
-  const sources = hands.flatMap((hand, player) => (player === 0 ? layers : layers.slice(0, 1)).flatMap((layer) => sound(layer, hand, player)));
+  const sources = hands.flatMap((hand, player) => (player === 0 ? layers : layers.slice(0, 1)).flatMap((layer, index) => sound(layer, shares[index]!, hand, player)));
   let left = sources.length;
   sources.forEach((source) => (source.onended = () => void (--left === 0 && place.disconnect())));
 }

@@ -1,15 +1,30 @@
-/** @central Plays the notes the conductor hands over. The higher a tone, the quieter it is: `airiness` tilts every tone and overtone down above a full voice, so the highs keep their place without ever leading. The melody is played in blend.ts; every other voice is one function here that builds a note, lets it ring and lets go of it: the long warm brass, the voice in the middle that sings like a whale but rests on the notes of the song, the choir that opens its mouth above them, and for the machines drums and a saw bass whose filter sways slowly so that it strokes the ear. */
-import { brassSwell, hertzOf, type Mood, type Machine, type Pitches } from '../../../engine/music/index.ts';
+/** @central Plays the notes the conductor hands over. The higher a tone, the quieter it is: `airiness` tilts every tone and overtone down above a full voice, so the highs keep their place without ever leading. The melody is played in blend.ts; every other voice is one function here that builds a note, lets it ring and lets go of it: the long warm brass, the voice in the middle that sings like a whale but rests on the notes of the song, the choir that opens its mouth above them, the two pads that carry the slow shadow of a theme and the line that never arrives, and for the machines drums and a saw bass whose filter sways slowly so that it strokes the ear. */
+import { brassSwell, endlessShare, hertzOf, type Mood, type Machine, type Pitches, type Touch } from '../../../engine/music/index.ts';
 import { smoothstep } from '../../../engine/math/index.ts';
 import type { Workshop } from './blend.ts';
-import { GRAINS } from './grains.ts';
+import { GRAINS, type Texture } from './grains.ts';
 import type { ShapeBank } from './shapes.ts';
 import { type Rocking, rockingAt } from './vibrato.ts';
+
+export type PadVoice = 'shadow' | 'endless';
+
+interface Pad {
+  readonly level: number;
+  readonly texture: Texture;
+  readonly grains: number;
+  readonly reeds: number;
+  readonly twinCents: number;
+  readonly closesTo: number;
+}
 
 export const VOICES = {
   high: { level: 0.115, fullHertz: 330, tilts: 1.15, aside: 0.55, lastRings: 1.6, together: 0.6 },
   brass: { level: 0.085, twinCents: 8, aside: 0.35, under: 0.5, closedHertz: 180, opensBy: 1250, sharpness: 1.1, points: 96, vibratoHertz: 5.5, vibratoCents: 9 },
   middle: { level: 0.1, pointsPerSecond: 60, restsShare: 0.8, twinCents: 9, grains: 0.55, driftCents: 7, driftHertz: 0.37, rocksHertz: 5.6, rocksCents: 9, opensFrom: 1.4, opensTo: 3.6, breath: 0.14, tiredBreath: 0.55, risesBy: 0.3, fallsFrom: 0.62 },
+  pads: {
+    shadow: { level: 0.034, texture: 'bow', grains: 0.6, reeds: 0.4, twinCents: 7, closesTo: 3 },
+    endless: { level: 0.11, texture: 'voices', grains: 0.7, reeds: 0.3, twinCents: 10, closesTo: 2 },
+  } satisfies Record<PadVoice, Pad>,
   kick: { level: 0.17, from: 118, to: 46, harder: 0.35, dropsSeconds: 0.055, seconds: 0.3 },
   duck: { fallsSeconds: 0.008, staysSeconds: 0.07, returnsSeconds: 0.09 },
   snare: { level: 0.09, hertz: 1900, bodyHertz: 185, body: 0.5, seconds: 0.2 },
@@ -30,6 +45,7 @@ export interface Struck {
   readonly mood: Mood;
   readonly vibrato?: Rocking;
   readonly isLast?: boolean;
+  readonly touch?: Touch;
 }
 
 export function glidingPitch(hertz: readonly number[], share: number): number {
@@ -145,6 +161,34 @@ export function playChoir(context: BaseAudioContext, into: AudioNode, { shapes, 
     source.stop(at + seconds);
   });
   vibrato.onended = () => swell.disconnect();
+}
+
+const PAD_SHARE: Readonly<Record<PadVoice, (pitch: number) => number>> = { shadow: () => 1, endless: endlessShare };
+
+export function playPad(context: BaseAudioContext, into: AudioNode, { shapes, grains }: Workshop, voice: PadVoice, { at, seconds, pitches, strength }: Struck): void {
+  const { level, texture, grains: grainy, reeds, twinCents, closesTo } = VOICES.pads[voice];
+  const swell = new GainNode(context, { gain: 0 });
+  swell.gain.setValueCurveAtTime(curveOf(VOICES.choir.points, (share) => level * strength * Math.sin(Math.PI * share) ** 2), at, seconds);
+  swell.connect(into);
+  const buffer = grains.of(texture);
+  const tones = pitches.flatMap((pitch): readonly AudioScheduledSourceNode[] => {
+    const hertz = hertzOf(pitch);
+    const mouth = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.5, frequency: hertz * closesTo });
+    mouth.connect(new GainNode(context, { gain: PAD_SHARE[voice](pitch) })).connect(swell);
+    const bodies = [-1, 1].map((side) => {
+      const body = new OscillatorNode(context, { periodicWave: shapes.hollow, frequency: hertz, detune: (side * twinCents) / 2 });
+      body.connect(new GainNode(context, { gain: reeds })).connect(mouth);
+      return body;
+    });
+    const cloud = new AudioBufferSourceNode(context, { ...(buffer && { buffer }), loop: true, playbackRate: hertz / GRAINS.hertz });
+    cloud.connect(new GainNode(context, { gain: grainy })).connect(mouth);
+    return [...bodies, cloud];
+  });
+  tones.forEach((tone) => {
+    tone.start(at);
+    tone.stop(at + seconds);
+  });
+  tones[0]!.onended = () => swell.disconnect();
 }
 
 function playNoise(context: BaseAudioContext, into: AudioNode, noise: AudioBuffer, type: BiquadFilterType, hertz: number, level: number, at: number, seconds: number): void {
