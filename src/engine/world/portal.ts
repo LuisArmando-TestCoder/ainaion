@@ -238,6 +238,11 @@ export function reversed({ entry, exit }: Crossing): Crossing {
   return { entry: exit, exit: entry };
 }
 
+export function comingOut(side: 'front' | 'back', { near, far }: PortalPair, feet: Vec3): PortalPair {
+  const isBefore = inPortal(near, feet)[2] > 0;
+  return isBefore === (side === 'front') ? { near, far } : { near: backOf(near), far };
+}
+
 const waistOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
 
 export function eyeLeading(pair: PortalPair, eye: Vec3, feet: Vec3): Crossing | null {

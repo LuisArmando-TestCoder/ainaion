@@ -58,8 +58,8 @@ try {
   await until('invites', ({ asks }) => asks === 'enter', 12);
   await page.keyboard.down('KeyW');
   await until('enters', ({ isInRoom, asks }) => !isInRoom && asks === 'nothing', 12);
-  await until('leaves the room', ({ holdsCamera }) => !holdsCamera, 10);
-  await until('is led', ({ isOver }) => isOver, 30);
+  await until('leaves the room', ({ holdsCamera }) => !holdsCamera, 4);
+  await until('closes', ({ isOver }) => isOver, 5);
   await page.keyboard.up('KeyW');
   await pass(2);
   await shoot('is free');

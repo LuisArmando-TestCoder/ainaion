@@ -204,7 +204,7 @@ test('as a host it rises, comes close, opens the door it was given, stays on its
     assert.ok(distanceBetween(door!.here.ground, guestAt) > 2, 'the door opened on the guest');
   });
   const shutAt = moments.findIndex(({ errand }) => errand === 'sink');
-  assert.ok(moments[shutAt - 1]!.door!.openness < 0.01);
+  assert.ok(moments[shutAt - 1]!.door!.openness < 0.02);
   assert.ok(moments.slice(shutAt).every(({ door }) => door === null), 'the door came back');
 });
 

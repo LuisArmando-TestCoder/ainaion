@@ -26,6 +26,7 @@ export const MONSTER = {
   summonSeconds: 9,
   openingSeconds: 6,
   closeSeconds: 9,
+  hostClosesIn: 1.2,
   doorAhead: 5,
   doorBeforeGuest: 3,
   nearestDoor: 2,
@@ -348,11 +349,15 @@ const ERRANDS: Readonly<Record<Errand, Turn>> = {
     return hasLeft ? begun(monster, 'close') : monster;
   },
   close: (before, world) => {
+    if (world.guest && !world.guest.leadsBy) {
+      const openness = 1 - before.spent / MONSTER.hostClosesIn;
+      return before.door && openness > 0 ? { ...before, door: { ...before.door, openness } } : { ...newWell(begun(before, 'sink')), door: null };
+    }
     const held = before.door !== null && before.held < MONSTER.holdsDoorFor && isAwaited(before, world);
     const monster = held ? { ...before, held: before.held + before.spent, spent: 0 } : before;
     if (!monster.door || monster.spent > MONSTER.closeSeconds) {
       if (!world.guest) return strolling(monster, world);
-      return world.guest.leadsBy ? { ...strolling(monster, world), isAtEase: true } : { ...newWell(begun(monster, 'sink')), door: null };
+      return { ...strolling(monster, world), isAtEase: true };
     }
     const openness = clamped(1 - (monster.spent - (MONSTER.closeSeconds - MONSTER.openingSeconds)) / MONSTER.openingSeconds, 0, 1);
     return { ...monster, door: { ...monster.door, openness } };

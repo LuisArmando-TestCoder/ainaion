@@ -1,11 +1,11 @@
-/** @central How everything begins, step by step: what wakes the Wendigo, where it rises, where its door lets the being out, and how the being and the camera are led to the whales without a jump. */
+/** @central How everything begins, step by step: what wakes the Wendigo, where it rises, where its door lets the being out from either side, and that the player is free at once while the camera follows through and the door closes. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cross, distanceBetween, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
-import { createMonster } from '../src/engine/life/index.ts';
-import { createSimulation, throughDoor } from '../src/engine/physics/index.ts';
-import { FIRST_HOME, PLANET, sunDirection } from '../src/engine/world/index.ts';
-import { askedOf, createArrival, createGaze, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore } from '../src/app/first-meeting.ts';
+import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { createMonster, type Monster, stepMonster } from '../src/engine/life/index.ts';
+import { doorPair, PACES, throughDoor, WALK_SPEED, type WalkerState } from '../src/engine/physics/index.ts';
+import { comingOut, crossingOf, FIRST_HOME, passageThrough, PLANET, PORTAL, sunDirection } from '../src/engine/world/index.ts';
+import { askedOf, createArrival, createGaze, type Destination, gateBefore, type Passing, MEETING, meetingSong, paceBefore, risesBefore } from '../src/app/first-meeting.ts';
 import type { Controls } from '../src/app/input.ts';
 
 const STEP = 1 / 60;
@@ -63,30 +63,95 @@ test('the world runs until just before the whales and then waits for the being',
   assert.equal(paceBefore(null, 1e6), 1);
 });
 
-test('the being is led to its mark and the camera to the whales without a jump, and no key does anything until they have passed', () => {
-  const start = sub(being, scale(ahead, MEETING.beyondDoor));
-  const walker = createSimulation(ground, normalize(start), turned(0.3));
-  const seen = { heading: turned(0.5), orbit: 0.9, pitch: 0.3 };
-  const arrival = createArrival(destination, ground, seen);
-  const own = { move: { ahead: -1, aside: 1, sprinting: true, jumping: true }, boards: true, isUsing: true, fires: true, portal: true, orbit: 3, pitch: 1 } as unknown as Controls;
-  const aim = ({ heading, orbit }: { readonly heading: Vec3; readonly orbit: number }): Vec3 => rotateAround(heading, FIRST_HOME, orbit);
-  const first = arrival.controls(own);
-  assert.ok(distanceBetween(aim({ heading: arrival.heading, orbit: first.orbit }), aim(seen)) < 0.01);
-  assert.ok(Math.abs(first.pitch - seen.pitch) < 1e-9);
-  let before = first;
-  let overAt = 0;
-  for (let now = 88; now < 120 && overAt === 0; now += STEP) {
-    walker.step(arrival.intent(walker.walker()), STEP);
-    arrival.step(walker.walker(), STEP);
-    const controls = arrival.controls(own);
-    assert.ok(Math.abs(controls.orbit - before.orbit) < 0.03);
-    assert.ok(controls.move.ahead === 0 && !controls.boards && !controls.isUsing && !controls.fires && !controls.portal);
-    before = controls;
-    if (arrival.isOver(now)) overAt = now;
+const own = { move: { ahead: 1, aside: 0 }, boards: false, orbit: 0, pitch: 0 } as unknown as Controls;
+const passing = (metresOut: number, isDoorGone: boolean): Passing => ({ metresOut, isDoorGone, isFollowing: !isDoorGone });
+const out = normalize(tangentPart(sunDirection(0), FIRST_HOME));
+
+test('from both sides of the door, straight, slanted or running, the being comes out before it on the side of the whales and never goes back', () => {
+  const there = gateBefore(destination, ground);
+  const hereGround: Vec3 = scale(FIRST_HOME, -PLANET.radius);
+  const up = normalize(hereGround);
+  const facing = normalize(cross(FIRST_HOME, [0, 1, 0]));
+  const door = doorPair({ here: { ground: hereGround, facing }, there, openness: 1 });
+  for (const side of [1, -1]) {
+    for (const slant of [-1.1, -0.5, 0, 0.5, 1.1]) {
+      for (const pace of [PACES.walk, PACES.sprint]) {
+        const onward = rotateAround(scale(facing, -side), up, slant);
+        const [before, after] = [-0.5, 0.5].map((share) => add(hereGround, scale(onward, share * pace * WALK_SPEED * 0.1))) as [Vec3, Vec3];
+        const crossing = crossingOf(comingOut('back', door, before), before, after);
+        assert.ok(crossing, `side ${side} slant ${slant} did not cross`);
+        const passage = passageThrough(crossing.entry, crossing.exit);
+        assert.ok(dot(passage.direction(onward), out) > 0.4, `side ${side} slant ${slant} came out with its back to the whales`);
+        assert.ok(distanceBetween(passage.point(after), being) < MEETING.beyondDoor + 0.5);
+        assert.ok(dot(crossing.exit.normal, out) > 0.99);
+      }
+    }
   }
-  assert.ok(Math.abs(overAt - 100 - MEETING.staysAfterWhales) < 0.1, `over at ${overAt.toFixed(1)} s`);
-  assert.ok(distanceBetween(walker.walker().position, being) < 0.6);
-  assert.ok(Math.abs(before.orbit - destination.look.aside) < 1e-9 && Math.abs(before.pitch + destination.look.up) < 1e-9);
+});
+
+test('the player is free from the first step: every key works, and the camera turns to the whales only until the player looks around', () => {
+  const seen = { heading: turned(0.5), orbit: 0.9, pitch: 0.3 };
+  const aim = ({ heading, orbit }: { readonly heading: Vec3; readonly orbit: number }): Vec3 => rotateAround(heading, FIRST_HOME, orbit);
+  const arrival = createArrival(destination, out, seen);
+  assert.ok(distanceBetween(aim({ heading: arrival.heading, orbit: arrival.looks.orbit }), aim(seen)) < 0.01);
+  let shown = arrival.controls({ ...own, ...arrival.looks });
+  assert.equal(shown.move, own.move);
+  for (let step = 0; step < 60 * MEETING.turnsIn + 1; step++) {
+    arrival.step(passing(3, false), STEP);
+    const next = arrival.controls({ ...own, orbit: shown.orbit, pitch: shown.pitch });
+    assert.ok(Math.abs(next.orbit - shown.orbit) < 0.03);
+    shown = next;
+  }
+  assert.ok(Math.abs(shown.orbit - destination.look.aside) < 1e-9 && Math.abs(shown.pitch + destination.look.up) < 1e-9);
+  const free = createArrival(destination, out, seen);
+  free.controls({ ...own, ...free.looks });
+  const looking = { ...own, orbit: free.looks.orbit + 0.2, pitch: 0.1 };
+  assert.equal(free.controls(looking), looking);
+  free.step(passing(3, false), 1);
+  assert.equal(free.controls(looking), looking, 'the camera was taken back');
+});
+
+test('whoever lets go of the keys in the doorway ends the step that was begun, and no more than that', () => {
+  const arrival = createArrival(destination, out, { heading: out, orbit: 0, pitch: 0 });
+  const [resting, walker] = [{ forward: 0, turn: 0 }, { forward: out } as WalkerState];
+  arrival.step(passing(0.1, false), STEP);
+  assert.ok(arrival.intent(resting, walker).forward > 0);
+  arrival.step(passing(MEETING.clearBeyond + 0.01, false), STEP);
+  assert.equal(arrival.intent(resting, walker), resting);
+});
+
+test('nobody walks back into the door while it closes, and anybody may walk there once it is gone', () => {
+  const arrival = createArrival(destination, out, { heading: out, orbit: 0, pitch: 0 });
+  const walking = { forward: 1, turn: 0.3 };
+  const facing = (toward: Vec3): WalkerState => ({ forward: toward }) as WalkerState;
+  arrival.step(passing(0.7, false), STEP);
+  assert.equal(arrival.intent(walking, facing(out)), walking);
+  assert.deepEqual([arrival.intent(walking, facing(scale(out, -1))).forward, arrival.intent(walking, facing(scale(out, -1))).turn], [0, 0.3]);
+  arrival.step(passing(0.7, true), STEP);
+  assert.equal(arrival.intent(walking, facing(scale(out, -1))), walking);
+});
+
+test('the camera follows through the door as soon as the body is clear, even of a being that stands still, and the door is gone within two seconds more', () => {
+  const arrival = createArrival(destination, out, { heading: out, orbit: 0, pitch: 0 });
+  const past = (point: Vec3): number => dot(point, out);
+  const head = scale(FIRST_HOME, 1.6);
+  const [target, eye] = [add(head, scale(out, 0.7)), add(head, scale(out, -3.5))];
+  arrival.step(passing(0.3, false), STEP);
+  assert.equal(arrival.isClear(), false);
+  assert.ok(distanceBetween(arrival.eyeBefore(target, eye, past), eye) < 1e-9);
+  let before = eye;
+  for (let step = 0; step <= 60 * MEETING.followsIn; step++) {
+    arrival.step(passing(0.7, false), STEP);
+    const now = arrival.eyeBefore(target, eye, past);
+    assert.ok(distanceBetween(now, before) < 0.2, 'the camera jumped');
+    before = now;
+  }
+  assert.ok(past(before) > PORTAL.thickness);
+  let host: Monster = { ...createMonster(being, { ...ground, waterRadius: 0 }, 3), errand: 'close', spent: 0, door: { here: { ground: being, facing: out }, there: { ground: being, facing: out }, openness: 1 } };
+  let closing = 0;
+  for (; host.door; closing += STEP) host = stepMonster(host, { stranger: being, terrain: { ...ground, waterRadius: 0 }, through: throughDoor, guest: { gate: null, isThrough: true } }, STEP);
+  assert.ok(closing > 0.8 && closing < 2, `${closing.toFixed(1)} s`);
+  assert.equal(host.errand, 'sink');
 });
 
 test('the player is asked to look around, and to go through the door only when nothing happens at it', () => {

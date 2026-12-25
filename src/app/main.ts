@@ -13,7 +13,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare } from '../engine/life/index.ts';
 import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant } from '../engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, treeGateOf, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf } from '../engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, localClock, mesasPatiently, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeView, treeGateOf, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal } from '../engine/world/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
 import { profileFrames } from './profiler.ts';
@@ -31,7 +31,7 @@ import { createMenuMotion } from './menu-motion.ts';
 import { createReadout } from './readout.ts';
 import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
-import { exposeDebugHandle } from './debug-handle.ts';
+import { type AtDoor, exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
 import { type CameraPose, carriedCamera, createFollowCamera } from './follow-camera.ts';
 import { createDigging } from './digging.ts';
@@ -374,19 +374,29 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   };
   let isInRoom = false;
   let arrival: Arrival | undefined;
+  let wayOut: Crossing | undefined;
+  const metresPast = (feet: Vec3): number => (wayOut ? inPortal(wayOut.exit, feet)[2] : 0);
+  const metresSeenPast = (point: Vec3): number => (wayOut && travel.lag() ? -inPortal(wayOut.entry, point)[2] : metresPast(point));
+  let doorSeenFrom: Vec3 = room.simulation.walker().position;
   const being = (): typeof simulation => (isInRoom ? room.simulation : simulation);
   const hostsDoor = (): PortalPair | null => {
     const { door } = room.simulation.monster();
-    return (isInRoom || arrival) && door ? doorPair(door) : null;
+    return (isInRoom || arrival) && door ? comingOut('back', doorPair(door), doorSeenFrom) : null;
+  };
+  const wendigosDoor = (): PortalPair | null => {
+    const { door } = simulation.monster();
+    if (caverns.holds(simulation.walker().position)) doorSeenFrom = simulation.walker().position;
+    if (!door) return null;
+    if (caverns.holds(door.here.ground)) return comingOut('front', doorPair(door), doorSeenFrom);
+    return caverns.holds(door.there.ground) ? comingOut('front', doorPair({ ...door, here: door.there, there: door.here }), doorSeenFrom) : doorPair(door);
   };
   const holdsCamera = (): boolean => isInRoom || (arrival !== undefined && travel.lag() !== null);
   const snapshot = (): Snapshot => ({ body: being().body(), hands: being().hands(), camera: cameraPose() });
   let pair: PortalPair | null = gardenPairNear(doors, home);
   const pairInPlay = (): PortalPair | null => {
     if (isInRoom || arrival) return hostsDoor();
-    const { door } = simulation.monster();
     const here = simulation.walker().position;
-    return nearestPair(here, [gardenPairNear(doors, here), sanctuaries.pair(), door && doorPair(door), making.pair(), caverns.isOpen() && renderer.areCavesOpen() ? caveRoom.pair : null]);
+    return nearestPair(here, [gardenPairNear(doors, here), sanctuaries.pair(), wendigosDoor(), making.pair(), caverns.isOpen() && renderer.areCavesOpen() ? caveRoom.pair : null]);
   };
   const archesInPlay = (): readonly Portal[] => (isInRoom || arrival) ? (pair ? [pair.near, pair.far] : []) : archesNear(doors, simulation.walker().position, pair, sanctuaries.pair(), making.pair());
   const footing = { under: ground.under, waterRadius: SEA_RADIUS };
@@ -452,7 +462,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let picked: Way | undefined;
   let arches = archesInPlay();
   const roomSeen = (): RoomSeen | undefined => (isInRoom || arrival ? { floor: room.floor(), seconds: room.simulation.seconds(), holdsCamera: holdsCamera() } : undefined);
-  const gateways = (): Gateways => ({ pair, arches, sight: holdsCamera() ? OPEN_SIGHT : sight, room: roomSeen() });
+  const isPastDoor = (): boolean => arrival !== undefined && !travel.lag() && metresPast(camera.pose().eye) < 0;
+  const gateways = (): Gateways => ({ ...(isPastDoor() ? { pair: null, arches: [] } : { pair, arches }), sight: holdsCamera() ? OPEN_SIGHT : sight, room: roomSeen() });
   let passages = 0;
   const travel = createPortalTravel(() => pair, {
     being: [
@@ -789,9 +800,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       room.levelFloor();
       room.simulation.raiseHost(risesBefore(position, toward, room.simulation.ground), () => ({ gate: isWorldWhole() ? gate : null, isThrough: arrival !== undefined && travel.lag() === null }));
     };
-    const arrive = (): void => {
+    const arrive = (crossing: Crossing): void => {
+      wayOut = crossing;
       const { orbit, pitch } = input.looks();
-      arrival = createArrival(destination, simulation.ground, { heading, orbit, pitch });
+      arrival = createArrival(destination, crossing.exit.normal, { heading, orbit, pitch });
+      input.lookTo(arrival.looks.orbit, -arrival.looks.pitch);
       isInRoom = false;
       ask('nothing');
       seeing = sightThrough(sight, travel.lag, () => OPEN_SIGHT);
@@ -801,6 +814,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const stepBeforeDoor = (seconds: number): void => {
       previous = snapshot();
       const before = room.simulation.walker().position;
+      doorSeenFrom = before;
       stepInRoom(seconds);
       riseWhereItRests();
       host.step(room.simulation.monster(), seconds);
@@ -815,14 +829,15 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       stepLife(passed);
       heading = roomScene.heading();
       travel.beingMoved(before, room.simulation.walker().position);
-      if (travel.lag()) arrive();
+      const crossing = travel.lag();
+      if (crossing) arrive(crossing);
     };
     const stepAfterDoor = (seconds: number): void => {
       room.simulation.step({ forward: 0, turn: 0 }, seconds);
       host.step(room.simulation.monster(), seconds);
       simulation.lullMonster();
       advance(seconds);
-      if (!arrival?.isOver(simulation.seconds()) || pair) return;
+      if (!arrival?.isOver()) return;
       arrival = undefined;
       enterWorld();
     };
@@ -946,9 +961,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       }
       const flyer = { bank: controls.move.aside, pitch: controls.move.ahead };
       const oars = hands.oars(controls.hands, cameraForward, simulation.walker().forward);
-      const steered = arrival ? arrival.intent(simulation.walker()) : steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
+      const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
+      const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       simulation.step(ending.intent({ ...steered, oars, flyer }, seconds), seconds);
-      arrival?.step(simulation.walker(), seconds);
+      arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);
     }
     document.body.toggleAttribute('data-aboard', isPiloting);
     const isRowing = simulation.isAboard();
@@ -962,8 +978,8 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     document.body.toggleAttribute('data-asks', ending.phase() === 'led' && (controls.move.ahead !== 0 || controls.move.aside !== 0));
     stepLife(seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking, seconds, isFlying, isPiloting ? null : simulation.seating.faces());
-    const crossed = isCarried || !pair ? null : crossingOf(pair, before, simulation.walker().position);
-    if (!isCarried) travel.beingMoved(before, simulation.walker().position);
+    const crossed = isCarried || arrival || !pair ? null : crossingOf(pair, before, simulation.walker().position);
+    if (!isCarried && !arrival) travel.beingMoved(before, simulation.walker().position);
     const meeting = meetings.now();
     stepLittleGiant(crossed, meeting, seconds);
     giants.attend(meetings.step(littleGiant.isFriend() && littleGiant.presence() > 0 ? littleGiant.beak() : null, giants.each.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), seconds)?.little ?? null);
@@ -993,6 +1009,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered()));
     if (!adventure.isSeated()) {
       camera.aim(travel.squeezedEye(camera.pose(), seconds));
+      if (arrival) camera.aim(arrival.eyeBefore(camera.pose().target, camera.pose().eye, metresSeenPast));
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }
     camera.look(adventure.look(camera.pose(), controls.zoom, pointOfView.isFirstPerson(), controls.glance, seconds));
@@ -1083,6 +1100,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return { errand, metres: Number(distanceBetween(at, where.walker().position).toFixed(1)), openness: door?.openness ?? 0 };
   };
 
+  const atHostsDoor = (): AtDoor | null => {
+    const { door } = room.simulation.monster();
+    if (!door) return null;
+    const { near } = doorPair(door);
+    const { eye, target } = camera.pose();
+    const [across, , ahead] = inPortal(near, room.simulation.walker().position);
+    const looking = sub(target, eye);
+    return { across, ahead, looks: Math.atan2(dot(looking, near.right), dot(looking, near.normal)) };
+  };
+
   exposeDebugHandle({
     device: gpu.device,
     format: gpu.format,
@@ -1152,7 +1179,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         seat: { share: simulation.seating.share(), isNear: simulation.nearSeat() },
         adventure: adventure.state(),
         monster: monsterState(simulation),
-        meeting: isInRoom || arrival ? { isInRoom, holdsCamera: holdsCamera(), ...monsterState(room.simulation) } : null,
+        meeting: isInRoom || arrival ? { isInRoom, holdsCamera: holdsCamera(), ...monsterState(room.simulation), atDoor: atHostsDoor() } : null,
         giants: giants.each.map((giant, index) => ({ metres: Number(distanceBetween(giant.middle(), walker.position).toFixed(1)), awake: giant.isAwake(), travelled: Number(giant.travelled().toFixed(1)), levels: shownGiants.shown(0, 1)[index]!.levels.map(({ level }) => level) })),
         littleGiant: { isFriend: littleGiant.isFriend(), presence: littleGiant.presence(), at: littleGiant.at(), meeting: meetings.now()?.secondsIn ?? null },
         nightwings: nightwings.flocks().map((flock) => ({ isFrightened: flock.isFrightened(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),

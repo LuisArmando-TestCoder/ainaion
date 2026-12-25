@@ -1,11 +1,10 @@
-/** @central How everything begins. The player stands in the white room and is asked to look around. Where the camera then rests, the Wendigo rises, comes close and opens its door to the world. The being goes through alone to the place where the whales will pass before the sun; there it is led to its mark, the camera is turned to the whales, and nobody can go back while the Wendigo closes the door from its own side. Then the player is free. MEETING holds every number; main.ts gives this the room, the world and the camera. */
-import { cross, distanceBetween, dot, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
+/** @central How everything begins. The player stands in the white room and is asked to look around. Where the camera then rests, the Wendigo rises, comes close and opens its door to the world. The being goes through alone to the place where the whales will pass before the sun. Both sides of the door lead out towards them, so nobody comes out behind it. The player is free at once: the camera turns to the whales only until the player looks around alone. As soon as the body is clear of the door the camera follows it through, the Wendigo closes the door quickly from its own side, and nobody can go back. MEETING holds every number; main.ts gives this the room, the world and the camera. */
+import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { type DoorSpot, type Monster, MONSTER, riseShare } from '../engine/life/index.ts';
 import { type Listening, QUIET } from '../engine/music/index.ts';
 import type { Ground, WalkerIntent, WalkerState } from '../engine/physics/index.ts';
-import { createEntrance } from './entrance.ts';
 import type { Controls } from './input.ts';
-import { type Look, STILL } from './steering.ts';
+import type { Look } from './steering.ts';
 
 export const MEETING = {
   looksBy: 0.15,
@@ -20,7 +19,14 @@ export const MEETING = {
   slowsWithin: 5,
   slowest: 0.02,
   turnsIn: 3.2,
-  staysAfterWhales: 2.5,
+  looksAlone: 1e-4,
+  clearBeyond: 0.6,
+  turnsBackAt: 1,
+  endsStepAt: 1,
+  followsIn: 0.6,
+  stepsBackIn: 0.9,
+  overShoulder: 0.55,
+  eyeBeyond: 0.35,
   remindsAfter: 4,
   brass: 0.45,
 } as const;
@@ -76,47 +82,74 @@ export function paceBefore(limit: number | null, now: number): number {
   return limit === null ? 1 : Math.max(MEETING.slowest, Math.min(1, (limit - now) / MEETING.slowsWithin));
 }
 
+export interface Passing {
+  readonly metresOut: number;
+  readonly isFollowing: boolean;
+  readonly isDoorGone: boolean;
+}
+
 export interface Arrival {
   readonly heading: Vec3;
+  readonly looks: { readonly orbit: number; readonly pitch: number };
   readonly controls: (own: Controls) => Controls;
-  readonly intent: (walker: WalkerState) => WalkerIntent;
-  readonly step: (walker: WalkerState, seconds: number) => void;
-  readonly isOver: (now: number) => boolean;
+  readonly intent: (steered: WalkerIntent, walker: WalkerState) => WalkerIntent;
+  readonly step: (now: Passing, seconds: number) => void;
+  readonly isClear: () => boolean;
+  readonly eyeBefore: (target: Vec3, eye: Vec3, metresOut: (point: Vec3) => number) => Vec3;
+  readonly isOver: () => boolean;
 }
 
 const roundTo = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function createArrival({ direction, toward, look, whalesAt }: Destination, ground: Pick<Ground, 'under'>, seen: { readonly heading: Vec3; readonly orbit: number; readonly pitch: number }): Arrival {
-  const mark = scale(direction, ground.under(direction).radius);
-  const way = createEntrance(mark, toward, look);
-  const heading = way.facing;
+export function createArrival({ direction, toward, look }: Destination, out: Vec3, seen: { readonly heading: Vec3; readonly orbit: number; readonly pitch: number }): Arrival {
+  const heading = normalize(tangentPart(toward, direction));
   const from = normalize(tangentPart(seen.heading, direction));
   const aside = roundTo(seen.orbit + Math.atan2(dot(cross(heading, from), direction), dot(heading, from)) - look.aside);
   let seconds = 0;
-  const left = (): number => 1 - smoothstep(0, MEETING.turnsIn, seconds);
+  let metres = 0;
+  let pull = 0;
+  let isDoorGone = false;
+  let hasLooked = false;
+  const led = (): { readonly orbit: number; readonly pitch: number } => {
+    const left = 1 - smoothstep(0, MEETING.turnsIn, seconds);
+    return { orbit: look.aside + aside * left, pitch: -look.up + (seen.pitch + look.up) * left };
+  };
+  let shown = led();
+  const isClear = (): boolean => metres > MEETING.clearBeyond;
   return {
     heading,
-    controls: (own) => ({
-      ...own,
-      move: STILL,
-      boards: false,
-      wings: false,
-      staff: false,
-      portal: false,
-      turns: 0,
-      sits: false,
-      isUsing: false,
-      fires: false,
-      looking: true,
-      orbit: look.aside + aside * left(),
-      pitch: -look.up + (seen.pitch + look.up) * left(),
-    }),
-    intent: way.intent,
-    step: (walker, passed) => {
-      seconds += passed;
-      way.step(walker, passed);
+    looks: shown,
+    controls: (own) => {
+      hasLooked ||= Math.abs(own.orbit - shown.orbit) + Math.abs(own.pitch - shown.pitch) > MEETING.looksAlone;
+      if (hasLooked) return own;
+      shown = led();
+      return { ...own, ...shown, looking: true };
     },
-    isOver: (now) => way.isOver() && seconds >= MEETING.turnsIn && now >= (whalesAt ?? -Infinity) + MEETING.staysAfterWhales,
+    intent: (steered, walker) => {
+      if (isDoorGone || metres > MEETING.turnsBackAt) return steered;
+      if (dot(walker.forward, out) < 0) return { ...steered, forward: 0, slide: false, jump: false };
+      return isClear() || steered.forward > 0 ? steered : { ...steered, forward: MEETING.endsStepAt };
+    },
+    step: (now, passed) => {
+      seconds += passed;
+      metres = now.metresOut;
+      isDoorGone = now.isDoorGone;
+      const goal = isClear() && now.isFollowing ? 1 : 0;
+      const most = passed / (goal === 1 ? MEETING.followsIn : MEETING.stepsBackIn);
+      pull = Math.max(0, Math.min(1, pull + Math.max(-most, Math.min(most, goal - pull))));
+    },
+    isClear,
+    eyeBefore: (target, eye, metresOut) => {
+      const [being, behind] = [metresOut(target), metresOut(eye)];
+      if (behind >= MEETING.eyeBeyond || being <= MEETING.eyeBeyond) return eye;
+      const share = (being - MEETING.eyeBeyond) / (being - behind);
+      const eased = smoothstep(0, 1, pull);
+      const boom = sub(eye, target);
+      const up = normalize(target);
+      const shoulder = scale(normalize(cross(up, boom)), MEETING.overShoulder * eased);
+      return add(add(target, shoulder), scale(boom, 1 - (1 - share) * eased));
+    },
+    isOver: () => isDoorGone && pull === 0,
   };
 }
 
