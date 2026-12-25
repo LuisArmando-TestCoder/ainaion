@@ -33,6 +33,7 @@ import { createGliding, type Gliding } from './gliding.ts';
 import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
+import { isCutShort, PARKOUR } from './parkour.ts';
 import { worldTarget } from './posture.ts';
 import { aboveTheStep, carriedRide, feetClearOfSteps, levelRide, rideOverSteps, type StepRide } from './step-ride.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
@@ -361,6 +362,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
+    if (isCutShort(walker, result.state, seconds)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
     timbers?.attend(walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));

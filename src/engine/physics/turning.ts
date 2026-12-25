@@ -26,6 +26,7 @@ export const TURNING = {
   flatReach: 0.32,
   legExtension: 0.995,
   deepestCrouch: 0.2,
+  crouchRate: 1.2,
   toeRollShare: 0.8,
   rollStart: 0.15,
   rollFull: 0.45,
@@ -65,6 +66,7 @@ export interface FootHold {
 export interface TurnState {
   readonly facing: Facing;
   readonly feet: Readonly<Record<Side, FootHold>>;
+  readonly crouch: number;
 }
 
 export interface TurnStep {
@@ -152,7 +154,7 @@ export function createTurnState(pose: BodyPose, walker: WalkerState, ground: Gro
     const at = placementOf(pose, side, up);
     return held(plantAt(ground, at.ankle, at.facing));
   };
-  return { facing: { head: walker.forward, chest: walker.forward, pelvis: walker.forward }, feet: { L: plant('L'), R: plant('R') } };
+  return { facing: { head: walker.forward, chest: walker.forward, pelvis: walker.forward }, feet: { L: plant('L'), R: plant('R') }, crouch: 0 };
 }
 
 export function steered(intent: WalkerIntent, state: TurnState, walker: WalkerState): WalkerIntent {
@@ -362,7 +364,8 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     }),
   ) as Record<Side, FootHold>;
 
-  const crouch = Math.min(TURNING.deepestCrouch, Math.max(...SIDES.filter((side) => feet[side].mode === 'held').map((side) => crouchFor(pose[`hip${side}`], feet[side].planted, up)), 0));
+  const wantedCrouch = (1 - smooth(walker.swim / SWIM_TAKES_OVER)) * Math.min(TURNING.deepestCrouch, Math.max(...SIDES.filter((side) => feet[side].mode === 'held').map((side) => crouchFor(pose[`hip${side}`], feet[side].planted, up)), 0));
+  const crouch = state.crouch + clamp(wantedCrouch - state.crouch, TURNING.crouchRate * seconds);
   [...PELVIS_GROUP, ...CHEST_GROUP].forEach((joint) => (pose[joint] = sub(pose[joint], scale(up, crouch))));
 
   const shownFeet = Object.fromEntries(
@@ -384,5 +387,5 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   const settled = blendedPose(pose, { ...pose, ...stroke }, smooth(walker.swim / SWIM_TAKES_OVER));
   const measured = Object.fromEntries(SIDES.map((side) => [side, { ...shownFeet[side], stretch: distanceBetween(settled[`hip${side}`], settled[`ankle${side}`]) }])) as Record<Side, FootHold>;
   const landed = SIDES.filter((side) => feet[side].mode === 'held' && state.feet[side].mode !== 'held');
-  return { state: { facing, feet: measured }, pose: settled, headTurn: signedAngle(facing.chest, facing.head, up), landed };
+  return { state: { facing, feet: measured, crouch }, pose: settled, headTurn: signedAngle(facing.chest, facing.head, up), landed };
 }

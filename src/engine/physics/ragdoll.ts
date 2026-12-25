@@ -11,6 +11,9 @@ export const RAGDOLL = {
   damping: 3,
   friction: 1,
   impactThreshold: 0.25,
+  leash: 0.15,
+  hauledInPerSecond: 3.6,
+  jointedFrom: 0.15,
 } as const;
 
 export const MUSCLE: Readonly<Record<Joint, number>> = {
@@ -129,6 +132,21 @@ function carried(state: RagdollState, from: BodyPose, to: BodyPose): { readonly 
   };
 }
 
+function leashed(pose: MutablePose, to: BodyPose, seconds: number): MutablePose {
+  const farthest = Math.max(...JOINTS.map((joint) => distanceBetween(pose[joint], to[joint])));
+  const share = Math.min(Math.max(0, farthest - RAGDOLL.leash), RAGDOLL.hauledInPerSecond * seconds) / Math.max(1e-9, farthest);
+  if (share === 0) return pose;
+  const drawn = mapJoints((joint) => mix(pose[joint], to[joint], share));
+  const jointed = mapJoints((joint) => drawn[joint]);
+  for (let i = 0; i < RAGDOLL.iterations; i++) {
+    solveBones(jointed);
+    enforceLimits(jointed, true);
+  }
+  const aside = sub(drawn.pelvis, jointed.pelvis);
+  const taken = Math.min(1, share / RAGDOLL.jointedFrom);
+  return mapJoints((joint) => mix(drawn[joint], add(jointed[joint], aside), taken));
+}
+
 export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, seconds: number, room: Room, wholeBodyMoves = false): RagdollStep {
   const { state, from } = wholeBodyMoves ? carried(loose, start, to) : { state: loose, from: start };
   const h = seconds / RAGDOLL.substeps;
@@ -157,6 +175,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
     pose = predicted;
   }
 
+  if (!wholeBodyMoves) pose = leashed(pose, to, seconds);
   const touching = new Set(strongest.keys());
   const impacts = [...strongest]
     .filter(([joint, speed]) => !state.touching.has(joint) && speed > RAGDOLL.impactThreshold)

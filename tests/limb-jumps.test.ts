@@ -36,6 +36,7 @@ const MOVEMENTS: readonly Movement[] = [
   { name: 'backward', ground: FLAT, pace: 'brisk', intent: () => ({ forward: -1, turn: 0.5 }) },
   { name: 'slide', ground: FLAT, pace: 'brisk', intent: (frame) => ({ forward: PACES.sprint, turn: 0, slide: frame % 150 > 90 }) },
   { name: 'jump', ground: FLAT, pace: 'brisk', intent: (frame) => ({ forward: PACES.jog, turn: 0, jump: frame % 80 < 4 }) },
+  { name: 'jump out of a landing roll', ground: FLAT, pace: 'somersault', intent: (frame) => ({ forward: PACES.sprint, turn: 0, jump: frame % 35 < 4 }) },
   { name: 'bullet jump', ground: FLAT, pace: 'somersault', intent: (frame) => ({ forward: PACES.sprint, turn: 0, slide: frame % 120 > 60 && frame % 120 < 80, jump: frame % 120 > 70 && frame % 120 < 74 }) },
   { name: 'swim', ground: POOL, pace: 'calm', intent: () => ({ forward: 1, turn: 0 }) },
   { name: 'tread water', ground: POOL, pace: 'calm', intent: () => ({ forward: 0, turn: 0 }) },

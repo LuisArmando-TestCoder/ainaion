@@ -39,7 +39,7 @@ function carriedFoot(foot: FootHold, passage: Passage): FootHold {
 }
 
 export function carriedTurn(turning: TurnState, passage: Passage): TurnState {
-  return { facing: carriedRecord(turning.facing, passage.direction), feet: { L: carriedFoot(turning.feet.L, passage), R: carriedFoot(turning.feet.R, passage) } };
+  return { facing: carriedRecord(turning.facing, passage.direction), feet: { L: carriedFoot(turning.feet.L, passage), R: carriedFoot(turning.feet.R, passage) }, crouch: turning.crouch };
 }
 
 export function carriedRagdoll(ragdoll: RagdollState, passage: Passage): RagdollState {

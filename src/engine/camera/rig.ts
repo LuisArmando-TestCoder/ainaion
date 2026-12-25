@@ -33,11 +33,12 @@ export const DISTANCE_UNIT = 7;
 const COLLISION_MARGIN = 0.35;
 const MIN_DISTANCE = 0.05;
 const LENS_ROOM = 0.2;
-const LIFT = { none: 2.2, full: 0.7, radians: 0.85, rate: 5, leastPitch: 0.14 } as const;
+const LIFT = { none: 2.2, full: 0.7, radians: 0.85, rate: 5, leastPitch: 0.14, worthwhile: 0.5 } as const;
 const PULL_IN_RATE = 25;
+const PULL_IN_FASTEST = 15;
 const RECOVER_RATE = 1.8;
-const WHISKER_ANGLE = 0.45;
-const WHISKER_WEIGHT = 0.5;
+const FEELERS = { apart: 0.1, each: 6, metresPerRadian: 6 } as const;
+const FEELER_ANGLES = Array.from({ length: FEELERS.each }, (_, index) => (index + 1) * FEELERS.apart);
 const ORBIT_FREEDOM = 0.2;
 const CLEAR_OF_THE_HORIZON = 0.2;
 
@@ -87,18 +88,24 @@ export function createCameraRig(): CameraRig {
         const corners = [-LENS_ROOM, LENS_ROOM].flatMap((aside) => [add(end, scale(beside, aside)), add(end, scale(above, aside))]);
         return reach * Math.min(...corners.map((corner) => occluder(target, corner))) - COLLISION_MARGIN;
       };
-      const behind = wanted * occluder(target, add(target, scale(boomAt(Math.max(level, LIFT.leastPitch)), wanted))) - COLLISION_MARGIN;
-      const cramped = 1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind);
-      lift += (cramped - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
-      const pitch = clampPitch(level + lift * LIFT.radians, profile);
+      const roomAt = (angle: number): number => wanted * occluder(target, add(target, scale(boomAt(clampPitch(angle, profile)), wanted))) - COLLISION_MARGIN;
+      const behind = roomAt(Math.max(level, LIFT.leastPitch));
+      const over = level + LIFT.radians;
+      const roomier = roomAt(over) > roomAt(LIFT.leastPitch) ? over : LIFT.leastPitch;
+      const cramped = (1 - smoothstep(LIFT.full, Math.min(LIFT.none, wanted), behind)) * smoothstep(0, LIFT.worthwhile, roomAt(roomier) - behind);
+      lift += (cramped * (roomier - level) - lift) * (snapNext ? 1 : 1 - Math.exp(-LIFT.rate * seconds));
+      const pitch = clampPitch(level + lift, profile);
       const offset = boomAt(pitch);
 
       const direct = roomAlong(offset);
-      const whiskers = [-WHISKER_ANGLE, WHISKER_ANGLE].map((angle) => {
-        const ray = rotateAround(offset, up, angle);
-        return wanted * occluder(target, add(target, scale(ray, wanted)));
-      });
-      const anticipated = wanted + (Math.min(...whiskers) - wanted) * WHISKER_WEIGHT;
+      const beside = FEELER_ANGLES.flatMap((angle) => [-angle, angle].map((aside) => ({ angle, ray: rotateAround(offset, up, aside) })));
+      const above = FEELER_ANGLES.map((angle) => ({ angle, ray: boomAt(pitch + angle) }));
+      const roomToward = ({ angle, ray }: { readonly angle: number; readonly ray: Vec3 }): number => {
+        const reach = wanted * occluder(target, add(target, scale(ray, wanted)));
+        const apart = Math.max(0, angle - LENS_ROOM / Math.max(LENS_ROOM, reach));
+        return reach - COLLISION_MARGIN + apart * FEELERS.metresPerRadian;
+      };
+      const anticipated = Math.min(...[...beside, ...above].map(roomToward));
       const freedom = smoothstep(0, ORBIT_FREEDOM, profile.overview) * smoothstep(0, CLEAR_OF_THE_HORIZON, pitch);
       const limit = Math.max(MIN_DISTANCE, direct + (wanted - direct) * freedom);
       const collided = Math.max(MIN_DISTANCE, Math.min(direct, anticipated));
@@ -107,7 +114,7 @@ export function createCameraRig(): CameraRig {
       if (distance === undefined || snapNext) distance = allowed;
       else {
         const rate = allowed < distance ? PULL_IN_RATE : RECOVER_RATE;
-        distance += (allowed - distance) * (1 - Math.exp(-rate * seconds));
+        distance += Math.max(-PULL_IN_FASTEST * seconds, (allowed - distance) * (1 - Math.exp(-rate * seconds)));
         distance = Math.min(distance, limit);
       }
       snapNext = false;

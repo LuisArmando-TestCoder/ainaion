@@ -95,9 +95,17 @@ export function shareInAir(isAir: (x: number, y: number, z: number) => boolean, 
   const [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
   const metres = Math.hypot(dx, dy, dz);
   const steps = Math.max(1, Math.ceil(metres / step));
+  const isAirAt = (share: number): boolean => isAir(from[0] + dx * share, from[1] + dy * share, from[2] + dz * share);
   for (let index = 1; index <= steps; index++) {
     const share = index / steps;
-    if (!isAir(from[0] + dx * share, from[1] + dy * share, from[2] + dz * share)) return (index - 1) / steps;
+    if (isAirAt(share)) continue;
+    let [clear, shut] = [(index - 1) / steps, share];
+    for (let halving = 0; halving < CAVE_FLOOR.halvings; halving++) {
+      const middle = (clear + shut) / 2;
+      if (isAirAt(middle)) clear = middle;
+      else shut = middle;
+    }
+    return clear;
   }
   return 1;
 }

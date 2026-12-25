@@ -5,7 +5,7 @@ import { add, length, normalize, scale, sub, tangentPart, type Vec3 } from '../m
 import { withAnkleMoved } from './step-ride.ts';
 import { highestStepFor, isWallFrom, type Ground, type WalkerState } from './walker.ts';
 
-export const WALLS = { retreatBy: 0.06, halvings: 6, shallow: 0.02 } as const;
+export const WALLS = { retreatBy: 0.06, halvings: 6, shallow: 0.02, farthestCounts: 3 } as const;
 
 export interface Room {
   readonly ground: Ground;
@@ -72,9 +72,16 @@ export function offTheSlope(placed: PlacedLimb, clearance: number, room: Room, p
 
 const TRUNK: readonly Joint[] = ['pelvis', 'hipL', 'hipR', 'kneeL', 'kneeR', 'chest', 'shoulderL', 'shoulderR', 'head'];
 
+function agreed(pushes: readonly Vec3[]): Vec3 {
+  const farthest = Math.max(...pushes.map(length));
+  if (farthest === 0) return [0, 0, 0];
+  const together = pushes.map((push) => scale(push, (length(push) / farthest) ** WALLS.farthestCounts)).reduce(add);
+  return length(together) === 0 ? together : scale(normalize(together), farthest);
+}
+
 export function besideWalls(pose: BodyPose, room: Room): BodyPose {
   const place = placedOn(room.ground);
-  const back = TRUNK.map((joint) => sub(outOfWalls(pose[joint], room, place).point, pose[joint])).reduce((farthest, next) => (length(next) > length(farthest) ? next : farthest));
+  const back = agreed(TRUNK.map((joint) => sub(outOfWalls(pose[joint], room, place).point, pose[joint])));
   return length(back) === 0 ? pose : (Object.fromEntries(JOINTS.map((joint) => [joint, add(pose[joint], back)])) as BodyPose);
 }
 

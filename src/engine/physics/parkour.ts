@@ -8,6 +8,7 @@ export const PARKOUR = {
   air: { control: 0.8 },
   slide: { boost: 2, cooldownSeconds: 1 },
   landing: { rollFallSpeed: 5.5, rollPace: 2.4, rollBraking: 0.2 },
+  cutShort: { rightsItselfIn: 0.3 },
   ledge: { runningSpeed: 2.4, reach: 1, probes: [0.15, 0.3, 0.45, 0.6, 0.8, 1], riseDoneBy: 0.5, crossingFrom: 0.5 },
   ledgeMoves: [
     { feat: 'step', highest: 0.8, keeps: 1 },
@@ -81,4 +82,14 @@ export function ledgePoint(ledge: Ledge, progress: number): Vec3 {
 
 export function featProgress(feat: Feat, progress: number, seconds: number): number {
   return feat === 'none' ? 0 : progress + seconds / FEATS[feat].seconds;
+}
+
+interface FeatInProgress {
+  readonly feat: Feat;
+  readonly featProgress: number;
+}
+
+export function isCutShort(before: FeatInProgress, after: FeatInProgress, seconds: number): boolean {
+  const goesOn = after.feat === before.feat && after.featProgress > before.featProgress;
+  return before.feat !== 'none' && !goesOn && featProgress(before.feat, before.featProgress, seconds) < 1;
 }
