@@ -30,6 +30,7 @@
     "verify:silence": "node scripts/verify-silence.mjs",
     "verify:ring": "node scripts/verify-ring.mjs",
     "verify:work": "node scripts/frame-work.mjs",
+    "ready:live": "node scripts/ready-to-go-live.mjs",
     "build": "node scripts/build.mjs",
     "listen": "node scripts/listen.mjs",
     "listen:whales": "node scripts/listen-whales.mjs",
