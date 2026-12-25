@@ -17,7 +17,7 @@ import { type Prism, prismChain, prismEnd } from '../../src/engine/world/prism.t
 import { type RockKind, rockModel } from '../../src/engine/world/rock-shapes.ts';
 import { barRods, clothPoint, CREASES, type Fan, GLIDER, restRods, ribPoint, wingAt } from '../../src/engine/world/glider.ts';
 import { OAR } from '../../src/engine/world/rowboat.ts';
-import { CACTI, PILLARS } from '../../src/engine/world/sand-landmarks.ts';
+import { PILLARS } from '../../src/engine/world/sand-landmarks.ts';
 import { diceOf, floorAt, type WallRing, wallTop } from '../../src/engine/world/sanctuary-plan.ts';
 import { sanctuariesOf } from '../../src/engine/world/sanctuary-site.ts';
 import { CANNON, SHIP, SHIP_BREAKS, type ShipBreak } from '../../src/engine/world/ship.ts';
@@ -177,16 +177,6 @@ export function sanctuary(): Form {
   const shown = [...walls].sort((a, b) => a.radius - b.radius).filter((_, index, { length }) => index === 0 || index === length - 1 || index === Math.floor(length / 2));
   const post = ({ angle, radius, girth, height, isWhole }: (typeof columns)[number]): Form => tube(listed(2, (share) => ({ at: at(radius, angle, floorAt(plan, radius) + height * share * (isWhole ? 1 : 0.5)), wide: girth * 1.4 })), 4);
   return joined(...shown.map(wall), ...columns.map(post), ring(plan.floorRadius + 1.2, -0.4, 60), ring(plan.floorRadius + 2.6, -1, 60));
-}
-
-export function cactus(): Form {
-  const [tall, wide] = [3.6, CACTI.radius * 1.5];
-  const trunk = tube(listed(6, (share) => ({ at: [0.1 * share, tall * share, 0], wide: wide * (share === 1 ? 0.35 : 1) })), 7);
-  const arm = (side: number, from: number, rise: number): Form => tube(listed(6, (share) => {
-    const bend = Math.min(1, share * 1.7) * (Math.PI / 2);
-    return { at: [side * (0.95 * Math.sin(bend)), tall * from + 0.45 * (1 - Math.cos(bend)) + rise * Math.max(0, share - 0.55), 0], wide: wide * CACTI.armRadius * (share === 1 ? 0.35 : 1) };
-  }), 6);
-  return joined(trunk, arm(1, 0.36, 2), arm(-1, 0.52, 1.4));
 }
 
 export function pillar(tall: number, isBroken = false): Form {

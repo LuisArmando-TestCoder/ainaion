@@ -6,7 +6,7 @@ import type { Switch } from '../../src/app/menu-panel.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
-import { blade, boat, butterfly, cactus, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+import { blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
@@ -36,10 +36,7 @@ const dunes = (): Ground => groundAt(placeUp('sand'), { metres: 34, relief: 3, m
 const meadow = (): Ground => groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1 });
 const snowfield = (): Ground => groundAt(placeUp('snow'), { metres: 40, relief: 3, most: 0.14 });
 
-const sand = (): Form => {
-  const ground = dunes();
-  return joined(ground.form, stood(cactus(), 0.95, ground, 0.12, 0.1, 0.5), stood(cactus(), 0.42, ground, -0.55, -0.3, 1.9));
-};
+const sand = (): Form => dunes().form;
 const grass = (): Form => {
   const ground = meadow();
   return joined(ground.form, grassOn(ground, 46, 1, 0.34), ...strewn(6, 2.2, 0.2, 0.75).map(([x, z], index) => flower(on(ground, x, z), 0.5 + 0.18 * scattered(index, 9), 5, index / 6)));

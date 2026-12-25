@@ -94,7 +94,7 @@ test('a way built through trees, on a rock or in the meadow, is left free by the
   }
 });
 
-test('grass, flowers and cacti stay off the ground under every low stair and bridge', () => {
+test('grass, flowers and pillars stay off the ground under every low stair and bridge', () => {
   assert.ok(low.length > 100);
   for (const { up } of low) assert.ok(groundMap.pathMetres(up) < TREAD.bare, `${groundMap.pathMetres(up)} m`);
 });

@@ -1,4 +1,4 @@
-/** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Paved ground counts as path, so nothing grows through its stones. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, cacti, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
+/** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Paved ground counts as path, so nothing grows through its stones. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, pillars, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { add, dot, normalize, sub, type Vec3 } from '../math/vec3.ts';
 import { dominantFace, FACES, unwarp } from './cube-sphere.ts';

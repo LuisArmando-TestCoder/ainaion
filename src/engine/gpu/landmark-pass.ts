@@ -1,4 +1,4 @@
-/** @central The pass that scatters and draws the cacti and stone pillars of the sand, on the shared scattered pass. */
+/** @central The pass that scatters and draws the stone pillars of the sand, on the shared scattered pass. */
 import { layoutOf } from '../world/grass-field.ts';
 import { LANDMARK_FLOATS, LANDMARK_VERTICES, LANDMARKS, PILLARS } from '../world/sand-landmarks.ts';
 import { createScatteredPass, type GrassPass } from './scattered-pass.ts';

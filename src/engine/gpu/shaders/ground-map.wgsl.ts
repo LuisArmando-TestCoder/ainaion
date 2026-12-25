@@ -8,7 +8,7 @@ export const TREAD = {
   frays: 0.35,
   frayMetres: 0.9,
   flowersFrom: 1.1,
-  cactiFrom: 2.2,
+  pillarsFrom: 2.2,
 } as const;
 
 export const GROUND_MAP_WGSL = `

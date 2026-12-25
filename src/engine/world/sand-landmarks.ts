@@ -1,4 +1,4 @@
-/** @central What stands in the open sand: cacti and stone pillars. Both are built from a few tubes swept along curves rather than grown by recursion: a cactus is a ribbed trunk with arms that reach out and turn upward, a pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
+/** @central What stands in the open sand: stone pillars, built from a few tubes swept along curves. A pillar is a shaft on a base with a capital, or a broken shaft with its drums fallen beside it. Pillars stand on a regular grid inside pillar fields, so they read as colonnades. */
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import type { GrassLayer } from './grass-field.ts';
@@ -40,26 +40,6 @@ export const LANDMARK_LIGHT = {
   darkAtFoot: 0.6,
 } as const;
 
-export const CACTI = {
-  share: 0.16,
-  heightMin: 1.5,
-  heightMax: 4.4,
-  radius: 0.2,
-  radiusGrows: 0.05,
-  ribs: 4,
-  ribDepth: 0.16,
-  lean: 0.07,
-  armsMost: 4,
-  armFromHeight: 0.28,
-  armToHeight: 0.62,
-  armOutMin: 2.3,
-  armOutMax: 3.8,
-  armRiseMin: 0.22,
-  armRiseMax: 0.52,
-  armRadius: 0.7,
-  paint: 'moss',
-} as const;
-
 export const PILLARS = {
   fieldMetres: 150,
   fieldAbove: 0.18,
@@ -81,8 +61,6 @@ export const PILLARS = {
   drumAwayMax: 2.6,
   paint: 'ash',
 } as const;
-
-export const LANDMARK_KINDS = ['cactus', 'pillar'] as const;
 
 export const PILLAR_SEARCH = {
   directions: 6000,

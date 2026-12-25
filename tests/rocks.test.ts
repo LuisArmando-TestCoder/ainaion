@@ -4,7 +4,7 @@ import { createRockLists, ROCK_FINENESS } from '../src/engine/gpu/rock-lists.ts'
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { rockSurface } from '../src/engine/mesh/rock-surface.ts';
 import { planetGround } from '../src/engine/physics/index.ts';
-import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isCactusLand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, rockModels, rockTopAt, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
+import { biomeAt, buildPlanet, clearingsOf, clearOfGrounds, createForest, createRocks, gardenSites, GARDENS, inPillarField, isBareSand, NO_ROCK, PLANET, ringAround, ROCK_LAND, ROCK_NAMES, rockModels, rockTopAt, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const planet = buildPlanet(WORLD_SEED);
 const isClear = clearOfGrounds(planet);
@@ -20,14 +20,14 @@ test('the world has every kind of rock, from pebbles to mountains', () => {
   assert.ok(Math.max(...loose) > 20 * Math.min(...loose), 'meteors differ greatly in size');
 });
 
-test('no rock meets a garden, a sanctuary, water, a pillar, a cactus or another rock', () => {
+test('no rock meets a garden, a sanctuary, water, a pillar, bare sand or another rock', () => {
   const kept = [...gardenSites(WORLD_SEED).map(({ centre }) => ({ up: normalize(centre), metres: GARDENS.radius })), ...clearingsOf(WORLD_SEED).map(({ up, radius }) => ({ up, metres: radius }))];
   for (const rock of rocks.all) {
     assert.ok(kept.every(({ up, metres }) => apart(up, rock.up) > metres + rock.reach), `${rock.kind} in a ground`);
     for (const point of [rock.up, ...ringAround(rock.up, rock.reach, 6)]) {
       assert.ok(surfaceRadius(planet, point) > PLANET.radius + TERRAIN.seaLevel, `${rock.kind} in water`);
       if (MEADOW.includes(rock.kind)) continue;
-      assert.ok(!inPillarField(point, WORLD_SEED) && !isCactusLand(point, WORLD_SEED), `${rock.kind} among pillars or cacti`);
+      assert.ok(!inPillarField(point, WORLD_SEED) && !isBareSand(point, WORLD_SEED), `${rock.kind} among pillars or on bare sand`);
     }
   }
   const large = rocks.all.filter(({ reach }) => reach > 0.8);

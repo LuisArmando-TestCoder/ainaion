@@ -1,4 +1,4 @@
-/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, cacti and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. */
+/** @central Where every rock of the world stands. Four tiers of cells cover the planet: giants, the pillars of the meadow, large rocks and small ones, each rock wholly inside its own cell, so that one look at one cell per tier tells what stands at a point. A rock is only planted where its whole foot is clear of gardens, sanctuaries, water, pillars, bare sand and whatever else the caller keeps free, and where no larger rock already stands. ROCK_TIERS holds how many and how large, ROCK_LAND where they gather. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
@@ -10,7 +10,7 @@ import { ringAround } from './places.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
 import { NO_ROCK, ROCK_KINDS, ROCK_NAMES, ROCK_VARIANTS, type RockKind, type RockModel, rockModels, rockTopAt } from './rock-shapes.ts';
 import { inPillarField } from './sand-landmarks.ts';
-import { isCactusLand, isCanyon } from './sand-land.ts';
+import { isBareSand, isCanyon } from './sand-land.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { FULL_TURN } from './turns.ts';
 
@@ -134,7 +134,7 @@ interface Plot {
   readonly mayTower: (up: Vec3) => boolean;
 }
 
-const isUnshared = (point: Vec3, seed: number): boolean => !isCactusLand(point, seed) && !inPillarField(point, seed, -ROCK_LAND.pillarMargin);
+const isUnshared = (point: Vec3, seed: number): boolean => !isBareSand(point, seed) && !inPillarField(point, seed, -ROCK_LAND.pillarMargin);
 
 function mayReach(land: Land, planet: Planet): (point: Vec3) => boolean {
   return (point) => {

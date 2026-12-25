@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { biomeAt } from '../src/engine/world/biome.ts';
-import { CACTI, inPillarField, LANDMARK_TUBES, LANDMARK_VERTICES, nearestPillarField, PILLARS } from '../src/engine/world/sand-landmarks.ts';
+import { inPillarField, LANDMARK_TUBES, LANDMARK_VERTICES, nearestPillarField, PILLARS } from '../src/engine/world/sand-landmarks.ts';
 import { paintOf } from '../src/engine/world/palettes.ts';
 import { surfaceHeight } from '../src/engine/world/ground.ts';
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
@@ -21,13 +21,12 @@ test('every seed has a pillar field in open, dry sand, and the search always fin
   }
 });
 
-test('cacti and pillars are painted from the palette that rules the sand', () => {
-  assert.doesNotThrow(() => paintOf('sand', CACTI.paint));
+test('pillars are painted from the palette that rules the sand', () => {
   assert.doesNotThrow(() => paintOf('sand', PILLARS.paint));
 });
 
-test('a landmark is five swept tubes: a cactus has room for its trunk and every arm, a pillar for shaft, base, capital and two drums', () => {
-  assert.equal(LANDMARK_TUBES.tubes, 1 + CACTI.armsMost);
+test('a landmark is five swept tubes: a pillar has room for shaft, base, capital and two drums', () => {
+  assert.equal(LANDMARK_TUBES.tubes, 5);
   assert.equal(LANDMARK_VERTICES, LANDMARK_TUBES.tubes * LANDMARK_TUBES.sides * LANDMARK_TUBES.segments * 6);
   assert.ok(PILLARS.heightMin * PILLARS.brokenKeeps * 0.5 > PILLARS.baseHeight, 'a broken pillar would be shorter than its own base');
 });
