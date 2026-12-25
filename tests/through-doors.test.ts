@@ -8,7 +8,7 @@ import { createNightwings, NIGHTWING_NIGHTS } from '../src/app/nightwings.ts';
 import { GIANT, LITTLE_GIANT, parseGiant } from '../src/engine/life/index.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createLittleGiant, createTrodden, type Giants } from '../src/engine/physics/index.ts';
-import { type CaveView, eyesThrough, giantPrintsIn, metresFromNearest, PLANET, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { type CaveView, eyesThrough, giantPrintsIn, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const asset = parseGiant(readFileSync('assets/giant.bin'));
 const FIELD_OF_VIEW = 1;
@@ -32,6 +32,13 @@ test('through an open door the way is as long as it looks, from either side, and
   assert.ok(Math.abs(metresFromNearest(eyesThrough(inFront(far, 5), pair), inFront(near, 3)) - 8) < 1e-6);
   assert.deepEqual(eyesThrough(eye, null), [eye]);
   assert.deepEqual(eyesThrough(eye, { near: { ...near, openness: 0 }, far: { ...far, openness: 0 } }), [eye]);
+});
+
+test('a door too far away to be seen brings nothing beyond it nearer', () => {
+  const justSeen = inFront(near, PORTAL.farthestSeen - 1);
+  const outOfSight = inFront(near, PORTAL.farthestSeen + 1);
+  assert.equal(eyesThrough(justSeen, pair).length, 2);
+  assert.deepEqual(eyesThrough(outOfSight, pair), [outOfSight]);
 });
 
 const littleOneBeyond = (doors: PortalPair | null): ReturnType<typeof createShownLittleGiant> => {

@@ -1,10 +1,10 @@
-/** @central How far away something looks when a portal stands open. Whoever looks through a door sees what is beyond as if standing before the other door, so every distance that decides whether or how finely something is drawn is the shortest of the straight one and the ones through the doors. */
+/** @central How far away something looks when a portal stands open. Whoever looks through a door sees what is beyond as if standing before the other door, so every distance that decides whether or how finely something is drawn is the shortest of the straight one and the ones through the doors. A door too far away to be seen is no way to look: it changes nothing. */
 import { distanceBetween, type Vec3 } from '../math/index.ts';
-import { doorwaysOf, inPortal, passageThrough, type PortalPair } from './portal.ts';
+import { doorwaysOf, inPortal, passageThrough, PORTAL, type PortalPair } from './portal.ts';
 
 export function eyesThrough(eye: Vec3, pair: PortalPair | null): readonly Vec3[] {
   if (!pair || pair.near.openness === 0) return [eye];
-  const before = doorwaysOf(pair).filter(({ entry }) => inPortal(entry, eye)[2] > 0);
+  const before = doorwaysOf(pair).filter(({ entry }) => inPortal(entry, eye)[2] > 0 && distanceBetween(entry.origin, eye) <= PORTAL.farthestSeen);
   return [eye, ...before.map(({ entry, exit }) => passageThrough(entry, exit).point(eye))];
 }
 
