@@ -1,4 +1,4 @@
-/** @central The plain shapes everything built on the mountains is made of, as triangles: blocks that may lean inwards, turned shapes, sticks and hanging cloths. A vertex holds its place, its normal, its colour, and one number for its matter and the way its piece runs, so wood can show its grain along every beam, post and board (`paintedAs`). Shapes are given in their own flat space, and a Place lays every point of it where it belongs, so what is built may follow the curve of the planet. */
+/** @central The plain shapes everything built on the mountains is made of, as triangles: blocks that may lean inwards, turned shapes, sticks and hanging cloths. A vertex holds its place, its normal, its colour, and one number for its matter and the way its piece runs, so wood can show its grain along every beam, post and board (`paintedAs`). A block leaves out the face that `touches` the floor or the ceiling, because two faces in one place flicker; whatever is seen from below must touch the ceiling or nothing, or one looks into it. Shapes are given in their own flat space, and a Place lays every point of it where it belongs, so what is built may follow the curve of the planet. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const WORK_VERTEX_FLOATS = 10;
@@ -89,9 +89,10 @@ export interface Block {
   readonly half: readonly [front: number, side: number];
   readonly tall: number;
   readonly leans?: number;
+  readonly touches?: 'floor' | 'ceiling' | 'nothing';
 }
 
-export function block(works: Works, place: Place, { at: [front, low, side], half: [deep, wide], tall, leans = 0 }: Block, paint: Paint, matter: WorkMatter): void {
+export function block(works: Works, place: Place, { at: [front, low, side], half: [deep, wide], tall, leans = 0, touches = 'floor' }: Block, paint: Paint, matter: WorkMatter): void {
   const corner = (f: number, s: number, isTop: boolean): Vec3 => place(front + f * (deep - (isTop ? leans : 0)), low + (isTop ? tall : 0), side + s * (wide - (isTop ? leans : 0)));
   const middle = place(front, low + tall / 2, side);
   const round = [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const;
@@ -101,8 +102,9 @@ export function block(works: Works, place: Place, { at: [front, low, side], half
     const [nextF, nextS] = round[(index + 1) % 4]!;
     face([corner(f, s, false), corner(nextF, nextS, false), corner(nextF, nextS, true), corner(f, s, true)]);
   });
-  const top = round.map(([f, s]) => corner(f, s, true)) as [Vec3, Vec3, Vec3, Vec3];
-  face(top);
+  const level = (isTop: boolean): void => face(round.map(([f, s]) => corner(f, s, isTop)) as [Vec3, Vec3, Vec3, Vec3]);
+  if (touches !== 'ceiling') level(true);
+  if (touches !== 'floor') level(false);
 }
 
 export function turnedShape(works: Works, place: Place, [front, side]: readonly [number, number], profile: readonly (readonly [height: number, radius: number])[], sides: number, paint: Paint, matter: WorkMatter): void {

@@ -1,17 +1,20 @@
-/** @central The inside of the great hall as triangles, in hall space: a brick floor, painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar where the white giant stands in gold between two golden spheres, like the stone spheres of Costa Rica, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. */
+/** @central The inside of the great hall as triangles, in hall space: a brick floor, painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar where the white giant stands in gold between two golden spheres, like the stone spheres of Costa Rica, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. Timbers that cross never share a height, or they flicker where they meet; `tests/temple-ceiling.test.ts` looks up from the floor and the galleries and fails when two faces lie in one place or a timber is open from below. */
 import { add, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { isGlazed, SHRINE } from '../world/shrine.ts';
 import type { Drape } from '../world/hangings.ts';
 import { altarGiant, type GiantSkin } from './giant-statue.ts';
 import { hangChimes, hangCloths } from './temple-hangings.ts';
 import { frame, inHall, railing, wallsOf } from './temple-shell.ts';
-import { block, finished, type Paint, type Place, quad, smoothTurned, stick, turnedShape, WORK_PAINT, type WorkMatter, type Works } from './work-shapes.ts';
+import { type Block, block, finished, type Paint, type Place, quad, smoothTurned, stick, turnedShape, WORK_PAINT, type WorkMatter, type Works } from './work-shapes.ts';
 
 const { hall, well, dome, door, column, altar, seat, censer, drum, bell, attendants, attendant, lanterns, gallery, flight, benches, bench } = SHRINE;
 
 export const HALL_THINGS = {
   coffer: 1.45,
   beam: { low: 9.2, tall: 0.55, half: 0.2 },
+  ribs: { front: 0.12, side: 0.11, clear: 0.02 },
+  brackets: { front: 9.27, side: 9.26 },
+  ledge: { beam: 0.1, gold: 0.13 },
   posts: { side: [-9.2, -5.55, -1.85, 1.85, 5.55, 9.2], across: [-12.2, -7.5, -2.5, 2.5, 7.5, 12.2], reach: 0.24 },
   props: { front: [-7.2, -3, 3.1, 6.45], side: [-6.6, -2.6, 2.6, 6.6] },
   candles: [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4],
@@ -38,9 +41,9 @@ function brackets(works: Works, front: number, side: number, low: number): void 
   tiers.forEach(([deep, wide], tier) => {
     const height = low + tier * 0.17;
     const paint = tier % 2 === 0 ? WORK_PAINT.green : WORK_PAINT.blue;
-    block(works, inHall, { at: [front, height, side], half: [deep, 0.075], tall: 0.1 }, paint, 'painted');
-    block(works, inHall, { at: [front, height, side], half: [0.075, Math.max(wide, deep * 0.8)], tall: 0.1 }, paint, 'painted');
-    for (const [f, s] of [[deep, 0], [-deep, 0], [0, Math.max(wide, deep * 0.8)], [0, -Math.max(wide, deep * 0.8)]] as const) block(works, inHall, { at: [front + f, height + 0.09, side + s], half: [0.095, 0.095], tall: 0.09 }, WORK_PAINT.ochre, 'gold');
+    block(works, inHall, { at: [front, height, side], half: [deep, 0.075], tall: 0.1, touches: 'nothing' }, paint, 'painted');
+    block(works, inHall, { at: [front, height, side], half: [0.075, Math.max(wide, deep * 0.8)], tall: 0.1, touches: 'nothing' }, paint, 'painted');
+    for (const [f, s] of [[deep, 0], [-deep, 0], [0, Math.max(wide, deep * 0.8)], [0, -Math.max(wide, deep * 0.8)]] as const) block(works, inHall, { at: [front + f, height + 0.09, side + s], half: [0.095, 0.095], tall: 0.09, touches: 'nothing' }, WORK_PAINT.ochre, 'gold');
   });
 }
 
@@ -49,20 +52,21 @@ function room(works: Works): void {
   for (const wall of wallsOf(inHall)) {
     const { at, inner, half, panes, isLow, isFront } = wall;
     const inward = sub(at(0, 0, 0), at(1, 0, 0));
+    const facesFront = inward[0] !== 0;
     const [low, high] = isLow ? [0, hall.tall] : [hall.tall, well.tall];
     quad(works, [at(inner, -half, low), at(inner, half, low), at(inner, half, high), at(inner, -half, high)], WORK_PAINT.mural, 'mural', inward);
-    const band = (from: number, to: number, height: number, tall: number, deep: number, paint: Paint, matter: WorkMatter): void => block(works, (a, h, b) => at(inner - deep + a, b, h), { at: [0, height, (from + to) / 2], half: [deep, (to - from) / 2], tall }, paint, matter);
+    const band = (from: number, to: number, height: number, tall: number, deep: number, paint: Paint, matter: WorkMatter, touches: NonNullable<Block['touches']>): void => block(works, (a, h, b) => at(inner - deep + a, b, h), { at: [0, height, (from + to) / 2], half: [deep, (to - from) / 2 - (facesFront ? 0 : 2 * deep)], tall, touches }, paint, matter);
     if (isLow) {
       for (const [from, to] of isFront ? ([[-half, -door.side - 0.2], [door.side + 0.2, half]] as const) : ([[-half, half]] as const)) {
-        band(from, to, 0, 0.8, 0.035, WORK_PAINT.timber, 'wood');
-        band(from, to, 0.8, 0.09, 0.07, WORK_PAINT.lacquer, 'lacquer');
-        band(from, to, 0, 0.16, 0.06, WORK_PAINT.maroon, 'lacquer');
+        band(from, to, 0, 0.8, 0.035, WORK_PAINT.timber, 'wood', 'floor');
+        band(from, to, 0.8, 0.09, 0.07, WORK_PAINT.lacquer, 'lacquer', 'nothing');
+        band(from, to, 0, 0.16, 0.06, WORK_PAINT.maroon, 'lacquer', 'floor');
       }
-      band(-half, half, T.beam.low + 0.42, 0.38, 0.1, WORK_PAINT.blue, 'painted');
+      band(-half, half, T.beam.low + 0.42, 0.38, 0.1, WORK_PAINT.blue, 'painted', 'ceiling');
     } else {
-      band(-half, half, hall.tall, 0.5, 0.1, WORK_PAINT.blue, 'painted');
-      band(-half, half, 11.6, 0.22, 0.08, WORK_PAINT.green, 'painted');
-      band(-half, half, well.tall - 0.3, 0.3, 0.1, WORK_PAINT.green, 'painted');
+      band(-half, half, hall.tall, 0.5, 0.1, WORK_PAINT.blue, 'painted', 'nothing');
+      band(-half, half, 11.6, 0.22, 0.08, WORK_PAINT.green, 'painted', 'nothing');
+      band(-half, half, well.tall - 0.3, 0.3, 0.1, WORK_PAINT.green, 'painted', 'ceiling');
     }
     for (const pane of panes) frame(works, wall, pane, inner, pane.shape === 'rose' ? 0.22 : 0.1, -0.06, isGlazed(pane) ? WORK_PAINT.gold : WORK_PAINT.lacquer, isGlazed(pane) ? 'gold' : 'lacquer');
   }
@@ -76,14 +80,14 @@ function timberwork(works: Works): void {
       smoothTurned(works, inHall, [front, side], COLUMN_FOOT, 24, WORK_PAINT.marble, 'stone');
       smoothTurned(works, inHall, [front, side], [[0.28, column.reach], [4, column.reach * 0.98], [T.beam.low, column.reach * 0.9]], 24, WORK_PAINT.lacquer, 'lacquer');
       for (const height of [0.36, 4.7, 8.1]) smoothTurned(works, inHall, [front, side], [[height, column.reach + 0.005], [height + 0.03, column.reach + 0.03], [height + 0.3, column.reach + 0.03], [height + 0.33, column.reach + 0.005]], 24, WORK_PAINT.gold, 'gold');
-      brackets(works, front, side, hall.tall - 0.72);
+      brackets(works, front, side, T.brackets.front);
     }
   }
   const { low, tall, half } = T.beam;
   const beam = (from: readonly [number, number], to: readonly [number, number], height: number = low, thick: number = half, deep: number = tall): void => {
     const [front, side] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
     const [f, s] = [Math.abs(to[0] - from[0]) / 2, Math.abs(to[1] - from[1]) / 2];
-    block(works, inHall, { at: [front, height, side], half: [Math.max(f, thick), Math.max(s, thick)], tall: deep }, WORK_PAINT.blue, 'painted');
+    block(works, inHall, { at: [front, height, side], half: [Math.max(f, thick), Math.max(s, thick)], tall: deep, touches: 'nothing' }, WORK_PAINT.blue, 'painted');
   };
   for (const sign of [1, -1]) {
     beam([sign * column.front, -hall.side], [sign * column.front, hall.side]);
@@ -92,11 +96,11 @@ function timberwork(works: Works): void {
     beam([-column.front, sign * column.side], [column.front, sign * column.side], low - 0.5, 0.12, 0.34);
     for (const front of T.posts.side) {
       smoothTurned(works, inHall, [front, sign * (hall.side - 0.02)], [[0, T.posts.reach], [hall.tall, T.posts.reach * 0.92]], 12, WORK_PAINT.lacquer, 'lacquer');
-      brackets(works, front, sign * (hall.side - 0.1), hall.tall - 0.72);
+      brackets(works, front, sign * (hall.side - 0.1), T.brackets.front);
     }
     for (const side of T.posts.across) {
       smoothTurned(works, inHall, [sign * (hall.front - 0.02), side], [[0, T.posts.reach], [hall.tall, T.posts.reach * 0.92]], 12, WORK_PAINT.lacquer, 'lacquer');
-      brackets(works, sign * (hall.front - 0.1), side, hall.tall - 0.72);
+      brackets(works, sign * (hall.front - 0.1), side, T.brackets.side);
     }
   }
 }
@@ -111,16 +115,16 @@ function galleries(works: Works): void {
   floor(front, hall.front + hall.wall, -hall.side, hall.side);
   for (const sign of [1, -1]) {
     floor(-hall.front, front, Math.min(sign * side, sign * hall.side), Math.max(sign * side, sign * hall.side));
-    block(works, inHall, { at: [(front - hall.front) / 2, under - 0.22, sign * side], half: [(front + hall.front) / 2, 0.1], tall: thick + 0.24 }, WORK_PAINT.blue, 'painted');
-    block(works, inHall, { at: [(front - hall.front) / 2, level - 0.02, sign * side], half: [(front + hall.front) / 2, 0.13], tall: 0.05 }, WORK_PAINT.gold, 'gold');
+    block(works, inHall, { at: [(front + T.ledge.beam - hall.front) / 2, under - 0.22, sign * side], half: [(front + T.ledge.beam + hall.front) / 2, T.ledge.beam], tall: thick + 0.24, touches: 'nothing' }, WORK_PAINT.blue, 'painted');
+    block(works, inHall, { at: [(front + T.ledge.gold - hall.front) / 2, level - 0.02, sign * side], half: [(front + T.ledge.gold + hall.front) / 2, T.ledge.gold], tall: 0.05, touches: 'nothing' }, WORK_PAINT.gold, 'gold');
     const edge = sign * (side + 0.02);
     railing(works, inHall, [-hall.front, level, edge], [flight.to, level, edge]);
     railing(works, inHall, [flight.landing, level, edge], [front, level, edge]);
     for (const at of T.props.front) prop(works, at, sign * side);
     flights(works, sign);
   }
-  block(works, inHall, { at: [front, under - 0.22, 0], half: [0.1, side], tall: thick + 0.24 }, WORK_PAINT.blue, 'painted');
-  block(works, inHall, { at: [front, level - 0.02, 0], half: [0.13, side], tall: 0.05 }, WORK_PAINT.gold, 'gold');
+  block(works, inHall, { at: [front, under - 0.22, 0], half: [T.ledge.beam, side - T.ledge.beam], tall: thick + 0.24, touches: 'nothing' }, WORK_PAINT.blue, 'painted');
+  block(works, inHall, { at: [front, level - 0.02, 0], half: [T.ledge.gold, side - T.ledge.gold], tall: 0.05, touches: 'nothing' }, WORK_PAINT.gold, 'gold');
   railing(works, inHall, [front, level, -side], [front, level, side], rail);
   for (const at of T.props.side) prop(works, front, at);
 }
@@ -156,19 +160,19 @@ function ceiling(works: Works): void {
   panel(-hall.front, hall.front, -hall.side, -well.side);
   panel(well.front, hall.front, -well.side, well.side);
   panel(-hall.front, -well.front, -well.side, well.side);
-  const rib = (from: Vec3, to: Vec3): void => {
+  const rib = (from: Vec3, to: Vec3, tall: number): void => {
     const middle = scale(add(from, to), 0.5);
-    block(works, inHall, { at: [middle[0], hall.tall - 0.12, middle[2]], half: [Math.max(0.05, Math.abs(to[0] - from[0]) / 2), Math.max(0.05, Math.abs(to[2] - from[2]) / 2)], tall: 0.12 }, WORK_PAINT.maroon, 'lacquer');
+    block(works, inHall, { at: [middle[0], hall.tall - tall, middle[2]], half: [Math.max(0.05, Math.abs(to[0] - from[0]) / 2), Math.max(0.05, Math.abs(to[2] - from[2]) / 2)], tall, touches: 'ceiling' }, WORK_PAINT.maroon, 'lacquer');
   };
-  const ribs = (half: number, gap: number, other: number, along: (a: number, b: number) => Vec3): void => {
+  const ribs = (half: number, gap: number, other: number, tall: number, along: (a: number, b: number) => Vec3): void => {
     for (let index = -Math.floor(half / T.coffer); index <= half / T.coffer; index++) {
       const at = index * T.coffer;
-      if (Math.abs(at) > gap) rib(along(at, -other), along(at, other));
-      else for (const sign of [1, -1]) rib(along(at, sign * (other === hall.side ? well.side : well.front)), along(at, sign * other));
+      if (Math.abs(at) > gap) rib(along(at, -other), along(at, other), tall);
+      else for (const sign of [1, -1]) rib(along(at, sign * ((other === hall.side ? well.side : well.front) + T.ribs.clear)), along(at, sign * other), tall);
     }
   };
-  ribs(hall.front, well.front, hall.side, (a, b) => [a, 0, b]);
-  ribs(hall.side, well.side, hall.front, (a, b) => [b, 0, a]);
+  ribs(hall.front, well.front, hall.side, T.ribs.side, (a, b) => [a, 0, b]);
+  ribs(hall.side, well.side, hall.front, T.ribs.front, (a, b) => [b, 0, a]);
 }
 
 function highDome(works: Works): void {
