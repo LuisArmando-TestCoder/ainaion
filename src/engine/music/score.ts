@@ -112,5 +112,6 @@ export function scoreBar(song: Song, bar: number, mood: Mood, swells: Swells = N
   const phraseEnds = phrase.at(-1)?.tick ?? 0;
   const high = phrase.map(({ tick, pitch, strength, weight, isLast, hasVibrato }): Note => ({ voice: 'high', tick, ...(isLast && { isLast }), ...(hasVibrato && { vibrato: isLast ? 'closing' : 'opening' }), ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder, weight }));
   const figure = figureFor(song, bar, bridge).map(({ tick, pitch, strength, weight }): Note => ({ voice: 'figure', tick, ticks: SCORE.highRings, pitches: [pitch], strength: strength * louder * (1 - SCORE.calmTakes * mood.calm), weight }));
-  return [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge), ...high, ...figure, ...(isGreat(swells) ? [] : middleCall(song, bar, phraseEnds, bridge ?? song.scale)), ...machineOf(song, bar, swells)];
+  const breaths = [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge)].filter(({ pitches }) => pitches.length > 0);
+  return [...breaths, ...high, ...figure, ...(isGreat(swells) ? [] : middleCall(song, bar, phraseEnds, bridge ?? song.scale)), ...machineOf(song, bar, swells)];
 }

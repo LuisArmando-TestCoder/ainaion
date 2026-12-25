@@ -161,6 +161,21 @@ function play(until: number, wantedAt: (now: number) => SongName, step = 1 / 30)
   return { notes: frames.flatMap(({ notes }) => notes), frames };
 }
 
+test('no voice is ever asked to play a chord without a note, whichever song passes into whichever', () => {
+  const names = Object.keys(SONGS) as SongName[];
+  const powers = [SCORE.power.least, 1].map((power) => ({ power, choir: 1, isSlow: false }));
+  names.forEach((from) =>
+    names.forEach((to) => {
+      const bridge = sharedNotes(SONGS[from].scale, SONGS[to].scale);
+      powers.forEach((swells) =>
+        Array.from({ length: 4 * FOUR }, (_, bar) => scoreBar(SONGS[from], bar, RESTED_MOOD, swells, bridge)).flat().forEach(({ voice, pitches }) => {
+          assert.ok(pitches.length > 0 && pitches.every(Number.isFinite), `${voice} of ${from} on its way to ${to} plays [${pitches.join(', ')}]`);
+        }),
+      );
+    }),
+  );
+});
+
 test('one song becomes the next: both sound at crossing paces on shared notes, then the old one thins out and ends', () => {
   const { notes, frames } = play(120, (now) => (now < 40 ? 'meadow' : 'dunes'));
   const both = frames.filter(({ parts }) => parts.length === 2);
