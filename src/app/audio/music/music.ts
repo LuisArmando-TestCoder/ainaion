@@ -1,0 +1,152 @@
+/** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. The music keeps a clock of its own that runs a little faster when he hurries, so its tempo can lean without breaking the bars. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
+import { createRng } from '../../../engine/rng/index.ts';
+import { createConductor, type Listening, type PartHeard, QUIET, RESTED_MOOD, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
+import { mixFor, swellsFor } from './mix.ts';
+import { INSTRUMENTS } from './timbres.ts';
+import { handsOf } from './vibrato.ts';
+import { brassWave, duckUnder, middleWave, playBass, playBrass, playChoir, playHat, playHigh, playKick, playMiddle, playSnare } from './voices.ts';
+
+export const MUSIC = {
+  echo: { seconds: 5.5, fallsBySeconds: 4.6, delays: [0.0313, 0.0379, 0.0427, 0.0491, 0.0571, 0.0647, 0.0719, 0.0811], darkens: 0.32, restsFrom: 0.7, seed: 31 } satisfies EchoShape,
+  echoLevel: 0.7,
+  highFrom: 260,
+  followSeconds: 0.25,
+  fadesSeconds: 1.2,
+  lingersSeconds: 9,
+  longestPause: 0.25,
+  silentAbove: 0.99,
+  orbitSeconds: 23,
+  ceiling: { threshold: -16, knee: 12, ratio: 3, attack: 0.02, release: 0.3 },
+  seed: 77,
+} as const;
+
+const RINGING: readonly Voice[] = ['high', 'figure', 'choir'];
+
+export interface Music {
+  readonly listen: (listening: Listening) => void;
+  readonly play: () => readonly TimedNote[];
+}
+
+interface Gates {
+  readonly into: Readonly<Record<Voice, GainNode>>;
+  readonly ducked: GainNode;
+  heardAt: number;
+}
+
+export function createMusic(context: BaseAudioContext, into: AudioNode, noise: AudioBuffer): Music {
+  const random = createRng(MUSIC.seed);
+  const conductor = createConductor();
+  const whole = new GainNode(context, { gain: 0 });
+  const night = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.3, frequency: 16000 });
+  whole.connect(night).connect(new DynamicsCompressorNode(context, MUSIC.ceiling)).connect(into);
+  const echoLevel = new GainNode(context, { gain: MUSIC.echoLevel });
+  echoLevel.connect(whole);
+  const echo = createEnclosedEcho(context, echoLevel, MUSIC.echo);
+  const buses = Object.fromEntries(VOICE_NAMES.map((voice) => [voice, new GainNode(context)])) as Record<Voice, GainNode>;
+  const clearness = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.4, frequency: 9000 });
+  const wandering = new StereoPannerNode(context);
+  const lowCut = new BiquadFilterNode(context, { type: 'highpass', Q: 0.5, frequency: MUSIC.highFrom });
+  RINGING.forEach((voice) => buses[voice].connect(lowCut));
+  lowCut.connect(clearness).connect(wandering).connect(whole);
+  VOICE_NAMES.filter((voice) => !RINGING.includes(voice)).forEach((voice) => buses[voice].connect(whole));
+  const waves = { brass: brassWave(context), middle: middleWave(context) };
+  const gates = new Map<number, Gates>();
+  let heard: Listening | null = null;
+  let listening = QUIET;
+  let played = 0;
+  let mood = RESTED_MOOD;
+  let last = context.currentTime;
+
+  const gatesOf = ({ id, song }: Pick<PartHeard, 'id' | 'song'>): Gates => {
+    const known = gates.get(id);
+    if (known) return known;
+    const { levels, echo: wet, machine } = SONGS[song];
+    const louder = machine?.louder ?? 1;
+    const shareOf = (voice: Voice): number => louder * (voice === 'high' || voice === 'figure' ? levels.high : voice === 'middle' || voice === 'brass' ? levels[voice] : 1);
+    const ducked = new GainNode(context);
+    ducked.connect(buses.bass);
+    const opened = Object.fromEntries(
+      VOICE_NAMES.map((voice) => {
+        const gate = new GainNode(context, { gain: 0 });
+        gate.connect(new GainNode(context, { gain: shareOf(voice) })).connect(voice === 'bass' ? ducked : buses[voice]);
+        return [voice, gate];
+      }),
+    ) as Record<Voice, GainNode>;
+    RINGING.forEach((voice) => opened[voice].connect(new GainNode(context, { gain: wet * shareOf(voice) })).connect(echoSend));
+    const made = { into: opened, ducked, heardAt: context.currentTime };
+    gates.set(id, made);
+    return made;
+  };
+  const echoSend = new GainNode(context);
+  echoSend.connect(echo.input);
+
+  const strike = (note: TimedNote): void => {
+    if (note.at < context.currentTime) return;
+    const song = SONGS[note.song];
+    const { into: gate, ducked } = gatesOf({ id: note.part, song: note.song });
+    const pluck = (timbre: Timbre, players: number): void => playHigh(context, gate[note.voice], INSTRUMENTS[timbre], note, random() * 2 - 1, handsOf(players, random));
+    const play: Readonly<Record<Voice, () => void>> = {
+      high: () => pluck(song.timbre, song.players),
+      figure: () => song.figure && pluck(song.figure.timbre, 1),
+      choir: () => playChoir(context, gate.choir, waves.brass, note),
+      brass: () => playBrass(context, gate.brass, waves.brass, note),
+      middle: () => playMiddle(context, gate.middle, waves.middle, noise, note),
+      kick: () => {
+        playKick(context, gate.kick, note);
+        if (song.machine?.ducks) duckUnder(ducked.gain, song.machine.ducks, note.at);
+      },
+      snare: () => playSnare(context, gate.snare, noise, note),
+      hat: () => playHat(context, gate.hat, noise, note),
+      bass: () => song.machine && playBass(context, gate.bass, song.machine, note.bar, note),
+    };
+    play[note.voice]();
+  };
+
+  const release = (now: number, parts: readonly PartHeard[]): void => {
+    parts.forEach((part) => {
+      const { into: gate } = gatesOf(part);
+      VOICE_NAMES.forEach((voice) => gate[voice].gain.setTargetAtTime(part.presence, now, MUSIC.fadesSeconds));
+      gates.get(part.id)!.heardAt = now;
+    });
+    for (const [id, { into: gate, heardAt }] of gates) {
+      if (parts.some((part) => part.id === id)) continue;
+      VOICE_NAMES.forEach((voice) => gate[voice].gain.setTargetAtTime(0, now, MUSIC.fadesSeconds));
+      if (now - heardAt < MUSIC.lingersSeconds) continue;
+      VOICE_NAMES.forEach((voice) => gate[voice].disconnect());
+      gates.delete(id);
+    }
+  };
+
+  return {
+    listen: (now) => {
+      if (!heard) listening = now;
+      heard = now;
+    },
+    play: () => {
+      const now = context.currentTime;
+      const passed = now - last;
+      const seconds = Math.min(MUSIC.longestPause, passed);
+      last = now;
+      echo.open();
+      played += passed * listening.tempo;
+      listening = sway(listening, heard ?? QUIET, seconds);
+      mood = stepMood(mood, listening, seconds);
+      const { tempo } = listening;
+      const { notes: written, parts } = conductor.step(played, listening.song, mood, swellsFor(listening));
+      const notes = written.map((note) => ({ ...note, at: now + (note.at - played) / tempo, seconds: note.seconds / tempo, bar: note.bar / tempo }));
+      const mixed = mixFor(listening, mood);
+      const follow = (param: AudioParam, value: number): void => void param.setTargetAtTime(value, now, MUSIC.followSeconds);
+      release(now, parts);
+      VOICE_NAMES.forEach((voice) => follow(buses[voice].gain, mixed.levels[voice]));
+      follow(clearness.frequency, mixed.highHertz);
+      follow(night.frequency, mixed.wholeHertz);
+      follow(echoSend.gain, mixed.echo * mixed.levels.high);
+      follow(wandering.pan, 0.7 * listening.dread * Math.sin((2 * Math.PI * now) / MUSIC.orbitSeconds));
+      follow(whole.gain, mixed.level);
+      if (listening.silence >= MUSIC.silentAbove) return [];
+      notes.forEach(strike);
+      return notes;
+    },
+  };
+}

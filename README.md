@@ -51,6 +51,18 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - `app/glance.ts` lets the pilot look round in hyperdrive: drag, or hold C to look back.
 - A page with `data-opens="hyperdrive"` on its body starts in the ship and leaps by itself.
 
+## Music
+
+- `engine/music/songs.ts` is the place to change the music. Each place, creature, cave climate and stage of the ship is one song: its notes, its two harmonies, its tempo, its instrument, a soft figure under the melody, and for each of the four sections of a theme the finest grid (up to 64), the ornaments and where the vibrato falls.
+- A bar has 64 ticks. A phrase is one bar played four times, four of those make a theme and four themes make a round.
+- `phrases.ts` writes the melodies, `score.ts` lays out one bar for all voices and `conductor.ts` carries one song into the next as a polyrhythm. They are pure and replay the same.
+- `app/moments.ts` lists the moments that matter. Brass and full deep bass sound only in them.
+- `app/listening.ts` decides which song the world asks for, how fast it goes, and where music or world fall silent. `app/audio/music` plays it. Only high voices go to the echo.
+- Only the ship and the white giant may have drums. Everywhere else the type forbids them.
+- His breathing makes no sound. Its rhythm and depth reach the music as tiredness.
+- `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
+- Tests: `tests/music` and `tests/listening`.
+
 ## Layout
 
 ```
@@ -60,6 +72,7 @@ src/engine/anim     procedural walk cycle (pure pose math)
 src/engine/camera   camera profiles, state stack, rig with collision, shake (pure math)
 src/engine/physics  walker on the voxel planet, footprints, simulation
 src/engine/gpu      the only code that touches WebGPU: passes, shaders, cloud noise bake
+src/engine/music    the composer: songs, phrases, score and conductor (pure)
 src/engine/clock    fixed 60 Hz step loop and stopwatch (the only places time is read)
 src/engine/rng      seeded RNG (the only randomness)
 src/engine/math     vectors and matrices

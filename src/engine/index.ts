@@ -7,6 +7,7 @@ export * as gpu from './gpu/index.ts';
 export * as life from './life/index.ts';
 export * as math from './math/index.ts';
 export * as mesh from './mesh/index.ts';
+export * as music from './music/index.ts';
 export * as physics from './physics/index.ts';
 export * as rng from './rng/index.ts';
 export * as world from './world/index.ts';
