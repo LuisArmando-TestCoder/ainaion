@@ -101,3 +101,27 @@ test('legs keep their length over the steps', () => {
     for (const side of SIDES) assert.ok(Math.abs(distanceBetween(body[`hip${side}`], body[`knee${side}`]) - LIMB.thigh) < 0.02, `a thigh of ${distanceBetween(body[`hip${side}`], body[`knee${side}`]).toFixed(3)}`);
   }
 });
+
+test('a portal in the middle of the steps takes the ride along: the body and the camera stay with the being', () => {
+  for (const farther of [2772, 30, -12]) {
+    let lifted = 0;
+    const steps = stairs(...KINDS.carved, 1);
+    const simulation = createSimulation({ under: (direction) => ({ radius: lifted === 0 ? steps.under(direction).radius : lifted }) }, TOP);
+    simulation.teleport(TOP, EAST);
+    const walk = (ticks: number, each: () => void = () => undefined): void => {
+      for (let tick = 0; tick < ticks; tick++) {
+        simulation.step({ forward: PACES.walk, turn: 0 }, TICK);
+        each();
+      }
+    };
+    walk(240);
+    assert.notEqual(simulation.overSteps(), 0);
+    simulation.carry({ point: ([x, y, z]) => [x, y, z + farther], direction: (way) => way });
+    lifted = length(simulation.walker().position);
+    walk(90, () => {
+      const over = length(simulation.body().pelvis) - length(simulation.walker().position);
+      assert.ok(Math.abs(simulation.overSteps()) < 0.5, `${farther} m away the camera looks ${simulation.overSteps().toFixed(1)} m off the being`);
+      assert.ok(over > 0.45 && over < 1.2, `${farther} m away the hips are ${over.toFixed(2)} m over the feet`);
+    });
+  }
+});

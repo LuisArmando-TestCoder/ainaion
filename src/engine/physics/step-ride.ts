@@ -4,6 +4,7 @@ import { JOINTS, LIMB, SIDES, type BodyPose, type Joint, type Side } from '../bo
 import { solveTwoBone } from '../body/two-bone.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import type { Passage } from '../world/portal.ts';
 import { metresToLanding, swingProgress } from './turning.ts';
 import { aloft, sliding, STEP_DOWN, swimming, upOf, type Ground, type WalkerState } from './walker.ts';
 
@@ -159,3 +160,5 @@ export function rideOverSteps(ride: StepRide, pose: BodyPose, walker: WalkerStat
 }
 
 export const aboveTheStep = (ride: StepRide, walker: WalkerState): number => (ride.share <= 0 ? 0 : (ride.line - length(walker.position)) * Math.min(1, ride.share * 2));
+
+export const carriedRide = (ride: StepRide, walker: WalkerState, { point }: Passage): StepRide => (ride.line === 0 ? ride : { ...ride, line: length(point(scale(upOf(walker), ride.line))) });

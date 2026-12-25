@@ -1,4 +1,4 @@
-/** @central Fails when the being cannot walk from the land into the caves and out again, when the picture jumps at the crossing, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
+/** @central Fails when the being cannot walk from the land into the caves and out again, when a picture on the way is black, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -7,10 +7,11 @@ import { add, scale } from '../src/engine/math/vec3.ts';
 
 const [folder] = process.argv.slice(2);
 const CAVES = 3000;
-const SIZE = { width: 640, height: 360 };
+const SIZE = folder ? { width: 640, height: 360 } : { width: 160, height: 90 };
 const EYES_ASIDE = 0.75;
-const STEP_SECONDS = 0.8;
-const MOST_STEPS = 14;
+const STEP_SECONDS = 0.4;
+const MOST_STEPS = 28;
+const DARKEST = 40;
 const LOADING_MILLISECONDS = 300000;
 
 const server = createServer(async (_, response) => response.setHeader('content-type', 'text/html').end(await readFile('dist/index.html')));
@@ -27,7 +28,16 @@ try {
   const heightNow = () => page.evaluate(() => Math.hypot(...window.ainaion.state().position));
   const whereNow = () => page.evaluate(({ across, inward }) => { const { position, blocked } = window.ainaion.state(); const along = (axis) => axis.reduce((sum, value, index) => sum + value * position[index], 0).toFixed(1); return `${along(across)} ${along(inward)} ${blocked}`; }, { across, inward });
   const picture = async (name) => {
-    const image = await page.evaluate(({ width, height }) => window.ainaion.capture(width, height), SIZE);
+    const { image, brightest } = await page.evaluate(async ({ width, height }) => {
+      const taken = await window.ainaion.capture(width, height);
+      const shown = new Image();
+      shown.src = taken;
+      await shown.decode();
+      const canvas = new OffscreenCanvas(width, height).getContext('2d');
+      canvas.drawImage(shown, 0, 0);
+      return { image: taken, brightest: canvas.getImageData(0, 0, width, height).data.reduce((most, value, index) => (index % 4 === 3 ? most : Math.max(most, value)), 0) };
+    }, SIZE);
+    if (brightest < DARKEST) failures.add(`${name} is black: its brightest point is ${brightest} of 255`);
     if (folder) await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
   };
   const walk = async (name, stand, way, hasArrived) => {
@@ -53,8 +63,8 @@ try {
     if (!hasArrived(height)) failures.add(`${name}: after ${step} steps the being is still ${height.toFixed(1)} m from the middle of the planet`);
   };
   const onLand = (x, y, z) => add(mouth, add(scale(across, x), add(scale(up, y), scale(inward, z))));
-  await walk('in', onLand(0, 0, -7), 1, (height) => height > CAVES);
-  const inside = add(scale(up, 3200), scale(inward, 6));
+  await walk('in', onLand(0, 0, -2.5), 1, (height) => height > CAVES);
+  const inside = add(scale(up, 3200), scale(inward, 2.5));
   await walk('out', inside, -1, (height) => height < CAVES);
   for (const [place, isThere] of [['gallery', (height) => height > CAVES], ['cave', (height) => height < CAVES]]) {
     await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
