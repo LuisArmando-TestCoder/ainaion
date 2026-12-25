@@ -1,13 +1,14 @@
-/** @central How everything begins, step by step: what wakes the Wendigo, where it rises, how the being is led to its door and through it, where the door lets out from either side, and that the camera follows through, the door closes and the player is free at that moment. */
+/** @central How everything begins, step by step: where the Wendigo rises, how the being is led to its door and through it, where the door lets out from either side, and that the camera follows through, the door closes and the player is free at that moment and is told how to walk and look. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createMonster, type Monster, risingAt, stepMonster } from '../src/engine/life/index.ts';
 import { doorPair, PACES, throughDoor, WALK_SPEED, type WalkerState } from '../src/engine/physics/index.ts';
 import { comingOut, crossingOf, FIRST_HOME, inPortal, passageThrough, PLANET, PORTAL, sunDirection } from '../src/engine/world/index.ts';
-import { askedOf, createArrival, createLead, type Destination, gateBefore, type Passing, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from '../src/app/first-meeting.ts';
+import { createFirstHints, FIRST_HINTS } from '../src/app/first-hints.ts';
+import { createArrival, type Destination, gateBefore, type Passing, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from '../src/app/first-meeting.ts';
 import type { Controls } from '../src/app/input.ts';
-import { type MoveCommand, STILL } from '../src/app/steering.ts';
+import { STILL } from '../src/app/steering.ts';
 
 const STEP = 1 / 60;
 const TAU = 2 * Math.PI;
@@ -18,19 +19,23 @@ const turned = (angle: number): Vec3 => rotateAround(ahead, FIRST_HOME, angle);
 const out = normalize(tangentPart(sunDirection(0), FIRST_HOME));
 const destination: Destination = { direction: FIRST_HOME, toward: sunDirection(0), look: { aside: 0.22, up: 0.1 }, whalesAt: 100 };
 
-const pressing = (keys: Partial<MoveCommand>): MoveCommand => ({ ...STILL, ...keys });
+test('the being stands and waits until the Wendigo is there', () => {
+  const walker = { position: being, forward: ahead, speed: 0 } as WalkerState;
+  assert.deepEqual(walksToHost(walker, { ...createMonster(being, { ...ground, waterRadius: 0 }, 3), errand: 'sink' }), { forward: 0, turn: 0 });
+});
 
-test('the first key wakes the Wendigo, whichever of the four it is, and nothing else does', () => {
-  for (const key of [{ ahead: 1 }, { ahead: -1 }, { aside: 1 }, { aside: -1 }]) {
-    const lead = createLead(() => createMonster(being, { ...ground, waterRadius: 0 }, 3));
-    lead.hear(pressing({ jumping: true, sprinting: true }));
-    assert.equal(lead.hasBegun(), false);
-    assert.equal(askedOf(true, lead), 'walk');
-    lead.hear(pressing(key));
-    lead.hear(STILL);
-    assert.equal(lead.hasBegun(), true, 'a short press was forgotten');
-    assert.equal(askedOf(true, lead), 'nothing');
-  }
+test('a new player is told how to walk and how to look, each until it is done, and the rest goes a while later', () => {
+  const still = { move: STILL, orbit: 0.4, pitch: 0 };
+  const walking = { ...still, move: { ...STILL, ahead: 1 } };
+  const hints = createFirstHints();
+  for (let second = 0; second < 120; second++) assert.deepEqual(hints.step(still, 1), ['walk', 'look'], 'it left before anything was done');
+  assert.deepEqual(hints.step(walking, 1), ['look']);
+  assert.deepEqual(hints.step({ ...still, orbit: 0.45 }, 1), ['look'], 'a click counted as looking around');
+  assert.deepEqual(hints.step(still, FIRST_HINTS.lingersFor), []);
+  const other = createFirstHints();
+  other.step(still, 1);
+  assert.deepEqual(other.step({ ...still, orbit: 0.7 }, 1), ['walk']);
+  assert.deepEqual(other.step({ ...walking, orbit: 0.7 }, 1), []);
 });
 
 test('wherever the camera looks and wherever the being faces, it is led to the door from its own side and through its middle, without any key', () => {
@@ -123,14 +128,12 @@ test('from the door on the keys wait until it is gone, while the camera turns to
     shown = next;
   }
   assert.ok(Math.abs(shown.orbit - destination.look.aside) < 1e-9 && Math.abs(shown.pitch + destination.look.up) < 1e-9);
-  assert.equal(arrival.hasLooked(), false);
   const looked = createArrival(destination, out, seen);
   looked.controls({ ...own, ...looked.looks });
   const looking = { ...own, orbit: looked.looks.orbit + 0.2, pitch: 0.1 };
   looked.step(passing(3, false), 1);
   const { move, orbit, pitch } = looked.controls(looking);
   assert.deepEqual([move, orbit, pitch], [STILL, looking.orbit, looking.pitch], 'the camera was taken back');
-  assert.equal(looked.hasLooked(), true);
   looked.step(passing(3, true), STEP);
   assert.equal(looked.controls(looking), looking);
 });

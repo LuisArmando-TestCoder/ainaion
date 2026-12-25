@@ -1,4 +1,4 @@
-/** @central Films how everything begins, from the white room to the moment the player is free, with a visitor's own mouse and keys: node scripts/film-opening.mjs <folder> <page> <WxH> <seconds between pictures> <still|film>. Fails when a step does not happen in time. */
+/** @central Films how everything begins, from the white room to the moment the player is free, without touching anything: node scripts/film-opening.mjs <folder> <page> <WxH> <seconds between pictures> <still|film>. Fails when a step does not happen in time. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -46,10 +46,7 @@ const until = async (name, isSo, most) => {
 };
 
 try {
-  await until('asks', ({ asks }) => asks === 'walk', 15);
-  await page.keyboard.down('KeyW');
-  await pass(0.2);
-  await page.keyboard.up('KeyW');
+  await until('walks in', ({ errand }) => errand === 'rise', 8);
   await until('rises', ({ errand }) => errand === 'approach', 14);
   await until('approaches', ({ errand }) => errand === 'summon', 10);
   await until('is led through', ({ isInRoom }) => !isInRoom, 12);

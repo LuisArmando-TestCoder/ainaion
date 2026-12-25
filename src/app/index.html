@@ -58,7 +58,7 @@ __LOOK__
   #seat[data-help="sit"] [data-when="sit"], #seat[data-help="rise"] [data-when="rise"] { display: inline; }
   #glider:not([data-help="none"]) { opacity: 0.95; visibility: visible; transition: opacity 0.6s, visibility 0s; }
   #glider[data-shows="take"] [data-when="take"], #glider[data-shows="open"] [data-when="open"], #glider[data-shows="leap"] [data-when="leap"], #glider[data-shows="fly"] [data-when="fly"] { display: inline; }
-  body:is([data-menu="open"], :not([data-state="running"])) :is(#boat, #glider, #portal, #ways, #seat) { visibility: hidden !important; }
+  body:is([data-menu="open"], :not([data-state="running"])) :is(#boat, #glider, #portal, #ways, #seat, #invitation) { visibility: hidden !important; }
   body[data-ending="led"] #farewell { animation: farewell 16s 5s both; }
   body[data-ending="led"][data-asks] #farewell { animation: none; opacity: 0.9; }
   body[data-menu="open"] #farewell { visibility: hidden; }
@@ -85,11 +85,9 @@ __LOOK__
   body[data-aboard] #world { cursor: crosshair; }
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   body[data-state="loading"] { background: #f4f6f5; }
-  #invitation { position: fixed; z-index: 1; bottom: 11vh; left: var(--edge); right: var(--edge); text-align: center; color: #10231c; pointer-events: none; }
-  #invitation p { position: absolute; inset: auto 0 0; margin: 0; opacity: 0; transition: opacity 0.9s; }
-  #invitation[data-asks="walk"] [data-when="walk"] { opacity: 1; }
-  #invitation[data-asks="look"] [data-when="look"] { color: #fff; text-shadow: var(--legible); animation: passing 9s both; }
-  @keyframes passing { 0%, 100% { opacity: 0; } 12%, 85% { opacity: 1; } }
+  #invitation { position: fixed; z-index: 1; bottom: 11vh; left: var(--edge); right: var(--edge); text-align: center; color: #fff; text-shadow: var(--legible); pointer-events: none; }
+  #invitation p { margin: 0; line-height: 1.7; opacity: 0; transition: opacity 0.9s; }
+  #invitation[data-asks~="walk"] [data-when="walk"], #invitation[data-asks~="look"] [data-when="look"] { opacity: 1; }
   body[data-state="loading"] .corner { visibility: hidden; }
   body[data-state="running"] .corner { animation: arrive 1.2s; }
   @keyframes arrive { from { opacity: 0; } }
@@ -124,7 +122,7 @@ __LOOK__
   <div id="journey" role="status"><p data-line></p><p data-tally></p></div>
   <div id="ways" aria-label="Where the portal leads" hidden><button data-way="last" data-glass="tile" data-added aria-pressed="false" hidden>Last portal</button><button data-way="garden" data-glass="tile" data-added aria-pressed="false" hidden>Garden</button><button data-way="wood" data-glass="tile" data-added aria-pressed="false" hidden>Mossy wood</button><button data-way="sand" data-glass="tile" data-added aria-pressed="false" hidden>Sand</button><button data-way="snow" data-glass="tile" data-added aria-pressed="false" hidden>Snow</button><button data-way="canyon" data-glass="tile" data-added aria-pressed="false" hidden>Canyon</button><button data-way="mountain" data-glass="tile" data-added aria-pressed="false" hidden>Mountain</button><button data-way="temple" data-glass="tile" data-added aria-pressed="false" hidden>Temple</button><button data-way="sierra" data-glass="tile" data-added aria-pressed="false" hidden>Sierra</button><button data-way="water" data-glass="tile" data-added aria-pressed="false" hidden>Shore</button><button data-way="tree" data-glass="tile" data-added aria-pressed="false" hidden>Tree of light</button></div>
 </div>
-<div id="invitation" role="status" data-asks="nothing"><p data-when="walk">Press <b>W A S D</b> to walk</p><p data-when="look">Hold the mouse button and drag to look around</p></div>
+<div id="invitation" role="status" data-asks=""><p data-when="walk"><b>W A S D</b> to walk</p><p data-when="look">Hold the mouse button and drag to look around</p></div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

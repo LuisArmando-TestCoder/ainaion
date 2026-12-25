@@ -201,6 +201,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const wake = (): void => void (context instanceof AudioContext && context.state !== 'running' && context.state !== 'closed' && context.resume());
   window.addEventListener('keydown', wake, { signal });
   window.addEventListener('pointerdown', wake, { signal });
+  window.addEventListener('pointerup', wake, { signal });
   document.addEventListener('visibilitychange', wake, { signal });
 
   const pour = (sound: Pick<WaterSound, 'bubbles' | 'slap'>, start: number, into: AudioNode): void => {

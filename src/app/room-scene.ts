@@ -1,8 +1,8 @@
-/** @central The white room as the first scene: the being first walks in by itself, and from then on is steered and followed here by the very same input and camera that the world will use, so that nothing jumps when the world takes over. With a lead the player's keys are only heard, the lead moves the being, and the camera keeps the direction the player gave it, so that the being's back does not turn in front of whom it meets. */
+/** @central The white room as the first scene: the being first walks in by itself, and from then on is steered and followed here by the very same input and camera that the world will use, so that nothing jumps when the world takes over. With a lead the player's keys do nothing, the lead moves the being, and the camera keeps the direction the player gave it, so that the being's back does not turn in front of whom it meets. */
 import { normalize, sub, type Vec3 } from '../engine/math/index.ts';
 import type { WhiteRoomPass } from '../engine/gpu/index.ts';
 import type { Entrance } from './entrance.ts';
-import type { Lead } from './first-meeting.ts';
+import type { WalkerIntent, WalkerState } from '../engine/physics/index.ts';
 import type { FollowCamera } from './follow-camera.ts';
 import type { Input } from './input.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -20,7 +20,7 @@ export interface Guide {
   readonly camera: FollowCamera;
   readonly view: ViewHeading;
   readonly latch: HeadingLatch;
-  readonly lead?: Pick<Lead, 'hear' | 'intent'> | undefined;
+  readonly lead?: ((walker: WalkerState) => WalkerIntent) | undefined;
 }
 
 export interface RoomScene extends Scene {
@@ -45,7 +45,6 @@ export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: Wh
     camera.update(walker, { heading, yaw: orbit, pitch, zoom: Math.min(zoom, ROOM_ZOOM), resting: Math.abs(walker.speed) < RESTING_SPEED }, seconds);
   };
   const walkIn = (seconds: number): void => {
-    lead?.hear(input.read(seconds).move);
     if (room.isInhabited()) {
       simulation.step(entrance.intent(simulation.walker()), seconds);
       entrance.step(simulation.walker(), seconds);
@@ -57,13 +56,12 @@ export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: Wh
   };
   const steer = (seconds: number): void => {
     const controls = input.read(seconds);
-    lead?.hear(controls.move);
     const move = lead ? STILL : controls.move;
     const seen = camera.pose();
     const cameraForward = sub(seen.target, seen.eye);
     const steerBy = latch.reference(move, cameraForward, normalize(simulation.walker().position));
     const walker = simulation.walker();
-    simulation.step(lead ? lead.intent(walker) : steerIntent(move, steerBy, walker), seconds);
+    simulation.step(lead ? lead(walker) : steerIntent(move, steerBy, walker), seconds);
     heading = view.step(simulation.walker(), cameraForward, controls.looking || lead !== undefined, seconds);
     follow(seconds);
   };

@@ -20,7 +20,8 @@ import { profileFrames } from './profiler.ts';
 import { type CheatHour, type CheatPlace, hourOf, secondsUntil } from './cheats.ts';
 import { secondsToLight, STAIRS_VIEW, stairsViews } from './stairs-view.ts';
 import { freeGroundOn, landRadius, sitesOn, surveyPatiently, unpackSurvey } from './survey.ts';
-import { type Arrival, askedOf, createArrival, createLead, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore } from './first-meeting.ts';
+import { createFirstHints, type FirstHints, type Hint } from './first-hints.ts';
+import { type Arrival, createArrival, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from './first-meeting.ts';
 import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWhiteRoom, OPEN_SIGHT, ROOM_ZOOM } from './white-room.ts';
@@ -164,16 +165,16 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const camera = createFollowCamera({ clearShare, clear: (from, to) => clearShare(from, to) === 1 }, START_ZOOM);
   const view = createViewHeading(entrance.facing);
   const latch = createHeadingLatch();
-  const lead = createLead(room.simulation.monster);
-  const roomScene = createRoomScene(gpu.device, roomPass, room, entrance, { input, camera, view, latch, lead: meetsTheWendigo ? lead : undefined });
+  const roomScene = createRoomScene(gpu.device, roomPass, room, entrance, { input, camera, view, latch, lead: meetsTheWendigo ? (walker) => walksToHost(walker, room.simulation.monster()) : undefined });
   const invitation = document.getElementById('invitation');
-  const ask = (asked: ReturnType<typeof askedOf>): void => {
+  let firstHints: FirstHints | undefined;
+  const invite = (hints: readonly Hint[]): void => {
+    const asked = hints.join(' ');
     if (invitation && invitation.dataset.asks !== asked) invitation.dataset.asks = asked;
   };
   const stepInRoom = (seconds: number): void => {
     roomScene.step(seconds);
     room.simulation.seenFrom(camera.pose().eye);
-    ask(meetsTheWendigo ? askedOf(roomScene.isBeingSteered(), lead) : 'nothing');
   };
   let scene: Scene = { step: stepInRoom, draw: roomScene.draw };
   let paceOfTime = (): number => 1;
@@ -766,7 +767,6 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const enterWorld = (): void => {
     seeing = sightThrough(sight, travel.lag);
     scene = worldScene;
-    ask('nothing');
     if (!isFrozen) drawWorld = draw;
     roomPass.close();
     showWorld();
@@ -792,7 +792,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     isInRoom = true;
     let hasRisen = false;
     const riseInView = (): void => {
-      if (hasRisen || !lead.hasBegun() || !roomScene.isBeingSteered()) return;
+      if (hasRisen || !roomScene.isBeingSteered()) return;
       hasRisen = true;
       const { position } = room.simulation.walker();
       room.levelFloor();
@@ -805,7 +805,6 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       arrival = createArrival(destination, crossing.exit.normal, { heading, orbit, pitch });
       input.lookTo(arrival.looks.orbit, -arrival.looks.pitch);
       isInRoom = false;
-      ask('nothing');
       seeing = sightThrough(sight, travel.lag, () => OPEN_SIGHT);
       heading = arrival.heading;
       view.carry(() => heading);
@@ -837,10 +836,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       simulation.lullMonster();
       advance(seconds);
       if (!arrival?.isOver()) return;
-      const knowsToLook = arrival.hasLooked();
       arrival = undefined;
       enterWorld();
-      if (!knowsToLook) ask('look');
+      firstHints = createFirstHints();
     };
     return { step: (seconds) => (isInRoom ? stepBeforeDoor : stepAfterDoor)(seconds), draw: worldScene.draw };
   };
@@ -940,6 +938,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const own = input.read(seconds, making.isChoosing());
     const controls = arrival ? arrival.controls(own) : own;
     if (arrival) input.lookTo(controls.orbit, -controls.pitch);
+    if (firstHints) invite(firstHints.step(controls, seconds));
     const seen = travel.inBeingSpace(camera.pose());
     const cameraForward = sub(seen.target, seen.eye);
     simulation.seenFrom(seen.eye);
