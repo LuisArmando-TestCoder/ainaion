@@ -1,4 +1,4 @@
-/** @central The snow that falls where snow lies. Each layer fills a cube around the eye with flakes that hang in the world and wrap round at its sides, so walking through them never moves them. A current says how far the wind and their own weight have carried the flakes of one place. A view through a portal looks into another place with another way down, so it has a current of its own, and whoever steps through keeps the one they were looking at. */
+/** @central The snow that falls where snow lies. Each layer fills a cube around the eye with flakes that hang in the world and wrap round at its sides, so walking through them never moves them. The cube is cut into cells that travel with the flakes, and only the cells that can show in a picture are drawn from it. A current says how far the wind and their own weight have carried the flakes of one place. A view through a portal looks into another place with another way down, so it has a current of its own, and whoever steps through keeps the one they were looking at. */
 import { distanceBetween, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { coldnessAt } from './biome.ts';
@@ -8,17 +8,20 @@ import { northOf, PREVAILING, WIND, WIND_CELL_FLOATS, type WindAnchor, windCellO
 
 export interface FlakeLayer {
   readonly side: number;
-  readonly flakes: number;
+  readonly flakesPerCell: number;
   readonly fallSpeed: number;
   readonly windShare: number;
 }
 
 export const SNOWFALL = {
   layers: [
-    { side: 9, flakes: 1500, fallSpeed: 0.75, windShare: 0.3 },
-    { side: 20, flakes: 5200, fallSpeed: 0.95, windShare: 0.38 },
-    { side: 46, flakes: 12000, fallSpeed: 1.15, windShare: 0.46 },
+    { side: 9, flakesPerCell: 7, fallSpeed: 0.75, windShare: 0.3 },
+    { side: 20, flakesPerCell: 24, fallSpeed: 0.95, windShare: 0.38 },
+    { side: 46, flakesPerCell: 56, fallSpeed: 1.15, windShare: 0.46 },
   ] satisfies readonly FlakeLayer[],
+  cellsAcross: 6,
+  farthestFlutter: 0.3,
+  leastShare: 0.4,
   samePlaceMetres: 40,
   places: 3,
   highestEye: 90,
@@ -96,4 +99,30 @@ export function createSnowCurrents(): SnowCurrents {
       return now;
     },
   };
+}
+
+export const FLAKE_CELLS = SNOWFALL.cellsAcross ** 3;
+const HALF_DIAGONAL = Math.sqrt(3) / 2;
+
+export function flakesInCell({ flakesPerCell }: FlakeLayer, detail: number): number {
+  return Math.ceil(flakesPerCell * (SNOWFALL.leastShare + (1 - SNOWFALL.leastShare) * detail));
+}
+
+export type SeesBall = (centre: Vec3, radius: number) => boolean;
+
+function placesAlong(start: number, side: number, half: number): readonly number[] {
+  const middle = start - side * Math.round(start / side);
+  return [middle - side, middle, middle + side].filter((place) => Math.abs(place) < side / 2 + half);
+}
+
+export function flakeCellsSeen({ side }: FlakeLayer, drift: Vec3, eye: Vec3, sees: SeesBall): readonly number[] {
+  const { cellsAcross, farthestFlutter } = SNOWFALL;
+  const cell = side / cellsAcross;
+  const radius = cell * HALF_DIAGONAL + farthestFlutter;
+  const shows = (away: Vec3): boolean => Math.sqrt(away[0] ** 2 + away[1] ** 2 + away[2] ** 2) - radius < side / 2 && sees([eye[0] + away[0], eye[1] + away[1], eye[2] + away[2]], radius);
+  return Array.from({ length: FLAKE_CELLS }, (_, index) => index).filter((index) => {
+    const steps = [index % cellsAcross, Math.floor(index / cellsAcross) % cellsAcross, Math.floor(index / cellsAcross ** 2)];
+    const [xs, ys, zs] = steps.map((step, axis) => placesAlong((step + 0.5) * cell + drift[axis]! - eye[axis]!, side, cell / 2)) as [readonly number[], readonly number[], readonly number[]];
+    return xs.some((x) => ys.some((y) => zs.some((z) => shows([x, y, z]))));
+  });
 }

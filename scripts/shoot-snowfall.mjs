@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [folder = 'snowfall', hours = 'noon,dusk,midnight', place = 'snow', settleArg = '3', stepArg = '0.0333'] = process.argv.slice(2);
-const SIZE = { width: 768, height: 432 };
+const SIZE = { width: 1152, height: 648 };
 await mkdir(folder, { recursive: true });
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));

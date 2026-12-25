@@ -1,9 +1,13 @@
 /** @central Snow falls only where it is cold, downward and with the wind, and nobody's walking, turning of the hour or stepping through a portal makes the flakes jump. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { sidePlanes, sphereTouches } from '../src/engine/math/frustum.ts';
+import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
+import { createRng } from '../src/engine/rng/rng.ts';
+import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { SNOWFALL_LOOK } from '../src/engine/gpu/shaders/snowfall.wgsl.ts';
 import { surfaceRadius, buildPlanet } from '../src/engine/world/planet.ts';
-import { createSnowCurrents, seesSnowfall, SNOWFALL, type Air, snowfallOver, windBlowingAt } from '../src/engine/world/snowfall.ts';
+import { type Air, createSnowCurrents, FLAKE_CELLS, flakeCellsSeen, flakesInCell, seesSnowfall, SNOWFALL, snowfallOver, windBlowingAt } from '../src/engine/world/snowfall.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { anchorAt, northOf, WIND, WIND_FLOATS } from '../src/engine/world/wind-params.ts';
 
@@ -88,5 +92,49 @@ test('after an hour a change of wind still moves the flakes no faster than the w
   moved(before, after).forEach((way, layer) => {
     const { fallSpeed, windShare } = SNOWFALL.layers[layer]!;
     assert.ok(Math.hypot(...way) <= (fallSpeed + 5 * windShare) * frame + 1e-6);
+  });
+});
+
+const lensToward = (eye: Vec3, way: Vec3): ReturnType<typeof sidePlanes> => sidePlanes(multiply(perspectiveReversedInfinite(1, 16 / 9, 0.05), lookAt(eye, add(eye, way), normalize(eye))));
+
+test('no flake that could show in the picture is left out, and most of those that could not are', () => {
+  const random = createRng(5);
+  const { cellsAcross, farthestFlutter } = SNOWFALL;
+  let sent = 0;
+  let looked = 0;
+  for (let look = 0; look < 40; look++) {
+    const eye = above([random() - 0.5, 2, random() - 0.5]);
+    const sides = lensToward(eye, normalize([random() - 0.5, random() - 0.5, random() - 0.5]));
+    SNOWFALL.layers.forEach((layer) => {
+      const { side } = layer;
+      const drift: Vec3 = [random() * side, random() * side, random() * side];
+      const seen = new Set(flakeCellsSeen(layer, drift, eye, (centre, radius) => sphereTouches(sides, centre, radius)));
+      sent += seen.size;
+      looked += FLAKE_CELLS;
+      for (let flake = 0; flake < 300; flake++) {
+        const cell = Math.floor(random() * FLAKE_CELLS);
+        const steps = [cell % cellsAcross, Math.floor(cell / cellsAcross) % cellsAcross, Math.floor(cell / cellsAcross ** 2)];
+        const place = steps.map((step, axis) => {
+          const hung = ((step + random()) * side) / cellsAcross + drift[axis]! - eye[axis]!;
+          return eye[axis]! + hung - side * Math.floor(hung / side + 0.5);
+        }) as unknown as Vec3;
+        if (distanceBetween(place, eye) < side / 2 && sphereTouches(sides, place, farthestFlutter)) assert.ok(seen.has(cell), `a flake of cell ${cell} is missing`);
+      }
+    });
+  }
+  assert.ok(sent / looked < 0.45, `${((sent / looked) * 100).toFixed(0)}% of all flakes are sent`);
+});
+
+test('what a flake does by itself never carries it out of the room its cell leaves for it', () => {
+  const { slides, sinks, windRocks, largest } = SNOWFALL_LOOK;
+  const slowest = Math.sqrt(1) * 0.8;
+  assert.ok((slides * (1 + windRocks)) / slowest + sinks + largest * Math.SQRT2 < SNOWFALL.farthestFlutter);
+});
+
+test('snow keeps falling at the lowest picture detail, only thinner', () => {
+  SNOWFALL.layers.forEach((layer) => {
+    assert.ok(flakesInCell(layer, 0) >= layer.flakesPerCell * SNOWFALL.leastShare);
+    assert.ok(flakesInCell(layer, 0) < flakesInCell(layer, 1));
+    assert.equal(flakesInCell(layer, 1), layer.flakesPerCell);
   });
 });

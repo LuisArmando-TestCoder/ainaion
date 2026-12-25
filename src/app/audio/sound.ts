@@ -1,11 +1,12 @@
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type Listening } from '../../engine/music/index.ts';
+import { type Listening, type SongName } from '../../engine/music/index.ts';
 import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
 import { createChimeVoice } from './chime-voice.ts';
+import { createSnowChimeVoice } from './snow-chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
 import { renderWater } from './bubbles.ts';
@@ -39,6 +40,7 @@ export interface Soundscape {
   readonly windAt: (position: Vec3) => Vec3;
   readonly windOver: (position: Vec3) => Vec3;
   readonly shrines: readonly Shrine[];
+  readonly snowfall: number;
 }
 
 export interface Sound {
@@ -323,6 +325,8 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   const worldRinging = context.createGain();
   worldRinging.connect(echo.input);
   const chimeVoice = createChimeVoice(context, world, { ...echo, input: worldRinging });
+  const snowChimes = createSnowChimeVoice(context, { dry: world, wet: worldRinging }, echo);
+  let song: SongName = 'snow';
   let slowed = 0;
   return {
     update: (scape, seconds) => {
@@ -342,11 +346,13 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       wade(scape.limbsInWater, scape.ears.position, seconds, now);
       tread(scape, seconds, now);
       chimeVoice.hear(scape.shrines, scape.ears.position, scape.windAt, seconds);
+      snowChimes.hear({ snowfall: scape.snowfall, windSpeed: length(scape.windAt(scape.mouth)), song }, scape.ears.position, seconds);
       shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },
     score: (listening) => {
       const levels = worldFor(listening);
+      song = listening.song;
       follow(world.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
       follow(worldRinging.gain, levels.world, context.currentTime, WORLD_FOLLOWS_SECONDS);
       follow(steps.gain, levels.steps, context.currentTime, WORLD_FOLLOWS_SECONDS);

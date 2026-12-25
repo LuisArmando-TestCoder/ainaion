@@ -1,14 +1,15 @@
-/** @central Draws the falling snow over a finished view. The scene's depth hides the flakes behind things. Every place that is snowed on has its own stretch of the buffer, because a view and the view through its portal are drawn in one frame. A view with no snow near opens no pass. */
+/** @central Draws the falling snow over a finished view. The scene's depth hides the flakes behind things. Every place that is snowed on has its own stretch of the buffer, because a view and the view through its portal are drawn in one frame. A view with no snow near opens no pass, and cells of flakes outside the picture are never sent. */
 import type { Vec3 } from '../math/vec3.ts';
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { createSnowCurrents, type GroundRadius, seesSnowfall, SNOWFALL } from '../world/snowfall.ts';
+import { createSnowCurrents, flakeCellsSeen, flakesInCell, type GroundRadius, seesSnowfall, SNOWFALL } from '../world/snowfall.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { FLAKE_LAYER_STRIDE, FLAKE_VERTICES, snowfallWgsl } from './shaders/snowfall.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-type SnowedView = Pick<FrameView, 'camera' | 'seconds' | 'detail' | 'wind' | 'windAnchor' | 'windAloft' | 'isUnderRoof'>;
+type SnowedView = Pick<FrameView, 'camera' | 'viewProjection' | 'seconds' | 'detail' | 'wind' | 'windAnchor' | 'windAloft' | 'isUnderRoof'>;
 
 export interface SnowfallPass {
   readonly draw: (encoder: GPUCommandEncoder, view: SnowedView, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
@@ -40,6 +41,7 @@ export function createSnowfallPass(device: GPUDevice, world: WorldResources, see
       if (view.isUnderRoof || !seesSnowfall(view.camera, radiusAt, seed)) return;
       const { slot, drifts } = currents.at(view.camera, view, view.seconds);
       const { buffer, group } = places[slot]!;
+      const sides = sidePlanes(view.viewProjection);
       device.queue.writeBuffer(buffer, 0, packed(drifts));
       const pass = encoder.beginRenderPass({
         label,
@@ -50,7 +52,10 @@ export function createSnowfallPass(device: GPUDevice, world: WorldResources, see
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      SNOWFALL.layers.forEach(({ flakes }, layer) => pass.draw(FLAKE_VERTICES, Math.ceil(flakes * view.detail), 0, layer * FLAKE_LAYER_STRIDE));
+      SNOWFALL.layers.forEach((layer, index) => {
+        const flakes = flakesInCell(layer, view.detail);
+        flakeCellsSeen(layer, drifts[index]!, view.camera, (centre, radius) => sphereTouches(sides, centre, radius)).forEach((cell) => pass.draw(FLAKE_VERTICES, flakes, 0, index * FLAKE_LAYER_STRIDE + cell * layer.flakesPerCell));
+      });
       pass.end();
     },
   };
