@@ -7,6 +7,7 @@
     "test": "node --test 'tests/*.test.ts'",
     "typecheck": "tsc -p .",
     "lint": "eslint .",
+    "verify:opening": "node scripts/film-opening.mjs dist/opening",
     "verify:gpu": "node scripts/verify-gpu.mjs",
     "verify:menu": "node scripts/verify-menu.mjs",
     "verify:laboratory": "node scripts/build-laboratory.mjs && node scripts/verify-laboratory-layout.mjs && node scripts/verify-laboratory.mjs",
@@ -31,7 +32,7 @@
     "shot:medusa": "node scripts/shoot-medusa.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:caves && npm run verify:play && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:opening && npm run verify:pictures && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:caves && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

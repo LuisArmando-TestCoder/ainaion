@@ -719,6 +719,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const enterWorld = (): void => {
     seeing = sightThrough(sight, travel.lag);
     scene = worldScene;
+    if (invitation) invitation.dataset.asks = 'nothing';
     if (!isFrozen) drawWorld = draw;
     roomPass.close();
     showWorld();

@@ -55,8 +55,9 @@ try {
   await until('rises', ({ errand }) => errand === 'approach', 14);
   await until('approaches', ({ errand }) => errand === 'summon', 20);
   await until('opens', ({ errand }) => errand === 'host', 12);
+  await until('invites', ({ asks }) => asks === 'enter', 12);
   await page.keyboard.down('KeyW');
-  await until('enters', ({ isInRoom }) => !isInRoom, 12);
+  await until('enters', ({ isInRoom, asks }) => !isInRoom && asks === 'nothing', 12);
   await until('leaves the room', ({ holdsCamera }) => !holdsCamera, 10);
   await until('is led', ({ isOver }) => isOver, 30);
   await page.keyboard.up('KeyW');
