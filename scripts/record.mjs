@@ -42,6 +42,7 @@ export async function recordInBrowser(entryPoint, recorder, takes) {
   };
   const notes = await Promise.all(takes.map(record));
   await browser.close();
+  server.closeAllConnections();
   server.close();
   return notes;
 }

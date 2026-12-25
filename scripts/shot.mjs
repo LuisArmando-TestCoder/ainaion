@@ -53,4 +53,5 @@ const after = await page.evaluate(() => document.body.dataset.state === 'failed'
 if (after) console.log(`[failed] ${after}`);
 await writeFile(output, Buffer.from(image.split(',')[1], 'base64'));
 await browser.close();
+server.closeAllConnections();
 server.close();

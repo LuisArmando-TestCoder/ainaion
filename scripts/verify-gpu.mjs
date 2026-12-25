@@ -166,5 +166,6 @@ for (const place of NOON.places) {
   console.log(`${noonOk ? 'ok' : 'FAIL'} at noon the glow over ${place} is ${(100 * glow).toFixed(1)}% of its light, and ${(100 * white).toFixed(2)}% of the picture is burnt white`);
 }
 await browser.close();
+server.closeAllConnections();
 server.close();
 process.exit(failed ? 1 : 0);

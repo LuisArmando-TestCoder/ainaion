@@ -127,6 +127,7 @@ report('page parts kept by each opening', (afterOpenings.nodes - beforeOpenings.
 
 await rm(folder, { recursive: true });
 await browser.close();
+server.closeAllConnections();
 server.close();
 if (failures.length) {
   console.error(failures.join('\n'));

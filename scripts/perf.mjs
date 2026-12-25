@@ -39,4 +39,5 @@ const overruns = [
 overruns.forEach((overrun) => console.log(`FAIL: ${overrun}`));
 process.exitCode = overruns.length ? 1 : 0;
 await browser.close();
+server.closeAllConnections();
 server.close();

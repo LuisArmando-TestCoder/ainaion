@@ -28,4 +28,5 @@ for (const key of ['KeyW', 'KeyD', 'KeyS', 'KeyA']) {
   await writeFile(`${folder}/${key}.png`, Buffer.from(image.split(',')[1], 'base64'));
 }
 await browser.close();
+server.closeAllConnections();
 server.close();

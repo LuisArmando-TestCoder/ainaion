@@ -49,4 +49,5 @@ for (let slide = 0; slide < slides; slide++) {
 }
 report.forEach(([name, { middle, slowest }]) => console.log(`${name}: ${middle} ms a frame, slowest twentieth ${slowest} ms`));
 await browser.close();
+server.closeAllConnections();
 server.close();

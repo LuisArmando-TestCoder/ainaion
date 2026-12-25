@@ -41,5 +41,6 @@ refused.forEach((refusal) => failures.add(`the menu refuses ${refusal}`));
 failures.forEach((failure) => console.log(`FAIL ${failure}`));
 if (!failures.size) console.log(`ok all ${places.length} places in the menu can be reached from ${STARTS.length} places at ${HOURS.length} hours`);
 await browser.close();
+server.closeAllConnections();
 server.close();
 process.exitCode = failures.size ? 1 : 0;

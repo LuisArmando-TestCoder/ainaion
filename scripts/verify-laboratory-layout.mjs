@@ -162,6 +162,7 @@ for (const [width, height] of SIZES) {
   }
 }
 await browser.close();
+server.closeAllConnections();
 server.close();
 console.log(failures.length ? failures.join('\n') : `ok ${PAGES.length} pages on ${seen} slides and ${turnedAtoms} slides of atoms at ${SIZES.length} window sizes, nothing scrolls and nothing is cut off`);
 if (failures.length) process.exit(1);

@@ -67,5 +67,6 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
+  server.closeAllConnections();
   server.close();
 }

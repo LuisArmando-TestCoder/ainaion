@@ -108,5 +108,6 @@ const played = async (acts) => {
 await played([[glide], [fly]]);
 for (const part of BEGIN_WITH_PARTS) await played([[beginWith, part]]);
 await browser.close();
+server.closeAllConnections();
 server.close();
 process.exitCode = failed > 0 ? 1 : 0;

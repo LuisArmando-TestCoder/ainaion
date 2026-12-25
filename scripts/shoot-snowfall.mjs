@@ -31,4 +31,5 @@ for (const hour of hours.split(',')) {
   await writeFile(`${folder}/${place}-${hour}.png`, Buffer.from(picture.split(',')[1], 'base64'));
 }
 await browser.close();
+server.closeAllConnections();
 server.close();

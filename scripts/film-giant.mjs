@@ -69,4 +69,5 @@ for (let frame = 0; frame < frames; frame++) {
   console.log(frame, `walked ${giant.travelled.toFixed(1)} m, version ${giant.levels.join('+')}, ${(flashing * 100).toFixed(3)} % of the frame before flashed`);
 }
 await browser.close();
+server.closeAllConnections();
 server.close();

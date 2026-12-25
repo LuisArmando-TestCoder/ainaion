@@ -40,4 +40,5 @@ for (const name of wanted.split(',')) {
   await page.screenshot({ path: `${folder}/${name}-${wide}.png` });
 }
 await browser.close();
+server.closeAllConnections();
 server.close();

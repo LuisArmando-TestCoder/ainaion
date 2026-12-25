@@ -122,4 +122,5 @@ if (failure) errors.push(failure);
 errors.forEach((error) => console.log(`FAIL: ${error}`));
 if (errors.length > 0) process.exitCode = 1;
 await browser.close();
+server.closeAllConnections();
 server.close();

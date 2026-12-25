@@ -23,4 +23,5 @@ for (const [index, look] of shots.entries()) {
 }
 console.log(JSON.stringify(await page.evaluate(() => window.medusa.costs())));
 await browser.close();
+server.closeAllConnections();
 server.close();

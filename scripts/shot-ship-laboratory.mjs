@@ -50,4 +50,5 @@ for (const name of wanted.split(',')) {
   console.log(`${folder}/${name}-${wide}.png`);
 }
 await browser.close();
+server.closeAllConnections();
 server.close();
