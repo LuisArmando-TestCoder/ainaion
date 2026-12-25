@@ -308,7 +308,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     for (var column = 0; column < COLUMNS; column++) {
       let uv = (vec2f(f32(column), f32(row)) + 0.5) / vec2f(f32(COLUMNS), f32(ROWS));
       let seen = textureLoad(picture, vec2i(uv * size), 0);
-      let weight = abs(seen.a) * (1.0 - 0.7 * length(uv - 0.5));
+      let weight = min(abs(seen.a), 1.0) * (1.0 - 0.7 * length(uv - 0.5));
       total += log2(max(luminance(seen.rgb) * ${f(FINISH.exposure)}, 1e-4)) * weight;
       weights += weight;
     }

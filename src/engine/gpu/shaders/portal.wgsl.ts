@@ -1,4 +1,4 @@
-/** @central A portal's arch: its outline, of light or of ink, and the window onto the view beyond. The hole and the room around it come measured from world/portal-opening.ts, and every outline has faded to nothing where that room ends, so it is never cut off. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. Ink marks itself like the white room's paper: no glow falls on it, and no gold is drawn around it or over it. */
+/** @central A portal's arch: its outline, of light or of ink, and the window onto the view beyond. The hole and the room around it come measured from world/portal-opening.ts, and every outline has faded to nothing where that room ends, so it is never cut off. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. Ink marks itself like the white room's paper, and over the window with a mark that never becomes paper, or the view's last light at the ink's edge would turn white in the room: no glow falls on it, and no gold is drawn around it or over it. */
 import { PORTAL } from '../../world/portal.ts';
 import { PORTAL_OPENING } from '../../world/portal-opening.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
@@ -114,11 +114,12 @@ fn lineFragment(in: PortalOut) -> @location(0) vec4f {
 
 @fragment
 fn inkMarkFragment(in: PortalOut) -> @location(0) vec4f {
-  if (outlineOf(in).ink < 0.5) {
+  let outline = outlineOf(in);
+  if (outline.ink < 0.5) {
     discard;
     return vec4f(0.0);
   }
-  return vec4f(${f(WHITE_SIDE.mark)});
+  return vec4f(select(${f(WHITE_SIDE.mark)}, ${f(WHITE_SIDE.inkMark)}, outline.isWindow));
 }
 
 @fragment

@@ -144,7 +144,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let darkened = clamp(min(stands.r, min(stands.g, stands.b)) / WHITE_SIDE_PAPER, 0.0, 1.0);
   let lit = 1.0 - exp(-DOOR_INK * max(stands.b - stands.r, 0.0));
   let paper = mix(empty * darkened, DOOR_LIGHT, lit);
-  let share = clamp(-stands.a, 0.0, 1.0);
+  let isInk = stands.a < ${((WHITE_SIDE.mark + WHITE_SIDE.inkMark) / 2).toFixed(2)};
+  let share = select(clamp(-stands.a, 0.0, 1.0), 0.0, isInk);
   return vec4f(painted(paper, clip.xy, shown) * share, share);
 }
 `;

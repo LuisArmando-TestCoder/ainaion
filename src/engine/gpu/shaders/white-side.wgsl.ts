@@ -1,9 +1,9 @@
-/** @central The white room as a side of the world that things can stand in. Its floor fills the depth of the picture, so brea lies on it and what rises from it is hidden until it is out, and its paper is a level grey the eye does not adapt to, marked by a negative alpha. The white room pass turns that mark into the room itself once the picture is graded: whatever darkens the grey darkens the room, whatever is lighter than it glows there. Through a window the same side is plain white light. */
+/** @central The white room as a side of the world that things can stand in. Its floor fills the depth of the picture, so brea lies on it and what rises from it is hidden until it is out, and its paper is a level grey the eye does not adapt to, marked by a negative alpha. Ink over a window has a mark of its own, for it stands before another world and never becomes paper. The white room pass turns that mark into the room itself once the picture is graded: whatever darkens the grey darkens the room, whatever is lighter than it glows there. Through a window the same side is plain white light. */
 import { FRAME } from '../frame-layout.ts';
 import { FINISH } from './finish.wgsl.ts';
 import { COVER_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 
-export const WHITE_SIDE = { paper: FINISH.eyeKey / FINISH.exposure, mark: -1, throughWindow: 2.6 } as const;
+export const WHITE_SIDE = { paper: FINISH.eyeKey / FINISH.exposure, mark: -1, inkMark: -2, throughWindow: 2.6 } as const;
 
 export const WHITE_FLOOR_WGSL = `
 ${FRAME.wgsl}
