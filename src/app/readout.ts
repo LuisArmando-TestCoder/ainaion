@@ -1,4 +1,4 @@
-/** @central The numbers in the corners: the local hour, and how fast the world is drawn. They are written only while they can be seen. */
+/** @central The numbers in the corners: the local hour, and how fast the world is drawn. The hour is always kept up, and the speed is written only while it can be seen. */
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
 
@@ -20,10 +20,12 @@ const DEAREST_PARTS = 6;
 const CHEAPEST_SHOWN = 0.05;
 const twoDigits = (value: number): string => String(value).padStart(2, '0');
 
-export function clockLines(clock: LocalClock): readonly string[] {
+export function hourText(clock: LocalClock): string {
   const minutes = Math.floor(clock.hour * 60);
-  return [`${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`, `Day ${clock.day + 1}`];
+  return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 }
+
+export const clockLines = (clock: LocalClock): readonly string[] => [hourText(clock), `Day ${clock.day + 1}`];
 
 function costLines(costs: PartCosts): readonly string[] {
   const parts = Object.entries(costs).sort((a, b) => b[1] - a[1]);
@@ -55,7 +57,12 @@ function write(element: HTMLElement | null, [first, ...rest]: readonly string[])
   );
 }
 
-export function createReadout(clockElement: HTMLElement | null, speedElements: readonly (HTMLElement | null)[]): Readout {
+export interface ClockPlaces {
+  readonly inMenu: HTMLElement | null;
+  readonly inWorld: HTMLElement | null;
+}
+
+export function createReadout(clockPlaces: ClockPlaces, speedElements: readonly (HTMLElement | null)[]): Readout {
   let frames = 0;
   let seconds = 0;
   let wasShown = false;
@@ -66,8 +73,9 @@ export function createReadout(clockElement: HTMLElement | null, speedElements: r
       const isDue = frames >= REFRESH_FRAMES || (isShown && !wasShown);
       wasShown = isShown;
       if (!isDue) return;
+      write(clockPlaces.inMenu, clockLines(clock));
+      write(clockPlaces.inWorld, [hourText(clock)]);
       if (isShown) {
-        write(clockElement, clockLines(clock));
         const speeds = speedLines(stats, seconds / frames);
         for (const element of speedElements) write(element, speeds);
       }

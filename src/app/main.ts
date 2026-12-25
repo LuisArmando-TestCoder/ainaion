@@ -1070,7 +1070,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     },
   };
 
-  const readout = createReadout(document.getElementById('clock'), [speedElement, document.querySelector('[data-speed]')]);
+  const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: document.getElementById('hour') }, [speedElement, document.querySelector('[data-speed]')]);
   const helpWithPortals = (): PortalHelp => {
     const help = making.help();
     return help === 'not-yet' && revealing.stage() === 'absent' ? 'none' : help;

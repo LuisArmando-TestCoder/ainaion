@@ -20,6 +20,8 @@ __LOOK__
   #open { opacity: 0.85; }
   #open:hover, #open:focus-visible { opacity: 1; text-decoration: none; }
   #clock { text-align: left; line-height: 1.08; font-variant-numeric: tabular-nums; }
+  #hour { line-height: calc(var(--dock) + 2 * var(--rim)); pointer-events: none; font-variant-numeric: tabular-nums; }
+  body[data-menu="open"] #hour { visibility: hidden; }
   #stats { visibility: hidden; pointer-events: none; font-variant-numeric: tabular-nums; }
   body:not([data-menu="open"]) #stats[data-pinned] { visibility: visible; }
   #menu { outline: none; position: fixed; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; text-shadow: var(--legible); transition: opacity 0.45s, visibility 0s 0.45s; }
@@ -97,6 +99,7 @@ __LOOK__
 <body data-state="loading" data-ending="free">
 <canvas id="world"></canvas>
 <button id="open" class="corner top left" data-glass="pill" data-picture="menu" aria-controls="menu" aria-expanded="false"><span data-name>Menu</span></button>
+<div id="hour" class="corner top middle" role="timer" aria-label="Local hour" aria-live="off"></div>
 <div id="stats" class="corner top right lines"></div>
 <div id="menu" role="dialog" aria-label="Menu" tabindex="-1" inert>
   <div id="sky" class="corner top middle" data-glass="pill" data-picture="clock"><div id="clock" class="lines"></div></div>
