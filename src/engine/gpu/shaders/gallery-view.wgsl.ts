@@ -105,7 +105,7 @@ fn oil(p: vec2f) -> vec3f {
 
 fn watercolour(p: vec2f) -> vec3f {
   let warp = (vec2f(layered(p * 9.0), layered(p * 9.0 + 31.0)) - 0.5) * 0.02;
-  let color = brushed(p + warp, ${f(wet / oil)});
+  let color = brushed(p + warp, ${f(wet / oil)}) * exposure();
   let pooled = length(slopeAt(p + warp, ${f(wet)}));
   let tooth = layered(p * 120.0);
   let thin = 0.5 + 0.35 * layered(p * 5.0 + 11.0);
@@ -115,7 +115,8 @@ fn watercolour(p: vec2f) -> vec3f {
   let edge = max(abs(p.x) - 0.5 * paint.look.z, abs(p.y) - 0.5) + ${f(margin)} + 0.016 * (layered(p * 16.0) - 0.5);
   let laid = 1.0 - smoothstep(-0.004, 0.004, edge);
   let rim = exp(-abs(edge) * 160.0) * laid * 0.16;
-  return paint.paper.rgb * mix(vec3f(1.0), washed * washed * (1.0 - min(pooled * 0.55, 0.4)) * (0.93 + 0.12 * tooth) * (1.0 - rim), laid);
+  let sheet = mix(paint.light.rgb, paint.paper.rgb, smoothstep(0.35, 0.75, greyOf(paint.paper.rgb)));
+  return sheet * mix(vec3f(1.0), washed * washed * (1.0 - min(pooled * 0.55, 0.4)) * (0.93 + 0.12 * tooth) * (1.0 - rim), laid);
 }
 
 fn inked(p: vec2f) -> vec3f {

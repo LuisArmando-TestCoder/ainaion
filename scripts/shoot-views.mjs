@@ -25,13 +25,17 @@ try {
   for (const name of names) {
     const { shape, sun, ...view } = GALLERY_VIEWS[name];
     const [width, height] = SHAPES[shape].map((share) => Math.round((share * Number(longest)) / 8) * 8);
-    await page.evaluate(({ place, chamber, newt }) => {
+    await page.evaluate(({ place, chamber, past, newt }) => {
       window.ainaion.watchFrom(null);
       if (chamber !== undefined) {
         const { places, up, across, inward, radius } = window.ainaion.caves();
         const { at } = places.find((each) => each.chamber === chamber);
-        const spot = up.map((part, axis) => part * radius + across[axis] * at[0] + inward[axis] * at[2]);
-        window.ainaion.perchAt(spot.map((part) => (part / Math.hypot(...spot)) * (radius + at[1])), inward);
+        const placeOf = (aside, high, onward) => {
+          const spot = up.map((part, axis) => part * radius + across[axis] * (at[0] + aside) + inward[axis] * (at[2] + onward));
+          return spot.map((part) => (part / Math.hypot(...spot)) * (radius + at[1] + high));
+        };
+        window.ainaion.perchAt(placeOf(0, 0, 0), inward);
+        window.ainaion.watchFrom(placeOf(...past.map((metres) => metres * 0.3)), placeOf(...past));
       }
       for (const each of place ? [place].flat() : []) {
         document.querySelector(`#menu [data-place="${each}"]`).click();

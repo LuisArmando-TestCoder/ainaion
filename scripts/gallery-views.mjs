@@ -1,4 +1,4 @@
-/** @central Which views of the planet are taken for the white rooms. `place` is an entry of the menu, `sun` how high the sun stands (its height, going down), `turned` the camera as zoom, turn and pitch, `watch` a way of the debug handle to look at a creature, `chamber` a room of the caves, and `newt` one of those who live there. */
+/** @central Which views of the planet are taken for the white rooms. `place` is an entry of the menu, `sun` how high the sun stands (its height, going down), `turned` the camera as zoom, turn and pitch, `watch` a way of the debug handle to look at a creature, `chamber` a room of the caves, seen towards `past` in metres across, up and inward, with the being behind the lens, and `newt` one of those who live there. The ships fly on between shots: keep only a picture that shows them edge on, since from the front, from above or across a ring they look like a cross. */
 export const GALLERY_VIEWS = {
   'temple-court': { shape: 'wide', place: 'temple', sun: 0.35 },
   'temple-gate': { shape: 'tall', place: 'temple', sun: 0.1, turned: [4, 0.6, 0.1] },
@@ -15,8 +15,8 @@ export const GALLERY_VIEWS = {
   glider: { shape: 'wide', place: 'glider', sun: 0.3 },
   boat: { shape: 'wide', place: 'boat', sun: 0.4, turned: [2, 0.9, 0.05] },
   'cave-mouth': { shape: 'tall', place: 'cave', sun: 0.4 },
-  lagoon: { shape: 'wide', chamber: 2 },
-  'lantern-deep': { shape: 'tall', chamber: 3 },
+  lagoon: { shape: 'wide', chamber: 2, past: [-6, 2, -11] },
+  'lantern-deep': { shape: 'tall', chamber: 3, past: [-6, 2, -11] },
   evening: { shape: 'wide', place: 'evening' },
   'whale-sky': { shape: 'wide', place: 'evening', turned: [5, 1, -0.1], sun: 0.05 },
   'white-giant': { shape: 'tall', place: 'giant', sun: 0.35, watch: ['watchGiant', 0] },
@@ -26,6 +26,6 @@ export const GALLERY_VIEWS = {
   'whale-above': { shape: 'tall', place: 'whale-rays', sun: 0.1, watch: ['watchWhale', 0, [0.25, -0.5, 0.8]] },
   skink: { shape: 'wide', place: 'rock', sun: 0.6, watch: ['watchCreature', 1] },
   newt: { shape: 'wide', newt: 0 },
-  'ships-over-planet': { shape: 'wide', place: 'ship-formation', sun: 0.4, watch: ['watchShip', 0, [30, 8, 40]] },
+  'ships-over-planet': { shape: 'wide', place: 'ship-stunt', sun: 0.3, watch: ['watchShip', 4, [30, 2, 8]] },
   'great-ship': { shape: 'wide', place: 'great-ship', sun: 0.2 },
 };
