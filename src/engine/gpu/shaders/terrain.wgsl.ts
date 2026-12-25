@@ -15,6 +15,7 @@ import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
+import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -51,7 +52,6 @@ const SNOW_LOOSENESS = 0.8;
 const SNOW_SPARKLE = 1.6;
 const SCREE = vec3f(0.6, 0.58, 0.55);
 const WET_SAND = vec3f(0.55, 0.43, 0.32);
-const GRAIN_SCALE = 90.0;
 const QUAD_WIDTH = ${meanQuadWidth().toFixed(4)};
 const SKIRT_DEPTH = ${PLANET.skirtDepth.toFixed(2)};
 
@@ -283,6 +283,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
 }
 
 ${STRIPED_EARTH_WGSL}
+${GROUND_GRAIN_WGSL}
 ${BROKEN_GROUND_WGSL}
 const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
 
@@ -298,6 +299,7 @@ fn printFragment(in: VertexOut) -> @location(0) vec4f {
 
 fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
+  let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
   if (isPrintedOver || cutAway(p) || openedAt(p)) {
     discard;
@@ -361,7 +363,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
-  let grainNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE)), 21u);
+  let grainNormal = grainNormalAt(p, metresPerPixel);
   n = normalize(n + (grainNormal - n * dot(grainNormal, n)) * grainStrength);
 
   var shadow = 1.0;
@@ -417,8 +419,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let halfway = normalize(sun + view);
   color += pow(clamp(dot(smoothNormal, halfway), 0.0, 1.0), 90.0) * 0.5 * sunLight * shadow * powder;
 
-  let glitterNormal = randomUnit(vec3i(floor(p * GRAIN_SCALE * 0.7)), 33u);
-  let sparkle = smoothstep(0.9975, 1.0, dot(glitterNormal, halfway)) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
+  let sparkle = glintAt(p, halfway, metresPerPixel) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
   color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
   if (gardenCode == GARDEN_POND) {
     let pond = pondLook(p, up, tf.wind, tf.side, view, frame.camera.w);
