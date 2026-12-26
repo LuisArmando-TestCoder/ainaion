@@ -22,6 +22,7 @@ export interface DebugState {
   readonly triangles: number;
   readonly buildMilliseconds: Readonly<Record<string, number>>;
   readonly ruins: readonly number[];
+  readonly music: { readonly song: string; readonly piece: string | null };
   readonly portals: { readonly stage: string; readonly isOwned: boolean; readonly help: string; readonly isChoosing: boolean; readonly offered: readonly Way[]; readonly chosen: Way | undefined; readonly ready: readonly string[]; readonly pair: PortalPair | null };
   readonly boat: { readonly isAboard: boolean; readonly speed: number; readonly sweeps: readonly number[] };
   readonly seat: { readonly share: number; readonly isNear: boolean };

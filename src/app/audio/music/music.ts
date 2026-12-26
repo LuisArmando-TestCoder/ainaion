@@ -167,7 +167,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       follow(echoSend.gain, mixed.echo * mixed.levels.high);
       follow(wandering.pan, 0.7 * listening.dread * Math.sin((2 * Math.PI * now) / MUSIC.orbitSeconds));
       follow(whole.gain, mixed.level);
-      if (listening.silence >= MUSIC.silentAbove) return [];
+      if (Math.max(listening.silence, listening.makesWay) >= MUSIC.silentAbove) return [];
       notes.forEach(strike);
       return notes;
     },

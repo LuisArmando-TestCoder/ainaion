@@ -1,4 +1,5 @@
 /** @central The two white giants to listen to: they meet in a windy meadow at dawn, everything but the air and the footsteps falls silent, they sing, and the world comes back. It runs the game's own sound code. `scripts/listen-duet.mjs` renders it in a browser. */
+import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
 import { DUET, type Listening, QUIET } from '../src/engine/music/index.ts';
@@ -18,7 +19,7 @@ const STANDS = { big: [18, PLANET.radius + 26, 42], little: [-3, PLANET.radius +
 
 export async function recordDuet(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly note: null }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const sound = createSound(new AbortController().signal, context, () => true);
+  const sound = createSound(new AbortController().signal, RECORDINGS, context, () => true);
   const windAt = (): Vec3 => WIND;
   const listen = (tick: number): void => {
     const now = tick * STEP;

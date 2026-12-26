@@ -1,0 +1,111 @@
+/** @central The old pieces come where they belong, play to their end, rest, and give way to what matters more; inside the temple nothing plays. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { mixFor } from '../src/app/audio/music/mix.ts';
+import { type Around, createListener, LISTENING, type Looking, oldPieceFor, templeOpens, type Whereabouts } from '../src/app/listening.ts';
+import { createProgramme, PROGRAMME } from '../src/app/programme.ts';
+import { evenPitch, hertzOf, OLD_PIECE_NAMES, OLD_PIECES, type OldPiece, QUIET, RESTED_MOOD, TUNING } from '../src/engine/music/index.ts';
+import { normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { buildPlanet, DAY_SECONDS, mountOf, nearestPlace, sanctuariesOf, SKY_FRAME, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
+
+const STEP = 0.5;
+const PRESSED_BYTES_PER_SECOND = 7000;
+const planet = buildPlanet(WORLD_SEED);
+const temple = templeOn(planet)!;
+const mount = mountOf(WORLD_SEED)!;
+const TREE = scale(mount.up, -surfaceRadius(planet, scale(mount.up, -1)));
+const ELSEWHERE = { song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
+const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
+const LOOKING: Looking = { eye: [0, 0, 0], forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
+const AIR: Around = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [0], happened: [], passages: 0, isCameraBehind: false, meeting: null };
+const SANCTUARIES = sanctuariesOf(WORLD_SEED).map((sanctuary) => ({ sanctuary, lift: 0, trunk: 1 }));
+const at = (position: Vec3): Whereabouts => ({ position, speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isInLaboratory: false, cave: null, voyage: AFOOT });
+const onGround = (direction: Vec3): Vec3 => scale(direction, surfaceRadius(planet, direction));
+const listener = () => createListener({ seed: WORLD_SEED, temple, tree: TREE, standing: () => SANCTUARIES, plots: () => [], butterflies: new Float32Array(0), sight: { clear: () => true } });
+const heardAt = (position: Vec3, seconds: number, air: (now: number) => Around = () => AIR, where: Partial<Whereabouts> = {}) => {
+  const hears = listener();
+  return Array.from({ length: seconds / STEP }, (_, step) => hears.step({ ...at(position), ...where }, { ...LOOKING, eye: position }, air(step * STEP), STEP));
+};
+
+test('each place asks for its own old piece', () => {
+  assert.equal(oldPieceFor(ELSEWHERE), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'stone', ground: 'stone' }), 'flute');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'valley', ground: 'stone' }), 'flute');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'medusas', ground: 'stone' }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'gathering' }), 'endaro');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, fromMount: 100 }), 'chant');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, fromMount: 100, sunHeight: 0.2 }), 'steppe');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, fromDarkPole: 200 }), 'steppe');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, fromDarkPole: 100, fromTree: 20 }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, hasRisen: true, fromSanctuary: 60 }), 'cathedral');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, hasRisen: true }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'wendigo', hasRisen: true, fromSanctuary: 60 }), null);
+});
+
+test('on the great mountain the sun goes low enough for the long song and high enough for the chant', () => {
+  const heights = Array.from({ length: 96 }, (_, step) => sunDirection((step * DAY_SECONDS) / 96)).map((sun) => sun[0] * mount.up[0] + sun[1] * mount.up[1] + sun[2] * mount.up[2]);
+  const low = heights.filter((height) => height < LISTENING.oldPieces.lowSun).length / heights.length;
+  assert.ok(low > 0.15 && low < 0.5, `${low}`);
+});
+
+test('walking the mountain brings the chant or the long song, and inside the temple nothing plays', () => {
+  const outside = heardAt(templePlace(temple, [120, 0, 0]), 10).at(-1)!;
+  assert.ok(outside.piece === 'chant' || outside.piece === 'steppe');
+  assert.equal(outside.pieceLevel, 1);
+  const inside = heardAt(templePlace(temple, [0, 0, 0]), 10).at(-1)!;
+  assert.equal(inside.piece, null);
+  assert.equal(inside.silence, 1);
+  assert.equal(templeOpens(temple, templePlace(temple, [TEMPLE.reach - 1, 0, 0])), 0);
+});
+
+test('the dark pole sings the long song, the rocks the flute, the gathering Endaro', () => {
+  const pole = normalize([-SKY_FRAME.axis[0], -SKY_FRAME.axis[1], -SKY_FRAME.axis[2]]);
+  assert.equal(heardAt(onGround(pole), 10).at(-1)!.piece, 'steppe');
+  const home = normalize([0.5579, 0.1228, -0.8208]);
+  assert.equal(heardAt(onGround(nearestPlace(planet, 'rock', home, 1.4)!), 10).at(-1)!.piece, 'flute');
+  assert.equal(heardAt(onGround(home), 10, () => AIR, { isGathering: true }).at(-1)!.piece, 'endaro');
+});
+
+test('the cathedral rises once with a sanctuary and plays to its end', () => {
+  const heard = heardAt(onGround(SANCTUARIES[0]!.sanctuary.up), 300, (now) => ({ ...AIR, risen: [now < 10 ? 0 : Math.min(1, (now - 10) / 20)] }));
+  const playing = heard.filter(({ piece }) => piece === 'cathedral').length * STEP;
+  assert.ok(Math.abs(playing - OLD_PIECES.cathedral.seconds) <= 2 * STEP, `${playing}`);
+  assert.notEqual(heard[Math.round(8 / STEP)]!.piece, 'cathedral');
+});
+
+const programmed = (wanted: (now: number) => OldPiece | null, seconds: number): readonly (OldPiece | null)[] => {
+  const programme = createProgramme();
+  return Array.from({ length: seconds / STEP }, (_, step) => programme.step(wanted(step * STEP), STEP));
+};
+const beginnings = (played: readonly (OldPiece | null)[]): readonly number[] => played.flatMap((piece, index) => (piece && piece !== played[index - 1] ? [index * STEP] : []));
+
+test('a piece rests after its end before it comes again', () => {
+  const [first, second] = beginnings(programmed(() => 'flute', 300));
+  assert.ok(Math.abs(second! - first! - OLD_PIECES.flute.seconds - PROGRAMME.restsSeconds) < 2, `${first} ${second}`);
+});
+
+test('walking to and fro over a border never starts a piece again and again', () => {
+  const starts = beginnings(programmed((now) => (now % 8 < 5 ? 'chant' : null), 120));
+  starts.forEach((start, index) => assert.ok(index === 0 || start - starts[index - 1]! > PROGRAMME.returnsAfterSeconds));
+});
+
+test('the song steps back completely for an old piece', () => {
+  assert.ok(mixFor(QUIET, RESTED_MOOD).level > 0.1);
+  assert.equal(mixFor({ ...QUIET, makesWay: 1 }, RESTED_MOOD).level, 0);
+});
+
+test('the recordings are as long as the table says', () => {
+  OLD_PIECE_NAMES.forEach((name) => {
+    const { length } = readFileSync(`assets/old-pieces/${name}.mp3`);
+    assert.ok(Math.abs(length / PRESSED_BYTES_PER_SECOND - OLD_PIECES[name].seconds) < 0.5, `${name} ${length / PRESSED_BYTES_PER_SECOND}`);
+  });
+});
+
+test('an even pitch sounds as on a piano, and whole pitches keep their pure ratios', () => {
+  Array.from({ length: 60 }, (_, step) => step - 10).forEach((step) => {
+    const wanted = TUNING.rootHertz * 2 ** (step / TUNING.stepsPerOctave);
+    assert.ok(Math.abs(hertzOf(evenPitch(step)) / wanted - 1) < 1e-9);
+  });
+  assert.equal(hertzOf(7), 82.5);
+});

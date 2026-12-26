@@ -18,7 +18,7 @@ function wavHeader(byteCount) {
 }
 
 export async function recordInBrowser(entryPoint, recorder, takes) {
-  const bundled = await build({ entryPoints: [entryPoint], bundle: true, format: 'iife', globalName: 'recorder', loader: { '.bin': 'binary' }, target: 'es2022', write: false });
+  const bundled = await build({ entryPoints: [entryPoint], bundle: true, format: 'iife', globalName: 'recorder', loader: { '.bin': 'binary', '.mp3': 'binary' }, target: 'es2022', write: false });
   const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end('<!doctype html>'));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 600000 });

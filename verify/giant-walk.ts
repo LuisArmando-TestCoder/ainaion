@@ -1,6 +1,7 @@
 /** @central A giant to listen to: it passes the ears at a distance, over land and through water, played through the game's own sound code into a recording. scripts/listen-giants.mjs runs it in a browser and writes the file. */
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
 import giantBytes from '../assets/giant.bin';
+import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import { giantSpeed, parseGiant } from '../src/engine/life/index.ts';
 import { add, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
@@ -17,7 +18,7 @@ const ENOUGH_WATER = 30;
 
 export async function recordGiantWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly note: readonly string[] }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const sound = createSound(new AbortController().signal, context, () => true);
+  const sound = createSound(new AbortController().signal, RECORDINGS, context, () => true);
   const planet = buildPlanet(WORLD_SEED);
   const giants = createGiants(parseGiant(giantBytes), planet, [0, 1, 0], createRippleField());
   const [giant] = giants.each;

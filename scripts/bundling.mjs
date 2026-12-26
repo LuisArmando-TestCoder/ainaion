@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { dirname, resolve } from 'node:path';
 
-const LOADERS = { '.bin': 'binary', '.txt': 'text', '.webp': 'dataurl' };
+const LOADERS = { '.bin': 'binary', '.mp3': 'binary', '.txt': 'text', '.webp': 'dataurl' };
 const SHARED = { bundle: true, target: 'es2022', write: false, loader: LOADERS };
 
 const threads = {

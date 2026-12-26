@@ -1,6 +1,7 @@
 /** @central Hears whether the caves ring: the same footfall over and over, first on the land, then deep in the caves, then on through the border into the white rooms, played through the game's own sound code. What is left in the air after each footfall says how much the place gives back. scripts/verify-ring.mjs runs it in a browser. */
 import { caveEchoOf } from '../src/app/audio/cave-voice.ts';
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
+import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import type { Noise } from '../src/engine/physics/index.ts';
 import { planCave, PLANET, WHALES } from '../src/engine/world/index.ts';
@@ -21,7 +22,7 @@ export interface Footfall {
 
 export async function recordRing(): Promise<{ readonly channels: readonly Float32Array[]; readonly note: readonly Footfall[] }> {
   const context = new OfflineAudioContext(2, RATE * SECONDS, RATE);
-  const sound = createSound(new AbortController().signal, context, () => true);
+  const sound = createSound(new AbortController().signal, RECORDINGS, context, () => true);
   const { gallery } = planCave();
   const pastAt = (seconds: number): number => -18 + (seconds - LEGS.deep) * LEGS.metresPerSecond;
   const placeAt = (seconds: number): Footfall['place'] => (seconds < LEGS.land ? 'land' : seconds < LEGS.deep ? 'caves' : 'border');

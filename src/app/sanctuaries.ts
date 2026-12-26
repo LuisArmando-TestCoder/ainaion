@@ -34,6 +34,7 @@ export interface Sanctuaries {
   readonly pair: () => PortalPair | null;
   readonly shown: () => readonly SanctuaryShown[];
   readonly growths: () => readonly number[];
+  readonly risen: () => readonly number[];
   readonly treeSeed: number;
   readonly portals: readonly Portal[];
   readonly pouringAt: (ears: Vec3) => Pouring | null;
@@ -90,6 +91,7 @@ export function createSanctuaries(seed: number): Sanctuaries {
       return (joined ? [joined.from, joined.to] : [nearest, farthest[nearest]!]).map((index) => ({ sanctuary: all[index]!, ...awakenings.shown(index), isStirring: awakenings.of(index).risen > 0 }));
     },
     growths: () => all.map((_, index) => awakenings.shown(index).growth),
+    risen: () => all.map((_, index) => awakenings.of(index).risen),
     pouringAt: (ears) => {
       const waking = all.length > 0 ? wakingHere() : undefined;
       if (!waking || waking.pour < 0.01) return null;

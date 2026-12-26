@@ -11,3 +11,4 @@ export * from './phrases.ts';
 export * from './score.ts';
 export * from './conductor.ts';
 export * from './duet.ts';
+export * from './old-pieces.ts';

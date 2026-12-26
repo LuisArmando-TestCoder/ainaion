@@ -1,8 +1,9 @@
-/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. */
-import { type Duet, type Hours, type Listening, type SongName, MOOD } from '../engine/music/index.ts';
+/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering and the flute among the rocks. */
+import { type Duet, type Hours, type Listening, MOOD, OLD_PIECES, type OldPiece, type SongName } from '../engine/music/index.ts';
 import { distanceBetween, dot, length, normalize, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
-import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, PLANET, type Plot, type Sight, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
+import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, metresFromMount, PLANET, type Plot, type Sight, SKY_FRAME, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
 import { createMoments, type MomentName } from './moments.ts';
+import { createProgramme, PROGRAMME } from './programme.ts';
 
 export const LISTENING = {
   takeoffSeconds: 16,
@@ -37,6 +38,7 @@ export const LISTENING = {
   wind: [4, 20],
   rise: [14, 75],
   beyondSeconds: 1,
+  oldPieces: { onMount: 240, templeOpensBy: 30, lowSun: 0.32, darkPole: 330, treeKeeps: 45, sanctuary: 160 },
 } as const;
 
 const LOOSE_SHAPES: ReadonlySet<string> = new Set(['vee', 'bow', 'cluster', 'helix', 'braid', 'wheel']);
@@ -88,7 +90,7 @@ export interface Around {
   readonly lungs: number;
   readonly openness: number;
   readonly whales: number;
-  readonly growths: readonly number[];
+  readonly risen: readonly number[];
   readonly happened: readonly string[];
   readonly passages: number;
   readonly isCameraBehind: boolean;
@@ -193,8 +195,36 @@ export function songFor(ship: SongName | null, mind: OnHisMind, giantSong: SongN
   return calls.find(([isCalled]) => isCalled)?.[1] ?? here.ground;
 }
 
+interface OldGround {
+  readonly song: SongName;
+  readonly ground: SongName;
+  readonly hasRisen: boolean;
+  readonly sunHeight: number;
+  readonly fromMount: number;
+  readonly fromDarkPole: number;
+  readonly fromTree: number;
+  readonly fromSanctuary: number;
+}
+
+const HOLD_THE_STAGE: ReadonlySet<SongName> = new Set(['laboratory', 'wendigo', 'giant', 'giant-butterflies', 'giant-medusas', 'giant-flock', 'sunrise', 'sky', 'boat']);
+
+export function oldPieceFor({ song, ground, hasRisen, sunHeight, fromMount, fromDarkPole, fromTree, fromSanctuary }: OldGround): OldPiece | null {
+  const { onMount, lowSun, darkPole, treeKeeps, sanctuary } = LISTENING.oldPieces;
+  if (HOLD_THE_STAGE.has(song)) return null;
+  if (hasRisen && fromSanctuary < sanctuary) return 'cathedral';
+  if (fromMount < onMount) return sunHeight < lowSun ? 'steppe' : 'chant';
+  if (fromDarkPole < darkPole && fromTree > treeKeeps) return 'steppe';
+  if (song === 'gathering') return 'endaro';
+  return ground === 'stone' && (song === ground || song === 'valley') ? 'flute' : null;
+}
+
+export function templeOpens(temple: Temple | undefined, position: Vec3): number {
+  return temple ? smoothstep(TEMPLE.reach, TEMPLE.reach + LISTENING.oldPieces.templeOpensBy, distanceBetween(temple.foot, position)) : 1;
+}
+
 export function createListener({ seed, temple, tree, standing, plots, butterflies, sight }: ListenedWorld): Listener {
   const moments = createMoments();
+  const programme = createProgramme();
   let here: Standpoint = { ground: 'meadow', isInSanctuary: false, isInGarden: false, isByTree: false, isAmongButterflies: false, isInWoods: false };
   let looksAgainIn = 0;
   let secondsAloft = 0;
@@ -205,11 +235,12 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
   let duet = 0;
   let turn = 0;
   let wasLeaping = false;
-  let growths: readonly number[] = [];
+  let lifted: readonly number[] = [];
   let beyondFor: number | null = null;
   let hasStayedBeyond = false;
   let hasLookedThrough = false;
   let wasCameraBehind = false;
+  let risenFor = 0;
 
   const sees = ({ eye, forward }: Looking, at: Vec3, within: number): boolean => {
     const metres = distanceBetween(eye, at);
@@ -283,16 +314,19 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
     };
   };
 
-  const happen = ({ happened, growths: grown, passages, isCameraBehind }: Around, voyage: ShipVoyage, isLiftingOff: boolean, seconds: number): void => {
+  const happen = ({ happened, risen, passages, isCameraBehind }: Around, voyage: ShipVoyage, isLiftingOff: boolean, seconds: number): void => {
+    const risesNow = risen.some((share, index) => (lifted[index] ?? 0) === 0 && share > 0);
     const begins: readonly (readonly [boolean, MomentName])[] = [
       [happened.includes('blast'), 'collision'],
       [happened.includes('whole'), 'shipIsWhole'],
       [isLiftingOff, 'takesOff'],
       [voyage.isLeaping && !wasLeaping, 'leaps'],
-      [grown.some((growth, index) => growths[index] !== undefined && growths[index] <= 0 && growth > 0), 'sanctuaryRises'],
+      [risesNow, 'sanctuaryRises'],
     ];
     begins.filter(([isBeginning]) => isBeginning).forEach(([, name]) => moments.begin(name));
-    [growths, wasLeaping] = [grown, voyage.isLeaping];
+    risenFor = Math.max(0, risenFor - seconds);
+    if (risesNow) risenFor = PROGRAMME.settlesSeconds + OLD_PIECES.cathedral.seconds;
+    [lifted, wasLeaping] = [risen, voyage.isLeaping];
     if (passages > 0 && !hasStayedBeyond) beyondFor = passages % 2 === 1 ? (beyondFor ?? 0) + seconds : null;
     if (beyondFor !== null && beyondFor >= LISTENING.beyondSeconds && !hasStayedBeyond) {
       hasStayedBeyond = true;
@@ -336,14 +370,22 @@ export function createListener({ seed, temple, tree, standing, plots, butterflie
       duet = sung + (duet - sung) * Math.exp(-seconds / (sung > duet ? comesSeconds : goesSeconds));
 
       const isUnderground = cave !== null && cave.inward > LISTENING.caveFrom;
-      const treesNear = standing().map(({ sanctuary }) => nearness(LISTENING.sanctuaryTree, distanceBetween(scale(sanctuary.up, length(position)), position)));
+      const fromSanctuaries = standing().map(({ sanctuary }) => distanceBetween(scale(sanctuary.up, length(position)), position));
+      const treesNear = fromSanctuaries.map((metres) => nearness(LISTENING.sanctuaryTree, metres));
       const lasting = ship ? 0 : isUnderground ? cavePower(cave) * (1 - hush) : Math.max(nearness(LISTENING.tree, distanceBetween(tree, position)), mind.sunrise > 0 ? 1 : 0, ...treesNear);
       const { silentFor, risesFor } = LISTENING.boarding;
       const boarding = ship ? 1 - smoothstep(silentFor, silentFor + risesFor, secondsAboard) : 0;
       const pace = ship ? unit(voyage.speed / LISTENING.shipSpeed) : airspeed !== null ? airspeed / LISTENING.glideSpeed : Math.abs(speed) / LISTENING.runSpeed;
       const isOutside = !ship && !isUnderground;
+      const song = songFor(ship, mind, giantSong, !LOOSE_SHAPES.has(looking.formation), where, here);
+      const opens = templeOpens(temple, position);
+      const oldGround: OldGround = { song, ground: here.ground, hasRisen: risenFor > 0, sunHeight: sunOver(around.sun, up).elevation, fromMount: metresFromMount(seed, up), fromDarkPole: PLANET.radius * Math.acos(unit(-dot(up, SKY_FRAME.axis))), fromTree: distanceBetween(tree, position), fromSanctuary: Math.min(...fromSanctuaries.filter((_, index) => around.risen[index]! > 0)) };
+      const piece = programme.step(isOutside && opens > 0 ? oldPieceFor(oldGround) : null, seconds);
       return {
-        song: songFor(ship, mind, giantSong, !LOOSE_SHAPES.has(looking.formation), where, here),
+        song,
+        piece,
+        pieceLevel: opens,
+        makesWay: piece ? 1 : 0,
         pace,
         tempo: tempoFor(voyage, pace),
         breathsPerMinute: ship ? MOOD.calmBreaths : around.breathsPerMinute,

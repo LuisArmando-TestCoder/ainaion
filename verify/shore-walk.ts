@@ -1,5 +1,6 @@
 /** @central A walk to listen to: from dry sand through the edge of the foam, deeper and deeper into the sea, and on into swimming, played through the game's own sound code into a recording. scripts/listen.mjs runs it in a browser and writes the file. */
 import { NO_SHIP } from '../src/app/audio/ship-voice.ts';
+import { RECORDINGS } from '../src/app/audio/music/recordings.ts';
 import { createSound } from '../src/app/audio/sound.ts';
 import { add, normalize, scale, sub } from '../src/engine/math/index.ts';
 import { createSimulation, PACES, type Ground } from '../src/engine/physics/index.ts';
@@ -30,7 +31,7 @@ const shore: Ground = { under: (direction) => ({ radius: SEA + heightAt(Math.ata
 
 export async function recordShoreWalk(seconds: number): Promise<{ readonly channels: readonly Float32Array[]; readonly note: readonly Stretch[] }> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const sound = createSound(new AbortController().signal, context, () => true);
+  const sound = createSound(new AbortController().signal, RECORDINGS, context, () => true);
   const simulation = createSimulation(shore, [0, 0, 1], [1, 0, 0]);
   for (let settled = 0; settled < SETTLES; settled += STEP) simulation.step({ forward: 0, turn: 0 }, STEP);
   const stretches: Stretch[] = [];

@@ -20,6 +20,7 @@ import { type HeardWhale } from './whale-loudness.ts';
 import { worldFor } from './music/mix.ts';
 import { createWorkshop } from './music/blend.ts';
 import { createMusic } from './music/music.ts';
+import { createOldPieces, type Recordings } from './music/old-pieces.ts';
 import { createShipVoice, type ShipHeard } from './ship-voice.ts';
 import { createWhaleSound } from './whale-sound.ts';
 import { heardFrom, type Muffled, type Surroundings, throughWalls, WALL_SOUND, windThroughWalls } from './walls.ts';
@@ -91,7 +92,7 @@ function startLoop(context: BaseAudioContext, noise: AudioBuffer, offset: number
   return source;
 }
 
-export function createSound(signal: AbortSignal, context: BaseAudioContext = new AudioContext(), isHeard = (): boolean => context.state === 'running'): Sound {
+export function createSound(signal: AbortSignal, recordings: Recordings, context: BaseAudioContext = new AudioContext(), isHeard = (): boolean => context.state === 'running'): Sound {
   const random = createRng(NOISE_SEED);
   const noise = noiseBuffer(context, random);
   const master = context.createGain();
@@ -121,6 +122,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
   scored.connect(musicSoftening).connect(context.destination);
   const workshop = createWorkshop(context);
   const music = createMusic(context, scored, noise, workshop);
+  const oldPieces = createOldPieces(context, scored, recordings);
   const duet = createDuetSound(context, scored, noise, workshop);
   const loops: AudioBufferSourceNode[] = [];
   const loopOf = (offset = 0): AudioBufferSourceNode => {
@@ -370,6 +372,7 @@ export function createSound(signal: AbortSignal, context: BaseAudioContext = new
       follow(musicSoftening.frequency, SLOWED.openHertz * (SLOWED.softHertz / SLOWED.openHertz) ** (listening.song === 'laboratory' ? 0 : slowed), context.currentTime, SLOWED.followSeconds);
       duet.sing(listening.duet);
       music.listen(listening);
+      oldPieces.hear(listening);
     },
     play: () => {
       if (isHeard()) music.play();

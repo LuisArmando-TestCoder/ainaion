@@ -75,6 +75,7 @@ import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
 import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading, isMoving } from './view-heading.ts';
+import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
 import { DUET, type Listening, QUIET } from '../engine/music/index.ts';
 import { createListener, hasMusic } from './listening.ts';
@@ -355,7 +356,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const obstacles = createNightwingObstacles(giants, wendigo);
   const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const sound = createSound(signal);
+  const sound = createSound(signal, RECORDINGS);
   signal.addEventListener('abort', sound.close, { once: true });
   const hands = createRowingHands();
   const rowersEyes = createRowersEyes();
@@ -954,7 +955,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         lungs: lungFill(simulation.breath()),
         openness: closeness.openness,
         whales: Math.max(0, ...hearWhales(whales, ears.eye).map(({ loudness }) => loudness)),
-        growths: sanctuaries.growths(),
+        risen: sanctuaries.risen(),
         happened: adventure.heard().events.map(({ kind }) => kind),
         passages,
         isCameraBehind: travel.lag() !== null,
@@ -1180,7 +1181,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (heldSun !== null) planetTurn.face(heldSun, simulation.seconds());
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
-    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0 });
+    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0, piece: null, makesWay: 0 });
     sound.play();
     const here = simulation.walker().position;
     const clock = { ...simulation.clockAt(here), zone: timeZoneAt(here, home, WORLD_SEED) };
@@ -1284,6 +1285,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         triangles: stats.triangles,
         buildMilliseconds: timings,
         ruins: sanctuaries.growths(),
+        music: { song: listening.song, piece: listening.piece },
         portals: { stage: revealing.stage(), isOwned: making.isOwned(), help: making.help(), isChoosing: making.isChoosing(), offered: making.offered(), chosen: making.chosen(), ready: [...ways.ready().keys()], pair: making.pair() },
         boat: { isAboard: simulation.isAboard(), speed: walker.speed, sweeps: boating.sweeps() },
         glider: { stage: simulation.gliding.stage(), carried: simulation.gliding.carried(), airspeed: simulation.gliding.flight()?.airspeed ?? 0, sink: simulation.gliding.flight()?.sink ?? 0, bank: simulation.gliding.flight()?.bank ?? 0, prone: simulation.gliding.flight()?.prone ?? 0, above: length(walker.position) - ground.under(normalize(walker.position)).radius },

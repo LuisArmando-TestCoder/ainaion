@@ -15,7 +15,7 @@ const HOME = normalize([0.5579, 0.1228, -0.8208]);
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
 const at = (direction: Vec3): Whereabouts => ({ position: scale(direction, surfaceRadius(planet, direction)), speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isInLaboratory: false, cave: null, voyage: AFOOT });
 const NOTHING: Looking = { eye: scale(HOME, PLANET.radius + 5), forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
-const AIR = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, growths: [], happened: [], passages: 0, isCameraBehind: false, meeting: null };
+const AIR = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [], happened: [], passages: 0, isCameraBehind: false, meeting: null };
 const open = { clear: () => true };
 const listener = (clear = open) => createListener({ seed: WORLD_SEED, temple, tree: scale(HOME, -PLANET.radius), standing: () => [], plots: () => [], butterflies: new Float32Array(0), sight: clear });
 

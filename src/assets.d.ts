@@ -3,6 +3,11 @@ declare module '*.bin' {
   export default bytes;
 }
 
+declare module '*.mp3' {
+  const bytes: Uint8Array<ArrayBuffer>;
+  export default bytes;
+}
+
 declare module '*.txt' {
   const text: string;
   export default text;

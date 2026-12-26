@@ -50,7 +50,7 @@ export function worldFor({ rise, hush, gaze, duet }: Pick<Listening, 'rise' | 'h
   return { world: air * (1 - duet), air, steps };
 }
 
-export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence, duet, wind, power }: Listening, { tiredness }: Mood): Mixed {
+export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence, duet, makesWay, wind, power }: Listening, { tiredness }: Mood): Mixed {
   const { whaleTakes, giantTakes, dreadTakes, tiredTakes, heaves, noonTakes, duskTakes, windAdds, powerAdds, clearHertz, dullHertz, dreadHertz, openHertz, midnightHertz, enclosedEcho, powerEcho, level } = MIX;
   const dulled = clearHertz * (dullHertz / clearHertz) ** tiredness;
   const high = (1 - whaleTakes.high * whales) * (1 - dreadTakes.high * dread) * (1 - tiredTakes * tiredness);
@@ -74,6 +74,6 @@ export function mixFor({ whales, giants, dread, enclosed, lungs, hours, silence,
     highHertz: dulled * (dreadHertz / clearHertz) ** (dread * 0.8),
     wholeHertz: openHertz * (midnightHertz / openHertz) ** hours.midnight,
     echo: 1 + enclosedEcho * enclosed + powerEcho * power,
-    level: level * (1 - Math.max(silence, duet)) * (1 + windAdds * wind) * (1 + powerAdds * power) * (1 - noonTakes * hours.noon) * (1 - duskTakes * hours.dusk),
+    level: level * (1 - Math.max(silence, duet, makesWay)) * (1 + windAdds * wind) * (1 + powerAdds * power) * (1 - noonTakes * hours.noon) * (1 - duskTakes * hours.dusk),
   };
 }
