@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HOUR_SLIDER, isTap } from '../src/app/hour-slider.ts';
+import { FINISH } from '../src/engine/gpu/shaders/finish.wgsl.ts';
+import { GLASS } from '../src/engine/gpu/shaders/glass.wgsl.ts';
 
 const sources = [...readdirSync('src/app', { recursive: true, encoding: 'utf8' }).filter((file) => /\.(ts|css|html)$/.test(file)).map((file) => `src/app/${file}`), 'preview/laboratory.html'];
 const written = sources.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
@@ -33,6 +35,13 @@ test('white words on their plate can be read over white sand', () => {
   const plated = page.split('\n').find((line) => line.includes('border-radius: 1.1em; background: var(--plate)')) ?? '';
   for (const words of LAID_OVER_THE_WORLD) assert.ok(plated.includes(words.split(' ')[0]!), `${words} has no plate`);
   for (const words of ['#hour [data-now]', '#lesson', '#journey [data-line]']) assert.match(page.split('\n').find((line) => line.trim().startsWith(`${words} {`)) ?? '', /background: [^;]*var\(--plate\)/, `${words} has no plate`);
+});
+
+const filmic = (light: number): number => (light * (2.51 * light + 0.03)) / (light * (2.43 * light + 0.59) + 0.14);
+
+test('white words on the menu glass can be read over the brightest ground, on a lit entry too', () => {
+  const lit = GLASS.litLight * GLASS.gloss * FINISH.exposure;
+  assert.ok(1.05 / (filmic((GLASS.brightest + lit) * FINISH.eyeBrightest) + 0.05) >= LEAST_CONTRAST);
 });
 
 test('no button lies over the world to open the menu, and a tap on the hour opens it', () => {

@@ -4,6 +4,7 @@ export interface PrintSizes {
   readonly groups: number;
   readonly reach: number;
   readonly centreBehind: number;
+  readonly flatMargin: number;
   readonly gone: number;
   readonly toesMelt: number;
   readonly grassFlatAt: number;
@@ -37,6 +38,7 @@ const SOLE_LINES = array<vec4f, ${parts.length}>(${parts.map(([a, b, c, d]) => `
 const SOLE_WIDTHS = array<vec2f, ${parts.length}>(${parts.map((part) => `vec2f(${f(part[4])}, ${f(part[5])})`).join(', ')});
 const PRINT_REACH = ${f(sizes.reach)};
 const PRINT_CENTRE_BEHIND = ${f(sizes.centreBehind)};
+const PRINT_FLAT_MARGIN = ${f(sizes.flatMargin)};
 const PRINT_GONE = ${f(sizes.gone)};
 
 fn meltedToes(one: f32, other: f32) -> f32 {
@@ -67,7 +69,18 @@ fn insidePrint(at: vec2f, share: f32) -> bool {
   return dot(off, off) <= PRINT_REACH * PRINT_REACH * share * share;
 }
 
+fn nearPrint(print: GiantPrint, point: vec3f, height: f32, share: f32) -> bool {
+  let away = point - print.place.xyz;
+  let lift = dot(away, print.place.xyz);
+  let flat = dot(away, away) - lift * lift / dot(print.place.xyz, print.place.xyz);
+  let reach = (PRINT_REACH * share + PRINT_CENTRE_BEHIND) * height * PRINT_FLAT_MARGIN;
+  return flat <= reach * reach;
+}
+
 fn pressedBy(print: GiantPrint, point: vec3f, height: f32) -> f32 {
+  if (!nearPrint(print, point, height, 1.0)) {
+    return 0.0;
+  }
   let at = onSole(print, point, height);
   if (!insidePrint(at, 1.0)) {
     return 0.0;
@@ -113,7 +126,7 @@ fn insideGiantPrint(point: vec3f, share: f32) -> bool {
     let end = i32(giantPrints.ends[group]);
     if (withinPrints(point, giantPrints.bounds[group])) {
       for (var index = first; index < end; index++) {
-        if (insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
+        if (nearPrint(giantPrints.each[index], point, giantPrints.count.y, share) && insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
           return true;
         }
       }

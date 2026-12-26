@@ -1,9 +1,10 @@
 import { createFullscreenPass } from './fullscreen.ts';
+import type { ScreenRegion } from '../world/portal.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { OCCLUSION, OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from './shaders/occlusion.wgsl.ts';
 
 export interface OcclusionPass {
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, region?: ScreenRegion) => void;
   readonly pooledFor: (scene: SceneTargets) => GPUTexture;
   readonly forget: (scene: SceneTargets) => void;
 }
@@ -32,10 +33,10 @@ export function createOcclusionPass(device: GPUDevice, frame: GPUBuffer): Occlus
     return bound;
   };
   return {
-    draw: (encoder, scene) => {
+    draw: (encoder, scene, region) => {
       const { found, pooled, searching, pooling } = bind(scene);
-      search.run(encoder, searching, found.createView());
-      pool.run(encoder, pooling, pooled.createView());
+      search.run(encoder, searching, found.createView(), 'clear', region && { target: found, region });
+      pool.run(encoder, pooling, pooled.createView(), 'clear', region && { target: pooled, region });
     },
     pooledFor: (scene) => bind(scene).pooled,
     forget: (scene) => {

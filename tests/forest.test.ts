@@ -15,10 +15,24 @@ function grown(from: Vec3): { readonly forest: Forest; readonly trees: readonly 
 }
 
 const { forest, trees } = grown(glade.up);
+const SEEN_THROUGH_METRES = 90;
+const SECONDS_BEFORE_LOOKING = 14;
+const STEPS_PER_SECOND = 60;
 const namesOf = (list: readonly PlantedTree[]): readonly string[] => list.map((tree) => JSON.stringify(tree)).sort();
 
 test('the same seed plants the same forest, wherever the being walks first', () => {
   assert.deepEqual(namesOf(grown(scale(glade.up, -1)).trees), namesOf(trees));
+});
+
+test('the land beyond a portal gets its trees in the first seconds, while the being still stands far away', () => {
+  const beyond = nearestMossyWood(forest, glade.up)!;
+  const here = scale(beyond, -1);
+  const nearDoor = (list: readonly PlantedTree[]): readonly string[] => namesOf(list.filter(({ up }) => Math.acos(Math.min(1, dot(up, beyond))) * PLANET.radius < SEEN_THROUGH_METRES));
+  const young = createForest(planet, isClear);
+  for (let step = 0; step < SECONDS_BEFORE_LOOKING * STEPS_PER_SECOND; step++) young.plantFrom(here, FOREST.atOnceMetres, [beyond]);
+  const wanted = nearDoor(trees);
+  assert.ok(wanted.length > 0);
+  assert.deepEqual(nearDoor(young.plots().flatMap((plot) => plot.trees)), wanted);
 });
 
 test('the meadows hold thousands of trees of every kind and every variant', () => {

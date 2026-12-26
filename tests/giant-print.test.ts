@@ -9,7 +9,7 @@ import { createGiants } from '../src/engine/physics/giants.ts';
 import { createRippleField } from '../src/engine/physics/ripples.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createTrodden, giantPrintIn, printStrength } from '../src/engine/physics/trodden.ts';
-import { GIANT_PRINT, GIANT_SOLES, type GiantPrint, giantPrintsIn, pressedBy, pressedByAll, soleSquared } from '../src/engine/world/giant-print.ts';
+import { GIANT_PRINT, GIANT_SOLES, type GiantPrint, giantPrintsIn, nearPrint, pressedBy, pressedByAll, soleSquared } from '../src/engine/world/giant-print.ts';
 import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 
@@ -109,4 +109,23 @@ test('the being walks down into the deepest print and out of the other side', ()
   }
   assert.ok(deepest > depth * 0.3, `the being stayed on top of a print ${depth.toFixed(2)} m deep`);
   assert.ok(sunk() <= 0.05, 'the being never came out again');
+});
+
+test('the quick look at a print keeps every place its sole can reach, on any relief, and drops what lies far off', () => {
+  const height = 30;
+  const one = print('fore left');
+  const up = normalize(one.at);
+  const across = cross(one.forward, up);
+  const reach = GIANT_PRINT.reach * height;
+  for (let x = -1.2; x <= 1.2; x += 0.1) {
+    for (let z = -1.2; z <= 1.2; z += 0.1) {
+      for (const lift of [-reach, 0, reach]) {
+        const point = add(add(add(one.at, scale(across, x * reach)), scale(one.forward, z * reach)), scale(up, lift));
+        const inside = x * x * reach * reach + (z * reach + GIANT_PRINT.centreBehind * height) ** 2 <= reach * reach;
+        if (inside) assert.ok(nearPrint(one, point, height), `dropped ${x.toFixed(1)}, ${z.toFixed(1)}, lift ${lift.toFixed(1)}`);
+      }
+    }
+  }
+  assert.equal(nearPrint(one, add(one.at, scale(across, 3 * reach)), height), false);
+  assert.equal(pressedBy(one, add(one.at, scale(across, 3 * reach)), height), 0);
 });

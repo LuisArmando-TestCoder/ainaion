@@ -20,7 +20,7 @@ export const GLASS = {
   frostAtRim: 0.8,
   frostInside: 5,
   dim: 0.74,
-  brightest: 0.15,
+  brightest: 0.06,
   colour: 1.18,
   gloss: 2.6,
   edgeWide: 1.5,
@@ -30,7 +30,7 @@ export const GLASS = {
   innerGlow: 0.3,
   sheen: 0.06,
   rainbow: 0.4,
-  litLight: 0.13,
+  litLight: 0.03,
 } as const;
 
 const f = (value: number): string => value.toFixed(4);

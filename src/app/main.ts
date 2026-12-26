@@ -1052,7 +1052,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     stepsSinceBack = LIFE_TAPE.everySteps - 1;
     drawnSpan = STEP_SECONDS;
     previous = snapshot();
-    forest.plantFrom(normalize(surface()));
+    forest.plantFrom(normalize(surface()), FOREST.atOnceMetres, doorsNow().map(normalize));
     const own = input.read(seconds, making.isChoosing());
     const controls = arrival ? arrival.controls(own) : own;
     if (arrival) input.lookTo(controls.orbit, -controls.pitch);
@@ -1306,6 +1306,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         ruins: sanctuaries.growths(),
         music: { song: listening.song, piece: listening.piece },
         portals: { stage: revealing.stage(), isOwned: making.isOwned(), help: making.help(), isChoosing: making.isChoosing(), offered: making.offered(), chosen: making.chosen(), ready: [...ways.ready().keys()], pair: making.pair() },
+        doors: pair,
         boat: { isAboard: simulation.isAboard(), speed: walker.speed, sweeps: boating.sweeps() },
         glider: { stage: simulation.gliding.stage(), carried: simulation.gliding.carried(), airspeed: simulation.gliding.flight()?.airspeed ?? 0, sink: simulation.gliding.flight()?.sink ?? 0, bank: simulation.gliding.flight()?.bank ?? 0, prone: simulation.gliding.flight()?.prone ?? 0, above: length(walker.position) - ground.under(normalize(walker.position)).radius },
         ships: { formation: skyFlock.flock().formation.shape, stunt: skyFlock.flock().stunt?.name, pace: skyFlock.flock().throttle.speed.value },

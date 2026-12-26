@@ -9,6 +9,7 @@ export const GIANT_PRINT = {
   groups: 3,
   reach: 0.07,
   centreBehind: 0.025,
+  flatMargin: 1.25,
   depth: 0.0095,
   deepest: 0.017,
   fillSeconds: 160,
@@ -86,7 +87,15 @@ export function soleSquared(sole: SoleName, x: number, z: number): number {
   }).reduce(melted);
 }
 
+export function nearPrint(print: GiantPrint, point: Vec3, height: number, share = 1): boolean {
+  const away = sub(point, print.at);
+  const lift = dot(away, print.at);
+  const reach = (GIANT_PRINT.reach * share + GIANT_PRINT.centreBehind) * height * GIANT_PRINT.flatMargin;
+  return dot(away, away) - (lift * lift) / dot(print.at, print.at) <= reach * reach;
+}
+
 export function pressedBy(print: GiantPrint, point: Vec3, height: number): number {
+  if (!nearPrint(print, point, height)) return 0;
   const away = scale(sub(point, print.at), 1 / height);
   const ahead = dot(away, print.forward);
   const across = dot(away, cross(print.forward, scale(print.at, 1 / Math.hypot(...print.at))));

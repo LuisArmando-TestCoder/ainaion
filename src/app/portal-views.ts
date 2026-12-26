@@ -7,7 +7,6 @@ import { type CameraPose, carriedCamera } from './follow-camera.ts';
 
 export const NEAR = 0.05;
 const ROOM_SUN_ASIDE = 0.7;
-export const PORTAL_VIEW = { coarsestShare: 0.35, finestShare: 0.6 } as const;
 
 export interface RoomSeen extends Pick<WhiteSide, 'floor' | 'seconds'> {
   readonly holdsCamera: boolean;
@@ -59,10 +58,6 @@ export function doorwayOf(pair: PortalPair | null, walker: Vec3): Crossing | nul
 
 const sameFace = (one: Portal, other: Portal): boolean => one.origin === other.origin && dot(one.normal, other.normal) > 0;
 
-function shareOf(detail: number): number {
-  return PORTAL_VIEW.coarsestShare + (PORTAL_VIEW.finestShare - PORTAL_VIEW.coarsestShare) * detail;
-}
-
 function seenPortal(view: FrameView, { camera: { eye }, emergingFrom }: Shot, gateways: Gateways): Crossing | null {
   const [near, far] = view.portals;
   if (!near || !far || near.openness === 0) return null;
@@ -80,7 +75,6 @@ function windowThrough({ here: view, there }: Sides, shot: Shot, seen: Crossing,
   const lens = lensOf(cameraBeyond(shot.camera, seen.entry, seen.exit), shot.aspect);
   return {
     portal: view.portals.findIndex(({ origin }) => origin === seen.entry.origin),
-    share: shareOf(shot.detail),
     region: screenRegionOf(seen.entry, view.viewProjection),
     beyond: { ...there, ...lens, clip: clipPlaneOf(seen.exit), portals: [], window: undefined, ...beyond },
   };

@@ -7,14 +7,12 @@ import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from '../src/engine/gpu/shad
 import { createWhiteRoomPass, type RoomShot } from '../src/engine/gpu/white-room-pass.ts';
 import { WHITE_SIDE } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
-import { add, dot, scale, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { type Portal, portalOn } from '../src/engine/world/portal.ts';
 import { RUIN_PORTAL } from '../src/engine/world/ruin-portals.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
+import { facing, PIXEL_FLOATS, PIXELS, pixelsOf, wide } from './portal-stage.ts';
 
-const PIXELS = 448;
-const PIXEL_FLOATS = 4;
-const VIEW_PER_HEIGHT = 1;
 const STEPS = 32;
 const SECONDS = [3, 4, 903.2];
 const PAPER = 0.5;
@@ -50,31 +48,10 @@ const SUBJECTS: Readonly<Record<string, Portal>> = {
   'of ink': { ...standard, outline: 'ink' },
 };
 
-function facing(portal: Portal): Float32Array<ArrayBuffer> {
-  const half = portal.height * VIEW_PER_HEIGHT;
-  const [across, over] = [scale(portal.right, 1 / half), scale(portal.up, 1 / half)];
-  return new Float32Array([0, 1, 2].flatMap((axis) => [across[axis]!, over[axis]!, 0, 0]).concat([-dot(across, portal.origin), -dot(over, portal.origin), 0.5, 1]));
-}
-
 function roomAround(portal: Portal): RoomShot {
   const eye = add(portal.origin, scale(portal.normal, 6));
   const viewProjection = multiply(perspectiveReversedInfinite(1, 1, 0.05), lookAt(eye, portal.origin, portal.up));
   return { viewProjection, inverseViewProjection: invert(viewProjection), camera: eye, feet: ground, right: portal.right, up: portal.up, ahead: portal.normal, walked: [0, 0], shadows: [], seconds: 0 };
-}
-
-const wide = (half: number): number => (half & 0x8000 ? -1 : 1) * ((half >> 10) & 31 ? 2 ** (((half >> 10) & 31) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
-
-async function pixelsOf(device: GPUDevice, draw: (encoder: GPUCommandEncoder) => void, picture: GPUTexture): Promise<Uint16Array> {
-  const bytesPerRow = PIXELS * PIXEL_FLOATS * 2;
-  const buffer = device.createBuffer({ size: bytesPerRow * PIXELS, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-  const encoder = device.createCommandEncoder();
-  draw(encoder);
-  encoder.copyTextureToBuffer({ texture: picture }, { buffer, bytesPerRow }, [PIXELS, PIXELS]);
-  device.queue.submit([encoder.finish()]);
-  await buffer.mapAsync(GPUMapMode.READ);
-  const pixels = new Uint16Array(buffer.getMappedRange().slice(0));
-  buffer.destroy();
-  return pixels;
 }
 
 const lightAt = (pixels: Uint16Array, at: number): number => Math.max(...[0, 1, 2].map((channel) => wide(pixels[at * PIXEL_FLOATS + channel]!)));
@@ -105,7 +82,7 @@ export async function measurePortalOutline(): Promise<readonly OutlineReport[]> 
   const scene = createSceneTargetCache(device)(PIXELS, PIXELS);
   const picture = device.createTexture({ size: [PIXELS, PIXELS], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING });
   const shown = device.createTexture({ size: [PIXELS, PIXELS], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
-  const beyond = pass.windowFor(picture, 1);
+  const beyond = pass.windowFor(picture);
   const cleared = (encoder: GPUCommandEncoder, target: GPUTexture, colour: number[]): GPURenderPassEncoder =>
     encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), clearValue: colour, loadOp: 'clear', storeOp: 'store' }] });
 
@@ -137,7 +114,8 @@ export async function measurePortalOutline(): Promise<readonly OutlineReport[]> 
         const pixels = await pixelsOf(device, (encoder) => {
           cleared(encoder, picture, GREY).end();
           encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();
-          pass.draw(encoder, scene, picture, [portal], undefined, portal.origin);
+          pass.place([portal], undefined, portal.origin);
+          pass.draw(encoder, scene, picture);
         }, picture);
         const reaches = edge.reduce((most, at) => Math.max(most, changeAt(pixels, at)), 0);
         if (reaches > report.atTheEdge) Object.assign(report, { atTheEdge: reaches, edgeAt: portal.openness });
@@ -149,7 +127,8 @@ export async function measurePortalOutline(): Promise<readonly OutlineReport[]> 
           cleared(encoder, beyond, PEACH).end();
           cleared(encoder, picture, ROOM_PAPER).end();
           cleared(encoder, shown, NOTHING).end();
-          pass.draw(encoder, scene, picture, [portal], 0, portal.origin);
+          pass.place([portal], 0, portal.origin);
+          pass.draw(encoder, scene, picture);
           room.draw(encoder, shown, roomAround(portal), { being: undefined, picture: picture.createView() });
         }, shown);
         report.paperInside = hole.reduce((most, at) => Math.max(most, lightAt(inRoom, at)), report.paperInside);

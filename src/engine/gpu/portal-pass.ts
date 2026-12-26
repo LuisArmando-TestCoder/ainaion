@@ -1,4 +1,4 @@
-/** @central Draws every portal's outline, of light or of ink, and the view beyond in the one that is open. Portals are drawn farthest first, so an open portal's window hides the outlines of the portals standing behind it. */
+/** @central Draws every portal's outline, of light or of ink, and the view beyond in the one that is open. Portals are drawn farthest first, so an open portal's window hides the outlines of the portals standing behind it. A window has exactly the pixels of the picture it hangs in: a portal far away is small and so costs little, and one that fills the screen is as sharp as the land around it. That is paid for by cutting its hole first, so the land hidden behind it is never painted. */
 import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import type { Portal } from '../world/portal.ts';
 import { holeOf, outlineRoomOf } from '../world/portal-opening.ts';
@@ -7,8 +7,11 @@ import { type Late, renderPipeline } from './late-pipeline.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
 
 export interface PortalPass {
-  readonly windowFor: (output: GPUTexture, share: number) => GPUTexture;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, portals: readonly Portal[], open: number | undefined, eye: Vec3) => void;
+  readonly windowFor: (output: GPUTexture) => GPUTexture;
+  readonly place: (portals: readonly Portal[], open: number | undefined, eye: Vec3) => void;
+  readonly cutHole: (pass: GPURenderPassEncoder) => void;
+  readonly deepenHole: (encoder: GPUCommandEncoder, scene: SceneTargets, beyond: SceneTargets) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture) => void;
 }
 
 const QUAD_VERTICES = 6;
@@ -51,17 +54,28 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  const pipelineOf = (entryPoint: string, drawn: Omit<GPUColorTargetState, 'format'> = {}): Late<GPURenderPipeline> => renderPipeline(device, {
-    label: entryPoint,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    vertex: { module, entryPoint: 'portalVertex' },
-    fragment: { module, entryPoint, targets: [{ format: SCENE_FORMAT, ...drawn }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater' },
+  const depthsLayout = device.createBindGroupLayout({
+    label: 'portal depths',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
+    ],
   });
-  const lines = pipelineOf('lineFragment', { blend: LIGHT_ADDS_INK_COVERS });
-  const windowed = pipelineOf('windowFragment');
-  const inkMark = pipelineOf('inkMarkFragment', { writeMask: GPUColorWrite.ALPHA });
+  const pipelineOf = (entryPoint: string, targets: GPUColorTargetState[], bindGroupLayouts: GPUBindGroupLayout[], depth: Pick<GPUDepthStencilState, 'depthWriteEnabled' | 'depthCompare'>): Late<GPURenderPipeline> => renderPipeline(device, {
+    label: entryPoint,
+    layout: device.createPipelineLayout({ bindGroupLayouts }),
+    vertex: { module, entryPoint: 'portalVertex' },
+    fragment: { module, entryPoint, targets },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, ...depth },
+  });
+  const paintedBy = (entryPoint: string, drawn: Omit<GPUColorTargetState, 'format'> = {}): Late<GPURenderPipeline> =>
+    pipelineOf(entryPoint, [{ format: SCENE_FORMAT, ...drawn }], [layout], { depthWriteEnabled: false, depthCompare: 'greater' });
+  const hole = pipelineOf('holeFragment', [{ format: SCENE_FORMAT }], [layout], { depthWriteEnabled: true, depthCompare: 'greater' });
+  const depthBeyond = pipelineOf('depthBeyondFragment', [], [layout, depthsLayout], { depthWriteEnabled: true, depthCompare: 'always' });
+  const lines = paintedBy('lineFragment', { blend: LIGHT_ADDS_INK_COVERS });
+  const windowed = paintedBy('windowFragment');
+  const inkMark = paintedBy('inkMarkFragment', { writeMask: GPUColorWrite.ALPHA });
   let window: GPUTexture | undefined;
   let group: GPUBindGroup | undefined;
   const windowOf = (width: number, height: number): GPUTexture => {
@@ -81,20 +95,37 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
         { binding: 3, resource: sampler },
       ],
     }));
+  let placed = 0;
+  const shownAt = (slot: number): number => slots[slot * PORTAL_FLOATS + OPEN_AT]!;
+  const fillHoles = (pass: GPURenderPassEncoder, pipeline: Late<GPURenderPipeline>): void => {
+    pass.setPipeline(pipeline.now);
+    pass.setBindGroup(0, groupOf(window ?? windowOf(1, 1)));
+    for (let slot = 0; slot < placed; slot++) if (shownAt(slot) > 0) pass.draw(QUAD_VERTICES, 1, 0, slot);
+  };
 
   return {
-    windowFor: (output, share) => windowOf(Math.max(1, Math.ceil(output.width * share)), Math.max(1, Math.ceil(output.height * share))),
-    draw: (encoder, scene, output, portals, open, eye) => {
-      if (portals.length === 0) return;
-      device.queue.writeBuffer(frames, 0, packPortals(portals, open, eye, slots) as Float32Array<ArrayBuffer>);
+    windowFor: ({ width, height }) => windowOf(width, height),
+    place: (portals, open, eye) => {
+      placed = Math.min(portals.length, PORTAL_SLOTS);
+      if (placed > 0) device.queue.writeBuffer(frames, 0, packPortals(portals, open, eye, slots) as Float32Array<ArrayBuffer>);
+    },
+    cutHole: (pass) => fillHoles(pass, hole),
+    deepenHole: (encoder, scene, beyond) => {
+      const pass = encoder.beginRenderPass({ label: 'depth beyond', colorAttachments: [], depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } });
+      pass.setBindGroup(1, device.createBindGroup({ layout: depthsLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: beyond.depth.createView() }] }));
+      fillHoles(pass, depthBeyond);
+      pass.end();
+    },
+    draw: (encoder, scene, output) => {
+      if (placed === 0) return;
       const pass = encoder.beginRenderPass({
         label: 'portal',
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
         depthStencilAttachment: { view: scene.depth.createView(), depthReadOnly: true },
       });
       pass.setBindGroup(0, groupOf(window ?? windowOf(1, 1)));
-      for (let slot = 0; slot < Math.min(portals.length, PORTAL_SLOTS); slot++) {
-        const shows = slots[slot * PORTAL_FLOATS + OPEN_AT]!;
+      for (let slot = 0; slot < placed; slot++) {
+        const shows = shownAt(slot);
         for (const pipeline of [...(shows > 0 ? [windowed] : []), ...(shows === 0 || shows === LIT_WINDOW ? [lines] : []), ...(slots[slot * PORTAL_FLOATS + INK_AT] === 1 ? [inkMark] : [])]) {
           pass.setPipeline(pipeline.now);
           pass.draw(QUAD_VERTICES, 1, 0, slot);

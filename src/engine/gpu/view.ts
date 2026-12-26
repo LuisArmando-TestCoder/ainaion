@@ -140,7 +140,6 @@ export interface FigureShot {
 
 export interface PortalWindow {
   readonly portal: number;
-  readonly share: number;
   readonly region: ScreenRegion;
   readonly beyond: FrameView;
 }

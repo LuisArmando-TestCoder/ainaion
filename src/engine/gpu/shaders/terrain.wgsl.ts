@@ -63,6 +63,8 @@ struct VertexOut {
   @location(3) climate: vec4f,
   @location(4) sandGrass: f32,
   @location(5) sierra: f32,
+  @location(6) pressed: vec4f,
+  @location(7) pressLit: f32,
 }
 
 const DETAIL_REACH = 70.0;
@@ -105,7 +107,7 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let world = direction * radius;
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
   let weights = unpack4x8unorm(surface[slot]);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights), sierraOn(direction));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights), sierraOn(direction), vec4f(0.0), 1.0);
 }
 
 ${IN_PICTURE_WGSL}
@@ -149,7 +151,8 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let world = ground + direction * (giantPress(ground) - edge);
   let place = gridPlace(direction);
   let weights = surfaceAt(place, 0u);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights), sierraOn(direction));
+  let coarse = pressField(world, direction);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights), sierraOn(direction), vec4f(coarse.slope, coarse.depth), pressSelfShadow(world, direction, frame.sun.xyz, coarse.depth));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -262,6 +265,8 @@ const PRESS_SHADE_TAPS = 6;
 const TURF_ROUNDS = 0.65;
 const TURF_LETS_LIGHT = 0.35;
 const PRESS_SHADE_REACH = 4.0;
+const PRESS_FINE_BELOW = 0.012;
+const PRESS_COARSE_FROM = 0.016;
 
 fn pressField(p: vec3f, up: vec3f) -> PrintField {
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
@@ -349,8 +354,15 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   }
   var press = PrintField(0.0, vec3f(0.0));
   if (trodden) {
-    press = pressField(p, up);
-    sandLit *= mix(pressSelfShadow(p, up, sun, press.depth), 1.0, TURF_LETS_LIGHT * meadow);
+    let fine = 1.0 - smoothstep(PRESS_FINE_BELOW, PRESS_COARSE_FROM, metresPerPixel);
+    var pressLit = in.pressLit;
+    press = PrintField(in.pressed.w, in.pressed.xyz);
+    if (fine > 0.0) {
+      let exact = pressField(p, up);
+      press = PrintField(mix(press.depth, exact.depth, fine), mix(press.slope, exact.slope, fine));
+      pressLit = mix(pressLit, pressSelfShadow(p, up, sun, exact.depth), fine);
+    }
+    sandLit *= mix(pressLit, 1.0, TURF_LETS_LIGHT * meadow);
   }
   let unpressed = p - up * press.depth;
   var strata = 0.0;

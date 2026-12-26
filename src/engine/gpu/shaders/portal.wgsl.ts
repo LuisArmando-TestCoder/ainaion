@@ -1,4 +1,4 @@
-/** @central A portal's arch: its outline, of light or of ink, and the window onto the view beyond. The hole and the room around it come measured from world/portal-opening.ts, and every outline has faded to nothing where that room ends, so it is never cut off. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. Ink marks itself like the white room's paper, and over the window with a mark that never becomes paper, or the view's last light at the ink's edge would turn white in the room: no glow falls on it, and no gold is drawn around it or over it. */
+/** @central A portal's arch: its outline, of light or of ink, and the window onto the view beyond. The hole and the room around it come measured from world/portal-opening.ts, and every outline has faded to nothing where that room ends, so it is never cut off. The window brings the mark of the being's blackness with it, so the golden outline follows the being through. Ink marks itself like the white room's paper, and over the window with a mark that never becomes paper, or the view's last light at the ink's edge would turn white in the room: no glow falls on it, and no gold is drawn around it or over it. An open hole is cut into the picture before the land is drawn, so what stands behind the portal is never painted, and is then given the depth of the view beyond, so whatever reads depth sees one unbroken world. */
 import { PORTAL } from '../../world/portal.ts';
 import { PORTAL_OPENING } from '../../world/portal-opening.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
@@ -33,8 +33,12 @@ struct PortalFrame {
 @group(0) @binding(1) var<uniform> portals: array<PortalFrame, ${PORTAL_SLOTS}>;
 @group(0) @binding(2) var beyond: texture_2d<f32>;
 @group(0) @binding(3) var beyondSampler: sampler;
+@group(1) @binding(0) var sceneColor: texture_2d<f32>;
+@group(1) @binding(1) var beyondDepth: texture_depth_2d;
 
 const PIXELS_BESIDE = 3.0;
+const HOLE_MARK = vec4f(-0.0009765625, 0.0, 0.0, 1.0);
+const JUST_BEHIND = 0.9999;
 const LINE_CORE = vec3f(0.7, 3.4, 11.0);
 const LINE_GLOW = vec3f(0.05, 0.32, 1.0);
 
@@ -120,6 +124,26 @@ fn inkMarkFragment(in: PortalOut) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   return vec4f(select(${f(WHITE_SIDE.mark)}, ${f(WHITE_SIDE.inkMark)}, outline.isWindow));
+}
+
+@fragment
+fn holeFragment(in: PortalOut) -> @location(0) vec4f {
+  if (!outlineOf(in).isWindow) {
+    discard;
+    return vec4f(0.0);
+  }
+  return HOLE_MARK;
+}
+
+@fragment
+fn depthBeyondFragment(in: PortalOut) -> @builtin(frag_depth) f32 {
+  let isWindow = outlineOf(in).isWindow;
+  let pixel = vec2i(in.clip.xy);
+  if (!isWindow || textureLoad(sceneColor, pixel, 0).r >= 0.0) {
+    discard;
+    return 0.0;
+  }
+  return min(textureLoad(beyondDepth, pixel, 0), in.clip.z * JUST_BEHIND);
 }
 
 @fragment

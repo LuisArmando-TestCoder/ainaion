@@ -1,4 +1,4 @@
-/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree that would leave the being no room to walk past its neighbour is not planted. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
+/** @central Where the meadow trees stand. The planet is laid out in cells of one tree each, grouped into plots. A plot is planted from the world seed the first time anyone asks about it, or by plantFrom, which fills the near ground at once and then one more row of cells at each call, so that no single step pays for a plot, always with the same trees. The rows go to whatever is nearest to the being or to the far side of an open portal, so the land seen through a portal has its trees before anyone crosses. Trees that grow on rock (hanging-wood.ts) are handed in whole. A tree that would leave the being no room to walk past its neighbour is not planted. No tree stands where its crown would reach into a built way (walkways.ts). A tree keeps to the inner part of its cell, so whoever wants to know what stands at a point looks at one cell only. FOREST holds the density, KINDS what each kind of tree needs, and BANDS how finely it is drawn from how far; a plot of small trees that `looksFarther` is drawn as coarsely as large trees that much farther off. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { anyPerpendicular, add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt, type Biome } from './biome.ts';
@@ -90,7 +90,7 @@ export type Clearance = (direction: Vec3, metres: number) => boolean;
 export interface Forest {
   readonly plots: () => readonly Plot[];
   readonly plotsFrom: (direction: Vec3) => Iterable<Plot>;
-  readonly plantFrom: (direction: Vec3, atOnceMetres?: number) => boolean;
+  readonly plantFrom: (direction: Vec3, atOnceMetres?: number, alsoAround?: readonly Vec3[]) => boolean;
   readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
   readonly treeAt: (direction: Vec3, spot?: FaceSpot) => PlantedTree | undefined;
   readonly grownAt: (direction: Vec3) => PlantedTree | undefined;
@@ -237,13 +237,17 @@ export function createForest(planet: Planet, isClear: Clearance = clearOfGrounds
       const closest = Math.cos((metres + halfPlot) / PLANET.radius);
       for (const plot of [...unplanted]) if (dot(middles[plot]!, direction) > closest) yield* plantPatiently(plot);
     },
-    plantFrom: (direction, atOnceMetres = FOREST.atOnceMetres) => {
+    plantFrom: (direction, atOnceMetres = FOREST.atOnceMetres, alsoAround = []) => {
       const soon = Math.cos((atOnceMetres + halfPlot) / PLANET.radius);
       let [nearest, closest] = [NOTHING, -1];
       for (const plot of unplanted) {
-        const facing = dot(middles[plot]!, direction);
-        if (facing > soon) plant(plot);
-        else if (facing > closest) [nearest, closest] = [plot, facing];
+        const middle = middles[plot]!;
+        if (dot(middle, direction) > soon) {
+          plant(plot);
+          continue;
+        }
+        const facing = [direction, ...alsoAround].reduce((most, place) => Math.max(most, dot(middle, place)), -1);
+        if (facing > closest) [nearest, closest] = [plot, facing];
       }
       if (nearest !== NOTHING) growing ??= bedOf(nearest);
       if (growing && !plantRow(growing)) {
