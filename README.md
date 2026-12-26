@@ -83,7 +83,9 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 ## Cave writing and the floating book
 
-- Everything written in the caves is in Interlingua and set in Yarndings 20, a free font of knitted patterns (`assets/yarndings`, SIL Open Font License). `npm run knit` reads its signs into `world/script/yarndings.ts`, and `world/script/knit.ts` is how they are used. Only its small letters are, because several capitals are crosses. The page itself never loads the font.
+- Everything written in the caves is in Interlingua, in two letterings that `world/script/lettering.ts` holds side by side. `KNITTED` is Yarndings 20, a free font of knitted patterns (`assets/yarndings`, SIL Open Font License), for the walls and for a sign that fills a page. `WOVEN` is the alphabet of `world/script/alphabet.ts`, for the text of the book.
+- `npm run knit` reads the signs of Yarndings into `world/script/yarndings.ts`. Only its small letters are used, because several capitals are crosses. The page itself never loads the font.
+- How a page is drawn: `pagesOf` lays the text out in metres on a flat page, and `pageText` turns it into triangles that carry a place on the page from 0 to 1 (across from the left edge, up from the foot) and a place in the one picture of signs (`mesh/script/sign-atlas.ts`). Paper and text stay flat until the vertex shader bends both with the same function, so any book with sheets of its own can bend the same pages: call `textFragment` with that picture and put the text a millimetre above the paper.
 - `world/script/messages.ts` holds the messages on the walls of the pink cave and `world/script/book-text.ts` the text of the book. Changing the words is enough: `world/cave/cave-writing.ts` and `world/cave/cave-book.ts` lay them out again.
 - `life/floating-book.ts` is how the book behaves. It wakes when someone comes near, returns to the last page read and turns one by itself every `BOOK_WAYS` seconds.
 - `gpu/script-drawer.ts` draws both, and only in the caves where they can be seen.

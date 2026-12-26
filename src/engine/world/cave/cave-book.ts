@@ -1,7 +1,7 @@
 /** @central The floating book: where it hovers in the last cave, how large it is, and how its text falls onto pages. The last page is the frontispiece, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
-import { EMBLEM, LETTER_TOP, SCRIPT } from '../script/knit.ts';
+import { EMBLEM, SIGNS, WOVEN } from '../script/lettering.ts';
 import type { Chapter } from '../script/book-text.ts';
-import { brokenAt, SETTING, typeset } from '../script/typeset.ts';
+import { brokenAt, typeset } from '../script/typeset.ts';
 import type { CaveFloor } from './cave-floor.ts';
 import type { Spot } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
@@ -16,7 +16,7 @@ export const BOOK = {
   blocks: { radius: 0.5, height: 3 },
   shadow: 1.1,
   sheets: 12,
-  text: { letter: 0.026, title: 1.1, side: 0.048, top: 0.062, bottom: 0.05 },
+  text: { letter: 0.026, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
   frontispiece: { sign: EMBLEM, size: 0.26 },
 } as const;
 
@@ -38,8 +38,8 @@ interface Line {
 }
 
 function linesOf({ title, paragraphs }: Chapter, widest: number): readonly Line[] {
-  const titled = brokenAt(title, widest / BOOK.text.title).map((text) => ({ text, isTitle: true }));
-  const told = paragraphs.flatMap((paragraph) => brokenAt(paragraph, widest)).map((text) => ({ text, isTitle: false }));
+  const titled = brokenAt(WOVEN, title, widest / BOOK.text.title).map((text) => ({ text, isTitle: true }));
+  const told = paragraphs.flatMap((paragraph) => brokenAt(WOVEN, paragraph, widest)).map((text) => ({ text, isTitle: false }));
   return [...titled, { text: '', isTitle: false }, ...told];
 }
 
@@ -49,7 +49,7 @@ function sheetsOf(lines: readonly Line[]): readonly (readonly Line[])[] {
   const room = BOOK.page.tall - BOOK.text.top - BOOK.text.bottom;
   let filled = Infinity;
   return lines.reduce<Line[][]>((sheets, line) => {
-    const tall = sizeOf(line) * SETTING.line;
+    const tall = sizeOf(line) * WOVEN.line;
     if (filled + tall > room) {
       sheets.push([]);
       filled = 0;
@@ -65,17 +65,17 @@ function laidOut(lines: readonly Line[]): readonly PageSign[] {
   let under = page.tall - top;
   return lines.flatMap((line) => {
     const size = sizeOf(line);
-    const { signs, width } = typeset([line.text]);
+    const { signs, width } = typeset(WOVEN, [line.text]);
     const from = line.isTitle ? (page.wide - width * size) / 2 : side;
-    const y = under - LETTER_TOP * size;
-    under -= SETTING.line * size;
+    const y = under - WOVEN.top * size;
+    under -= WOVEN.line * size;
     return signs.map(({ sign, x }): PageSign => ({ sign, x: from + x * size, y, size }));
   });
 }
 
 function frontispiece(): readonly PageSign[] {
   const { page, frontispiece: { sign, size } } = BOOK;
-  const { width } = SCRIPT[sign]!;
+  const { width } = SIGNS[sign]!;
   return [{ sign, x: (page.wide - width * size) / 2, y: (page.tall - size) / 2, size }];
 }
 

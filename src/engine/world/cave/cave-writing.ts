@@ -1,6 +1,6 @@
 /** @central Where the writing stands on the walls of a chamber. From the axis of the hall it feels for the wall on both sides, finds the stretches that no way opens in, gives every message a stretch, and writes a wall in the largest letters that let all of its messages be alike. The messages keep apart and hang at different heights: `heights` says how far up its free room each one stands, taken in turn along a wall. A sign is a small upright frame on the wall; the mesh lays the rock itself under it. */
-import { SCRIPT } from '../script/knit.ts';
-import { brokenInto, SETTING, textHeight, typeset, type SetText } from '../script/typeset.ts';
+import { KNITTED, SIGNS } from '../script/lettering.ts';
+import { brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
 import { WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
 import { CHAMBERS } from './cave-look.ts';
 import type { CavePlant } from './cave-life.ts';
@@ -95,9 +95,9 @@ interface Fitted {
   readonly letter: number;
 }
 
-const letterFor = ({ width, lines }: SetText, room: number): number => Math.min(WALL_WRITING.mostLetter, room / width, WALL_WRITING.tallest / textHeight(lines));
+const letterFor = ({ width, lines }: SetText, room: number): number => Math.min(WALL_WRITING.mostLetter, room / width, WALL_WRITING.tallest / textHeight(KNITTED, lines));
 
-const settings = (message: string): readonly SetText[] => Array.from({ length: WALL_WRITING.mostLines }, (_, index) => typeset(brokenInto(message, index + 1)));
+const settings = (message: string): readonly SetText[] => Array.from({ length: WALL_WRITING.mostLines }, (_, index) => typeset(KNITTED, brokenInto(KNITTED, message, index + 1)));
 
 function fitted(message: string, room: number): Fitted {
   return settings(message).map((text) => ({ text, letter: letterFor(text, room) })).reduce((best, next) => (next.letter > best.letter - 1e-6 ? next : best));
@@ -150,13 +150,13 @@ function writtenOn(stretch: Stretch, { message, from, to }: Share, height: numbe
   const middle = (from + to) / 2;
   const { text, letter } = fitted(message, to - from - 2 * WALL_WRITING.margin);
   if (letter < WALL_WRITING.leastLetter) throw new Error(`No wall of the caves has room for "${message}"`);
-  const tall = textHeight(text.lines) * letter;
+  const tall = textHeight(KNITTED, text.lines) * letter;
   const foot = WALL_WRITING.from + height * (WALL_WRITING.to - WALL_WRITING.from - tall) + tall - letter;
   return text.signs.map(({ sign, x, line }): WallSign => {
-    const half = (SCRIPT[sign]!.width * letter) / 2;
+    const half = (SIGNS[sign]!.width * letter) / 2;
     const along = middle + (x - text.width / 2) * letter + half;
     const { at, across, out } = frameAt(stretch, along, half);
-    return { sign, at: [at[0], at[1] + foot - line * SETTING.line * letter, at[2]], across, out, size: letter, phase: along, message };
+    return { sign, at: [at[0], at[1] + foot - line * KNITTED.line * letter, at[2]], across, out, size: letter, phase: along, message };
   });
 }
 
@@ -175,7 +175,7 @@ const hides = ({ sign, at, across, out, size }: WallSign, [x, y, z]: Spot): bool
   const { aside, up, out: before, into } = WALL_WRITING.clears;
   const [dx, dy, dz] = [x - at[0], y - at[1], z - at[2]];
   const away = dx * out[0] + dz * out[2];
-  return Math.abs(dx * across[0] + dz * across[2]) < (SCRIPT[sign]!.width * size) / 2 + aside && dy > -up && dy < size + up && away > -into && away < before;
+  return Math.abs(dx * across[0] + dz * across[2]) < (SIGNS[sign]!.width * size) / 2 + aside && dy > -up && dy < size + up && away > -into && away < before;
 };
 
 export function clearOfWriting(plants: readonly CavePlant[], signs: readonly WallSign[]): CavePlant[] {

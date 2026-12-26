@@ -2,20 +2,43 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
-import { loadCavePatiently, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
-import { LETTER_TOP, BOOK, BOOK_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, LATIN, knitField, MARKS, pagesOf, planCave, SCRIPT, shapeCave, spotIn, textWidth, typeset, WALL_MESSAGES, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
+import { loadCavePatiently, signFrame, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
+import { BOOK, BOOK_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, spotIn, textWidth, typeset, WALL_MESSAGES, WOVEN, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const signs = writeOnWalls(shape);
 const hall = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_CHAMBER)!;
 
-const picture = (sign: string): string => SCRIPT[sign]!.rows.join();
+const letterOf = (sign: string): string => sign.at(-1)!;
+const picture = (sign: string): string => {
+  const paint = SIGNS[sign]!.field();
+  return Array.from({ length: 40 * 48 }, (_, at) => (paint((at % 40) / 32, 1.02 - Math.floor(at / 40) / 38) < 0 ? '1' : '0')).join('');
+};
 
-test('Yarndings has a sign of its own for every Latin letter and every mark', () => {
-  const all = [...LATIN, ...MARKS];
+test('both letterings have a sign of its own for every Latin letter and every mark', () => {
+  const all = [KNITTED, WOVEN].flatMap((lettering) => [...LATIN, ...MARKS].map((letter) => signOf(lettering, letter)));
   assert.equal(LATIN.length, 26);
-  assert.ok(all.every((sign) => sign in SCRIPT));
+  assert.ok(all.every((sign) => sign in SIGNS));
   assert.equal(new Set(all.map(picture)).size, all.length);
+});
+
+test('no sign has paint outside its frame, so none is cut off', () => {
+  for (const sign of Object.keys(SIGNS)) {
+    const paint = SIGNS[sign]!.field();
+    const { top, bottom, aside, wide } = signFrame(sign);
+    assert.ok(picture(sign).includes('1'), `${sign} is empty`);
+    for (let share = 0; share <= 1; share += 0.02) {
+      const [x, y] = [-aside + share * wide, bottom + share * (top - bottom)];
+      assert.ok(paint(-aside, y) > 0 && paint(wide - aside, y) > 0 && paint(x, bottom) > 0 && paint(x, top) > 0, `${sign} is cut off`);
+    }
+  }
+});
+
+test('the walls and the sign that fills a page are knitted, and the text of the book is woven', () => {
+  const pages = pagesOf(BOOK_CHAPTERS);
+  assert.ok(signs.every(({ sign }) => SIGNS[sign]!.lettering === KNITTED));
+  assert.equal(SIGNS[EMBLEM]!.lettering, KNITTED);
+  for (const { sign, size } of pages.flat()) assert.equal(SIGNS[sign]!.lettering, size === BOOK.frontispiece.size ? KNITTED : WOVEN);
 });
 
 test('the font is free to use, and its licence travels with it', () => {
@@ -23,7 +46,7 @@ test('the font is free to use, and its licence travels with it', () => {
 });
 
 test('the wool of a sign lies exactly on its stitches and inside its frame', () => {
-  for (const [name, sign] of Object.entries(SCRIPT)) {
+  for (const [name, sign] of Object.entries(KNITTED_SIGNS)) {
     const wool = knitField(sign);
     sign.rows.forEach((row, down) => {
       for (let across = 0; across < 20; across++) {
@@ -37,15 +60,14 @@ test('the wool of a sign lies exactly on its stitches and inside its frame', () 
 });
 
 test('nothing written is a plain cross: no capital is used', () => {
-  const capitals = Object.keys(SCRIPT).filter((sign) => sign !== sign.toLowerCase());
+  const capitals = Object.keys(KNITTED_SIGNS).filter((sign) => sign !== sign.toLowerCase());
   assert.deepEqual(capitals, []);
-  assert.ok(EMBLEM in SCRIPT);
 });
 
 test('lines break only between words and lose none', () => {
   for (const message of WALL_MESSAGES) {
     for (const most of [1, 2, 3]) {
-      const lines = brokenInto(message, most);
+      const lines = brokenInto(KNITTED, message, most);
       assert.equal(lines.join(' '), message);
       assert.ok(lines.length <= most || lines.length === message.split(' ').length);
     }
@@ -70,7 +92,7 @@ test('all five messages stand whole on the walls of the pink hall, readable from
 test('no sign stands on another', () => {
   signs.forEach((one, index) => signs.slice(index + 1).forEach((other) => {
     const [dx, dy, dz] = [other.at[0] - one.at[0], other.at[1] - one.at[1], other.at[2] - one.at[2]];
-    const isBesides = Math.hypot(dx, dz) > ((SCRIPT[one.sign]!.width * one.size + SCRIPT[other.sign]!.width * other.size) / 2) * 0.97;
+    const isBesides = Math.hypot(dx, dz) > ((SIGNS[one.sign]!.width * one.size + SIGNS[other.sign]!.width * other.size) / 2) * 0.97;
     assert.ok(isBesides || Math.abs(dy) > Math.min(one.size, other.size) * 1.2, `${one.sign} of "${one.message}" and ${other.sign} of "${other.message}" overlap`);
   }));
 });
@@ -103,16 +125,16 @@ test('the paint lies on the drawn rock and is drawn in few pieces', () => {
 test('the whole text of the book stands on its pages, in order and inside their frames', () => {
   const pages = pagesOf(BOOK_CHAPTERS);
   const told = BOOK_CHAPTERS.map(({ title, paragraphs }) => title + paragraphs.join('')).join('');
-  assert.ok(canWrite(told), 'the book says something the alphabet cannot write');
-  assert.equal(pages.flat().map(({ sign }) => sign).join('').replaceAll('-', ''), told.toLowerCase().replaceAll(/[ -]/g, '') + BOOK.frontispiece.sign);
+  assert.ok(canWrite(WOVEN, told), 'the book says something the alphabet cannot write');
+  assert.equal(pages.flat().map(({ sign }) => letterOf(sign)).join('').replaceAll('-', ''), told.toLowerCase().replaceAll(/[ -]/g, '') + letterOf(BOOK.frontispiece.sign));
   assert.equal(pages.length % 2, 0, 'the frontispiece must lie beside the first page');
   for (const { sign, x, y, size } of pages.flat()) {
-    assert.ok(x > 0.04 && x + SCRIPT[sign]!.width * size < BOOK.page.wide - 0.04, `${sign} leaves the page at ${x}`);
-    assert.ok(y > 0.03 && y + LETTER_TOP * size < BOOK.page.tall - 0.03, `${sign} leaves the page at height ${y}`);
+    assert.ok(x > 0.04 && x + SIGNS[sign]!.width * size < BOOK.page.wide - 0.04, `${sign} leaves the page at ${x}`);
+    assert.ok(y > 0.03 && y + SIGNS[sign]!.lettering.top * size < BOOK.page.tall - 0.03, `${sign} leaves the page at height ${y}`);
   }
 });
 
 test('a letter the alphabet does not know is refused, not left out', () => {
-  assert.throws(() => typeset(['ĉu']));
-  assert.ok(textWidth('stellas') > textWidth('stella'));
+  assert.throws(() => typeset(WOVEN, ['ĉu']));
+  assert.ok(textWidth(WOVEN, 'stellas') > textWidth(WOVEN, 'stella'));
 });

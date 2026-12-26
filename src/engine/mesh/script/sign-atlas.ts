@@ -1,6 +1,6 @@
-/** @central One picture with every knitted sign of the caves in it. A texel holds how far it is from the wool, so signs stay sharp from near and may glow at their edges, and smaller copies keep far writing calm. SIGN_ATLAS.spread is how far around the wool the distance is known, in letter heights. */
+/** @central One picture with every sign the caves are written with in it. A texel holds how far it is from the paint, so signs stay sharp from near and may glow at their edges, and smaller copies keep far writing calm. SIGN_ATLAS.spread is how far around the paint the distance is known, in letter heights. */
 import type { Patient } from '../../math/patience.ts';
-import { knitField, LETTER_TOP, SCRIPT } from '../../world/script/knit.ts';
+import { type Sign, SIGNS } from '../../world/script/lettering.ts';
 
 export const SIGN_ATLAS = { perLetter: 120, margin: 0.15, spread: 0.12, width: 1024, copies: 4 } as const;
 
@@ -18,10 +18,25 @@ export interface SignAtlas {
 }
 
 const { perLetter, margin, width: WIDTH, spread } = SIGN_ATLAS;
-export const SIGN_FRAME = { top: LETTER_TOP + 0.1, bottom: -0.1, aside: margin } as const;
+const ABOVE_AND_BELOW = 0.1;
+
+export interface SignFrame {
+  readonly top: number;
+  readonly bottom: number;
+  readonly aside: number;
+  readonly wide: number;
+  readonly tall: number;
+}
+
+export function signFrame(sign: string): SignFrame {
+  const { lettering, width }: Sign = SIGNS[sign]!;
+  const [top, bottom] = [lettering.top + ABOVE_AND_BELOW, -lettering.below - ABOVE_AND_BELOW];
+  return { top, bottom, aside: margin, wide: width + 2 * margin, tall: top - bottom };
+}
+
 const COARSEST = 2 ** (SIGN_ATLAS.copies - 1);
 const rounded = (texels: number): number => Math.ceil(texels / COARSEST) * COARSEST;
-const TALL = rounded((SIGN_FRAME.top - SIGN_FRAME.bottom) * perLetter);
+const TALL = Math.max(...Object.keys(SIGNS).map((sign) => rounded(signFrame(sign).tall * perLetter)));
 
 interface Cell {
   readonly x: number;
@@ -32,8 +47,8 @@ interface Cell {
 function packed(): { readonly cells: ReadonlyMap<string, Cell>; readonly height: number } {
   const cells = new Map<string, Cell>();
   let [x, y] = [0, 0];
-  for (const [sign, { width }] of Object.entries(SCRIPT)) {
-    const wide = rounded((width + 2 * margin) * perLetter);
+  for (const sign of Object.keys(SIGNS)) {
+    const wide = rounded(signFrame(sign).wide * perLetter);
     if (x + wide > WIDTH) [x, y] = [0, y + TALL];
     cells.set(sign, { x, y, wide });
     x += wide;
@@ -45,8 +60,8 @@ const { cells: CELLS, height: HEIGHT } = packed();
 
 export function signPlace(sign: string): SignPlace {
   const { x, y } = CELLS.get(sign)!;
-  const across = (SCRIPT[sign]!.width + 2 * margin) * perLetter;
-  return { left: x / WIDTH, top: y / HEIGHT, right: (x + across) / WIDTH, bottom: (y + (SIGN_FRAME.top - SIGN_FRAME.bottom) * perLetter) / HEIGHT };
+  const { wide, tall } = signFrame(sign);
+  return { left: x / WIDTH, top: y / HEIGHT, right: (x + wide * perLetter) / WIDTH, bottom: (y + tall * perLetter) / HEIGHT };
 }
 
 function halved(from: Uint8Array, width: number, height: number): Uint8Array<ArrayBuffer> {
@@ -63,10 +78,11 @@ function halved(from: Uint8Array, width: number, height: number): Uint8Array<Arr
 export function* bakeSignsPatiently(): Patient<SignAtlas> {
   const finest = new Uint8Array(WIDTH * HEIGHT);
   for (const [sign, { x: left, y: top, wide }] of CELLS) {
-    const wool = knitField(SCRIPT[sign]!);
+    const paint = SIGNS[sign]!.field();
+    const frame = signFrame(sign);
     for (let y = 0; y < TALL; y++) {
       for (let x = 0; x < wide; x++) {
-        const metres = wool((x + 0.5) / perLetter - margin, SIGN_FRAME.top - (y + 0.5) / perLetter);
+        const metres = paint((x + 0.5) / perLetter - margin, frame.top - (y + 0.5) / perLetter);
         finest[(top + y) * WIDTH + left + x] = Math.round(255 * Math.max(0, Math.min(1, 0.5 - metres / (2 * spread))));
       }
     }

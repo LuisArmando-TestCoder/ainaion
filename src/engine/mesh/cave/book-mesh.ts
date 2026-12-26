@@ -1,7 +1,7 @@
 /** @central The parts of the floating book as sheets of small squares that the shader bends into place. A corner says how far it is from the spine, how high on the page, how deep in the block of pages, which part it belongs to, which half, and which way its side looks. The text and the signs that rise from the book are laid out here too. */
-import { SCRIPT } from '../../world/script/knit.ts';
+import { KNITTED, LATIN, signOf } from '../../world/script/lettering.ts';
 import { BOOK, type PageSign } from '../../world/cave/cave-book.ts';
-import { SIGN_FRAME, signPlace } from '../script/sign-atlas.ts';
+import { signFrame, signPlace } from '../script/sign-atlas.ts';
 
 export const BOOK_PARTS = ['cover', 'spine', 'block', 'leaf'] as const;
 export type BookPart = (typeof BOOK_PARTS)[number];
@@ -58,10 +58,11 @@ export interface PageRun {
 export function pageText(pages: readonly (readonly PageSign[])[]): { readonly vertices: Float32Array<ArrayBuffer>; readonly runs: readonly PageRun[] } {
   const laid = pages.map((page) => page.flatMap(({ sign, x, y, size: letter }) => {
     const { left, right, top, bottom } = signPlace(sign);
-    const wide = (SCRIPT[sign]!.width + 2 * SIGN_FRAME.aside) * letter;
-    const from = x - SIGN_FRAME.aside * letter;
+    const frame = signFrame(sign);
+    const wide = frame.wide * letter;
+    const from = x - frame.aside * letter;
     const across = Math.ceil(wide / BOOK_MESH.widestStrip);
-    const corner = (share: number, up: number): readonly number[] => [(from + wide * share) / BOOK.page.wide, (y + (up ? SIGN_FRAME.top : SIGN_FRAME.bottom) * letter) / BOOK.page.tall, left + (right - left) * share, up ? top : bottom];
+    const corner = (share: number, up: number): readonly number[] => [(from + wide * share) / BOOK.page.wide, (y + (up ? frame.top : frame.bottom) * letter) / BOOK.page.tall, left + (right - left) * share, up ? top : bottom];
     return Array.from({ length: across }, (_, index) => [index / across, (index + 1) / across] as const).flatMap(([a, b]) => [...corner(a, 0), ...corner(b, 0), ...corner(b, 1), ...corner(a, 0), ...corner(b, 1), ...corner(a, 1)]);
   }));
   let first = 0;
@@ -74,10 +75,11 @@ export function pageText(pages: readonly (readonly PageSign[])[]): { readonly ve
 }
 
 export function risingSigns(): Float32Array<ArrayBuffer> {
-  const letters = Object.keys(SCRIPT).slice(0, 26);
+  const letters = [...LATIN].map((letter) => signOf(KNITTED, letter));
   return new Float32Array(Array.from({ length: BOOK_MESH.rising }, (_, index) => {
     const sign = letters[(index * 11 + 3) % letters.length]!;
     const { left, top, right, bottom } = signPlace(sign);
-    return [left, top, right, bottom, (SCRIPT[sign]!.width + 2 * SIGN_FRAME.aside) / (SIGN_FRAME.top - SIGN_FRAME.bottom), index / BOOK_MESH.rising];
+    const { wide, tall } = signFrame(sign);
+    return [left, top, right, bottom, wide / tall, index / BOOK_MESH.rising];
   }).flat());
 }

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { pagesShown } from '../src/engine/gpu/book-drawer.ts';
 import { BOOK_ROW, BOOK_WAYS, createFloatingBook } from '../src/engine/life/index.ts';
 import { pageText } from '../src/engine/mesh/index.ts';
+import { EMBLEM } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const HOME = [0, 1.3, 0] as const;
@@ -82,7 +83,7 @@ test('a page is the same page before, while and after its sheet flies', () => {
 });
 
 test('a wide sign is laid in strips, so it follows the curve of the paper', () => {
-  const [wide, narrow] = [0.26, 0.02].map((size) => pageText([[{ sign: 'i', x: 0.1, y: 0.2, size }]]).runs[0]!.count / 6);
+  const [wide, narrow] = [0.26, 0.02].map((size) => pageText([[{ sign: EMBLEM, x: 0.1, y: 0.2, size }]]).runs[0]!.count / 6);
   assert.equal(narrow, 1);
   assert.ok(wide! >= 6, `the emblem has only ${wide} strips`);
 });

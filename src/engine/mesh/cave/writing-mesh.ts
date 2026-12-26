@@ -1,8 +1,7 @@
 /** @central Lays the signs of the pink caves on the rock. Each message is one run to draw. Every sign cuts its own frame out of the very triangles that are drawn beneath it, so the paint follows each bulge of the wall and costs only the wall it covers. */
-import { SCRIPT } from '../../world/script/knit.ts';
 import type { Spot } from '../../world/cave/cave-plan.ts';
 import type { WallSign } from '../../world/cave/cave-writing.ts';
-import { SIGN_FRAME, signPlace } from '../script/sign-atlas.ts';
+import { signFrame, signPlace } from '../script/sign-atlas.ts';
 import type { RockSkin } from './cave-load.ts';
 import { CAVE_VERTEX_BYTES } from './cave-mesh.ts';
 
@@ -83,7 +82,8 @@ function cutFromRock({ at, across, up, out, half, bottom, top }: RockFrame, rock
 
 function signOnRock({ sign, at, across, out, size, phase }: WallSign, rock: RockSkin): number[] {
   const { left, right, top, bottom } = signPlace(sign);
-  const frame: RockFrame = { at, across, up: [0, 1, 0], out, half: (SCRIPT[sign]!.width / 2 + SIGN_FRAME.aside) * size, bottom: SIGN_FRAME.bottom * size, top: SIGN_FRAME.top * size };
+  const own = signFrame(sign);
+  const frame: RockFrame = { at, across, up: [0, 1, 0], out, half: (own.wide / 2) * size, bottom: own.bottom * size, top: own.top * size };
   return cutFromRock(frame, rock, (share, down) => [left + (right - left) * share, top + (bottom - top) * down, phase]);
 }
 

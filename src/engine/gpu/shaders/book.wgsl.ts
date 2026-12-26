@@ -1,7 +1,7 @@
 /** @central The floating book. Everything is bent into place from a flat sheet: a page leaves the spine steeply, falls into its curve and lies flat at its edge, a flying leaf carries that curve from one side to the other with its free edge behind, and a closed book is the same with every angle upright. BOOK_LOOK holds the leather, the gold, the paper and the light. */
 import { BOOK_FACES, BOOK_MESH, BOOK_PARTS, type BookFace, type BookPart } from '../../mesh/cave/book-mesh.ts';
-import { SIGN_ATLAS, SIGN_FRAME, signPlace } from '../../mesh/script/sign-atlas.ts';
-import { EMBLEM, SCRIPT } from '../../world/script/knit.ts';
+import { SIGN_ATLAS, signFrame, signPlace } from '../../mesh/script/sign-atlas.ts';
+import { EMBLEM } from '../../world/script/lettering.ts';
 import { BOOK } from '../../world/cave/cave-book.ts';
 import { BOOK_ROW } from '../../life/floating-book.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
@@ -25,8 +25,8 @@ export const BOOK_LOOK = {
   risingSize: 0.085,
   risingSeconds: 9,
   shadow: 0.42,
-  bolderAfar: 0.12,
-  boldest: 0.03,
+  bolderAfar: 0.5,
+  boldest: 0.11,
   softest: 0.09,
 } as const;
 
@@ -35,8 +35,7 @@ const L = BOOK_LOOK;
 const part = (name: BookPart): string => f(BOOK_PARTS.indexOf(name));
 const face = (name: BookFace): string => f(BOOK_FACES.indexOf(name));
 const emblem = signPlace(EMBLEM);
-const emblemWide = SCRIPT[EMBLEM]!.width + 2 * SIGN_FRAME.aside;
-const emblemTall = SIGN_FRAME.top - SIGN_FRAME.bottom;
+const { wide: emblemWide, tall: emblemTall } = signFrame(EMBLEM);
 
 export const BOOK_WGSL = `
 ${CAVE_COMMON_WGSL}
