@@ -1,6 +1,7 @@
 /** @central Every acrobatic move the body can make, and the one function that shapes a pose into it: FEATS lists each move's duration, tuck, hand reach and spin, and `acrobatic` applies it to a walking pose. */
 import { JOINTS, LIMB, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { somersault, SOMERSAULT } from './somersault.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, dot, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 
@@ -19,7 +20,7 @@ const HANDS_FREE: Vec3 = [0.29, -0.77, 0.19];
 export const FEATS = {
   none: { seconds: 0, tuck: 0, hands: HANDS_FREE, pitch: 0, twists: 0, flips: 0, low: 0 },
   bullet: { seconds: 0.6, tuck: 0.1, hands: [0.2, 0.8, 0.46], pitch: 1, twists: 1, flips: 0, low: 0 },
-  flip: { seconds: 0.5, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1, low: 0 },
+  flip: { seconds: SOMERSAULT.seconds, tuck: 1, hands: [0.38, -0.38, 0.48], pitch: 0, twists: 0, flips: 1, low: 0 },
   roll: { seconds: 0.55, tuck: 1, hands: [0.29, -0.19, 0.57], pitch: 0, twists: 0, flips: 1, low: 0.38 },
   step: { seconds: 0.3, tuck: 0.5, hands: [0.42, 0.0, 0.48], pitch: 0.15, twists: 0, flips: 0, low: 0 },
   vault: { seconds: 0.5, tuck: 0.9, hands: [0.23, -0.48, 0.57], pitch: 0.45, twists: 0, flips: 0, low: 0 },
@@ -109,6 +110,7 @@ function spun(pose: BodyPose, move: Acrobatics): BodyPose {
 
 export function acrobatic(pose: BodyPose, move: Acrobatics): BodyPose {
   if (move.air <= 0 && move.feat === 'none') return pose;
+  if (move.feat === 'flip') return somersault(pose, move.progress);
   const shape = FEATS[move.feat];
   const swell = swellOf(move.progress);
   const loose = Math.max(move.air, Math.min(1, swell / AIRBORNE.shapeInShare) * Math.sign(shape.seconds));

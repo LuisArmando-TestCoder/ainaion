@@ -1,5 +1,6 @@
 /** @central The rules of every parkour move: when a jump, double jump or bullet jump launches, which move climbs a ledge of which height, and the path the body takes over it. The walker asks here and only applies the answer. */
 import { FEATS, type Feat } from '../anim/acrobatics.ts';
+import { SOMERSAULT } from '../anim/somersault.ts';
 import { length, mix, normalize, scale, type Vec3 } from '../math/vec3.ts';
 
 export const PARKOUR = {
@@ -80,8 +81,11 @@ export function ledgePoint(ledge: Ledge, progress: number): Vec3 {
   return scale(normalize(mix(ledge.from, ledge.to, across)), radius);
 }
 
-export function featProgress(feat: Feat, progress: number, seconds: number): number {
-  return feat === 'none' ? 0 : progress + seconds / FEATS[feat].seconds;
+export function featProgress(feat: Feat, progress: number, seconds: number, landsIn = Infinity): number {
+  if (feat === 'none') return 0;
+  const natural = seconds / FEATS[feat].seconds;
+  const hurried = feat === 'flip' && progress > SOMERSAULT.kicked ? ((1 - progress) * seconds) / Math.max(seconds, landsIn) : 0;
+  return progress + Math.max(natural, hurried);
 }
 
 interface FeatInProgress {

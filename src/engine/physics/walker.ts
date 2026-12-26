@@ -2,7 +2,8 @@ import { GAIT, phaseRate } from '../anim/gait.ts';
 import { SWIM } from '../anim/swim.ts';
 import { AIRBORNE, type Feat } from '../anim/acrobatics.ts';
 import { add, cross, dot, length, normalize, rotateAround, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, rollsOnLanding, type Leap, type Ledge } from './parkour.ts';
+import { armsBesideWall, asksSecond, falling as fallingFrom, isPushingOff, kickSpeed, landedFrom, LEAP, NO_LEAP, phaseStep, stepInAir, stepOnGround, thrown, type Leaping } from './leaping.ts';
+import { featProgress, ledgeMoveFor, ledgePoint, leapFor, PARKOUR, rollsOnLanding, type Ledge } from './parkour.ts';
 import type { FlyerAsk } from './glider-flight.ts';
 import type { OarCommands } from './boating.ts';
 import type { GroundKind } from '../world/ground-kind.ts';
@@ -39,6 +40,7 @@ export interface WalkerState {
   readonly feat: Feat;
   readonly featProgress: number;
   readonly ledge: Ledge | null;
+  readonly leap: Leaping;
 }
 
 export interface WalkerIntent {
@@ -86,6 +88,8 @@ const DASH_ACCELERATION = 14;
 const DASH_PACE = (PACES.jog + PACES.sprint) / 2;
 const DASH_BRAKING = 9;
 const PACE_CHANGE = 0.4;
+const LANDING_LOOKS = 3;
+const EDGE_IN_THE_AIR = { overFeet: 0.1, overGround: 0.5 } as const;
 export const WALL_ROOM = { ahead: 0.4, behind: 0.2, keepsBlockedWithin: 0.15 } as const;
 const STEPS_DOWN_AT = 3;
 export const SLIDE = { entrySpeed: 2, slowest: 0.9, fastest: 9, friction: 1.6, settleSeconds: 0.22 } as const;
@@ -135,6 +139,7 @@ export function createWalker(direction: Vec3, heading: Vec3, ground: Ground): Wa
     feat: 'none',
     featProgress: 0,
     ledge: null,
+    leap: NO_LEAP,
   };
 }
 
@@ -197,15 +202,61 @@ function boostedInto(state: WalkerState, speed: number): number {
 function drivenSpeed(state: WalkerState, targetSpeed: number, seconds: number): number {
   const slowing = Math.abs(targetSpeed) < Math.abs(state.speed);
   if (!state.grounded) return slowing ? state.speed : approach(state.speed, targetSpeed, quickeningToward(Math.abs(targetSpeed)) * PARKOUR.air.control * seconds);
+  if (slowing && isPushingOff(state.leap)) return state.speed;
   const braking = brakingFrom(Math.abs(state.speed)) * (state.feat === 'roll' ? PARKOUR.landing.rollBraking : 1);
-  return approach(state.speed, targetSpeed, (slowing ? braking : quickeningToward(Math.abs(targetSpeed))) * seconds);
+  const quickening = quickeningToward(Math.abs(targetSpeed)) * (isPushingOff(state.leap) ? PARKOUR.air.control : 1);
+  return approach(state.speed, targetSpeed, (slowing ? braking : quickening) * seconds);
 }
 
-function leapOf(state: WalkerState, intent: WalkerIntent, speed: number): Leap | null {
-  if (state.wading > 0 || state.blocked) return null;
-  const held = intent.jump === true;
-  return leapFor({ grounded: state.grounded, crouched: state.slide > 0 || (intent.slide === true && !state.slideSpent), speed, airJumps: state.airJumps }, { held, pressed: held && !state.jumpHeld, aim: intent.aim ?? 0 });
+function attuned({ leap, grounded }: WalkerState): Leaping {
+  if (grounded) return leap.stage === 'flying' ? NO_LEAP : leap;
+  return leap.stage === 'flying' ? leap : fallingFrom(leap);
 }
+
+interface Off {
+  readonly leap: Leaping;
+  readonly up: number | null;
+  readonly late: number;
+  readonly feat: Feat | null;
+  readonly ahead: number;
+  readonly airJumps: number;
+}
+
+function leapingOn(state: WalkerState, intent: WalkerIntent, speed: number, seconds: number): Off {
+  const leap = attuned(state);
+  const stays: Off = { leap, up: null, late: seconds, feat: null, ahead: speed, airJumps: state.airJumps };
+  if (state.blocked || state.wading > 0) return { ...stays, leap: !state.grounded ? stepInAir(leap, false, leap.landsIn, seconds) : isPushingOff(leap) ? landedFrom(leap, 0, speed, 0) : stepOnGround(leap, NOT_ASKED, seconds).leap };
+  const held = intent.jump === true;
+  const pressed = held && !state.jumpHeld;
+  const body = { grounded: state.grounded, crouched: state.slide > 0 || (intent.slide === true && !state.slideSpent), speed, airJumps: state.airJumps };
+  const asked = isPushingOff(leap) ? null : leapFor(body, { held, pressed: state.grounded ? pressed : asksSecond(leap, pressed), aim: intent.aim ?? 0 });
+  if (!state.grounded) return { ...stays, leap: stepInAir(leap, asked !== null, leap.landsIn, seconds), feat: asked?.feat ?? null, airJumps: asked?.airJumps ?? state.airJumps };
+  if (asked?.feat === 'bullet') return { ...stays, leap: { ...thrown(NO_LEAP), from: 0 }, up: asked.up, feat: asked.feat, ahead: asked.ahead };
+  const pushed = stepOnGround(leap, { held, pressed, up: PARKOUR.jump.speed, speed, phase: state.phase }, seconds);
+  return pushed.late === null ? { ...stays, leap: pushed.leap } : { ...stays, leap: pushed.leap, up: leap.speed, late: pushed.late };
+}
+
+function stepAhead(position: Vec3, forward: Vec3, speed: number, ground: Ground): number {
+  const { ahead, coastsFor } = LEAP.knees;
+  const farthest = ahead + Math.max(0, speed) * coastsFor;
+  const heights = [ahead / 2, ahead, farthest].map((metres) => ground.under(normalize(add(position, scale(forward, metres)))).radius);
+  return Math.max(...heights) - length(position);
+}
+
+const NOT_ASKED = { held: false, pressed: false, up: 0, speed: 0, phase: 0 } as const;
+
+function landsIn(state: Pick<WalkerState, 'position' | 'fallSpeed' | 'speed' | 'forward'>, ground: Ground): number {
+  const { position, forward, speed, fallSpeed } = state;
+  const radius = length(position);
+  let falls = 0;
+  for (let look = 0; look < LANDING_LOOKS; look++) {
+    const above = Math.max(0, radius - ground.under(normalize(add(position, scale(forward, speed * falls)))).radius);
+    falls = (Math.sqrt(fallSpeed ** 2 + 2 * GRAVITY * above) - fallSpeed) / GRAVITY;
+  }
+  return falls;
+}
+
+const isEdgeInTheAir = (ahead: number, feet: number, below: number): boolean => ahead > feet + EDGE_IN_THE_AIR.overFeet && ahead > below + EDGE_IN_THE_AIR.overGround;
 
 function ledgeAhead(state: WalkerState, forward: Vec3, ground: Ground): { readonly ledge: Ledge; readonly height: number } {
   const radius = length(state.position);
@@ -224,7 +275,7 @@ function ontoLedge(state: WalkerState, intent: WalkerIntent, forward: Vec3, grou
   const { ledge, height } = ledgeAhead(state, forward, ground);
   const move = ledgeMoveFor(height);
   if (move === null) return null;
-  return { ...state, forward, speed: state.speed * move.keeps, fallSpeed: 0, blocked: false, grounded: false, slide: 0, feat: move.feat, featProgress: 0, ledge, jumpHeld: intent.jump === true };
+  return { ...state, forward, speed: state.speed * move.keeps, fallSpeed: 0, blocked: false, grounded: false, slide: 0, feat: move.feat, featProgress: 0, ledge, leap: attuned({ ...state, grounded: false }), jumpHeld: intent.jump === true };
 }
 
 function overLedge(state: WalkerState, ledge: Ledge, intent: WalkerIntent, seconds: number, ground: Ground): WalkerState {
@@ -242,15 +293,16 @@ function overLedge(state: WalkerState, ledge: Ledge, intent: WalkerIntent, secon
     feat: done ? 'none' : state.feat,
     featProgress: done ? 0 : progress,
     ledge: done ? null : ledge,
+    leap: done ? landedFrom(state.leap, 0, state.speed, 0) : { ...stepInAir(state.leap, false, Math.max(0, state.leap.landsIn - seconds), seconds), kick: null },
     jumpHeld: intent.jump === true,
     sinceSlide: state.sinceSlide + seconds,
   };
 }
 
-function featAfter(state: WalkerState, leap: Leap | null, landedAt: number, speed: number, seconds: number): { readonly feat: Feat; readonly featProgress: number } {
-  if (leap !== null) return { feat: leap.feat, featProgress: 0 };
+function featAfter(state: WalkerState, started: Feat | null, landedAt: number, speed: number, seconds: number): { readonly feat: Feat; readonly featProgress: number } {
+  if (started !== null) return { feat: started, featProgress: 0 };
   if (landedAt > 0) return { feat: rollsOnLanding(landedAt, speed) ? 'roll' : 'none', featProgress: 0 };
-  const progress = featProgress(state.feat, state.featProgress, seconds);
+  const progress = featProgress(state.feat, state.featProgress, seconds, state.leap.landsIn);
   return progress >= 1 ? { feat: 'none', featProgress: 0 } : { feat: state.feat, featProgress: progress };
 }
 
@@ -276,26 +328,28 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const targetSpeed = swimming(state) ? Math.max(-SWIM.speed, Math.min(SWIM.speed, strolling)) : strolling;
   const gliding = keepsSliding(state, intent);
   const driven = gliding ? boostedInto(state, slidSpeed(state, seconds)) : drivenSpeed(state, targetSpeed, seconds);
-  const leap = leapOf(state, intent, driven);
-  let speed = leap?.ahead ?? driven;
+  const off = leapingOn(state, intent, driven, seconds);
+  let speed = off.ahead;
   const moved = normalize(add(state.position, scale(forward, speed * seconds)));
   const ahead = ground.under(moved);
   const heading = Math.sign(speed || intent.forward);
   const feeler = normalize(add(state.position, scale(forward, heading * ((state.blocked ? WALL_ROOM.keepsBlockedWithin : Math.abs(speed) * seconds) + (heading > 0 ? WALL_ROOM.ahead : WALL_ROOM.behind)))));
-  const isWall = ground.under(feeler).radius > radius + STEP_UP;
+  const isWall = ground.under(feeler).radius > radius + STEP_UP || (!state.grounded && isEdgeInTheAir(ground.under(feeler).radius, radius, ground.under(up).radius));
   const loose = (direction: Vec3): number => ground.looseAt?.(direction) ?? 0;
-  const blocked = heading !== 0 && isWall && ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP;
+  const blocked = heading !== 0 && isWall && (!state.grounded || ground.under(feeler).radius - loose(feeler) > radius - loose(up) + STEP_UP);
   const climbing = blocked && heading > 0 ? ontoLedge(state, intent, forward, ground) : null;
   if (climbing !== null) return { state: climbing };
   const direction = blocked ? up : moved;
   const here = blocked ? ground.under(up) : ahead;
   if (blocked) speed = 0;
 
-  const launched = leap !== null && !blocked;
+  const launched = off.up !== null && !blocked;
   const keepsFooting = state.grounded && !launched && radius - here.radius <= STEP_DOWN;
-  const falling = launched ? -leap.up : state.fallSpeed + GRAVITY * seconds;
+  const kicked = state.grounded ? null : kickSpeed(off.leap, state.fallSpeed, PARKOUR.jump.airSpeed, seconds);
+  const falling = launched ? GRAVITY * off.late - off.up : (kicked ?? state.fallSpeed + GRAVITY * seconds);
   const sinking = keepsFooting ? Math.abs(speed) + STEPS_DOWN_AT : falling;
-  const height = Math.max(here.radius, radius - sinking * seconds);
+  const reached = radius - sinking * (launched ? off.late : seconds);
+  const height = Math.max(here.radius, reached);
   const grounded = keepsFooting || (height === here.radius && !launched);
   const landedAt = grounded && !state.grounded ? falling : 0;
   const newUp = direction;
@@ -303,13 +357,15 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const facing = normalize(tangentPart(forward, newUp));
   const slope = gradeAlong(position, facing, ground);
   const depth = sea - land.under(newUp).radius;
+  const rolls = landedAt > 0 && rollsOnLanding(landedAt, speed);
+  const leap = landedAt > 0 ? landedFrom(off.leap, rolls ? 0 : landedAt, speed, rolls ? 0 : (here.radius - reached) / landedAt, stepAhead(position, facing, speed, ground)) : grounded || off.leap.stage !== 'flying' ? off.leap : { ...off.leap, landsIn: landsIn({ position, forward: facing, speed, fallSpeed: falling }, ground) };
   const strides = swimming(state) ? strokeRate(speed) : phaseRate(speed, slope) * Math.sign(speed || 1);
   const next: WalkerState = {
     position,
     forward: facing,
     speed,
     fallSpeed: grounded ? 0 : falling,
-    phase: gliding || !grounded ? state.phase : fraction(state.phase + strides * seconds),
+    phase: fraction(state.phase + phaseStep(leap, state.phase, speed, gliding || !grounded ? 0 : strides * seconds, seconds)),
     blocked,
     grounded,
     slope,
@@ -320,11 +376,12 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
     wading: Math.max(0, Math.min(1, depth / SWIM.depth)),
     slideSpent: intent.slide === true && (state.slideSpent || (state.slide > 0 && !gliding)),
     air: approach(state.air, grounded ? 0 : 1, seconds / AIRBORNE.settleSeconds),
-    airJumps: grounded ? 0 : (leap?.airJumps ?? state.airJumps),
+    airJumps: grounded ? 0 : off.airJumps,
     jumpHeld: intent.jump === true,
     sinceSlide: gliding ? 0 : state.sinceSlide + seconds,
     ledge: null,
-    ...featAfter(state, launched ? leap : null, landedAt, speed, seconds),
+    leap: armsBesideWall(leap, blocked, seconds),
+    ...featAfter(state, blocked ? null : off.feat, landedAt, speed, seconds),
   };
   return { state: next };
 }

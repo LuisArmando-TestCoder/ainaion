@@ -1,0 +1,95 @@
+/** @central Builds a whole body around its weight. The caller says where the feet go, how far the trunk leans, what the arms do and where the centre of mass must be; `arranged` moves the hips until the weight is exactly there and lets the knees follow. The jump, the landing and the somersault are all made this way, so none of them needs a drawn pose. */
+import { add, length, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { LIMB, SIDES, type BodyPose, type Joint, type Side } from './anatomy.ts';
+import { enforceLimits, type MutablePose } from './joint-limits.ts';
+import { massCentre } from './mass-centre.ts';
+import { solveTwoBone } from './two-bone.ts';
+
+export interface FootPlace {
+  readonly ankle: Vec3;
+  readonly foot: Vec3;
+}
+
+export type ArmBones = Readonly<Record<'upperArm' | 'forearm' | 'hand', Vec3>>;
+
+export interface Arrangement {
+  readonly feet: Readonly<Record<Side, FootPlace>>;
+  readonly lean: number;
+  readonly arms: (pose: BodyPose, side: Side) => ArmBones;
+  readonly centre: Vec3;
+}
+
+const ARRANGING = { passes: 7, legsFollow: 0.72, pelvisLeans: 0.4, headLeans: 0.35, foldsTo: 0.3 } as const;
+const RIGHT: Vec3 = [1, 0, 0];
+const KNEES_AHEAD: Vec3 = [0, 0.12, 1];
+const TRUNK: readonly Joint[] = ['chest', 'neck', 'shoulderL', 'shoulderR'];
+
+export const armBonesOf = (pose: BodyPose, side: Side): ArmBones => ({
+  upperArm: sub(pose[`elbow${side}`], pose[`shoulder${side}`]),
+  forearm: sub(pose[`wrist${side}`], pose[`elbow${side}`]),
+  hand: sub(pose[`hand${side}`], pose[`wrist${side}`]),
+});
+
+export const footPlaceOf = (pose: BodyPose, side: Side): FootPlace => ({ ankle: pose[`ankle${side}`], foot: sub(pose[`toe${side}`], pose[`ankle${side}`]) });
+
+export const turnedBoneToward = (from: Vec3, to: Vec3, share: number): Vec3 => scale(normalize(mix(from, to, share)), length(from) + (length(to) - length(from)) * share);
+
+export const mixedFoot = (from: FootPlace, to: FootPlace, share: number): FootPlace => ({ ankle: mix(from.ankle, to.ankle, share), foot: turnedBoneToward(from.foot, to.foot, share) });
+
+export const mixedArm = (from: ArmBones, to: ArmBones, share: number): ArmBones => ({
+  upperArm: turnedBoneToward(from.upperArm, to.upperArm, share),
+  forearm: turnedBoneToward(from.forearm, to.forearm, share),
+  hand: turnedBoneToward(from.hand, to.hand, share),
+});
+
+function leant(base: BodyPose, lean: number): MutablePose {
+  const pose = { ...base } as MutablePose;
+  if (lean === 0) return pose;
+  const middle = mix(base.hipL, base.hipR, 0.5);
+  const about = (pivot: Vec3, was: Vec3, point: Vec3, angle: number): Vec3 => add(pivot, rotateAround(sub(point, was), RIGHT, angle));
+  pose.pelvis = about(middle, middle, base.pelvis, lean * ARRANGING.pelvisLeans);
+  pose.belly = about(middle, middle, base.belly, lean * ARRANGING.pelvisLeans);
+  TRUNK.forEach((joint) => (pose[joint] = about(pose.belly, base.belly, base[joint], lean)));
+  pose.head = about(pose.neck, base.neck, base.head, lean * ARRANGING.headLeans);
+  return pose;
+}
+
+function withArms(pose: MutablePose, arms: Arrangement['arms']): void {
+  SIDES.forEach((side) => {
+    const { upperArm, forearm, hand } = arms(pose, side);
+    pose[`elbow${side}`] = add(pose[`shoulder${side}`], upperArm);
+    pose[`wrist${side}`] = add(pose[`elbow${side}`], forearm);
+    pose[`hand${side}`] = add(pose[`wrist${side}`], hand);
+  });
+}
+
+function noNearerThan(hip: Vec3, ankle: Vec3, nearest: number): Vec3 {
+  const reach = sub(ankle, hip);
+  const far = length(reach);
+  return far >= nearest ? ankle : add(hip, scale(reach, nearest / Math.max(1e-6, far)));
+}
+
+function withLegs(pose: MutablePose, feet: Arrangement['feet']): void {
+  SIDES.forEach((side) => {
+    const { ankle, foot } = feet[side];
+    const leg = solveTwoBone(pose[`hip${side}`], noNearerThan(pose[`hip${side}`], ankle, ARRANGING.foldsTo), LIMB.thigh, LIMB.shin, KNEES_AHEAD);
+    pose[`knee${side}`] = leg.middle;
+    pose[`ankle${side}`] = leg.end;
+    pose[`toe${side}`] = add(leg.end, foot);
+  });
+}
+
+const UPPER: readonly Joint[] = ['pelvis', 'belly', 'chest', 'neck', 'head', 'hipL', 'hipR', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
+
+export function arranged(base: BodyPose, { feet, lean, arms, centre }: Arrangement): BodyPose {
+  const pose = leant(base, lean);
+  withLegs(pose, feet);
+  for (let pass = 0; pass < ARRANGING.passes; pass++) {
+    withArms(pose, arms);
+    const missing = scale(sub(centre, massCentre(pose)), 1 / ARRANGING.legsFollow);
+    UPPER.forEach((joint) => (pose[joint] = add(pose[joint], missing)));
+    withLegs(pose, feet);
+  }
+  enforceLimits(pose);
+  return pose;
+}

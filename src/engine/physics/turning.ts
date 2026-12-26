@@ -219,6 +219,13 @@ function noStraighterThan(hip: Vec3, ankle: Vec3, farthest: number): Vec3 {
   return far <= farthest ? ankle : add(hip, scale(reach, farthest / far));
 }
 
+function raisedIntoReach(hip: Vec3, ankle: Vec3, up: Vec3): Vec3 {
+  const offset = sub(hip, ankle);
+  const farthest = LEG * TURNING.legExtension;
+  const across = length(tangentPart(offset, up));
+  return add(ankle, scale(up, Math.max(0, dot(offset, up) - Math.sqrt(Math.max(farthest ** 2 - across ** 2, 0)))));
+}
+
 function towardAFoothold(ankle: Vec3, { ground, gait, swing, metresLeft }: FootContext): Vec3 {
   const share = smooth((swing - FOOTHOLD.soughtFrom) / (1 - FOOTHOLD.soughtFrom));
   if (share <= 0) return ankle;
@@ -246,6 +253,10 @@ function overreached(hold: FootHold, context: FootContext): boolean {
   const { planted } = hold;
   if (aheadOfHip(context.hip, planted)) return distanceBetween(context.hip, planted.ankle) > LEG * TURNING.legExtension;
   return length(tangentPart(sub(planted.ankle, context.hip), context.up)) > TURNING.trailLimit;
+}
+
+function flyingFoot(hold: FootHold, { gait }: FootContext): FootHold {
+  return { ...hold, mode: 'swinging', shown: gait, progress: 1, releaseOffset: [0, 0, 0], releaseYaw: 0 };
 }
 
 function walkingFoot(hold: FootHold, context: FootContext): FootHold {
@@ -360,7 +371,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     SIDES.map((side) => {
       const mayStep = state.feet[other(side)].mode === 'held' && side === firstToStep;
       const context = contextFor(side, mayStep);
-      return [side, moving ? walkingFoot(state.feet[side], context) : standingFoot(state.feet[side], context)];
+      return [side, offTheGround ? flyingFoot(state.feet[side], context) : moving ? walkingFoot(state.feet[side], context) : standingFoot(state.feet[side], context)];
     }),
   ) as Record<Side, FootHold>;
 
@@ -379,7 +390,8 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   ) as Record<Side, FootHold>;
   SIDES.filter(() => !offTheGround).forEach((side) => {
     const { shown } = shownFeet[side];
-    const leg = solveTwoBone(pose[`hip${side}`], shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
+    const hip = pose[`hip${side}`];
+    const leg = solveTwoBone(hip, feet[side].mode === 'held' ? raisedIntoReach(hip, shown.ankle, up) : shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
     const planted = { [`knee${side}`]: leg.middle, [`ankle${side}`]: leg.end, [`toe${side}`]: add(leg.end, sub(shown.toe, shown.ankle)) };
     Object.assign(pose, blendedPose({ ...pose, ...planted }, pose, walker.air * (1 - walker.swim)));
   });
