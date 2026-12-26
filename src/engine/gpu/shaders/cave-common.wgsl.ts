@@ -5,7 +5,7 @@ import { defineStruct } from '../struct-layout.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
-export const INK_ROWS = CHAMBERS.length * 4;
+export const INK_ROWS = CHAMBERS.length * 5;
 
 export const CAVE_FRAME = defineStruct('CaveFrame', [
   { name: 'up', type: 'vec4f' },
@@ -14,6 +14,7 @@ export const CAVE_FRAME = defineStruct('CaveFrame', [
   { name: 'eye', type: 'vec4f' },
   { name: 'being', type: 'vec4f' },
   { name: 'pool', type: 'vec4f' },
+  { name: 'film', type: 'vec4f' },
   { name: 'fall', type: 'vec4f' },
   { name: 'air', type: 'vec4f' },
   { name: 'day', type: 'vec4f' },
@@ -44,10 +45,10 @@ fn brightnessOf(light: vec3f) -> f32 {
   return dot(light, vec3f(0.2126, 0.7152, 0.0722));
 }
 
-fn inkedLight(lit: vec3f, depth: f32) -> vec3f {
+fn inkedLight(lit: vec3f, depth: f32, bright: f32) -> vec3f {
   let level = max(max(lit.r, lit.g), lit.b) * 0.5 + brightnessOf(lit) * 0.5;
   let tone = ${f(CAVE_LIGHT.nearTone)} * level / (level + ${f(CAVE_LIGHT.knee)});
-  return mix(lit, caveInk(depth, tone) * smoothstep(0.0, 0.05, level), ${f(CAVE_LIGHT.inked)});
+  return mix(lit, caveInk(depth, tone) * smoothstep(0.0, 0.05, level), ${f(CAVE_LIGHT.inked)} * (1.0 - bright));
 }
 `;
 
@@ -76,7 +77,13 @@ fn caveTurned(way: vec3f) -> vec3f {
 fn paintOf(depth: f32, row: u32) -> vec3f {
   let place = clamp(depth, 0.0, DEEPEST - 0.001);
   let start = u32(place);
-  return mix(inks[start * 4u + row].rgb, inks[start * 4u + 4u + row].rgb, place - f32(start));
+  return mix(inks[start * 5u + row].rgb, inks[start * 5u + 5u + row].rgb, place - f32(start));
+}
+
+fn stoneOf(depth: f32) -> vec4f {
+  let place = clamp(depth, 0.0, DEEPEST - 0.001);
+  let start = u32(place);
+  return mix(inks[start * 5u + 4u], inks[start * 5u + 9u], place - f32(start));
 }
 
 ${CAVE_INK_WGSL}

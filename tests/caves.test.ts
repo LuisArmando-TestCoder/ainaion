@@ -7,7 +7,7 @@ import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } f
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, CHAMBERS, climateAt, createCaveView, FIRST_HOME, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -72,24 +72,140 @@ test('the floor of the way is never steep and has headroom everywhere', () => {
   }
 });
 
-test('moss is sparse but always leads on: from any step of the way the next light is near', () => {
-  const torches = life.moss;
+test('moss always leads on: from any step of the way the next light is near', () => {
   let farthest = 0;
-  for (const [x, , z] of way.filter(([, , z]) => z > 4 && z < plan.gallery[2] - 6)) farthest = Math.max(farthest, Math.min(...torches.map(({ at }) => Math.hypot(at[0] - x, at[2] - z))));
+  for (const [x, , z] of way.filter(([, , z]) => z > 4 && z < plan.gallery[2] - 6)) farthest = Math.max(farthest, Math.min(...life.moss.map(({ at }) => Math.hypot(at[0] - x, at[2] - z))));
   assert.ok(farthest < 15, `${farthest.toFixed(1)} m to the nearest moss`);
-  const covered = torches.reduce((sum, { reach }) => sum + Math.PI * reach * reach, 0);
-  const walked = way.slice(1).reduce((sum, point, index) => sum + length(sub(point, way[index]!)), 0);
-  assert.ok(covered / (walked * 14) < 0.12, `moss covers ${(covered / (walked * 14)).toFixed(3)}`);
 });
 
-test('every climate has two places to rest, with a light and somewhere to sit', () => {
+const caveOf = (climate: ClimateName) => {
+  const chamber = chamberNamed(climate);
+  const place = plan.places.find((each) => each.chamber === chamber)!;
+  const own = <Thing extends { readonly depth: number }>(things: readonly Thing[]): readonly Thing[] => things.filter(({ depth }) => depth === chamber);
+  return { place, look: CHAMBERS[chamber]!, plants: own(life.plants), moss: own(life.moss), creatures: own(life.creatures) };
+};
+const flatly = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!);
+
+test('the walls of the violet cave are full of shining moss, and no other cave has nearly as much', () => {
+  const covered = CHAMBERS.map(({ climate, long, radius }) => caveOf(climate).moss.reduce((sum, { reach }) => sum + Math.PI * reach * reach, 0) / (4 * long + 2 * Math.PI * radius));
+  const violet = covered[chamberNamed('thorns')]!;
+  assert.ok(violet > 12, `${violet.toFixed(1)} m of moss up the wall`);
+  covered.forEach((share, chamber) => assert.ok(chamber === chamberNamed('thorns') || share < violet / 3, `${CHAMBERS[chamber]!.name} has ${share.toFixed(1)}`));
+});
+
+test('a path leads through the stalactites of the violet cave, clear of every one of them', () => {
+  const { plants, place, look } = caveOf('thorns');
+  const hanging = plants.filter(({ kind, on }) => kind === 'spire' && on === 'roof');
+  assert.ok(hanging.length > 70, `${hanging.length} stalactites`);
+  for (const { at, size, on } of plants.filter(({ kind }) => kind === 'spire')) {
+    const nearest = metresToWay(way, at[0], at[2]);
+    const tip = on === 'roof' ? at[1] - size - place.at[1] : 0;
+    assert.ok(tip > 2.4 || nearest > look.clear, `a stalactite ${nearest.toFixed(1)} m from the way hangs down to ${tip.toFixed(1)} m`);
+  }
+  assert.ok(hanging.filter(({ at, size }) => at[1] - size - place.at[1] < 2.3).length > 8, 'none comes down beside the path');
+});
+
+test('the orange cave is a hallway for a giant, with cushions as far as one sees and the air full of spores', () => {
+  const { plants, place, look } = caveOf('spores');
+  assert.ok(look.height > 15 && 2 * place.long >= 100);
+  const cushions = plants.filter(({ kind }) => kind === 'cushion');
+  const tenths = Array.from({ length: 10 }, () => 0);
+  for (const { at } of cushions) {
+    const forth = (at[0] - place.at[0]) * place.along[0] + (at[2] - place.at[2]) * place.along[1];
+    tenths[Math.max(0, Math.min(9, Math.floor(((forth + place.long) / (2 * place.long)) * 10)))]! += 1;
+  }
+  assert.ok(Math.min(...tenths) > 50, `cushions along the hallway: ${tenths.join(' ')}`);
+  assert.ok(cushions.every(({ size }) => size > 0.35 && size < 1.35));
+  const densest = [...CHAMBERS].map(({ climate }) => climateAt(chamberNamed(climate)).density).sort((a, b) => b - a);
+  assert.ok(climateAt(chamberNamed('spores')).density === densest[0] && densest[0]! > 4 * densest[1]!);
+});
+
+test('the green cave is round and white, and lizards walk its walls and its roof', () => {
+  const { look, creatures, place } = caveOf('mossy');
+  const [red, green, blue] = linearOf(look.stone);
+  assert.ok(look.shape === 'bore' && Math.min(red, green, blue) > 0.85);
+  const climbers = creatures.filter(({ kind, out }) => kind === 'newt' && out[1] < 0.5);
+  assert.ok(climbers.filter(({ out }) => Math.abs(out[1]) < 0.7).length >= 5, 'none on the walls');
+  assert.ok(climbers.filter(({ out }) => out[1] < -0.7).length >= 5, 'none on the roof');
+  for (const { home } of climbers) assert.ok(home[1] - place.at[1] > 1 && Math.abs(shape.rock(shape.column(home[0], home[2])!, home[1])) < 0.1);
+});
+
+test('in the yellow dome a film of water lies over the whole floor, and no liana reaches a head', () => {
+  const { place, look, plants } = caveOf('dripping');
+  assert.ok(look.shape === 'dome' && CHAMBERS.every(({ radius }) => radius <= look.radius));
+  for (let turn = 0; turn < 40; turn++) {
+    for (const share of [0, 0.3, 0.6, 0.85]) {
+      const under = caveFloorAt(floor, place.at[0] + Math.cos(turn) * look.radius * share, place.at[2] + Math.sin(turn) * look.radius * share)!;
+      const deep = place.at[1] + look.film - under;
+      assert.ok(deep > 0.005 && deep < 0.12, `the water is ${(deep * 100).toFixed(1)} cm deep`);
+    }
+  }
+  const lianas = plants.filter(({ kind }) => kind === 'liana');
+  assert.ok(lianas.length > 150, `${lianas.length} lianas`);
+  for (const { at, size } of lianas) assert.ok(at[1] - 1.02 * size - place.at[1] > 2.6, `a liana hangs ${(at[1] - size - place.at[1]).toFixed(2)} m over the water`);
+});
+
+test('the long walls of the pink cave are free for what is written on them', () => {
+  const { place, plants, moss } = caveOf('painted');
+  const isInTheWay = ({ at }: { readonly at: readonly number[] }): boolean => at[1]! - place.at[1] > 1.2 && at[1]! - place.at[1] < 4;
+  assert.deepEqual([...plants.filter(({ on }) => on === 'wall'), ...moss].filter(isInTheWay), []);
+  for (let forth = -place.long + 2; forth <= place.long - 2; forth += 0.5) {
+    for (const side of [-1, 1]) {
+      const reach = [1.2, 2.6, 4].map((height) => {
+        for (let metres = 0; ; metres += 0.05) {
+          const [x, , z] = spotIn(place, forth, side * metres);
+          const column = shape.column(x, z);
+          if (!column || shape.rock(column, place.at[1] + height) > 0) return metres;
+        }
+      });
+      assert.ok(Math.max(...reach) - Math.min(...reach) < 0.6 && Math.min(...reach) > 5, `the wall at ${forth} is ${reach.map((metres) => metres.toFixed(1)).join(', ')} m away`);
+    }
+  }
+});
+
+test('the blue cave gives something that flies a straight line at the being, and the being room to step aside', () => {
+  const { place, plants } = caveOf('lagoon');
+  assert.ok(2 * place.long >= 34);
+  for (let forth = -place.long; forth <= place.long; forth += 0.5) {
+    for (const aside of [-1.4, -0.7, 0, 0.7, 1.4]) {
+      const [x, , z] = spotIn(place, forth, aside);
+      const low = caveFloorAt(floor, x, z)!;
+      assert.ok(Math.abs(low - place.at[1]) < 0.5 && caveRoofAt(floor, x, z)! - low > 5, `no clear air at ${forth}, ${aside}`);
+    }
+  }
+  assert.ok(plants.every(({ at, size, on }) => on !== 'roof' || at[1] - size - place.at[1] > 2.5));
+  assert.equal(plan.clefts.length, 2);
+});
+
+test('round the middle of the last white cave there is room for the book', () => {
+  const { place, plants } = caveOf('frost');
+  assert.ok(plants.filter(({ on }) => on === 'floor').every(({ at }) => flatly(at, place.at) >= 3.4));
+  assert.ok(metresToWay(way, place.at[0], place.at[2]) > 2, 'the way runs through the book');
+  for (let turn = 0; turn < 24; turn++) {
+    const [x, z] = [place.at[0] + Math.cos(turn) * 3, place.at[2] + Math.sin(turn) * 3];
+    assert.ok(Math.abs(caveFloorAt(floor, x, z)! - place.at[1]) < 0.35 && caveRoofAt(floor, x, z)! - place.at[1] > 4);
+  }
+});
+
+test('between every two caves lies one broad place to rest, with a light and somewhere to sit beside the way', () => {
   const nooks = plan.places.filter(({ nook }) => nook !== undefined);
-  for (let climate = 0; climate < CHAMBERS.length / 2; climate++) assert.equal(nooks.filter(({ nook }) => nook === climate).length, 2);
-  for (const { at, radius } of nooks) {
-    const inside = (spot: readonly [number, number, number]): boolean => Math.hypot(spot[0] - at[0], spot[2] - at[2]) < radius + 1.5;
-    assert.ok(life.plants.some((plant) => plant.kind === 'seat' && inside(plant.at)));
+  assert.equal(nooks.length, CHAMBERS.length - 1);
+  for (const { heart, radius, walk } of nooks) {
+    assert.ok(radius > 9 && Math.hypot(heart[0] - walk[0]![0], heart[2] - walk[0]![2]) > 4);
+    const inside = (spot: readonly [number, number, number]): boolean => Math.hypot(spot[0] - heart[0], spot[2] - heart[2]) < 3.5;
+    assert.ok(life.plants.filter((plant) => plant.kind === 'seat' && inside(plant.at)).length >= 4);
     assert.ok(life.moss.some((moss) => inside(moss.at)));
   }
+});
+
+test('from the edge of one cave to the next is a short walk', () => {
+  const chambers = plan.places.filter(({ chamber }) => chamber !== undefined);
+  chambers.slice(1).forEach((to, index) => {
+    const from = chambers[index]!;
+    const between = way.filter(([x, , z], step) => step > way.indexOf(way.find((spot) => flatly(spot, from.walk.at(-1)!) < 0.01)!) && metresToAxis(from, x, z) > from.radius && metresToAxis(to, x, z) > to.radius && z < to.at[2]);
+    const metres = between.slice(1).reduce((sum, spot, step) => sum + flatly(spot, between[step]!), 0);
+    assert.ok(metres > 10 && metres < 45, `${metres.toFixed(0)} m from ${CHAMBERS[from.chamber!]!.name} to ${CHAMBERS[to.chamber!]!.name}`);
+  });
 });
 
 test('no two chambers share a colour or a shape', () => {
@@ -169,11 +285,11 @@ test('the caves open in the foot of the best cliff, never on open sand, and face
   assert.ok(dot(found.inward, normalize(sub(mountain, normalize(found.foot)))) > 0.98);
 });
 
-test('more of what lives in the caves clings to the walls than stands on the floor, and it touches the rock', () => {
+test('what grows on the walls touches the rock', () => {
   const grown = life.plants.filter(({ kind }) => kind !== 'seat' && kind !== 'lantern');
   const onWalls = grown.filter(({ on }) => on === 'wall');
-  assert.ok(onWalls.length > 1.3 * grown.filter(({ on }) => on === 'floor').length, `${onWalls.length} on the walls`);
-  for (const climate of CHAMBERS.map((_, index) => index)) assert.ok(onWalls.filter(({ depth }) => Math.round(depth) === climate).length > 40, `chamber ${climate} has bare walls`);
+  const chambersWith = [1, 4, 6];
+  for (const chamber of chambersWith) assert.ok(onWalls.filter(({ depth }) => depth === chamber).length > 40, `chamber ${chamber} has bare walls`);
   for (const { at, along } of onWalls) {
     const rockAt = (metres: number): number => shape.rock(shape.column(at[0] + along[0] * metres, at[2] + along[2] * metres)!, at[1] + along[1] * metres);
     assert.ok(rockAt(0) > -0.05, `a plant floats at ${at}`);
@@ -186,7 +302,7 @@ test('every kind of plant has several bodies, astray but not beyond recognition'
   assert.equal(plants.length, PLANT_KINDS.length * CAVE_WILD.bodies);
   PLANT_KINDS.forEach((kind, index) => {
     const bodies = plants.slice(index * CAVE_WILD.bodies, (index + 1) * CAVE_WILD.bodies).map(({ first, count }) => vertices.slice(first * GROWTH_FLOATS, (first + count) * GROWTH_FLOATS));
-    if (kind !== 'seat' && kind !== 'lantern') assert.equal(new Set(bodies.map((body) => body.join())).size, CAVE_WILD.bodies, kind);
+    if (kind !== 'seat' && kind !== 'lantern' && kind !== 'cushion') assert.equal(new Set(bodies.map((body) => body.join())).size, CAVE_WILD.bodies, kind);
     const reach = bodies.map((body) => body.reduce((most, _, at) => (at % GROWTH_FLOATS === 0 ? Math.max(most, Math.hypot(body[at]!, body[at + 1]!, body[at + 2]!)) : most), 0));
     assert.ok(Math.max(...reach) < 1.6 && Math.max(...reach) < 1.6 * Math.min(...reach), `${kind} reaches ${reach.map((each) => each.toFixed(2))}`);
   });

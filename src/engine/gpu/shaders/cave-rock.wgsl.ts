@@ -26,6 +26,8 @@ export const CAVE_ROCK_LOOK = {
   spill: 1.7,
   detailUntil: 34,
   runsOn: 0.12,
+  ownFrom: 5,
+  ownTo: 14,
 } as const;
 
 const L = CAVE_ROCK_LOOK;
@@ -106,22 +108,25 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let open = in.dress.w;
   let depth = in.dress.x * DEEPEST;
   let day = in.light.a * in.light.a * cave.day.rgb * dayFacing(n);
-  let stone = stoneAt(in.local, rough, metres);
+  let own = mix(vec4f(${L.stone.map(f).join(', ')}, 0.0), stoneOf(depth), smoothstep(${f(L.ownFrom)}, ${f(L.ownTo)}, in.local.z));
+  let stone = stoneAt(in.local, mix(rough, 1.0, 0.72 * own.w), metres) * own.rgb * ${f(1 / L.stone[0])};
   let ambient = mix(paintOf(depth, 1u), vec3f(0.5), 0.3) * ${f(CAVE_LIGHT.ambient)} * (0.3 + 0.7 * open);
   let lit = baked * turned * (0.35 + 0.65 * open) + ambient;
   let halfway = normalize(toLight + view);
   let shine = pow(max(dot(n, halfway), 0.0), ${f(L.wetSharp)}) * ${f(L.wet)} * smoothstep(0.5, 0.95, rough);
-  var color = inkedLight(stone * lit * 2.6, depth) + baked * shine + stone * day * open * ${f(L.byDay)};
+  var color = inkedLight(stone * lit * 2.6, depth, own.w) + baked * shine + stone * day * open * ${f(L.byDay)};
   let tuft = textureSampleLevel(grain, grainSampler, in.local.yzx / 0.62, 0.0);
   let edge = in.dress.y + (rough - 0.72) * ${f(L.mossRagged)} + (tuft.g - 0.5) * 0.35;
   let moss = smoothstep(${f(L.mossFrom)}, ${f(L.mossTo)}, edge) * step(0.02, in.dress.y);
   let brightest = max(max(baked.r, baked.g), max(baked.b, 1e-4));
-  let hue = baked / brightest;
+  let neon = paintOf(depth, 3u);
+  let isOwn = own.w * smoothstep(0.0, 0.2, baked.b - baked.r * 0.7);
+  let hue = mix(baked / brightest, neon / max(neon.r, max(neon.g, neon.b)), isOwn);
   let breath = 1.0 + ${f(L.breath)} * sin(frame.camera.w * 0.9 + in.local.x * 0.35 + in.local.z * 0.27);
   let lush = 0.25 + 1.5 * smoothstep(0.25, 0.8, tuft.b) * tuft.g + 0.5 * tuft.a * near;
   let core = smoothstep(0.35, 1.0, in.dress.y);
-  let hot = mix(hue, vec3f(1.0), 0.45 * core * smoothstep(0.35, 0.8, tuft.g));
-  color = mix(color, hot * ${f(L.mossGain)} * lush * breath * (0.3 + 0.9 * core), moss);
+  let hot = mix(hue, vec3f(1.0), 0.45 * core * smoothstep(0.35, 0.8, tuft.g) * (1.0 - 0.8 * isOwn));
+  color = mix(color, hot * ${f(L.mossGain)} * lush * breath * (0.3 + 0.9 * core) * (1.0 - 0.45 * isOwn), moss);
   let clean = ${vecOf(L.white)} * (${f(L.whiteLight)} * spill * (0.45 + 0.55 * open) + brightnessOf(baked) * 0.4);
   color = mix(color + stone * spill * (0.4 + 0.6 * open) * ${f(L.spill)}, clean, white);
   return vec4f(color, 1.0);

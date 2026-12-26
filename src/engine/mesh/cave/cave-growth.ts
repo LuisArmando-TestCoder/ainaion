@@ -1,4 +1,4 @@
-/** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. */
+/** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. Kinds that stand in crowds have a second, coarser body in SEEN_AFAR for when they are far off. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { flat, GROWTH_FLOATS, leaf, needle, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
@@ -22,6 +22,30 @@ const stalk = (points: readonly Vec3[], thick: (along: number) => number, glow: 
 
 type Roll = (index: number, salt: number) => number;
 const astray = (turn: number, roll: number): number => turn + (roll - 0.5) * 2 * CAVE_WILD.strays * CAVE_WILD.amount;
+
+function cushion(growth: Growth, sides: number): void {
+  const tufted = (turn: number, index: number): number => (index > 2 ? 1 + 0.045 * Math.cos(8 * turn) * (index < 9 ? 1 : 0) : 1);
+  const skin = [[0.17, -0.08, 0.3], [0.2, 0.07, 0.6], [0.37, 0.09, 1], [0.47, 0.14, 0.8], [0.505, 0.27, 0.28], [0.485, 0.41, 0.1], [0.4, 0.53, 0.06], [0.26, 0.585, 0.06], [0.1, 0.55, 0.12], [0, 0.51, 0.3]] as const;
+  turned(growth, [0, 0, 0], skin.map(([radius, y, glow]) => ({ radius, y, glow })).filter((_, index) => sides > 12 || ![0, 3, 5, 8].includes(index)), sides, tufted);
+}
+
+function liana(growth: Growth, roll: Roll, strands: number, nodes: number, leaves: number): void {
+  for (let strand = 0; strand < strands; strand++) {
+    const long = strand === 0 ? 1 : 0.55 + 0.35 * roll(strand, 24);
+    const [aside, turn] = [strand * 0.03, 7 * roll(strand, 25)];
+    const spine = Array.from({ length: nodes + 1 }, (_, index): Vec3 => add(round(turn, aside, (long * index) / nodes), round(index * 0.9 + turn, 0.006, 0)));
+    tube(growth, stalk(spine, (along) => 0.0018 - 0.0008 * along, (along) => 0.35 + 0.5 * along, (along) => along), 3);
+    for (let node = 1; node <= nodes; node++) {
+      const [at, along] = [spine[node]!, node / nodes];
+      for (let tuft = 0; tuft < leaves; tuft++) {
+        const facing = tuft * GOLDEN + node * 1.7;
+        const reach = 0.006 + 0.007 * roll(node * 5 + tuft + strand * 70, 26);
+        const tip = add(at, round(facing, reach, 0.014 + 0.018 * roll(node * 3 + tuft, 27) * (1.2 - along * 0.6)));
+        leaf(growth, [at, tip], (share) => 0.0029 * (1 - share * 0.85), round(facing + Math.PI / 2, 1, 0), (share) => 0.45 + 0.55 * share, () => along);
+      }
+    }
+  }
+}
 
 const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> = {
   fern: (growth, roll) => {
@@ -106,11 +130,11 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> 
     turned(growth, heart, [{ radius: 0, y: -0.02, glow: 1 }, { radius: 0.035, y: 0.02, glow: 1 }, { radius: 0, y: 0.06, glow: 1 }], 6);
   },
   spire: (growth, roll) => {
-    const bowls = Array.from({ length: 10 }, (_, index) => {
-      const along = index / 9;
-      return { radius: 0.19 * (1 - along) ** 1.35 * (1 + 0.2 * Math.sin(index * (1.8 + 1.4 * roll(0, 18)))) + 0.008 * (1 - along), y: along, glow: 0 };
+    const bowls = Array.from({ length: 12 }, (_, index) => {
+      const along = index / 11;
+      return { radius: 0.125 * (1 - along) ** 1.35 * (1 + 0.2 * Math.sin(index * (1.8 + 1.4 * roll(0, 18)))) + 0.008 * (1 - along), y: along, glow: 0 };
     });
-    turned(growth, [0, 0, 0], [{ radius: 0.27, y: -0.12, glow: 0 }, ...bowls], 9, (turn, index) => 1 + 0.15 * Math.sin(3 * turn + index * (0.4 + roll(1, 18))));
+    turned(growth, [0, 0, 0], [{ radius: 0.2, y: -0.32, glow: 0 }, { radius: 0.16, y: -0.1, glow: 0 }, ...bowls], 12, (turn, index) => 1 + 0.15 * Math.sin(3 * turn + index * (0.4 + roll(1, 18))));
   },
   bracket: (growth, roll) => {
     const [spokes, rings] = [9, [0, 0.6, 0.9, 1]];
@@ -137,6 +161,8 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> 
       }
     }
   },
+  cushion: (growth) => cushion(growth, 20),
+  liana: (growth, roll) => liana(growth, roll, 3, 22, 2),
   lantern: (growth) => {
     const spine = Array.from({ length: 10 }, (_, index): Vec3 => {
       const along = index / 9;
@@ -211,9 +237,15 @@ export interface GrowthBody {
   readonly count: number;
 }
 
+const SEEN_AFAR: Partial<Record<PlantKind, (growth: Growth, roll: Roll) => void>> = {
+  cushion: (growth) => cushion(growth, 11),
+  liana: (growth, roll) => liana(growth, roll, 2, 11, 2),
+};
+
 export interface GrowthMeshes {
   readonly vertices: Float32Array<ArrayBuffer>;
   readonly plants: readonly GrowthBody[];
+  readonly afar: readonly (GrowthBody | undefined)[];
   readonly creatures: Readonly<Record<CreatureKind, GrowthBody>>;
 }
 
@@ -224,7 +256,13 @@ export function caveGrowths(): GrowthMeshes {
     shape();
     return { first, count: all.data.length / GROWTH_FLOATS - first };
   };
-  const plants = PLANT_KINDS.flatMap((kind) => Array.from({ length: CAVE_WILD.bodies }, (_, body) => placed(() => PLANTS[kind](all, (index, salt) => share(index + body * 31, salt)))));
+  const bodiesOf = (shapeOf: (kind: PlantKind) => ((growth: Growth, roll: Roll) => void) | undefined): (GrowthBody | undefined)[] =>
+    PLANT_KINDS.flatMap((kind) => Array.from({ length: CAVE_WILD.bodies }, (_, body) => {
+      const shape = shapeOf(kind);
+      return shape && placed(() => shape(all, (index, salt) => share(index + body * 31, salt)));
+    }));
+  const plants = bodiesOf((kind) => PLANTS[kind]) as GrowthBody[];
+  const afar = bodiesOf((kind) => SEEN_AFAR[kind]);
   const creatures = Object.fromEntries(CREATURE_KINDS.map((kind) => [kind, placed(() => CREATURES[kind](all))])) as Record<CreatureKind, GrowthBody>;
-  return { vertices: new Float32Array(all.data), plants, creatures };
+  return { vertices: new Float32Array(all.data), plants, afar, creatures };
 }

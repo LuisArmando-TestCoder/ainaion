@@ -43,7 +43,7 @@ export const LISTENING = {
 
 const LOOSE_SHAPES: ReadonlySet<string> = new Set(['vee', 'bow', 'cluster', 'helix', 'braid', 'wheel']);
 
-const CAVE_SONGS: Readonly<Record<ClimateName, SongName>> = { rain: 'cave-rain', lagoon: 'cave-lagoon', spores: 'cave-spores', ember: 'cave-ember', frost: 'cave-frost' };
+const CAVE_SONGS: Readonly<Record<ClimateName, SongName>> = { mossy: 'cave-rain', lagoon: 'cave-lagoon', thorns: 'cave-spores', painted: 'cave-frost', spores: 'cave-ember', dripping: 'cave-rain', frost: 'cave-frost' };
 
 export interface ShipVoyage {
   readonly mode: 'afoot' | 'standing' | 'lifting' | 'flying' | 'landing';

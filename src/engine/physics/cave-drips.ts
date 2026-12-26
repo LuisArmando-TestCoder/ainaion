@@ -1,9 +1,9 @@
-/** @central The drops that fall from the roofs of the caves. Every chamber has a few wet places in its roof, more over its pool than over its floor, and how many follows from dripsPerSecond of its climate. A drop swells at the roof, lets go, falls as things fall, and lands at one moment in one place: that moment is its sound, and on water its ring. Nothing falls in the white rooms, and near their border drops fall silent by degrees. Only drops near the being are followed. */
+/** @central The drops that fall from the roofs of the caves. Every cave has a few wet places in its roof, more over its water than over its floor, and how many follows from dripsPerSecond of its climate. A drop swells at the roof, lets go, falls as things fall, and lands at one moment in one place: that moment is its sound, and on water its ring. Nothing falls in the white rooms, and near their border drops fall silent by degrees. Only drops near the being are followed. */
 import { smoothstep } from '../math/smoothstep.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from '../world/cave/cave-floor.ts';
-import { CAVE_CLIMATES, CHAMBERS } from '../world/cave/cave-look.ts';
-import type { CavePlan, Spot } from '../world/cave/cave-plan.ts';
-import { CAVE_ROCK } from '../world/cave/cave-shape.ts';
+import { CAVE_CLIMATES } from '../world/cave/cave-look.ts';
+import { type CavePlan, lookOf, metresToAxis, type Spot, spotIn } from '../world/cave/cave-plan.ts';
+import { cavePools } from '../world/cave/cave-view.ts';
 import { diceOf } from '../world/sanctuary-plan.ts';
 
 export const CAVE_DRIPS = {
@@ -54,23 +54,25 @@ interface DripSite {
 
 function sitesIn(plan: CavePlan, floor: CaveFloor, dice: () => number): DripSite[] {
   const [soonest, latest] = CAVE_DRIPS.everySeconds;
-  return plan.places.flatMap(({ at, chamber, radius }): DripSite[] => {
-    if (chamber === undefined) return [];
-    const { climate, pool } = CHAMBERS[chamber]!;
-    const count = Math.round((CAVE_CLIMATES[climate].dripsPerSecond * (soonest + latest)) / 2);
-    const water = at[1] - CAVE_ROCK.waterBelowFloor;
+  const pools = cavePools(plan);
+  return plan.places.flatMap((place): DripSite[] => {
+    const look = lookOf(place);
+    if (!look) return [];
+    const { long, radius } = place;
+    const count = Math.round((CAVE_CLIMATES[look.climate].dripsPerSecond * (soonest + latest)) / 2);
+    const own = pools.filter(({ at }) => metresToAxis(place, at[0], at[2]) < radius);
     return Array.from({ length: count }, (_, index): DripSite[] => {
-      const isOverWater = pool > 0 && index < count * CAVE_DRIPS.overWater;
-      const reach = isOverWater ? pool * CAVE_DRIPS.withinPool : radius * CAVE_DRIPS.withinRoom;
+      const pool = own.length > 0 && index < count * CAVE_DRIPS.overWater ? own[index % own.length] : undefined;
       for (let attempt = 0; attempt < CAVE_DRIPS.tries; attempt++) {
-        const [turn, metres] = [dice() * 2 * Math.PI, reach * Math.sqrt(dice())];
-        const [x, z] = [at[0] + Math.cos(turn) * metres, at[2] + Math.sin(turn) * metres];
+        const [turn, metres] = [dice() * 2 * Math.PI, (pool ? pool.radius * CAVE_DRIPS.withinPool : radius * CAVE_DRIPS.withinRoom) * Math.sqrt(dice())];
+        const [aside, forth] = [Math.cos(turn) * metres, Math.sin(turn) * metres];
+        const [x, , z] = pool ? [pool.at[0] + aside, 0, pool.at[2] + forth] : spotIn(place, forth + (dice() * 2 - 1) * long, aside);
         const [low, roof] = [caveFloorAt(floor, x, z), caveRoofAt(floor, x, z)];
         if (low === undefined || roof === undefined) continue;
-        const isWet = pool > 0 && metres < pool && low < water;
-        const lands = isWet ? water : low;
+        const water = own.find(({ at, radius: wide }) => Math.hypot(at[0] - x, at[2] - z) < wide && low < at[1])?.at[1];
+        const lands = water ?? low;
         if (roof - lands < CAVE_DRIPS.leastFall) continue;
-        return [{ roof: [x, roof, z], lands, fallsFor: Math.sqrt((2 * (roof - lands)) / CAVE_DRIPS.gravity), waterDepth: water - low, loudness: 1 - smoothstep(plan.gallery[2] - CAVE_DRIPS.quietFrom, plan.gallery[2], z), landsIn: latest * dice() }];
+        return [{ roof: [x, roof, z], lands, fallsFor: Math.sqrt((2 * (roof - lands)) / CAVE_DRIPS.gravity), waterDepth: lands - low, loudness: 1 - smoothstep(plan.gallery[2] - CAVE_DRIPS.quietFrom, plan.gallery[2], z), landsIn: latest * dice() }];
       }
       return [];
     }).flat();

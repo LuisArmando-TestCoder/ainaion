@@ -81,7 +81,7 @@ export interface CaveLandmarks {
   readonly across: readonly [number, number, number];
   readonly inward: readonly [number, number, number];
   readonly radius: number;
-  readonly places: readonly { readonly at: readonly [number, number, number]; readonly chamber?: number; readonly nook?: number; readonly radius: number; readonly onWay: boolean }[];
+  readonly places: readonly { readonly at: readonly [number, number, number]; readonly chamber?: number; readonly nook?: number; readonly radius: number; readonly long: number; readonly along: readonly [number, number]; readonly heart: readonly [number, number, number] }[];
   readonly way: readonly (readonly [number, number, number])[];
   readonly gallery: readonly [number, number, number];
   readonly farHall: { readonly from: number; readonly to: number; readonly width: number; readonly height: number };

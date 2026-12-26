@@ -1,4 +1,4 @@
-/** @central Holds the motes of the caves to their place: out of the middle of each of the ten chambers, in eight directions, at a run up to the rock and hours into the day, how fast does any mote move that is not its own slow drift or the fall of its climate? */
+/** @central Holds the motes of the caves to their place: out of the middle of each chamber, in eight directions, at a run up to the rock and hours into the day, how fast does any mote move that is not its own slow drift or the fall of its climate? */
 import { CAVE_AIR, MOTE_PLACE_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { climateAt, stirredAfter, planCave, shapeCave } from '../src/engine/world/index.ts';
 import { runOverPoints } from './run-points.ts';

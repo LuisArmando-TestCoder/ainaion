@@ -1,180 +1,72 @@
-/** @central The plan of the caves, drawn before any rock is carved: a grid of places, some of them great chambers, joined by winding tunnels that grow into a maze. One way leads from the mouth through every chamber in order down to the white rooms; the rest are side ways, and some of those end in a nook to rest in. Plan metres run x across, y up and z into the hill, and the mouth is the origin. */
+/** @central The plan of the caves, drawn before any rock is carved: the great caves of CHAMBERS strung on one way, turning left and right as it goes down, and between every two of them a broad place to rest, a few steps from either. Each cave says how the way crosses it, straight along its axis or swaying from side to side. CAVE holds the size of what lies between. Dark clefts open high in the ends of the blue gorge, too high to climb into. Plan metres run x across, y up and z into the hill, and the mouth is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
-import { CHAMBERS } from './cave-look.ts';
+import { CHAMBERS, type ChamberLook, chamberNamed, REST_LOOKS } from './cave-look.ts';
 import { GALLERY_HALL } from './gallery-plan.ts';
 
 type Dice = () => number;
 
 export const CAVE = {
   seed: 1,
-  columns: 5,
-  rows: 15,
-  pitch: 29,
-  firstRow: 24,
-  jitter: 4.5,
-  fallsPerRow: 3.2,
-  heightJitter: 0.5,
-  levelAround: 2.4,
-  bend: 4,
-  loops: 0.12,
-  nooksPerClimate: 2,
-  nookRadius: 5.2,
-  nookHeight: 4,
+  starts: [0, -0.35, 12],
+  between: 8,
+  falls: 1.5,
+  bend: 1.1,
+  restRadius: 9.5,
+  restHeartAside: 4.7,
   mouthWidth: 1.45,
   mouthHeight: 3,
+  width: [2.6, 3.4],
+  height: [4.4, 6.2],
   hall: 26,
   pieces: 9,
+  walkMetres: 3,
+  clefts: { aside: 0.62, up: 3.6, deep: 6.5, width: 1.5, height: 3.4, turned: [0.95, -1.1] },
 } as const;
 
 export type Spot = readonly [x: number, y: number, z: number];
 
 export interface CavePlace {
   readonly at: Spot;
+  readonly along: readonly [x: number, z: number];
+  readonly long: number;
   readonly chamber?: number;
   readonly nook?: number;
   readonly radius: number;
   readonly depth: number;
-  readonly onWay: boolean;
+  readonly walk: readonly Spot[];
+  readonly heart: Spot;
 }
 
 export interface CaveTunnel {
-  readonly from: number;
-  readonly to: number;
   readonly points: readonly Spot[];
   readonly width: number;
   readonly height: number;
-  readonly onWay: boolean;
+  readonly fromDepth: number;
+  readonly toDepth: number;
 }
 
 export interface CavePlan {
   readonly places: readonly CavePlace[];
   readonly tunnels: readonly CaveTunnel[];
-  readonly way: readonly number[];
-  readonly entry: number;
-  readonly exit: number;
+  readonly clefts: readonly CaveTunnel[];
   readonly throat: CaveTunnel;
   readonly hall: CaveTunnel;
   readonly gallery: Spot;
 }
 
-type Link = readonly [number, number];
+const headingOf = (degrees: number): readonly [number, number] => [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
 
-interface Nook {
-  readonly door: number;
-  readonly climate: number;
+export function spotIn({ at, along }: Pick<CavePlace, 'at' | 'along'>, forth: number, aside: number, up = 0): Spot {
+  return [at[0] + along[0] * forth + along[1] * aside, at[1] + up, at[2] + along[1] * forth - along[0] * aside];
 }
 
-const COUNT = CAVE.columns * CAVE.rows;
-const columnOf = (cell: number): number => cell % CAVE.columns;
-const rowOf = (cell: number): number => Math.floor(cell / CAVE.columns);
-const linkKey = (a: number, b: number): number => Math.min(a, b) * COUNT + Math.max(a, b);
-
-function besides(cell: number): number[] {
-  const [column, row] = [columnOf(cell), rowOf(cell)];
-  const near: number[] = [];
-  if (column > 0) near.push(cell - 1);
-  if (column < CAVE.columns - 1) near.push(cell + 1);
-  if (row > 0) near.push(cell - CAVE.columns);
-  if (row < CAVE.rows - 1) near.push(cell + CAVE.columns);
-  return near;
-}
-
-export const chamberRow = (index: number): number => 1 + Math.floor((index * (CAVE.rows - 2)) / (CHAMBERS.length - 1));
-
-function chamberCells(dice: Dice): number[] {
-  const cells: number[] = [];
-  let column = Math.floor(CAVE.columns / 2);
-  for (const index of CHAMBERS.keys()) {
-    const far = Array.from({ length: CAVE.columns }, (_, at) => at).filter((at) => (index === 0 ? at !== column : Math.abs(at - column) >= 2));
-    column = index === CHAMBERS.length - 1 ? far.reduce((best, at) => (Math.abs(at - 2) < Math.abs(best - 2) ? at : best)) : far[Math.floor(dice() * far.length)]!;
-    cells.push(chamberRow(index) * CAVE.columns + column);
-  }
-  return cells;
-}
-
-function wandering(from: number, to: number, shut: ReadonlySet<number>, dice: Dice): number[] | undefined {
-  const [top, bottom] = [Math.min(rowOf(from), rowOf(to)), Math.max(rowOf(from), rowOf(to))];
-  const cost = new Map<number, number>([[from, 0]]);
-  const before = new Map<number, number>();
-  const open = new Set([from]);
-  while (open.size > 0) {
-    const here = [...open].reduce((best, cell) => (cost.get(cell)! < cost.get(best)! ? cell : best));
-    open.delete(here);
-    if (here === to) {
-      const way = [to];
-      while (way[0] !== from) way.unshift(before.get(way[0]!)!);
-      return way;
-    }
-    for (const next of besides(here)) {
-      if (rowOf(next) < top || rowOf(next) > bottom || (shut.has(next) && next !== to)) continue;
-      const reached = cost.get(here)! + 0.3 + dice();
-      if (reached >= (cost.get(next) ?? Infinity)) continue;
-      cost.set(next, reached);
-      before.set(next, here);
-      open.add(next);
-    }
-  }
-  return undefined;
-}
-
-function wayThrough(stops: readonly number[], dice: Dice): number[] {
-  for (;;) {
-    const shut = new Set(stops);
-    const way = [stops[0]!];
-    for (const stop of stops.slice(1)) {
-      const leg = wandering(way.at(-1)!, stop, shut, dice);
-      if (!leg) break;
-      for (const cell of leg) shut.add(cell);
-      way.push(...leg.slice(1));
-    }
-    if (way.at(-1) === stops.at(-1)) return way;
-  }
-}
-
-function nooksBeside(way: readonly number[], depthOf: (cell: number) => number, dice: Dice): Map<number, Nook> {
-  const onWay = new Set(way);
-  const nooks = new Map<number, Nook>();
-  const climates = CHAMBERS.length / 2;
-  for (let climate = 0; climate < climates; climate++) {
-    const doors = way.filter((cell) => Math.min(climates - 1, Math.floor((depthOf(cell) + 0.5) / 2)) === climate);
-    const turns = doors.map((cell) => ({ cell, order: dice() })).sort((a, b) => a.order - b.order);
-    let made = 0;
-    for (const { cell } of turns) {
-      const beside = besides(cell).filter((next) => !onWay.has(next) && !nooks.has(next));
-      if (made >= CAVE.nooksPerClimate || beside.length === 0) continue;
-      nooks.set(beside[Math.floor(dice() * beside.length)]!, { door: cell, climate });
-      made++;
-    }
-  }
-  return nooks;
-}
-
-function mazeAround(way: readonly number[], nooks: ReadonlyMap<number, Nook>, dice: Dice): Link[] {
-  const links: Link[] = way.slice(1).map((cell, index) => [way[index]!, cell]);
-  const reached = new Set(way);
-  const edge: { link: Link; order: number }[] = [];
-  const reach = (cell: number): void => {
-    for (const next of besides(cell)) if (!reached.has(next) && !nooks.has(next)) edge.push({ link: [cell, next], order: dice() });
-  };
-  way.forEach(reach);
-  while (edge.length > 0) {
-    const at = edge.reduce((best, { order }, index) => (order < edge[best]!.order ? index : best), 0);
-    const [{ link }] = edge.splice(at, 1) as [{ link: Link; order: number }];
-    if (reached.has(link[1])) continue;
-    reached.add(link[1]);
-    links.push(link);
-    reach(link[1]);
-  }
-  const taken = new Set(links.map(([a, b]) => linkKey(a, b)));
-  const onWay = new Set(way);
-  for (const cell of reached) {
-    for (const next of besides(cell)) {
-      if (next < cell || !reached.has(next) || taken.has(linkKey(cell, next)) || (onWay.has(cell) && onWay.has(next))) continue;
-      if (dice() < CAVE.loops) links.push([cell, next]);
-    }
-  }
-  for (const [nook, { door }] of nooks) links.push([door, nook]);
-  return links;
+function placeFrom(edge: Spot, heading: readonly [number, number], radius: number, long: number, sways: number, rest: Pick<CavePlace, 'chamber' | 'nook' | 'depth'>): CavePlace {
+  const at: Spot = [edge[0] + heading[0] * (radius + long), edge[1], edge[2] + heading[1] * (radius + long)];
+  const place = { at, along: heading };
+  const steps = long > 0 ? Math.max(1, Math.round((2 * long) / CAVE.walkMetres)) : 0;
+  const turns = sways > 0 && rest.chamber !== CHAMBERS.length - 1 ? 2 : 1;
+  const walk = steps === 0 ? [at] : Array.from({ length: steps + 1 }, (_, index) => spotIn(place, long * ((2 * index) / steps - 1), sways * Math.sin((turns * Math.PI * index) / steps)));
+  return { ...place, ...rest, radius, long, walk, heart: rest.nook === undefined ? at : spotIn(place, 0, rest.nook % 2 ? CAVE.restHeartAside : -CAVE.restHeartAside) };
 }
 
 function levelled(share: number, metres: number, flatFrom: number, flatTo: number): number {
@@ -183,63 +75,77 @@ function levelled(share: number, metres: number, flatFrom: number, flatTo: numbe
 }
 
 function windingBetween(from: CavePlace, to: CavePlace, dice: Dice): Spot[] {
-  const [dx, dz] = [to.at[0] - from.at[0], to.at[2] - from.at[2]];
+  const [start, end] = [from.walk.at(-1)!, to.walk[0]!];
+  const [dx, dz] = [end[0] - start[0], end[2] - start[2]];
   const flat = Math.hypot(dx, dz);
-  const [sway, swirl] = [(dice() * 2 - 1) * CAVE.bend, (dice() * 2 - 1) * CAVE.bend * 0.5];
+  const sway = (dice() * 2 - 1) * CAVE.bend;
   return Array.from({ length: CAVE.pieces + 1 }, (_, index): Spot => {
     const share = index / CAVE.pieces;
-    const aside = sway * Math.sin(Math.PI * share) + swirl * Math.sin(2 * Math.PI * share);
+    const aside = sway * Math.sin(Math.PI * share);
     const fall = levelled(share, flat, from.radius + 1, to.radius + 1);
-    return [from.at[0] + dx * share - (dz / flat) * aside, from.at[1] + (to.at[1] - from.at[1]) * fall, from.at[2] + dz * share + (dx / flat) * aside];
+    return [start[0] + dx * share - (dz / flat) * aside, start[1] + (end[1] - start[1]) * fall, start[2] + dz * share + (dx / flat) * aside];
+  });
+}
+
+function cleftsIn(place: CavePlace): CaveTunnel[] {
+  const { aside, up, deep, width, height, turned } = CAVE.clefts;
+  return [1, -1].map((end, index): CaveTunnel => {
+    const turn = turned[index]!;
+    const from = (metres: number, rise: number): Spot => spotIn(place, end * (place.long + place.radius * aside + metres * Math.cos(turn)), place.radius * Math.sin(turn) + metres * Math.sin(turn), up + rise);
+    return { points: [from(0, 0), from(deep / 2, 0.4), from(deep, 1.2)], width, height, fromDepth: place.depth, toDepth: place.depth };
   });
 }
 
 export function planCave(seed: number = CAVE.seed): CavePlan {
   const dice = diceOf(seed, 1);
-  const chambers = chamberCells(dice);
-  const entryCell = Math.floor(CAVE.columns / 2);
-  const way = wayThrough([entryCell, ...chambers], dice);
-  const depthAt = (row: number): number => {
-    const after = CHAMBERS.findIndex((_, index) => chamberRow(index) >= row);
-    if (after <= 0) return after;
-    const [from, to] = [chamberRow(after - 1), chamberRow(after)];
-    return after - 1 + (row - from) / Math.max(1, to - from);
+  const places: CavePlace[] = [];
+  let edge: Spot = CAVE.starts;
+  const lay = (heading: readonly [number, number], radius: number, long: number, sways: number, rest: Pick<CavePlace, 'chamber' | 'nook' | 'depth'>): void => {
+    const place = placeFrom(edge, heading, radius, long, sways, rest);
+    places.push(place);
+    const reach = place.radius + place.long + CAVE.between;
+    edge = [place.at[0] + heading[0] * reach, place.at[1] - CAVE.falls, place.at[2] + heading[1] * reach];
   };
-  const depthOf = (cell: number): number => Math.max(0, Math.min(CHAMBERS.length - 1, depthAt(rowOf(cell))));
-  const nooks = nooksBeside(way, depthOf, dice);
-  const onWay = new Set(way);
-  const places = Array.from({ length: COUNT }, (_, cell): CavePlace => {
-    const chamber = chambers.indexOf(cell);
-    const isChamber = chamber >= 0;
-    const loose = cell === entryCell ? 0 : CAVE.jitter * (isChamber ? 0.4 : 1);
-    const at: Spot = [
-      (columnOf(cell) - (CAVE.columns - 1) / 2) * CAVE.pitch + (dice() * 2 - 1) * loose,
-      -(rowOf(cell) + 0.6) * CAVE.fallsPerRow + (dice() * 2 - 1) * CAVE.heightJitter,
-      CAVE.firstRow + rowOf(cell) * CAVE.pitch + (dice() * 2 - 1) * loose,
-    ];
-    const depth = depthOf(cell);
-    if (isChamber) return { at, chamber, radius: CHAMBERS[chamber]!.radius, depth: chamber, onWay: true };
-    const nook = nooks.get(cell);
-    return nook ? { at, nook: nook.climate, radius: CAVE.nookRadius, depth, onWay: false } : { at, radius: CAVE.levelAround, depth, onWay: onWay.has(cell) };
+  CHAMBERS.forEach(({ turns, radius, long, sways }: ChamberLook, chamber) => {
+    lay(headingOf(turns), radius, long, sways, { chamber, depth: chamber });
+    const next = CHAMBERS[chamber + 1];
+    if (next) lay(headingOf((turns + next.turns) / 2), CAVE.restRadius, 0, 0, { nook: chamber, depth: chamber + 0.5 });
   });
-  const isWayLink = new Set(way.slice(1).map((cell, index) => linkKey(way[index]!, cell)));
-  const tunnels = mazeAround(way, nooks, dice).map(([from, to]): CaveTunnel => {
-    const isWay = isWayLink.has(linkKey(from, to));
-    return { from, to, points: windingBetween(places[from]!, places[to]!, dice), width: (isWay ? 2.5 : 1.9) + dice() * 0.8, height: (isWay ? 4.2 : 3.2) + dice() * 2.4, onWay: isWay };
+  const between = ([low, high]: readonly [number, number]): number => low + (high - low) * dice();
+  const tunnels = places.slice(1).map((to, index): CaveTunnel => {
+    const from = places[index]!;
+    return { points: windingBetween(from, to, dice), width: between(CAVE.width), height: between(CAVE.height), fromDepth: from.depth, toDepth: to.depth };
   });
-  const [entry, exit] = [places[entryCell]!, places[way.at(-1)!]!];
-  const gallery: Spot = [exit.at[0], exit.at[1], exit.at[2] + exit.radius + CAVE.hall];
-  const throat: CaveTunnel = { from: -1, to: entryCell, points: [[0, 0, -8], [0, 0, 5], [0, -0.3, 9], [0, entry.at[1], entry.at[2] - 3], entry.at], width: CAVE.mouthWidth, height: CAVE.mouthHeight, onWay: true };
-  const hall: CaveTunnel = { from: way.at(-1)!, to: -1, points: [exit.at, [gallery[0], gallery[1], gallery[2] + 2]], width: GALLERY_HALL.width, height: GALLERY_HALL.height, onWay: true };
-  return { places, tunnels, way, entry: entryCell, exit: way.at(-1)!, throat, hall, gallery };
+  const [first, last] = [places[0]!, places.at(-1)!];
+  const [entry, exit] = [first.walk[0]!, last.walk.at(-1)!];
+  const gallery: Spot = [exit[0], exit[1], exit[2] + last.radius + CAVE.hall];
+  const throat: CaveTunnel = { points: [[0, 0, -8], [0, 0, 5], [0, -0.3, 9], entry], width: CAVE.mouthWidth, height: CAVE.mouthHeight, fromDepth: 0, toDepth: 0 };
+  const hall: CaveTunnel = { points: [exit, [gallery[0], gallery[1], gallery[2] + 2]], width: GALLERY_HALL.width, height: GALLERY_HALL.height, fromDepth: last.depth, toDepth: last.depth };
+  return { places, tunnels, clefts: cleftsIn(places.find(({ chamber }) => chamber === chamberNamed('lagoon'))!), throat, hall, gallery };
 }
 
-export function wayPoints({ places, tunnels, way, entry, throat, hall }: CavePlan): readonly Spot[] {
-  const legs = way.slice(1).map((cell, index) => {
-    const from = way[index]!;
-    const tunnel = tunnels.find((one) => (one.from === from && one.to === cell) || (one.from === cell && one.to === from))!;
-    return tunnel.from === from ? tunnel.points : [...tunnel.points].reverse();
-  });
+export const restLook = (nook: number): (typeof REST_LOOKS)[number] => REST_LOOKS[nook % REST_LOOKS.length]!;
+
+export const lookOf = ({ chamber }: CavePlace): ChamberLook | undefined => (chamber === undefined ? undefined : CHAMBERS[chamber]);
+
+export function metresToAxis({ at, along, long }: Pick<CavePlace, 'at' | 'along' | 'long'>, x: number, z: number): number {
+  const [dx, dz] = [x - at[0], z - at[2]];
+  const forth = Math.max(-long, Math.min(long, dx * along[0] + dz * along[1]));
+  return Math.hypot(dx - along[0] * forth, dz - along[1] * forth);
+}
+
+export function metresToWay(points: readonly Spot[], x: number, z: number): number {
+  let nearest = Infinity;
+  for (let index = 1; index < points.length; index++) {
+    const [a, b] = [points[index - 1]!, points[index]!];
+    const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
+    const share = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / Math.max(1e-9, dx * dx + dz * dz)));
+    nearest = Math.min(nearest, Math.hypot(x - a[0] - dx * share, z - a[2] - dz * share));
+  }
+  return nearest;
+}
+
+export function wayPoints({ places, tunnels, throat, hall }: CavePlan): readonly Spot[] {
   const inside = throat.points.filter(([, , z]) => z >= 0);
-  return [...inside, places[entry]!.at, ...legs.flatMap((points) => points.slice(1)), ...hall.points.slice(1)];
+  return [...inside, ...places.flatMap(({ walk }, index) => [...walk.slice(1), ...(tunnels[index]?.points.slice(1) ?? [])]), ...hall.points.slice(1)];
 }

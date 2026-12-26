@@ -1,10 +1,12 @@
-/** @central The ground every newt of the caves lives on: a small square around its home, read from the very triangles that are drawn, so a foot rests on the rock one sees. Where no rock lies underfoot the height of the nearest rock goes on, and open says where a newt may tread: on rock that is not steep, away from walls, stones and seats. */
+/** @central The ground every newt of the caves lives on: a small square around its home, level on a floor and tilted to the rock on a wall or a roof, read from the very triangles that are drawn, so a foot rests on the rock one sees. Where no rock lies underfoot the height of the nearest rock goes on, and open says where a newt may tread: on rock that is not steep, away from walls, stones and seats. */
+import { dot } from '../../math/vec3.ts';
+import { tiltTo } from '../../math/tilt.ts';
 import { caveFloorAt, type CaveFloor } from '../../world/cave/cave-floor.ts';
 import type { CaveCreature } from '../../world/cave/cave-life.ts';
 import type { RockSkin } from './cave-load.ts';
 import { CAVE_VERTEX_BYTES } from './cave-mesh.ts';
 
-export const CAVE_DENS = { side: 47, cell: 0.15, steepest: 0.7, keepsOff: 0.3, above: 0.7, below: 1, strays: 0.35 } as const;
+export const CAVE_DENS = { side: 47, cell: 0.15, steepest: 0.7, keepsOff: 0.3, above: 0.7, below: 1, strays: 0.2, levelFrom: 0.95 } as const;
 
 export interface CaveDens {
   readonly side: number;
@@ -18,18 +20,22 @@ const { side, cell } = CAVE_DENS;
 const HALF = ((side - 1) / 2) * cell;
 const NOTHING = -Infinity;
 
-function drawnUnder(rock: RockSkin, [x, y, z]: CaveCreature['home']): Float32Array<ArrayBuffer> {
+function drawnUnder(rock: RockSkin, { home, out }: CaveCreature): Float32Array<ArrayBuffer> {
+  const [x, y, z] = home;
+  const { back } = tiltTo(out);
+  const seen = (at: number): CaveCreature['home'] => back([places[at]! - x, places[at + 1]! - y, places[at + 2]! - z]);
+  const facing = (at: number): number => dot(out, [signed[at * 4 + 12]!, signed[at * 4 + 13]!, signed[at * 4 + 14]!]);
   const heights = new Float32Array(side * side).fill(NOTHING);
   const places = new Float32Array(rock.vertices);
   const signed = new Int8Array(rock.vertices);
   const stride = CAVE_VERTEX_BYTES / 4;
-  const [left, near] = [x - HALF, z - HALF];
   for (const { centre, radius, first, count, baseVertex } of rock.tiles) {
-    if (Math.abs(centre[0] - x) > radius + HALF || Math.abs(centre[2] - z) > radius + HALF) continue;
+    if (Math.hypot(centre[0] - x, centre[1] - y, centre[2] - z) > radius + 1.5 * HALF) continue;
     for (let corner = first; corner < first + count; corner += 3) {
       const [a, b, c] = [0, 1, 2].map((next) => (rock.triangles[corner + next]! + baseVertex) * stride) as [number, number, number];
-      if (signed[a * 4 + 13]! + signed[b * 4 + 13]! + signed[c * 4 + 13]! <= 0) continue;
-      const [ax, az, bx, bz, cx, cz] = [places[a]! - left, places[a + 2]! - near, places[b]! - left, places[b + 2]! - near, places[c]! - left, places[c + 2]! - near];
+      if (facing(a) + facing(b) + facing(c) <= 0) continue;
+      const [[rawAx, ay, rawAz], [rawBx, by, rawBz], [rawCx, cy, rawCz]] = [seen(a), seen(b), seen(c)];
+      const [ax, az, bx, bz, cx, cz] = [rawAx + HALF, rawAz + HALF, rawBx + HALF, rawBz + HALF, rawCx + HALF, rawCz + HALF];
       const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
       if (Math.abs(area) < 1e-9) continue;
       const [low, high] = [Math.max(0, Math.ceil(Math.min(ax, bx, cx) / cell)), Math.min(side - 1, Math.floor(Math.max(ax, bx, cx) / cell))];
@@ -40,9 +46,9 @@ function drawnUnder(rock: RockSkin, [x, y, z]: CaveCreature['home']): Float32Arr
           const second = ((px - ax) * (cz - az) - (cx - ax) * (pz - az)) / area;
           const third = ((bx - ax) * (pz - az) - (px - ax) * (bz - az)) / area;
           if (second < -1e-6 || third < -1e-6 || second + third > 1 + 1e-6) continue;
-          const height = places[a + 1]! + (places[b + 1]! - places[a + 1]!) * second + (places[c + 1]! - places[a + 1]!) * third;
+          const height = ay + (by - ay) * second + (cy - ay) * third;
           const slot = row * side + column;
-          if (height > y - CAVE_DENS.below && height < y + CAVE_DENS.above) heights[slot] = Math.max(heights[slot]!, height);
+          if (height > -CAVE_DENS.below && height < CAVE_DENS.above) heights[slot] = Math.max(heights[slot]!, y + height);
         }
       }
     }
@@ -73,11 +79,13 @@ export function layDens(creatures: readonly CaveCreature[], rock: RockSkin, floo
   const heights = new Float32Array(newts.length * cells);
   const open = new Uint8Array(newts.length * cells);
   const around = Math.ceil(CAVE_DENS.keepsOff / cell);
-  newts.forEach(({ home }, index) => {
-    const own = drawnUnder(rock, home);
+  newts.forEach((newt, index) => {
+    const { home, out } = newt;
+    const own = drawnUnder(rock, newt);
+    const isLevel = out[1] > CAVE_DENS.levelFrom;
     const isEven = Array.from(own, (height, slot) => {
       if (height === NOTHING) return false;
-      const trodden = caveFloorAt(floor, home[0] - HALF + (slot % side) * cell, home[2] - HALF + Math.floor(slot / side) * cell);
+      const trodden = !isLevel ? height : caveFloorAt(floor, home[0] - HALF + (slot % side) * cell, home[2] - HALF + Math.floor(slot / side) * cell);
       return trodden !== undefined && Math.abs(trodden - height) < CAVE_DENS.strays && besides(slot).every((next) => Math.abs(own[next]! - height) < CAVE_DENS.steepest * cell);
     });
     for (let row = around; row < side - around; row++) {
@@ -90,5 +98,5 @@ export function layDens(creatures: readonly CaveCreature[], rock: RockSkin, floo
     goOn(own, home[1]);
     heights.set(own, index * cells);
   });
-  return { side, cell, homes: new Float32Array(newts.flatMap(({ home, size, roams, pace }) => [...home, size, roams, pace])), heights, open };
+  return { side, cell, homes: new Float32Array(newts.flatMap(({ home, size, roams, pace, out }) => [...home, size, roams, pace, ...out])), heights, open };
 }

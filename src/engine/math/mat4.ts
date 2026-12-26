@@ -32,6 +32,11 @@ export function multiply(a: Mat4, b: Mat4): Mat4 {
   return out;
 }
 
+export function mirrorOver(normal: Vec3, height: number): Mat4 {
+  const [x, y, z] = normal;
+  return new Float32Array([1 - 2 * x * x, -2 * x * y, -2 * x * z, 0, -2 * x * y, 1 - 2 * y * y, -2 * y * z, 0, -2 * x * z, -2 * y * z, 1 - 2 * z * z, 0, 2 * height * x, 2 * height * y, 2 * height * z, 1]);
+}
+
 export function orthographic(halfWidth: number, halfHeight: number, near: number, far: number): Mat4 {
   return new Float32Array([
     1 / halfWidth, 0, 0, 0,

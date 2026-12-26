@@ -14,7 +14,7 @@ const SETTLED_AFTER = 20;
 const TURNS_BY = { gain: 8, most: 3 } as const;
 const MOST = { cut: 0.85, limbFromHips: 1.3 } as const;
 const LEAST = { fromHim: 0.5 } as const;
-const PLACES = [20, 35, 63, 110, 180, 189, 198, 225, 234, 270, 315, 333, 335] as const;
+const PLACES = [0.05, 0.1, 0.18, 0.26, 0.32, 0.4, 0.48, 0.55, 0.63, 0.7, 0.78, 0.86, 0.95] as const;
 
 const plan = planCave();
 const shape = shapeCave(plan);
@@ -35,8 +35,9 @@ const GAITS: Readonly<Record<string, (frame: number) => Pick<WalkerIntent, 'forw
 };
 
 function follow(place: number, gait: (frame: number) => Pick<WalkerIntent, 'forward' | 'jump'>): void {
-  const [x, y, z] = way[place]!;
-  let next = place + 1;
+  const from = Math.round(place * (way.length - 2));
+  const [x, y, z] = way[from]!;
+  let next = from + 1;
   const start = space.worldOf([x, caveFloorAt(floor, x, z) ?? y, z]);
   const wantedAt = (at: Vec3): Vec3 => {
     const [hereX, , hereZ] = space.localOf(at);

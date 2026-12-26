@@ -88,7 +88,7 @@ fn mouthFragment(in: MouthOut) -> @location(0) vec4f {
   let localN = vec3f(dot(n, rockTurned(mouths[0], vec3f(1.0, 0.0, 0.0))), dot(n, up), dot(n, rockTurned(mouths[0], vec3f(0.0, 0.0, 1.0))));
   let under = own * skyFacing(up, up, frame.sun.xyz) * dayFacing(localN) * in.dress.w * ${f(CAVE_ROCK_LOOK.byDay * 0.6)};
   var color = mix(litSurface(in.world, n, stone, mix(1.0, in.dress.w, 0.75)), under, deep) * day;
-  color += inkedLight(own * (baked * turned * (0.35 + 0.65 * in.dress.w) + ambient) * 2.6, 0.0) * step(0.001, 1.0 - day);
+  color += inkedLight(own * (baked * turned * (0.35 + 0.65 * in.dress.w) + ambient) * 2.6, 0.0, 0.0) * step(0.001, 1.0 - day);
   color = mix(color, baked / brightest * ${f(CAVE_ROCK_LOOK.mossGain)} * 0.8, patchOfMoss);
   return vec4f(color, 1.0);
 }

@@ -13,4 +13,5 @@ export * from './patience.ts';
 export * from './quaternion.ts';
 export * from './restore.ts';
 export * from './vec3.ts';
+export * from './tilt.ts';
 export * from './smoothstep.ts';

@@ -22,7 +22,9 @@ test('from anywhere on the way what stands near enough to be drawn stays small',
     const eye = [x, y + 1.6, z] as const;
     const near = (centre: readonly [number, number, number], radius: number, within: number): boolean => distanceBetween(centre, eye) - radius < within;
     const rock = load.rock.tiles.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.rock)).reduce((sum, { count }) => sum + count / 3, 0);
-    const plants = load.plants.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.plants)).reduce((sum, { kind, count }) => sum + (count * growths.plants[kind]!.count) / 3, 0);
+    const plants = load.plants.runs
+      .filter(({ kind, centre, radius }) => near(centre, radius, growths.afar[kind] ? CAVES_SEEN.crowds : CAVES_SEEN.plants))
+      .reduce((sum, { kind, centre, radius, count }) => sum + (count * ((!near(centre, radius, CAVES_SEEN.coarseFrom) && growths.afar[kind]) || growths.plants[kind]!).count) / 3, 0);
     const creatures = load.creatures.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.creatures)).reduce((sum, { kind, count }) => sum + (count * growths.creatures[CREATURE_KINDS[kind]!].count) / 3, 0);
     assert.ok(rock < BUDGET.nearRock, `${rock} triangles of rock around ${x.toFixed(0)}, ${z.toFixed(0)}`);
     assert.ok(plants + creatures < BUDGET.nearLife, `${plants + creatures} triangles of life around ${x.toFixed(0)}, ${z.toFixed(0)}`);

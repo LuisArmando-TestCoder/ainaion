@@ -112,11 +112,11 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   });
   yield;
   let newts = 0;
-  const roaming = creatures.map(({ kind, home, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...home, size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, 0, 0] }));
+  const roaming = creatures.map(({ kind, home, out, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, 0, 0] }));
   const mouth = joined([mouthMesh(shape, floor, moss)]);
   yield;
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
-  const torches = new Float32Array(moss.flatMap(torchRow));
+  const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
   yield;
   const dens = layDens(creatures, rock, floor);

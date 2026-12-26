@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createNewts, legFrame, NEWT, NEWT_LIFE, type Newt, reachOf } from '../src/engine/life/index.ts';
+import { createNewts, DEN_HOME_FLOATS, legFrame, NEWT, NEWT_LIFE, type Newt, reachOf } from '../src/engine/life/index.ts';
 import { add, distanceBetween, hurried, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { loadCavePatiently, NEWT_JOINTS } from '../src/engine/mesh/index.ts';
 import { CAVE_SPACE } from '../src/engine/world/index.ts';
@@ -103,6 +103,6 @@ test('a newt runs from the being, and one far away takes no work at all', () => 
 test('the skin, the spine and the legs of a newt count the same joints', () => {
   assert.equal(NEWT_JOINTS.spine, NEWT.spineHeights.length);
   assert.ok(NEWT_LIFE.calmBeyond > NEWT_LIFE.startledWithin);
-  const open = Array.from({ length: dens.homes.length / 6 }, (_, index) => dens.open.subarray(index * dens.side ** 2, (index + 1) * dens.side ** 2).reduce((sum, cell) => sum + cell, 0));
+  const open = Array.from({ length: dens.homes.length / DEN_HOME_FLOATS }, (_, index) => dens.open.subarray(index * dens.side ** 2, (index + 1) * dens.side ** 2).reduce((sum, cell) => sum + cell, 0));
   assert.ok(open.every((cells) => cells > 30), 'a newt has no ground to walk on');
 });

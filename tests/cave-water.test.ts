@@ -4,7 +4,7 @@ import { dropLanding } from '../src/app/audio/water-voice.ts';
 import { burstsFor, splashesAround } from '../src/app/audio/voices.ts';
 import { SWIM } from '../src/engine/anim/index.ts';
 import { bubbleHertz } from '../src/app/audio/bubbles.ts';
-import { add, dot, hurried, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { add, dot, hurried, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import { CAVE_DRIPS, createCaveDrips, createCaverns, createSimulation, type Ground, swimming } from '../src/engine/physics/index.ts';
 import { createRng } from '../src/engine/rng/index.ts';
 import { CAVE_MOUTH, CAVE_ROCK, CAVE_SPACE, cavePools, caveSpace, CHAMBERS, layCaveFloorPatiently, planCave, planGallery, POOL_SHORE, poolDepthOf, shapeCave, type Spot } from '../src/engine/world/index.ts';
@@ -16,18 +16,18 @@ const floor = hurried(layCaveFloorPatiently(shape));
 const land: Ground = { under: () => ({ radius: 1000 }), sea: 990 };
 const foot: Vec3 = [0, 1000, 0];
 
-function inPool(at: Spot) {
+function inPool(at: Spot, toward?: Spot) {
   const space = caveSpace({ foot, inward: [0, 0, 1] }, shape.bounds);
   const caverns = createCaverns(space, shape, planGallery());
   caverns.open(floor);
   const start = space.worldOf(at);
-  return { space, caverns, simulation: createSimulation(land, start, space.inward, undefined, undefined, undefined, undefined, caverns) };
+  return { space, caverns, simulation: createSimulation(land, start, toward ? normalize(sub(space.worldOf(toward), start)) : space.inward, undefined, undefined, undefined, undefined, caverns) };
 }
 
-const pools = cavePools(plan);
+const pools = cavePools(plan).filter(({ isFilm }) => !isFilm);
 
 test('every pool of the caves is deep enough to swim in, and its shore can be walked', () => {
-  assert.equal(pools.length, CHAMBERS.filter(({ pool }) => pool > 0).length);
+  assert.equal(pools.length, CHAMBERS.reduce((sum, look) => sum + look.pools.length, 0));
   for (const { at, radius } of pools) assert.ok(at[1] - shape.column(at[0], at[2])!.floor > SWIM.depth, `the pool of ${radius} m is too shallow`);
   for (const { at, radius } of pools) {
     for (let turn = 0; turn < 2 * Math.PI; turn += 0.1) {
@@ -40,7 +40,7 @@ test('every pool of the caves is deep enough to swim in, and its shore can be wa
 
 for (const { at, radius } of pools) {
   test(`in the pool of ${radius} m the being swims at the surface, goes on to the shore and walks out`, () => {
-    const { simulation, space } = inPool([at[0], at[1] - 0.5, at[2]]);
+    const { simulation, space } = inPool([at[0], at[1] - 0.5, at[2]], plan.places[2]!.at);
     const waterY = at[1];
     for (let tick = 0; tick < 90; tick++) simulation.step({ forward: 0, turn: 0 }, STEP);
     assert.ok(swimming(simulation.walker()), 'it stands in deep water');
@@ -58,7 +58,7 @@ for (const { at, radius } of pools) {
 }
 
 test('away from the pools the rock of the caves stays dry, however low it lies', () => {
-  for (const place of plan.places.filter(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.pool === 0)) {
+  for (const place of plan.places.filter(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.pools.length === 0 && CHAMBERS[chamber]!.film === 0)) {
     const { simulation } = inPool(place.at);
     for (let tick = 0; tick < 30; tick++) simulation.step({ forward: 0, turn: 0 }, STEP);
     assert.equal(simulation.walker().wading, 0);

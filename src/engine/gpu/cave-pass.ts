@@ -1,4 +1,4 @@
-/** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
+/** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
 import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
@@ -19,6 +19,7 @@ import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
+import { CAVE_MIRROR, createCaveMirror } from './cave-mirror.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { createGalleryWorks, type GalleryWork } from './gallery-works.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
@@ -31,7 +32,7 @@ import { GALLERY_WGSL } from './shaders/gallery.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const CAVES_SEEN = { rock: 95, plants: 38, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90, dayFrom: -0.25, dayTo: 0.35, daylight: [0.3, 0.36, 0.5] } as const;
+export const CAVES_SEEN = { rock: 126, plants: 42, crowds: 100, coarseFrom: 12, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90, dayFrom: -0.25, dayTo: 0.35, daylight: [0.3, 0.36, 0.5] } as const;
 
 export interface CavePass {
   readonly fill: (load: CaveLoad) => void;
@@ -95,7 +96,9 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const frameData = new Float32Array(CAVE_FRAME.floats);
   const put = (name: string, values: readonly number[]): void => frameData.set(values, CAVE_FRAME.offsets[name]);
   const inks = uniform(INK_ROWS * 16, 'cave inks');
-  device.queue.writeBuffer(inks, 0, new Float32Array(CHAMBERS.flatMap(({ inks: family, neon }) => [...family, neon].flatMap((ink) => [...linearOf(ink), 0]))));
+  device.queue.writeBuffer(inks, 0, new Float32Array(CHAMBERS.flatMap(({ inks: family, neon, stone, bright }) => [...[...family, neon].flatMap((ink) => [...linearOf(ink), 0]), ...linearOf(stone), bright])));
+  const mirror = createCaveMirror(device);
+  const mirrorCave = uniform(CAVE_FRAME.floats * 4, 'mirrored cave frame');
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('gallery', [...gallery, 0]);
 
@@ -114,9 +117,11 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     ],
   });
   const drops = uniform(MOST_DROPS * 16, 'cave drops');
-  const caveGroup = device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }] });
+  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }] });
+  const caveGroup = groupOf(world.frame, frame);
+  const mirrorGroup = groupOf(mirror.frame, mirrorCave);
   const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
-  const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
+  const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }] });
   const galleryLayout = device.createBindGroupLayout({
     label: 'gallery',
     entries: [
@@ -174,12 +179,13 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     }
     return roomGroup;
   };
-  const screens = new WeakMap<SceneTargets, GPUBindGroup>();
+  const screens = new WeakMap<SceneTargets, { readonly group: GPUBindGroup; readonly mirrored: GPUTextureView }>();
   const screenOf = (scene: SceneTargets): GPUBindGroup => {
     const known = screens.get(scene);
-    if (known) return known;
-    const group = device.createBindGroup({ label: 'cave screen', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: smooth }] });
-    screens.set(scene, group);
+    const mirrored = mirror.picture();
+    if (known?.mirrored === mirrored) return known.group;
+    const group = device.createBindGroup({ label: 'cave screen', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: smooth }, { binding: 3, resource: mirrored }] });
+    screens.set(scene, { group, mirrored });
     return group;
   };
   let skin: Skin | undefined;
@@ -191,15 +197,46 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
   const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
   const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_DEEP));
-  const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: number, meshOf: (kind: number) => { readonly first: number; readonly count: number }): number => {
+  const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: (kind: number) => number, meshOf: (kind: number, metres: number) => { readonly first: number; readonly count: number }): number => {
     let triangles = 0;
     for (const { kind, centre, radius, first, count } of runs) {
-      if (!isShown(seen, centre, radius, within)) continue;
-      const mesh = meshOf(kind);
+      if (!isShown(seen, centre, radius, within(kind))) continue;
+      const mesh = meshOf(kind, metresOff(seen, centre, radius));
       pass.draw(mesh.count, count, mesh.first, first);
       triangles += (mesh.count / 3) * count;
     }
     return triangles;
+  };
+
+  const plantsWithin = (kind: number): number => (growths.afar[kind] ? CAVES_SEEN.crowds : CAVES_SEEN.plants);
+  const drawMirrored = (encoder: GPUCommandEncoder, view: FrameView, seen: CaveSeen, output: GPUTexture): void => {
+    const { pool } = seen;
+    if (!skin || !pool?.isFilm || seen.eye[1] <= pool.at[1] || distanceBetween(seen.eye, pool.at) > pool.radius + CAVE_MIRROR.sees || !sphereTouches(planes, space.worldOf(pool.at), pool.radius)) return mirror.rest();
+    const shot = mirror.aim(view, space.worldOf(pool.at), view.walker);
+    const mirroredEye = [seen.eye[0], 2 * pool.at[1] - seen.eye[1], seen.eye[2]] as const;
+    device.queue.writeBuffer(mirrorCave, 0, frameData);
+    device.queue.writeBuffer(mirrorCave, CAVE_FRAME.offsets['eye']! * 4, new Float32Array(mirroredEye));
+    const inMirror = sidePlanes(shot.viewProjection);
+    const isMirrored = (centre: Vec3, radius: number): boolean => distanceBetween(centre, pool.at) < pool.radius + radius && sphereTouches(inMirror, space.worldOf(centre), radius);
+    const pass = mirror.begin(encoder, output.width, output.height);
+    pass.setBindGroup(0, mirrorGroup);
+    pass.setPipeline(rock.now);
+    pass.setVertexBuffer(0, skin.vertices);
+    pass.setIndexBuffer(skin.indices, 'uint16');
+    for (const { centre, radius, count, first, baseVertex } of skin.tiles) if (isMirrored(centre, radius)) pass.drawIndexed(count, 1, first, baseVertex);
+    pass.setBindGroup(1, skin.life);
+    pass.setVertexBuffer(0, growthVertices);
+    pass.setPipeline(plants.now);
+    for (const { kind, centre, radius, first, count } of skin.plants) {
+      const mesh = growths.afar[kind] ?? growths.plants[kind]!;
+      if (isMirrored(centre, radius)) pass.draw(mesh.count, count, mesh.first, first);
+    }
+    pass.setPipeline(creatures.now);
+    for (const { kind, centre, radius, first, count } of skin.creatures) {
+      const mesh = growths.creatures[CREATURE_KINDS[kind]!];
+      if (isMirrored(centre, radius)) pass.draw(mesh.count, count, mesh.first, first);
+    }
+    pass.end();
   };
 
   const { cell } = GALLERY;
@@ -250,6 +287,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('eye', [...seen.eye, seen.square]);
       put('being', [...seen.being, speed]);
       put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
+      put('film', [seen.pool?.isFilm ? 1 : 0, 0, 0, 0]);
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
@@ -281,12 +319,13 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
       pass.setPipeline(plants.now);
-      triangles += drawRuns(pass, seen, skin.plants, CAVES_SEEN.plants, (kind) => growths.plants[kind]!);
+      triangles += drawRuns(pass, seen, skin.plants, plantsWithin, (kind, metres) => (metres > CAVES_SEEN.coarseFrom && growths.afar[kind]) || growths.plants[kind]!);
       pass.setPipeline(creatures.now);
-      return triangles + drawRuns(pass, seen, skin.creatures, CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
+      return triangles + drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
     },
     drawAir: (encoder, view, seen, scene, output, region) => {
       if (!skin) return;
+      drawMirrored(encoder, view, seen, output);
       const pass = encoder.beginRenderPass({ label: 'cave air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       confine(pass, region, output);
       pass.setBindGroup(0, caveGroup);

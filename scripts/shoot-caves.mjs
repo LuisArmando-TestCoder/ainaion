@@ -27,23 +27,31 @@ const chamber = (index) => places.find((place) => place.chamber === index);
 const nooks = places.filter((place) => place.nook !== undefined);
 const nearWay = (at) => way.reduce((best, point, index) => (Math.hypot(point[0] - at[0], point[2] - at[2]) < Math.hypot(way[best][0] - at[0], way[best][2] - at[2]) ? index : best), 0);
 const toward = (from, to) => { const line = sub(to, from); return normalize([line[0], 0, line[2]]); };
-const enteringRoom = (index) => {
-  const { at, radius: wide } = chamber(index);
-  let step = nearWay(at);
-  while (step > 0 && Math.hypot(way[step][0] - at[0], way[step][2] - at[2]) < wide * 0.8) step--;
-  return { stand: way[step], face: toward(way[step], at) };
+const inRoom = (index, share) => {
+  const { at, long, radius: wide, along } = chamber(index);
+  const middle = at.map((value, axis) => value + (axis === 1 ? 0 : along[axis / 2] * share * (long + wide * 0.75)));
+  const step = nearWay(middle);
+  const ahead = way[Math.min(way.length - 1, step + 2)];
+  return { stand: way[step], face: toward(way[step], ahead) };
 };
 const alongWay = (share) => { const step = Math.floor(share * (way.length - 2)); return { stand: way[step], face: toward(way[step], way[step + 1]) }; };
 const sceneOf = (name) => {
   const [, kind, number] = /^([a-z]+?)(\d*)$/.exec(name);
   const index = Number(number || 0);
   if (kind === 'mouth') return { eye: onLand([9 - index * 7, 3.2, -17 + index * 2]), target: onLand([0, 2.4, 0]), day: true };
-  if (kind === 'far') return { eye: onLand([5, 3.5, -22]), target: onLand([0, 2, 0]), day: true };
+  if (kind === 'afar') return { eye: onLand([5, 3.5, -22]), target: onLand([0, 2, 0]), day: true };
   if (kind === 'throat') return { land: true, stand: onLand([0, 0, -6 + index]), face: [0, 0, 1], day: true };
   if (kind === 'out') return { stand: [0, 0, 9], face: [0, 0, -1], day: true };
-  if (kind === 'room') return enteringRoom(index);
-  if (kind === 'back') { const { face } = enteringRoom(index); const { at } = chamber(index); return { stand: at, face: scale(face, -1) }; }
-  if (kind === 'nook') { const nook = nooks[index]; const from = way[nearWay(nook.at)]; const face = toward(from, nook.at); return { stand: sub(nook.at, scale(face, nook.radius * 0.6)), face }; }
+  if (kind === 'room') return inRoom(index, -1);
+  if (kind === 'mid') return inRoom(index, 0);
+  if (kind === 'far') return inRoom(index, 0.6);
+  if (kind === 'back') { const { stand, face } = inRoom(index, 0.5); return { stand, face: scale(face, -1) }; }
+  if (kind === 'wide' || kind === 'roof') {
+    const [{ stand, face }, { at }] = [inRoom(index, kind === 'wide' ? -0.35 : -0.6), chamber(index)];
+    const eye = inRoom(index, -0.85).stand;
+    return { stand, face, eye: inCave(add(eye, [0, 2.4, 0])), target: inCave(add(at, [0, kind === 'wide' ? 3.2 : 12, 0])) };
+  }
+  if (kind === 'nook') { const nook = nooks[index]; const from = way[Math.max(0, nearWay(nook.at) - 3)]; return { stand: from, face: toward(from, nook.heart) }; }
   if (kind === 'way') return alongWay(index / 100);
   if (kind === 'hall') return { stand: sub(gallery, [0, 0, 16 - index]), face: [0, 0, 1] };
   if (kind === 'art') return { stand: add(gallery, [0, 0, 2 + index]), face: [0, 0, 1] };

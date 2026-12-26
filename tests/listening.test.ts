@@ -88,9 +88,10 @@ const live = (seconds: number, where: (at: number) => Whereabouts, looking: Look
 };
 const loudest = (heard: readonly Listening[]): number => Math.max(...heard.map(({ power }) => power));
 
-test('every cave room has a song of its climate', () => {
+test('every cave has a song, and never the song of the cave before', () => {
   const songs = CHAMBERS.map((_, depth) => listener().step({ ...at(HOME), cave: { ...UNDERGROUND, depth } }, NOTHING, AIR, STEP).song);
-  assert.equal(new Set(songs).size, new Set(CHAMBERS.map(({ climate }) => climate)).size);
+  assert.equal(new Set(songs).size, 5);
+  songs.slice(1).forEach((song, index) => assert.notEqual(song, songs[index], `cave ${index} and the next share a song`));
 });
 
 test('brass is low at the mouth of the cave, grows towards the gallery, and there everything but his steps is gone', () => {

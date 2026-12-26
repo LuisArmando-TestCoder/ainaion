@@ -1,5 +1,6 @@
-/** @central The newts of the caves, on the same legs as the dune skink: a chain of a spine pulled by its head, feet that hold the rock until the hip has gone too far, and knees solved between the two. Each newt keeps to its den, a small patch of the drawn rock that says how high it is and where it may be trodden, so a foot is never sent to a place it cannot rest on. They wander, rest, and scurry off when the being comes close; only those near the being move at all. NEWT holds the body of a newt one metre long, NEWT_LIFE its habits. */
+/** @central The newts of the caves, on the same legs as the dune skink: a chain of a spine pulled by its head, feet that hold the rock until the hip has gone too far, and knees solved between the two. Each newt keeps to its den, a small patch of the drawn rock that says how high it is and where it may be trodden, on a floor, a wall or a roof, so a foot is never sent to a place it cannot rest on. They wander, rest, and scurry off when the being comes close; only those near the being move at all. NEWT holds the body of a newt one metre long, NEWT_LIFE its habits. */
 import type { Restore } from '../math/restore.ts';
+import { tiltTo, type Tilt } from '../math/tilt.ts';
 import { add, distanceBetween, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { createBody, stepBody, type CreatureBody } from './creature-body.ts';
@@ -55,7 +56,7 @@ export interface Dens {
   readonly open: Uint8Array;
 }
 
-export const DEN_HOME_FLOATS = 6;
+export const DEN_HOME_FLOATS = 9;
 
 export interface NewtSpace {
   readonly radius: number;
@@ -73,6 +74,7 @@ export interface Newt {
   readonly plan: BodyPlan;
   readonly den: Den;
   readonly home: Vec3;
+  readonly tilt: Tilt;
   readonly roams: number;
   readonly pace: number;
   readonly size: number;
@@ -88,6 +90,7 @@ export interface Newts {
   readonly step: (being: Vec3, seconds: number) => void;
   readonly each: () => readonly Newt[];
   readonly rows: () => Float32Array;
+  readonly middles: () => readonly Vec3[];
 }
 
 export function newtPlan(size: number): BodyPlan {
@@ -177,8 +180,9 @@ function wayRound({ den }: Newt, head: Vec3, goal: Vec3): Vec3 | undefined {
   return undefined;
 }
 
-export function stepNewt(newt: Newt, being: Vec3, now: number, seconds: number, space: NewtSpace): Newt {
+export function stepNewt(newt: Newt, beside: Vec3, now: number, seconds: number, space: NewtSpace): Newt {
   const { rng, body } = newt;
+  const being = add(newt.home, newt.tilt.back(sub(beside, newt.home)));
   const head = space.localOf(body.spine[0]!);
   const metres = distanceBetween(head, being);
   const isStartled = metres < (newt.isStartled ? NEWT_LIFE.calmBeyond : NEWT_LIFE.startledWithin);
@@ -199,10 +203,10 @@ export function stepNewt(newt: Newt, being: Vec3, now: number, seconds: number, 
   return { ...newt, goal, until, isStartled, body: stepBody(plan, body, { toward, speed }, seconds, newt.den.surface) };
 }
 
-function packNewt({ plan, body, den, size }: Newt, space: NewtSpace, rows: Float32Array, from: number): void {
+function packNewt({ plan, body, den, size, home, tilt }: Newt, space: NewtSpace, rows: Float32Array, from: number): void {
   let at = from;
   const put = (local: Vec3, own: number): void => {
-    rows.set(local, at);
+    rows.set(add(home, tilt.onto(sub(local, home))), at);
     rows[at + 3] = own;
     at += 4;
   };
@@ -223,7 +227,7 @@ export function createNewts(dens: Dens, space: NewtSpace): Newts {
   const rows = new Float32Array(count * NEWT_ROW_FLOATS);
   let now = 0;
   const newts = Array.from({ length: count }, (_, index): Newt => {
-    const [x, y, z, size, roams, pace] = dens.homes.subarray(index * DEN_HOME_FLOATS, (index + 1) * DEN_HOME_FLOATS) as unknown as [number, number, number, number, number, number];
+    const [x, y, z, size, roams, pace, ...out] = dens.homes.subarray(index * DEN_HOME_FLOATS, (index + 1) * DEN_HOME_FLOATS) as unknown as [number, number, number, number, number, number, ...Vec3];
     const home: Vec3 = [x, y, z];
     const den = denOf(dens, index, home, space);
     const rng = createRng(NEWT_LIFE.seed + index);
@@ -232,12 +236,13 @@ export function createNewts(dens: Dens, space: NewtSpace): Newts {
     const turn = rng() * 2 * Math.PI;
     const at = space.worldOf(start);
     const heading = normalize(sub(space.worldOf(add(start, [Math.cos(turn), 0, Math.sin(turn)])), at));
-    return { plan, den, home, roams, pace, size, rng, body: createBody(plan, at, heading, den.surface), goal: undefined, until: rng() * NEWT_LIFE.rests[1], isStartled: false };
+    return { plan, den, home, tilt: tiltTo(out), roams, pace, size, rng, body: createBody(plan, at, heading, den.surface), goal: undefined, until: rng() * NEWT_LIFE.rests[1], isStartled: false };
   });
   newts.forEach((newt, index) => packNewt(newt, space, rows, index * NEWT_ROW_FLOATS));
   return {
     each: () => newts,
     rows: () => rows,
+    middles: () => newts.map((_, index) => [...rows.subarray(index * NEWT_ROW_FLOATS + 16, index * NEWT_ROW_FLOATS + 19)] as unknown as Vec3),
     keep: () => {
       const kept = { now, newts: [...newts] };
       return () => {

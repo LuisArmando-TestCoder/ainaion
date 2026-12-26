@@ -10,7 +10,7 @@ const BIOME_TOLERANCE = 1e-3;
 const PRINT_TOLERANCE = 2e-3;
 const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
-const MOTES = { chambers: 10, sweptMetresPerSecond: 0.35 };
+const MOTES = { chambers: 7, sweptMetresPerSecond: 0.35 };
 const SEEDS = [7, 1, 2024];
 const LEAP = { seconds: 360, whale: 2, from: [0.4, -1, -0.1], neonShare: 0.02 };
 

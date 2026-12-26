@@ -1,6 +1,6 @@
 /** @central What a pair of eyes in the caves needs to know about the place it is in: how deep it is, whether the rock around is still rock or already a white wall, and the nearest water. The picture, the sound and the air all read this. */
 import { CHAMBERS } from './cave-look.ts';
-import type { CavePlan, Spot } from './cave-plan.ts';
+import { type CavePlan, lookOf, type Spot, spotIn } from './cave-plan.ts';
 import { CAVE_ROCK, type CaveShape } from './cave-shape.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { CaveSpace } from './cave-space.ts';
@@ -10,12 +10,13 @@ export interface CaveSeen {
   readonly being: Spot;
   readonly depth: number;
   readonly square: number;
-  readonly pool: { readonly at: Spot; readonly radius: number } | undefined;
+  readonly pool: CavePools | undefined;
 }
 
 export interface CavePools {
   readonly at: Spot;
   readonly radius: number;
+  readonly isFilm: boolean;
 }
 
 export interface CaveView {
@@ -28,9 +29,11 @@ export interface CaveView {
 export const POOL_SHORE = 1.04;
 
 export function cavePools({ places }: CavePlan): readonly CavePools[] {
-  return places.flatMap(({ at, chamber }) => {
-    const pool = chamber === undefined ? 0 : CHAMBERS[chamber]!.pool;
-    return pool > 0 ? [{ at: [at[0], at[1] - CAVE_ROCK.waterBelowFloor, at[2]] as Spot, radius: pool }] : [];
+  return places.flatMap((place): CavePools[] => {
+    const look = lookOf(place);
+    if (!look) return [];
+    const pools = look.pools.map(({ along, aside, radius }) => ({ at: spotIn(place, along, aside, -CAVE_ROCK.waterBelowFloor), radius, isFilm: false }));
+    return look.film > 0 ? [...pools, { at: spotIn(place, 0, 0, look.film), radius: look.radius, isFilm: true }] : pools;
   });
 }
 

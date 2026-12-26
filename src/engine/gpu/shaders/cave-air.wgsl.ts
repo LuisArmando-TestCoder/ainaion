@@ -1,4 +1,4 @@
-/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
+/** @central The air and water of the caves. One full-screen pass lays the chamber's glow over distance and draws its pool: a dark mirror that shows the lit rock above it, or the whole cave where the water is a film over the floor, and carries a ring for everything that breaks it, a limb or a drop from the roof. Then the light that hangs around every moss patch is added, worked out exactly along each line of sight and stopped by the rock, and last what hangs in the air of the climate, drifting light, spores, embers or snow, and the drops on their way down. Only the box of air that is drawn goes with the eye: every mote keeps its own place in the caves, and how far it has fallen is gathered frame by frame, never worked out from the clock, or a step into another climate would sweep them all along. */
 import { CAVE_MOSS } from '../../world/cave/cave-life.ts';
 import { POOL_SHORE } from '../../world/cave/cave-view.ts';
 import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
@@ -19,9 +19,12 @@ export const CAVE_AIR = {
   mirrorSteps: 14,
   mirrorStride: 0.45,
   mirrorGrows: 1.32,
+  beingReach: 1.1,
+  wide: 2.4,
 } as const;
 
 export const MOST_DROPS = 32;
+export const WATER_FILM = { gleam: 0.3, falls: 3, bends: 0.55, behind: 20, beingTall: 2.1 } as const;
 export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
 export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
 
@@ -49,6 +52,7 @@ ${CAVE_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 @group(1) @binding(2) var sceneSampler: sampler;
+@group(1) @binding(3) var mirror: texture_2d<f32>;
 struct PoolRing {
   place: vec4f,
   force: vec4f,
@@ -68,6 +72,18 @@ fn metresTo(pixel: vec2i, direction: vec3f, ndc: vec2f) -> f32 {
 fn onScreen(world: vec3f) -> vec3f {
   let clip = frame.viewProjection * vec4f(world, 1.0);
   return vec3f(clip.xy / max(clip.w, 1e-4) * vec2f(0.5, -0.5) + 0.5, clip.w);
+}
+
+fn metresToWater(direction: vec3f) -> f32 {
+  let over = cave.eye.y - cave.pool.y;
+  let level = cave.up.w + cave.pool.y;
+  let falls = -dot(frame.camera.xyz, direction);
+  let far = over * (2.0 * level + over);
+  let left = falls * falls - far;
+  if (over <= 0.0 || falls <= 0.0 || left <= 0.0) {
+    return -1.0;
+  }
+  return far / (falls + sqrt(left));
 }
 
 fn breathOf(p: vec2f, seconds: f32) -> vec2f {
@@ -122,6 +138,26 @@ fn mirrored(origin: vec3f, way: vec3f) -> vec4f {
   return vec4f(0.0);
 }
 
+fn filmMirror(uv: vec2f, slope: vec2f, origin: vec3f, way: vec3f, reach: f32) -> vec3f {
+  let bent = clamp(uv + vec2f(slope.x, -abs(slope.y)) * ${f(WATER_FILM.bends)} / (1.0 + reach * 0.12), vec2f(0.001), vec2f(0.999));
+  let above = hazeOver(textureSampleLevel(mirror, sceneSampler, bent, 0.0).rgb, ${f(WATER_FILM.behind)});
+  let toBeing = cave.being.xz - origin.xz;
+  let facing = normalize(cave.being.xz - cave.eye.xz + vec2f(1e-4, 0.0));
+  let along = dot(toBeing, facing) / max(dot(way.xz, facing), 1e-3);
+  let there = origin + way * along;
+  if (along < 0.0 || there.y > cave.being.y + ${f(WATER_FILM.beingTall)} || distance(there.xz, cave.being.xz) > ${f(CAVE_AIR.beingReach)}) {
+    return above;
+  }
+  let place = onScreen(caveWorld(there));
+  if (any(place.xy < vec2f(0.0)) || any(place.xy > vec2f(1.0))) {
+    return above;
+  }
+  let found = textureLoad(sceneDepth, vec2i(place.xy * vec2f(textureDimensions(sceneDepth))), 0);
+  let met = caveLocal(unproject(place.xy * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), max(found, 1e-6)));
+  let isBeing = length(met.xz - cave.being.xz) < ${f(CAVE_AIR.beingReach)} && met.y > cave.pool.y;
+  return select(above, textureSampleLevel(sceneColor, sceneSampler, place.xy, 0.0).rgb, isBeing);
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let uv = at.xy / frame.screen.xy;
@@ -132,10 +168,14 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var color = scene.rgb;
   var mark = scene.a;
   var reach = metres;
-  let local = vec3f(dot(direction, cave.across.xyz), dot(direction, cave.up.xyz), dot(direction, cave.inward.xyz));
-  if (cave.pool.w > 0.0 && local.y < -0.001 && cave.eye.y > cave.pool.y) {
-    let toWater = (cave.pool.y - cave.eye.y) / local.y;
-    let spot = cave.eye.xyz + local * toWater;
+  let toWater = select(-1.0, metresToWater(direction), cave.pool.w > 0.0);
+  if (toWater > 0.0) {
+    let wet = frame.camera.xyz + direction * toWater;
+    let spot = caveLocal(wet);
+    let up = normalize(wet);
+    let right = normalize(cave.across.xyz - up * dot(cave.across.xyz, up));
+    let ahead = normalize(cave.inward.xyz - up * dot(cave.inward.xyz, up));
+    let local = vec3f(dot(direction, right), dot(direction, up), dot(direction, ahead));
     let spread = distance(spot.xz, cave.pool.xz);
     if (toWater < metres && spread < cave.pool.w * ${f(POOL_SHORE)}) {
       let rings = ringsAt(spot.xz) * exp(-toWater * 0.03);
@@ -149,9 +189,17 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       let bounced = reflect(local, n);
       let way = vec3f(bounced.x, max(bounced.y, 0.02), bounced.z);
       let glow = caveInk(cave.inward.w, 0.3 + 0.12 * way.y) * 0.55;
-      let above = mirrored(frame.camera.xyz + direction * toWater, caveTurned(way));
-      let fresnel = 0.05 + 0.95 * pow(1.0 - clamp(dot(-local, n), 0.0, 1.0), 5.0);
-      color = mix(tinted, mix(glow, above.rgb, above.a), fresnel) + mix(caveNeon(cave.inward.w), vec3f(0.8), 0.2) * lit / (lit + 0.25) * ${f(POOL_RINGS.glint)};
+      let isFilm = cave.film.x > 0.5;
+      var seen: vec3f;
+      if (isFilm) {
+        seen = filmMirror(uv, slope, spot, way, toWater);
+      } else {
+        let above = mirrored(wet, right * way.x + up * way.y + ahead * way.z);
+        seen = mix(glow, above.rgb, above.a);
+      }
+      let gleam = select(0.05, ${f(WATER_FILM.gleam)}, isFilm);
+      let fresnel = gleam + (1.0 - gleam) * pow(1.0 - clamp(dot(-local, n), 0.0, 1.0), select(5.0, ${f(WATER_FILM.falls)}, isFilm));
+      color = mix(tinted, seen, fresnel) + mix(caveNeon(cave.inward.w), vec3f(0.8), 0.2) * lit / (lit + 0.25) * ${f(POOL_RINGS.glint)};
       mark = max(mark, smoothstep(0.02, 0.25, deep));
       reach = toWater;
     }
@@ -247,21 +295,22 @@ fn moteVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index
   let corner = corners[vertex];
   let seconds = frame.camera.w;
   let own = moteOwn(index);
-  let start = moteFromEye(own, cave.eye.xyz, cave.fall.x, cave.fall.y, seconds);
+  let wide = select(1.0, ${f(CAVE_AIR.wide)}, index >= ${CAVE_AIR.motes}u);
+  let start = moteFromEye(own, cave.eye.xyz / wide, cave.fall.x / wide, cave.fall.y / wide, seconds) * wide;
   let local = cave.eye.xyz + start;
   let world = caveWorld(local);
   let away = distance(world, frame.camera.xyz);
   let facing = (frame.camera.xyz - world) / max(away, 1e-3);
   let right = normalize(cross(cave.up.xyz, facing));
-  let size = max(cave.fall.w * (0.6 + 0.8 * own.z), away / frame.screen.y * 0.9);
+  let size = max(cave.fall.w * (0.6 + 0.8 * own.z) * sqrt(wide), away / frame.screen.y * 0.9);
   let tall = size * cave.fall.z;
   let over = select(cross(facing, right), cave.up.xyz, cave.fall.z > 1.2);
   let twinkle = 0.55 + 0.45 * sin(seconds * (0.8 + own.x * 2.0) + own.y * 30.0);
-  let shown = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(${f(CAVE_AIR.box * 0.3)}, ${f(CAVE_AIR.box * 0.5)}, away)) * (1.0 - smoothstep(${f(CAVE_AIR.tall * 0.4)}, ${f(CAVE_AIR.tall * 0.5)}, abs(start.y))) * (1.0 - cave.eye.w) * twinkle * select(1.0, 0.0, cutAway(world));
+  let shown = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(${f(CAVE_AIR.box * 0.3)}, ${f(CAVE_AIR.box * 0.5)}, away / wide)) * (1.0 - smoothstep(${f(CAVE_AIR.tall * 0.4)}, ${f(CAVE_AIR.tall * 0.5)}, abs(start.y) / wide)) * (1.0 - cave.eye.w) * twinkle * select(1.0, 0.0, cutAway(world));
   var out: MoteOut;
   out.clip = select(vec4f(0.0, 0.0, -1.0, 1.0), frame.viewProjection * vec4f(world + right * corner.x * size + over * corner.y * tall, 1.0), shown > 0.0 && f32(index) < cave.air.x * ${f(CAVE_AIR.motes)});
   out.spot = corner;
-  out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(0.7), 0.25) * cave.air.y * 0.42 * shown, away);
+  out.light = vec4f(mix(caveNeon(cave.inward.w), vec3f(0.7), 0.1) * cave.air.y * 0.42 * shown, away);
   return out;
 }
 

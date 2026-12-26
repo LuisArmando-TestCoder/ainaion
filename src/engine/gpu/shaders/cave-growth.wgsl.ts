@@ -5,7 +5,7 @@ import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKi
 import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
-export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5 } as const;
+export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, lianaStrays: 0.1, sinks: 0.38 } as const;
 
 const plant = (kind: PlantKind): string => f(PLANT_KINDS.indexOf(kind));
 const creature = (kind: CreatureKind): string => f(CREATURE_KINDS.indexOf(kind));
@@ -45,6 +45,8 @@ fn creatureAt(row: CreatureRow, seconds: f32) -> vec3f {
 
 export const CAVE_GROWTH_WGSL = `
 ${CAVE_COMMON_WGSL}
+@group(0) @binding(3) var grain: texture_3d<f32>;
+@group(0) @binding(4) var grainSampler: sampler;
 struct PlantRow {
   at: vec4f,
   look: vec4f,
@@ -85,7 +87,7 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let kind = row.light.w;
   let size = row.at.w;
   let isWarm = kind >= ${plant('lantern')};
-  let astray = select(${f(CAVE_WILD.amount)}, 0.0, isWarm);
+  let astray = select(${f(CAVE_WILD.amount)}, 0.0, isWarm) * select(1.0, ${f(GROWTH_LOOK.lianaStrays)}, kind == ${plant('liana')});
   let own = fract(sin(row.look.z * vec4f(127.1, 311.7, 74.7, 269.5)) * 4375.85) - 0.5;
   let twist = row.look.x + own.x * ${f(CAVE_WILD.twist)} * astray * in.at.y;
   let grown = in.at * (1.0 + own.yzw * ${f(2 * CAVE_WILD.uneven)} * astray);
@@ -104,6 +106,8 @@ fn plantVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOut {
   let metres = length(start);
   let give = max(1.0 - metres / ${f(GROWTH_LOOK.givesWithin)}, 0.0) * in.own.y * step(abs(local.y - cave.being.y - 0.9), 1.4);
   local += vec3f(start.x, 0.0, start.y) / max(metres, 0.05) * give * ${f(GROWTH_LOOK.gives)};
+  let press = (1.0 - smoothstep(0.1, 0.5 * size + 0.25, metres)) * step(abs(row.at.y - cave.being.y), 0.8) * select(0.0, ${f(GROWTH_LOOK.sinks)}, kind == ${plant('cushion')});
+  local.y -= (local.y - row.at.y) * press;
   let still = 1.0 - smoothstep(0.3, 1.2, cave.being.w);
   let near = 1.0 - smoothstep(3.0, 6.0, distance(row.at.xyz, cave.being.xyz));
   let breath = 1.0 + 0.12 * sin(wave * 1.4) + select(0.0, 0.45 * near * still * (0.5 + 0.5 * sin(seconds * 1.05)), isWarm);
@@ -126,8 +130,7 @@ fn newtAhead(first: u32, index: i32) -> vec3f {
   return normalize(newtSpine(first, own - 1) - newtSpine(first, own + 1));
 }
 
-fn newtSkin(first: u32, at: vec3f, normal: vec3f, joint: f32, size: f32) -> Laid {
-  let up = vec3f(0.0, 1.0, 0.0);
+fn newtSkin(first: u32, up: vec3f, at: vec3f, normal: vec3f, joint: f32, size: f32) -> Laid {
   if (joint < ${f(NEWT_JOINTS.from)}) {
     let along = clamp(joint * ${f(NEWT_JOINTS.spine - 1)}, 0.0, ${f(NEWT_JOINTS.spine - 1)});
     let index = i32(floor(along + 0.001));
@@ -147,7 +150,8 @@ fn newtSkin(first: u32, at: vec3f, normal: vec3f, joint: f32, size: f32) -> Laid
   let foot = newtJoints[leg + 2u];
   let ahead = newtAhead(first, select(${NEWT.legs[0].spineIndex}, ${NEWT.legs[1].spineIndex}, code >= ${2 * NEWT_JOINTS.each}u));
   if (part == 3u) {
-    let forth = normalize(vec3f(ahead.x, foot.w * length(ahead.xz), ahead.z));
+    let level = ahead - up * dot(ahead, up);
+    let forth = normalize(level + up * foot.w * length(level));
     let side = normalize(cross(up, ahead));
     let hand = select(-1.0, 1.0, dot(foot.xyz - hip, side) > 0.0);
     let over = cross(forth, side);
@@ -169,7 +173,7 @@ fn creatureVertex(in: GrowthIn, @builtin(instance_index) index: u32) -> GrowthOu
   let kind = row.kind.x;
   let size = row.home.w;
   if (kind == ${creature('newt')}) {
-    let laid = newtSkin(u32(row.kind.y) * ${NEWT_ROW_VECTORS}u, in.at, in.normal, in.own.y, size);
+    let laid = newtSkin(u32(row.kind.y) * ${NEWT_ROW_VECTORS}u, row.home.xyz, in.at, in.normal, in.own.y, size);
     let ripple = 0.8 + 0.5 * sin((seconds * row.habit.y + row.habit.z * 6.2832) * 2.0 - min(in.own.y, 1.0) * 6.0);
     let world = caveWorld(laid.at);
     return GrowthOut(frame.viewProjection * vec4f(world, 1.0), laid.at, laid.normal, vec4f(in.own.x * ripple, row.habit.w, 100.0 + kind, in.at.y), vec3f(0.05), caveNeon(row.habit.w), world);
@@ -216,8 +220,11 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let isStone = kind == ${plant('spire')} || (kind == ${plant('seat')} && glow < 0.05);
   let above = 0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(-n.y, 0.0);
   let edge = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
-  let paint = select(mix(paintOf(depth, 1u), vec3f(0.28), 0.35), vec3f(0.3), isStone);
-  var color = inkedLight(paint * in.light * above * ${f(2.2 * CAVE_LIGHT.gain)} + paintOf(depth, 1u) * ${f(CAVE_LIGHT.ambient * 0.5)}, depth);
+  let side = dot(n, normalize(vec3f(0.55, 0.2, 0.8)));
+  let bands = textureSampleLevel(grain, grainSampler, in.local * vec3f(0.5, 0.16, 0.5), 0.0);
+  let worn = select(1.0, (0.35 + 1.5 * smoothstep(0.3, 0.75, bands.g * 0.6 + bands.b * 0.4)) * (0.62 + 0.38 * side), kind == ${plant('spire')});
+  let paint = worn * select(mix(paintOf(depth, 1u), vec3f(0.28), 0.35), vec3f(0.24), isStone);
+  var color = inkedLight(paint * in.light * above * ${f(2.2 * CAVE_LIGHT.gain)} + paintOf(depth, 1u) * ${f(CAVE_LIGHT.ambient * 0.5)}, depth, 0.0);
   let own = pow(max(glow, 0.0), 1.7) * ${f(GROWTH_LOOK.glow)} * select(1.0, ${f(GROWTH_LOOK.creatureGlow)}, isCreature);
   let hot = mix(in.neon, vec3f(1.0), 0.28 * smoothstep(0.7, 1.0, glow));
   color += hot * own * ${f(CAVE_LIGHT.neonGain * 0.62)} * select(1.0, 0.0, isStone);

@@ -33,10 +33,14 @@ const STRETCHES: Readonly<Record<string, Stretch>> = {
   'the slope where his hips used to sink': { from: 40 / 150, pace: PACES.walk },
   'the shore of a pool': { from: 136 / 150, pace: PACES.walk },
   'the first tunnel': { from: 0, pace: PACES.walk },
+  'the path through the stalactites': { from: 0.31, pace: PACES.jog },
+  'the hallway of the giant': { from: 0.6, pace: PACES.sprint },
+  'the flooded dome': { from: 0.79, pace: PACES.jog },
+  'the way around the book': { from: 0.94, pace: PACES.jog },
   'the middle of the way, jogging': { from: 0.5, pace: PACES.jog },
-  'rock beside a ledge': { from: 98 / 150, pace: PACES.walk, towardRock: 98 * 2.399 },
+  'rock beside a ledge': { from: 0.07, pace: PACES.walk, towardRock: 1 },
   'rock with a step at its foot': { from: 95 / 150, pace: PACES.jog, towardRock: 95 * 2.399 },
-  'the wall of a chamber': { from: 0.3, pace: PACES.sprint, towardRock: 1 },
+  'the wall of the hallway, over the cushions': { from: 0.66, pace: PACES.sprint, towardRock: 4.1 },
 };
 
 interface Frame {
