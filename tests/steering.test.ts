@@ -6,7 +6,8 @@ import { stanceFractionAt, STANCE_FRACTION, targetPose } from '../src/engine/ani
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { distanceBetween, dot, sub, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
-import { PACES, SLIDE, sliding, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
+import { SLIDE } from '../src/engine/physics/sliding.ts';
+import { PACES, sliding, WALK_SPEED, type Ground } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
 const FLAT: Ground = { under: () => ({ radius: 420 }) };

@@ -16,6 +16,7 @@ export * from './page-turning.ts';
 export * from './little-giant.ts';
 export * from './monster-door.ts';
 export * from './leaping.ts';
+export * from './sliding.ts';
 export * from './limbs-in-water.ts';
 export * from './noises.ts';
 export * from './parkour.ts';

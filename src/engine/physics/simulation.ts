@@ -40,7 +40,7 @@ import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
 import { createLeanFilter, desiredLean } from './body-lean.ts';
 import { isCutShort, PARKOUR } from './parkour.ts';
-import { worldTarget } from './posture.ts';
+import { slidingHeadTurn, worldTarget } from './posture.ts';
 import { aboveTheStep, carriedRide, feetClearOfSteps, levelRide, rideOverSteps, type StepRide } from './step-ride.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
@@ -390,7 +390,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const nextTarget = shieldedPose(turned.pose, shield, gust);
     turning = turned.state;
-    headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed));
+    headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker);
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, SIDES.filter((side) => turned.state.feet[side].mode === 'held'), seconds);
     riding = ridden.ride;

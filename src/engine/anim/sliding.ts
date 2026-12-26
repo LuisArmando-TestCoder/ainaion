@@ -1,0 +1,98 @@
+/** @central The body in a slide. It stands side on over bent legs, one foot ahead of the other, and leans along the push of the ground: square to the slope when it runs free, into the turn when it carves, and back against the way when it brakes, with the feet swung across. Nothing here chooses a lean; `felt` brings it from physics/sliding.ts. In a hard turn the inner hand comes down to the ground. */
+import { arranged, footPlaceOf, type ArmBones, type FootPlace } from '../body/arranged.ts';
+import { JOINTS, LIMB, REST_POSE, sideSign, type BodyPose, type Side } from '../body/anatomy.ts';
+import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
+import { massCentre } from '../body/mass-centre.ts';
+import { solveTwoBone } from '../body/two-bone.ts';
+import { rotateByQuaternion } from '../math/dual-quaternion.ts';
+import { turnBetween } from '../math/quaternion.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { add, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { GAIT, type FootGround } from './gait.ts';
+import { swungArm } from './leaping.ts';
+
+export const SLIDING = {
+  turnsAside: 0.62,
+  digsAcross: 0.62,
+  facesTheTurn: 0.22,
+  headTurnsBack: 0.95,
+  stance: { ahead: 0.32, behind: 0.27, wide: 0.05 },
+  feetTurn: { lead: 0.7, rear: 1.15 },
+  deep: 0.24,
+  deeperInATurn: 0.05,
+  higherFacingIn: 0.17,
+  trunkLeans: { free: 0.42, facingTheTurn: 0.16 },
+  arms: {
+    lead: { swing: 0.35, bend: 0.4, aside: 0.95 },
+    rear: { swing: -0.3, bend: 0.55, aside: 1.05 },
+    risesOutside: 0.45,
+  },
+  hand: { from: 0.42, full: 0.6, aside: 0.3, clears: 0.03 },
+} as const;
+
+export interface SlideMotion {
+  readonly aside: number;
+  readonly ahead: number;
+  readonly edge: number;
+  readonly dig: number;
+  readonly lead: Side;
+  readonly sunk: number;
+}
+
+const UP: Vec3 = [0, 1, 0];
+const STANDING = massCentre(REST_POSE);
+
+export function slidingYaw({ lead, dig, edge }: Pick<SlideMotion, 'lead' | 'dig' | 'edge'>): number {
+  return -sideSign(lead) * (SLIDING.turnsAside + SLIDING.digsAcross * dig) - SLIDING.facesTheTurn * edge;
+}
+
+function footOnGround(side: Side, motion: SlideMotion, yaw: number, ground: FootGround): FootPlace {
+  const { stance, feetTurn } = SLIDING;
+  const isLead = side === motion.lead;
+  const heightAt = (point: Vec3): number => ground(point[0] / LIMB.hipHalfWidth, point[2]);
+  const flat = rotateAround(footPlaceOf(REST_POSE, side).foot, UP, yaw * (isLead ? feetTurn.lead : feetTurn.rear));
+  const [x, z] = [sideSign(side) * stance.wide, isLead ? stance.ahead : -stance.behind];
+  const ankle: Vec3 = [x, heightAt([x, 0, z]) + LIMB.ankleHeight, z];
+  const level = add(ankle, flat);
+  const toe: Vec3 = [level[0], Math.max(heightAt(level) + GAIT.toeClearance, ankle[1] - LIMB.footReach), level[2]];
+  return { ankle, foot: scale(normalize(sub(toe, ankle)), Math.hypot(...flat)) };
+}
+
+function handDown(pose: BodyPose, motion: SlideMotion, ground: FootGround): BodyPose {
+  const { from, full, aside, clears } = SLIDING.hand;
+  const share = smoothstep(from, full, Math.abs(motion.aside));
+  if (share === 0) return pose;
+  const inward = -Math.sign(motion.aside);
+  const side: Side = sideSign('R') === inward ? 'R' : 'L';
+  const [shoulder, elbow, wrist] = [pose[`shoulder${side}`], pose[`elbow${side}`], pose[`wrist${side}`]];
+  const x = shoulder[0] + inward * aside;
+  const goal: Vec3 = [x, ground(x / LIMB.hipHalfWidth, shoulder[2]) + LIMB.hand + clears, shoulder[2]];
+  const arm = solveTwoBone(shoulder, mix(wrist, goal, share), LIMB.upperArm, LIMB.forearm, sub(elbow, shoulder));
+  const hand = scale(normalize(mix(sub(pose[`hand${side}`], wrist), [inward * LIMB.hand * 0.5, -LIMB.hand, 0], share)), LIMB.hand);
+  return { ...pose, [`elbow${side}`]: arm.middle, [`wrist${side}`]: arm.end, [`hand${side}`]: add(arm.end, hand) };
+}
+
+export function slidden(motion: SlideMotion, ground: FootGround): BodyPose {
+  const yaw = slidingYaw(motion);
+  const feet = { L: footOnGround('L', motion, yaw, ground), R: footOnGround('R', motion, yaw, ground) };
+  const pivot = sub(mix(feet.L.ankle, feet.R.ankle, 0.5), [0, LIMB.ankleHeight, 0]);
+  const pushed: Vec3 = normalize([-motion.aside, 1, motion.ahead]);
+  const [tilt, back] = [turnBetween(UP, pushed), turnBetween(pushed, UP)];
+  const turnedIn = (vector: Vec3): Vec3 => rotateAround(rotateByQuaternion(back, vector), UP, -yaw);
+  const turnedOut = (vector: Vec3): Vec3 => rotateByQuaternion(tilt, rotateAround(vector, UP, yaw));
+  const place = (side: Side): FootPlace => ({ ankle: turnedIn(sub(feet[side].ankle, pivot)), foot: turnedIn(feet[side].foot) });
+  const { lead, rear, risesOutside } = SLIDING.arms;
+  const arm = (side: Side): ArmBones => {
+    const shape = side === motion.lead ? lead : rear;
+    const outside = Math.max(0, sideSign(side) * motion.aside);
+    return swungArm(side, { ...shape, aside: shape.aside + risesOutside * outside });
+  };
+  const facesIn = Math.min(1, Math.max(0, sideSign(motion.lead) * 2 * motion.aside));
+  const depth = SLIDING.deep + SLIDING.deeperInATurn * Math.min(1, Math.abs(motion.edge)) - SLIDING.higherFacingIn * facesIn + motion.sunk;
+  const { free, facingTheTurn } = SLIDING.trunkLeans;
+  const body = arranged(REST_POSE, { feet: { L: place('L'), R: place('R') }, lean: free + (facingTheTurn - free) * facesIn, arms: (_, side) => arm(side), centre: [0, STANDING[1] - depth, 0] });
+  const inPlace = Object.fromEntries(JOINTS.map((joint) => [joint, add(pivot, turnedOut(body[joint]))])) as BodyPose;
+  const shaped = { ...handDown(inPlace, motion, ground) } as MutablePose;
+  enforceLimits(shaped);
+  return shaped;
+}

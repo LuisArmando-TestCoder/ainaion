@@ -8,6 +8,7 @@ export * from './hands.ts';
 export * from './holding.ts';
 export * from './idle.ts';
 export * from './leaping.ts';
+export * from './sliding.ts';
 export * from './reaching.ts';
 export * from './row.ts';
 export * from './second-order.ts';

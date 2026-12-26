@@ -1,6 +1,6 @@
 /** @central The living meshes of the world as low-poly forms in motion: the being in any pose, the Wendigo, the white giant and the space whale. Each is simplified from the very mesh the world draws, and moved by the very code that moves it there. */
 import { readFileSync } from 'node:fs';
-import { acrobatic, type Feat, glidingStance, reachedPose, targetPose } from '../../src/engine/anim/index.ts';
+import { acrobatic, type Feat, FLAT_GROUND, glidingStance, reachedPose, slidden, targetPose } from '../../src/engine/anim/index.ts';
 import { boneDualQuaternions, type BodyPose, DRAWN_BONES, FIGURE_VERTEX_BYTES, parseFigureMesh, skinVertex } from '../../src/engine/body/index.ts';
 import { createGiantBody } from '../../src/engine/life/giant/body.ts';
 import { frameTurn, type GiantTerrain } from '../../src/engine/life/giant/gait.ts';
@@ -80,7 +80,7 @@ export function flownBy(target?: number): Form {
 export const figurePart = (part: string, target: number): Form => figureSkin(target, part).form;
 export const walking = (speed: number, target?: number): Form => figureIn(round((share) => targetPose(share, speed)), target);
 export const standingStill = (target?: number): Form => figureIn(round((share) => targetPose(0, 0, undefined, undefined, share * 7.3)), target);
-export const sliding = (): Form => figureIn(round((share) => targetPose(0.1 + 0.02 * Math.sin(2 * Math.PI * share), 6, undefined, undefined, 0, 1)));
+export const sliding = (): Form => figureIn(round((share) => slidden({ aside: 0.12 * Math.sin(2 * Math.PI * share), ahead: 0, edge: 0, dig: 0, lead: 'L', sunk: 0 }, FLAT_GROUND)));
 export const leaping = (): Form =>
   figureIn(round((share) => {
     const air = Math.sin(Math.PI * Math.min(1, share * 1.25));

@@ -8,6 +8,7 @@ import { aloft, sliding, SWIM_TAKES_OVER, swimming, upOf, type Ground, type Walk
 export const TURNING = {
   headRate: 9,
   landingSettles: 0.06,
+  slidingSettles: 0.07,
   chestRate: 4.5,
   pelvisRate: 2.6,
   walkingBoost: 3,
@@ -50,7 +51,7 @@ export interface Placement {
   readonly facing: Vec3;
 }
 
-type FootMode = 'held' | 'trailing' | 'swinging' | 'stepping';
+type FootMode = 'held' | 'trailing' | 'swinging' | 'stepping' | 'sliding';
 
 export interface FootHold {
   readonly mode: FootMode;
@@ -259,6 +260,16 @@ function flyingFoot(hold: FootHold, { gait }: FootContext): FootHold {
   return { ...hold, mode: 'swinging', shown: gait, progress: 1, releaseOffset: [0, 0, 0], releaseYaw: 0 };
 }
 
+function slidingFoot(hold: FootHold, { gait, up, seconds }: FootContext): FootHold {
+  const isFresh = hold.mode !== 'sliding';
+  const fade = Math.exp(-seconds / TURNING.slidingSettles);
+  const releaseOffset = scale(isFresh ? sub(hold.shown.ankle, gait.ankle) : hold.releaseOffset, fade);
+  const [was, reach] = [sub(hold.shown.toe, hold.shown.ankle), sub(gait.toe, gait.ankle)];
+  const turned = scale(normalize(mix(was, reach, 1 - fade)), length(reach));
+  const ankle = add(gait.ankle, releaseOffset);
+  return { ...hold, mode: 'sliding', shown: { ankle, toe: add(ankle, turned), facing: flat(turned, up) }, progress: 1, releaseOffset, releaseYaw: 0 };
+}
+
 function walkingFoot(hold: FootHold, context: FootContext): FootHold {
   if (!context.gaitPlanted) return released(hold, context, 'swinging');
   if (hold.mode === 'trailing' || (hold.mode === 'held' && overreached(hold, context))) return released(hold, context, 'trailing');
@@ -267,7 +278,7 @@ function walkingFoot(hold: FootHold, context: FootContext): FootHold {
 
 function standingFoot(hold: FootHold, context: FootContext): FootHold {
   const { up } = context;
-  if (hold.mode === 'swinging' || hold.mode === 'trailing') return landed(context.ground, hold.shown);
+  if (hold.mode !== 'held' && hold.mode !== 'stepping') return landed(context.ground, hold.shown);
   if (hold.mode === 'held') {
     const uneasy = discomfort(hold.planted, context) > 1;
     return uneasy && context.mayStep ? { ...hold, mode: 'stepping', from: hold.planted, progress: 0 } : hold;
@@ -371,7 +382,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
     SIDES.map((side) => {
       const mayStep = state.feet[other(side)].mode === 'held' && side === firstToStep;
       const context = contextFor(side, mayStep);
-      return [side, offTheGround ? flyingFoot(state.feet[side], context) : moving ? walkingFoot(state.feet[side], context) : standingFoot(state.feet[side], context)];
+      return [side, offTheGround ? flyingFoot(state.feet[side], context) : walker.slide > 0 ? slidingFoot(state.feet[side], context) : moving ? walkingFoot(state.feet[side], context) : standingFoot(state.feet[side], context)];
     }),
   ) as Record<Side, FootHold>;
 
@@ -388,10 +399,14 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
       return [side, { ...settled, shown: settled.progress < 1 ? foot : rolledOntoToe(pose[`hip${side}`], foot, up) }];
     }),
   ) as Record<Side, FootHold>;
+  const kneesToward = (side: Side, shown: Placement): Vec3 => {
+    const walking = turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare);
+    return walker.slide > 0 ? mix(walking, normalize(sub(target[`knee${side}`], mix(target[`hip${side}`], target[`ankle${side}`], 0.5))), smooth(walker.slide)) : walking;
+  };
   SIDES.filter(() => !offTheGround).forEach((side) => {
     const { shown } = shownFeet[side];
     const hip = pose[`hip${side}`];
-    const leg = solveTwoBone(hip, feet[side].mode === 'held' ? raisedIntoReach(hip, shown.ankle, up) : shown.ankle, LIMB.thigh, LIMB.shin, turnedToward(facing.pelvis, shown.facing, up, TURNING.kneeTwistShare));
+    const leg = solveTwoBone(hip, feet[side].mode === 'held' ? raisedIntoReach(hip, shown.ankle, up) : shown.ankle, LIMB.thigh, LIMB.shin, kneesToward(side, shown));
     const planted = { [`knee${side}`]: leg.middle, [`ankle${side}`]: leg.end, [`toe${side}`]: add(leg.end, sub(shown.toe, shown.ankle)) };
     Object.assign(pose, blendedPose({ ...pose, ...planted }, pose, walker.air * (1 - walker.swim)));
   });
