@@ -35,7 +35,7 @@ export const entriesOf = (root: ParentNode, groups: PictureGroups): readonly HTM
 
 const isAdded = ({ dataset }: HTMLElement): number => Number(dataset.added !== undefined);
 const keyOf = ({ dataset }: HTMLElement): string => JSON.stringify({ ...dataset });
-const isOn = (entry: HTMLElement): boolean => (entry.getAttribute('aria-pressed') ?? entry.getAttribute('aria-expanded') ?? 'true') === 'true';
+const isOn = (entry: HTMLElement): boolean => (entry.getAttribute('aria-pressed') ?? 'true') === 'true';
 
 export function bindPictures(root: ParentNode, groups: PictureGroups, isCalm: () => boolean, signal: AbortSignal, isThrifty = false): LivePictures {
   const seen = new Set<Living>();

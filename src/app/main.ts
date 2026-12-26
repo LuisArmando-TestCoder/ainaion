@@ -1187,7 +1187,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return { hour: simulation.clockAt(at).hour, sunHeight: (ahead) => dot(normalize(at), sunDirection(sunSeconds + ahead)) };
   };
   const hourSlider = document.getElementById('hour');
-  if (hourSlider) bindHourSlider(hourSlider, { take: holdTime, drag: timeHand.drag, letGo: timeHand.letGo }, signal);
+  if (hourSlider) bindHourSlider(hourSlider, { take: holdTime, drag: timeHand.drag, letGo: timeHand.letGo, tap: menu.open }, signal);
   const readout = createReadout({ inMenu: document.getElementById('clock'), inWorld: document.querySelector<HTMLElement>('#hour [data-now]') }, [speedElement, document.querySelector('[data-speed]')]);
   const helpWithPortals = (): PortalHelp => {
     const help = making.help();

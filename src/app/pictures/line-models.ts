@@ -1,5 +1,5 @@
 /** @central The line pictures as the page carries them and as they are drawn. A picture is a small mesh of points, faces and lines, moved through a round of frames, slowly turned and drawn in one colour. Which way the faces beside a line look decides how strong the line is: an outline is bright, an edge in front is fine, an edge behind shows faintly through. At every moment the picture lies in the middle of its place, however it turns, so it never drifts off centre; only flakes and streaks that begin anew elsewhere are not counted. */
-export type Beat = 'time' | 'hour' | 'pace' | 'on';
+export type Beat = 'time' | 'hour' | 'pace';
 
 export interface PackedPicture {
   readonly name: string;
@@ -112,11 +112,11 @@ export function unpackLineModels(packed: Uint8Array): ReadonlyMap<string, LineMo
   return new Map(heads.map(({ points, still, frames, faces, lines, anchors, ...head }) => [head.name, { ...head, points, still: next(Int16Array, still), frames: Array.from({ length: frames }, () => next(Int16Array, points * 3 - still)), faces: next(Uint16Array, faces), lines: next(Uint16Array, lines), anchors: next(Uint16Array, anchors) }]));
 }
 
-function momentIn({ frames, seconds, beat }: LineModel, { seconds: now, hour, pace, on }: Moment): readonly [from: number, to: number, share: number] {
+function momentIn({ frames, seconds, beat }: LineModel, { seconds: now, hour, pace }: Moment): readonly [from: number, to: number, share: number] {
   const count = frames.length;
   if (count === 0) return [0, 0, 0];
   const isRound = beat === 'time' || beat === 'hour';
-  const along = beat === 'time' ? now / seconds : beat === 'hour' ? hour / 24 : beat === 'pace' ? pace : on;
+  const along = beat === 'time' ? now / seconds : beat === 'hour' ? hour / 24 : pace;
   const place = isRound ? (along - Math.floor(along)) * count : Math.min(1, Math.max(0, along)) * (count - 1);
   const from = Math.min(Math.floor(place), count - 1);
   return [from, isRound ? (from + 1) % count : Math.min(count - 1, from + 1), place - from];
@@ -200,7 +200,7 @@ export function drawLines(pen: CanvasRenderingContext2D, side: number, model: Li
   lookAtFaces(model);
   const small = Math.min(1, Math.max(0, 2 - side / LINE_LOOK.fineFrom));
   const lights = { outline: LINE_LOOK.outline, loose: LINE_LOOK.loose, front: LINE_LOOK.front + (LINE_LOOK.smallFront - LINE_LOOK.front) * small, behind: LINE_LOOK.behind + (LINE_LOOK.smallBehind - LINE_LOOK.behind) * small };
-  const light = model.beat === 'on' ? 1 : LINE_LOOK.offLight + (1 - LINE_LOOK.offLight) * moment.on;
+  const light = LINE_LOOK.offLight + (1 - LINE_LOOK.offLight) * moment.on;
   const width = Math.max(LINE_LOOK.thinnest, side * LINE_LOOK.width);
   pen.clearRect(0, 0, across, side);
   pen.strokeStyle = LINE_LOOK.colour;

@@ -27,6 +27,10 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - The tree of light stands exactly opposite the great mountain, where the sun never rises, and it is a drawing of a magnetic pole. `src/engine/world/coil-field.ts` holds the exact field of a round coil and follows lines through it; `SHELLS` in `src/engine/world/glow-tree.ts` says which lines the tree shows: the torus of the crown, the lines that escape to space and the roots. The lines are worked out once and only tremble and carry beats of light, so the tree needs no work of its own on the graphics card between pictures. `src/engine/world/tree-view.ts` finds the snow from which one sees it whole, and `node scripts/shoot-tree.mjs <folder> [views]` photographs it.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
+## Words on the screen
+
+Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow; over the world they lie on `--plate`. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
+
 ## Menu pictures
 
 Every entry of the menu is a tile of glass that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.

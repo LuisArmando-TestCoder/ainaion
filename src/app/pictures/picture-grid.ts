@@ -1,5 +1,5 @@
 /** @central How tiles share the room they are given: the number of columns that lets every picture be as large as it can while all of them and their names fit. Pages never scroll to show a picture; they make them smaller or belong on a further slide. Every length is a whole number of pixels and the first row begins on one, so no picture is smeared into the row of pixels after it. Tiles that say they lie beside the figure leave the middle of the view free, where the being stands. While a slide turns, the tiles of a row follow one another, but never so late that a wide row still looks into the slide before it. */
-export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, lineEms: 1.3, underEms: 0.3, besideFigure: 0.24, mostLate: 2 } as const;
+export const PICTURE_GRID = { largest: 280, emptyCost: 0.035, gapShare: 0.024, leastGap: 6, letterEms: 0.52, cellShare: 1.3, padEms: 0.6, lineEms: 1.3, underEms: 0.4, besideFigure: 0.24, mostLate: 2 } as const;
 
 export interface Room {
   readonly count: number;

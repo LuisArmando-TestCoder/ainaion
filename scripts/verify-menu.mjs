@@ -71,7 +71,6 @@ async function reportsOf(sizes) {
   const show = (isOpen) =>
     page.evaluate((open) => {
       document.body.dataset.menu = open ? 'open' : 'closed';
-      document.querySelector('#open [data-name]').textContent = open ? 'Close' : 'Menu';
     }, isOpen);
 
   const turnTo = (slide) =>
@@ -87,7 +86,7 @@ async function reportsOf(sizes) {
         const frame = document.querySelector('[data-slides]').getBoundingClientRect();
         const name = (element) => element.closest('[data-slide], .entries > *, .corner')?.textContent.trim() ?? 'a picture';
         const isIn = (box) => box.right > frame.left + slack && box.left < frame.right - slack;
-        const entries = [...document.querySelectorAll('#menu .entries > *, #menu [data-slide], #open')].filter((entry) => !entry.closest('.slide') || isIn(entry.getBoundingClientRect()));
+        const entries = [...document.querySelectorAll('#menu .entries > *, #menu [data-slide], #sky')].filter((entry) => !entry.closest('.slide') || isIn(entry.getBoundingClientRect()));
         const pictures = entries.flatMap((entry) => [...entry.querySelectorAll('canvas')]);
         const boxes = pictures.map((canvas) => ({ canvas, box: canvas.getBoundingClientRect() }));
         const words = [...document.querySelectorAll('#menu :is(h1, p, kbd, #clock, [data-speed], [data-status])')].map((element) => ({ canvas: element, box: element.getBoundingClientRect() })).filter(({ canvas, box }) => !canvas.closest('.slide') || isIn(box));
@@ -157,7 +156,7 @@ async function reportsOf(sizes) {
           compare(`the name "${name}"`, words.left - box.left, box.right - words.right, box.width);
           if (tile.textContent.trim()) compare(`"${name}" as a whole`, place.top + 0.04 * place.height - box.top, box.bottom - words.bottom, box.height);
         }
-        for (const pill of document.querySelectorAll('#open, #sky, .slide .spread p span')) {
+        for (const pill of document.querySelectorAll('#sky, .slide .spread p span')) {
           const box = pill.getBoundingClientRect();
           if (box.left < frame.left - 1 && pill.closest('.slide') || box.right > innerWidth || box.left < 0) continue;
           const ink = inkIn(box);

@@ -22,6 +22,7 @@ export interface MenuActions {
 
 export interface MenuPanel {
   readonly isOpen: () => boolean;
+  readonly open: () => void;
   readonly press: (name: Switch, isOn: boolean) => void;
   readonly paint: LivePictures['paint'];
   readonly glass: GlassPanels['shown'];
@@ -36,8 +37,6 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     return found;
   };
   const menu = part('#menu');
-  const opener = part('#open');
-  const openerName = part('#open [data-name]');
   const status = part('[data-status]');
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pictures = bindPictures(page, pictured, isCalm, signal);
@@ -48,8 +47,6 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   const show = (open: boolean): void => {
     page.dataset.menu = open ? 'open' : 'closed';
     menu.inert = !open;
-    openerName.textContent = open ? 'Close' : 'Menu';
-    opener.setAttribute('aria-expanded', String(open));
     if (open) menu.focus({ preventScroll: true });
     else {
       status.textContent = '';
@@ -67,7 +64,6 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   };
 
   bindSlides({ track: part('[data-slides]'), names: [...page.querySelectorAll<HTMLElement>('[data-slide]')], isShown: isOpen, isCalm }, signal);
-  opener.addEventListener('click', () => show(!isOpen()), { signal });
   window.addEventListener(
     'keydown',
     (event) => {
@@ -83,11 +79,11 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     (event) => {
       const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { place, hour, cheat, act } = button.dataset;
+      const { place, hour, cheat, act, closes } = button.dataset;
       if (isCheatPlace(place)) closeIf(actions.goTo(place));
       if (isCheatHour(hour)) actions.setHour(hour);
       if (isSwitch(cheat)) flip(cheat);
-      if (act === 'resume') show(false);
+      if (act === 'resume' || closes !== undefined) show(false);
       if (act === 'restart') actions.restart();
       if (act === 'classroom') closeIf(actions.openClassroom());
       if (act === 'laboratory') {
@@ -98,5 +94,5 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     { signal },
   );
   show(false);
-  return { isOpen, press, paint: pictures.paint, glass: glass.shown };
+  return { isOpen, open: () => show(true), press, paint: pictures.paint, glass: glass.shown };
 }

@@ -31,7 +31,7 @@ const MOLECULE_PAGE = `
 <div data-glass="card" class="piece dial" data-lane="recipe" data-part="heat" hidden>${sign({ picture: 'heat', name: 'Heat' })}<label for="lab-heat">It is <span data-part="degrees"></span></label><input id="lab-heat" type="range" min="-250" max="6000" step="25"></div>
 <div data-part="result"></div>
 <p data-glass="pill" class="foot" data-part="says" role="status"></p>
-<div data-glass="card" class="strip" data-part="strip" role="group" aria-label="Atoms in the hold"><div class="slides picker" data-part="picker"></div><div class="count" data-part="picker-count"><button data-pick="-1" aria-label="Previous atoms">←</button><span data-part="picked" role="status"></span><button data-pick="1" aria-label="More atoms">→</button><div class="progress" data-part="picker-progress" aria-hidden="true"></div></div></div>`;
+<div data-glass="card" class="strip" data-part="strip" role="group" aria-label="Atoms in the hold"><div class="slides picker" data-part="picker"></div><div class="count" data-part="picker-count"><button data-pick="-1" aria-label="Previous atoms">‹</button><span data-part="picked" role="status"></span><button data-pick="1" aria-label="More atoms">›</button><div class="progress" data-part="picker-progress" aria-hidden="true"></div></div></div>`;
 
 const table = (part: string, label: string): string => `<div data-glass="card" class="table" data-part="${part}" role="group" aria-label="${label}"></div>`;
 
@@ -79,5 +79,5 @@ ${told('measured', 'Measured by people', [
 export const LABORATORY = `
 <div class="slides" tabindex="0" data-part="pages">${page('molecule', MOLECULE_PAGE)}${page('atoms', ATOMS_PAGE)}${page('pairs', PAIRS_PAGE)}${page('shelf', SHELF_PAGE)}${page('method', METHOD_PAGE)}</div>
 <button data-glass="pill" class="lab-close" data-act="close" data-picture="close"><span>Close</span></button>
-<div data-glass="pill" class="lab-count count" role="group" aria-label="Slides of this page"><button data-turn="-1" aria-label="Previous slide">←</button><span data-part="count" role="status"></span><button data-turn="1" aria-label="Next slide">→</button><div class="progress" data-part="progress" aria-hidden="true"></div></div>
+<div data-glass="pill" class="lab-count count" role="group" aria-label="Slides of this page"><button data-turn="-1" aria-label="Previous slide">‹</button><span data-part="count" role="status"></span><button data-turn="1" aria-label="Next slide">›</button><div class="progress" data-part="progress" aria-hidden="true"></div></div>
 <nav data-glass="pill" class="slide-names" aria-label="Pages of the laboratory">${PAGES.map((name) => `<button data-go="${name}" data-picture="${name}"><span>${PAGE_TITLES[name]}</span></button>`).join('')}</nav>`;

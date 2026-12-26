@@ -260,13 +260,6 @@ const clock = (): Form => {
   const at = (share: number): Vec3 => [-1.12 * Math.sin(TURN * share), -1.12 * Math.cos(TURN * share), 0];
   return joined(globe(0.62), coasts(0.64), circle([0, 0, 0], 1.12, 48), moving(sun([0, 0, 0], 0.17, { rays: 8, from: 1.4, to: 2 }), (share) => ([x, y, z]) => [x + at(share)[0], y + at(share)[1], z], 24));
 };
-const bars = (): Form => {
-  const lineAt = (from: readonly [number, number, number, number], to: readonly [number, number, number, number]): Form => ({ ...strand([[0, 0, 0], [0, 0, 0]]), frames: listed(9, (share) => {
-    const [x0, y0, x1, y1] = from.map((value, index) => value + (to[index]! - value) * share) as [number, number, number, number];
-    return [[x0, y0, 0], [x1, y1, 0]];
-  }) });
-  return joined(circle([0, 0, 0], 1, 40), lineAt([-0.46, 0.3, 0.46, 0.3], [-0.38, 0.38, 0.38, -0.38]), lineAt([-0.46, 0, 0.46, 0], [0, 0, 0, 0]), lineAt([-0.46, -0.3, 0.46, -0.3], [-0.38, -0.38, 0.38, 0.38]));
-};
 
 const arrow = (from: Vec3, to: Vec3, wide: number, phase = 0): Form => strandMoving((share) => {
   const push = 0.07 * wave(share + phase);
@@ -416,7 +409,6 @@ export const PICTURES = {
     rise: () => picture(rise(), { ...alive, seconds: 4 }),
   },
   picture: {
-    menu: () => picture(bars(), { beat: 'on', sways: true, pitch: 0 }),
     clock: () => picture(clock(), { beat: 'hour', sways: true, pitch: 0.12 }),
     speedometer: () => picture(joined(dial(), needle((share) => share)), { beat: 'pace', sways: true, pitch: 0.08 }),
     world: () => picture(world(), { pitch: 0.3 }),

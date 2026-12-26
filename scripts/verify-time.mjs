@@ -1,4 +1,4 @@
-/** @central Drags the hour the way a visitor does, with a real mouse on the real page: he walks a while, the hour is pressed and pulled back, and everything must go back over the way it came, stand still when the hand does, and go on forwards when it is let go: node scripts/verify-time.mjs [folder for pictures]. */
+/** @central Drags the hour the way a visitor does, with a real mouse on the real page: he walks a while, the hour is pressed and pulled back, and everything must go back over the way it came, stand still when the hand does, and go on forwards when it is let go: A tap opens the menu instead: node scripts/verify-time.mjs [folder for pictures]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -55,6 +55,11 @@ await shoot('walked');
 
 const box = await (await page.$('#hour')).boundingBox();
 const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+const menuNow = () => page.evaluate(() => document.body.dataset.menu);
+await page.mouse.click(x, y);
+check((await menuNow()) === 'open', 'a tap on the hour opens the menu');
+await page.click('#sky');
+check((await menuNow()) === 'closed', 'a tap on the clock closes it');
 await page.mouse.move(x, y);
 await page.mouse.down();
 for (let pull = 1; pull <= PULLS; pull++) {
@@ -69,6 +74,7 @@ check(back.hour !== walked.hour, `the hour went from ${walked.hour} to ${back.ho
 await shoot('back');
 
 await page.mouse.up();
+check((await menuNow()) === 'closed', 'a drag leaves the menu closed');
 await show();
 await pass(1);
 const after = await now();

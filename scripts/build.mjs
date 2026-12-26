@@ -1,6 +1,7 @@
 import { bundled } from './bundling.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { lineModels } from './line-models.mjs';
+import { pageLook } from './page-look.mjs';
 import { clothBytes } from './cloth-bytes.mjs';
 import { surveyBytes } from './survey-bytes.mjs';
 
@@ -14,10 +15,9 @@ const workedOut = (name, bytes) => ({
 
 const bundle = await bundled('src/app/main.ts', [workedOut('survey', surveyBytes), workedOut('cloths', clothBytes), lineModels]);
 const shell = await readFile('src/app/index.html', 'utf8');
-const look = await readFile('src/app/look.css', 'utf8');
-const font = await readFile('assets/archivo/archivo-wdth.woff2', 'base64');
+const look = await pageLook();
 await mkdir('dist', { recursive: true });
-await writeFile('dist/index.html', shell.replace('__LOOK__', () => look.trimEnd()).replace('__FONT__', font).replace('__BUNDLE__', () => bundle));
+await writeFile('dist/index.html', shell.replace('__LOOK__', () => look).replace('__BUNDLE__', () => bundle));
 const LABORATORY_ABOUT = 'A spaceship atom laboratory game over a living 3D world. Pick atoms from a periodic table, count them in thousands, millions and beyond, and join them while physics works out the molecule live in 3D. Turn sideways through the molecule, atoms, pairs, shelf and method slides. A molecule builder and chemistry sandbox.';
 const world = await readFile('dist/index.html', 'utf8');
 await writeFile('dist/laboratory-first.html', world.replace('<title>Ainaion</title>', '<title>Atom laboratory</title>')

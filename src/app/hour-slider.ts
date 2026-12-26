@@ -1,7 +1,7 @@
-/** @central The hour on screen. At rest it is only the time; pressed, it opens into the day around it, twelve hours to each side, coloured by how high the sun really stands here at each hour, and the time slides along it under the finger. */
+/** @central The hour on screen. At rest it is only the time; pressed, it opens into the day around it, twelve hours to each side, coloured by how high the sun really stands here at each hour, and the time slides along it under the finger. A tap that neither drags nor lingers opens the menu instead. */
 import { DAY_SECONDS } from '../engine/world/index.ts';
 
-export const HOUR_SLIDER = { widest: 960, ofWindow: 0.88, stops: 48, labelEvery: 3, keepsOffEnds: 0.03 } as const;
+export const HOUR_SLIDER = { widest: 960, ofWindow: 0.88, stops: 48, labelEvery: 3, keepsOffEnds: 0.03, tap: { reach: 6, milliseconds: 350 } } as const;
 
 type Rgb = readonly [number, number, number];
 const DAY_COLOURS: readonly (readonly [sunHeight: number, colour: Rgb])[] = [
@@ -23,6 +23,7 @@ export interface HourHands {
   readonly take: () => HeldHour;
   readonly drag: (seconds: number) => void;
   readonly letGo: () => void;
+  readonly tap: () => void;
 }
 
 export function dayColour(sunHeight: number): string {
@@ -32,6 +33,15 @@ export function dayColour(sunHeight: number): string {
   return `rgb(${from[1].map((value, channel) => Math.round(value + (to[1][channel]! - value) * share)).join(' ')})`;
 }
 
+interface Grip {
+  readonly from: number;
+  readonly since: number;
+  readonly track: number;
+  slid: number;
+  farthest: number;
+}
+
+export const isTap = (farthest: number, milliseconds: number): boolean => farthest <= HOUR_SLIDER.tap.reach && milliseconds <= HOUR_SLIDER.tap.milliseconds;
 export const slidTo = (pixels: number, track: number): number => Math.max(-track / 2, Math.min(track / 2, pixels));
 export const secondsAlong = (pixels: number, track: number): number => (pixels / track) * DAY_SECONDS;
 
@@ -55,11 +65,12 @@ function paintDay(day: HTMLElement, { hour, sunHeight }: HeldHour): void {
 
 export function bindHourSlider(slider: HTMLElement, hands: HourHands, signal: AbortSignal): void {
   const day = slider.querySelector<HTMLElement>('[data-day]')!;
-  let grip: { readonly from: number; readonly track: number; slid: number } | undefined;
+  let grip: Grip | undefined;
+  let wasTapped = false;
   slider.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     const track = Math.min(HOUR_SLIDER.widest, window.innerWidth * HOUR_SLIDER.ofWindow);
-    grip = { from: event.clientX, track, slid: 0 };
+    grip = { from: event.clientX, since: event.timeStamp, track, slid: 0, farthest: 0 };
     slider.setPointerCapture(event.pointerId);
     slider.style.setProperty('--track', `${track}px`);
     paintDay(day, hands.take());
@@ -70,7 +81,15 @@ export function bindHourSlider(slider: HTMLElement, hands: HourHands, signal: Ab
     const slid = slidTo(event.clientX - grip.from, grip.track);
     hands.drag(secondsAlong(slid - grip.slid, grip.track));
     grip.slid = slid;
+    grip.farthest = Math.max(grip.farthest, Math.abs(slid));
     slider.style.setProperty('--slid', `${slid}px`);
+  }, { signal });
+  slider.addEventListener('pointerup', (event) => {
+    wasTapped = grip !== undefined && event.isPrimary && isTap(grip.farthest, event.timeStamp - grip.since);
+  }, { signal });
+  slider.addEventListener('click', () => {
+    if (wasTapped) hands.tap();
+    wasTapped = false;
   }, { signal });
   slider.addEventListener('lostpointercapture', () => {
     grip = undefined;
