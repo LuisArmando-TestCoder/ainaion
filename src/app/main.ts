@@ -1363,6 +1363,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         triangles: stats.triangles,
         buildMilliseconds: timings,
         ruins: sanctuaries.growths(),
+        pouring: sanctuaries.pouringAt(walker.position)?.flow ?? 0,
         music: { song: listening.song, piece: listening.piece },
         portals: { stage: revealing.stage(), isOwned: making.isOwned(), help: making.help(), isChoosing: making.isChoosing(), offered: making.offered(), chosen: making.chosen(), ready: [...ways.ready().keys()], pair: making.pair() },
         doors: pair,

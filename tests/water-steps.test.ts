@@ -110,3 +110,13 @@ test('a splash asked for above the waterline is small, never empty', () => {
     assert.ok(renderWater(RATE, bubbles, slap, createRng(5)).length > 0);
   }
 });
+
+test('while a sanctuary pours, a wet limb sheds and drips nothing, and still sounds as it goes in', () => {
+  const limb = { limb: 'left', position: [0, 0, 0], waterDepth: 0.5, speed: 2 } as const;
+  const leaving = { ...limb, under: 0, crossing: 'out' } as unknown as Parameters<typeof limbSound>[0];
+  const entering = { ...limb, under: 0.1, crossing: 'in' } as unknown as Parameters<typeof limbSound>[0];
+  const bubblesOf = (moving: typeof leaving, mayDrip: boolean): number => limbSound(moving, DRY_LIMB, 1, () => 0.5, mayDrip).sound.bubbles.length;
+  assert.ok(bubblesOf(leaving, true) > 0);
+  assert.equal(bubblesOf(leaving, false), 0);
+  assert.ok(bubblesOf(entering, false) > 0);
+});

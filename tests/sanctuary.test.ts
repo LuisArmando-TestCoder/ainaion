@@ -11,7 +11,7 @@ import { SANCTUARY_ROOM, sanctuaryRooms, surfaceHeight } from '../src/engine/wor
 import { PLANET, TERRAIN, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { FULL_TURN } from '../src/engine/world/turns.ts';
 import { add, dot, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
-import { pouringLevels, pouringSplash } from '../src/app/audio/pouring-voice.ts';
+import { pouringLevels } from '../src/app/audio/pouring-voice.ts';
 
 const ruins = sanctuariesOf(WORLD_SEED);
 const CELL = 0.4;
@@ -122,11 +122,11 @@ test('a wall hides what is behind it, and a gate does not', () => {
   }
 });
 
-test('water is heard only while it pours, and stone only while it moves', () => {
-  assert.deepEqual(pouringLevels(null), { rush: 0, hiss: 0, grind: 0 });
-  const [rising, draining] = [true, false].map((isMoving) => pouringLevels({ at: [0, 0, 0], flow: 0.6, isMoving }));
-  assert.ok(rising!.rush > 0 && rising!.grind > 0 && draining!.rush === rising!.rush && draining!.grind === 0);
-  assert.equal(pouringSplash(null, 1, () => 0), null);
+test('a rising sanctuary is only a soft waterfall, heard while it pours', () => {
+  assert.deepEqual(pouringLevels(null), { rush: 0, hiss: 0 });
+  const [full, draining] = [1, 0.4].map((flow) => pouringLevels({ at: [0, 0, 0], flow }));
+  assert.ok(full!.rush > draining!.rush && draining!.rush > 0);
+  assert.ok(full!.rush < 0.5 && full!.hiss < full!.rush / 2);
 });
 
 test('a sanctuary is drawn at every zoom, from beside its tree to the whole planet, and only the planet itself hides it', () => {

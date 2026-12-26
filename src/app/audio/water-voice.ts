@@ -100,14 +100,14 @@ export function dropLanding(strength: number, depth: number, random: Random): { 
   };
 }
 
-export function limbSound(limb: LimbInWater, wetness: Wetness, seconds: number, random: Random): { readonly sound: WaterSound; readonly wetness: Wetness } {
+export function limbSound(limb: LimbInWater, wetness: Wetness, seconds: number, random: Random, mayDrip = true): { readonly sound: WaterSound; readonly wetness: Wetness } {
   const strength = share(limb.speed, WATER_STEPS.hardestSpeed);
   const stirring = share(limb.speed, WATER_STEPS.stirringSpeed) ** 2 * share(limb.under, WATER_STEPS.stirringDepth);
   const entry = limb.crossing === 'in' ? splash(strength, limb.waterDepth, random) : null;
-  const shed = limb.crossing === 'out' ? scattered(WATER_STEPS.shed * (0.3 + 0.7 * strength), WATER_STEPS.shedSeconds, largestBubble(0), random) : [];
+  const shed = mayDrip && limb.crossing === 'out' ? scattered(WATER_STEPS.shed * (0.3 + 0.7 * strength), WATER_STEPS.shedSeconds, largestBubble(0), random) : [];
   const stirred = Array.from({ length: wholeCount(WATER_STEPS.stirred * stirring * seconds, random) }, () => drawBubble(random() * seconds, WATER_STEPS.smallestRadius, largestBubble(limb.under), random));
   const dripping = limb.under > 0 ? 0 : limb.crossing === 'out' ? 1 : wetness.dripping * Math.exp(-seconds / WATER_STEPS.dripsDrySeconds);
-  const drips = limb.waterDepth > 0 ? Array.from({ length: wholeCount(WATER_STEPS.drips * dripping * seconds, random) }, () => drawBubble(random() * seconds, WATER_STEPS.smallestRadius, WATER_STEPS.dripRadius, random)) : [];
+  const drips = mayDrip && limb.waterDepth > 0 ? Array.from({ length: wholeCount(WATER_STEPS.drips * dripping * seconds, random) }, () => drawBubble(random() * seconds, WATER_STEPS.smallestRadius, WATER_STEPS.dripRadius, random)) : [];
   return {
     wetness: { dripping },
     sound: {

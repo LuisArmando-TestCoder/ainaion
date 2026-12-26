@@ -98,7 +98,7 @@ export function createSanctuaries(seed: number): Sanctuaries {
       const [x, , z] = toSanctuary(all[nearest]!, ears);
       const away = Math.max(1e-3, Math.sqrt(x * x + z * z));
       const { radius } = rampartOf(all[nearest]!.plan);
-      return { at: fromSanctuary(all[nearest]!, [(x / away) * radius, 1.5, (z / away) * radius]), flow: waking.pour, isMoving: waking.risen > 0 && waking.risen < 1 };
+      return { at: fromSanctuary(all[nearest]!, [(x / away) * radius, 1.5, (z / away) * radius]), flow: waking.pour };
     },
     newRipples: () => {
       const spots: Vec3[] = [];

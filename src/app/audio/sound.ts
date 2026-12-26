@@ -14,7 +14,7 @@ import { renderWater } from './bubbles.ts';
 import { createBatVoice, type HeardSqueak } from './bat-voice.ts';
 import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
-import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
+import { type Pouring, POURING, pouringLevels } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, isStep, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, dropLanding, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
 import { type HeardWhale } from './whale-loudness.ts';
@@ -229,10 +229,10 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
     bass.connect(middle).connect(place).connect(world);
     return { tone, level, bass, middle, place, wetness: DRY_LIMB };
   });
-  const wade = (limbs: readonly LimbInWater[], ears: Vec3, seconds: number, now: number): void => {
+  const wade = (limbs: readonly LimbInWater[], ears: Vec3, isPouring: boolean, seconds: number, now: number): void => {
     limbs.forEach((limb, index) => {
       const voice = wading[index]!;
-      const { sound, wetness } = limbSound(limb, voice.wetness, seconds, random);
+      const { sound, wetness } = limbSound(limb, voice.wetness, seconds, random, !isPouring);
       voice.wetness = wetness;
       const timbre = toneAt(limb.waterDepth);
       moveTo(voice.place, limb.position, now);
@@ -253,7 +253,6 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   };
   const rush = pouringBand('bandpass', POURING.rushHertz, POURING.rushSharpness);
   const hiss = pouringBand('bandpass', POURING.hissHertz, POURING.hissSharpness);
-  const grind = pouringBand('lowpass', POURING.grindHertz, 0.7);
   const hushTone = new BiquadFilterNode(context, { type: 'bandpass', frequency: 600, Q: CAVE_VOICE.sharpness });
   const hush = new GainNode(context, { gain: 0 });
   loopOf(random() * NOISE_SECONDS).connect(hushTone).connect(hush).connect(world);
@@ -261,14 +260,11 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
     hush.gain.setTargetAtTime(air?.hush ?? 0, now, CAVE_VOICE.followSeconds);
     if (air) hushTone.frequency.setTargetAtTime(air.hertz, now, CAVE_VOICE.followSeconds);
   };
-  const spill = (pouring: Pouring | null, seconds: number, now: number): void => {
+  const spill = (pouring: Pouring | null, now: number): void => {
     const levels = pouringLevels(pouring);
     follow(rush.gain, levels.rush, now, POURING.followSeconds);
     follow(hiss.gain, levels.hiss, now, POURING.followSeconds);
-    follow(grind.gain, levels.grind, now, POURING.followSeconds);
     if (pouring) moveTo(pouringPlace, pouring.at, now);
-    const splashed = pouringSplash(pouring, seconds, random);
-    if (splashed) pour(splashed, now, pouringPlace);
   };
 
   const giants = Array.from({ length: GIANT_VOICES }, () => {
@@ -354,10 +350,10 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
       }
       hearWhales(scape, seconds, now);
       blow(scape, now);
-      spill(scape.pouring, seconds, now);
+      spill(scape.pouring, now);
       hearCave(scape.cave, now);
       ringOff(scape.echo, now);
-      wade(scape.limbsInWater, scape.ears.position, seconds, now);
+      wade(scape.limbsInWater, scape.ears.position, scape.pouring !== null, seconds, now);
       tread(scape, seconds, now);
       duet.hear(scape.meeting, scape.ears.position);
       chimeVoice.hear(scape.shrines, scape.ears.position, scape.windAt, seconds);
