@@ -79,7 +79,7 @@ import { createEnding } from './ending.ts';
 import { createViewHeading, isMoving } from './view-heading.ts';
 import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
-import { DUET, type Listening, QUIET } from '../engine/music/index.ts';
+import { DUET, QUIET, type Told } from '../engine/music/index.ts';
 import { createListener, hasMusic } from './listening.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
@@ -557,7 +557,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let previous = snapshot();
   let hasArrived = false;
   let blend = 1;
-  let listening: Listening = QUIET;
+  let listening: Told = QUIET;
   let leapsAlone = 0;
   const openInHyperdrive = (): void => {
     if (!adventure.greatShipNear(simulation.walker().position)) return;
@@ -1257,7 +1257,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (heldSun !== null) planetTurn.face(heldSun, simulation.seconds());
     motion.step(frameSeconds, menu.isOpen() || laboratory.isOpen());
     sound.slow(motion.openness());
-    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0, piece: null, makesWay: 0 });
+    if (laboratory.isOpen()) sound.score({ ...listening, song: 'laboratory', power: 0, silence: 0, duet: 0, piece: null });
     sound.play();
     const here = simulation.walker().position;
     const clock = { ...simulation.clockAt(here), zone: timeZoneAt(here, home, WORLD_SEED) };

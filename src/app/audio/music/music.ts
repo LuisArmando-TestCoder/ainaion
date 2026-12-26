@@ -1,6 +1,6 @@
 /** @central The music as one instrument. `listen` takes what the world says each step, `play` runs once a frame: it asks the conductor for the notes that fall due, plays them and lets the mix glide. Only the high voices are sent to the echo; brass, middle and machine stay dry. Every voice is driven a little by a warm circuit of its own. The music keeps a clock of its own that runs a little faster when he hurries, and breathes with the feeling of the song, so its tempo can lean without breaking the bars; a machine keeps strict time. A song has its own gates, so an old one can leave while a new one arrives, and they are let go once they are silent. */
 import { createRng } from '../../../engine/rng/index.ts';
-import { createConductor, EMOTIONS, type Listening, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, type Song, SONGS, stepMood, type TimedNote, type Timbre, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
+import { createConductor, EMOTIONS, type PartHeard, QUIET, RESTED_MOOD, rubatoAt, type Song, SONGS, stepMood, type TimedNote, type Timbre, type Told, sway, type Voice, VOICE_NAMES } from '../../../engine/music/index.ts';
 import { createEnclosedEcho, type EchoShape } from '../enclosed-echo.ts';
 import { mixFor, swellsFor } from './mix.ts';
 import { playBlend, type Workshop } from './blend.ts';
@@ -37,8 +37,8 @@ export function shareIn(levels: Song['levels'], voice: Voice): number {
 }
 
 export interface Music {
-  readonly listen: (listening: Listening) => void;
-  readonly play: () => readonly TimedNote[];
+  readonly listen: (listening: Told) => void;
+  readonly play: (makesWay: number) => readonly TimedNote[];
 }
 
 interface Gates {
@@ -65,7 +65,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
   lowCut.connect(clearness).connect(wandering).connect(whole);
   VOICE_NAMES.filter((voice) => !RINGING.includes(voice)).forEach((voice) => driven(voice).connect(whole));
   const gates = new Map<number, Gates>();
-  let heard: Listening | null = null;
+  let heard: Told | null = null;
   let listening = QUIET;
   let played = 0;
   let tempo = 1;
@@ -139,10 +139,10 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
 
   return {
     listen: (now) => {
-      if (!heard) listening = now;
+      if (!heard) listening = { ...now, makesWay: 0 };
       heard = now;
     },
-    play: () => {
+    play: (makesWay) => {
       const now = context.currentTime;
       const passed = now - last;
       const seconds = Math.min(MUSIC.longestPause, passed);
@@ -150,7 +150,7 @@ export function createMusic(context: BaseAudioContext, into: AudioNode, noise: A
       echo.open();
       workshop.grains.open();
       played += passed * tempo;
-      listening = sway(listening, heard ?? QUIET, seconds);
+      listening = sway(listening, { ...(heard ?? QUIET), makesWay }, seconds);
       mood = stepMood(mood, listening, seconds);
       const { machine, feels } = SONGS[listening.song];
       const wanted = machine ? 0 : EMOTIONS[feels].rubato;

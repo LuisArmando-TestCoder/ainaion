@@ -1,18 +1,20 @@
-/** @central Plays the old pieces from their recordings. A recording is unpacked only when its piece begins and let go when it ends, at the rate it was pressed in, so it costs little memory and next to nothing while it sounds. */
-import { OLD_PIECES, type Listening, type OldPiece } from '../../../engine/music/index.ts';
+/** @central Plays the old pieces from their recordings. A recording is unpacked only when its piece begins and let go when it ends, at the rate it was pressed in, so it costs little memory and next to nothing while it sounds. `isSounding` goes by the clock of the recording itself, because the world's own clock stops in the menu and falls behind on a slow machine; the song steps back only while it is true. */
+import { OLD_PIECES, type OldPiece, type Told } from '../../../engine/music/index.ts';
 
 export const PRESSED = { hertz: 24000, followSeconds: 0.4, fadesSeconds: 1.2, letsGoSeconds: 7 } as const;
 
 export type Recordings = Readonly<Record<OldPiece, Uint8Array<ArrayBuffer>>>;
 
 export interface OldPiecePlayer {
-  readonly hear: (listening: Pick<Listening, 'piece' | 'pieceLevel' | 'duet'>) => void;
+  readonly hear: (listening: Pick<Told, 'piece' | 'pieceLevel' | 'duet'>) => void;
+  readonly isSounding: () => boolean;
 }
 
 interface Turning {
   readonly piece: OldPiece;
   readonly level: GainNode;
   source: AudioBufferSourceNode | null;
+  endsAt: number;
   isOver: boolean;
 }
 
@@ -23,13 +25,14 @@ export function createOldPieces(context: BaseAudioContext, into: AudioNode, reco
 
   const begin = (piece: OldPiece): Turning => {
     const level = new GainNode(context, { gain: 0 });
-    const made: Turning = { piece, level, source: null, isOver: false };
+    const made: Turning = { piece, level, source: null, endsAt: 0, isOver: false };
     void unpack(recordings[piece]).then((buffer) => {
       if (made.isOver) return;
       made.source = new AudioBufferSourceNode(context, { buffer });
       made.source.connect(level).connect(into);
       made.source.onended = () => level.disconnect();
       made.source.start();
+      made.endsAt = context.currentTime + buffer.duration;
     });
     return made;
   };
@@ -50,5 +53,6 @@ export function createOldPieces(context: BaseAudioContext, into: AudioNode, reco
       turning ??= begin(piece);
       turning.level.gain.setTargetAtTime(OLD_PIECES[piece].level * pieceLevel * (1 - duet), context.currentTime, PRESSED.followSeconds);
     },
+    isSounding: () => turning !== null && context.currentTime < turning.endsAt,
   };
 }

@@ -48,7 +48,7 @@ export async function recordMusic(name: string, seconds: number, power = 0): Pro
     const now = tick * STEP;
     void context.suspend((Math.round((now * RATE) / QUANTUM) * QUANTUM) / RATE).then(() => {
       music.listen({ ...QUIET, lungs: 0.5 - 0.5 * Math.cos((2 * Math.PI * now) / BREATH_SECONDS), ...scene(now) });
-      played.push(...music.play());
+      played.push(...music.play(0));
       return context.resume();
     });
   }

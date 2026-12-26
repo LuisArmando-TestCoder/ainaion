@@ -1,4 +1,4 @@
-/** @central How the being feels, as far as the music can tell. `Listening` is what the world says this moment. `sway` lets the world's values reach the music slowly, each in its own time, so nothing changes at once. `stepMood` turns them into slower ones still: energy follows how fast he moves, tiredness gathers while he breathes hard and leaves slowly while he rests, and noon calms. `power` is how important the moment is; brass and deep bass sound only as far as it goes. `silence` is the share of the music that a place takes away, `hush` the share of every other sound but his steps, `duet` how much two giants who sing to each other silence all but the air and the footsteps, `makesWay` how much the song steps back for an old piece, `piece` the old piece that plays in place of the song, if there is one, `pieceLevel` how much of it the place lets through, and `rise` how far the camera has climbed above the sounds of the world. */
+/** @central How the being feels, as far as the music can tell. `Told` is what the world says this moment, and `Listening` adds what only the ear knows: `makesWay`, how much the song steps back for an old piece that is really sounding. `sway` lets the world's values reach the music slowly, each in its own time, so nothing changes at once. `stepMood` turns them into slower ones still: energy follows how fast he moves, tiredness gathers while he breathes hard and leaves slowly while he rests, and noon calms. `power` is how important the moment is; brass and deep bass sound only as far as it goes. `silence` is the share of the music that a place takes away, `hush` the share of every other sound but his steps, `duet` how much two giants who sing to each other silence all but the air and the footsteps, `piece` the old piece that plays in place of the song, if there is one, `pieceLevel` how much of it the place lets through, and `rise` how far the camera has climbed above the sounds of the world. */
 import type { OldPiece } from './old-pieces.ts';
 import type { SongName } from './songs.ts';
 
@@ -9,7 +9,7 @@ export interface Hours {
   readonly midnight: number;
 }
 
-export interface Listening {
+export interface Told {
   readonly song: SongName;
   readonly pace: number;
   readonly tempo: number;
@@ -29,6 +29,9 @@ export interface Listening {
   readonly duet: number;
   readonly piece: OldPiece | null;
   readonly pieceLevel: number;
+}
+
+export interface Listening extends Told {
   readonly makesWay: number;
 }
 

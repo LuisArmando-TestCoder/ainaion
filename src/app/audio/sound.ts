@@ -1,7 +1,7 @@
 import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
-import { type Duet, type Listening, type SongName } from '../../engine/music/index.ts';
+import { type Duet, type SongName, type Told } from '../../engine/music/index.ts';
 import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
@@ -51,7 +51,7 @@ export interface Soundscape {
 
 export interface Sound {
   readonly update: (scape: Soundscape, seconds: number) => void;
-  readonly score: (listening: Listening) => void;
+  readonly score: (listening: Told) => void;
   readonly play: () => void;
   readonly setMuted: (isMuted: boolean) => void;
   readonly slow: (openness: number) => void;
@@ -375,7 +375,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
       oldPieces.hear(listening);
     },
     play: () => {
-      if (isHeard()) music.play();
+      if (isHeard()) music.play(oldPieces.isSounding() ? 1 : 0);
     },
     setMuted: (isMuted) => {
       scored.gain.setTargetAtTime(isMuted ? 0 : 1, context.currentTime, GLIDE_SECONDS);

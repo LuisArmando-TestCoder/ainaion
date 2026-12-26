@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { worldFor } from '../src/app/audio/music/mix.ts';
 import { type Around, createListener, hasMusic, LISTENING, shipSong, templeSilence, tempoFor, type Looking, type Whereabouts } from '../src/app/listening.ts';
 import { MOMENTS } from '../src/app/moments.ts';
-import { DUET, type Listening } from '../src/engine/music/index.ts';
+import { DUET, type Told } from '../src/engine/music/index.ts';
 import { add, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeAt, buildPlanet, CHAMBERS, gardenSites, nearestPlace, PLACES, PLANET, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
 
@@ -82,11 +82,11 @@ test('the ship has a song for each stage: parked, take-off, over the planet, spa
 });
 
 const UNDERGROUND = { inward: 30, square: 0, depth: 0, toGallery: 200 };
-const live = (seconds: number, where: (at: number) => Whereabouts, looking: Looking = NOTHING, air: (at: number) => typeof AIR = () => AIR): readonly Listening[] => {
+const live = (seconds: number, where: (at: number) => Whereabouts, looking: Looking = NOTHING, air: (at: number) => typeof AIR = () => AIR): readonly Told[] => {
   const hears = listener();
   return Array.from({ length: Math.round(seconds / STEP) }, (_, step) => hears.step(where(step * STEP), looking, air(step * STEP), STEP));
 };
-const loudest = (heard: readonly Listening[]): number => Math.max(...heard.map(({ power }) => power));
+const loudest = (heard: readonly Told[]): number => Math.max(...heard.map(({ power }) => power));
 
 test('every cave has a song, and never the song of the cave before', () => {
   const songs = CHAMBERS.map((_, depth) => listener().step({ ...at(HOME), cave: { ...UNDERGROUND, depth } }, NOTHING, AIR, STEP).song);
@@ -120,7 +120,7 @@ test('the first portal counts once he has stayed beyond it for a second, and onl
 test('the giant brings his own song and the brass, and meeting butterflies, medusas or the flock changes it', () => {
   const giant: Vec3 = add(NOTHING.eye, [0, 100, 0]);
   const beside: Vec3 = add(giant, [20, 0, 0]);
-  const watch = (looking: Partial<Looking>): readonly Listening[] => live(6, () => at(HOME), { ...NOTHING, giants: [giant], ...looking });
+  const watch = (looking: Partial<Looking>): readonly Told[] => live(6, () => at(HOME), { ...NOTHING, giants: [giant], ...looking });
   assert.equal(watch({}).at(-1)!.song, 'giant');
   assert.ok(loudest(watch({})) > 0.7);
   assert.equal(watch({ nightwings: [beside] }).at(-1)!.song, 'giant-butterflies');
@@ -145,7 +145,7 @@ test('the world falls silent under the music as the camera climbs, and boarding 
   assert.equal(aboard.at(-1)!.silence, 0);
 });
 
-const settled = (looking: Looking, around: typeof AIR | Around, where = at(HOME), seconds = 20): Listening => {
+const settled = (looking: Looking, around: typeof AIR | Around, where = at(HOME), seconds = 20): Told => {
   const hears = listener();
   return Array.from({ length: seconds / STEP }, () => hears.step(where, looking, around, STEP)).at(-1)!;
 };

@@ -1,7 +1,7 @@
 /** @central How everything begins, all by itself. The being walks into the white room, and as soon as it stands there the Wendigo rises where the camera looks, comes close and opens its door to the world. The being is led all along: it goes up to the Wendigo, waits, and walks through the door on its own to the place where the whales will pass before the sun. No key is needed and none changes anything. Only the camera is the player's, and it turns to the whales until the player looks around alone. Both sides of the door lead out towards them, so nobody comes out behind it. As soon as the body is clear of the door the camera follows it through, the Wendigo closes the door quickly from its own side, and at that moment the player is free and first-hints.ts tells how to walk and look. MEETING holds every number; main.ts gives this the room, the world and the camera. */
 import { add, cross, distanceBetween, dot, normalize, rotateAround, scale, smoothstep, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { type DoorSpot, type Monster, MONSTER, riseShare } from '../engine/life/index.ts';
-import { type Listening, QUIET } from '../engine/music/index.ts';
+import { QUIET, type Told } from '../engine/music/index.ts';
 import { doorPair, type Ground, type WalkerIntent, type WalkerState } from '../engine/physics/index.ts';
 import { letsThrough } from '../engine/world/index.ts';
 import type { Controls } from './input.ts';
@@ -136,7 +136,7 @@ export function createArrival({ direction, toward, look }: Destination, out: Vec
   };
 }
 
-export function meetingSong(host: Monster, being: Vec3): Listening {
+export function meetingSong(host: Monster, being: Vec3): Told {
   if (host.errand === 'sink') return QUIET;
   const dread = 1 - smoothstep(MONSTER.startlesWithin, MEETING.risesAt, distanceBetween(host.at, being));
   return { ...QUIET, song: 'wendigo', dread, power: MEETING.brass * riseShare(host) };
