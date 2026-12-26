@@ -121,15 +121,20 @@ function swingingOver(pose: BodyPose, side: Side, ground: Ground, up: Vec3, forw
 
 const CLEARING_PASSES = 4;
 
-function footClearOfSteps(pose: BodyPose, side: Side, ground: Ground, passes: number): BodyPose {
+const JOINTS_CLEAR = { ankle: 0, toe: 0 } as const;
+const SOLES_CLEAR = { ankle: LIMB.ankleHeight, toe: GAIT.toeClearance } as const;
+
+function footClearOfSteps(pose: BodyPose, side: Side, ground: Ground, over: Readonly<Record<'ankle' | 'toe', number>>, passes: number): BodyPose {
   const [ankle, toe] = [pose[`ankle${side}`], pose[`toe${side}`]];
-  const sunk = Math.max(groundAt(ground, ankle) - length(ankle), groundAt(ground, toe) - length(toe));
+  const sunk = Math.max(groundAt(ground, ankle) + over.ankle - length(ankle), groundAt(ground, toe) + over.toe - length(toe));
   if (passes === 0 || sunk <= 1e-3 || sunk > STEP_DOWN) return pose;
-  return footClearOfSteps(withAnkleMoved(pose, side, scale(normalize(ankle), sunk)), side, ground, passes - 1);
+  return footClearOfSteps(withAnkleMoved(pose, side, scale(normalize(ankle), sunk)), side, ground, over, passes - 1);
 }
 
-export function feetClearOfSteps(pose: BodyPose, ground: Ground): BodyPose {
-  return SIDES.reduce((moved, side) => footClearOfSteps(moved, side, ground, CLEARING_PASSES), pose);
+const NO_BOARDS = (): boolean => false;
+
+export function feetClearOfSteps(pose: BodyPose, ground: Ground, isOverBoards: (point: Vec3) => boolean = NO_BOARDS): BodyPose {
+  return SIDES.reduce((moved, side) => footClearOfSteps(moved, side, ground, isOverBoards(pose[`toe${side}`]) ? SOLES_CLEAR : JOINTS_CLEAR, CLEARING_PASSES), pose);
 }
 
 export function rideOverSteps(ride: StepRide, pose: BodyPose, walker: WalkerState, ground: Ground, planted: readonly Side[], seconds: number): { readonly ride: StepRide; readonly pose: BodyPose } {

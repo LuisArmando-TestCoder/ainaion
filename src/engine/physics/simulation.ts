@@ -406,7 +406,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, planted, seconds);
     riding = ridden.ride;
     const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(dodging.hold(ridden.pose, walker, seconds), room), room);
-    const reached = offTheGround ? besides : feetClearOfSteps(besides, footing);
+    const reached = offTheGround ? besides : feetClearOfSteps(besides, footing, timbers?.holds);
     const body = stepRagdoll(ragdoll, target, reached, seconds, room, offTheGround);
     target = reached;
     ragdoll = body.state;
@@ -417,7 +417,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const coming = joined(ragdoll.pose, moving, seconds);
     [steadyBefore, steady] = [steady, heldSteady(steadyBefore, steady, coming.pose, seconds)];
     const clear = walker.hold ? steady : limbsOutOfWalls(steady, isRighting ? roomAround(floor, { ...walker, blocked: false }) : room);
-    const moved = liftedClearOfGround(offTheGround ? clear : feetClearOfSteps(clear, footing), room);
+    const moved = liftedClearOfGround(offTheGround ? clear : feetClearOfSteps(clear, footing, timbers?.holds), room);
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
     if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };
     if (gliding.stage() === 'turning' || gliding.stage() === 'open' || gliding.stage() === 'taking') book.putAway();
