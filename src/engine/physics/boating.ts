@@ -163,10 +163,12 @@ function carriedWalker(walker: WalkerState, boat: BoatState, side: 1 | -1, share
   const stood = scale(beside, Math.max(land.under(beside).radius, SEA - SWIM.depth));
   const sat = scale(normalize(rowerSeat(boat)), SEA + BOARDING.followedOverSea);
   const position = mix(stood, sat, share);
-  const forward = normalize(tangentPart(rotateAround(boat.bow, boat.up, side * (1 - share) * (Math.PI / 2)), position));
+  const forward = normalize(tangentPart(rotateAround(boat.bow, boat.up, side * (1 - share) * (Math.PI / 2)), normalize(position)));
   const depth = SEA - land.under(beside).radius;
   return { ...walker, position, forward, speed: surgeOf(boat) * share, fallSpeed: 0, phase: 0, blocked: false, grounded: true, slope: 0, sideSlope: 0, slide: 0, swim: depth >= SWIM.depth ? 1 - share : 0, wading: Math.max(0, Math.min(1, depth / SWIM.depth)) * (1 - share), air: 0, airJumps: 0, feat: 'none', featProgress: 0, ledge: null };
 }
+
+const facingAsHeSat = (walker: WalkerState): WalkerState => ({ ...walker, forward: scale(walker.forward, -1) });
 
 const sideOf = (boat: BoatState, walker: WalkerState): 1 | -1 => (dot(sub(walker.position, scale(boat.up, SEA)), portOf(boat)) < 0 ? -1 : 1);
 
@@ -304,7 +306,7 @@ export function createBoating(moorings: readonly Mooring[], land: Ground, kept: 
         const share = eased((at - BOARDING.camera.from) / (BOARDING.camera.to - BOARDING.camera.from));
         const hasLeft = crossing === null && now.way < 0;
         const carried = carriedWalker(walker, boat, now.side, share, land);
-        const ride = { ...shared, ...reached, walker: carried, load, effort: 0.3 * load.share, hasLeft };
+        const ride = { ...shared, ...reached, walker: hasLeft ? facingAsHeSat(carried) : carried, load, effort: 0.3 * load.share, hasLeft };
         if (hasLeft) [aboard, load, shove] = [null, NO_LOAD, 0];
         return ride;
       }

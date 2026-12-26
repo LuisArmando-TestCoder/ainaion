@@ -8,10 +8,11 @@ import { STILL, steerIntent } from '../src/app/steering.ts';
 import { SWIM } from '../src/engine/anim/swim.ts';
 import { JOINTS, type BodyPose } from '../src/engine/body/anatomy.ts';
 import { FIGURE_VERTEX_BYTES, parseFigureMesh } from '../src/engine/body/figure-mesh.ts';
+import { frameOf } from '../src/engine/body/frames.ts';
 import { DRAWN_BONES } from '../src/engine/body/hand-rig.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { boneDualQuaternions, skinVertex } from '../src/engine/body/skinning.ts';
-import { cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BOAT_ROW_FLOATS, BOARDING, createBoating, type Boating, type OarCommands, ROWS_PER_BOAT } from '../src/engine/physics/boating.ts';
 import { bladeAt, oarPlaced, overHull, hullPlaced, placedInside, placedPoint, PORT, portOf, STARBOARD, surgeOf } from '../src/engine/physics/rowboat.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
@@ -289,6 +290,39 @@ test('from behind the stern or before the bow the being goes round the hull to g
     row(pull(0, 0), 0.3);
     assert.ok(simulation.stepAboard());
     settled({ simulation, boating, row }, true);
+  }
+});
+
+test('getting out ends the way he faces, however the boat lies to the shore: he never spins round once he stands', () => {
+  const DEGREE = Math.PI / 180;
+  const facingOf = (simulation: Simulation): Vec3 => normalize(tangentPart(frameOf(simulation.body(), 'pelvis').forward, normalize(simulation.body().pelvis)));
+  const turnBetween = (from: Vec3, to: Vec3): number => Math.acos(Math.min(1, dot(from, to))) / DEGREE;
+  for (const depth of [0.05, 0.6, 1.6]) {
+    for (const heading of [0, 70, 180, 250]) {
+      for (const side of [1, -1] as const) {
+        const bow = rotateAround(BOW, UP, heading * DEGREE);
+        const port = cross(UP, bow);
+        const shore: Ground = { under: (direction) => ({ radius: SEA - depth + Math.max(-1, Math.min(1, direction[1] * SEA * 0.2)) }), sea: SEA };
+        const boating = createBoating([{ up: UP, bow }], shore, []);
+        const simulation = createSimulation(shore, normalize(add(scale(UP, SEA), scale(port, side * 1.4))), scale(port, -side), undefined, boating);
+        const row = (oars: OarCommands, seconds: number): void => {
+          for (let t = 0; t < seconds; t += STEP) simulation.step({ forward: 0, turn: 0, oars }, STEP);
+        };
+        row(pull(0, 0), 0.3);
+        assert.ok(simulation.stepAboard());
+        settled({ simulation, boating, row }, true);
+        row(pull(0, 0), 1.6);
+        assert.ok(simulation.stepAboard());
+        settled({ simulation, boating, row }, false);
+        const name = `${depth} m deep, bow at ${heading}, side ${side}`;
+        const stood = facingOf(simulation);
+        assert.ok(turnBetween(stood, simulation.walker().forward) < 5, `${name}: he is taken to face ${turnBetween(stood, simulation.walker().forward).toFixed(0)} degrees away from where his body does`);
+        for (let t = 0; t < 2; t += STEP) {
+          row(pull(0, 0), STEP / 2);
+          assert.ok(turnBetween(stood, facingOf(simulation)) < 8, `${name}: turned ${turnBetween(stood, facingOf(simulation)).toFixed(0)} degrees on his own, ${t.toFixed(2)} s after getting out`);
+        }
+      }
+    }
   }
 });
 
