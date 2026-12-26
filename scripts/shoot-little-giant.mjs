@@ -96,6 +96,19 @@ const SCENES = {
     await snap('beyond');
     await unwatch();
   },
+  home: async () => {
+    await befriend();
+    await goTo('giant');
+    for (let half = 0; half < 180 && !(await state()).littleGiant.isHome; half++) await advance(0.5);
+    await advance(30);
+    await goTo('little-giant');
+    await advance(0.5);
+    await snap('home');
+    await advance(1);
+    await watchPet(3.4, 0.6, 2.2);
+    await snap('home-near');
+    await unwatch();
+  },
   meets: async () => { await befriend(); await goTo('giant'); await advance(9); await snap('meets'); await watchPet(2.2, 0.2, -2.4); await snap('sings'); await unwatch(); },
 };
 for (const name of chosen.split(',')) await SCENES[name]();

@@ -58,7 +58,7 @@ function walkTo({ pet, friend, doors = () => null, each }: Trip, ground: () => G
 function stepWith(pet: LittleGiant, friend: Walked, speed: number, { crossed = null, doors = null, each, second = 0 }: { crossed?: Crossing | null; doors?: PortalPair | null; each?: Trip['each'] | undefined; second?: number } = {}): void {
   const before = pet.placed();
   const was = pet.at()!;
-  pet.step({ friend: { ...friend, speed, head: add(friend.at, scale(normalize(friend.at), 1.6)), isOnFoot: true }, crossed, doors, isSeen: () => false, wind: STILL_AIR, song: null }, STEP);
+  pet.step({ friend: { ...friend, speed, head: add(friend.at, scale(normalize(friend.at), 1.6)), isOnFoot: true }, crossed, doors, isSeen: () => false, wind: STILL_AIR, song: null, parent: null }, STEP);
   each?.(before, pet.placed(), second, distanceBetween(was, pet.at()!) > 1);
 }
 

@@ -28,11 +28,18 @@ export interface LegInWater {
   readonly speed: number;
 }
 
+export interface GiantTrail {
+  readonly at: Vec3;
+  readonly heading: Vec3;
+  readonly speed: number;
+}
+
 export interface Giant {
   readonly route: Route;
   readonly travelled: () => number;
   readonly middle: () => Vec3;
   readonly beak: () => Vec3;
+  readonly trail: (metresBehind: number) => GiantTrail;
   readonly stands: () => number;
   readonly steps: () => readonly GiantStep[];
   readonly lastStep: (leg: LegName) => number;
@@ -120,6 +127,7 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
   let steps: readonly GiantStep[] = [];
   let legs: readonly LegInWater[] = [];
   let stands = 0;
+  let pace = 1;
   const beakBone = giantBone(asset, 'beak');
 
   const middle = (): Vec3 => {
@@ -151,6 +159,10 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
     travelled: () => travelled,
     middle,
     beak: () => placed?.places[beakBone] ?? middle(),
+    trail: (metresBehind) => {
+      const { up, ahead } = route.at(travelled - metresBehind);
+      return { at: scale(up, terrain.under(up).radius), heading: ahead, speed: giantSpeed * pace };
+    },
     stands: () => stands,
     steps: () => steps,
     lastStep: (leg) => cycleOf(leg, travelled).step,
@@ -168,7 +180,8 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
     },
     step: (seconds, windAt, eyes, rest) => {
       const before = travelled;
-      travelled += giantSpeed * rest.pace * seconds;
+      pace = rest.pace;
+      travelled += giantSpeed * pace * seconds;
       elapsed += seconds;
       steps = [...stepsBetween(before, travelled), ...putDownBetween(stands, rest.stands)];
       stands = rest.stands;
@@ -185,11 +198,11 @@ function createGiant(asset: GiantAsset, route: Route, terrain: GiantTerrain, blo
       placed = now;
     },
     keep: () => {
-      const kept = { travelled, elapsed, legs, stands };
+      const kept = { travelled, elapsed, legs, stands, pace };
       const placedKept = placed && keepPlaced(placed);
       const restoreLoose = placed && loose.keep();
       return () => {
-        ({ travelled, elapsed, legs, stands } = kept);
+        ({ travelled, elapsed, legs, stands, pace } = kept);
         placed = placedKept?.();
         steps = [];
         restoreLoose?.();

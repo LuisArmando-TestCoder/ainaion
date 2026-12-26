@@ -1,4 +1,4 @@
-/** @central The little white giant in the world. It waits at its place until its friend comes close enough to touch it, and from then on it goes where he goes: beside him, along the way he walked, and through every portal he takes. Where it cannot follow, because he flew off or climbed too far, it is lost, and it finds him again: it comes up from behind, out of his sight, as soon as he is on foot. Halfway through a portal it is drawn twice, each half cut at its own side. */
+/** @central The little white giant in the world. It waits at its place until its friend comes close enough to touch it, and from then on it goes where he goes: beside him, along the way he walked, and through every portal he takes. Where it cannot follow, because he flew off or climbed too far, it is lost, and it finds him again: it comes up from behind, out of his sight, as soon as he is on foot. While it sings with a great giant it stands still, whatever its friend does. After the song `goHome` gives it to the great one, its parent, and from then on it follows that one round the world in the same way. Halfway through a portal it is drawn twice, each half cut at its own side. */
 import type { GiantCapsule } from '../life/giant/shape.ts';
 import { carriedGiant, packGiantBones } from '../life/giant/bones.ts';
 import type { PlacedGiant } from '../life/giant/body.ts';
@@ -7,7 +7,7 @@ import type { GiantAsset } from '../life/giant/rig.ts';
 import { createLittleBody } from '../life/little-giant/body.ts';
 import { type Course, createLittleFeet, runningShare } from '../life/little-giant/gait.ts';
 import { type CanWalk, type Heel, heelAt, type HeelWalk, type Leader, stepHeel, throughGate, trailMetres, withCrumb, withGate } from '../life/little-giant/heel.ts';
-import { HEEL, LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
+import { HEEL, HOMECOMING, LITTLE_GIANT, TOGETHER } from '../life/little-giant/plan.ts';
 import type { Restore } from '../math/restore.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { crossingOf, inHole, isPassable } from '../world/portal-crossing.ts';
@@ -20,6 +20,10 @@ export interface LittleFriend extends Leader {
   readonly isOnFoot: boolean;
 }
 
+export interface LittleParent extends Leader {
+  readonly head: Vec3;
+}
+
 export interface LittleWorld {
   readonly friend: LittleFriend;
   readonly crossed: Crossing | null;
@@ -27,6 +31,7 @@ export interface LittleWorld {
   readonly isSeen: (at: Vec3) => boolean;
   readonly wind: Vec3;
   readonly song: { readonly to: Vec3; readonly share: number } | null;
+  readonly parent: LittleParent | null;
 }
 
 export interface LittleCopy {
@@ -38,7 +43,9 @@ export interface LittleGiant {
   readonly waitAt: (place: Vec3, facing: Vec3) => void;
   readonly befriend: () => void;
   readonly call: () => void;
+  readonly goHome: () => void;
   readonly isFriend: () => boolean;
+  readonly isHome: () => boolean;
   readonly at: () => Vec3 | null;
   readonly beak: () => Vec3;
   readonly presence: () => number;
@@ -80,6 +87,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
   let stuckFor = 0;
   let gateFor = 0;
   let lostFor = 0;
+  let isHome = false;
   let noises: readonly Noise[] = [];
   const course = (): Course => {
     const up = normalize(at);
@@ -124,9 +132,13 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     gateFor = 0;
   };
 
-  const notice = ({ friend, crossed }: LittleWorld): void => {
+  const leaderOf = (world: LittleWorld): LittleWorld => {
+    if (!isHome || !world.parent) return world;
+    return { ...world, friend: { ...world.parent, at: onFloor(world.parent.at), isOnFoot: true }, crossed: null };
+  };
+  const notice = ({ friend, crossed, song }: LittleWorld): void => {
     const hasJumped = friendWas !== null && !crossed && distanceBetween(friendWas, friend.at) > TOGETHER.jump;
-    const isFollowed = bond === 'following';
+    const isFollowed = bond === 'following' && !song;
     if (crossed && friendWas && isFollowed) {
       const { entry } = crossed;
       const across = clamped(inPortal(entry, friendWas)[0], 0.5 - entry.width / 2, entry.width / 2 - 0.5);
@@ -178,11 +190,12 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     if (free) at = standing = free;
   };
 
-  const follow = (walk: HeelWalk | null, { friend, doors }: LittleWorld, seconds: number): void => {
+  const follow = (walk: HeelWalk | null, { friend, doors, song }: LittleWorld, seconds: number): void => {
     const before = at;
     const goal = walk && tangentPart(sub(walk.to, at), normalize(at));
-    const facesFriend = !walk && dot(ahead, friend.heading) < Math.cos(2 * TOGETHER.turnsToFriendBeyond) ? friend.heading : null;
-    const angle = turnTo(goal && length(goal) > 0.05 ? normalize(goal) : facesFriend, LITTLE_GIANT.turnRate * (1 + runningShare(speed)), seconds);
+    const wanted = song ? normalize(tangentPart(sub(song.to, at), normalize(at))) : friend.heading;
+    const faces = !walk && dot(ahead, wanted) < Math.cos((song ? 1 : 2) * TOGETHER.turnsToFriendBeyond) ? wanted : null;
+    const angle = turnTo(goal && length(goal) > 0.05 ? normalize(goal) : faces, LITTLE_GIANT.turnRate * (1 + runningShare(speed)), seconds);
     const isDeep = ground.under(normalize(at)).radius < length(at) - 0.05;
     const pace = walk ? Math.min(walk.metresPerSecond, isDeep ? LITTLE_GIANT.wadingPace : Infinity) * Math.max(0, Math.cos(Math.min(Math.PI, Math.abs(angle) * 1.15))) : 0;
     speed += clamped(pace - speed, -LITTLE_GIANT.braking * seconds, LITTLE_GIANT.acceleration * (1 + friend.speed / 3) * seconds);
@@ -199,7 +212,8 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
   const isLost = (friend: LittleFriend): boolean => {
     if (gates.length > 0) return gateFor > TOGETHER.gateSeconds;
     const metres = distanceBetween(at, friend.at);
-    return metres > TOGETHER.lostBeyond || trailMetres(at, heel) > 2 * TOGETHER.lostBeyond || (stuckFor > TOGETHER.stuckSeconds && metres > TOGETHER.stuckBeyond);
+    const most = isHome ? HOMECOMING.lostBeyond : TOGETHER.lostBeyond;
+    return metres > most || trailMetres(at, heel) > 2 * most || (stuckFor > TOGETHER.stuckSeconds && metres > TOGETHER.stuckBeyond);
   };
   const find = ({ friend, isSeen, doors }: LittleWorld): void => {
     if (!friend.isOnFoot) return;
@@ -223,6 +237,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     if (friend.isOnFoot && metres < TOGETHER.touches) bond = 'following';
   };
 
+  const isFriend = (): boolean => !isHome && (bond === 'following' || bond === 'lost');
   const lookedAt = (friend: LittleFriend): Vec3 | null => {
     if (bond === 'waiting') return distanceBetween(friend.at, at) < TOGETHER.greetsWithin ? friend.head : null;
     return heel.isResting ? friend.head : null;
@@ -230,19 +245,26 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
   return {
     waitAt: (spot, facing) => {
       place(spot, facing);
-      [bond, presence] = ['waiting', 1];
+      [bond, presence, isHome] = ['waiting', 1, false];
     },
     befriend: () => {
       if (bond === 'waiting') bond = 'following';
     },
     call: () => {
-      if (bond === 'following' || bond === 'lost') [bond, wake] = ['lost', []];
+      if (isFriend()) [bond, wake] = ['lost', []];
     },
-    isFriend: () => bond === 'following' || bond === 'lost',
+    goHome: () => {
+      if (!isFriend()) return;
+      isHome = true;
+      [heel, gates, wake, friendWas, stuckFor, gateFor] = [heelAt(at), [], [], null, 0, 0];
+    },
+    isFriend,
+    isHome: () => isHome,
     at: () => (bond === 'absent' ? null : at),
     beak: body.beak,
     presence: () => (bond === 'absent' || bond === 'lost' ? 0 : presence),
-    step: (world, seconds) => {
+    step: (seen, seconds) => {
+      const world = leaderOf(seen);
       const { friend } = world;
       noises = [];
       notice(world);
@@ -255,6 +277,8 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
       if (bond === 'waiting') {
         if (distanceBetween(at, friend.at) > TOGETHER.steppedWithin) return;
         wait(friend, seconds);
+      } else if (world.song) {
+        follow(null, world, seconds);
       } else {
         const { heel: now, walk } = stepHeel(heel, at, friend, walksBetween(world.doors), seconds);
         heel = now;
@@ -288,10 +312,10 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     capsules: () => shape(body.placed()),
     noises: () => noises,
     keep: () => {
-      const kept = { bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, standing };
+      const kept = { bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, isHome, standing };
       const restores = bond === 'absent' ? [] : [feet.keep(), body.keep()];
       return () => {
-        ({ bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, standing } = kept);
+        ({ bond, at, ahead, speed, turning, presence, heel, gates, wake, friendWas, stuckFor, gateFor, lostFor, isHome, standing } = kept);
         noises = [];
         restores.forEach((restore) => restore());
       };

@@ -19,7 +19,7 @@ export * from './little-giant/body.ts';
 export { type Course, type LittleFeet, createLittleFeet, runningShare } from './little-giant/gait.ts';
 export { type Crumb, type Heel, type HeelWalk, type Leader, heelAt, stepHeel, throughGate, trailMetres, withCrumb, withGate } from './little-giant/heel.ts';
 export * from './little-giant/meeting.ts';
-export { GIANT_MEETING, HEEL, LITTLE_GAIT, LITTLE_GIANT, TOGETHER } from './little-giant/plan.ts';
+export { GIANT_MEETING, HEEL, HOMECOMING, LITTLE_GAIT, LITTLE_GIANT, TOGETHER } from './little-giant/plan.ts';
 export * from './hearing.ts';
 export * from './limb-motor.ts';
 export * from './mind.ts';

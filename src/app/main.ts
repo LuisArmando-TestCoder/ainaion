@@ -10,8 +10,8 @@ import { SWIM } from '../engine/anim/index.ts';
 import { DRAWN_BONES, lungFill, parseFigureMesh } from '../engine/body/index.ts';
 import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench, timed } from '../engine/clock/index.ts';
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
-import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare } from '../engine/life/index.ts';
-import { add, anyPerpendicular, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
+import { createNewts, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
+import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { carriedPose, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant } from '../engine/physics/index.ts';
 import { CAVE_MOUTH, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelters, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
@@ -112,6 +112,7 @@ const STILL_AIR: Vec3 = [0, 0, 0];
 const HOST_SHADOW_RADIUS = 0.16;
 const COMES_FIRST: readonly PassName[] = ['wendigo', 'brea', 'portal'];
 const FIRST_ROCK_RADIUS = 5;
+const HOMECOMING_VIEW = { behindMetres: 9, besideMetres: 2.5 } as const;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
 const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
@@ -353,6 +354,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const littleGiant = createLittleGiant(giantAsset, simulation.groundUnder, simulation.walker().position);
   const shownLittleGiant = createShownLittleGiant(littleGiant, giantAsset, caveView);
   const meetings = createMeetings(DUET.seconds);
+  let parent: number | null = null;
   const obstacles = createNightwingObstacles(giants, wendigo);
   const nightwings = createNightwings({ seed, groundRadius: (up) => Math.max(SEA_RADIUS, radiusUnder(up)), holds: rocks.holds, trees: forest.plots });
   const motion = createMenuMotion(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -472,7 +474,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const watchHalls = (): void => {
     const { position } = simulation.walker();
     const { eye, target } = travel.inBeingSpace(camera.pose());
-    hallMeeting.step({ being: position, eye, toward: sub(target, eye), isInHalls: caverns.holds(position), waiting: littleGiant.isFriend() ? null : littleGiant.at(), host: simulation.monster() });
+    hallMeeting.step({ being: position, eye, toward: sub(target, eye), isInHalls: caverns.holds(position), waiting: littleGiant.isFriend() || littleGiant.isHome() ? null : littleGiant.at(), host: simulation.monster() });
   };
   let picked: Way | undefined;
   let arches = archesInPlay();
@@ -622,11 +624,20 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (help !== 'none') gliderElement.dataset.shows = help;
   };
   let awaitedPlace: 'gallery' | 'little-giant' | undefined;
+  const watchHomecoming = (parentIndex: number): boolean => {
+    const { at, heading: way } = giants.each[parentIndex]!.trail(HOMECOMING.behindMetres);
+    const aside = scaled(cross(way, normalize(at)), HOMECOMING_VIEW.besideMetres);
+    const place = add(at, add(scaled(way, -HOMECOMING_VIEW.behindMetres), aside));
+    arriveAt(normalize(place), sub(at, place));
+    input.lookTo(0, CAVE_PLAY.lookUp);
+    return true;
+  };
   const visitLittleGiant = (): boolean => {
     if (littleGiant.isFriend()) {
       littleGiant.call();
       return true;
     }
+    if (littleGiant.isHome() && parent !== null) return watchHomecoming(parent);
     const waits = cavePlay.littleOnesPlace(caveRoom);
     if (!waits) return enterCaves('gallery');
     perchAt(add(waits.at, scaled(waits.facing, CAVE_PLAY.before.little)), scaled(waits.facing, -1));
@@ -965,6 +976,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     );
     sound.score(listening);
   };
+  const goHomeAfterTheSong = (): void => {
+    const sungWith = meetings.sungWith();
+    if (sungWith === null) return;
+    parent = sungWith;
+    littleGiant.goHome();
+  };
   const stepLittleGiant = (crossed: Crossing | null, meeting: GiantMeeting | null, seconds: number): void => {
     const walker = simulation.walker();
     const { eye, target } = travel.inBeingSpace(camera.pose());
@@ -976,6 +993,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       isSeen: (at) => dot(normalize(sub(at, eye)), looking) > LITTLE_SHOWN.seenWithin && sight.clear(eye, at),
       wind: simulation.wind.at(walker.position),
       song: meeting && { to: meeting.big, share: singingShare(meeting) },
+      parent: parent === null ? null : { ...giants.each[parent]!.trail(HOMECOMING.behindMetres), head: giants.each[parent]!.beak() },
     }, seconds);
     shownLittleGiant.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, seconds);
   };
@@ -1084,6 +1102,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const meeting = meetings.now();
     stepLittleGiant(crossed, meeting, seconds);
     giants.attend(meetings.step(littleGiant.isFriend() && littleGiant.presence() > 0 ? littleGiant.beak() : null, giants.each.map((giant) => ({ middle: giant.middle(), beak: giant.beak() })), seconds)?.little ?? null);
+    goHomeAfterTheSong();
     const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival && !adventure.isLed();
     const { position: feet, forward, grounded } = simulation.walker();
     revealing.step({ feet, forward, eye: seen.eye }, isFreeOnFoot, seconds);
@@ -1295,7 +1314,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         monster: monsterState(simulation),
         meeting: isInRoom || arrival ? { isInRoom, holdsCamera: holdsCamera(), ...monsterState(room.simulation), besideBeing: hostBesideBeing(), atDoor: atHostsDoor() } : null,
         giants: giants.each.map((giant, index) => ({ metres: Number(distanceBetween(giant.middle(), walker.position).toFixed(1)), awake: giant.isAwake(), travelled: Number(giant.travelled().toFixed(1)), levels: shownGiants.shown(0, 1)[index]!.levels.map(({ level }) => level) })),
-        littleGiant: { isFriend: littleGiant.isFriend(), presence: littleGiant.presence(), at: littleGiant.at(), meeting: meetings.now()?.secondsIn ?? null },
+        littleGiant: { isFriend: littleGiant.isFriend(), isHome: littleGiant.isHome(), presence: littleGiant.presence(), at: littleGiant.at(), meeting: meetings.now()?.secondsIn ?? null },
         nightwings: nightwings.flocks().map((flock) => ({ isFrightened: flock.isFrightened(), metres: Number(distanceBetween(flock.middle(), walker.position).toFixed(1)) })),
         creatures: simulation.creatures().map((creature) => ({ mood: creature.mind.chore ?? creature.mind.mood, metres: Number(distanceBetween(headOf(creature), walker.position).toFixed(1)) })),
       };

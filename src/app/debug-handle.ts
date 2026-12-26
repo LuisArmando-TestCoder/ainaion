@@ -32,7 +32,7 @@ export interface DebugState {
   readonly monster: { readonly errand: string; readonly metres: number; readonly openness: number };
   readonly meeting: { readonly isInRoom: boolean; readonly holdsCamera: boolean; readonly errand: string; readonly metres: number; readonly openness: number; readonly besideBeing: number; readonly atDoor: AtDoor | null } | null;
   readonly giants: readonly { readonly metres: number; readonly awake: boolean; readonly travelled: number; readonly levels: readonly number[] }[];
-  readonly littleGiant: { readonly isFriend: boolean; readonly presence: number; readonly at: readonly number[] | null; readonly meeting: number | null };
+  readonly littleGiant: { readonly isFriend: boolean; readonly isHome: boolean; readonly presence: number; readonly at: readonly number[] | null; readonly meeting: number | null };
   readonly nightwings: readonly { readonly isFrightened: boolean; readonly metres: number }[];
   readonly creatures: readonly { readonly mood: string; readonly metres: number }[];
 }
