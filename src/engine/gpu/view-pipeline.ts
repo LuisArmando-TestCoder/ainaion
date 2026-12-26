@@ -253,7 +253,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
     const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
     if (runs('wendigo')) wendigo.draw(pass);
-    const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass) : 0));
+    const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass, view) : 0));
     const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
     const giantTriangles = runs('giants') ? giants.draw(pass, 'land') + giantWater.draw(pass) : 0;
     outside(() => {
@@ -328,9 +328,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const burning: Stage = ({ scene, output, region, runs, encoder }) => {
+  const burning: Stage = ({ view, scene, output, region, runs, encoder }) => {
     if (runs('embers')) embers.draw(encoder(), scene, output, region);
-    if (runs('plumes')) plumes.draw(encoder(), scene, output, region);
+    if (runs('plumes')) plumes.draw(encoder(), view, scene, output, region);
     if (runs('traces')) traces.draw(encoder(), scene, output, region);
     return {};
   };

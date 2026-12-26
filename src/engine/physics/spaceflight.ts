@@ -152,8 +152,8 @@ function land(craft: Craft, space: FlightSpace, seconds: number): Craft {
   return share >= 1 ? { ...standingCraft({ at: descent.to, turn: descent.toTurn }), spool: flying.spool } : flying;
 }
 
-export function beginLanding(craft: Craft, to: Vec3, up: Vec3 = normalize(to)): Craft {
-  const { metresPerSecond, briefest, longest } = SPACEFLIGHT.landing;
+export function beginLanding(craft: Craft, to: Vec3, up: Vec3 = normalize(to), briefest: number = SPACEFLIGHT.landing.briefest): Craft {
+  const { metresPerSecond, longest } = SPACEFLIGHT.landing;
   const seconds = clamped((distanceBetween(craft.at, to) + length(craft.velocity)) / metresPerSecond, briefest, longest);
   const ahead = tangentPart(noseOf(craft), up);
   const facing = length(ahead) > 0.1 ? ahead : tangentPart(topOf(craft), up);

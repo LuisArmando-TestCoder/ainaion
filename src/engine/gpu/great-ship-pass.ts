@@ -1,17 +1,25 @@
 /** @central Draws the wrecks and the great ship built from them, block by block, inside the pass of the land, so they share its depth, shadows and air. A piece that is not in the world is skipped by its power being below zero, and while no piece is, nothing is drawn. */
 import { renderPipeline } from './late-pipeline.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
+import type { Capsule } from '../math/capsule.ts';
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { Pose } from '../math/pose.ts';
-import { scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { GREAT_PIECES } from '../world/great-ship.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
+import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { greatShipWgsl, PAINTS_EACH } from './shaders/great-ship.wgsl.ts';
 import { PRISM_FLOATS, prismFloats, verticesOf } from './ship-pass.ts';
 import type { ShipSkin } from './ship-skin.ts';
 import type { WorldResources } from './world-resources.ts';
 
+type Lens = Pick<FrameView, 'camera' | 'viewProjection'>;
+
 export const PIECE_FLOATS = 20;
+const REACH_SLACK = 1.5;
+const PIECE_REACHES = GREAT_PIECES.map(({ shapes, centre }) => REACH_SLACK + Math.max(...shapes.flatMap(({ from, to }) => [from, to].map(({ at, half: [wide, high] }) => length(sub(at, centre)) + Math.SQRT2 * Math.hypot(wide, high)))));
 export const GREAT_PIECE_FLOATS = GREAT_PIECES.length * PIECE_FLOATS;
 
 export interface PieceShown {
@@ -24,7 +32,7 @@ export interface PieceShown {
 
 export interface GreatShipPass {
   readonly upload: (pieces: Float32Array) => void;
-  readonly draw: (pass: GPURenderPassEncoder) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Lens) => number;
 }
 
 export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Float32Array): void {
@@ -41,7 +49,21 @@ export function packPieces(pieces: readonly (PieceShown | undefined)[], out: Flo
   });
 }
 
-const isShown = (pieces: Float32Array): boolean => GREAT_PIECES.some((_, index) => pieces[index * PIECE_FLOATS + PIECE_FLOATS - 1]! > 0);
+export function ballsOf(pieces: Float32Array): readonly Capsule[] {
+  return GREAT_PIECES.flatMap(({ centre }, index): readonly Capsule[] => {
+    const at = index * PIECE_FLOATS;
+    if (pieces[at + PIECE_FLOATS - 1]! <= 0) return [];
+    const along = (axis: number): Vec3 => [pieces[at + axis * 4]!, pieces[at + axis * 4 + 1]!, pieces[at + axis * 4 + 2]!];
+    const middle = add(along(3), add(scale(along(0), centre[0]), add(scale(along(1), centre[1]), scale(along(2), centre[2]))));
+    return [{ from: middle, to: middle, radius: PIECE_REACHES[index]! * length(along(0)) }];
+  });
+}
+
+export function anyInView(balls: readonly Capsule[], { camera, viewProjection }: Lens): boolean {
+  if (balls.length === 0) return false;
+  const planes = sidePlanes(viewProjection);
+  return balls.some(({ from, radius }) => sphereTouches(planes, from, radius) && isOverHorizon(camera, from, radius));
+}
 
 export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, seed: number): GreatShipPass {
   const label = 'great ship';
@@ -64,14 +86,14 @@ export function createGreatShipPass(device: GPUDevice, world: WorldResources, sk
     const group = device.createBindGroup({ label, layout, entries: [...[poses, shapes].map((buffer, binding) => ({ binding, resource: { buffer } })), ...skin.entries] });
     return { pipeline, group, count: floats.length / PRISM_FLOATS, vertices: verticesOf(PRISM_SIDES[form]) };
   });
-  let isDrawn = false;
+  let balls: readonly Capsule[] = [];
   return {
     upload: (pieces) => {
-      isDrawn = isShown(pieces);
-      if (isDrawn) device.queue.writeBuffer(poses, 0, pieces as Float32Array<ArrayBuffer>);
+      balls = ballsOf(pieces);
+      if (balls.length > 0) device.queue.writeBuffer(poses, 0, pieces as Float32Array<ArrayBuffer>);
     },
-    draw: (pass) => {
-      if (!isDrawn) return 0;
+    draw: (pass, view) => {
+      if (!anyInView(balls, view)) return 0;
       pass.setBindGroup(0, world.group);
       forms.forEach(({ pipeline, group, count, vertices }) => {
         pass.setPipeline(pipeline.now);

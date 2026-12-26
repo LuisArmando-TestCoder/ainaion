@@ -3,6 +3,8 @@ absorbe
 accelera
 accenditores
 accepta
+accompania
+accompaniar
 accumula
 aciero
 acrobatia
@@ -40,6 +42,7 @@ antimonio
 aperi
 aperir
 aperte
+appellar
 apporta
 approximate
 aqua
@@ -385,6 +388,7 @@ interlingua
 intra
 introductori
 inveloppa
+inviar
 iodo
 iones
 ionisation
@@ -731,6 +735,7 @@ sagittas
 sal
 salta
 saltar
+salto
 samarium
 sanctuario
 sanctuarios

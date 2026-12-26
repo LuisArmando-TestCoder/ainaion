@@ -30,12 +30,14 @@ function lessonText(): string {
 }
 
 function shipText(): string {
-  const afoot: Moment = { atHand: undefined, seat: 'afoot', now: 0, seatedFor: 0, hasFlown: false, foundNoGround: false, isOnSand: () => false };
+  const afoot: Moment = { atHand: undefined, seat: 'afoot', now: 0, seatedFor: 0, hasFlown: false, foundNoGround: false, company: 'ground', companyFor: 0, isShipNear: true, isOnSand: () => false };
   const hands = (['first', 'part', 'iron', 'hydrogen', 'ship'] as const).map((atHand) => ({ ...afoot, atHand }));
   const seats = (['standing', 'flying'] as const).flatMap((seat) => [{ ...afoot, seat }, { ...afoot, seat, hasFlown: true }, { ...afoot, seat, foundNoGround: true }]);
+  const companies = (['ground', 'rising', 'above', 'coming'] as const).map((company) => ({ ...afoot, company }));
+  const refused = { ...afoot, foundNoGround: true };
   const stories = (['falling', 'searching', 'gathering', 'forging', 'whole'] as const).map((chapter) => turned(untoldStory(2), chapter, 0));
   const lacking = (['sand', 'iron', 'hydrogen'] as const).map((need) => ({ ...turned(untoldStory(2), 'gathering', 0), wanted: { part: 0, sand: 0, iron: 0, hydrogen: 0, [need]: 1 } }));
-  return [...stories, ...lacking].flatMap((story) => [afoot, { ...afoot, isOnSand: () => true }, ...hands, ...seats].map((moment) => toldBy(story, moment))).flatMap(({ line, tally }) => [line, tally]).join(' ');
+  return [...stories, ...lacking].flatMap((story) => [afoot, { ...afoot, isOnSand: () => true }, ...hands, ...seats, ...companies, { ...afoot, isShipNear: false }, refused].map((moment) => toldBy(story, moment))).flatMap(({ line, tally }) => [line, tally]).join(' ');
 }
 
 const SPOKEN: Readonly<Record<string, string>> = {

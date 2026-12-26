@@ -10,6 +10,7 @@ export const STORY = {
   risesSeconds: 3,
   forgeSeconds: 5.5,
   toldSeconds: 16,
+  companyToldSeconds: 7,
 } as const;
 
 export type Need = 'part' | keyof typeof STORY.needs;
@@ -38,6 +39,8 @@ export function gained(story: Story, need: Need, now: number): Story {
 export type AtHand = 'first' | 'part' | 'iron' | 'hydrogen' | 'ship';
 export type Seated = 'afoot' | 'standing' | 'lifting' | 'flying' | 'landing';
 
+export type Company = 'ground' | 'rising' | 'above' | 'coming';
+
 export interface Moment {
   readonly atHand: AtHand | undefined;
   readonly seat: Seated;
@@ -46,6 +49,9 @@ export interface Moment {
   readonly hasFlown: boolean;
   readonly foundNoGround: boolean;
   readonly isOnSand: () => boolean;
+  readonly company: Company;
+  readonly isShipNear: boolean;
+  readonly companyFor: number;
 }
 
 export interface Told {
@@ -76,8 +82,19 @@ const tallyOf = ({ held, wanted }: Story): string => NEEDS.map((need) => `${NAME
 function aboard({ seat, hasFlown, seatedFor, foundNoGround }: Moment): string {
   if (seat === 'standing') return hasFlown ? 'Tene Spatio pro decollar. Preme E pro exir.' : 'Le nave es eveliate. Tene Spatio pro decollar.';
   if (seat === 'landing') return '';
-  if (foundNoGround) return 'Hic il non ha terra aperte pro atterrar.';
+  if (foundNoGround) return NO_GROUND;
   return !hasFlown || seatedFor < STORY.toldSeconds ? 'Guida con le mus o le sagittas. W e S fixa le velocitate, A e D rola, Shift accelera, E atterra.' : '';
+}
+
+const NO_GROUND = 'Hic il non ha terra aperte pro atterrar.';
+
+function company({ atHand, hasFlown, foundNoGround, company: stage, companyFor, isShipNear }: Moment): string {
+  if (foundNoGround) return NO_GROUND;
+  if (stage === 'rising') return 'Tu nave ascende pro accompaniar te.';
+  if (stage === 'coming') return 'Tu nave descende a te.';
+  if (stage === 'above') return companyFor < STORY.companyToldSeconds ? 'Tu nave te accompania in alto. Preme N pro appellar lo.' : '';
+  if (atHand === 'ship') return 'Preme E pro entrar, N pro inviar tu nave al celo.';
+  return hasFlown ? '' : isShipNear ? 'Tu nave te attende. Preme N pro inviar lo al celo.' : 'Tu nave te attende. Preme N pro appellar lo.';
 }
 
 export function toldBy(story: Story, moment: Moment): Told {
@@ -96,6 +113,6 @@ export function toldBy(story: Story, moment: Moment): Told {
     case 'forging':
       return { line: 'Duo naves deveni un.', tally: '' };
     case 'whole':
-      return { line: offered ?? (moment.hasFlown ? '' : 'Tu nave te attende.'), tally: '' };
+      return { line: company(moment), tally: '' };
   }
 }

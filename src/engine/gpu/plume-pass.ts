@@ -1,20 +1,26 @@
 /** @central Lays smoke, flames, sparks, dust and engine jets over a composited view in one draw, farthest first. While nothing burns it records no pass at all. */
 import { renderPipeline } from './late-pipeline.ts';
 import { PLUME, type Puff, PUFF_KINDS } from '../life/plumes.ts';
+import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { isOverHorizon } from '../world/over-horizon.ts';
+import type { FrameView } from './view.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { PUFF_FLOATS, plumeWgsl } from './shaders/plume.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
+type Lens = Pick<FrameView, 'camera' | 'viewProjection'>;
+
 export interface PlumePass {
   readonly upload: (puffs: Float32Array, count: number) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
+  readonly draw: (encoder: GPUCommandEncoder, view: Lens, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
   readonly forget: (scene: SceneTargets) => void;
 }
 
 const OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const NEAR_METRES = 0.05;
+const PIXEL_SLACK = 0.004;
 
 export const plumeFloats = (): Float32Array => new Float32Array(PLUME.most * PUFF_FLOATS);
 
@@ -22,6 +28,17 @@ export function packPuffs(puffs: readonly Puff[], eye: Vec3, out: Float32Array):
   const shown = puffs.map((puff) => ({ puff, far: distanceBetween(puff.at, eye) })).sort((one, other) => other.far - one.far).slice(-PLUME.most);
   shown.forEach(({ puff: { kind, at, along = [0, 0, 0], wide, strength, heat, own } }, index) => out.set([...at, wide, ...along, PUFF_KINDS.indexOf(kind), strength, heat, own, 0], index * PUFF_FLOATS));
   return shown.length;
+}
+
+export function puffsInView(puffs: Float32Array, count: number, { camera, viewProjection }: Lens): boolean {
+  if (count === 0) return false;
+  const planes = sidePlanes(viewProjection);
+  for (let at = 0; at < count * PUFF_FLOATS; at += PUFF_FLOATS) {
+    const middle: Vec3 = [puffs[at]!, puffs[at + 1]!, puffs[at + 2]!];
+    const reach = 1.5 * puffs[at + 3]! + Math.hypot(puffs[at + 4]!, puffs[at + 5]!, puffs[at + 6]!) + PIXEL_SLACK * distanceBetween(middle, camera);
+    if (sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach)) return true;
+  }
+  return false;
 }
 
 export function createPlumePass(device: GPUDevice, world: WorldResources, seed: number): PlumePass {
@@ -53,13 +70,14 @@ export function createPlumePass(device: GPUDevice, world: WorldResources, seed: 
     return made;
   };
   let shown = 0;
+  let packed: Float32Array = new Float32Array(0);
   return {
     upload: (puffs, count) => {
-      shown = count;
+      [shown, packed] = [count, puffs];
       if (count > 0) device.queue.writeBuffer(buffer, 0, puffs as Float32Array<ArrayBuffer>, 0, count * PUFF_FLOATS);
     },
-    draw: (encoder, scene, output, region) => {
-      if (shown === 0) return;
+    draw: (encoder, view, scene, output, region) => {
+      if (!puffsInView(packed, shown, view)) return;
       const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }], depthStencilAttachment: { view: scene.depth.createView(), depthReadOnly: true } });
       confine(pass, region, output);
       pass.setBindGroup(0, world.group);

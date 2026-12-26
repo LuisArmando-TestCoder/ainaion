@@ -77,6 +77,34 @@ const fly = () => {
   return `the great ship was boarded with the staff ${carried}, flew at ${fast.toFixed(0)} m/s, landed and was left`;
 };
 
+const accompany = () => {
+  const { hold, until, go, state } = window.play;
+  go('great-ship');
+  const metresAway = () => Math.hypot(...state().position.map((value, axis) => value - state().adventure.at[axis]));
+  const stands = ({ adventure }) => adventure.company === 'ground';
+  hold(['KeyN'], 0.1);
+  const climbed = until('the empty ship goes up', ({ adventure }) => adventure.company === 'above', 40);
+  hold(['KeyW'], 8);
+  hold([], 6);
+  const { height } = state().adventure;
+  if (height < 140) throw new Error(`the ship keeps company only ${height.toFixed(0)} m up`);
+  hold(['KeyN'], 0.1);
+  const came = until('the called ship lands', stands, 45);
+  if (metresAway() > 125) throw new Error(`it landed ${metresAway().toFixed(0)} m away`);
+  const landed = metresAway();
+  hold(['KeyN'], 0.1);
+  hold([], 8);
+  go('grass');
+  hold([], 2);
+  hold(['KeyN'], 0.1);
+  until('it follows a leap across the world and lands there', stands, 60);
+  hold(['KeyN'], 0.1);
+  hold([], 8);
+  go('great-ship');
+  if (!stands(state()) || metresAway() > 60) throw new Error(`the menu found the ship ${state().adventure.company}, ${metresAway().toFixed(0)} m away`);
+  return `the empty ship went up in ${climbed.toFixed(0)} s, kept company ${height.toFixed(0)} m up and landed ${landed.toFixed(0)} m away ${came.toFixed(0)} s after the call`;
+};
+
 const beginWith = (part) => {
   const { until, go, advance, state } = window.play;
   go('ship-crash');
@@ -107,7 +135,7 @@ const played = async (acts) => {
   await page.close();
 };
 
-await played([[glide], [fly]]);
+await played([[glide], [fly], [accompany]]);
 for (const part of BEGIN_WITH_PARTS) await played([[beginWith, part]]);
 await browser.close();
 server.closeAllConnections();

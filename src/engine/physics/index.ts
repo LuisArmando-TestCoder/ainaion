@@ -26,6 +26,7 @@ export * from './rowboat.ts';
 export * from './sand-feed.ts';
 export * from './seating.ts';
 export * from './simulation.ts';
+export * from './ship-company.ts';
 export * from './spaceflight.ts';
 export * from './falling-board.ts';
 export * from './timbers.ts';

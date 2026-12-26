@@ -3,7 +3,7 @@ import { type CameraPose } from '../engine/camera/index.ts';
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 import { type Puff } from '../engine/life/index.ts';
 import { add, cross, distanceBetween, facingTurn, length, mix, normalize, placedBy, type Pose, poseBetween, rotateByQuaternion, scale, smoothstep, type Vec3 } from '../engine/math/index.ts';
-import { beginLanding, type Craft, type FlightSpace, type Helm, heightOver, HANDS_OFF, isLeaping, noseOf, shownPose, SPACEFLIGHT, standingCraft, stepCraft, topOf } from '../engine/physics/index.ts';
+import { beginLanding, type Craft, type FlightSpace, type Helm, heightOver, isLeaping, noseOf, shownPose, SPACEFLIGHT, standingCraft, stepCraft, topOf } from '../engine/physics/index.ts';
 import { AT_REST, GREAT_FLAMES, GREAT_SHIP, type Landing, type Rush, rushBetween, rushOn } from '../engine/world/index.ts';
 import { AHEAD, glanced, type GlanceHands, turnedView } from './glance.ts';
 import { standingPose } from './ship-journey.ts';
@@ -39,6 +39,7 @@ export interface Cockpit {
   readonly abandon: () => void;
   readonly launch: () => void;
   readonly step: (helm: Helm, wantsOut: boolean, seconds: number) => void;
+  readonly flyEmpty: (flown: (craft: Craft) => Craft) => void;
   readonly look: (walking: CameraPose, zoom: number, hands: GlanceHands, seconds: number) => CameraPose;
   readonly fieldOfViewInside: () => number;
   readonly pose: (blend: number) => Pose;
@@ -145,15 +146,17 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       craft = { ...craft, mode: 'flying', at, turn: facingTurn(nose, up), velocity, pace: SPACEFLIGHT.speed.space, throttle: 1, spool: 1, floor: length(at) - SPACEFLIGHT.liftMetres, since: 0 };
       [before, isSeated, seatedFor, hasFlown, wantedOut, swung, blended] = [craft, true, 0, true, true, null, 1];
     },
+    flyEmpty: (flown) => {
+      if (!craft || isSeated) return;
+      before = craft;
+      craft = flown(craft);
+      if (craft.mode === 'standing') parked = craft;
+    },
     step: (helm, wantsOut, seconds) => {
-      if (!craft) return;
+      if (!craft || !isSeated) return;
       before = craft;
       rushBefore = rush;
       sorry = Math.max(0, sorry - seconds);
-      if (!isSeated) {
-        craft = stepCraft(craft, HANDS_OFF, space, seconds);
-        return;
-      }
       seatedFor += seconds;
       const asksToLand = wantsOut && !wantedOut && craft.mode === 'flying';
       wantedOut = wantsOut;
@@ -209,7 +212,7 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
       const speed = length(craft.velocity);
       const rushing = clamped((speed - streaks.from) / (streaks.full - streaks.from)) * (1 - 0.6 * smoothstep(200, 600, heightOver(craft, space)));
       const far = outOfAir(craft);
-      if (rushing <= 0) return jets;
+      if (rushing <= 0 || !isSeated) return jets;
       const flow = normalize(craft.velocity);
       const turn = facingTurn(flow, Math.abs(flow[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]);
       const cell = streaks.around;

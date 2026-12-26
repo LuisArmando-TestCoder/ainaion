@@ -1,4 +1,4 @@
-/** @central Plays the boarding of the great ship from a list of small orders and takes a picture wherever one is asked for: `down:KeyW`, `up:KeyW`, `press:KeyE`, `go:2`, `shot:name`, `time:name`, `eyes:on`, `drag:120,0`, `watch:x,y,z,x,y,z`, `state`. */
+/** @central Plays the boarding of the great ship from a list of small orders and takes a picture wherever one is asked for: `down:KeyW`, `up:KeyW`, `press:KeyE`, `go:2`, `shot:name`, `time:name`, `eyes:on`, `drag:120,0`, `watch:x,y,z,x,y,z`, `find:name` for the ship as the being would see it, `drawn:label` for how often a picture draws it, `state`. */
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -50,7 +50,37 @@ const DO = {
     send('pointerup', 400 + x, 300 + y);
   }, by.split(',').map(Number)),
   watch: (numbers) => page.evaluate((all) => window.ainaion.watchGreatShip(all.length ? all.slice(0, 3) : null, all.slice(3)), numbers === 'off' ? [] : numbers.split(',').map(Number)),
-  state: async () => console.log(await page.evaluate(() => JSON.stringify({ ...window.ainaion.state().adventure.inside, mode: window.ainaion.state().adventure.mode, words: document.getElementById('journey')?.textContent }))),
+  find: async (name) => {
+    await page.evaluate(() => {
+      const { position, adventure: { at } } = window.ainaion.state();
+      const far = Math.hypot(...position);
+      window.ainaion.watchFrom(position.map((value) => value * (1 + 2.2 / far)), at);
+      window.ainaion.advance(0.05);
+    });
+    await DO.shot(name);
+    await page.evaluate(() => window.ainaion.watchFrom(null));
+  },
+  drawn: async (label) => {
+    const count = await page.evaluate(async (label) => {
+      const passes = GPURenderPassEncoder.prototype;
+      const { setPipeline, draw } = passes;
+      const [pipelines, seen] = [new WeakMap(), { draws: 0, all: 0 }];
+      passes.setPipeline = function (pipeline) {
+        pipelines.set(this, pipeline.label);
+        return setPipeline.call(this, pipeline);
+      };
+      passes.draw = function (...what) {
+        seen.all += 1;
+        if (pipelines.get(this)?.startsWith(label)) seen.draws += 1;
+        return draw.apply(this, what);
+      };
+      await window.ainaion.capture(640, 360);
+      Object.assign(passes, { setPipeline, draw });
+      return seen;
+    }, label.replace('-', ' '));
+    console.log(`${label}: ${count.draws} of ${count.all} plain draws in one picture`);
+  },
+  state: async () => console.log(await page.evaluate(() => JSON.stringify({ ...window.ainaion.state().adventure.inside, mode: window.ainaion.state().adventure.mode, company: window.ainaion.state().adventure.company, triangles: window.ainaion.state().triangles, height: Math.round(window.ainaion.state().adventure.height), words: document.getElementById('journey')?.textContent }))),
   time: async (name) => {
     const [frame, inside] = await page.evaluate(async (width, height) => {
       window.ainaion.timeParts(true);
