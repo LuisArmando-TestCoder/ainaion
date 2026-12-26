@@ -3,9 +3,10 @@ import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frust
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
 import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
-import { caveGrowths } from '../mesh/cave/cave-growth.ts';
+import { caveGrowths, creatureBody } from '../mesh/cave/cave-growth.ts';
+import { shareCorners } from '../mesh/cave/shared-corners.ts';
 import type { CaveLoad, LifeRun } from '../mesh/cave/cave-load.ts';
-import { TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
+import { metresToRun, TORCH_ROW_FLOATS } from '../mesh/cave/cave-load.ts';
 import { type CellRun, GALLERY_VERTEX_BYTES, galleryMesh } from '../mesh/cave/gallery-mesh.ts';
 import { GROWTH_FLOATS } from '../mesh/cave/growth-shapes.ts';
 import { CREATURE_KINDS } from '../world/cave/cave-life.ts';
@@ -168,7 +169,9 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const script = createScriptDrawer(device, caveLayout, shelf);
   const growths = caveGrowths();
-  const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
+  const shared = shareCorners(growths.vertices, GROWTH_FLOATS);
+  const growthVertices = filled('cave growth', shared.vertices, GPUBufferUsage.VERTEX);
+  const growthIndices = filled('cave growth corners', shared.indices, GPUBufferUsage.INDEX);
   const plan = planGallery();
   const roomMesh = galleryMesh(plan, gallery, works);
   const roomVertices = filled('gallery', roomMesh.vertices, GPUBufferUsage.VERTEX);
@@ -203,12 +206,13 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
   const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
   const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_DEEP));
-  const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: (kind: number) => number, meshOf: (kind: number, metres: number) => { readonly first: number; readonly count: number }): number => {
+  const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: (kind: number) => number, meshOf: (run: LifeRun) => { readonly first: number; readonly count: number }): number => {
     let triangles = 0;
-    for (const { kind, centre, radius, first, count } of runs) {
+    for (const run of runs) {
+      const { kind, centre, radius, first, count } = run;
       if (!isShown(seen, centre, radius, within(kind))) continue;
-      const mesh = meshOf(kind, metresOff(seen, centre, radius));
-      pass.draw(mesh.count, count, mesh.first, first);
+      const mesh = meshOf(run);
+      pass.drawIndexed(mesh.count, count, mesh.first, 0, first);
       triangles += (mesh.count / 3) * count;
     }
     return triangles;
@@ -232,18 +236,21 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     for (const { centre, radius, count, first, baseVertex } of skin.tiles) if (isMirrored(centre, radius)) pass.drawIndexed(count, 1, first, baseVertex);
     pass.setBindGroup(1, skin.life);
     pass.setVertexBuffer(0, growthVertices);
+    pass.setIndexBuffer(growthIndices, 'uint32');
     pass.setPipeline(plants.now);
     for (const { kind, centre, radius, first, count } of skin.plants) {
       const mesh = growths.afar[kind] ?? growths.plants[kind]!;
-      if (isMirrored(centre, radius)) pass.draw(mesh.count, count, mesh.first, first);
+      if (isMirrored(centre, radius)) pass.drawIndexed(mesh.count, count, mesh.first, 0, first);
     }
     script.draw(pass, undefined, isMirrored);
     pass.setBindGroup(1, skin.life);
     pass.setVertexBuffer(0, growthVertices);
+    pass.setIndexBuffer(growthIndices, 'uint32');
     pass.setPipeline(creatures.now);
-    for (const { kind, centre, radius, first, count } of skin.creatures) {
-      const mesh = growths.creatures[CREATURE_KINDS[kind]!];
-      if (isMirrored(centre, radius)) pass.draw(mesh.count, count, mesh.first, first);
+    for (const run of skin.creatures) {
+      const { kind, centre, radius, first, count } = run;
+      const mesh = creatureBody(growths, CREATURE_KINDS[kind]!, metresToRun(run, mirroredEye));
+      if (isMirrored(centre, radius)) pass.drawIndexed(mesh.count, count, mesh.first, 0, first);
     }
     pass.end();
   };
@@ -337,13 +344,15 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       }
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
+      pass.setIndexBuffer(growthIndices, 'uint32');
       pass.setPipeline(plants.now);
-      triangles += drawRuns(pass, seen, skin.plants, plantsWithin, (kind, metres) => (metres > CAVES_SEEN.coarseFrom && growths.afar[kind]) || growths.plants[kind]!);
+      triangles += drawRuns(pass, seen, skin.plants, plantsWithin, ({ kind, centre, radius }) => (metresOff(seen, centre, radius) > CAVES_SEEN.coarseFrom && growths.afar[kind]) || growths.plants[kind]!);
       triangles += script.draw(pass, view.book, (centre, radius, within) => isShown(seen, centre, radius, within));
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
+      pass.setIndexBuffer(growthIndices, 'uint32');
       pass.setPipeline(creatures.now);
-      triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
+      triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (run) => creatureBody(growths, CREATURE_KINDS[run.kind]!, metresToRun(run, seen.eye)));
       return triangles + bats.draw(pass);
     },
     drawAir: (encoder, view, seen, scene, output, region) => {
