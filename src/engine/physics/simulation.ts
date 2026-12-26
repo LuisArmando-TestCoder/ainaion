@@ -24,7 +24,7 @@ import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintFie
 import { createMonster, type DoorSpot, type Guest, lulled, risingAt, stepMonster, type Monster } from '../life/monster.ts';
 import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
-import { isStoppedLanding } from './leaping.ts';
+import { isStoppedLanding, isStoppedToSpring } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from './noises.ts';
 import type { Trodden } from './trodden.ts';
@@ -48,6 +48,7 @@ import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, s
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
+import { HANG } from './hanging.ts';
 import { besideWalls, limbsOutOfWalls, roomAround } from './walls.ts';
 import { createWindField, type WindField } from './wind.ts';
 import { carriedPose, carriedRagdoll, carriedTurn, carriedWalker } from './gateway.ts';
@@ -382,7 +383,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
-    if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
+    if (walker.hold === null && result.state.hold !== null) joining = { from: shown, hands, spent: 0, within: HANG.catchesFor, movesWith: walker.position };
+    else if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state) || isStoppedToSpring(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
     timbers?.attend(walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
@@ -398,7 +400,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, SIDES.filter((side) => turned.state.feet[side].mode === 'held'), seconds);
     riding = ridden.ride;
-    const besides = limbsOutOfWalls(besideWalls(dodging.hold(ridden.pose, walker, seconds), room), room);
+    const besides = walker.hold ? ridden.pose : limbsOutOfWalls(besideWalls(dodging.hold(ridden.pose, walker, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing);
     const body = stepRagdoll(ragdoll, target, reached, seconds, room, offTheGround);
     target = reached;
@@ -409,7 +411,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const isRighting = joining?.movesWith !== undefined;
     const coming = joined(ragdoll.pose, moving, seconds);
     [steadyBefore, steady] = [steady, heldSteady(steadyBefore, steady, coming.pose, seconds)];
-    const clear = limbsOutOfWalls(steady, isRighting ? roomAround(floor, { ...walker, blocked: false }) : room);
+    const clear = walker.hold ? steady : limbsOutOfWalls(steady, isRighting ? roomAround(floor, { ...walker, blocked: false }) : room);
     const moved = liftedClearOfGround(offTheGround ? clear : feetClearOfSteps(clear, footing), room);
     const arrived = gliding.hold({ pose: moved, hands: coming.hands }, walker, seconds);
     if (gliding.leavesGround(walker, ground)) joining = { from: arrived.pose, hands: arrived.hands, spent: 0, within: GLIDER_JOINS.takingOff, movesWith: gliding.footing() };

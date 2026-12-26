@@ -154,7 +154,7 @@ export function createTimbers(work: Timberwork): Timbers {
     return rail === undefined ? undefined : { radius: rail, isRail: true };
   };
   const settled = (walker: WalkerState): WalkerState => {
-    const isDropping = isOnDeck && !walker.grounded && walker.ledge === null && walker.feat === 'none' && walker.fallSpeed >= 0 && walker.fallSpeed < TIMBER_PLAY.followsDown.slowerThan;
+    const isDropping = isOnDeck && !walker.grounded && walker.ledge === null && walker.hold === null && walker.feat === 'none' && walker.fallSpeed >= 0 && walker.fallSpeed < TIMBER_PLAY.followsDown.slowerThan;
     if (!isDropping) return walker;
     const [radius, direction] = [length(walker.position), normalize(walker.position)];
     const floor = standingOn(direction, radius, TIMBER_PLAY.followsDown.within);
@@ -164,7 +164,7 @@ export function createTimbers(work: Timberwork): Timbers {
   const attend = (walker: WalkerState | null): void => {
     level = walker ? length(walker.position) : -Infinity;
     here = walker ? normalize(walker.position) : [0, 0, 0];
-    isGrounded = walker?.grounded === true && walker.ledge === null;
+    isGrounded = walker?.grounded === true && walker.ledge === null && walker.hold === null;
     isNear = walker !== null && isNearTimber(walker.position);
     isOnDeck = isNear && isGrounded && standingOn(here, level, TIMBER_PLAY.onIt) !== undefined;
   };
@@ -286,7 +286,7 @@ export function createTimbers(work: Timberwork): Timbers {
     }),
     kept: (stepped, land) => {
       const walker = settled(stepped);
-      if (!isNear || !walker.grounded || walker.ledge !== null) return walker;
+      if (!isNear || !walker.grounded || walker.ledge !== null || walker.hold !== null) return walker;
       const radius = length(walker.position);
       const direction = scale(walker.position, 1 / radius);
       const around = floors.at(direction, liftOf).filter((floor) => Math.abs(floor.radius - radius) < TIMBER_PLAY.onIt);

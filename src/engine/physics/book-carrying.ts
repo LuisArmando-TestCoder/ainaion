@@ -126,7 +126,7 @@ export function carryingTurns(body: Reached, speed: number): ArmTurns {
   return { ...held, ahead: held.ahead + turnsOf(body, CARRYING_SIDE).ahead * BOOK_CARRYING.swings };
 }
 
-const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.feat === 'roll';
+const isBusy = (walker: WalkerState): boolean => swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll';
 const canRead = (walker: WalkerState): boolean => walker.grounded && Math.abs(walker.speed) < BOOK_CARRYING.readsBelow;
 
 export function createBookCarrying(): BookCarrying {

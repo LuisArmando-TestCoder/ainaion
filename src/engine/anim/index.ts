@@ -7,6 +7,7 @@ export * from './gliding-poses.ts';
 export * from './hands.ts';
 export * from './holding.ts';
 export * from './idle.ts';
+export { CLINGING, clinging } from './hanging.ts';
 export * from './leaping.ts';
 export * from './sliding.ts';
 export * from './reaching.ts';

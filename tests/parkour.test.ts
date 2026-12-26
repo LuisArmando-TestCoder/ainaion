@@ -106,7 +106,7 @@ test('the height of a ledge picks the move, in the bands of the reference parkou
   assert.equal(ledgeMoveFor(-1), null);
 });
 
-const LEDGES: readonly (readonly [number, Feat])[] = [[0.7, 'step'], [1.1, 'vault'], [1.9, 'mantle']];
+const LEDGES: readonly (readonly [number, Feat])[] = [[0.7, 'step'], [1.1, 'vault']];
 
 LEDGES.forEach(([rise, feat]) => {
   test(`sprinting into a ${rise} m ledge performs a ${feat} and ends standing on top`, () => {
@@ -120,6 +120,16 @@ LEDGES.forEach(([rise, feat]) => {
     const jumps = states.slice(1).map((state, index) => lengthOf(sub(state.position, states[index]!.position)));
     assert.ok(Math.max(...jumps) < 0.2, `the body jumped ${Math.max(...jumps)} m in one step`);
   });
+});
+
+test('sprinting into a 1.9 m ledge, he takes its edge in his hands and ends standing on top', () => {
+  const states = run(terrace(1.9), () => SPRINT, 360);
+  assert.ok(states.some((state) => state.hold !== null), 'he never took hold');
+  const end = states.at(-1)!;
+  assert.ok(end.position[0] > 0 && end.grounded && end.hold === null);
+  assert.ok(Math.abs(radiusOf(end) - RADIUS - 1.9) < 1e-6);
+  const jumps = states.slice(1).map((state, index) => lengthOf(sub(state.position, states[index]!.position)));
+  assert.ok(Math.max(...jumps) < 0.2, `the body jumped ${Math.max(...jumps)} m in one step`);
 });
 
 test('a ledge is climbed from a walk only when jump is held, and a wall too high is never climbed', () => {

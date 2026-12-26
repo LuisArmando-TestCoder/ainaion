@@ -15,6 +15,7 @@ export * from './book-carrying.ts';
 export * from './page-turning.ts';
 export * from './little-giant.ts';
 export * from './monster-door.ts';
+export * from './hanging.ts';
 export * from './leaping.ts';
 export * from './sliding.ts';
 export * from './limbs-in-water.ts';
