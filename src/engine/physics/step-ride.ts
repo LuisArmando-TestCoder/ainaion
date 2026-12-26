@@ -119,13 +119,17 @@ function swingingOver(pose: BodyPose, side: Side, ground: Ground, up: Vec3, forw
   return { height, foot: add(scale(along, reach), scale(up, drop)) };
 }
 
+const CLEARING_PASSES = 4;
+
+function footClearOfSteps(pose: BodyPose, side: Side, ground: Ground, passes: number): BodyPose {
+  const [ankle, toe] = [pose[`ankle${side}`], pose[`toe${side}`]];
+  const sunk = Math.max(groundAt(ground, ankle) - length(ankle), groundAt(ground, toe) - length(toe));
+  if (passes === 0 || sunk <= 1e-3 || sunk > STEP_DOWN) return pose;
+  return footClearOfSteps(withAnkleMoved(pose, side, scale(normalize(ankle), sunk)), side, ground, passes - 1);
+}
+
 export function feetClearOfSteps(pose: BodyPose, ground: Ground): BodyPose {
-  return SIDES.reduce((moved, side) => {
-    const [ankle, toe] = [pose[`ankle${side}`], pose[`toe${side}`]];
-    const sunk = Math.max(groundAt(ground, ankle) - length(ankle), groundAt(ground, toe) - length(toe));
-    if (sunk <= 0 || sunk > STEP_DOWN) return moved;
-    return withAnkleMoved(moved, side, scale(normalize(ankle), sunk));
-  }, pose);
+  return SIDES.reduce((moved, side) => footClearOfSteps(moved, side, ground, CLEARING_PASSES), pose);
 }
 
 export function rideOverSteps(ride: StepRide, pose: BodyPose, walker: WalkerState, ground: Ground, planted: readonly Side[], seconds: number): { readonly ride: StepRide; readonly pose: BodyPose } {
