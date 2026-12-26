@@ -1,7 +1,7 @@
 /** @central The bodies of the cave's plants and creatures, a few still meshes for each kind of plant and one for each creature, one metre tall or long. Add a kind to PLANT_KINDS or CREATURE_KINDS and give it a shape here; the shader moves and colours it. Kinds that stand in crowds have a second, coarser body in SEEN_AFAR for when they are far off. */
 import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
-import { flat, GROWTH_FLOATS, leaf, needle, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
+import { blade, flat, GROWTH_FLOATS, leaf, needle, newGrowth, tube, turned, type Growth, type Ring } from './growth-shapes.ts';
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const share = (index: number, salt: number): number => Math.abs(Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453) % 1;
@@ -34,14 +34,15 @@ function liana(growth: Growth, roll: Roll, strands: number, nodes: number, leave
     const long = strand === 0 ? 1 : 0.55 + 0.35 * roll(strand, 24);
     const [aside, turn] = [strand * 0.03, 7 * roll(strand, 25)];
     const spine = Array.from({ length: nodes + 1 }, (_, index): Vec3 => add(round(turn, aside, (long * index) / nodes), round(index * 0.9 + turn, 0.006, 0)));
-    tube(growth, stalk(spine, (along) => 0.0018 - 0.0008 * along, (along) => 0.35 + 0.5 * along, (along) => along), 3);
+    tube(growth, stalk(spine, (along) => 0.0014 - 0.0006 * along, (along) => 0.35 + 0.5 * along, (along) => along), 3);
     for (let node = 1; node <= nodes; node++) {
-      const [at, along] = [spine[node]!, node / nodes];
       for (let tuft = 0; tuft < leaves; tuft++) {
+        const back = tuft / leaves;
+        const [at, along] = [add(scale(spine[node]!, 1 - back), scale(spine[node - 1]!, back)), (node - back) / nodes];
         const facing = tuft * GOLDEN + node * 1.7;
         const reach = 0.006 + 0.007 * roll(node * 5 + tuft + strand * 70, 26);
         const tip = add(at, round(facing, reach, 0.014 + 0.018 * roll(node * 3 + tuft, 27) * (1.2 - along * 0.6)));
-        leaf(growth, [at, tip], (share) => 0.0029 * (1 - share * 0.85), round(facing + Math.PI / 2, 1, 0), (share) => 0.45 + 0.55 * share, () => along);
+        blade(growth, at, tip, 0.0027, round(facing + Math.PI / 2, 1, 0), [0.45, 1], along);
       }
     }
   }

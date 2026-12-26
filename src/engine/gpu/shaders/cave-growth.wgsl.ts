@@ -4,9 +4,10 @@ import { NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { MEDUSA_SWIRL } from '../../world/cave/medusa-tower.ts';
 import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
+import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
-export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, jellyRim: 0.9, lianaStrays: 0.1, sinks: 0.38 } as const;
+export const GROWTH_LOOK = { sway: 0.09, gives: 0.35, givesWithin: 1.1, keepsAway: 1.5, glow: 1.5, warm: [1, 0.46, 0.13], creatureGlow: 1.5, jellyRim: 0.9, lianaStrays: 0.1, lianaVeil: { gone: 1.2, whole: 4 }, sinks: 0.38 } as const;
 
 const plant = (kind: PlantKind): string => f(PLANT_KINDS.indexOf(kind));
 const creature = (kind: CreatureKind): string => f(CREATURE_KINDS.indexOf(kind));
@@ -79,6 +80,7 @@ struct PlantRow {
   light: vec4f,
   along: vec4f,
 }
+${INTERLEAVED_WGSL}
 ${CREATURE_PATH_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<PlantRow>;
 @group(1) @binding(1) var<storage, read> creatures: array<CreatureRow>;
@@ -240,6 +242,10 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   }
   let away = cave.eye.xyz - in.local;
   let metres = length(away);
+  if (in.shade.z == ${plant('liana')} && smoothstep(${f(GROWTH_LOOK.lianaVeil.gone)}, ${f(GROWTH_LOOK.lianaVeil.whole)}, metres) < interleaved(in.clip.xy, frame.screen.z % 64.0)) {
+    discard;
+    return vec4f(0.0);
+  }
   let view = away / max(metres, 1e-3);
   var n = normalize(in.normal);
   n = select(n, -n, dot(n, view) < 0.0);

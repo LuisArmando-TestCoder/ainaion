@@ -91,6 +91,20 @@ export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: nu
   }
 }
 
+const BLADE = { widest: 0.42, keel: 0.3 } as const;
+
+export function blade(growth: Growth, foot: Vec3, tip: Vec3, wide: number, side: Vec3, glow: readonly [foot: number, tip: number], loose: number): void {
+  const way = sub(tip, foot);
+  const middle = add(foot, scale(way, BLADE.widest));
+  const lift = scale(normalize(cross(side, way)), wide * BLADE.keel);
+  const own = glow[0] + (glow[1] - glow[0]) * BLADE.widest;
+  for (const hand of [-1, 1]) {
+    const edge = add(add(middle, scale(side, wide * hand)), lift);
+    flat(growth, hand > 0 ? [foot, edge, middle] : [foot, middle, edge], [glow[0], own, own], [loose, loose, loose]);
+    flat(growth, hand > 0 ? [middle, edge, tip] : [middle, tip, edge], hand > 0 ? [own, own, glow[1]] : [own, glow[1], own], [loose, loose, loose]);
+  }
+}
+
 export function needle(growth: Growth, foot: Vec3, way: Vec3, length: number, radius: number, sides: number, glow: readonly [foot: number, tip: number]): void {
   const axis = normalize(way);
   const [right, over] = around(axis);
