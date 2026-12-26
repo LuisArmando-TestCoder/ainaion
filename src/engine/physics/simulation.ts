@@ -242,6 +242,7 @@ const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging(), book: BookCarrying = createBookCarrying()): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
+  const ashore = timbers?.withDecks(land) ?? land;
   const ground = caverns?.withCaves(decked) ?? decked;
   const groundUnder = (standing: () => Vec3): Ground => {
     const own = timbers?.withDecksUnder(land, standing) ?? land;
@@ -365,7 +366,10 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
 
   const hasFreeHands = (): boolean => boating?.isAboard() !== true && !gliding.isFlying() && gliding.stage() !== 'taking' && (comingAlongside === null || goesFor === 'seat');
 
-  const underfoot = (): Ground => (ground.under(walker.position).radius > land.under(walker.position).radius ? ground : land);
+  const underfoot = (): Ground => {
+    const up = normalize(walker.position);
+    return ground.under(up).radius > land.under(up).radius ? ground : ashore;
+  };
 
   const walk = (intent: WalkerIntent, seconds: number): Moved => {
     const strokesBefore = strokesOf(walker);

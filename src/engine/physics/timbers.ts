@@ -3,7 +3,7 @@ import type { BodyPose } from '../body/anatomy.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
-import { type Deck, packPiece, PIECE_FLOATS, type Piece, type Timberwork } from '../world/timberwork.ts';
+import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
 import { type BoardMotion, shovedBoard, stepBoard } from './falling-board.ts';
 import { STEP_UP, type Ground, type WalkerState } from './walker.ts';
 
@@ -16,6 +16,7 @@ export const TIMBER_PLAY = {
   keepsIn: 0.26,
   keptReach: 0.9,
   meetsLanding: 0.3,
+  beforeTheEdge: 0.03,
   cracksFor: 0.22,
   followsAlong: 0.3,
   followsWithin: 3,
@@ -89,8 +90,10 @@ interface Swing {
 const STILL: Pick<BoardMotion, 'velocity' | 'spin' | 'stillFor' | 'awakeFor'> = { velocity: [0, 0, 0], spin: [0, 0, 0], stillFor: 0, awakeFor: 0 };
 const NEARBY = Math.cos(TIMBER_PLAY.nearby / PLANET.radius);
 
+const LAST_BOARD = TIMBER.bridge.deep / 2 + TIMBER_PLAY.beforeTheEdge;
 const meetsLanding = ({ kind }: Deck, past: number): boolean => kind === 'stair' && past < 0 && past > -TIMBER_PLAY.meetsLanding;
-const isInside = (deck: Deck, { aside, past }: Floor): boolean => (past === 0 || meetsLanding(deck, past)) && Math.abs(aside) <= deck.half;
+const isOnLastBoard = ({ kind }: Deck, past: number): boolean => (kind === 'bridge' || kind === 'ramp') && Math.abs(past) <= LAST_BOARD;
+const isInside = (deck: Deck, { aside, past }: Floor): boolean => (past === 0 || isOnLastBoard(deck, past) || meetsLanding(deck, past)) && Math.abs(aside) <= deck.half;
 
 function isKeptBeyond({ keeps }: Deck, { aside, past, station }: Floor): boolean {
   if (past !== 0) return past < 0 ? keeps.start : keeps.end;

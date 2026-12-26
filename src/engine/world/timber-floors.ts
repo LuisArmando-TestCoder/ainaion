@@ -68,13 +68,14 @@ function floorOn(deck: Deck, which: number, index: number, direction: Vec3, lift
   const [isFirst, isLast] = [index === 0, index === deck.at.length - 2];
   if (from < (isFirst ? -TIMBER_FLOORS.margin : 0) || to >= (isLast ? TIMBER_FLOORS.margin : 0)) return undefined;
   const past = from < 0 ? from : to > 0 ? to : 0;
-  const share = Math.max(0, Math.min(1, from / Math.max(1e-6, from - to)));
+  const along = from / Math.max(1e-6, from - to);
+  const share = Math.max(0, Math.min(1, along));
   const across = deck.across[index]!;
   const next = deck.across[index + 1]!;
   let aside = 0;
   for (let axis = 0; axis < 3; axis++) aside += (point[axis]! - a[axis]! - (b[axis]! - a[axis]!) * share) * (across[axis]! + (next[axis]! - across[axis]!) * share);
   if (Math.abs(aside) > deck.half + TIMBER_FLOORS.margin) return undefined;
-  const climbed = deck.isStepped ? steppedShare(share) : share;
+  const climbed = deck.isStepped ? steppedShare(share) : along;
   const low = length(a);
   return { deck: which, station: index, share, aside, past, radius: low + (length(b) - low) * climbed + (liftOf?.(which, (index + share) / (deck.at.length - 1)) ?? 0) };
 }

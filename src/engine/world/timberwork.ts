@@ -14,7 +14,7 @@ export const TIMBER = {
   joist: { wide: 0.11, tall: 0.13, into: 0.45, strutDrop: 1.35, strut: 0.085 },
   bridge: { pitch: 0.31, deep: 0.265, thick: 0.045, gone: 0.06, handHeight: 1.02, handSag: 0.35, handOut: 0.1, handRope: 0.03, footRope: 0.026, tie: 0.011, tieEvery: 4, ropeEvery: 2, postTall: 1.32, post: 0.15, peg: { back: 0.7, out: 0.4, drop: 0.7 } },
   way: { half: 0.62, before: 2.6, after: 1.2 },
-  ramp: { from: 0.16, slope: 0.3, longest: 3, step: 0.1, edge: 0.35, keepsOff: 0.4, into: 0.03, pitch: 0.29 },
+  ramp: { from: 0.06, slope: 0.3, longest: 3, step: 0.1, edge: 0.35, keepsOff: 0.4, into: 0.03, pitch: 0.29 },
   loose: { stair: 0.13, bridge: 0.16, firstTread: 6 },
   fallen: { perStair: 7, from: 0.8, to: 4.2 },
   fineWithin: 95,

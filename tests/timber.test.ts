@@ -4,8 +4,13 @@ import { freeGroundOn, landRadius, sitesOn, surveyPatiently } from '../src/app/s
 import { STAIRS_VIEW, stairsViews } from '../src/app/stairs-view.ts';
 import { routeThrough } from '../src/engine/life/index.ts';
 import { add, cross, distanceBetween, dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
-import { createSimulation, createTimbers, planetGround, stepBoard, TIMBER_PLAY } from '../src/engine/physics/index.ts';
-import { buildPlanet, buildTimber, type Deck, rockModels, PLANET, rocksFrom, TERRAIN, TIMBER_PLAN, WORLD_SEED } from '../src/engine/world/index.ts';
+import { createSimulation, createTimbers, type Ground, planetGround, stepBoard, type Timbers, TIMBER_PLAY } from '../src/engine/physics/index.ts';
+import { lineOfSteps } from '../src/engine/physics/step-ride.ts';
+import { LIMB, SIDES, type BodyPose } from '../src/engine/body/anatomy.ts';
+import { GAIT } from '../src/engine/anim/gait.ts';
+import { rotateByQuaternion } from '../src/engine/math/dual-quaternion.ts';
+import { undone } from '../src/engine/math/quaternion.ts';
+import { buildPlanet, buildTimber, type Deck, type Piece, rockModels, PLANET, rocksFrom, TERRAIN, TIMBER_PLAN, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const planet = buildPlanet(WORLD_SEED);
@@ -116,6 +121,82 @@ test('the being crosses a rope bridge, which gives under it', () => {
   assert.ok(deepest < 0.3);
   assert.ok(Math.abs(timbers.sways()[bridge.sways * 8]!) > 0.001);
 });
+
+const boardPieces = [...work.pieces.filter(({ matter, isFar }) => matter === 'board' && !isFar), ...work.loose.map(({ piece }) => piece)];
+const within = (at: Vec3, metres: number, pieces: readonly Piece[] = boardPieces): readonly Piece[] => pieces.filter((piece) => distanceBetween(piece.at, at) < metres);
+
+function hangingAt({ at, sways, share }: Piece, timbers: Timbers): Vec3 {
+  if (sways < 0) return at;
+  const [whole, halves, aside, , ...across] = timbers.sways().slice(sways * 8, sways * 8 + 7) as unknown as readonly number[];
+  const middle = Math.sin(Math.PI * share);
+  return add(add(at, scale(normalize(at), whole! * middle + halves! * Math.sin(2 * Math.PI * share))), scale(across as unknown as Vec3, aside! * middle));
+}
+
+function depthInBoards(point: Vec3, pieces: readonly Piece[], timbers: Timbers): number {
+  const depths = within(point, 1.1, pieces).map((piece) => {
+    const [x, y, z] = rotateByQuaternion(undone(piece.turn), sub(point, hangingAt(piece, timbers)));
+    const isOver = Math.abs(x) < piece.half[0] && Math.abs(z) < piece.half[2] && Math.abs(y) < 0.45;
+    return isOver ? piece.half[1] - y : 0;
+  });
+  return Math.max(0, ...depths);
+}
+
+const solesOf = (body: BodyPose): readonly Vec3[] => SIDES.flatMap((side) => ([['ankle', LIMB.ankleHeight], ['toe', GAIT.toeClearance]] as const).map(([joint, over]) => {
+  const at = body[`${joint}${side}`];
+  return add(at, scale(normalize(at), -over));
+}));
+
+const askedByDirection = (ground: Ground): Ground => ({
+  ...ground,
+  under: (direction) => {
+    assert.ok(Math.abs(length(direction) - 1) < 1e-6, 'the ground was asked with a place instead of a direction');
+    return ground.under(direction);
+  },
+});
+
+function crossedFromRock({ at }: Deck, pace: number, stations: number) {
+  const back = normalize(sub(at[0]!, at[2]!));
+  const onRock = normalize(add(at[0]!, scale(back, 3)));
+  const start = scale(onRock, land.under(onRock).radius);
+  const ahead = scale(back, -1);
+  const pieces = within(at[0]!, 14 + stations * 0.31);
+  const timbers = createTimbers(work);
+  const simulation = createSimulation(askedByDirection(land), start, ahead, undefined, undefined, timbers);
+  simulation.teleport(start, ahead);
+  const way = at.slice(0, stations);
+  let [next, ticks, deepest, lowest] = [0, 0, 0, Infinity];
+  while (next < way.length && ticks < 60 * 30) {
+    const { position, forward } = simulation.walker();
+    const up = normalize(position);
+    const flat = (point: Vec3): Vec3 => tangentPart(sub(point, position), up);
+    while (next < way.length && length(flat(way[next]!)) < 0.6) next += 1;
+    if (next >= way.length) break;
+    const toward = normalize(flat(way[next]!));
+    const off = Math.atan2(dot(toward, cross(forward, up)), dot(toward, forward));
+    simulation.step({ forward: pace * Math.max(0, Math.cos(off)), turn: Math.max(-2.2, Math.min(2.2, off * 4)) }, TICK);
+    ticks += 1;
+    if (ticks < 30) continue;
+    const body = simulation.body();
+    deepest = Math.max(deepest, ...solesOf(body).map((sole) => depthInBoards(sole, pieces, timbers)));
+    lowest = Math.min(lowest, length(body.pelvis) - lineOfSteps(simulation.walker(), simulation.ground).height);
+  }
+  return { hasArrived: next >= way.length, deepest, lowest };
+}
+
+const BRIDGES_TRIED = [0, 24, 36, 54, 72] as const;
+const byLength = [...decksOf('bridge')].sort((a, b) => a.at.length - b.at.length);
+const reversed = (deck: Deck): Deck => ({ ...deck, at: [...deck.at].reverse() });
+
+for (const [pace, standsAtLeast] of [[1, 0.79], [3.3, 0.765]] as const) {
+  test(`from the rock on to a bridge at pace ${pace} the feet stay on the boards and the body stays up`, () => {
+    BRIDGES_TRIED.flatMap((which) => [byLength[which]!, reversed(byLength[which]!)]).forEach((deck, index) => {
+      const { hasArrived, deepest, lowest } = crossedFromRock(deck, pace, 16);
+      assert.ok(hasArrived);
+      assert.ok(deepest < 0.035, `bridge ${BRIDGES_TRIED[index >> 1]}: a foot ${deepest.toFixed(2)} m inside a board`);
+      assert.ok(lowest > standsAtLeast, `bridge ${BRIDGES_TRIED[index >> 1]}: hips only ${lowest.toFixed(2)} m over the way`);
+    });
+  });
+}
 
 test('a board that lies on the ground can be kicked away', () => {
   const timbers = createTimbers(work);
