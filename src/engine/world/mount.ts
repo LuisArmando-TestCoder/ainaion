@@ -109,6 +109,11 @@ export function mountHeight(metres: number): number {
   return M.low + M.tall * climbed * (M.gentle + (1 - M.gentle) * climbed);
 }
 
+export function deepestUnderSummit(metres: number): number {
+  const climbed = Math.max(0, Math.min(1, (M.reach - metres) / (M.reach - M.summit)));
+  return M.low + M.tall - mountHeight(metres) + 4 * climbed * (1 - climbed) * (M.foldTall + M.gullyDeep);
+}
+
 export function raisedByMount(height: number, direction: Vec3, seed: number): number {
   const mount = mountOf(seed);
   if (!mount || dot(direction, mount.up) < within(M.reach)) return height;
