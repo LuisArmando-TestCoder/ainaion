@@ -14,10 +14,11 @@ export interface SightShape {
   readonly vectors: number;
   readonly argsEach: number;
   readonly farFrom?: readonly number[];
+  readonly goneFrom?: number;
   readonly casts: boolean;
 }
 
-export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, casts }: SightShape): string {
+export function sightWgsl({ radii, reaches, each, vectors, argsEach, farFrom, goneFrom, casts }: SightShape): string {
   const meshes = radii.length;
   const list = (values: readonly number[]): string => `array<f32, ${meshes}>(${values.map(f).join(', ')})`;
   const instance = Array.from({ length: vectors }, (_, index) => `  part${index}: vec4f,`).join('\n');
@@ -62,7 +63,10 @@ fn sight(@builtin(global_invocation_id) thread: vec3u) {
   if (distance(root, frame.centre.xyz) > REACHES[mesh]) {
     return;
   }
-  if (inPicture(root, radius)) {
+${goneFrom === undefined ? '' : `  if (distance(root, frame.camera.xyz) > ${f(goneFrom)} + radius) {
+    return;
+  }
+`}  if (inPicture(root, radius)) {
     let isFar = ${farFrom ? 'distance(root, frame.camera.xyz) > FAR_FROM[mesh]' : 'false'};
     choose(select(0u, 1u, isFar), mesh, instance);
   }

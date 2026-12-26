@@ -17,6 +17,7 @@ export function createGrassPass(device: GPUDevice, world: WorldResources, seed: 
     vertexEntry: 'bladeVertex',
     fragmentEntry: 'bladeFragment',
     boundMetres: 1.5 * layer.tallness,
+    goneFrom: layer.cameraFadeEnd,
     ...(layer.tufts === 1 && { casts: { vertices: BLADE_CAST_VERTICES } }),
   });
 }

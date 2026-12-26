@@ -1,3 +1,5 @@
+import { BOOK_WGSL } from '../src/engine/gpu/shaders/book.wgsl.ts';
+import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.ts';
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
@@ -102,6 +104,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'hall veils': HALL_VEILS_WGSL,
   'hall daylight': hallDayWgsl(SEED),
   'cave rock': CAVE_ROCK_WGSL,
+  'cave writing': CAVE_WRITING_WGSL,
+  'floating book': BOOK_WGSL,
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
   'cave bats': BAT_WGSL,

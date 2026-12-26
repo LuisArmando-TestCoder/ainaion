@@ -28,7 +28,7 @@ export interface FlowerKind {
 export const MAX_PETALS = 12;
 export const MAX_LAYERS = 3;
 
-export const FULL_BLOOM = { within: 3.4, gone: 5.7, slack: 2.8, layerShrinks: 0.22, layerLifts: 0.34, curl: 0.32, heartShare: 0.24, baseShade: 0.66, heartSpreads: 0.4, petalVariety: 0.3, spireTop: 0.5 } as const;
+export const FULL_BLOOM = { within: 3.4, gone: 5.7, slack: 2.8, lensWithin: 9, lensGone: 13, layerShrinks: 0.22, layerLifts: 0.34, curl: 0.32, heartShare: 0.24, baseShade: 0.66, heartSpreads: 0.4, petalVariety: 0.3, spireTop: 0.5 } as const;
 
 export const FLOWER_KINDS: readonly FlowerKind[] = [
   { name: 'poppy', biome: 'meadow', petals: 5, layers: 2, petalLength: 0.075, petalWidth: 0.085, pointed: 0.55, cup: 0.9, spire: 0, stem: [0.28, 0.5], petal: 'poppy', petalTip: 'sand', heart: 'plum', stalk: 'leaf', frozen: false, wild: 0.12 },

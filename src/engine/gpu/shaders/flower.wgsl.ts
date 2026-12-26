@@ -379,7 +379,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   var shade = color;
   var rise = 0.0;
   var part = 0.0;
-  let fullness = 1.0 - smoothstep(FULL_WITHIN, FULL_GONE, distance(root, frame.centre.xyz));
+  let fullness = (1.0 - smoothstep(FULL_WITHIN, FULL_GONE, distance(root, frame.centre.xyz))) * (1.0 - smoothstep(${f(FULL_BLOOM.lensWithin)}, ${f(FULL_BLOOM.lensGone)}, distance(flower.root.xyz, frame.camera.xyz)));
   let spired = step(0.01, kind.form.y);
   let varied = 0.85 + 0.3 * fract(flower.look.y * 7.3);
   let heart = kind.heart.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.z), states);

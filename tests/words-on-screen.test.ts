@@ -11,6 +11,7 @@ const written = sources.map((file) => ({ file, text: readFileSync(file, 'utf8') 
 const page = readFileSync('src/app/index.html', 'utf8');
 const look = readFileSync('src/app/look.css', 'utf8');
 const LEAST_CONTRAST = 4.5;
+const WIDEST_BORDER = 0.5;
 const LAID_OVER_THE_WORLD = ['data-now', 'id="stats"', 'id="boat"', 'id="glider"', 'id="portal"', 'id="seat"', 'data-line', 'data-tally', 'data-when="walk"', 'data-when="look"'];
 
 test('no letter has a shadow', () => {
@@ -41,6 +42,12 @@ const filmic = (light: number): number => (light * (2.51 * light + 0.03)) / (lig
 test('white words on the menu glass can be read over the brightest ground, on a lit entry too', () => {
   const lit = GLASS.litLight * GLASS.gloss * FINISH.exposure;
   assert.ok(1.05 / (filmic((GLASS.brightest + lit) * FINISH.eyeBrightest) + 0.05) >= LEAST_CONTRAST);
+});
+
+test('the glass has a hairline for a border, and no line runs under words over the world', () => {
+  assert.ok(GLASS.edgeWide <= WIDEST_BORDER);
+  assert.match(page, /\[data-sign\]:hover \{ text-decoration: none; \}/);
+  assert.doesNotMatch(page, /--held|\[data-line\] \{[^}]*background/);
 });
 
 test('no button lies over the world to open the menu, and a tap on the hour opens it', () => {

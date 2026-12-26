@@ -7,7 +7,11 @@ import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
+import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
+import { clearOfWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
+import { BOOK, bookHome, isClearOfBook, standAroundBook } from '../../world/cave/cave-book.ts';
 import { mouthMesh } from './mouth-mesh.ts';
+import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
 
 export const LIFE_ROW_FLOATS = { plants: 16, creatures: 12 } as const;
 export const TORCH_ROW_FLOATS = 8;
@@ -47,6 +51,9 @@ export interface CaveLoad {
   readonly creatures: LifeRows;
   readonly torches: Float32Array<ArrayBuffer>;
   readonly dens: CaveDens;
+  readonly signs: SignAtlas;
+  readonly writing: WritingMesh;
+  readonly bookShadow: Float32Array<ArrayBuffer>;
 }
 
 function joined(tiles: readonly CaveTile[]): RockSkin {
@@ -99,7 +106,10 @@ const torchRow = ({ at, out, power, colour, depth }: MossTorch): readonly number
 export function* loadCavePatiently(): Patient<CaveLoad> {
   const shape = shapeCave(planCave());
   const floor = yield* layCaveFloorPatiently(shape);
-  const { moss, plants, creatures } = growCaveLife(shape, floor);
+  const { moss, plants: grown, creatures } = growCaveLife(shape, floor);
+  const home = bookHome(shape);
+  const written = writeOnWalls(shape);
+  const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfBook(at, home));
   yield;
   const deepest = CHAMBERS.length - 1;
   const near = gathered(moss);
@@ -118,10 +128,15 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
+  standAroundBook(floor, home, CAVE_FLOOR.cell);
   yield;
   const dens = layDens(creatures, rock, floor);
-  return { floor, rock, mouth, dens, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
+  yield;
+  const writing = layWriting(written, rock);
+  const bookShadow = layShadow([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow, rock);
+  const signs = yield* bakeSignsPatiently();
+  return { floor, rock, mouth, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }
 
-export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches, dens }: CaveLoad): ArrayBuffer[] =>
-  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer] as ArrayBuffer[];
+export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
+  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];

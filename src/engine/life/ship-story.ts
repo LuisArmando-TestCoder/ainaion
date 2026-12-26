@@ -54,30 +54,30 @@ export interface Told {
 }
 
 const SEEKING: Readonly<Record<Need, string>> = {
-  part: 'Bring in the other parts. Each one smokes where it fell.',
-  sand: 'Find sand. The embers will melt it into glass.',
-  iron: 'Find a stone and draw out its iron.',
-  hydrogen: 'Wade into water and draw out its hydrogen.',
+  part: 'Apporta le altere partes. Cata un fuma ubi illo ha cadite.',
+  sand: 'Trova arena. Le brasas lo fundera in vitro.',
+  iron: 'Trova un petra e extrahe su ferro.',
+  hydrogen: 'Entra in aqua e extrahe su hydrogeno.',
 };
 
 const OFFERED: Readonly<Record<AtHand, string>> = {
-  first: 'Hold E to begin your ship with this part.',
-  part: 'Hold E to wake this part.',
-  iron: 'Hold E to draw iron from the stone.',
-  hydrogen: 'Hold E to draw hydrogen from the water.',
-  ship: 'Press E to climb in.',
+  first: 'Tene E pro comenciar tu nave con iste parte.',
+  part: 'Tene E pro eveliar iste parte.',
+  iron: 'Tene E pro extraher ferro del petra.',
+  hydrogen: 'Tene E pro extraher hydrogeno del aqua.',
+  ship: 'Preme E pro entrar.',
 };
 
-const DIG_HERE = 'Hold F to dig sand. The embers will melt it into glass.';
+const DIG_HERE = 'Tene F pro excavar arena. Le brasas lo fundera in vitro.';
 
-const NAMES: Readonly<Record<Need, string>> = { part: 'Parts', sand: 'Glass', iron: 'Iron', hydrogen: 'Hydrogen' };
-const tallyOf = ({ held, wanted }: Story): string => NEEDS.map((need) => `${NAMES[need]} ${held[need]} of ${wanted[need]}`).join('   ');
+const NAMES: Readonly<Record<Need, string>> = { part: 'Partes', sand: 'Vitro', iron: 'Ferro', hydrogen: 'Hydrogeno' };
+const tallyOf = ({ held, wanted }: Story): string => NEEDS.map((need) => `${NAMES[need]} ${held[need]} de ${wanted[need]}`).join('   ');
 
 function aboard({ seat, hasFlown, seatedFor, foundNoGround }: Moment): string {
-  if (seat === 'standing') return hasFlown ? 'Hold Space to lift off. Press E to step out.' : 'She is awake. Hold Space to lift off.';
+  if (seat === 'standing') return hasFlown ? 'Tene Spatio pro decollar. Preme E pro exir.' : 'Le nave es eveliate. Tene Spatio pro decollar.';
   if (seat === 'landing') return '';
-  if (foundNoGround) return 'There is no open ground to land on here.';
-  return !hasFlown || seatedFor < STORY.toldSeconds ? 'Steer with the mouse or the arrows. W and S set the speed, A and D roll, Shift boosts, E lands.' : '';
+  if (foundNoGround) return 'Hic il non ha terra aperte pro atterrar.';
+  return !hasFlown || seatedFor < STORY.toldSeconds ? 'Guida con le mus o le sagittas. W e S fixa le velocitate, A e D rola, Shift accelera, E atterra.' : '';
 }
 
 export function toldBy(story: Story, moment: Moment): Told {
@@ -88,14 +88,14 @@ export function toldBy(story: Story, moment: Moment): Told {
     case 'meeting':
       return { line: '', tally: '' };
     case 'falling':
-      return { line: 'Two ships have struck each other. Watch where they fall.', tally: '' };
+      return { line: 'Duo naves ha collidite. Observa ubi illos cade.', tally: '' };
     case 'searching':
-      return { line: offered ?? 'Follow the smoke. Your ship can begin with any part.', tally: '' };
+      return { line: offered ?? 'Seque le fumo. Tu nave pote comenciar con omne parte.', tally: '' };
     case 'gathering':
       return { line: offered ?? (nextNeed(story) === 'sand' && moment.isOnSand() ? DIG_HERE : SEEKING[nextNeed(story)!]), tally: tallyOf(story) };
     case 'forging':
-      return { line: 'Two ships become one.', tally: '' };
+      return { line: 'Duo naves deveni un.', tally: '' };
     case 'whole':
-      return { line: offered ?? (moment.hasFlown ? '' : 'Your ship is waiting for you.'), tally: '' };
+      return { line: offered ?? (moment.hasFlown ? '' : 'Tu nave te attende.'), tally: '' };
   }
 }

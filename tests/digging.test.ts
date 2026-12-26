@@ -27,7 +27,7 @@ test('wherever the words offer sand, F scoops sand, and nowhere else', () => {
   const offers = spots.filter((up) => {
     const { digging, walker } = standingAt(up);
     const moment: Moment = { atHand: undefined, seat: 'afoot', now: 0, seatedFor: 0, hasFlown: false, foundNoGround: false, isOnSand: () => digging.atHand(walker) === 'sand' };
-    const isOffered = toldBy(lacking, moment).line.includes('Hold F');
+    const isOffered = toldBy(lacking, moment).line.includes('Tene F');
     digging.step(walker, true, 1);
     assert.equal(digging.scooped() === 'sand', isOffered);
     return isOffered;

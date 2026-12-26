@@ -1,4 +1,4 @@
-/** @central Everything a person reads on the screen is in Interlingua. The page, the lesson, the laboratory and the notes on the elements may use only the words in interlingua-words.txt, each looked up in an Interlingua dictionary before it was written there; add a new word only after looking it up. Every other text in src/app is searched for English. */
+/** @central Everything a person reads on the screen is in Interlingua. The page, the lesson, the laboratory and the notes on the elements may use only the words in interlingua-words.txt, each looked up in an Interlingua dictionary before it was written there; add a new word only after looking it up. Every other text in src/app, and every sentence in src/engine, is searched for English. */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,6 +7,7 @@ import { type Facts, LESSON_ENDS, QUESTIONS } from '../src/app/classroom/first-l
 import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';
+import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/ship-story.ts';
 import { chemicalName, ELEMENTS } from '../src/engine/matter/index.ts';
 
 const known = new Set(readFileSync('tests/interlingua-words.txt', 'utf8').trim().split('\n'));
@@ -28,9 +29,19 @@ function lessonText(): string {
   return [...QUESTIONS.flatMap(({ title, asks, label, idea }) => [title, asks(FACTS), label, idea]), ...said, LESSON_ENDS].join(' ');
 }
 
+function shipText(): string {
+  const afoot: Moment = { atHand: undefined, seat: 'afoot', now: 0, seatedFor: 0, hasFlown: false, foundNoGround: false, isOnSand: () => false };
+  const hands = (['first', 'part', 'iron', 'hydrogen', 'ship'] as const).map((atHand) => ({ ...afoot, atHand }));
+  const seats = (['standing', 'flying'] as const).flatMap((seat) => [{ ...afoot, seat }, { ...afoot, seat, hasFlown: true }, { ...afoot, seat, foundNoGround: true }]);
+  const stories = (['falling', 'searching', 'gathering', 'forging', 'whole'] as const).map((chapter) => turned(untoldStory(2), chapter, 0));
+  const lacking = (['sand', 'iron', 'hydrogen'] as const).map((need) => ({ ...turned(untoldStory(2), 'gathering', 0), wanted: { part: 0, sand: 0, iron: 0, hydrogen: 0, [need]: 1 } }));
+  return [...stories, ...lacking].flatMap((story) => [afoot, { ...afoot, isOnSand: () => true }, ...hands, ...seats].map((moment) => toldBy(story, moment))).flatMap(({ line, tally }) => [line, tally]).join(' ');
+}
+
 const SPOKEN: Readonly<Record<string, string>> = {
   page: readIn(page.slice(page.indexOf('<body'), page.indexOf('<script'))),
   lesson: lessonText(),
+  'the story of the ship': shipText(),
   laboratory: readIn(LABORATORY),
   traits: Object.values(TRAIT_WORDS).flat().join(' '),
   pairs: [whyText('He', 'Ne', undefined), ...(['H', 'O', 'Na'] as const).map((symbol) => whyText(symbol, 'F', { strength: 1, lean: symbol === 'Na' ? 0.8 : 0.3, length: 1, atoms: [] })), whyText('H', 'H', { strength: 1, lean: 0, length: 1, atoms: [] })].join(' '),
@@ -42,13 +53,13 @@ const SPOKEN: Readonly<Record<string, string>> = {
 for (const [place, text] of Object.entries(SPOKEN)) test(`${place}: every word is Interlingua`, () => assert.deepEqual(strangers(text), []));
 
 const ENGLISH = /\b(?:the|and|of|is|are|was|to|with|from|your?|it|its|this|that|not|no|here|there|hold|press|drag|tap|open|close|show|hide|none|nothing|more|less|next|home|day|made|take|what|which|how|when|by|for|on|at|an|has|have)\b/i;
-const NEVER_READ = ['Error', 'assert'];
+const NEVER_READ = ['Error', 'CannotName', 'refuse'];
 
 function textsIn(file: string): readonly string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isNewExpression(node) && NEVER_READ.includes(node.expression.getText())) return;
+    if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && NEVER_READ.includes(node.expression.getText())) return;
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) found.push(node.text);
     ts.forEachChild(node, visit);
   };
@@ -58,11 +69,14 @@ function textsIn(file: string): readonly string[] {
 const NAMES_IN_CODE = new Set(['trees at the start', 'trees around the being', 'fog and choosing', 'land, plants and beasts']);
 const isRead = (text: string): boolean => !NAMES_IN_CODE.has(text.trim()) && /\p{L} /u.test(text) && !/[{};]|^@|^\.|=>|:not\(/.test(text);
 
-test('no text in src/app is English', () => {
-  const files = readdirSync('src/app', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts')).map((file) => `src/app/${file}`);
-  const english = files.flatMap((file) => textsIn(file).map((text) => readIn(text)).filter((text) => isRead(text) && ENGLISH.test(text)).map((text) => `${file}: ${text.trim()}`));
-  assert.deepEqual(english, []);
-});
+const SENTENCE = /^\p{Lu}.*[.?!]$/u;
+const englishIn = (folder: string, isShown: (text: string) => boolean): readonly string[] =>
+  readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts'))
+    .flatMap((file) => textsIn(`${folder}/${file}`).map((text) => readIn(text).trim()).filter((text) => isShown(text) && ENGLISH.test(text)).map((text) => `${file}: ${text}`));
+
+test('no text in src/app is English', () => assert.deepEqual(englishIn('src/app', isRead), []));
+test('no sentence in src/engine is English', () => assert.deepEqual(englishIn('src/engine', (text) => SENTENCE.test(text) && isRead(text)), []));
 
 test('a chemical name is turned the way Interlingua says it, and a trade name stays as it is', () => {
   const pairs: Readonly<Record<string, string>> = {

@@ -51,3 +51,4 @@ export * from './nightwings/clear-way.ts';
 export * from './nightwings/flock.ts';
 export * from './nightwings/journey.ts';
 export * from './nightwings/plan.ts';
+export * from './floating-book.ts';

@@ -197,7 +197,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const prepare = ({ view, level, runs, encoder }: Shot): void => {
     const { centre } = view;
-    if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), centre, view.seconds));
+    if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), view.camera, centre, view.seconds));
     if (runs('trees')) level.trees.sort(view);
     if (runs('rocks')) level.rocks.sort(view);
     const looksForBlades = runs('grass blades');

@@ -65,10 +65,6 @@ export interface PilotHands {
   readonly camera: CameraPose;
 }
 
-export interface Words extends Told {
-  readonly held: number;
-}
-
 export interface ShipAdventure {
   readonly isSeated: () => boolean;
   readonly hasAtHand: () => boolean;
@@ -83,7 +79,7 @@ export interface ShipAdventure {
   readonly heard: () => ShipHeard;
   readonly voyage: () => ShipVoyage;
   readonly quake: () => number;
-  readonly words: () => Words;
+  readonly words: () => Told;
   readonly marks: () => Marked | null;
   readonly forceCollision: () => void;
   readonly wreckAt: () => Vec3 | null;
@@ -367,15 +363,15 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     quake: () => events.reduce((sum, { kind, at }) => sum + (kind === 'blast' ? ADVENTURE.quakes.blast : kind === 'lands' ? ADVENTURE.quakes.lands * nearness(at) : 0), 0),
     words: () => {
       const said = cabinWords();
-      if (said !== null) return { line: said, tally: '', held: 0 };
+      if (said !== null) return { line: said, tally: '' };
       const told = toldBy(journey.story(), { atHand: atHand(), seat: cockpit.mode(), now, seatedFor: cockpit.seatedFor(), hasFlown: cockpit.hasFlown(), foundNoGround: cockpit.foundNoGround(), isOnSand: world.isOnSand });
       const craft = cockpit.craft();
-      if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Ascende foras del aere ante le hypersalto.', tally: '', held: 0 };
-      if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Relaxa H pro exir. Trahe pro reguardar circum te, tene C pro reguardar a retro.' : 'Le hypersalto se prepara.', tally: '', held: isLeaping(craft) ? 0 : craft.leap };
-      if (hauled && now - hauled.since < ADVENTURE.haulToldSeconds) return { line: hauled.line, tally: haul, held: 0 };
-      if (hauled && hauls === 1 && now - hauled.since < 2 * ADVENTURE.haulToldSeconds) return { line: 'Preme L pro aperir le laboratorio e unir iste atomos.', tally: '', held: 0 };
-      if (isHunting && spaceSeconds < ADVENTURE.spaceToldSeconds) return { line: 'Tene le button del mus o F pro tirar. Tene H pro le hypersalto.', tally: '', held: 0 };
-      return { ...told, held: journey.heldShare() };
+      if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Ascende foras del aere ante le hypersalto.', tally: '' };
+      if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Relaxa H pro exir. Trahe pro reguardar circum te, tene C pro reguardar a retro.' : 'Le hypersalto se prepara.', tally: '' };
+      if (hauled && now - hauled.since < ADVENTURE.haulToldSeconds) return { line: hauled.line, tally: haul };
+      if (hauled && hauls === 1 && now - hauled.since < 2 * ADVENTURE.haulToldSeconds) return { line: 'Preme L pro aperir le laboratorio e unir iste atomos.', tally: '' };
+      if (isHunting && spaceSeconds < ADVENTURE.spaceToldSeconds) return { line: 'Tene le button del mus o F pro tirar. Tene H pro le hypersalto.', tally: '' };
+      return told;
     },
     forceCollision: () => {
       [isForced, askedAt, calledAt] = [true, now, now];

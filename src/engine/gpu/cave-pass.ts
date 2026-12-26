@@ -30,6 +30,7 @@ import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
 import { CAVE_ROCK_WGSL } from './shaders/cave-rock.wgsl.ts';
 import { GALLERY_WGSL } from './shaders/gallery.wgsl.ts';
+import { createScriptDrawer } from './script-drawer.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -163,6 +164,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const falling = aired('cave drops', ['dropVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
 
+  const script = createScriptDrawer(device, caveLayout);
   const growths = caveGrowths();
   const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
   const plan = planGallery();
@@ -258,7 +260,8 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   return {
     isFilled: () => skin !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches, dens }) => {
+    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches, dens, ...written }) => {
+      script.open(written);
       const newts = device.createBuffer({ label: 'cave newts', size: Math.max(1, dens.homes.length / DEN_HOME_FLOATS) * NEWT_ROW_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       const rows = [grown.rows, living.rows, torches].map((row, index) => filled(['cave plants', 'cave creatures', 'cave torches'][index]!, row, GPUBufferUsage.STORAGE)) as [GPUBuffer, GPUBuffer, GPUBuffer];
       const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }, { binding: 2, resource: { buffer: newts } }] });
@@ -298,7 +301,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       bats.look(view.bats);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
     },
-    drawSolids: (pass, _, seen) => {
+    drawSolids: (pass, view, seen) => {
       if (!skin) return 0;
       let triangles = 0;
       pass.setBindGroup(0, caveGroup);
@@ -323,6 +326,9 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setVertexBuffer(0, growthVertices);
       pass.setPipeline(plants.now);
       triangles += drawRuns(pass, seen, skin.plants, plantsWithin, (kind, metres) => (metres > CAVES_SEEN.coarseFrom && growths.afar[kind]) || growths.plants[kind]!);
+      triangles += script.draw(pass, view.book, (centre, radius, within) => isShown(seen, centre, radius, within));
+      pass.setBindGroup(1, skin.life);
+      pass.setVertexBuffer(0, growthVertices);
       pass.setPipeline(creatures.now);
       triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
       return triangles + bats.draw(pass);

@@ -81,6 +81,15 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
 - Tests: `tests/music`, `tests/singing` and `tests/listening`.
 
+## Cave writing and the floating book
+
+- `world/script/alphabet.ts` draws the 26 letters: straight strokes are woven in stairs and diamonds, round ones are knotted. Everything written in it is in Interlingua.
+- `world/script/messages.ts` holds the messages on the walls of the pink cave and `world/script/book-text.ts` the text of the book. Changing the words is enough: `world/cave/cave-writing.ts` and `world/cave/cave-book.ts` lay them out again.
+- `life/floating-book.ts` is how the book behaves. It wakes when someone comes near, returns to the last page read and turns one by itself every `BOOK_WAYS` seconds.
+- `gpu/script-drawer.ts` draws both, and only in the caves where they can be seen.
+- `npm run shot:caves -- <folder> words0,book0,leaf5,shut3` takes pictures of them.
+- Tests: `tests/cave-script` and `tests/floating-book`.
+
 ## Classroom
 
 The menu's Classroom opens a lesson in the world, in the order of Susan Fowler's guide to learning physics. The learner's number is the experiment: what they type is what happens, and the card only says what the world showed.

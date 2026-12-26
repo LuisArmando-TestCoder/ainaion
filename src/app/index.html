@@ -12,6 +12,7 @@ __LOOK__
   .corner { position: fixed; z-index: 2; }
   #hour, #sky, #stats, #ways, #marks, [data-tally], #lesson :is(small, h3, button, [data-watch]) { font-family: var(--signs); font-weight: 500; }
   [data-sign] { padding: 0.45em 1.1em; }
+  [data-sign]:hover { text-decoration: none; }
   #marks [data-sign] { padding: 0.25em 0.8em; }
   #farewell span { display: inline-block; }
   .top { top: var(--edge); }
@@ -81,7 +82,6 @@ __LOOK__
   #journey { opacity: 0; transition: opacity 0.8s; }
   #journey[data-shown] { opacity: 1; }
   #journey p { width: fit-content; margin: 0 auto; }
-  #journey [data-line] { background: linear-gradient(#fff, #fff) 1.1em calc(100% - 0.3em) / calc(var(--held, 0) * (100% - 2.2em)) 2px no-repeat; }
   #journey [data-tally] { margin-top: 0.5em; font-size: var(--small); white-space: pre-wrap; }
   body[data-menu="open"] #journey, body:not([data-ending="free"]) #journey { visibility: hidden; }
   #marks { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }

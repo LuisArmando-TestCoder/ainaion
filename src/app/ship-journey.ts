@@ -67,7 +67,6 @@ export interface ShipJourney {
   readonly collide: (ships: readonly ShownShip[], viewer: Vec3, now: number) => boolean;
   readonly strays: (now: number) => readonly ShownShip[];
   readonly atHand: () => AtHand | undefined;
-  readonly heldShare: () => number;
   readonly events: () => readonly ShipEvent[];
   readonly completeAt: (landing: Landing, viewer: Vec3, now: number) => void;
   readonly site: () => Pose;
@@ -343,7 +342,6 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
     },
     strays: (now) => (collision ? collidingShips(collision, now) : []),
     atHand: () => near?.what,
-    heldShare: () => (near && near.what !== 'ship' ? share(held / STORY.holdSeconds[near.what]) : 0),
     events: () => events,
     completeAt: (landing, viewer, now) => {
       const normal = normalAt(landing);

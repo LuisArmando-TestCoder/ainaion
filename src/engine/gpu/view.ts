@@ -80,6 +80,7 @@ export interface FrameView {
   readonly caves: CaveView | undefined;
   readonly newts: Float32Array | undefined;
   readonly bats: Float32Array | undefined;
+  readonly book: Float32Array | undefined;
   readonly drops: { readonly rows: Float32Array; readonly count: number } | undefined;
   readonly isUnderRoof: boolean;
   readonly interior: InteriorShown | undefined;

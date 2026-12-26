@@ -26,6 +26,7 @@ export interface ScatteredShape {
   readonly solids?: ScatteredSolids;
   readonly casts?: Casts;
   readonly boundMetres: number;
+  readonly goneFrom?: number;
 }
 
 export interface Casts {
@@ -48,7 +49,7 @@ export const SOLID_ARGS = 5;
 export const INSTANCE_COUNT_AT = 4;
 
 export interface GrassPass {
-  readonly scatter: (encoder: GPUCommandEncoder, walker: Vec3, seconds: number) => void;
+  readonly scatter: (encoder: GPUCommandEncoder, camera: Vec3, walker: Vec3, seconds: number) => void;
   readonly look: (pass: GPUComputePassEncoder, camera: Vec3, walker: Vec3) => void;
   readonly cast: (pass: GPURenderPassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder, camera: Vec3, walker: Vec3) => void;
@@ -77,6 +78,8 @@ function filled(device: GPUDevice, label: string, data: Float32Array | Uint32Arr
   return buffer;
 }
 
+const goneFrom = ({ goneFrom }: ScatteredShape): Pick<SightPlan['sight'], 'goneFrom'> => (goneFrom === undefined ? {} : { goneFrom });
+
 function bareDrawing(shape: ScatteredShape): Drawing {
   const args = (vertices: number): readonly number[] => [vertices, 0, 0, 0];
   return {
@@ -84,7 +87,7 @@ function bareDrawing(shape: ScatteredShape): Drawing {
     table: undefined,
     vertexLayouts: [],
     plan: {
-      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined },
+      sight: { radii: [shape.boundMetres], reaches: [shape.layout.reachMetres * 2], each: wholeGroups(shape.layout.maxBlades), vectors: shape.instanceFloats / 4, argsEach: BARE_ARGS, casts: shape.casts !== undefined, ...goneFrom(shape) },
       startArgs: { near: args(shape.vertices), far: args(0), cast: args(shape.casts?.vertices ?? shape.vertices) },
     },
     prepare: () => {},
@@ -123,6 +126,7 @@ function solidDrawing(device: GPUDevice, shape: ScatteredShape, solids: Scattere
         argsEach: SOLID_ARGS,
         ...(solids.farFrom && { farFrom: solids.farFrom }),
         casts: shape.casts !== undefined,
+        ...goneFrom(shape),
       },
       startArgs: { near: argsOf(0), far: argsOf(1), cast: argsOf(2) },
     },
@@ -201,7 +205,8 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   return {
     instances: blades,
     drawArgs,
-    scatter: (encoder, walker, seconds) => {
+    scatter: (encoder, camera, walker, seconds) => {
+      if (shape.goneFrom !== undefined && !isSeenFrom(camera, walker)) return;
       const patches = grassPatches(normalize(walker), layout);
       const key = patchKey(patches);
       if (key === scatteredKey && Math.abs(seconds - scatteredAt) < GRASS.refreshSeconds) return;

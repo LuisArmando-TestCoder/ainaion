@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
+import { planCave, shapeCave, writeOnWalls } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
 const [folder = 'shots', chosen = 'mouth,throat,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
@@ -35,6 +36,12 @@ const inRoom = (index, share) => {
   return { stand: way[step], face: toward(way[step], ahead) };
 };
 const alongWay = (share) => { const step = Math.floor(share * (way.length - 2)); return { stand: way[step], face: toward(way[step], way[step + 1]) }; };
+const runs = Object.values(Object.groupBy(writeOnWalls(shapeCave(planCave())), ({ message }) => message));
+const words = (index) => {
+  const middle = runs[index].reduce((most, sign) => add(most, scale(sign.at, 1 / runs[index].length)), [0, 0, 0]);
+  const room = places.filter((place) => place.chamber !== undefined).reduce((best, place) => (Math.hypot(place.at[0] - middle[0], place.at[2] - middle[2]) < Math.hypot(best.at[0] - middle[0], best.at[2] - middle[2]) ? place : best));
+  return { stand: add(room.at, scale([room.along[0], 0, room.along[1]], -room.long * 0.95)), face: toward(room.at, middle), eye: inCave(add(add(room.at, [0, 2.2, 0]), scale(toward(middle, room.at), room.radius * 0.6))), target: inCave(middle) };
+};
 const sceneOf = (name) => {
   const [, kind, number] = /^([a-z]+?)(\d*)$/.exec(name);
   const index = Number(number || 0);
@@ -53,6 +60,10 @@ const sceneOf = (name) => {
   }
   if (kind === 'nook') { const nook = nooks[index]; const from = way[Math.max(0, nearWay(nook.at) - 3)]; return { stand: from, face: toward(from, nook.heart) }; }
   if (kind === 'way') return alongWay(index / 100);
+  if (kind === 'shut') { const at = places.at(-1).at; return { stand: add(at, [0, 0, -9.5]), face: [0, 0, 1], eye: inCave(add(at, [Math.sin(index) * 1.3, 1.6, Math.cos(index) * 1.3])), target: inCave(add(at, [0, 1.3, 0])), settle: 0.2 }; }
+  if (kind === 'leaf') { const at = places.at(-1).at; return { stand: add(at, [0, 0, 1.7]), face: [0, 0, -1], eye: inCave(add(at, [0.75, 1.9, 0.95])), target: inCave(add(at, [0, 1.3, 0])), settle: 1.3 + index / 10 }; }
+  if (kind === 'book') { const { at } = places.at(-1); const angle = index; return { stand: add(at, [Math.sin(angle) * 1.7, 0, Math.cos(angle) * 1.7]), face: [-Math.sin(angle), 0, -Math.cos(angle)], eye: inCave(add(at, [Math.sin(angle) * 1.25, 1.95, Math.cos(angle) * 1.25])), target: inCave(add(at, [0, 1.3, 0])), settle: 6 }; }
+  if (kind === 'words') return words(index);
   if (kind === 'hall') return { stand: sub(gallery, [0, 0, 16 - index]), face: [0, 0, 1] };
   if (kind === 'art') return { stand: add(gallery, [0, 0, 2 + index]), face: [0, 0, 1] };
   throw new Error(name);
@@ -66,7 +77,7 @@ for (const name of chosen.split(',')) {
   const placed = {
     stand: scene.stand && (scene.land ? scene.stand : inCave(scene.stand)),
     face: scene.face && add(scale(across, scene.face[0]), scale(inward, scene.face[2])),
-    eye: scene.eye, target: scene.target, wait,
+    settle: scene.settle ?? 1.2, eye: scene.eye, target: scene.target, wait,
   };
   const image = await page.evaluate(async (shot) => {
     const world = window.ainaion;
@@ -74,7 +85,7 @@ for (const name of chosen.split(',')) {
     world.skip(shot.wait);
     if (shot.stand) world.perchAt(shot.stand, shot.face);
     else world.standAt(shot.target);
-    world.advance(1.2);
+    world.advance(shot.settle);
     if (shot.eye) world.watchFrom(shot.eye, shot.target);
     for (let frame = 0; frame < shot.frames; frame++) await world.capture(shot.width, shot.height);
     return world.capture(shot.width, shot.height);

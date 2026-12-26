@@ -1,5 +1,5 @@
 import { flowerMesh, FLOWER_VERTEX_FLOATS } from '../mesh/flower-mesh.ts';
-import { FLOWERS, MAX_LAYERS, MAX_PETALS } from '../world/flora.ts';
+import { FLOWERS, FULL_BLOOM, MAX_LAYERS, MAX_PETALS } from '../world/flora.ts';
 import { layoutOf } from '../world/grass-field.ts';
 import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { FLOWER_FLOATS, flowerDrawWgsl, flowerScatterWgsl, flowersEach } from './shaders/flower.wgsl.ts';
@@ -24,9 +24,11 @@ export function createFlowerPass(device: GPUDevice, world: WorldResources, seed:
     fragmentEntry: 'flowerFragment',
     casts: {},
     boundMetres: 2,
+    goneFrom: FLOWERS.cameraFadeEnd,
     solids: {
       meshes: FLOWER_MESHES,
-      castMeshes: FLOWER_MESHES.map(() => FLOWER_MESHES[0]),
+      farMeshes: FLOWER_MESHES.map(() => FLOWER_MESHES[0]),
+      farFrom: FLOWER_MESHES.map(() => FULL_BLOOM.lensGone),
       instancesEach: flowersEach(FLOWER_LAYOUT),
       vertexLayout: { arrayStride: FLOWER_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] },
     },
