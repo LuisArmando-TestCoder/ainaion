@@ -253,6 +253,9 @@ export function createShape(molecule: Molecule, seed = 1, from: readonly (Place 
   };
 }
 
+export const worstStretch = ({ atoms, bonds }: Molecule, places: readonly Place[]): number =>
+  bonds.reduce((worst, [from, to, pairs]) => Math.max(worst, Math.abs(lengthOf(subtract(places[from]!, places[to]!)) / bondLength(atoms[from]!, atoms[to]!, pairs) - 1)), 0);
+
 const TRIES = 3;
 
 function strainOf(molecule: Molecule, places: readonly Place[]): number {

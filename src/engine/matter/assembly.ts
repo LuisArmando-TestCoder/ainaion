@@ -6,7 +6,7 @@ import { identityOf } from './identity.ts';
 import { type Bond, type Molecule } from './molecule.ts';
 import { mostPairs, restingPairs } from './valence.ts';
 
-export const ASSEMBLY = { hottest: 420, coldest: 6, stepsPerAtom: 520, fewestSteps: 1500, partingCost: 900, attempts: 7, mostKept: 8 } as const;
+export const ASSEMBLY = { hottest: 420, coldest: 6, stepsPerAtom: 520, fewestSteps: 1500, partingCost: 900, attempts: 7, fewestAttempts: 2, crowd: 48, mostKept: 8 } as const;
 
 export const ROOM_CELSIUS = 25;
 const FREEDOM_PER_KELVIN = 0.13;
@@ -43,6 +43,7 @@ export function createAssembly(atoms: readonly string[], { staysWhole, celsius =
   const resting = elements.map(restingPairs);
   const active = atoms.flatMap((_, atom) => (most[atom]! > 0 ? [atom] : []));
   const steps = Math.max(ASSEMBLY.fewestSteps, ASSEMBLY.stepsPerAtom * size);
+  const attempts = Math.max(ASSEMBLY.fewestAttempts, Math.round(ASSEMBLY.attempts * Math.min(1, ASSEMBLY.crowd / size) ** 2));
   const kept = new Map<string, Arrangement>();
   let random: Rng = createRng(seed);
   let attempt = 0;
@@ -138,14 +139,14 @@ export function createAssembly(atoms: readonly string[], { staysWhole, celsius =
     const holds = holdingOf(molecule).total;
     if ((kept.get(identity)?.holds ?? -Infinity) < holds) kept.set(identity, { molecule, identity, holds, parts: partsOf(molecule) });
   };
-  const isDone = (): boolean => attempt >= ASSEMBLY.attempts || active.length < 2;
+  const isDone = (): boolean => attempt >= attempts || active.length < 2;
 
   begin();
   if (isDone()) keep();
   return {
     isDone,
     current: read,
-    progress: () => (isDone() ? 1 : (attempt + step / steps) / ASSEMBLY.attempts),
+    progress: () => (isDone() ? 1 : (attempt + step / steps) / attempts),
     found: () => [...kept.values()].sort((a, b) => (staysWhole ? a.parts - b.parts : 0) || b.holds + partWorth * b.parts - (a.holds + partWorth * a.parts)).slice(0, ASSEMBLY.mostKept),
     advance: (count) => {
       for (let i = 0; i < count && !isDone(); i++) {

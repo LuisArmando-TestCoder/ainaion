@@ -1,5 +1,0 @@
-[
-  { "name": "sugar (sucrose)", "joined": "OCC1OC(OC2(CO)OC(CO)C(O)C2O)C(O)C(O)C1O", "cid": 1115, "facts": { "melts": 458.65 } },
-  { "name": "glucose", "joined": "OCC1OC(O)C(O)C(O)C1O", "cid": 5793, "facts": { "melts": 419.15 } },
-  { "name": "fructose", "joined": "OCC1(O)OCC(O)C(O)C1O", "cid": 24310, "facts": { "melts": 376.95 } }
-]

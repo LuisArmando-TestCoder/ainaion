@@ -2,7 +2,6 @@
 import { elapsedMilliseconds } from '../../engine/clock/index.ts';
 import {
   type Arrangement,
-  arrangementsOfLife,
   assemble,
   type Assembly,
   copiesToSettle,
@@ -17,6 +16,7 @@ import {
   identityOf,
   type Molecule,
   type Place,
+  rankedTogether,
   type ScientificName,
   scientificName,
   settledShape,
@@ -25,9 +25,12 @@ import {
   splitMolecules,
   type Trait,
   traitsOf,
+  worstStretch,
+  type Written,
+  writtenFor,
 } from '../../engine/matter/index.ts';
 
-export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, coolingStepsPerTick: 2, settlingStepsPerTick: 10, stillness: 0.0008, largestFire: 48 } as const;
+export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, coolingStepsPerTick: 2, settlingStepsPerTick: 10, stillness: 0.0008, mostSettlingSteps: 1500, tangled: 0.06, mostShakes: 5, harderEachShake: 0.35, largestFire: 48 } as const;
 
 export interface Product {
   readonly molecule: Molecule;
@@ -60,6 +63,7 @@ export interface Picture {
   readonly products: readonly Product[];
   readonly choices: { readonly chosen: number; readonly count: number };
   readonly searching: number;
+  readonly isWrittenDown: boolean;
   readonly reading: Reading | undefined;
 }
 
@@ -83,6 +87,7 @@ export interface Chemist {
 }
 
 const NOTHING: Molecule = { atoms: [], bonds: [] };
+const NONE_WRITTEN: Written = { famous: [], others: [] };
 
 export function productsOf(molecule: Molecule): readonly Product[] {
   const found = new Map<string, Product>();
@@ -102,9 +107,12 @@ export function createChemist(): Chemist {
   let shape: Shape = createShape(NOTHING);
   let molecule = NOTHING;
   let products: readonly Product[] = [];
+  let written = NONE_WRITTEN;
   let found: readonly Arrangement[] = [];
   let chosen = 0;
   let cooling = 0;
+  let settling = 0;
+  let shakes = 0;
   let isStill = true;
   let reading: Reading | undefined;
   let alone: Assembly | undefined;
@@ -127,10 +135,17 @@ export function createChemist(): Chemist {
     products = [];
     shape = createShape(molecule, next.atoms.length + 1, from);
     assembly = next.atoms.length ? createAssembly(next.atoms, { staysWhole: next.staysWhole, celsius: next.celsius, seed: next.atoms.length }) : undefined;
-    found = [];
+    written = next.staysWhole ? writtenFor(next.atoms) : NONE_WRITTEN;
+    found = written.famous;
     chosen = 0;
     forgetReading();
     isStill = !assembly;
+    choose(0);
+  };
+  const shake = (): void => {
+    shakes++;
+    cooling = CHEMIST.coolingSteps;
+    settling = 0;
   };
   const choose = (index: number): void => {
     if (!found[index]) return;
@@ -138,7 +153,8 @@ export function createChemist(): Chemist {
     molecule = found[index].molecule;
     products = productsOf(molecule);
     shape.rebond(molecule);
-    cooling = CHEMIST.coolingSteps;
+    shakes = 0;
+    shake();
     forgetReading();
   };
   const run = (work: Assembly): Arrangement | undefined => {
@@ -162,34 +178,39 @@ export function createChemist(): Chemist {
     const burnt = run(fire);
     if (burnt) read({ ...known.heats, burning: Math.max(0, heatOfFire(molecule, flame, burnt)) }, known.settled, productsOf(burnt.molecule), true);
   };
-  const isSearching = (): boolean => assembly !== undefined && !found.length;
+  const isSearching = (): boolean => assembly !== undefined && !assembly.isDone();
+  const isWrittenDown = (): boolean => found.length > 0 && !isSearching() && !assembly!.found().some(({ identity }) => identity === found[chosen]!.identity);
   const settle = (): void => {
     cooling = Math.max(0, cooling - 1);
-    const moved = shape.step((CHEMIST.shakeWarmth * cooling) / CHEMIST.coolingSteps);
-    if (cooling > 0 || moved >= CHEMIST.stillness) return;
+    const warmth = CHEMIST.shakeWarmth * (1 + CHEMIST.harderEachShake * (shakes - 1));
+    const moved = shape.step((warmth * cooling) / CHEMIST.coolingSteps);
+    if (cooling > 0 || (moved >= CHEMIST.stillness && ++settling < CHEMIST.mostSettlingSteps)) return;
+    if (shakes < CHEMIST.mostShakes && worstStretch(molecule, shape.places) > CHEMIST.tangled) return shake();
     isStill = true;
     read({}, [], [], false);
   };
   const search = (): void => {
     assembly!.advance(CHEMIST.searchSteps);
     if (!assembly!.isDone()) return;
-    const ofLife = order.staysWhole ? arrangementsOfLife(order.atoms) : [];
-    found = [...ofLife, ...assembly!.found().filter(({ identity }) => !ofLife.some((each) => each.identity === identity))];
-    choose(0);
+    const isShown = found.length > 0;
+    found = rankedTogether(written, assembly!.found());
+    if (!isShown) choose(0);
   };
   const spend = (milliseconds: number, work: () => boolean): void => {
     let spent = 0;
     let isUnfinished = true;
     while (isUnfinished && spent < milliseconds) spent += elapsedMilliseconds(() => (isUnfinished = work()));
   };
+  const searchFor = (milliseconds: number): void =>
+    spend(milliseconds, () => {
+      search();
+      return isSearching();
+    });
   const tick = (milliseconds: number): void => {
-    if (isSearching()) {
-      spend(milliseconds, () => {
-        search();
-        return isSearching();
-      });
-      if (!isSearching()) return;
-      molecule = assembly!.current();
+    if (!found.length && assembly) {
+      searchFor(milliseconds);
+      if (found.length) return;
+      molecule = assembly.current();
       shape.rebond(molecule);
       shape.step(CHEMIST.shakeWarmth);
       return;
@@ -199,6 +220,7 @@ export function createChemist(): Chemist {
       for (let step = 0; step < steps && !isStill; step++) settle();
       return;
     }
+    if (isSearching()) return searchFor(milliseconds);
     spend(milliseconds, () => {
       if (reading && !reading.isComplete) readFurther(reading);
       return reading !== undefined && !reading.isComplete;
@@ -206,7 +228,7 @@ export function createChemist(): Chemist {
   };
   const picture = (): Answer => ({
     kind: 'picture',
-    picture: { order: order.number, molecule, places: shape.places, products, choices: { chosen, count: found.length }, searching: isSearching() ? assembly!.progress() : 1, reading },
+    picture: { order: order.number, molecule, places: shape.places, products, choices: { chosen, count: found.length }, searching: isSearching() ? assembly!.progress() : 1, isWrittenDown: isWrittenDown(), reading },
   });
 
   return {

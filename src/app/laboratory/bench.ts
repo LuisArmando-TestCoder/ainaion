@@ -4,7 +4,7 @@ import type { Catalogue } from './catalogue.ts';
 import type { Picture, Product } from './chemist.ts';
 import type { Chemistry } from './chemistry.ts';
 
-export const BENCH = { mostAtoms: 72, startPower: 6, mostPower: 33 } as const;
+export const BENCH = { mostAtoms: 100, startPower: 6, mostPower: 33 } as const;
 
 export interface Ingredient {
   readonly kind: string;
@@ -31,7 +31,7 @@ export interface Bench {
   readonly watch: (changed: () => void) => void;
 }
 
-const before = (order: number, atoms: readonly string[], last?: Picture): Picture => ({ order, molecule: last?.molecule ?? { atoms, bonds: [] }, places: last?.places ?? [], products: [], choices: { chosen: 0, count: 0 }, searching: 0, reading: undefined });
+const before = (order: number, atoms: readonly string[], last?: Picture): Picture => ({ order, molecule: last?.molecule ?? { atoms, bonds: [] }, places: last?.places ?? [], products: [], choices: { chosen: 0, count: 0 }, searching: 0, isWrittenDown: false, reading: undefined });
 
 export function createBench(hold: Hold, catalogue: Catalogue, chemistry: Chemistry): Bench {
   const portions = new Map<string, number>();
@@ -55,7 +55,7 @@ export function createBench(hold: Hold, catalogue: Catalogue, chemistry: Chemist
   const spending = (): Load => Object.fromEntries([...portions].map(([kind, count]) => [kind, BigInt(count) * 10n ** BigInt(power)]));
   chemistry.watch((next) => {
     if (next.order !== picture.order) return;
-    const isNews = next.reading?.isComplete !== picture.reading?.isComplete || next.choices.chosen !== picture.choices.chosen || next.choices.count !== picture.choices.count;
+    const isNews = next.reading?.isComplete !== picture.reading?.isComplete || next.isWrittenDown !== picture.isWrittenDown || next.choices.chosen !== picture.choices.chosen || next.choices.count !== picture.choices.count;
     picture = next;
     if (isNews) changed();
   });

@@ -12,7 +12,6 @@ import {
   type Counts,
   gramsOf,
   type Hold,
-  isBuiltByLife,
   isElement,
   isMetal,
   massOf,
@@ -89,7 +88,7 @@ const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
 const FULL = `It is full. ${BENCH.mostAtoms} atoms is the most one molecule can have here.`;
-const GROWN = '<p>Living things build this one step by step. Loose atoms would almost never find it.</p>';
+const WRITTEN_DOWN = '<p>This one was written down beforehand. Loose atoms did not find it by themselves.</p>';
 const NAME_LENGTHS = { short: 14, long: 30, longest: 60 } as const;
 
 const NAMES_PER_PIECE = 10;
@@ -267,7 +266,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
   };
 
   const showResult = (): void => {
-    const { products, molecule, places, reading, choices } = bench.picture();
+    const { products, molecule, places, reading, choices, isWrittenDown } = bench.picture();
     find<HTMLButtonElement>('[data-act="make"]').disabled = !bench.canMake();
     find<HTMLButtonElement>('[data-act="rearrange"]').disabled = choices.count < 2;
     find<HTMLButtonElement>('[data-act="empty"]').disabled = !bench.atoms().length;
@@ -308,7 +307,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const amount = batch * BigInt(first!.each);
     const naming = isOne && molecule.atoms.length > 1 ? `<br>${namedFromText(first!.name, known?.name)}` : '';
     write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}${naming}`));
-    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(signsOf(found), 'made'), ...[isOne && isBuiltByLife(first!.identity) ? GROWN : '', falls, ash, people].map((told) => piece(told, 'made'))]);
+    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(signsOf(found), 'made'), ...[isWrittenDown ? WRITTEN_DOWN : '', falls, ash, people].map((told) => piece(told, 'made'))]);
     if (!view) write('flat', reading ? drawMolecule(molecule, places, escaped(title)) : '');
   };
 

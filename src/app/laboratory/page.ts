@@ -1,5 +1,5 @@
 /** @central The words and places of the laboratory page. Nothing here moves or decides; laboratory.ts fills it. */
-import { BONDING, BUILT_BY_LIFE, type RockKind } from '../../engine/matter/index.ts';
+import { BONDING, type RockKind } from '../../engine/matter/index.ts';
 import { sign, type Sign, signs } from './sign.ts';
 import type { SignName } from './signs.ts';
 
@@ -60,7 +60,7 @@ const told = (picture: SignName, title: string, [first, second]: readonly [strin
 
 const METHOD_PAGE = `
 <div data-glass="card" class="piece title"><h1>Physics decides, names come after</h1></div>
-${told('computed', 'Worked out here', ['Which atoms join, how, how strongly, at what angles, and what burning gives.', `Every search starts from loose atoms. Only what living things build is written down beforehand, since loose atoms would almost never find it: ${BUILT_BY_LIFE.map(({ name }) => name).join(', ')}.`])}
+${told('computed', 'Worked out here', ['Which atoms join, how, how strongly, at what angles, and what burning gives.', 'Every search starts from loose atoms. Well-known molecules, which loose atoms seldom find, are written down beforehand and offered beside what the search finds.'])}
 ${told('named', 'Named by the rules', [
   'Built from the structure by the <a href="https://iupac.qmul.ac.uk/BlueBook/">IUPAC rules of 2013</a>, never looked up. Where they do not reach, the name gives only the composition, and says so.',
   'An independent program, <a href="https://github.com/dan2097/opsin">OPSIN</a>, turned over 4,000 of these names back into structures as a check.',
