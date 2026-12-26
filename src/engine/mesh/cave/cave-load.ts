@@ -83,7 +83,7 @@ interface Living {
 function rowsOf(all: readonly Living[], floats: number): LifeRows {
   const groups = new Map<string, Living[]>();
   for (const each of all) {
-    const key = `${each.kind}|${Math.floor(each.at[0] / CAVE_TILE_METRES)}|${Math.floor(each.at[2] / CAVE_TILE_METRES)}`;
+    const key = [each.kind, ...each.at.map((metres) => Math.floor(metres / CAVE_TILE_METRES))].join('|');
     const group = groups.get(key);
     if (group) group.push(each);
     else groups.set(key, [each]);

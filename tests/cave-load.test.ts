@@ -33,6 +33,11 @@ test('from anywhere on the way what stands near enough to be drawn stays small',
   }
 });
 
+test('what lives in the caves is gathered in balls small enough to leave the picture when he looks away', () => {
+  const WIDEST = 18;
+  for (const { kind, centre, radius } of load.creatures.runs) assert.ok(radius < WIDEST, `${CREATURE_KINDS[kind]} around ${centre.map((metres) => metres.toFixed(0)).join()} reach ${radius.toFixed(1)} m`);
+});
+
 test('every corner of the rock is a real place with a real direction', () => {
   const metres = new Float32Array(load.rock.vertices);
   const signed = new Int8Array(load.rock.vertices);
