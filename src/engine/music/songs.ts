@@ -101,7 +101,7 @@ const LAND = {
     levels: { high: 0.8, middle: 0.75, brass: 0.9 },
   },
   water: {
-    feels: 'peace', sings: { raga: 'dhani', sa: 'F#' }, seed: 505, scale: ['F#', 'G#', 'A', 'B', 'C#', 'E'], harmonies: [['F#', 'C#', 'A'], ['E', 'B', 'G#']], paces: [5, 3], players: 1, timbre: 'harp', from: A4, notes: [4, 6], speaks: 44, echo: 0.55, arrivesInBars: 4, choir: 0.5,
+    feels: 'peace', sings: { raga: 'megh', sa: 'F#' }, seed: 505, scale: ['F#', 'G#', 'A', 'B', 'C#', 'E'], harmonies: [['F#', 'C#', 'A'], ['E', 'B', 'G#']], paces: [5, 3], players: 1, timbre: 'harp', from: A4, notes: [4, 6], speaks: 44, echo: 0.55, arrivesInBars: 4, choir: 0.5,
     sections: [part(16, 1, 'plain', 0.5, 'end'), part(16, 2, 'mirror', 0.5, 'start'), part(32, 2, 'lift', 0.6, 'end'), part(8, 0, 'answer', 0.8, 'both')],
     levels: { high: 0.85, middle: 0.9, brass: 0.6 },
   },
@@ -136,7 +136,7 @@ const LAND = {
     levels: { high: 0.7, middle: 1, brass: 0.8 },
   },
   'cave-spores': {
-    feels: 'mystery', sings: { raga: 'megh', sa: 'E' }, seed: 929, scale: ['E', 'F#', 'A', 'Bb', 'B'], harmonies: [['E', 'B', 'E'], ['A', 'E', 'B']], paces: [5, 4], players: 2, timbre: 'spore', from: A4, notes: [4, 7], speaks: 44, echo: 0.8, arrivesInBars: 3, choir: 0.3,
+    feels: 'mystery', sings: { raga: 'darbari', sa: 'E' }, seed: 929, scale: ['E', 'F#', 'G', 'A', 'B', 'C', 'D'], harmonies: [['E', 'B', 'G'], ['C', 'G', 'E']], paces: [5, 4], players: 2, timbre: 'spore', from: A4, notes: [4, 7], speaks: 44, echo: 0.8, arrivesInBars: 3, choir: 0.3,
     sections: [part(16, 2, 'plain', 0.6, 'end'), part(64, 3, 'answer', 0.5, 'start'), part(32, 3, 'backwards', 0.7, 'end'), part(64, 4, 'lift', 0.5, 'both')],
     levels: { high: 0.7, middle: 0.8, brass: 0.8 },
   },
@@ -181,7 +181,7 @@ const LAND = {
     levels: { high: 0.85, middle: 0.8, brass: 1 },
   },
   sunrise: {
-    feels: 'awe', sings: { raga: 'deshkar', sa: 'A' }, seed: 1232, scale: ['A', 'B', 'C#', 'E', 'F#'], harmonies: [['A', 'E', 'C#'], ['E', 'B', 'E']], paces: [3, 2], players: 5, timbre: 'choir', from: A4, notes: [3, 5], speaks: 44, echo: 1, arrivesInBars: 2, choir: 1,
+    feels: 'awe', sings: { raga: 'bhairav', sa: 'A' }, seed: 1232, scale: ['A', 'Bb', 'C#', 'D', 'E', 'F', 'G#'], harmonies: [['A', 'E', 'C#'], ['D', 'A', 'F']], paces: [3, 2], players: 5, timbre: 'choir', from: A4, notes: [3, 5], speaks: 44, echo: 1, arrivesInBars: 2, choir: 1,
     sections: [part(4, 0, 'plain', 0, 'end'), part(8, 0, 'lift', 0, 'end'), part(8, 1, 'lift', 0, 'both'), part(16, 1, 'lift', 0, 'both')],
     levels: { high: 1, middle: 0.8, brass: 1.2 },
   },

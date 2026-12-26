@@ -29,6 +29,7 @@ export const RAGAS = {
   bhimpalasi: { up: DHANI, down: KAFI, strong: ['m', 'S'], sways: [] },
   kafi: { up: KAFI, down: KAFI, strong: ['P', 'S'], sways: [] },
   darbari: { up: ['S', 'R', 'g', 'm', 'P', 'd', 'n'], down: ['S', 'R', 'g', 'm', 'P', 'd', 'n'], strong: ['R', 'P'], sways: ['g', 'd'] },
+  bhairav: { up: ['S', 'r', 'G', 'm', 'P', 'd', 'N'], down: ['S', 'r', 'G', 'm', 'P', 'd', 'N'], strong: ['d', 'r'], sways: ['r', 'd'] },
   vibhas: { up: ['S', 'r', 'G', 'P', 'd'], down: ['S', 'r', 'G', 'P', 'd'], strong: ['d', 'r'], sways: ['r', 'd'] },
 } as const satisfies Record<string, Raga>;
 
