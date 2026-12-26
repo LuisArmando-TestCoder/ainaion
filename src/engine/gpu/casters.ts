@@ -71,6 +71,12 @@ export function packBodyCasters(bodies: readonly CastingBody[], out: Float32Arra
   out[0] = groups;
 }
 
+export function widestCaster(packed: ArrayLike<number>): number {
+  return Array.from({ length: packed[0]! }, (_, group) => packed[GROUPS_AT + group * PAIR + 3]!).reduce((widest, radius) => Math.max(widest, radius), 0);
+}
+
+export const firstCaster = (packed: ArrayLike<number>): number => (packed[0]! > 0 ? packed[GROUPS_AT + 3]! : 0);
+
 export function packSail(row: Float32Array | undefined, out: Float32Array): void {
   const spread = row && row[GLIDER_ROW.shown]! > 0 ? row[GLIDER_ROW.spread]! : 0;
   const strength = Math.min(1, Math.max(0, (spread - SAIL.shownFrom) / (SAIL.wholeFrom - SAIL.shownFrom)));

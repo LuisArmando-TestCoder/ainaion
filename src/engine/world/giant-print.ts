@@ -125,6 +125,7 @@ export function packGiantPrints({ here, beyond }: PrintsShown, height: number, t
 
 export const giantPrintsIn = (packed: Float32Array): number => packed[3 + 1]!;
 export const giantPrintsHere = (packed: Float32Array): number => packed[3 + 3]!;
+export const widestPrints = (packed: ArrayLike<number>): number => Math.max(packed[3]!, packed[GIANT_PRINT.headerFloats - 1]!);
 export const giantPrintHeight = (packed: Float32Array): number => packed[3 + 2]!;
 export function giantPrintPlace(packed: Float32Array, index: number): Vec3 {
   const from = GIANT_PRINT.headerFloats + index * GIANT_PRINT.floats;

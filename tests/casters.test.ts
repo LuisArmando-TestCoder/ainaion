@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boundsOfBody, CASTER_FLOATS, packBodyCasters, packShade, rodsCasting, type CastingBody } from '../src/engine/gpu/casters.ts';
+import { boundsOfBody, CASTER_FLOATS, firstCaster, packBodyCasters, packShade, rodsCasting, widestCaster, type CastingBody } from '../src/engine/gpu/casters.ts';
 import { CASTER_STRUCT_WGSL, CASTERS } from '../src/engine/gpu/shaders/casters.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -79,4 +79,13 @@ test('a staff left standing far from the being casts as a body of its own, so th
   assert.ok(boundsOfBody([...being, ...rodsCasting([staff])[0]!]).radius > CASTERS.largeFrom);
   for (const one of together) assert.ok(boundsOfBody(one).radius < CASTERS.largeFrom);
   assert.deepEqual(rodsCasting([]), []);
+});
+
+test('the widest packed body is the one the drawing limits are held against', () => {
+  const packed = new Float32Array(CASTER_FLOATS);
+  const bodies = [body(4), [{ from: [0, 0, 0], to: [60, 0, 0], fromRadius: 1, toRadius: 1 }] as CastingBody, body(2)];
+  packBodyCasters(bodies, packed);
+  assert.ok(Math.abs(widestCaster(packed) - 31) < 1e-4);
+  assert.ok(Math.abs(firstCaster(packed) - boundsOfBody(bodies[0]!).radius) < 1e-4);
+  assert.equal(widestCaster(new Float32Array(CASTER_FLOATS)) + firstCaster(new Float32Array(CASTER_FLOATS)), 0);
 });

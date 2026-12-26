@@ -8,7 +8,7 @@ import { createNightwings, NIGHTWING_NIGHTS } from '../src/app/nightwings.ts';
 import { GIANT, LITTLE_GIANT, parseGiant } from '../src/engine/life/index.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createLittleGiant, createTrodden, type Giants } from '../src/engine/physics/index.ts';
-import { type CaveView, eyesThrough, giantPrintsHere, giantPrintsIn, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { type CaveView, eyesThrough, giantPrintsHere, giantPrintsIn, widestPrints, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const asset = parseGiant(readFileSync('assets/giant.bin'));
 const FIELD_OF_VIEW = 1;
@@ -90,6 +90,7 @@ test('prints around the eye and prints beyond a door are bounded apart, so the g
   assert.ok(giantPrintsHere(packed) > 0 && giantPrintsHere(packed) < giantPrintsIn(packed));
   assert.ok(distanceBetween([here[0]!, here[1]!, here[2]!], eye) < 1 && distanceBetween([there[0]!, there[1]!, there[2]!], beyond) < 1);
   assert.ok(here[3]! + there[3]! < between);
+  assert.equal(widestPrints(packed), Math.max(here[3]!, there[3]!));
 });
 
 test('a flock of night butterflies stays awake on the side the being has left', () => {

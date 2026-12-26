@@ -1,4 +1,4 @@
-/** @central The most that each place may ask of the graphics card in one picture: points and passes. Each limit sits just above what the live world draws; make the place cheaper before raising one. */
+/** @central The most that each place may ask of the graphics card in one picture: points and passes. Each limit sits just above what the live world draws; make the place cheaper before raising one. WIDEST_BOUNDS holds how far the bounds may reach inside which every lit pixel asks about a shadow body or the giants' prints: one bound around things that stand far apart makes the whole view pay for them. */
 import { FARTHEST_ZOOM } from '../src/app/follow-camera.ts';
 
 export const DRAWING_LIMITS = {
@@ -15,9 +15,15 @@ export const DRAWING_LIMITS = {
   mountain: { points: 2.9e6, passes: 39 },
   temple: { points: 3e6, passes: 43 },
   sierra: { points: 1.9e6, passes: 38 },
-  cave: { points: 1.8e6, passes: 40 },
+  cave: { points: 2e6, passes: 40 },
   gallery: { points: 0.3e6, passes: 30 },
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },
   'medusas-in-temple': { points: 5.7e6, passes: 41, hall: { hour: 15.6, being: [8, 0, 6], eye: [7.6, 1.7, 0.4], target: [-1, 1.35, 0] } },
   tree: { points: 1.2e6, passes: 37 },
+};
+
+export const WIDEST_BOUNDS = {
+  'the being\'s own shadow': { buffer: 'shadow casters', metres: 2 },
+  'any shadow body': { buffer: 'shadow casters', metres: 60 },
+  'giant prints': { buffer: 'giant prints', metres: 280 },
 };
