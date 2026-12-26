@@ -2,8 +2,9 @@
 import { distanceBetween, type Vec3 } from '../../engine/math/index.ts';
 import type { Rng } from '../../engine/rng/index.ts';
 import type { ShipEvent, ShipEventKind } from '../ship-journey.ts';
+import { createRoom } from './final-mix.ts';
 import { placeFarSound } from './far-sound.ts';
-import type { Ears } from './placing.ts';
+import { type Ears, placedAt } from './placing.ts';
 import { travelSeconds } from './wind-voice.ts';
 
 export interface EngineHeard {
@@ -50,6 +51,7 @@ export const SHIP_VOICE = {
   roar: { hertz: [130, 520], level: 0.3, boost: 0.35 },
   air: { hertz: [300, 1500], fullSpeed: 150, level: 0.2 },
   fire: { hertz: 420, level: 0.5, cracklesPerSecond: 9, crackleSeconds: 0.03, crackleLevel: 0.5, heardWithin: 60, fullMetres: 5 },
+  events: { most: 12, lingersSeconds: 3 },
   follows: 0.12,
   attackSeconds: 0.012,
 } as const;
@@ -102,7 +104,7 @@ export function createShipVoice(context: BaseAudioContext, noise: AudioBuffer, r
   const thrust = looped('lowpass', roar.hertz[0], 0.5, engineOut);
   const rushing = looped('bandpass', air.hertz[0], 0.5, into);
   const fireOut = context.createGain();
-  const firePlace = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: fire.fullMetres, rolloffFactor: 1.3 });
+  const firePlace = placedAt(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: fire.fullMetres, rolloffFactor: 1.3 });
   fireOut.connect(firePlace).connect(into);
   const burning = looped('lowpass', fire.hertz, 0.4, fireOut);
 
@@ -131,9 +133,11 @@ export function createShipVoice(context: BaseAudioContext, noise: AudioBuffer, r
     source.start(start, random() * noise.duration);
     source.stop(start + seconds * 3);
   };
+  const eventsSounding = createRoom(SHIP_VOICE.events.most);
   const happen = ({ kind, at }: ShipEvent, ears: Ears, now: number): void => {
+    if (!eventsSounding.admits(now, now + SHIP_VOICE.events.lingersSeconds)) return;
     const start = now + (SPACE_EVENTS.has(kind) ? 0 : travelSeconds(at, ears.position));
-    const place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: HEARD_FULLY[kind] ?? 14, rolloffFactor: 1, positionX: at[0], positionY: at[1], positionZ: at[2] });
+    const place = placedAt(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: HEARD_FULLY[kind] ?? 14, rolloffFactor: 1, positionX: at[0], positionY: at[1], positionZ: at[2] });
     place.connect(into);
     const { thump, roars = [], chime } = SHIP_SOUNDS[kind];
     if (thump) tone('sine', thump.hertz, thump.fallsTo, thump.level, start, thump.seconds, place);

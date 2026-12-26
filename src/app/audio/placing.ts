@@ -1,3 +1,4 @@
+/** @central Where sounds and ears are. `placedAt` makes every panner of the world, and `easeListening` prepares the ears: both work a place out once for each short block and not for every single sample, which would cost the audio more than all the voices together when he turns his head. */
 import { type Vec3 } from '../../engine/math/index.ts';
 
 export interface Ears {
@@ -7,6 +8,19 @@ export interface Ears {
 }
 
 export const GLIDE_SECONDS = 0.03;
+
+const PLACES = ['positionX', 'positionY', 'positionZ'] as const;
+const LISTENS = [...PLACES, 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'] as const;
+
+export function placedAt(context: BaseAudioContext, options: PannerOptions): PannerNode {
+  const panner = new PannerNode(context, options);
+  PLACES.forEach((axis) => (panner[axis].automationRate = 'k-rate'));
+  return panner;
+}
+
+export function easeListening({ listener }: BaseAudioContext): void {
+  LISTENS.forEach((axis) => (listener[axis].automationRate = 'k-rate'));
+}
 
 export function moveTo(panner: PannerNode, position: Vec3, now: number): void {
   panner.positionX.setTargetAtTime(position[0], now, GLIDE_SECONDS);

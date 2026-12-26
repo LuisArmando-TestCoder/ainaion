@@ -12,7 +12,7 @@ export const WALL_SOUND = {
   openAt: 0.5,
   oneWallAlone: 0.3,
   roomAlone: 0.45,
-  openHertz: 20000,
+  openHertz: 15000,
   closedHertz: 240,
   closedLevel: 0.3,
   closedWind: 0.05,
