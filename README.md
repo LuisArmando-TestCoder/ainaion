@@ -83,7 +83,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 ## Cave writing and the floating book
 
-- `world/script/alphabet.ts` draws the 26 letters: straight strokes are woven in stairs and diamonds, round ones are knotted. Everything written in it is in Interlingua.
+- Everything written in the caves is in Interlingua and set in Yarndings 20, a free font of knitted patterns (`assets/yarndings`, SIL Open Font License). `npm run knit` reads its signs into `world/script/yarndings.ts`, and `world/script/knit.ts` is how they are used. Only its small letters are, because several capitals are crosses. The page itself never loads the font.
 - `world/script/messages.ts` holds the messages on the walls of the pink cave and `world/script/book-text.ts` the text of the book. Changing the words is enough: `world/cave/cave-writing.ts` and `world/cave/cave-book.ts` lay them out again.
 - `life/floating-book.ts` is how the book behaves. It wakes when someone comes near, returns to the last page read and turns one by itself every `BOOK_WAYS` seconds.
 - `gpu/script-drawer.ts` draws both, and only in the caves where they can be seen.

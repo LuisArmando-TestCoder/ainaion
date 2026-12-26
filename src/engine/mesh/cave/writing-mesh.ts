@@ -1,5 +1,5 @@
 /** @central Lays the signs of the pink caves on the rock. Each message is one run to draw. Every sign cuts its own frame out of the very triangles that are drawn beneath it, so the paint follows each bulge of the wall and costs only the wall it covers. */
-import { SCRIPT } from '../../world/script/alphabet.ts';
+import { SCRIPT } from '../../world/script/knit.ts';
 import type { Spot } from '../../world/cave/cave-plan.ts';
 import type { WallSign } from '../../world/cave/cave-writing.ts';
 import { SIGN_FRAME, signPlace } from '../script/sign-atlas.ts';

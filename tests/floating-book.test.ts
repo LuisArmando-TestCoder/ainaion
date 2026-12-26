@@ -82,7 +82,7 @@ test('a page is the same page before, while and after its sheet flies', () => {
 });
 
 test('a wide sign is laid in strips, so it follows the curve of the paper', () => {
-  const [wide, narrow] = [0.26, 0.02].map((size) => pageText([[{ sign: '❖', x: 0.1, y: 0.2, size }]]).runs[0]!.count / 6);
+  const [wide, narrow] = [0.26, 0.02].map((size) => pageText([[{ sign: 'i', x: 0.1, y: 0.2, size }]]).runs[0]!.count / 6);
   assert.equal(narrow, 1);
   assert.ok(wide! >= 6, `the emblem has only ${wide} strips`);
 });

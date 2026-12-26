@@ -1,4 +1,4 @@
-/** @central Hands the signs of the cave alphabet, with their smaller copies, to the graphics card. */
+/** @central Hands the knitted signs of the caves, with their smaller copies, to the graphics card. */
 import type { SignAtlas } from '../mesh/script/sign-atlas.ts';
 
 export function signPicture(device: GPUDevice, { width, height, copies }: SignAtlas): GPUTextureView {

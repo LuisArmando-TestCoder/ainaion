@@ -1,9 +1,8 @@
-/** @central One picture with every sign of the cave alphabet in it. A texel holds how far it is from the paint, so letters stay sharp from near and may glow at their edges, and smaller copies keep far writing calm. SIGN_ATLAS.spread is how far around the paint the distance is known, in letter heights. */
+/** @central One picture with every knitted sign of the caves in it. A texel holds how far it is from the wool, so signs stay sharp from near and may glow at their edges, and smaller copies keep far writing calm. SIGN_ATLAS.spread is how far around the wool the distance is known, in letter heights. */
 import type { Patient } from '../../math/patience.ts';
-import { LETTER_TOP, BELOW_LINE, SCRIPT } from '../../world/script/alphabet.ts';
-import { inkField } from '../../world/script/ink-field.ts';
+import { knitField, LETTER_TOP, SCRIPT } from '../../world/script/knit.ts';
 
-export const SIGN_ATLAS = { perLetter: 112, margin: 0.15, spread: 0.12, width: 1024, copies: 4 } as const;
+export const SIGN_ATLAS = { perLetter: 120, margin: 0.15, spread: 0.12, width: 1024, copies: 4 } as const;
 
 export interface SignPlace {
   readonly left: number;
@@ -19,7 +18,7 @@ export interface SignAtlas {
 }
 
 const { perLetter, margin, width: WIDTH, spread } = SIGN_ATLAS;
-export const SIGN_FRAME = { top: LETTER_TOP + 0.09, bottom: -BELOW_LINE - 0.06, aside: margin } as const;
+export const SIGN_FRAME = { top: LETTER_TOP + 0.1, bottom: -0.1, aside: margin } as const;
 const COARSEST = 2 ** (SIGN_ATLAS.copies - 1);
 const rounded = (texels: number): number => Math.ceil(texels / COARSEST) * COARSEST;
 const TALL = rounded((SIGN_FRAME.top - SIGN_FRAME.bottom) * perLetter);
@@ -64,10 +63,10 @@ function halved(from: Uint8Array, width: number, height: number): Uint8Array<Arr
 export function* bakeSignsPatiently(): Patient<SignAtlas> {
   const finest = new Uint8Array(WIDTH * HEIGHT);
   for (const [sign, { x: left, y: top, wide }] of CELLS) {
-    const paint = inkField(SCRIPT[sign]!);
+    const wool = knitField(SCRIPT[sign]!);
     for (let y = 0; y < TALL; y++) {
       for (let x = 0; x < wide; x++) {
-        const metres = paint([(x + 0.5) / perLetter - margin, SIGN_FRAME.top - (y + 0.5) / perLetter]);
+        const metres = wool((x + 0.5) / perLetter - margin, SIGN_FRAME.top - (y + 0.5) / perLetter);
         finest[(top + y) * WIDTH + left + x] = Math.round(255 * Math.max(0, Math.min(1, 0.5 - metres / (2 * spread))));
       }
     }

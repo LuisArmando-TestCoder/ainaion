@@ -34,6 +34,7 @@
     "verify:work": "node scripts/frame-work.mjs",
     "ready:live": "node scripts/ready-to-go-live.mjs",
     "build": "node scripts/build.mjs",
+    "knit": "node scripts/read-yarndings.mjs",
     "listen": "node scripts/listen.mjs",
     "listen:whales": "node scripts/listen-whales.mjs",
     "listen:music": "node scripts/listen-music.mjs",

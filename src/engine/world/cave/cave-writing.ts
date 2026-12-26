@@ -1,5 +1,5 @@
-/** @central Where the writing stands on the walls of a chamber. From the axis of the hall it feels for the wall on both sides, finds the stretches that no way opens in, gives every message a stretch, writes a wall in the largest letters that let all of its messages be alike, and sets an emblem between two messages. A sign is a small upright frame on the wall; the mesh lays the rock itself under it. */
-import { SCRIPT } from '../script/alphabet.ts';
+/** @central Where the writing stands on the walls of a chamber. From the axis of the hall it feels for the wall on both sides, finds the stretches that no way opens in, gives every message a stretch, and writes a wall in the largest letters that let all of its messages be alike. The messages keep apart and hang at different heights: `heights` says how far up its free room each one stands, taken in turn along a wall. A sign is a small upright frame on the wall; the mesh lays the rock itself under it. */
+import { SCRIPT } from '../script/knit.ts';
 import { brokenInto, SETTING, textHeight, typeset, type SetText } from '../script/typeset.ts';
 import { WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
 import { CHAMBERS } from './cave-look.ts';
@@ -8,19 +8,19 @@ import { type CavePlace, type Spot, spotIn } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
 
 export const WALL_WRITING = {
-  from: 1.3,
-  to: 5.8,
+  from: 1.1,
+  to: 6.2,
   every: 0.5,
   feels: 0.2,
   mostWide: 1.32,
   jumps: 1.2,
   leastLetter: 0.42,
-  mostLetter: 1.3,
-  margin: 1.7,
-  mostLines: 4,
+  mostLetter: 0.78,
+  margin: 1.8,
+  mostLines: 3,
+  tallest: 3,
+  heights: [1, 0, 0.75, 0.2],
   clears: { aside: 0.3, up: 0.4, out: 3.2, into: 1.5 },
-  emblem: 2.4,
-  emblems: ['◆', '◎', '❖'],
 } as const;
 
 export interface WallSign {
@@ -95,12 +95,12 @@ interface Fitted {
   readonly letter: number;
 }
 
-const letterFor = ({ width, lines }: SetText, room: number): number => Math.min(WALL_WRITING.mostLetter, room / width, (WALL_WRITING.to - WALL_WRITING.from) / textHeight(lines));
+const letterFor = ({ width, lines }: SetText, room: number): number => Math.min(WALL_WRITING.mostLetter, room / width, WALL_WRITING.tallest / textHeight(lines));
 
 const settings = (message: string): readonly SetText[] => Array.from({ length: WALL_WRITING.mostLines }, (_, index) => typeset(brokenInto(message, index + 1)));
 
 function fitted(message: string, room: number): Fitted {
-  return settings(message).map((text) => ({ text, letter: letterFor(text, room) })).reduce((best, next) => (next.letter > best.letter + 1e-6 ? next : best));
+  return settings(message).map((text) => ({ text, letter: letterFor(text, room) })).reduce((best, next) => (next.letter > best.letter - 1e-6 ? next : best));
 }
 
 function roomFor(message: string, letter: number): number {
@@ -146,12 +146,12 @@ function sharedOut(messages: readonly string[], stretches: readonly Stretch[]): 
   return kept;
 }
 
-function writtenOn(stretch: Stretch, { message, from, to }: Share): WallSign[] {
+function writtenOn(stretch: Stretch, { message, from, to }: Share, height: number): WallSign[] {
   const middle = (from + to) / 2;
   const { text, letter } = fitted(message, to - from - 2 * WALL_WRITING.margin);
   if (letter < WALL_WRITING.leastLetter) throw new Error(`No wall of the caves has room for "${message}"`);
-  const centre = (WALL_WRITING.from + WALL_WRITING.to) / 2;
-  const foot = centre + ((text.lines - 1) * SETTING.line * letter) / 2 - letter * 0.5;
+  const tall = textHeight(text.lines) * letter;
+  const foot = WALL_WRITING.from + height * (WALL_WRITING.to - WALL_WRITING.from - tall) + tall - letter;
   return text.signs.map(({ sign, x, line }): WallSign => {
     const half = (SCRIPT[sign]!.width * letter) / 2;
     const along = middle + (x - text.width / 2) * letter + half;
@@ -160,22 +160,14 @@ function writtenOn(stretch: Stretch, { message, from, to }: Share): WallSign[] {
   });
 }
 
-function emblemOn(stretch: Stretch, sign: string, along: number): WallSign {
-  const { emblem, from, to } = WALL_WRITING;
-  const { at, across, out } = frameAt(stretch, along, emblem / 2);
-  return { sign, at: [at[0], at[1] + (from + to) / 2 - emblem / 2, at[2]], across, out, size: emblem, phase: along, message: sign };
-}
-
 export function writeOnWalls(shape: CaveShape): readonly WallSign[] {
   const place = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_CHAMBER)!;
   const stretches = [1, -1].flatMap((side) => wallStretches(shape, place, side));
-  let emblems = 0;
-  const nextEmblem = (): string => WALL_WRITING.emblems[emblems++ % WALL_WRITING.emblems.length]!;
+  const { heights } = WALL_WRITING;
   return [...sharedOut(WALL_MESSAGES, stretches)].flatMap(([stretch, shared]) => {
     const walked = WALL_MESSAGES.filter((message) => shared.includes(message));
     const messages = stretch.isWalkedBackwards ? walked.reverse() : walked;
-    const shares = sharesOf(messages, stretch);
-    return [...shares.flatMap((share) => writtenOn(stretch, share)), ...shares.slice(1).map(({ from }) => emblemOn(stretch, nextEmblem(), from))];
+    return sharesOf(messages, stretch).flatMap((share, index) => writtenOn(stretch, share, heights[index % heights.length]!));
   });
 }
 

@@ -1,5 +1,5 @@
 /** @central The parts of the floating book as sheets of small squares that the shader bends into place. A corner says how far it is from the spine, how high on the page, how deep in the block of pages, which part it belongs to, which half, and which way its side looks. The text and the signs that rise from the book are laid out here too. */
-import { SCRIPT } from '../../world/script/alphabet.ts';
+import { SCRIPT } from '../../world/script/knit.ts';
 import { BOOK, type PageSign } from '../../world/cave/cave-book.ts';
 import { SIGN_FRAME, signPlace } from '../script/sign-atlas.ts';
 

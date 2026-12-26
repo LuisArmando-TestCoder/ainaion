@@ -1,5 +1,5 @@
 /** @central The floating book: where it hovers in the last cave, how large it is, and how its text falls onto pages. The last page is the frontispiece, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
-import { LETTER_TOP } from '../script/alphabet.ts';
+import { EMBLEM, LETTER_TOP, SCRIPT } from '../script/knit.ts';
 import type { Chapter } from '../script/book-text.ts';
 import { brokenAt, SETTING, typeset } from '../script/typeset.ts';
 import type { CaveFloor } from './cave-floor.ts';
@@ -16,8 +16,8 @@ export const BOOK = {
   blocks: { radius: 0.5, height: 3 },
   shadow: 1.1,
   sheets: 12,
-  text: { letter: 0.026, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
-  frontispiece: { sign: '❖', size: 0.26 },
+  text: { letter: 0.026, title: 1.1, side: 0.048, top: 0.062, bottom: 0.05 },
+  frontispiece: { sign: EMBLEM, size: 0.26 },
 } as const;
 
 export interface PageSign {
@@ -75,7 +75,7 @@ function laidOut(lines: readonly Line[]): readonly PageSign[] {
 
 function frontispiece(): readonly PageSign[] {
   const { page, frontispiece: { sign, size } } = BOOK;
-  const { width } = typeset([sign]);
+  const { width } = SCRIPT[sign]!;
   return [{ sign, x: (page.wide - width * size) / 2, y: (page.tall - size) / 2, size }];
 }
 

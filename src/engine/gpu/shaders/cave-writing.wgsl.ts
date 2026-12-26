@@ -3,7 +3,7 @@ import { SIGN_ATLAS } from '../../mesh/script/sign-atlas.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
-export const WRITING_LOOK = { blue: [0.008, 0.06, 0.8], pale: [0.1, 0.42, 1.0], gain: 1.5, glow: 0.13, glowFalls: 3.4, wear: 0.16, wearMetres: 0.55, handMetres: 1.7, hand: 0.012, bold: 0.004, bolderAfar: 0.5, breath: 0.14 } as const;
+export const WRITING_LOOK = { blue: [0.008, 0.06, 0.8], pale: [0.1, 0.42, 1.0], gain: 1.5, glow: 0.08, glowFalls: 3.4, wear: 0.16, wearMetres: 0.55, handMetres: 1.7, hand: 0.006, bold: -0.002, bolderAfar: 0, breath: 0.14 } as const;
 
 const L = WRITING_LOOK;
 const vec = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
@@ -45,7 +45,7 @@ fn writingFragment(in: WritingOut) -> @location(0) vec4f {
   let paint = line * clamp(worn, 0.25, 1.0);
   let halo = exp(min(known, 0.0) * ${f(L.glowFalls / SIGN_ATLAS.spread)}) * smoothstep(0.0, 0.25, 1.0 + known / ${f(SIGN_ATLAS.spread)}) * ${f(L.glow)};
   let breath = 1.0 + ${f(L.breath)} * sin(frame.camera.w * 0.8 - in.phase * 0.5);
-  let colour = mix(${vec(L.blue)}, ${vec(L.pale)}, 0.65 * smoothstep(0.3, 0.75, rough.g + rough.a * 0.3));
+  let colour = mix(${vec(L.blue)}, ${vec(L.pale)}, 0.45 * smoothstep(0.3, 0.75, rough.g + rough.a * 0.3));
   let light = (colour * paint * ${f(L.gain)} + ${vec(L.blue)} * halo * (1.0 - paint)) * breath;
   return vec4f(light, paint * 0.92);
 }

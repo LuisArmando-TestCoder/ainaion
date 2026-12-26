@@ -1,4 +1,4 @@
-/** @central Draws everything in the caves that carries their alphabet: the painted walls of the pink hall and the floating book of the white room. Both read the one picture of signs, and neither costs anything where it cannot be seen. SCRIPT_SEEN says from how far each is drawn. */
+/** @central Draws everything in the caves that is written: the painted walls of the pink hall and the floating book of the white room. Both read the one picture of signs, and neither costs anything where it cannot be seen. SCRIPT_SEEN says from how far each is drawn. */
 import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
 import { BOOK } from '../world/cave/cave-book.ts';
