@@ -22,6 +22,23 @@ test('both letterings have a sign of its own for every Latin letter and every ma
   assert.equal(new Set(all.map(picture)).size, all.length);
 });
 
+const READING = { rows: 24, columns: 30, closesGaps: 0.026 } as const;
+const inkAtReadingSize = (letter: string): readonly boolean[] => {
+  const paint = SIGNS[signOf(WOVEN, letter)]!.field();
+  const { rows, columns, closesGaps } = READING;
+  return Array.from({ length: rows * columns }, (_, at) => paint(((at % columns) + 0.5) / rows, WOVEN.top * (1 - (Math.floor(at / columns) + 0.5) / rows)) < closesGaps);
+};
+
+test('no two letters of the book can be taken for each other at reading size', () => {
+  const LEAST_APART = 0.2;
+  const inks = [...LATIN].map((letter) => ({ letter, ink: inkAtReadingSize(letter) }));
+  inks.forEach((one, index) => inks.slice(index + 1).forEach((other) => {
+    const either = one.ink.filter((isInk, at) => isInk || other.ink[at]).length;
+    const apart = one.ink.filter((isInk, at) => isInk !== other.ink[at]).length / either;
+    assert.ok(apart > LEAST_APART, `${one.letter} and ${other.letter} differ in only ${(apart * 100).toFixed(0)}% of their ink`);
+  }));
+});
+
 test('no sign has paint outside its frame, so none is cut off', () => {
   for (const sign of Object.keys(SIGNS)) {
     const paint = SIGNS[sign]!.field();
