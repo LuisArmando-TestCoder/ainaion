@@ -1,9 +1,10 @@
-/** @central The ember dusk of the meadows. Once the sun has set over grass, so that nothing veils what crosses it, murky fog closes in, the ground falls dark, warm petals keep glowing and clouds of embers hang burning in the air, thickest towards the sunset. The clouds have fixed places on the planet, so the being can walk among them. EMBER_DUSK holds every knob; the WGSL twin regrades the picture and shaders/ember.wgsl.ts draws the embers. */
+/** @central The ember dusk of the meadows. Once the sun has set over grass, so that nothing veils what crosses it, murky fog closes in, the ground falls dark, warm petals keep glowing and clouds of embers hang burning in the air, thickest towards the sunset. It is over by the time the midnight look rules, so the two never paint the same grass. The clouds have fixed places on the planet, so the being can walk among them. EMBER_DUSK holds every knob; the WGSL twin regrades the picture and shaders/ember.wgsl.ts draws the embers. */
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { dayStateShares, sunOver } from './day-state.ts';
 import { surfaceHeight } from './ground.ts';
 import { hash3, smoothstep } from './noise.ts';
+import { midnightReign } from './midnight-look.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
 export const EMBER_DUSK = {
@@ -130,7 +131,7 @@ export function createEmberDusk(seed: number): EmberDusks {
     const up = normalize(standing);
     const { elevation, rising } = sunOver(sun, up);
     const metresUp = length(eye) - PLANET.radius - TERRAIN.seaLevel;
-    const hour = emberHour(elevation, rising) * smoothstep(0, 0.3, metresUp) * (1 - smoothstep(EMBER_DUSK.leavesFromMetres, EMBER_DUSK.goneByMetres, metresUp));
+    const hour = emberHour(elevation, rising) * (1 - midnightReign(up, sun)) * smoothstep(0, 0.3, metresUp) * (1 - smoothstep(EMBER_DUSK.leavesFromMetres, EMBER_DUSK.goneByMetres, metresUp));
     return hour > 0 ? hour * grassAt(up, heightAt(up)) : 0;
   };
   return {

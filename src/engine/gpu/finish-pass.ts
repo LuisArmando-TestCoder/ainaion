@@ -11,6 +11,15 @@ import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, FINISH, FINISH_LENS, GRAD
 import { carriedPast, type Lens, type Past, sameShot, wayBack } from './temporal.ts';
 import type { GlassPanel, PrismShown } from './view.ts';
 
+export interface MeadowFinish {
+  readonly softness: number;
+  readonly warmth: number;
+  readonly sharpWithin: number;
+  readonly softestAt: number;
+}
+
+export const NO_MEADOW: MeadowFinish = { softness: 0, warmth: 0, sharpWithin: 0, softestAt: 1 };
+
 export interface FinishShot {
   readonly steady: Lens;
   readonly camera: Vec3;
@@ -21,7 +30,7 @@ export interface FinishShot {
   readonly glass: readonly GlassPanel[];
   readonly ember: number;
   readonly noon: number;
-  readonly meadow: number;
+  readonly meadow: MeadowFinish;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
 }
@@ -59,10 +68,13 @@ export function noonUnder(camera: Vec3, sun: Vec3, metresAboveGround: number, sh
   return risen * risen * (3 - 2 * risen) * surfaced * (1 - sheltered);
 }
 
-export function meadowSoftness(meadowShare: number, sunHeight: number, metresAboveGround: number, sheltered: number): number {
+export function meadowFinish(meadowShare: number, sunHeight: number, metresAboveGround: number, sheltered: number): MeadowFinish {
   const daylight = smoothstep(...FINISH.meadowSun, sunHeight);
   const standing = metresAboveGround < 0 ? 0 : 1 - smoothstep(...FINISH.meadowBelowMetres, metresAboveGround);
-  return meadowShare * daylight * standing * (1 - sheltered);
+  const softness = meadowShare * standing * (1 - sheltered);
+  const { day, night } = FINISH.softBetweenMetres;
+  const byHour = (atNight: number, byDay: number): number => atNight + (byDay - atNight) * daylight;
+  return { softness, warmth: softness * daylight, sharpWithin: byHour(night[0], day[0]), softestAt: byHour(night[1], day[1]) };
 }
 
 export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): readonly [x: number, y: number, strength: number] {
@@ -165,7 +177,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('sun', [...sunOnScreen(shot.steady.viewProjection, shot.camera, shot.sun), shot.frameIndex % 64]);
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
-    put('meadow', [shot.meadow, 0, 0, 0]);
+    put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 

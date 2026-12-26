@@ -43,8 +43,7 @@ export const FINISH = {
   meadowLightTint: [1.05, 1.005, 0.925],
   meadowBelowMetres: [12, 40],
   meadowSun: [0.02, 0.25],
-  sharpWithinMetres: 22,
-  softestAtMetres: 110,
+  softBetweenMetres: { day: [22, 110], night: [4, 40] },
   softestShare: 0.0021,
   softTaps: 10,
   vignette: 0.24,
@@ -367,7 +366,7 @@ fn metresTo(uv: vec2f, depth: f32) -> f32 {
 }
 
 fn softness(metres: f32) -> f32 {
-  return smoothstep(${f(FINISH.sharpWithinMetres)}, ${f(FINISH.softestAtMetres)}, metres);
+  return smoothstep(lens.meadow.z, lens.meadow.w, metres);
 }
 
 fn throughLens(pixel: vec2i, uv: vec2f, size: vec2f, centre: vec3f) -> vec3f {
@@ -390,7 +389,7 @@ fn throughLens(pixel: vec2i, uv: vec2f, size: vec2f, centre: vec3f) -> vec3f {
     let aside = vec2f(cos(turn), sin(turn)) * reach * sqrt(f32(tap) / ${f(FINISH.softTaps)});
     let place = clamp(vec2i(uv * size + aside), vec2i(0), extent);
     let beside = textureLoad(sceneDepth, place, 0);
-    let near = select(metres * depth / max(beside, 1e-6), ${f(FINISH.softestAtMetres)}, beside <= 0.0);
+    let near = select(metres * depth / max(beside, 1e-6), lens.meadow.w, beside <= 0.0);
     let weight = softness(near) * lens.meadow.x / max(soft, 1e-3);
     sum += textureLoad(picture, place, 0).rgb * min(weight, 1.0);
     weights += min(weight, 1.0);
@@ -410,7 +409,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);
-  let tint = mix(${rgb(FINISH.shadowTint)}, mix(${rgb(FINISH.lightTint)}, ${rgb(FINISH.meadowLightTint)}, lens.meadow.x), smoothstep(0.0, 0.7, level));
+  let tint = mix(${rgb(FINISH.shadowTint)}, mix(${rgb(FINISH.lightTint)}, ${rgb(FINISH.meadowLightTint)}, lens.meadow.y), smoothstep(0.0, 0.7, level));
   let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;
   let corner = (uv - 0.5) * vec2f(1.0, 0.85);
   let shaded = graded * (1.0 - mix(${f(FINISH.vignette)}, ${f(FINISH.emberVignette)}, lens.eye.y) * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));

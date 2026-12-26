@@ -15,7 +15,7 @@ test('each land keeps its own hue at midnight', () => {
   const [sand, water, snow, meadow] = (['sand', 'water', 'snow', 'meadow'] as const).map((land) => middleOf(only(land)));
   assert.ok(sand![0] > sand![1] * 2 && sand![1] > sand![2] * 2, 'amber runs red, green, blue');
   assert.ok(water![2] > water![1] && water![1] > water![0], 'water is blue');
-  assert.ok(meadow![1] > meadow![0] * 2 && meadow![1] > meadow![2] * 2, 'meadow is green');
+  assert.ok(meadow![1] > meadow![0] * 2 && meadow![1] > meadow![2] * 1.5 && meadow![2] > meadow![0] * 1.5, 'meadow is green, cooled by moonlight');
   assert.ok(Math.max(...snow!) < Math.min(...snow!) * 2, 'snow has almost no hue');
 });
 

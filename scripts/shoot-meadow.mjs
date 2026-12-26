@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
+import { paintTemplePlainly } from './plain-temple.mjs';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { biomeAt, buildPlanet, sunDirection, surfaceRadius, WORLD_SEED } from '../src/engine/world/index.ts';
@@ -62,6 +63,7 @@ try {
   const world = await browser.newPage();
   world.on('pageerror', ({ message }) => console.log(`[pageerror] ${message}`));
   world.on('console', (message) => message.type() === 'error' && console.log(`[console] ${message.text()}`));
+  await world.evaluateOnNewDocument(paintTemplePlainly);
   await world.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await world.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   for (const hour of hours.split(',')) {
@@ -73,6 +75,7 @@ try {
       return window.ainaion.state();
     }, hour);
     const sun = sunDirection(seconds);
+    console.log(hour + ' at ' + JSON.stringify(position) + ', ' + seconds + ' s');
     for (const view of views.split(',')) {
       const stand = VIEWS[view].isInDrift ? driftNear(position) : position;
       const { eye, target } = standpoint(stand, sun, sun, VIEWS[view]);

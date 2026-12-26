@@ -1,4 +1,4 @@
-/** @central The look of midnight. Deep in the night a picture keeps one family of hue, from near black in front to near white far away: amber over sand, blue over water, white over snow, green over meadows and cool silver over bare rock. The light comes from low behind the scene, where Saturn stands, and distance fills with it, so near things turn to silhouettes and far ones fade into the glow. Red flowers of the meadow keep their red and flare. It comes in as local midnight nears, goes before dawn, melts across the borders of biomes in OKLab, and is left behind on the way up to space. The WGSL twin draws it; MIDNIGHT_LOOK holds every knob and MIDNIGHT_INKS the colours. */
+/** @central The look of midnight. Deep in the night a picture keeps one family of hue, from near black in front to near white far away: amber over sand, blue over water, white over snow, moonlit silver-green over meadows and cool silver over bare rock. The light comes from low behind the scene, where Saturn stands, and distance fills with it, so near things turn to silhouettes and far ones fade into the glow; only the meadow keeps a soft light and some of its own paint close by, so it stays lush. Red flowers of the meadow keep their red and flare. It comes in as local midnight nears, goes before dawn, melts across the borders of biomes in OKLab, and is left behind on the way up to space. The WGSL twin draws it; MIDNIGHT_LOOK holds every knob and MIDNIGHT_INKS the colours. */
 import { add, cross, dot, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import { fromOklab, linearOf, toOklab, type Colour } from './colour.ts';
@@ -21,8 +21,9 @@ export const MIDNIGHT_LOOK = {
   leaning: 3.4,
   landWeight: { sand: 1, water: 2.2, snow: 1.6, meadow: 1.25, rock: 0.45 },
   hazeMetres: 62,
-  nearTone: 0.5,
-  nearKnee: 0.07,
+  nearTone: { land: 0.5, meadow: 0.83 },
+  nearKnee: { land: 0.07, meadow: 0.045 },
+  meadowKeepsPaint: 0.4,
   glowFalls: 2.2,
   glowAround: 0.46,
   glowNarrow: 2.5,
@@ -41,7 +42,7 @@ export const MIDNIGHT_INKS = {
   sand: ['#120402', '#c4661a', '#ffe7a0'],
   water: ['#020716', '#1e5ca6', '#cdeaff'],
   snow: ['#0c121c', '#8ea2b8', '#ffffff'],
-  meadow: ['#020c06', '#28763a', '#dcffb4'],
+  meadow: ['#04140f', '#2f6b55', '#e2fbea'],
   rock: ['#0b0f16', '#66768c', '#eef4fb'],
 } as const;
 
@@ -65,9 +66,12 @@ export function nearnessToMidnight(up: Vec3, sun: Vec3): number {
   return -dot(here, there) / Math.max(1e-6, length(here) * length(there));
 }
 
+export function midnightReign(up: Vec3, sun: Vec3): number {
+  return smoothstep(MIDNIGHT_LOOK.nearsMidnight, MIDNIGHT_LOOK.isMidnight, nearnessToMidnight(up, sun)) * smoothstep(MIDNIGHT_LOOK.sunIsDown, MIDNIGHT_LOOK.sunIsDeep, -dot(sun, up));
+}
+
 export function midnightStrength(up: Vec3, sun: Vec3, metresUp: number): number {
-  const night = smoothstep(MIDNIGHT_LOOK.nearsMidnight, MIDNIGHT_LOOK.isMidnight, nearnessToMidnight(up, sun)) * smoothstep(MIDNIGHT_LOOK.sunIsDown, MIDNIGHT_LOOK.sunIsDeep, -dot(sun, up));
-  return MIDNIGHT_LOOK.strength * night * (1 - smoothstep(MIDNIGHT_LOOK.leavesFromMetres, MIDNIGHT_LOOK.goneByMetres, metresUp));
+  return MIDNIGHT_LOOK.strength * midnightReign(up, sun) * (1 - smoothstep(MIDNIGHT_LOOK.leavesFromMetres, MIDNIGHT_LOOK.goneByMetres, metresUp));
 }
 
 export function landsAround(standing: Vec3, seed: number): LandShares {
@@ -135,18 +139,23 @@ fn atMidnight(color: vec3f, direction: vec3f, metres: f32, isSky: bool, isWater:
   let up = normalize(frame.camera.xyz);
   let level = dot(color, vec3f(0.2126, 0.7152, 0.0722));
   let glow = midnightGlow(direction, up);
+  var keptPaint = 0.0;
   var tone = glow + ${f(MIDNIGHT_LOOK.skyDetail)} * level / (level + ${f(MIDNIGHT_LOOK.skyKnee)});
   if (!isSky) {
     let haze = 1.0 - exp(-metres / ${f(MIDNIGHT_LOOK.hazeMetres)});
-    var near = ${f(MIDNIGHT_LOOK.nearTone)} * level / (level + ${f(MIDNIGHT_LOOK.nearKnee)});
+    let grassy = frame.midnightMiddle.w;
+    var near = mix(${f(MIDNIGHT_LOOK.nearTone.land)}, ${f(MIDNIGHT_LOOK.nearTone.meadow)}, grassy) * level / (level + mix(${f(MIDNIGHT_LOOK.nearKnee.land)}, ${f(MIDNIGHT_LOOK.nearKnee.meadow)}, grassy));
     if (isWater) {
       near = max(near, glow * ${f(MIDNIGHT_LOOK.mirror)} * pow(max(1.0 - abs(dot(direction, up)), 0.0), 4.0));
     }
     tone = mix(near, glow, haze);
+    keptPaint = ${f(MIDNIGHT_LOOK.meadowKeepsPaint)} * grassy * (1.0 - haze);
   }
   let peak = max(color.r, 1e-5);
   let redness = smoothstep(${f(MIDNIGHT_LOOK.redFrom)}, ${f(MIDNIGHT_LOOK.redFull)}, (color.r - max(color.g, color.b)) / peak) * frame.midnightMiddle.w * select(1.0, 0.0, isSky || isWater);
   let red = vec3f(${MIDNIGHT_LOOK.redLight.map(f).join(', ')}) * (0.25 + level / (level + 0.05)) * exp(-metres / 160.0);
-  return mix(color, mix(midnightInk(tone), red, redness), strength);
+  let ink = midnightInk(tone);
+  let paint = color * dot(ink, vec3f(0.2126, 0.7152, 0.0722)) / max(level, 1e-4);
+  return mix(color, mix(mix(ink, paint, keptPaint), red, redness), strength);
 }
 `;

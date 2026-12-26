@@ -1,6 +1,6 @@
 /** @central A page to look at the medusas outside the world. It moves and draws them with the same code as the world, over a plain night, and the camera drifts beside the flock of the chosen kind, or stands back until all the flocks are in sight. */
 import { startFixedStepLoop, STEP_SECONDS } from '../src/engine/clock/index.ts';
-import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, createGpuContext, createHallAir, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
+import { compiled, createCaptureTexture, createCloudNoise, createFinishPass, NO_MEADOW, createGpuContext, createHallAir, createMedusaPass, createSceneTargetCache, createStopwatch, FRAME, offsetInView, offsetLens, readTexture } from '../src/engine/gpu/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, invert, lookAt, mix, multiply, normalize, perspectiveReversedInfinite, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createMedusaShoal, darkNear, FIRST_HOME, MEDUSA_FLOCKS, MEDUSA_KINDS, type MedusaKindName, OPEN_SPACE, PLANET, sunDirection } from '../src/engine/world/index.ts';
 import { highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
@@ -112,7 +112,7 @@ async function open(): Promise<void> {
     stopwatch.part('medusa');
     medusas.draw(encoder, view, scene, picture);
     stopwatch.part('finish');
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, glass: [], ember: 0, meadow: 0, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, glass: [], ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

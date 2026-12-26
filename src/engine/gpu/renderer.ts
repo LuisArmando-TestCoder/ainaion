@@ -65,7 +65,7 @@ import { createHyperdrivePass } from './hyperdrive-pass.ts';
 import { AT_REST, isRushing } from '../world/hyperdrive.ts';
 import { seenFrom } from '../world/relativity.ts';
 import { createHaloPass } from './halo-pass.ts';
-import { createFinishPass, meadowSoftness, noonUnder } from './finish-pass.ts';
+import { createFinishPass, meadowFinish, noonUnder, NO_MEADOW } from './finish-pass.ts';
 import { createOcclusionPass } from './occlusion-pass.ts';
 import { offsetInView, offsetLens, type Offset } from './temporal.ts';
 import { createFigurePass } from './figure-pass.ts';
@@ -370,7 +370,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       offset = offsetInView(frameIndex, output.width, output.height);
       const isSunless = seen !== undefined || view.white !== undefined;
       const aboveGround = metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, shareInHall(shrines, view.camera)), meadow: isSunless || isRushing(view.rush) ? 0 : meadowSoftness(meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, shareInHall(shrines, view.camera)), meadow: isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
