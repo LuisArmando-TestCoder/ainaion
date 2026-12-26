@@ -86,7 +86,7 @@ export interface Paints {
   readonly light: Colour;
 }
 
-const PALES = 1.08;
+const PALES = 0.8;
 const labOf = (hex: string): Colour => toOklab(linearOf(hex));
 const mixed = (a: Colour, b: Colour, share: number): Colour => [0, 1, 2].map((axis) => a[axis]! + (b[axis]! - a[axis]!) * share) as unknown as Colour;
 export const lightOf = ({ neon, stone, bright }: ChamberLook): Colour => mixed(linearOf(neon), linearOf(stone), PALES * bright);

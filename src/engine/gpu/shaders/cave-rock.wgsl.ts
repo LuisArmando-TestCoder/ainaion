@@ -102,13 +102,13 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let spill = whiteReach(in.local.z - cave.gallery.z) * smoothstep(0.0, 0.25, square);
   let white = smoothstep(0.8, 1.0, square + (rough - 0.7) * 0.6 + smoothstep(-7.0, -2.0, in.local.z - cave.gallery.z) * step(0.5, square));
   let n = normalize(flatN + leaning * (${f(L.relief)} * (1.0 - white) * 0.1 / e));
-  let baked = in.light.rgb * in.light.rgb * ${f(CAVE_MESH.lightScale * CAVE_LIGHT.gain)};
+  let depth = in.dress.x * DEEPEST;
+  let own = mix(vec4f(${L.stone.map(f).join(', ')}, 0.0), stoneOf(depth), smoothstep(${f(L.ownFrom)}, ${f(L.ownTo)}, in.local.z));
+  let baked = intoDark(in.light.rgb * in.light.rgb * ${f(CAVE_MESH.lightScale * CAVE_LIGHT.gain)}, own.w);
   let toLight = normalize(in.toLight + vec3f(1e-4));
   let turned = (0.22 + max(dot(n, toLight), 0.0)) / (0.22 + max(dot(flatN, toLight), 0.0));
   let open = in.dress.w;
-  let depth = in.dress.x * DEEPEST;
   let day = in.light.a * in.light.a * cave.day.rgb * dayFacing(n);
-  let own = mix(vec4f(${L.stone.map(f).join(', ')}, 0.0), stoneOf(depth), smoothstep(${f(L.ownFrom)}, ${f(L.ownTo)}, in.local.z));
   let stone = stoneAt(in.local, mix(rough, 1.0, 0.72 * own.w), metres) * own.rgb * ${f(1 / L.stone[0])};
   let ambient = mix(paintOf(depth, 1u), vec3f(0.5), 0.3) * ${f(CAVE_LIGHT.ambient)} * (0.3 + 0.7 * open);
   let lit = baked * turned * (0.35 + 0.65 * open) + ambient;
@@ -120,7 +120,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let moss = smoothstep(${f(L.mossFrom)}, ${f(L.mossTo)}, edge) * step(0.02, in.dress.y);
   let brightest = max(max(baked.r, baked.g), max(baked.b, 1e-4));
   let neon = paintOf(depth, 3u);
-  let isOwn = own.w * smoothstep(0.0, 0.2, baked.b - baked.r * 0.7);
+  let isOwn = smoothstep(0.0, 0.4, own.w) * smoothstep(0.0, 0.2, (baked.b - baked.r * 0.7) / brightest);
   let hue = mix(baked / brightest, neon / max(neon.r, max(neon.g, neon.b)), isOwn);
   let breath = 1.0 + ${f(L.breath)} * sin(frame.camera.w * 0.9 + in.local.x * 0.35 + in.local.z * 0.27);
   let lush = 0.25 + 1.5 * smoothstep(0.25, 0.8, tuft.b) * tuft.g + 0.5 * tuft.a * near;

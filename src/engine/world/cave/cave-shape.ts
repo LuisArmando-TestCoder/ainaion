@@ -24,6 +24,13 @@ export const CAVE_ROCK = {
   galleryEdge: 0.12,
 } as const;
 
+export const FILM_SILL = { rises: 0.38, dropsFrom: -0.75, dropsUntil: -0.1, wide: 0.55, falls: 0.3, waterEnds: 0.15 } as const;
+
+function sillAt(beyondWall: number): number {
+  const { rises, dropsFrom, dropsUntil, wide, falls } = FILM_SILL;
+  return beyondWall < wide ? (rises + 1) * smoothstep(dropsFrom, dropsUntil, beyondWall) - 1 : rises - falls * (beyondWall - wide);
+}
+
 export const poolDepthOf = (radius: number): number => Math.min(CAVE_ROCK.poolDepth.most, CAVE_ROCK.poolDepth.least + CAVE_ROCK.poolDepth.perMetre * radius);
 
 type Hollow = (around: number, rise: number, forth: number) => number;
@@ -220,7 +227,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
     const bucket = bx < 0 || bz < 0 || bx >= across || bz >= away ? undefined : buckets[bz * across + bx];
     if (!bucket) return undefined;
     const sections: Section[] = [];
-    let [floors, depths, rough, uneven, weights, square, inside] = [0, 0, 0, 0, 0, 0, -Infinity];
+    let [floors, depths, rough, uneven, weights, square, inside, sill] = [0, 0, 0, 0, 0, 0, -Infinity, -Infinity];
     const weigh = (share: number, floor: number, depth: number, roughness: number, bumpy: number = CAVE_ROCK.roughness.floor): void => {
       const weight = Math.max(1e-6, 1.35 - share) ** 3;
       floors += floor * weight;
@@ -239,6 +246,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
       const beyond = Math.sign(forth) * Math.max(0, Math.abs(forth) - chamber.long);
       sections.push({ aside, floor: at[1], width: radius, height, waist, around: Math.atan2(over, beyond), forth, power: 2, hollow });
       weigh(aside / radius, at[1], depth, own, isFilmed ? CAVE_ROCK.roughness.filmed : CAVE_ROCK.roughness.floor);
+      if (isFilmed) sill = Math.max(sill, at[1] + sillAt(aside - radius));
       if (isFilmed && aside < radius) weigh(-1.5, at[1], depth, own, CAVE_ROCK.roughness.filmed);
       for (const pool of pools) {
         const deepest = poolDepthOf(pool.radius);
@@ -264,7 +272,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
     if (sections.length === 0) return undefined;
     const calm = 1 - square;
     const bumps = (uneven / weights) * calm * 2 * gradientNoise3(x / CAVE_ROCK.floorMetres, 0.5, z / CAVE_ROCK.floorMetres, CAVE_ROCK.noise);
-    return { x, z, floor: floors / weights + bumps - square * CAVE_ROCK.hallFloorUnder, depth: depths / weights, roughness: rough / weights, square, inside, sections };
+    return { x, z, floor: Math.max(floors / weights, sill) + bumps - square * CAVE_ROCK.hallFloorUnder, depth: depths / weights, roughness: rough / weights, square, inside, sections };
   };
 
   const wall = (here: CaveColumn, y: number): number => {

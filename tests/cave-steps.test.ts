@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { JOINTS, type BodyPose, type Joint } from '../src/engine/body/anatomy.ts';
 import { add, dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createCaverns, createSimulation, type Ground, headingToward, PACES, type WalkerState } from '../src/engine/physics/index.ts';
-import { caveFloorAt, caveSiteNear, caveSpace, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, shapeCave, shareInAir, wayPoints } from '../src/engine/world/index.ts';
+import { caveFloorAt, caveSiteNear, caveSpace, chamberNamed, FIRST_HOME, layCaveFloorPatiently, planCave, planGallery, PLANET, shapeCave, shareInAir, type Spot, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const SECONDS = 6;
@@ -29,6 +29,11 @@ interface Stretch {
   readonly towardRock?: number;
 }
 
+const dome = plan.places.find(({ chamber }) => chamber === chamberNamed('dripping'))!;
+const fromDome = ([x, , z]: Spot): number => Math.hypot(x - dome.at[0], z - dome.at[2]) - dome.radius;
+const intoDome = way.findIndex((at) => fromDome(at) < 5);
+const outOfDome = way.findLastIndex((at) => fromDome(at) < -4);
+
 const STRETCHES: Readonly<Record<string, Stretch>> = {
   'the slope where his hips used to sink': { from: 40 / 150, pace: PACES.walk },
   'the shore of a pool': { from: 136 / 150, pace: PACES.walk },
@@ -36,6 +41,10 @@ const STRETCHES: Readonly<Record<string, Stretch>> = {
   'the path through the stalactites': { from: 0.31, pace: PACES.jog },
   'the hallway of the giant': { from: 0.6, pace: PACES.sprint },
   'the flooded dome': { from: 0.79, pace: PACES.jog },
+  'over the step down into the water, walking': { from: intoDome / (way.length - 3), pace: PACES.walk },
+  'over the step down into the water, sprinting': { from: intoDome / (way.length - 3), pace: PACES.sprint },
+  'over the step up out of the water, walking': { from: outOfDome / (way.length - 3), pace: PACES.walk },
+  'over the step up out of the water, sprinting': { from: outOfDome / (way.length - 3), pace: PACES.sprint },
   'the way around the book': { from: 0.94, pace: PACES.jog },
   'the middle of the way, jogging': { from: 0.5, pace: PACES.jog },
   'rock beside a ledge': { from: 0.07, pace: PACES.walk, towardRock: 1 },

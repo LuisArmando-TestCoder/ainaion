@@ -60,6 +60,13 @@ const sceneOf = (name) => {
   }
   if (kind === 'nook') { const nook = nooks[index]; const from = way[Math.max(0, nearWay(nook.at) - 3)]; return { stand: from, face: toward(from, nook.heart) }; }
   if (kind === 'way') return alongWay(index / 100);
+  if (kind === 'sill') {
+    const dome = chamber(5);
+    const beyond = (at) => Math.hypot(at[0] - dome.at[0], at[2] - dome.at[2]) - dome.radius;
+    const doors = way.filter((at) => Math.abs(beyond(at) - (index > 1 ? -2.5 : 2.6)) < 2.4);
+    const stand = index % 2 ? doors.at(-1) : doors[0];
+    return { stand, face: scale(toward(stand, dome.at), index > 1 ? -1 : 1) };
+  }
   if (kind === 'shut') { const at = places.at(-1).at; return { stand: add(at, [0, 0, -9.5]), face: [0, 0, 1], eye: inCave(add(at, [Math.sin(index) * 1.3, 1.6, Math.cos(index) * 1.3])), target: inCave(add(at, [0, 1.3, 0])), settle: 0.2 }; }
   if (kind === 'leaf') { const at = places.at(-1).at; return { stand: add(at, [0, 0, 1.7]), face: [0, 0, -1], eye: inCave(add(at, [0.75, 1.9, 0.95])), target: inCave(add(at, [0, 1.3, 0])), settle: 1.3 + index / 10 }; }
   if (kind === 'book') { const { at } = places.at(-1); const angle = index; return { stand: add(at, [Math.sin(angle) * 1.7, 0, Math.cos(angle) * 1.7]), face: [-Math.sin(angle), 0, -Math.cos(angle)], eye: inCave(add(at, [Math.sin(angle) * 1.25, 1.95, Math.cos(angle) * 1.25])), target: inCave(add(at, [0, 1.3, 0])), settle: 6 }; }

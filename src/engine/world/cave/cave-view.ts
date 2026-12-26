@@ -1,7 +1,7 @@
 /** @central What a pair of eyes in the caves needs to know about the place it is in: how deep it is, whether the rock around is still rock or already a white wall, and the nearest water. The picture, the sound and the air all read this. */
 import { CHAMBERS } from './cave-look.ts';
 import { type CavePlan, lookOf, type Spot, spotIn } from './cave-plan.ts';
-import { CAVE_ROCK, type CaveShape } from './cave-shape.ts';
+import { CAVE_ROCK, FILM_SILL, type CaveShape } from './cave-shape.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import type { CaveSpace } from './cave-space.ts';
 
@@ -33,7 +33,7 @@ export function cavePools({ places }: CavePlan): readonly CavePools[] {
     const look = lookOf(place);
     if (!look) return [];
     const pools = look.pools.map(({ along, aside, radius }) => ({ at: spotIn(place, along, aside, -CAVE_ROCK.waterBelowFloor), radius, isFilm: false }));
-    return look.film > 0 ? [...pools, { at: spotIn(place, 0, 0, look.film), radius: look.radius, isFilm: true }] : pools;
+    return look.film > 0 ? [...pools, { at: spotIn(place, 0, 0, look.film), radius: (look.radius + FILM_SILL.waterEnds) / POOL_SHORE, isFilm: true }] : pools;
   });
 }
 

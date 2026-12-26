@@ -79,7 +79,7 @@ fn mouthFragment(in: MouthOut) -> @location(0) vec4f {
   let day = in.light.a * in.light.a;
   let stone = canyon.paint * (0.86 + 0.14 * smoothstep(-0.6, 0.4, canyon.relief));
   let own = stoneAt(in.local, inner, away);
-  let baked = in.light.rgb * in.light.rgb * ${f(CAVE_MESH.lightScale * CAVE_LIGHT.gain)};
+  let baked = intoDark(in.light.rgb * in.light.rgb * ${f(CAVE_MESH.lightScale * CAVE_LIGHT.gain)}, 0.0);
   let toLight = normalize(in.toLight + vec3f(1e-4));
   let turned = (0.22 + max(dot(n, toLight), 0.0)) / (0.22 + max(dot(smoothed, toLight), 0.0));
   let ambient = mix(paintOf(0.0, 1u), vec3f(0.5), 0.3) * ${f(CAVE_LIGHT.ambient)};

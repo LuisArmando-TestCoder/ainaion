@@ -16,10 +16,11 @@ export const CAVE_MOSS = {
   high: 2.3,
   patch: [0.75, 1.25],
   power: 2.4,
+  pathPower: 1.35,
   restPower: 5,
   restTorches: 5,
   restReach: [0.8, 1.5],
-  restWallPower: 2.6,
+  restWallPower: 1.3,
   keepsFromGallery: 8,
   tries: 6,
 } as const;
@@ -33,13 +34,13 @@ interface MossGrowth {
 }
 
 export const MOSS_IN: Readonly<Record<ClimateName, MossGrowth>> = {
-  mossy: { count: 76, reach: [0.45, 1.8], power: [1.2, 2.3], rises: [-0.35, 1.5], halos: 0.2 },
+  mossy: { count: 76, reach: [0.45, 1.8], power: [0.45, 0.95], rises: [-0.35, 1.5], halos: 0.2 },
   lagoon: { count: 15, reach: [0.7, 1.4], power: [3, 4.6], rises: [0, 0.8], halos: 1 },
   thorns: { count: 165, reach: [1.7, 2.9], power: [1.1, 1.9], rises: [-0.42, 0.85], halos: 0.12 },
-  painted: { count: 26, reach: [0.6, 1.3], power: [2.4, 3.4], rises: [0.95, 1.5], halos: 0.5 },
-  spores: { count: 96, reach: [0.8, 1.8], power: [4.4, 6.6], rises: [-0.3, 0.75], halos: 0.7 },
-  dripping: { count: 40, reach: [0.8, 1.7], power: [3, 4.4], rises: [0.02, 0.5], halos: 0.4 },
-  frost: { count: 12, reach: [0.8, 1.4], power: [3.6, 5], rises: [0.05, 0.8], halos: 0.8 },
+  painted: { count: 26, reach: [0.6, 1.3], power: [1.6, 2.4], rises: [0.95, 1.5], halos: 0.5 },
+  spores: { count: 96, reach: [0.8, 1.8], power: [2.8, 4.4], rises: [-0.3, 0.75], halos: 0.7 },
+  dripping: { count: 40, reach: [0.8, 1.7], power: [2, 3.2], rises: [0.02, 0.5], halos: 0.4 },
+  frost: { count: 12, reach: [0.8, 1.4], power: [2.6, 3.8], rises: [0.05, 0.8], halos: 0.8 },
 };
 
 export interface MossTorch {
@@ -164,7 +165,7 @@ export const PLANTING = {
   bookClear: 3.4,
   cushion: { apart: 0.36, wide: 0.5, soft: 0.38, clump: 4.5 },
   hangingLights: 7,
-  hangingPower: 7,
+  hangingPower: 4.5,
 } as const;
 
 export interface CaveLife {
@@ -260,7 +261,7 @@ function mossOn(plan: CavePlan, shape: CaveShape, dice: Dice): MossTorch[] {
         const wall = wallBeside(shape, [spot.at[0], spot.at[1] + between(dice, [CAVE_MOSS.low, CAVE_MOSS.high]), spot.at[2]], [spot.aside[0] * turn, 0, spot.aside[1] * turn], tunnel.width + 3);
         if (!wall) continue;
         side = -turn;
-        moss.push({ ...wall, reach: between(dice, CAVE_MOSS.patch), power: CAVE_MOSS.power * (0.8 + 0.4 * dice()), colour: paintsAt(depth).light, depth, hasHalo: true });
+        moss.push({ ...wall, reach: between(dice, CAVE_MOSS.patch), power: CAVE_MOSS.pathPower * (0.8 + 0.4 * dice()), colour: paintsAt(depth).light, depth, hasHalo: true });
         break;
       }
     }

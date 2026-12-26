@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { distanceBetween, hurried } from '../src/engine/math/index.ts';
 import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, loadCavePatiently } from '../src/engine/mesh/index.ts';
 import { CAVES_SEEN } from '../src/engine/gpu/index.ts';
-import { CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-common.wgsl.ts';
+import { CAVE_MESH } from '../src/engine/mesh/cave/cave-mesh.ts';
+import { CHAMBERS, CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
 
 const BUDGET = { megabytes: 20, triangles: 750000, nearRock: 330000, nearLife: 380000 } as const;
 const load = hurried(loadCavePatiently());
@@ -52,4 +54,27 @@ test('the caves come out the same every time', () => {
   };
   assert.equal(life(), life());
   assert.deepEqual(planCave(), planCave());
+});
+
+test('a cave is dark: most rock lies in black, only what stands by something that glows is lit, and no light comes from nowhere', () => {
+  const bytes = new Uint8Array(load.rock.vertices);
+  const rock = CHAMBERS.map(() => ({ all: 0, black: 0, bright: 0 }));
+  for (let at = 0; at < bytes.length; at += CAVE_VERTEX_BYTES) {
+    const depth = (bytes[at + 20]! / 255) * (CHAMBERS.length - 1);
+    const chamber = Math.round(depth);
+    if (Math.abs(depth - chamber) > 0.05 || bytes[at + 19]! > 0 || bytes[at + 22]! > 0) continue;
+    const level = (Math.max(bytes[at + 16]!, bytes[at + 17]!, bytes[at + 18]!) / 255) ** 2 * CAVE_MESH.lightScale * CAVE_LIGHT.gain;
+    const lit = (level * level) / (level + CAVE_LIGHT.dark * (1 + CHAMBERS[chamber]!.bright * CAVE_LIGHT.darkOnPale));
+    const seen = rock[chamber]!;
+    seen.all++;
+    if (lit < 0.03) seen.black++;
+    if (lit > 0.3) seen.bright++;
+  }
+  rock.forEach(({ all, black, bright }, chamber) => {
+    const { name, climate } = CHAMBERS[chamber]!;
+    const isFullOfMoss = climate === 'thorns';
+    assert.ok(black / all > (isFullOfMoss ? 0.25 : 0.38), `only ${((100 * black) / all).toFixed(0)}% of the ${name} is dark`);
+    assert.ok(bright / all > 0.01 && bright / all < (isFullOfMoss ? 0.4 : 0.2), `${((100 * bright) / all).toFixed(0)}% of the ${name} is bright`);
+  });
+  assert.ok(CAVE_LIGHT.ambient < 0.002 && CAVE_LIGHT.glowTone < 0.06);
 });

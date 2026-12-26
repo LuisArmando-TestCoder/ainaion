@@ -7,7 +7,7 @@ import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } f
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -143,6 +143,23 @@ test('in the yellow dome a film of water lies over the whole floor, and no liana
   const lianas = plants.filter(({ kind }) => kind === 'liana');
   assert.ok(lianas.length > 150, `${lianas.length} lianas`);
   for (const { at, size } of lianas) assert.ok(at[1] - 1.02 * size - place.at[1] > 2.6, `a liana hangs ${(at[1] - size - place.at[1]).toFixed(2)} m over the water`);
+});
+
+test('a step stands in both doors of the yellow dome, and the water ends inside it', () => {
+  const { place, look } = caveOf('dripping');
+  const pool = cavePools(plan).find(({ isFilm }) => isFilm)!;
+  const shore = pool.radius * POOL_SHORE;
+  const floorOut = (turn: number, metres: number): number => shape.column(place.at[0] + Math.cos(turn) * metres, place.at[2] + Math.sin(turn) * metres)!.floor - pool.at[1];
+  const isDoor = (turn: number): boolean => [0.5, 1.5, 2.5].every((beyond) => isCaveAir(floor, place.at[0] + Math.cos(turn) * (look.radius + beyond), place.at[1] + 1.2, place.at[2] + Math.sin(turn) * (look.radius + beyond)));
+  const doors = Array.from({ length: 360 }, (_, index) => (index * Math.PI) / 180).filter(isDoor);
+  const sides = new Set(doors.map((turn) => Math.sign(Math.sin(turn))));
+  assert.equal(sides.size, 2);
+  for (const turn of doors) {
+    const top = Math.max(...Array.from({ length: 12 }, (_, index) => floorOut(turn, look.radius - 0.4 + index * 0.1)));
+    assert.ok(top > 0.2 && top < 0.75, `the step stands ${(top * 100).toFixed(0)} cm over the water`);
+    assert.ok(floorOut(turn, shore) > 0.12, 'the water runs past the step');
+    assert.ok(floorOut(turn, look.radius - 0.9) < 0, 'the step does not go down into the water');
+  }
 });
 
 test('the long walls of the pink cave are free for what is written on them', () => {

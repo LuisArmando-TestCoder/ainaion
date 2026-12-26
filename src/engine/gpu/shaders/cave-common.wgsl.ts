@@ -28,10 +28,12 @@ export const CAVE_LIGHT = {
   inked: 0.7,
   paleGain: 1.6,
   inkGain: 0.85,
-  ambient: 0.014,
+  dark: 0.34,
+  darkOnPale: 1.6,
+  ambient: 0.0012,
   neonGain: 2.1,
   whiteReaches: 24,
-  glowTone: 0.2,
+  glowTone: 0.05,
 } as const;
 
 export const CAVE_INK_WGSL = `
@@ -39,6 +41,11 @@ fn caveInk(depth: f32, tone: f32) -> vec3f {
   let t = clamp(tone, 0.0, 1.0);
   let lower = mix(paintOf(depth, 0u), paintOf(depth, 1u), smoothstep(0.0, 0.6, t));
   return mix(lower, paintOf(depth, 2u) * ${f(CAVE_LIGHT.paleGain)}, pow(smoothstep(0.45, 1.0, t), 1.6)) * ${f(CAVE_LIGHT.inkGain)};
+}
+
+fn intoDark(light: vec3f, pale: f32) -> vec3f {
+  let level = max(max(light.r, light.g), light.b);
+  return light * level / (level + ${f(CAVE_LIGHT.dark)} * (1.0 + pale * ${f(CAVE_LIGHT.darkOnPale)}));
 }
 
 fn brightnessOf(light: vec3f) -> f32 {

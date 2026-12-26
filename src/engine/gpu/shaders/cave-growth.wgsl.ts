@@ -224,7 +224,7 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   let bands = textureSampleLevel(grain, grainSampler, in.local * vec3f(0.5, 0.16, 0.5), 0.0);
   let worn = select(1.0, (0.35 + 1.5 * smoothstep(0.3, 0.75, bands.g * 0.6 + bands.b * 0.4)) * (0.62 + 0.38 * side), kind == ${plant('spire')});
   let paint = worn * select(mix(paintOf(depth, 1u), vec3f(0.28), 0.35), vec3f(0.24), isStone);
-  var color = inkedLight(paint * in.light * above * ${f(2.2 * CAVE_LIGHT.gain)} + paintOf(depth, 1u) * ${f(CAVE_LIGHT.ambient * 0.5)}, depth, 0.0);
+  var color = inkedLight(paint * intoDark(in.light * ${f(CAVE_LIGHT.gain)}, 0.0) * above * 2.2 + paintOf(depth, 1u) * ${f(CAVE_LIGHT.ambient * 0.5)}, depth, 0.0);
   let own = pow(max(glow, 0.0), 1.7) * ${f(GROWTH_LOOK.glow)} * select(1.0, ${f(GROWTH_LOOK.creatureGlow)}, isCreature);
   let hot = mix(in.neon, vec3f(1.0), 0.28 * smoothstep(0.7, 1.0, glow));
   color += hot * own * ${f(CAVE_LIGHT.neonGain * 0.62)} * select(1.0, 0.0, isStone);
