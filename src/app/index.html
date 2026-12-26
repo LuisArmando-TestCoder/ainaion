@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A contemplative 3D open world on a small planet, rendered with a hand-written WebGPU engine. A lone dark figure walks through dunes, meadows, gardens and sanctuaries under space whales and night medusas, leaving footprints that the wind fills. Two ships collide overhead, and the player gathers their pieces to build one greater ship and fly it into space. Walk with W A S D; drag to look around.">
 <style>
 __LOOK__
+__STORY_LOOK__
   #world { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
   #world:active { cursor: grabbing; }
   .corner { position: fixed; z-index: 2; }
@@ -140,6 +141,7 @@ __LOOK__
 </style>
 </head>
 <body data-state="loading" data-ending="free">
+<!-- story -->
 <canvas id="world"></canvas>
 <div id="hour" class="corner top middle" role="timer" aria-label="Hora local. Tocca pro aperir le menu, trahe pro mover le tempore" aria-live="off"><div data-day></div><b data-now data-glass="card" data-sign></b></div>
 <div id="stats" class="corner top right lines" data-glass="card" data-sign></div>

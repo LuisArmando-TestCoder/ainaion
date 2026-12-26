@@ -36,6 +36,15 @@ Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`
 
 Everything a person reads is in Interlingua. `tests/interlingua.test.ts` lets the page, the lesson, the laboratory and the notes on the elements use only the words in `tests/interlingua-words.txt`; look a new word up in an Interlingua dictionary before adding it. Molecule names are kept in English, the language of the naming rules and of the sources, and `src/engine/matter/naming/interlingua.ts` turns each one when it is shown. Trade names stay as they are.
 
+## The loading story
+
+While the page arrives, and before any script has run, ten lines of the tale *Ante Ainaion* are told on the pale ground, one line per screen. Each letter appears as its Yarndings sign and flickers into Orbitron. It is markup and style alone, written by `scripts/loading-story.mjs` while the page is built.
+
+- The lines stand in `src/app/loading-story.ts`: small letters only, at most 26 to a line, so that a line fits a phone.
+- `scripts/flicker.mjs` holds the rhythm. Equal letters of a line share a score and turn together, and letters already taught turn later. Every run of the build writes the same flicker, from a seed.
+- Only opacity moves, in single steps and with one animation to a part, so the flicker does not wait for the script. When the load is slower than the story, the last line is told again and again. When the white room is ready, `createStoryteller` lets the line being told come to its end, at most 3.6 seconds more, and then sets `data-story="over"`. The world goes on loading meanwhile, and the being walks in only once the room is seen.
+- `tests/loading-story.test.ts` and `npm run verify:story` hold all of this, and compare every sign with the font.
+
 ## Menu pictures
 
 Every entry of the menu is a tile of glass that holds a slowly turning picture in white fine lines, with its name under it. The pictures are low-poly versions of the world's own meshes, drawn up while the page is built, so they always match the world.

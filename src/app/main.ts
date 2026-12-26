@@ -82,6 +82,7 @@ import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
 import { DUET, QUIET, type Told } from '../engine/music/index.ts';
 import { createListener, hasMusic } from './listening.ts';
+import { createStoryteller } from './loading-story.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import { CAVE_ECHO, caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
@@ -213,15 +214,19 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const ratio = pixelRatioOf(scale);
     return gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
   };
+  const storyteller = createStoryteller();
   const bench = createWorkbench();
   const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
   if (!isFrozen) {
     startFixedStepLoop({
-      step: (seconds) => scene.step(seconds),
+      step: (seconds) => {
+        if (storyteller.hasEnded()) scene.step(seconds);
+      },
       draw: (blend, frameSeconds) => {
         if (drawWorld) drawWorld(blend, frameSeconds);
-        else if (roomPass.isReady()) roomScene.draw(present(), blend);
+        else if (storyteller.hasEnded()) roomScene.draw(present(), blend);
+        else if (roomPass.isReady()) storyteller.endAfterTheLine();
         bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
       },
       timeScale: () => paceOfTime(),

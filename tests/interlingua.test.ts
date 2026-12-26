@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { type Facts, LESSON_ENDS, QUESTIONS } from '../src/app/classroom/first-lesson.ts';
+import { LOADING_STORY } from '../src/app/loading-story.ts';
 import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';
@@ -42,6 +43,7 @@ function shipText(): string {
 
 const SPOKEN: Readonly<Record<string, string>> = {
   page: readIn(page.slice(page.indexOf('<body'), page.indexOf('<script'))),
+  'the loading story': LOADING_STORY.join(' '),
   lesson: lessonText(),
   'the story of the ship': shipText(),
   laboratory: readIn(LABORATORY),
