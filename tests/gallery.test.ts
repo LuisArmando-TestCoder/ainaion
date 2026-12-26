@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { GALLERY_PIECES, worksToHang } from '../src/app/gallery/pieces.ts';
 import { MOST_WORKS, nearestFirst, WORK_PICTURE } from '../src/engine/gpu/index.ts';
 import { galleryMesh } from '../src/engine/mesh/index.ts';
-import { createGallerySight, FAR_HALL, GALLERY, GALLERY_LEFT, GALLERY_ROWS, galleryClearance, isGalleryCell, planGallery, VISTAS } from '../src/engine/world/index.ts';
+import { createGallerySight, FAR_HALL, GALLERY, GALLERY_LEFT, GALLERY_ROWS, galleryClearance, isGalleryCell, planGallery, VISTAS, WAY_OUT } from '../src/engine/world/index.ts';
 
 const plan = planGallery();
 const VIEWS = 'src/app/gallery/views';
@@ -85,4 +85,21 @@ test('only the cells in sight are drawn, and none that can be seen is left out',
   assert.ok(most < 130, `${most} cells at once`);
   assert.ok(seenFrom(0.8, -6).size > 5, 'nothing is seen from the way in');
   assert.ok(seenFrom(40, -60).size > 0);
+});
+
+test('the caves are in sight only through the way in, and wherever it can be seen', () => {
+  const seenFrom = createGallerySight(plan);
+  const wayIn = [0, 0.02] as const;
+  let hidden = 0;
+  for (let row = 0; row < GALLERY_ROWS; row++) {
+    for (let column = 0; column < side; column++) {
+      if (!isGalleryCell(column, row)) continue;
+      const from = middleOf(column, row);
+      const isSeen = seenFrom(...from).has(WAY_OUT);
+      hidden += isSeen ? 0 : 1;
+      if (!isSeen) assert.ok(!clearLine(from, wayIn, 0.02), `the caves are missing from ${column}, ${row}`);
+    }
+  }
+  assert.ok(seenFrom(...middleOf(Math.floor(side / 2), 3)).has(WAY_OUT));
+  assert.ok(hidden > side * GALLERY_ROWS / 2, 'the caves are drawn behind the walls');
 });

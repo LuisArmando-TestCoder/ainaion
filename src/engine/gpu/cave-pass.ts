@@ -13,7 +13,7 @@ import { CHAMBERS, climateAt, type StirredAir, stirredAfter } from '../world/cav
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
 import { eastSlot, FAR_HALL, GALLERY, GALLERY_DEEP, GALLERY_LEFT, GALLERY_METRES, GALLERY_ROWS, type GalleryPlan, isFarHall, isGalleryCell, northSlot, planGallery } from '../world/cave/gallery-plan.ts';
-import { createGallerySight } from '../world/cave/gallery-sight.ts';
+import { createGallerySight, WAY_OUT } from '../world/cave/gallery-sight.ts';
 import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -258,6 +258,12 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     };
     return roomMesh.cells.filter(isTouched).sort((a, b) => metresToCell(a, x, z) - metresToCell(b, x, z));
   };
+  const wayOut: Vec3 = [gallery[0], gallery[1] + GALLERY.height / 2, gallery[2]];
+  const seesCaves = ({ eye }: CaveSeen): boolean => {
+    const [x, z] = [eye[0] - gallery[0], eye[2] - gallery[2]];
+    const isInRooms = isGalleryCell(Math.floor((x - GALLERY_LEFT) / cell), Math.floor(z / cell));
+    return !isInRooms || (cellsSeenFrom(x, z).has(WAY_OUT) && sphereTouches(planes, space.worldOf(wayOut), Math.hypot(cell, GALLERY.height) / 2));
+  };
 
   return {
     isFilled: () => skin !== undefined,
@@ -317,6 +323,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
           triangles += count / 3;
         }
       }
+      if (!seesCaves(seen)) return triangles;
       const near = skin.tiles.filter(({ centre, radius }) => isShown(seen, centre, radius, CAVES_SEEN.rock)).sort((a, b) => metresOff(seen, a.centre, a.radius) - metresOff(seen, b.centre, b.radius));
       pass.setPipeline(rock.now);
       pass.setVertexBuffer(0, skin.vertices);

@@ -1,7 +1,8 @@
-/** @central Which cells of the white rooms can be seen from a place in them. Fine rays go out all around over the plan and stop at the first wall, so what lies behind walls is never drawn, however far the maze goes on. From the way in, they enter through its opening. */
+/** @central Which cells of the white rooms can be seen from a place in them. Fine rays go out all around over the plan and stop at the first wall, so what lies behind walls is never drawn, however far the maze goes on. From the way in, they enter through its opening. A ray that leaves through that opening adds WAY_OUT, so the caves are drawn only where they can be seen. */
 import { eastSlot, GALLERY, GALLERY_HALL, GALLERY_LEFT, type GalleryPlan, isGalleryCell, northSlot } from './gallery-plan.ts';
 
 export const GALLERY_SIGHT = { rays: 1440 } as const;
+export const WAY_OUT = -1;
 
 export function createGallerySight({ eastShut, northShut }: GalleryPlan): (x: number, z: number) => ReadonlySet<number> {
   const { cell, side } = GALLERY;
@@ -33,6 +34,7 @@ export function createGallerySight({ eastShut, northShut }: GalleryPlan): (x: nu
           toZ += eachZ;
         }
       }
+      if (row < 0) seen.add(WAY_OUT);
     }
     return seen;
   };
