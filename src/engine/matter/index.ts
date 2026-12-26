@@ -6,6 +6,7 @@ export { BONDING, holdingOf, pairStrength } from './bonding.ts';
 export * from './elements.ts';
 export * from './hold.ts';
 export * from './identity.ts';
+export { arrangementsOfLife, BUILT_BY_LIFE, isBuiltByLife } from './life.ts';
 export * from './molecule.ts';
 export * from './naming/index.ts';
 export * from './nature.ts';

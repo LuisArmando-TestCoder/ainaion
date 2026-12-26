@@ -4,7 +4,7 @@ import type { Catalogue } from './catalogue.ts';
 import type { Picture, Product } from './chemist.ts';
 import type { Chemistry } from './chemistry.ts';
 
-export const BENCH = { mostAtoms: 36, startPower: 6, mostPower: 33 } as const;
+export const BENCH = { mostAtoms: 72, startPower: 6, mostPower: 33 } as const;
 
 export interface Ingredient {
   readonly kind: string;

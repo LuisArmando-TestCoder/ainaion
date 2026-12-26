@@ -7,7 +7,8 @@ import { createChemistry, here } from '../src/app/laboratory/chemistry.ts';
 import { createCatalogue, titled } from '../src/app/laboratory/catalogue.ts';
 import { openLocker } from '../src/app/laboratory/locker.ts';
 import { LABORATORY, PAGES } from '../src/app/laboratory/page.ts';
-import { createHold, createRecord, ELEMENTS, identityOf } from '../src/engine/matter/index.ts';
+import { MOLECULE_PICTURE } from '../src/engine/gpu/shaders/molecule.wgsl.ts';
+import { BUILT_BY_LIFE, countAtoms, createHold, createRecord, ELEMENTS, identityOf, mostPairs, splitMolecules } from '../src/engine/matter/index.ts';
 
 const record = createRecord(readFileSync('assets/matter/names.txt', 'utf8'));
 const FRAME = 1 / 60;
@@ -69,6 +70,32 @@ test('a full bench refuses one more atom', () => {
   bench.fill({ H: BENCH.mostAtoms });
   assert.equal(bench.change('O', 1), false);
 });
+
+test('the picture has room for every atom and every pair a full bench can hold', () => {
+  const pairsPerAtom = Math.max(...ELEMENTS.map(mostPairs)) / 2;
+  assert.ok(BENCH.mostAtoms <= MOLECULE_PICTURE.mostAtoms);
+  assert.ok(BENCH.mostAtoms * pairsPerAtom <= MOLECULE_PICTURE.mostBonds);
+});
+
+for (const { name, identity, molecule } of BUILT_BY_LIFE) {
+  test(`the atoms of ${name} fit on the bench, one by one, and it can be made from them`, () => {
+    const { catalogue, hold, bench } = openBench();
+    for (const symbol of molecule.atoms) assert.ok(bench.change(symbol, 1));
+    settle(bench);
+    for (let turn = 0; turn < bench.picture().choices.count && identityOf(bench.picture().molecule) !== identity; turn++) {
+      bench.rearrange();
+      settle(bench);
+    }
+    const { choices, molecule: joined } = bench.picture();
+    assert.equal(identityOf(joined), identity);
+    assert.deepEqual(countAtoms(joined.atoms), countAtoms(molecule.atoms));
+    assert.equal(splitMolecules(joined).length, 1);
+    assert.ok(choices.count > 1, 'what loose atoms find is still offered');
+    bench.make();
+    assert.equal(hold.countOf(identity), 1_000_000n);
+    assert.equal(catalogue.entryOf(identity)?.known?.name, name);
+  });
+}
 
 test('the shelf and the hold come back from the locker, and a locker that is refused is only empty', () => {
   const { hold, catalogue, bench } = openBench();

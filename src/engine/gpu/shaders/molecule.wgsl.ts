@@ -1,7 +1,7 @@
 /** @central The molecule hanging free in front of the living world, which its atoms mirror. Atoms are true spheres and bonds true rods, met by each ray of light. Everything around it stays clear. */
 import { COVER_WGSL } from './screen.wgsl.ts';
 
-export const MOLECULE_PICTURE = { mostAtoms: 72, mostBonds: 88, reach: 1, mirror: [64, 36], mirrorSamples: 6 } as const;
+export const MOLECULE_PICTURE = { mostAtoms: 72, mostBonds: 288, reach: 1, mirror: [64, 36], mirrorSamples: 6 } as const;
 
 export const mirrorShader = `
 ${COVER_WGSL}

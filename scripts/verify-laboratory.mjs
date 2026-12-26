@@ -8,7 +8,7 @@ import { hostFactor } from './host-speed.mjs';
 
 const LIMITS = { longestTaskMilliseconds: 16, grownKilobytesPerMix: 12, grownKilobytesPerOpening: 60, nodesPerOpening: 2 };
 
-const LARGE_JARS = [{ C: 6, H: 6 }, { C: 10, H: 14, N: 2 }, { C: 12, H: 20, O: 4 }, { C: 9, H: 16, O: 5, N: 3, S: 3 }];
+const LARGE_JARS = [{ C: 12, H: 22, O: 11 }, { C: 6, H: 6 }, { C: 10, H: 14, N: 2 }, { C: 12, H: 20, O: 4 }, { C: 9, H: 16, O: 5, N: 3, S: 3 }];
 const TRIES = 3;
 const MIXES = 24;
 const OPENINGS = 12;

@@ -2,6 +2,7 @@
 import { elapsedMilliseconds } from '../../engine/clock/index.ts';
 import {
   type Arrangement,
+  arrangementsOfLife,
   assemble,
   type Assembly,
   copiesToSettle,
@@ -26,7 +27,7 @@ import {
   traitsOf,
 } from '../../engine/matter/index.ts';
 
-export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, settlingStepsPerTick: 2, stillness: 0.0008, largestFire: 48 } as const;
+export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, coolingStepsPerTick: 2, settlingStepsPerTick: 10, stillness: 0.0008, largestFire: 48 } as const;
 
 export interface Product {
   readonly molecule: Molecule;
@@ -172,7 +173,8 @@ export function createChemist(): Chemist {
   const search = (): void => {
     assembly!.advance(CHEMIST.searchSteps);
     if (!assembly!.isDone()) return;
-    found = assembly!.found();
+    const ofLife = order.staysWhole ? arrangementsOfLife(order.atoms) : [];
+    found = [...ofLife, ...assembly!.found().filter(({ identity }) => !ofLife.some((each) => each.identity === identity))];
     choose(0);
   };
   const spend = (milliseconds: number, work: () => boolean): void => {
@@ -193,7 +195,8 @@ export function createChemist(): Chemist {
       return;
     }
     if (!isStill) {
-      for (let step = 0; step < CHEMIST.settlingStepsPerTick && !isStill; step++) settle();
+      const steps = cooling > 0 ? CHEMIST.coolingStepsPerTick : CHEMIST.settlingStepsPerTick;
+      for (let step = 0; step < steps && !isStill; step++) settle();
       return;
     }
     spend(milliseconds, () => {

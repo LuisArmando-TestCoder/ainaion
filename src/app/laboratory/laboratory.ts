@@ -12,6 +12,7 @@ import {
   type Counts,
   gramsOf,
   type Hold,
+  isBuiltByLife,
   isElement,
   isMetal,
   massOf,
@@ -27,7 +28,7 @@ import {
 } from '../../engine/matter/index.ts';
 import { bindSlides, type Leaf, leafAt, slideAt, slidesIn } from '../slides.ts';
 import { bindAtomPicker, isPicking, pickerShape, pickerSlides } from './atom-picker.ts';
-import { type Bench, createBench } from './bench.ts';
+import { BENCH, type Bench, createBench } from './bench.ts';
 import { type Catalogue, titled } from './catalogue.ts';
 import type { Product, Study } from './chemist.ts';
 import { type Chemistry } from './chemistry.ts';
@@ -87,6 +88,8 @@ const CENTRED_LEAN = 0.04;
 const FIRST_RECIPE = { H: 2, O: 1 } as const;
 const TIGHTEST = 620;
 const CLEAR_FALL = 100;
+const FULL = `It is full. ${BENCH.mostAtoms} atoms is the most one molecule can have here.`;
+const GROWN = '<p>Living things build this one step by step. Loose atoms would almost never find it.</p>';
 const NAME_LENGTHS = { short: 14, long: 30, longest: 60 } as const;
 
 const NAMES_PER_PIECE = 10;
@@ -305,7 +308,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     const amount = batch * BigInt(first!.each);
     const naming = isOne && molecule.atoms.length > 1 ? `<br>${namedFromText(first!.name, known?.name)}` : '';
     write('name', heading(title, `${isOne ? formulaMarkup(counts) : listProducts(products)}${choices.count > 1 ? `, arrangement ${choices.chosen + 1} of ${choices.count}` : ''}${naming}`));
-    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(signsOf(found), 'made'), ...[falls, ash, people].map((told) => piece(told, 'made'))]);
+    writeEach('result', [piece(`${countMarkup(amount)}${notationMarkup(amount)}`, 'made'), piece(signsOf(found), 'made'), ...[isOne && isBuiltByLife(first!.identity) ? GROWN : '', falls, ash, people].map((told) => piece(told, 'made'))]);
     if (!view) write('flat', reading ? drawMolecule(molecule, places, escaped(title)) : '');
   };
 
@@ -471,7 +474,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
     isStale = true;
   };
   const add = (kind: string): void => {
-    says = bench.change(kind, 1) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
+    says = bench.change(kind, 1) ? '' : FULL;
     refresh();
   };
   const make = (): void => {
@@ -491,7 +494,7 @@ export function openLaboratory(host: HTMLElement, parts: LaboratoryParts, signal
       if (turn) return slides.turn(Number(turn));
       if (pick) return picker.turn(Number(pick));
       if (act) acts[act]?.();
-      if (kind && step) says = bench.change(kind, Number(step)) ? '' : 'It is full. Thirty-six atoms is the most one molecule can have here.';
+      if (kind && step) says = bench.change(kind, Number(step)) ? '' : FULL;
       if (added) add(added);
       if (then) goTo('molecule');
       if (join) bench.setRules(join === 'whole', bench.celsius());
