@@ -1,4 +1,4 @@
-/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering and the flute among the rocks. */
+/** @central What the music is told about the world. `songFor` is the order of importance, from the laboratory and the ship through the creatures he has really seen, in front of the camera with nothing in between, down to the ground he stands on. What he has seen stays on his mind for a while. The great events go to moments.ts, which decides when brass may sound. The music goes silent inside the great temple, for a breath when he boards the ship, in the gallery, where nothing he meets brings a song and only his steps are left, and while two giants sing to each other. `oldPieceFor` says where an old piece may take the place of the song: the drowned cathedral when a sanctuary rises, the chant on the great mountain up to the temple's circle, the long song of the steppe there while the sun is lowest and all around the dark pole, Endaro at the gathering the flute among the rocks, Satie in the dunes and Debussy's footsteps in the snow. */
 import { type Duet, type Hours, type Listening, MOOD, OLD_PIECES, type OldPiece, type SongName } from '../engine/music/index.ts';
 import { distanceBetween, dot, length, normalize, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Biome, biomeAt, BUTTERFLY_FLOATS, CHAMBERS, type ClimateName, dayStateShares, gardenSiteNear, GARDENS, isNear, metresFromMount, PLANET, type Plot, type Sight, SKY_FRAME, type Standing, sunOver, TEMPLE, type Temple } from '../engine/world/index.ts';
@@ -206,6 +206,8 @@ interface OldGround {
   readonly fromSanctuary: number;
 }
 
+const GROUND_PIECES: Partial<Readonly<Record<SongName, OldPiece>>> = { stone: 'flute', dunes: 'gymnopedie', snow: 'footsteps' };
+
 const HOLD_THE_STAGE: ReadonlySet<SongName> = new Set(['laboratory', 'wendigo', 'giant', 'giant-butterflies', 'giant-medusas', 'giant-flock', 'sunrise', 'sky', 'boat']);
 
 export function oldPieceFor({ song, ground, hasRisen, sunHeight, fromMount, fromDarkPole, fromTree, fromSanctuary }: OldGround): OldPiece | null {
@@ -215,7 +217,7 @@ export function oldPieceFor({ song, ground, hasRisen, sunHeight, fromMount, from
   if (fromMount < onMount) return sunHeight < lowSun ? 'steppe' : 'chant';
   if (fromDarkPole < darkPole && fromTree > treeKeeps) return 'steppe';
   if (song === 'gathering') return 'endaro';
-  return ground === 'stone' && (song === ground || song === 'valley') ? 'flute' : null;
+  return song === ground || song === 'valley' ? (GROUND_PIECES[ground] ?? null) : null;
 }
 
 export function templeOpens(temple: Temple | undefined, position: Vec3): number {

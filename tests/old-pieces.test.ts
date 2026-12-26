@@ -33,6 +33,10 @@ test('each place asks for its own old piece', () => {
   assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'stone', ground: 'stone' }), 'flute');
   assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'valley', ground: 'stone' }), 'flute');
   assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'medusas', ground: 'stone' }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'dunes', ground: 'dunes' }), 'gymnopedie');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'snow', ground: 'snow' }), 'footsteps');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'water', ground: 'dunes' }), null);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'wendigo', ground: 'snow' }), null);
   assert.equal(oldPieceFor({ ...ELSEWHERE, song: 'gathering' }), 'endaro');
   assert.equal(oldPieceFor({ ...ELSEWHERE, fromMount: 100 }), 'chant');
   assert.equal(oldPieceFor({ ...ELSEWHERE, fromMount: 100, sunHeight: 0.2 }), 'steppe');
@@ -59,11 +63,13 @@ test('walking the mountain brings the chant or the long song, and inside the tem
   assert.equal(templeOpens(temple, templePlace(temple, [TEMPLE.reach - 1, 0, 0])), 0);
 });
 
-test('the dark pole sings the long song, the rocks the flute, the gathering Endaro', () => {
+test('the dark pole sings the long song, the rocks the flute, the dunes Satie, the snow the footsteps, the gathering Endaro', () => {
   const pole = normalize([-SKY_FRAME.axis[0], -SKY_FRAME.axis[1], -SKY_FRAME.axis[2]]);
   assert.equal(heardAt(onGround(pole), 10).at(-1)!.piece, 'steppe');
   const home = normalize([0.5579, 0.1228, -0.8208]);
   assert.equal(heardAt(onGround(nearestPlace(planet, 'rock', home, 1.4)!), 10).at(-1)!.piece, 'flute');
+  assert.equal(heardAt(onGround(nearestPlace(planet, 'sand', home, 1.4)!), 10).at(-1)!.piece, 'gymnopedie');
+  assert.equal(heardAt(onGround(nearestPlace(planet, 'snow', home, 1.4)!), 10).at(-1)!.piece, 'footsteps');
   assert.equal(heardAt(onGround(home), 10, () => AIR, { isGathering: true }).at(-1)!.piece, 'endaro');
 });
 

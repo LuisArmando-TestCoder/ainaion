@@ -1,4 +1,4 @@
-/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, the long song at the dark pole and one of the two mountain pieces on the temple's stairs. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
+/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole and one of the two mountain pieces on the temple's stairs. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OLD_PIECE_NAMES, OLD_PIECES } from '../src/engine/music/index.ts';
@@ -12,7 +12,7 @@ const MOST_STAYS = 12;
 const SOUNDS_WITHIN = 8;
 const failures = [];
 
-const opened = await recordInBrowser('verify/old-pieces.ts', 'unpackOldPiece', OLD_PIECE_NAMES.map((name) => ({ output: join(tmpdir(), `opened-${name}.wav`), args: [name] })));
+const opened = await recordInBrowser('verify/opened-pieces.ts', 'unpackOldPiece', OLD_PIECE_NAMES.map((name) => ({ output: join(tmpdir(), `opened-${name}.wav`), args: [name] })));
 opened.forEach(({ seconds, loudness }, index) => {
   const name = OLD_PIECE_NAMES[index];
   if (Math.abs(seconds - OLD_PIECES[name].seconds) > 0.5 || Math.min(...loudness) < LEAST_LOUD) failures.push(`${name}: ${seconds} s at ${loudness}`);
@@ -46,6 +46,8 @@ const ontoTheStairs = async () => {
 const VISITS = [
   ['a sanctuary', () => pick('ruins'), ['cathedral']],
   ['the rocks', () => pick('rock'), ['flute']],
+  ['the dunes', () => pick('sand'), ['gymnopedie']],
+  ['the snow', () => pick('snow'), ['footsteps']],
   ['the dark pole', () => pick('tree'), ['steppe']],
   ['the temple stairs', ontoTheStairs, ['chant', 'steppe']],
 ];

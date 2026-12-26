@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recordInBrowser } from './record.mjs';
 
-const PIECES = ['cathedral', 'endaro', 'chant', 'steppe', 'flute'];
+const PIECES = ['cathedral', 'endaro', 'chant', 'steppe', 'flute', 'gymnopedie', 'footsteps'];
 const FOLDER = 'assets/old-pieces';
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : PIECES;
 const scratch = await mkdtemp(join(tmpdir(), 'old-pieces-'));

@@ -28,7 +28,7 @@ export interface Stage {
   readonly workshop: Workshop;
   readonly noise: AudioBuffer;
   readonly random: Rng;
-  readonly place: (level: number, echo: number) => AudioNode;
+  readonly place: (level: number, echo: number, dry?: number) => AudioNode;
   readonly repeats: (from: AudioNode, every: number, above: number) => void;
 }
 
@@ -54,9 +54,9 @@ export async function perform(seconds: number, seed: number, cuesOn: (stage: Sta
   }
   const echoSend = new BiquadFilterNode(context, { type: 'highpass', Q: 0.5, frequency: MUSIC.highFrom });
   echoSend.connect(echo.input);
-  const place = (level: number, wet: number): AudioNode => {
+  const place = (level: number, wet: number, dry = 1): AudioNode => {
     const bus = new GainNode(context, { gain: level });
-    bus.connect(warm(context, MUSIC.drives.singer)).connect(whole);
+    bus.connect(warm(context, MUSIC.drives.singer)).connect(new GainNode(context, { gain: dry })).connect(whole);
     bus.connect(new GainNode(context, { gain: wet })).connect(echoSend);
     return bus;
   };

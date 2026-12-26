@@ -3,7 +3,9 @@ import cathedral from '../../../../assets/old-pieces/cathedral.mp3';
 import chant from '../../../../assets/old-pieces/chant.mp3';
 import endaro from '../../../../assets/old-pieces/endaro.mp3';
 import flute from '../../../../assets/old-pieces/flute.mp3';
+import footsteps from '../../../../assets/old-pieces/footsteps.mp3';
+import gymnopedie from '../../../../assets/old-pieces/gymnopedie.mp3';
 import steppe from '../../../../assets/old-pieces/steppe.mp3';
 import type { Recordings } from './old-pieces.ts';
 
-export const RECORDINGS: Recordings = { cathedral, endaro, chant, steppe, flute };
+export const RECORDINGS: Recordings = { cathedral, endaro, chant, steppe, flute, gymnopedie, footsteps };
