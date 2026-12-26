@@ -1,4 +1,4 @@
-/** @central The two ways of writing in the caves, side by side: KNITTED is the font Yarndings 20, for the walls and for a sign that fills a page, and WOVEN is the alphabet of straps and stairs, for the text of the book. A lettering says how its signs are set; SIGNS holds every sign of both under one name each, given by `signOf`. Everything is in letter heights. */
+/** @central The two ways of writing in the caves, side by side: KNITTED is the font Yarndings 20, for the walls and for the sign that opens each chapter of the book, and WOVEN is the alphabet of straps and stairs, for the text of the book. A lettering says how its signs are set; SIGNS holds every sign of both under one name each, given by `signOf`. Everything is in letter heights. */
 import { WOVEN_BELOW, WOVEN_SIGNS, WOVEN_TOP } from './alphabet.ts';
 import { inkField } from './ink-field.ts';
 import { KNITTED_SIGNS, knitField } from './knit.ts';

@@ -1,5 +1,5 @@
-/** @central The floating book: where it hovers in the last cave, how large it is, and how its text falls onto pages. The last page is the frontispiece, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
-import { EMBLEM, SIGNS, WOVEN } from '../script/lettering.ts';
+/** @central The floating book: where it hovers in the last cave, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
+import { KNITTED, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
 import type { Chapter } from '../script/book-text.ts';
 import { brokenAt, typeset } from '../script/typeset.ts';
 import type { CaveFloor } from './cave-floor.ts';
@@ -17,7 +17,7 @@ export const BOOK = {
   shadow: 1.1,
   sheets: 12,
   text: { letter: 0.026, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
-  frontispiece: { sign: EMBLEM, size: 0.26 },
+  opening: 0.36,
 } as const;
 
 export interface PageSign {
@@ -73,17 +73,22 @@ function laidOut(lines: readonly Line[]): readonly PageSign[] {
   });
 }
 
-function frontispiece(): readonly PageSign[] {
-  const { page, frontispiece: { sign, size } } = BOOK;
-  const { width } = SIGNS[sign]!;
-  return [{ sign, x: (page.wide - width * size) / 2, y: (page.tall - size) / 2, size }];
+type Page = readonly PageSign[];
+
+function openingPage({ opensWith }: Chapter): Page {
+  const { page, opening: size } = BOOK;
+  const sign = signOf(KNITTED, opensWith);
+  return [{ sign, x: (page.wide - SIGNS[sign]!.width * size) / 2, y: (page.tall - size) / 2, size }];
 }
 
-export function pagesOf(chapters: readonly Chapter[]): readonly (readonly PageSign[])[] {
+function toldPages(chapter: Chapter): readonly Page[] {
   const { page, text: { letter, side } } = BOOK;
-  const told = chapters.flatMap((chapter) => sheetsOf(linesOf(chapter, (page.wide - 2 * side) / letter))).map(laidOut);
-  const evened = told.length % 2 === 0 ? [...told, []] : told;
-  return [...evened, frontispiece()];
+  const told = sheetsOf(linesOf(chapter, (page.wide - 2 * side) / letter)).map(laidOut);
+  return told.length % 2 === 0 ? [...told, []] : told;
+}
+
+export function pagesOf(chapters: readonly Chapter[]): readonly Page[] {
+  return chapters.flatMap((chapter, index) => [...toldPages(chapter), openingPage(chapters[(index + 1) % chapters.length]!)]);
 }
 
 export const isClearOfBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) > BOOK.clear;

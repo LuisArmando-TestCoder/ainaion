@@ -1,11 +1,13 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in chapters. Each chapter starts on a page of its own, with its title above it. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in chapters. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
 export interface Chapter {
+  readonly opensWith: string;
   readonly title: string;
   readonly paragraphs: readonly string[];
 }
 
 export const BOOK_CHAPTERS: readonly Chapter[] = [
   {
+    opensWith: 'i',
     title: 'Existentia e thermodynamica',
     paragraphs: [
       'Le natura del existentia es inferibile. On pote discoperir lo a partir del narrativa, le phenomenologia, le mesura del expansion accelerate del universo e le studio thermodynamic del entropia e su tres leges.',
@@ -16,6 +18,7 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'n',
     title: 'Le chaos del toto possibile',
     paragraphs: [
       'E como es iste toto? Illo es como un spatio de Hilbert de infinite dimensiones, chaotic e partial.',
@@ -25,6 +28,7 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'q',
     title: 'Universos e tempore',
     paragraphs: [
       'Intra iste infinitate de dimensiones on pote prender qualcunque puncto. Illo es como divider per zero pro nominar un position in le infinito. On selige un puncto ubi il ha un reduction del possibilitates, proque le reduction de possibilitate es in se mesme un possibilitate. Illo non arriva al zero absolute, ma a un infinitesimal de illo, que representa le instante ante le Big Bang.',
@@ -36,6 +40,7 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'r',
     title: 'Perception e gravitate',
     paragraphs: [
       'Le secunde lege, illo del entropia e del irreversibilitate, parla solmente ab le perspectiva del esseres que evaluta le toto. Iste esseres vide a pena le umbra que le infinito dimensional projecta super illes, e illes lo describe de maniera determinista con lor linguage. Illo es como describer un unda con un lista de numeros: cata numero es exacte, ma le unda non es in alicun de illos.',
@@ -48,6 +53,7 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'g',
     title: 'Extender le mano',
     paragraphs: [
       'De isto on pote traher plure conclusiones. Per exemplo: si tote le personas e tote le vita se disintegrara, il non existe le immortalitate ni le vita eterne.',
@@ -63,6 +69,7 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'a',
     title: 'Homeodynamica',
     paragraphs: [
       'De illac surge, quasi inevitabilemente, esseres que evolve como le crystallos: illes se expande, ma poco a poco, cercante iste homeostase o iste dynamica secundo le fundo energetic que illes trova.',

@@ -38,7 +38,7 @@ test('the walls and the sign that fills a page are knitted, and the text of the 
   const pages = pagesOf(BOOK_CHAPTERS);
   assert.ok(signs.every(({ sign }) => SIGNS[sign]!.lettering === KNITTED));
   assert.equal(SIGNS[EMBLEM]!.lettering, KNITTED);
-  for (const { sign, size } of pages.flat()) assert.equal(SIGNS[sign]!.lettering, size === BOOK.frontispiece.size ? KNITTED : WOVEN);
+  for (const { sign, size } of pages.flat()) assert.equal(SIGNS[sign]!.lettering, size === BOOK.opening ? KNITTED : WOVEN);
 });
 
 test('the font is free to use, and its licence travels with it', () => {
@@ -126,11 +126,23 @@ test('the whole text of the book stands on its pages, in order and inside their 
   const pages = pagesOf(BOOK_CHAPTERS);
   const told = BOOK_CHAPTERS.map(({ title, paragraphs }) => title + paragraphs.join('')).join('');
   assert.ok(canWrite(WOVEN, told), 'the book says something the alphabet cannot write');
-  assert.equal(pages.flat().map(({ sign }) => letterOf(sign)).join('').replaceAll('-', ''), told.toLowerCase().replaceAll(/[ -]/g, '') + letterOf(BOOK.frontispiece.sign));
-  assert.equal(pages.length % 2, 0, 'the frontispiece must lie beside the first page');
+  const woven = pages.flat().filter(({ sign }) => SIGNS[sign]!.lettering === WOVEN);
+  assert.equal(woven.map(({ sign }) => letterOf(sign)).join('').replaceAll('-', ''), told.toLowerCase().replaceAll(/[ -]/g, ''));
   for (const { sign, x, y, size } of pages.flat()) {
     assert.ok(x > 0.04 && x + SIGNS[sign]!.width * size < BOOK.page.wide - 0.04, `${sign} leaves the page at ${x}`);
     assert.ok(y > 0.03 && y + SIGNS[sign]!.lettering.top * size < BOOK.page.tall - 0.03, `${sign} leaves the page at height ${y}`);
+  }
+});
+
+test('every chapter opens with a great sign of its own on a left page, beside its title', () => {
+  const pages = pagesOf(BOOK_CHAPTERS);
+  assert.equal(pages.length % 2, 0);
+  assert.equal(new Set(BOOK_CHAPTERS.map(({ opensWith }) => opensWith)).size, BOOK_CHAPTERS.length);
+  for (const { opensWith, title } of BOOK_CHAPTERS) {
+    const left = pages.findIndex((page) => page.length === 1 && page[0]!.sign === signOf(KNITTED, opensWith));
+    assert.equal(left % 2, 1, `the sign of "${title}" is not on a left page`);
+    const right = pages[(left + 1) % pages.length]!.map(({ sign }) => letterOf(sign)).join('');
+    assert.ok(right.startsWith(title.toLowerCase().replaceAll(' ', '')), `the sign of "${title}" lies beside another text`);
   }
 });
 
