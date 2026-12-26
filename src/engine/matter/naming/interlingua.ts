@@ -1,10 +1,12 @@
 /** @central Chemical names as Interlingua writes them. The naming rules think in English, the language of the nomenclature they follow; this turns a finished name around: the salt before its metal, the acid before its kind, and Interlingua endings. A trade name, which has no such parts, stays as it is. */
-export const ELEMENT_NAMES: Readonly<Record<string, string>> = {
+const ELEMENT_NAMES: Readonly<Record<string, string>> = {
   hydrogen: 'hydrogeno', boron: 'boro', carbon: 'carbon', nitrogen: 'nitrogeno', oxygen: 'oxygeno', fluorine: 'fluor', sodium: 'natrium', aluminium: 'aluminium', aluminum: 'aluminium', silicon: 'silicium',
   phosphorus: 'phosphoro', sulfur: 'sulfure', chlorine: 'chloro', potassium: 'kalium', chromium: 'chromo', iron: 'ferro', copper: 'cupro', arsenic: 'arsenico', bromine: 'bromo', molybdenum: 'molybdeno',
   silver: 'argento', tin: 'stanno', antimony: 'antimonio', iodine: 'iodo', caesium: 'cesium', cesium: 'cesium', lanthanum: 'lanthano', tantalum: 'tantalo', tungsten: 'tungsten', platinum: 'platino', gold: 'auro',
   mercury: 'mercurio', lead: 'plumbo', astatine: 'astatino', tennessine: 'tennessino',
 };
+
+export const elementName = (english: string): string => ELEMENT_NAMES[english.toLowerCase()] ?? english;
 
 const WHOLE_NAMES: Readonly<Record<string, string>> = {
   water: 'aqua', lime: 'calce', chloroform: 'chloroformo', cyclooctasulfur: 'cyclooctasulfure', ozone: 'ozon', ammonia: 'ammoniaco', sugar: 'sucro', 'phenol red': 'rubie de phenol', 'raspberry ketone': 'cetona de frambese', 'mustard gas': 'gas de mustarda', 'uracil mustard': 'mustarda de uracil', dimer: 'dimero',

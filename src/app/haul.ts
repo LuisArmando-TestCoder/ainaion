@@ -13,6 +13,7 @@ export function written(count: number): string {
 
 export function mostOf(atoms: Atoms, shown: number): string {
   const sorted = Object.entries(atoms).sort(([, one], [, other]) => other - one);
+  const left = sorted.length - shown;
   const named = sorted.slice(0, shown).map(([symbol, count]) => `${elementOf(symbol).name} ${written(count)}`);
-  return [...named, ...(sorted.length > shown ? [`e ${sorted.length - shown} alteres`] : [])].join('   ');
+  return [...named, ...(left > 0 ? [`e ${left} ${left === 1 ? 'altere' : 'alteres'}`] : [])].join('   ');
 }

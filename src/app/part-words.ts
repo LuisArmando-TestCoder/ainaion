@@ -19,7 +19,7 @@ const WORDS = {
   'storm debris': 'detrito del tempesta',
   'occlusion': 'occlusion',
   'sky': 'celo',
-  'glow tree': 'arbore rosate',
+  'glow tree': 'arbore de luce',
   'composite': 'composition',
   'portal': 'portal',
   'finish': 'finition',

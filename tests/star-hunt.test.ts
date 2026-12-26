@@ -95,5 +95,5 @@ test('nothing is struck while nobody fires', () => {
 test('counts of atoms are written in tens raised to a power', () => {
   assert.equal(written(3.14e30), '3.1 x 10³⁰');
   assert.equal(written(12), '12');
-  assert.match(mostOf({ H: 3e30, O: 1e30 }, 1), /^Hydrogen 3\.0 x 10³⁰ {3}and 1 more$/);
+  assert.match(mostOf({ H: 3e30, O: 1e30 }, 1), /^Hydrogeno 3\.0 x 10³⁰ {3}e 1 altere$/);
 });
