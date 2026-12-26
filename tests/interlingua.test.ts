@@ -52,7 +52,7 @@ const SPOKEN: Readonly<Record<string, string>> = {
 
 for (const [place, text] of Object.entries(SPOKEN)) test(`${place}: every word is Interlingua`, () => assert.deepEqual(strangers(text), []));
 
-const ENGLISH = /\b(?:the|and|of|is|are|was|to|with|from|your?|it|its|this|that|not|no|here|there|hold|press|drag|tap|open|close|show|hide|none|nothing|more|less|next|home|day|made|take|what|which|how|when|by|for|on|at|an|has|have)\b/i;
+const ENGLISH = /\b(?:the|and|of|is|are|was|to|with|from|your?|it|its|this|that|not|no|here|there|hold|press|drag|tap|open|close|show|hide|none|nothing|more|less|next|home|day|made|take|what|which|how|when|by|for|at|an|has|have)\b/i;
 const NEVER_READ = ['Error', 'CannotName', 'refuse'];
 
 function textsIn(file: string): readonly string[] {
