@@ -1,8 +1,10 @@
 import { footLevels, GAIT, gaitWeight, phaseRate, STANCE_FRACTION, walkingPhase } from '../anim/gait.ts';
 import { LIMB, REST_POSE, sideSign, SIDES, type BodyPose, type Joint, type Side } from '../body/anatomy.ts';
+import { frameOf } from '../body/frames.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { solveTwoBone } from '../body/two-bone.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { type Gaze, GAZE, LOOKING_AHEAD, sharedAmongJoints, stepGaze } from './gazing.ts';
 import { aloft, sliding, SWIM_TAKES_OVER, swimming, upOf, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 
 export const TURNING = {
@@ -68,6 +70,7 @@ export interface TurnState {
   readonly facing: Facing;
   readonly feet: Readonly<Record<Side, FootHold>>;
   readonly crouch: number;
+  readonly gaze: Gaze;
 }
 
 export interface TurnStep {
@@ -155,7 +158,7 @@ export function createTurnState(pose: BodyPose, walker: WalkerState, ground: Gro
     const at = placementOf(pose, side, up);
     return held(plantAt(ground, at.ankle, at.facing));
   };
-  return { facing: { head: walker.forward, chest: walker.forward, pelvis: walker.forward }, feet: { L: plant('L'), R: plant('R') }, crouch: 0 };
+  return { facing: { head: walker.forward, chest: walker.forward, pelvis: walker.forward }, feet: { L: plant('L'), R: plant('R') }, crouch: 0, gaze: LOOKING_AHEAD };
 }
 
 export function steered(intent: WalkerIntent, state: TurnState, walker: WalkerState): WalkerIntent {
@@ -182,6 +185,19 @@ function nextFacing(state: TurnState, walker: WalkerState, toeOut: Readonly<Reco
   const pelvis = flat(rotateAround(flat(facing.pelvis, up), up, clamp(signedAngle(flat(facing.pelvis, up), overTheFeet, up), TURNING.pelvisCatchesUp * seconds)), up);
   const chest = within(follow(facing.chest, walker.forward, up, RATE.chest * boost, seconds), pelvis, up, TURNING.spineTwist * (1 - smooth(walker.swim / SWIM_TAKES_OVER)));
   const head = within(follow(facing.head, walker.forward, up, RATE.head * boost, seconds), chest, up, TURNING.neckTwist);
+  return { head, chest, pelvis };
+}
+
+function lookingRound({ feet }: TurnState, facing: Facing, gaze: Gaze, walker: WalkerState, swing: number): Facing {
+  if (gaze.around === 0) return facing;
+  const up = upOf(walker);
+  const { reaches } = GAZE;
+  const turned = sharedAmongJoints(gaze.around, gaitWeight(walker.speed));
+  const by = (from: Vec3, angle: number): Vec3 => flat(rotateAround(from, up, angle), up);
+  const pelvis = SIDES.filter((side) => feet[side].mode === 'held').reduce((hips, side) => within(hips, by(feet[side].planted.facing, -REST_TOE_OUT[side]), up, reaches.pelvis), by(facing.pelvis, turned.pelvis));
+  const twist = clamp(signedAngle(pelvis, by(facing.chest, turned.pelvis + turned.chest), up), reaches.chest);
+  const chest = by(pelvis, clamp(twist + swing, GAZE.spineWithItsSwing) - swing);
+  const head = within(by(facing.head, turned.pelvis + turned.chest + turned.head), chest, up, reaches.head);
   return { head, chest, pelvis };
 }
 
@@ -340,9 +356,13 @@ function crouchFor(hip: Vec3, planted: Placement, up: Vec3): number {
   return Math.max(0, rise - Math.sqrt(Math.max(reach * reach - across * across, 0)));
 }
 
-export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerState, seconds: number, ground: Ground): TurnStep {
+export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerState, seconds: number, ground: Ground, looksToward: Vec3 | null = null): TurnStep {
   const up = upOf(walker);
-  const facing = nextFacing(state, walker, REST_TOE_OUT, seconds);
+  const goingAlong = nextFacing(state, walker, REST_TOE_OUT, seconds);
+  const gaze = stepGaze(state.gaze, looksToward && signedAngle(walker.forward, flat(looksToward, up), up), seconds);
+  const swing = signedAngle(flat(frameOf(target, 'pelvis').forward, up), flat(frameOf(target, 'chest').forward, up), up);
+  const facing = lookingRound(state, goingAlong, gaze, walker, swing);
+  const lagOfHips = signedAngle(walker.forward, goingAlong.pelvis, up);
   const lag = (part: BodyPart): number => signedAngle(walker.forward, facing[part], up);
   const pivot = mix(target.hipL, target.hipR, 0.5);
   const pose: Record<Joint, Vec3> = { ...target };
@@ -352,7 +372,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   const offTheGround = aloft(walker) || walker.feat === 'roll';
   const moving = Math.abs(walker.speed) > TURNING.movingSpeed || swimming(walker) || offTheGround;
   const legPhase: Record<Side, number> = { L: walkingPhase(walker.phase, walker.speed), R: walkingPhase(walker.phase + 0.5, walker.speed) };
-  const ahead = clamp(-lag('pelvis'), TURNING.landingLead) + lag('pelvis');
+  const ahead = clamp(-lagOfHips, TURNING.landingLead) + lagOfHips;
   const turnedBy = (placement: Placement, angle: number): Placement => ({
     ankle: aboutAxis(placement.ankle, pivot, up, angle),
     toe: aboutAxis(placement.toe, pivot, up, angle),
@@ -367,7 +387,7 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
       swing: swingProgress(legPhase[side], walker.speed),
       metresLeft: metresToLanding(walker, swingProgress(legPhase[side], walker.speed)),
       gait,
-      comfort: turnedBy(gait, lag('pelvis')),
+      comfort: turnedBy(gait, lagOfHips),
       landing: turnedBy(gait, ahead),
       hip: pose[`hip${side}`],
       mayStep,
@@ -414,5 +434,5 @@ export function stepTurning(state: TurnState, target: BodyPose, walker: WalkerSt
   const settled = blendedPose(pose, { ...pose, ...stroke }, smooth(walker.swim / SWIM_TAKES_OVER));
   const measured = Object.fromEntries(SIDES.map((side) => [side, { ...shownFeet[side], stretch: distanceBetween(settled[`hip${side}`], settled[`ankle${side}`]) }])) as Record<Side, FootHold>;
   const landed = SIDES.filter((side) => feet[side].mode === 'held' && state.feet[side].mode !== 'held');
-  return { state: { facing, feet: measured, crouch }, pose: settled, headTurn: signedAngle(facing.chest, facing.head, up), landed };
+  return { state: { facing: goingAlong, feet: measured, crouch, gaze }, pose: settled, headTurn: signedAngle(facing.chest, facing.head, up), landed };
 }

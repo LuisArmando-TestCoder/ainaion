@@ -44,6 +44,7 @@ import { isCutShort, PARKOUR } from './parkour.ts';
 import { slidingHeadTurn, worldTarget } from './posture.ts';
 import { aboveTheStep, carriedRide, feetClearOfSteps, levelRide, rideOverSteps, type StepRide } from './step-ride.ts';
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
+import { GAZE } from './gazing.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
 import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
@@ -110,6 +111,7 @@ export interface Simulation {
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
   readonly seenFrom: (eye: Vec3) => void;
+  readonly looksToward: (direction: Vec3 | null) => void;
   readonly raiseHost: (at: Vec3, guest: () => Guest | undefined) => void;
   readonly lullMonster: () => void;
   readonly isAboard: () => boolean;
@@ -259,6 +261,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let turning = createTurnState(target, walker, ground);
   let riding = levelRide;
   let headTurn = 0;
+  let looksToward: Vec3 | null = null;
   let ragdoll = createRagdoll(target);
   let shown: BodyPose = ragdoll.pose;
   let shownBefore: BodyPose = shown;
@@ -393,12 +396,14 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const floor = underfoot();
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
-    const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing);
+    const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
+    const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing, mayLookRound ? looksToward : null);
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const shielded = shieldedPose(turned.pose, shield, gust);
     turning = turned.state;
-    headTurn = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker);
+    const headAsks = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker);
+    headTurn = Math.max(-GAZE.reaches.head, Math.min(GAZE.reaches.head, headAsks));
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const planted = SIDES.filter((side) => turned.state.feet[side].mode === 'held');
     const isFooted = !offTheGround && walker.hold === null && !swimming(walker) && walker.slide === 0 && !walker.blocked && !isPushingOff(walker.leap) && isAtEase(dodging.posture());
@@ -665,6 +670,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     },
     seenFrom: (from) => {
       eye = from;
+    },
+    looksToward: (direction) => {
+      looksToward = direction;
     },
     raiseHost: (at, whom) => {
       guest = whom;

@@ -74,6 +74,7 @@ import { createSeatHint, type SeatHelp } from './resting.ts';
 import { BOOK_GLIDES, bookFound, type BookHelp, createBookHint, createReadingEye, isBookNear } from './book-play.ts';
 import { besideTheGlider, createGliderHint, GLIDER_PLAY, type GliderHelp, staffInOwnSight } from './glider-play.ts';
 import { createHeadingLatch, type Look, steerIntent } from './steering.ts';
+import { createLookingRound } from './looking-round.ts';
 import { createWayKeeper, turnedFrom } from './way-keeping.ts';
 import { createEnding } from './ending.ts';
 import { createViewHeading, isMoving } from './view-heading.ts';
@@ -994,6 +995,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     lifeWriter.step(seconds);
   };
   const wayKeeper = createWayKeeper(trails);
+  const lookingRound = createLookingRound();
   const alongTheWay = (wanted: Vec3): Vec3 => {
     const { position } = simulation.walker();
     const bent = wayKeeper.bent(wanted, position);
@@ -1154,6 +1156,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const cameraForward = readingEye.isHere() ? simulation.walker().forward : headingOf(sub(seen.target, seen.eye), seen.up, normalize(simulation.walker().position));
     simulation.seenFrom(seen.eye);
     const steerBy = latch.reference(controls.move, cameraForward, normalize(simulation.walker().position));
+    const looksRound = lookingRound.step({ turned: controls.turned[0], isLooking: controls.looking, move: controls.move, isFirstPerson: pointOfView.isFirstPerson() }, seconds);
+    simulation.looksToward(looksRound && !arrival ? cameraForward : null);
     const before = simulation.walker().position;
     sanctuaries.step(before, { ...lensOf(seen, canvas.clientWidth / Math.max(1, canvas.clientHeight)), eye: seen.eye, sight, isCaughtUp: !travel.lag() }, seconds);
     sanctuaries.newRipples().forEach((spot) => simulation.ripples.add(spot, simulation.seconds(), SANCTUARY_PLAY.rippleStrength));
