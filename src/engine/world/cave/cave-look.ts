@@ -1,7 +1,7 @@
 /** @central What makes one cave unlike the next. CHAMBERS is the list of great caves in the order the way down meets them: each has its own family of ink from near black to near white, the same treatment midnight gives the land, its own neon, its own stone, its own weather, and its own shape and size. A cave lies along an axis: long is half the length of that axis, radius half its width, and turns is where it points, in degrees off straight in. Change a colour, a shape or a size here and the rock, the moss, the air, the plants and the creatures follow. */
 import { fromOklab, linearOf, toOklab, type Colour } from '../colour.ts';
 
-export const CAVE_SHAPES = ['bore', 'arches', 'grotto', 'nave', 'hallway', 'dome', 'petals', 'ripples', 'cups'] as const;
+export const CAVE_SHAPES = ['bore', 'arches', 'grotto', 'nave', 'hallway', 'dome', 'petals', 'tower', 'ripples', 'cups'] as const;
 export type CaveShapeName = (typeof CAVE_SHAPES)[number];
 
 export const CLIMATE_NAMES = ['mossy', 'lagoon', 'thorns', 'painted', 'spores', 'dripping', 'frost'] as const;
@@ -65,7 +65,7 @@ export const CHAMBERS: readonly ChamberLook[] = [
   { ...ROCK, name: 'painted nave', climate: 'painted', shape: 'nave', inks: ['#1c0512', '#cf5c93', '#ffe3ee'], neon: '#ff6fb4', stone: '#e8b9c9', bright: 0.45, turns: -30, long: 17, radius: 6.8, height: 9.5, rough: 0.12, clear: 1.8 },
   { ...ROCK, name: 'giant hallway', climate: 'spores', shape: 'hallway', inks: ['#1a0601', '#cf5c17', '#ffe0a6'], neon: '#ff8a24', turns: 12, long: 50, radius: 9, height: 18, rough: 0.24, clear: 1.7 },
   { ...ROCK, name: 'liana dome', climate: 'dripping', shape: 'dome', inks: ['#120c02', '#ab8717', '#fff3b0'], neon: '#ffd92e', turns: -20, long: 0, radius: 24, height: 21, waist: 0.12, rough: 0.3, film: 0.05 },
-  { ...ROCK, name: 'white vault', climate: 'frost', shape: 'petals', inks: ['#10161e', '#9fb4c6', '#ffffff'], neon: '#d8f6ff', stone: '#eef2f6', bright: 0.6, turns: 0, long: 6, radius: 11, height: 12, sways: 4.4 },
+  { ...ROCK, name: 'white vault', climate: 'frost', shape: 'tower', inks: ['#10161e', '#9fb4c6', '#ffffff'], neon: '#d8f6ff', stone: '#eef2f6', bright: 0.6, turns: 0, long: 6, radius: 11, height: 40, sways: 4.4 },
 ];
 
 export const chamberNamed = (climate: ClimateName): number => CHAMBERS.findIndex((chamber) => chamber.climate === climate);

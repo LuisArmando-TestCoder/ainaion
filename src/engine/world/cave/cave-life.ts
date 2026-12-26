@@ -5,6 +5,7 @@ import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
 import { CHAMBERS, type ChamberLook, chamberNamed, paintsAt, REST_NEON, type ClimateName } from './cave-look.ts';
 import { type CavePlace, type CavePlan, type CaveTunnel, lookOf, metresToAxis, metresToWay, type Spot, spotIn, wayPoints } from './cave-plan.ts';
 import { CAVE_ROCK, type CaveShape } from './cave-shape.ts';
+import { MEDUSA_TOWER, medusasOf } from './medusa-tower.ts';
 
 type Dice = () => number;
 type Range = readonly [low: number, high: number];
@@ -40,7 +41,7 @@ export const MOSS_IN: Readonly<Record<ClimateName, MossGrowth>> = {
   painted: { count: 26, reach: [0.6, 1.3], power: [1.6, 2.4], rises: [0.95, 1.5], halos: 0.5 },
   spores: { count: 96, reach: [0.8, 1.8], power: [2.8, 4.4], rises: [-0.3, 0.75], halos: 0.7 },
   dripping: { count: 40, reach: [0.8, 1.7], power: [2, 3.2], rises: [0.02, 0.5], halos: 0.4 },
-  frost: { count: 12, reach: [0.8, 1.4], power: [2.6, 3.8], rises: [0.05, 0.8], halos: 0.8 },
+  frost: { count: 26, reach: [0.8, 1.6], power: [2.6, 3.8], rises: [-0.3, 1.2], halos: 0.6 },
 };
 
 export interface MossTorch {
@@ -83,6 +84,7 @@ export interface CaveCreature {
   readonly pace: number;
   readonly phase: number;
   readonly depth: number;
+  readonly swirls?: { readonly orbit: number; readonly pace: number };
 }
 
 interface Growth {
@@ -126,8 +128,8 @@ export const GROWTH: Readonly<Record<ClimateName, readonly Growth[]>> = {
   ],
   frost: [
     { kind: 'frostflower', perChamber: 34, perRest: 14, size: [0.35, 1.1], on: 'floor' },
-    { kind: 'frostflower', perChamber: 48, perRest: 12, size: [0.3, 1.05], on: 'wall' },
-    { kind: 'crystal', perChamber: 44, perRest: 12, size: [0.3, 1.3], on: 'wall' },
+    { kind: 'frostflower', perChamber: 84, perRest: 12, size: [0.3, 1.05], on: 'wall', up: [0.35, 28] },
+    { kind: 'crystal', perChamber: 72, perRest: 12, size: [0.3, 1.3], on: 'wall', up: [0.35, 28] },
     { kind: 'spire', perChamber: 30, perRest: 8, size: [0.6, 2.6], on: 'roof' },
   ],
 };
@@ -139,7 +141,7 @@ export const CREATURES: Readonly<Record<ClimateName, Readonly<Record<CreatureKin
   painted: { newt: 1, jelly: 0, moth: 6 },
   spores: { newt: 5, jelly: 0, moth: 14 },
   dripping: { newt: 0, jelly: 6, moth: 4 },
-  frost: { newt: 2, jelly: 5, moth: 4 },
+  frost: { newt: 2, jelly: 0, moth: 4 },
 };
 
 export const CLIMBERS = { count: 18, size: [0.36, 0.66], rises: [0.12, 1.5], roams: [0.9, 1.7], pacePerSize: [1.2, 1.8], apart: 2 } as const;
@@ -394,6 +396,11 @@ const hangingLights = (plants: readonly CavePlant[]): MossTorch[] =>
     .filter((_, index) => index % PLANTING.hangingLights === 0)
     .map(({ at, size, depth }) => ({ at: [at[0], at[1] - size * 0.82, at[2]], out: DOWN, reach: 0, power: PLANTING.hangingPower, colour: paintsAt(depth).light, depth, hasHalo: true }));
 
+const medusaLights = (medusas: readonly CaveCreature[]): MossTorch[] =>
+  medusas
+    .filter((_, index) => index % MEDUSA_TOWER.shines.every === 0)
+    .map(({ home, depth }) => ({ at: home, out: DOWN, reach: 0, power: MEDUSA_TOWER.shines.power, colour: paintsAt(depth).light, depth, hasHalo: false }));
+
 function creaturesIn(plan: CavePlan, shape: CaveShape, floor: CaveFloor, dice: Dice): CaveCreature[] {
   const settled = plan.places.flatMap((place): CaveCreature[] => {
     const look = lookOf(place);
@@ -434,10 +441,11 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
   const plantDice = diceOf(PLANTING.seed, 1);
   const rest = restIn(plan, floor, plantDice);
   const grown = plantsIn(plan, shape, floor, plantDice);
+  const medusas = medusasOf(shape);
   return {
-    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(grown)],
+    moss: [...mossOn(plan, shape, mossDice), ...rest.moss, ...hangingLights(grown), ...medusaLights(medusas)],
     plants: [...rest.plants, ...grown],
-    creatures: creaturesIn(plan, shape, floor, plantDice),
+    creatures: [...creaturesIn(plan, shape, floor, plantDice), ...medusas],
   };
 }
 

@@ -651,6 +651,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     bookElement.dataset.help = help;
     if (help !== 'none') bookElement.dataset.shows = help;
   };
+  let bookTakenAt: number | undefined;
+  const noteBookTaken = (): void => {
+    bookTakenAt = simulation.book.stage() === 'none' ? undefined : (bookTakenAt ?? simulation.seconds());
+  };
   const isBookFloating = (): boolean => simulation.book.stage() === 'none' && caverns.isOpen();
   const nearBook = (): boolean => isBookFloating() && caverns.holds(simulation.walker().position) && isBookNear(book.row(), simulation.walker().position, caveRoom);
   const minds = (controls: Controls): void => {
@@ -955,6 +959,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const { position: beside } = simulation.walker();
     newts?.step(caverns.holds(beside) ? caveRoom.localOf(beside) : caveRoom.mouthLocalOf(beside), seconds);
     batPlay.step(simulation.walker(), !simulation.seating.isSeated() && !simulation.gliding.isFlying(), seconds);
+    noteBookTaken();
     if (caverns.holds(beside)) book.step(caveRoom.localOf(beside), seconds);
     shoal.step(surface(), simulation.seconds(), [cameraPose().eye, ...doorsNow()]);
     visit.step(surface(), simulation.seconds());
@@ -1209,7 +1214,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), glass, treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), bats: batsShown(), book: bookShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), glass, treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), bats: batsShown(), book: bookShown(), bookTakenAt, drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;

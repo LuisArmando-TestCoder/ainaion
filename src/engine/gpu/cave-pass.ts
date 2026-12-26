@@ -104,6 +104,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const mirrorCave = uniform(CAVE_FRAME.floats * 4, 'mirrored cave frame');
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('gallery', [...gallery, 0]);
+  const swirlsRound = cave.swirlsRound;
 
   const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const smooth = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear' });
@@ -295,6 +296,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
       put('film', [seen.pool?.isFilm ? 1 : 0, 0, 0, 0]);
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
+      put('swirl', [...swirlsRound, view.bookTakenAt === undefined ? 0 : Math.max(0, view.seconds - view.bookTakenAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
       device.queue.writeBuffer(frame, 0, frameData);

@@ -144,6 +144,7 @@ export * from './cave/gallery-sight.ts';
 export * from './cave/cave-shape.ts';
 export * from './cave/cave-floor.ts';
 export * from './cave/cave-life.ts';
+export * from './cave/medusa-tower.ts';
 export * from './cave/cave-mouth.ts';
 export * from './cave/cave-space.ts';
 export * from './cave/cave-view.ts';

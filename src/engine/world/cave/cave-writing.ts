@@ -1,9 +1,9 @@
 /** @central Where the writing stands on the walls of a chamber. From the axis of the hall it feels for the wall on both sides, finds the stretches that no way opens in, gives every message a stretch, and writes a wall in the largest letters that let all of its messages be alike. The messages keep apart and hang at different heights: `heights` says how far up its free room each one stands, taken in turn along a wall. A sign is a small upright frame on the wall; the mesh lays the rock itself under it. */
 import { KNITTED, SIGNS } from '../script/lettering.ts';
 import { brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
-import { WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
+import { TOWER_PHRASES, WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
 import { CHAMBERS } from './cave-look.ts';
-import type { CavePlant } from './cave-life.ts';
+import type { CavePlant, MossTorch } from './cave-life.ts';
 import { type CavePlace, type Spot, spotIn } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
 
@@ -22,6 +22,8 @@ export const WALL_WRITING = {
   heights: [1, 0, 0.75, 0.2],
   clears: { aside: 0.3, up: 0.4, out: 3.2, into: 1.5 },
 } as const;
+
+export const TOWER_WRITING = { from: 1.6, apart: 5.8, letter: [0.5, 1.05], heights: [0, 1.5, 0.5, 1.8], turnedPerRing: 0.55, looksAside: 0.06, tries: 26, aside: 0.8, unevenWall: 0.9, clearOfMoss: 0.5 } as const;
 
 export interface WallSign {
   readonly sign: string;
@@ -151,7 +153,10 @@ function writtenOn(stretch: Stretch, { message, from, to }: Share, height: numbe
   const { text, letter } = fitted(message, to - from - 2 * WALL_WRITING.margin);
   if (letter < WALL_WRITING.leastLetter) throw new Error(`No wall of the caves has room for "${message}"`);
   const tall = textHeight(KNITTED, text.lines) * letter;
-  const foot = WALL_WRITING.from + height * (WALL_WRITING.to - WALL_WRITING.from - tall) + tall - letter;
+  return setOn(stretch, message, text, letter, middle, WALL_WRITING.from + height * (WALL_WRITING.to - WALL_WRITING.from - tall) + tall - letter);
+}
+
+function setOn(stretch: Stretch, message: string, text: SetText, letter: number, middle: number, foot: number): WallSign[] {
   return text.signs.map(({ sign, x, line }): WallSign => {
     const half = (SIGNS[sign]!.width * letter) / 2;
     const along = middle + (x - text.width / 2) * letter + half;
@@ -160,7 +165,7 @@ function writtenOn(stretch: Stretch, { message, from, to }: Share, height: numbe
   });
 }
 
-export function writeOnWalls(shape: CaveShape): readonly WallSign[] {
+function writeOnMessageWalls(shape: CaveShape): readonly WallSign[] {
   const place = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_CHAMBER)!;
   const stretches = [1, -1].flatMap((side) => wallStretches(shape, place, side));
   const { heights } = WALL_WRITING;
@@ -170,6 +175,70 @@ export function writeOnWalls(shape: CaveShape): readonly WallSign[] {
     return sharesOf(messages, stretch).flatMap((share, index) => writtenOn(stretch, share, heights[index % heights.length]!));
   });
 }
+
+function towerWallAt(shape: CaveShape, [x, , z]: Spot, angle: number, up: number): number | undefined {
+  const { feels } = WALL_WRITING;
+  const y = shape.plan.places.at(-1)!.at[1] + up;
+  const [across, away] = [Math.cos(angle), Math.sin(angle)];
+  const reach = shape.plan.places.at(-1)!.radius * 1.9;
+  for (let metres = 4; metres < reach; metres += feels) {
+    const column = shape.column(x + across * metres, z + away * metres);
+    if (!column || shape.rock(column, y) > 0) return metres;
+  }
+  return undefined;
+}
+
+function towerStretch(shape: CaveShape, middle: Spot, angle: number, half: number, ups: readonly [number, number]): Stretch | undefined {
+  const { every, jumps } = WALL_WRITING;
+  const { aside, unevenWall } = TOWER_WRITING;
+  const nearest = towerWallAt(shape, middle, angle, (ups[0] + ups[1]) / 2);
+  if (nearest === undefined) return undefined;
+  const steps = Math.ceil((half + aside) / every);
+  const points: WallPoint[] = [];
+  let around = angle - (steps * every) / nearest;
+  for (let step = 0; step <= 2 * steps; step++) {
+    const reached = [ups[0], (ups[0] + ups[1]) / 2, ups[1]].map((up) => towerWallAt(shape, middle, around, up));
+    if (reached.some((metres) => metres === undefined)) return undefined;
+    const [foot, metres, top] = reached as [number, number, number];
+    if (Math.max(foot, metres, top) - Math.min(foot, metres, top) > unevenWall) return undefined;
+    const [x, z] = [middle[0] + Math.cos(around) * metres, middle[2] + Math.sin(around) * metres];
+    const last = points.at(-1);
+    const moved = last ? Math.hypot(x - last.x, z - last.z) : 0;
+    if (moved > jumps) return undefined;
+    points.push({ x, z, along: (last?.along ?? 0) + moved });
+    around += every / metres;
+  }
+  return { points, floor: middle[1], isWalkedBackwards: false };
+}
+
+const isCrowded = (signs: readonly WallSign[]): boolean =>
+  signs.slice(1).some((sign, index) => {
+    const before = signs[index]!;
+    return sign.at[1] === before.at[1] && Math.hypot(sign.at[0] - before.at[0], sign.at[2] - before.at[2]) < ((SIGNS[sign.sign]!.width + SIGNS[before.sign]!.width) / 2) * sign.size;
+  });
+
+function writeUpTower(shape: CaveShape): readonly WallSign[] {
+  const { from, apart, letter: [least, most], heights, turnedPerRing, looksAside, tries } = TOWER_WRITING;
+  const middle = shape.plan.places.at(-1)!.at;
+  return TOWER_PHRASES.flatMap((phrases, ring) =>
+    phrases.flatMap((message, index): WallSign[] => {
+      const letter = least + ((most - least) * ring) / (TOWER_PHRASES.length - 1);
+      const text = settings(message).at(-1)!;
+      const tall = textHeight(KNITTED, text.lines) * letter;
+      const foot = from + ring * apart + heights[index % heights.length]!;
+      const wanted = ring * turnedPerRing + (index / phrases.length) * 2 * Math.PI;
+      for (let attempt = 0; attempt < tries; attempt++) {
+        const angle = wanted + Math.ceil(attempt / 2) * (attempt % 2 ? 1 : -1) * looksAside;
+        const stretch = towerStretch(shape, middle, angle, (text.width * letter) / 2, [foot, foot + tall]);
+        const set = stretch && setOn(stretch, message, text, letter, lengthOf(stretch) / 2, foot + tall - letter);
+        if (set && !isCrowded(set)) return set;
+      }
+      throw new Error(`No wall of the tower has room for "${message}"`);
+    }),
+  );
+}
+
+export const writeOnWalls = (shape: CaveShape): readonly WallSign[] => [...writeOnMessageWalls(shape), ...writeUpTower(shape)];
 
 const hides = ({ sign, at, across, out, size }: WallSign, [x, y, z]: Spot): boolean => {
   const { aside, up, out: before, into } = WALL_WRITING.clears;
@@ -183,4 +252,11 @@ export function clearOfWriting(plants: readonly CavePlant[], signs: readonly Wal
     const tip: Spot = [at[0] + along[0] * size, at[1] + along[1] * size, at[2] + along[2] * size];
     return !signs.some((sign) => hides(sign, at) || hides(sign, tip));
   });
+}
+
+export function mossBesideWriting(moss: readonly MossTorch[], signs: readonly WallSign[]): MossTorch[] {
+  const { clearOfMoss } = TOWER_WRITING;
+  const phrases = new Set(TOWER_PHRASES.flat());
+  const tower = signs.filter(({ message }) => phrases.has(message));
+  return moss.filter(({ at, reach }) => reach === 0 || !tower.some(({ at: foot, size }) => Math.hypot(at[0] - foot[0], at[1] - foot[1] - size / 2, at[2] - foot[2]) < reach + size / 2 + clearOfMoss));
 }

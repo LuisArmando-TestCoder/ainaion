@@ -89,12 +89,17 @@ test('a newt that rests keeps all its feet still', () => {
   assert.ok(stood > 1000);
 });
 
-test('a newt runs from the being, and one far away takes no work at all', () => {
+test('newts run from the being, and one far away takes no work at all', () => {
+  const ran = fresh().each().map((_, index) => {
+    const own = fresh();
+    const start = space.localOf(own.each()[index]!.body.spine[0]!);
+    for (let tick = 0; tick < 90; tick++) own.step(start, STEP);
+    return distanceBetween(space.localOf(own.each()[index]!.body.spine[0]!), start);
+  });
+  assert.ok(Math.min(...ran) > 0.2, `one runs only ${Math.min(...ran).toFixed(2)} m`);
+  assert.ok(ran.reduce((sum, metres) => sum + metres, 0) / ran.length > 0.45);
   const newts = fresh();
-  const [first] = newts.each();
-  const start = space.localOf(first!.body.spine[0]!);
-  for (let tick = 0; tick < 90; tick++) newts.step(start, STEP);
-  assert.ok(distanceBetween(space.localOf(newts.each()[0]!.body.spine[0]!), start) > 0.4);
+  newts.step(space.localOf(newts.each()[0]!.body.spine[0]!), STEP);
   const before = [...newts.each()];
   newts.step(FAR, STEP);
   assert.deepEqual(newts.each().filter((newt, index) => newt !== before[index]), []);

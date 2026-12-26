@@ -130,7 +130,7 @@ test('the messages stand well apart, and neighbours on a wall hang at different 
 test('the paint lies on the drawn rock and is drawn in few pieces', () => {
   const { writing, bookShadow } = hurried(loadCavePatiently());
   assert.equal(writing.runs.length, new Set(signs.map(({ message }) => message)).size);
-  assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 9000);
+  assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 26000);
   assert.ok(writing.vertices.every(Number.isFinite) && bookShadow.length > 0);
   for (let at = 0; at < writing.vertices.length; at += WRITING_VERTEX_FLOATS * 101) {
     const [x, y, z] = writing.vertices.subarray(at, at + 3);

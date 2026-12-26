@@ -6,7 +6,7 @@ import type { RockSkin } from './cave-load.ts';
 import { CAVE_VERTEX_BYTES } from './cave-mesh.ts';
 
 export const WRITING_VERTEX_FLOATS = 6;
-export const WRITING_MESH = { deep: 1.5, facing: 0.15, proud: 0.012 } as const;
+export const WRITING_MESH = { deep: 1.5, facing: 0.15, proud: 0.012, longestEdge: 1.6 } as const;
 
 export interface WritingRun {
   readonly centre: Spot;
@@ -56,10 +56,13 @@ function cutFromRock({ at, across, up, out, half, bottom, top }: RockFrame, rock
     const from: Spot = [places[vertex * stride]! - at[0], places[vertex * stride + 1]! - at[1], places[vertex * stride + 2]! - at[2]];
     return [dot(from, across), dot(from, up), dot(from, out)];
   };
+  const farthest = (reach + WRITING_MESH.longestEdge) ** 2;
+  const isFar = (vertex: number): boolean => (places[vertex * stride]! - at[0]) ** 2 + (places[vertex * stride + 1]! - at[1]) ** 2 + (places[vertex * stride + 2]! - at[2]) ** 2 > farthest;
   const laid: number[] = [];
   for (const tile of rock.tiles) {
     if (Math.hypot(tile.centre[0] - at[0], tile.centre[1] - at[1], tile.centre[2] - at[2]) > tile.radius + reach) continue;
     for (let index = tile.first; index < tile.first + tile.count; index += 3) {
+      if (isFar(rock.triangles[index]! + tile.baseVertex)) continue;
       const corners = [0, 1, 2].map((next) => cornerOf(rock.triangles[index + next]! + tile.baseVertex)) as [Corner, Corner, Corner];
       if (corners.every(([x]) => x < -half) || corners.every(([x]) => x > half) || corners.every(([, y]) => y < bottom) || corners.every(([, y]) => y > top) || corners.every(([, , z]) => Math.abs(z) > WRITING_MESH.deep)) continue;
       const [a, b, c] = corners;

@@ -8,7 +8,7 @@ import { shapeCave } from '../../world/cave/cave-shape.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
-import { clearOfWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
+import { clearOfWriting, mossBesideWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
 import { BOOK, bookHome, isClearOfBook, standAroundBook } from '../../world/cave/cave-book.ts';
 import { mouthMesh } from './mouth-mesh.ts';
 import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
@@ -106,9 +106,10 @@ const torchRow = ({ at, out, power, colour, depth }: MossTorch): readonly number
 export function* loadCavePatiently(): Patient<CaveLoad> {
   const shape = shapeCave(planCave());
   const floor = yield* layCaveFloorPatiently(shape);
-  const { moss, plants: grown, creatures } = growCaveLife(shape, floor);
+  const { moss: spread, plants: grown, creatures } = growCaveLife(shape, floor);
   const home = bookHome(shape);
   const written = writeOnWalls(shape);
+  const moss = mossBesideWriting(spread, written);
   const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfBook(at, home));
   yield;
   const deepest = CHAMBERS.length - 1;
@@ -122,7 +123,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   });
   yield;
   let newts = 0;
-  const roaming = creatures.map(({ kind, home, out, roams, size, pace, phase, depth }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: home, reach: roams * 1.4 + size + 1.6, row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, 0, 0] }));
+  const middle = shape.plan.places.at(-1)!.at;
+  const roaming = creatures.map(({ kind, home, out, roams, size, pace, phase, depth, swirls }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: swirls ? [middle[0], home[1], middle[2]] : home, reach: roams * 1.4 + size + 1.6 + (swirls?.orbit ?? 0), row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, swirls?.pace ?? 0, 0] }));
   const mouth = joined([mouthMesh(shape, floor, moss)]);
   yield;
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));

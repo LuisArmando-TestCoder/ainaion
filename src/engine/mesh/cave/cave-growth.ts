@@ -206,15 +206,20 @@ const CREATURES: Readonly<Record<CreatureKind, (growth: Growth) => void>> = {
     }
   },
   jelly: (growth) => {
-    const scallop = (turn: number, index: number): number => 1 + (index === 0 ? 0.08 : 0.02) * Math.cos(8 * turn);
-    turned(growth, [0, 0, 0], [{ radius: 0.36, y: -0.05, glow: 1, loose: 0.1 }, { radius: 0.38, y: 0.02, glow: 0.75, loose: 0.08 }, { radius: 0.34, y: 0.13, glow: 0.4, loose: 0.05 }, { radius: 0.22, y: 0.23, glow: 0.3, loose: 0 }, { radius: 0, y: 0.28, glow: 0.45, loose: 0 }], 16, scallop);
-    turned(growth, [0, 0, 0], [{ radius: 0, y: 0.04, glow: 1 }, { radius: 0.1, y: 0.09, glow: 1 }, { radius: 0, y: 0.17, glow: 1 }], 7);
-    for (let arm = 0; arm < 10; arm++) {
-      const turn = (arm / 10) * 2 * Math.PI;
-      const long = 0.55 + 0.5 * share(arm, 11);
-      const reach = arm % 2 ? 0.33 : 0.12;
-      const spine = Array.from({ length: 7 }, (_, index): Vec3 => round(turn, reach * (1 - 0.35 * (index / 6)), -0.03 - (long * index) / 6));
-      leaf(growth, spine, (along) => (arm % 2 ? 0.008 : 0.028) * (1 - along * 0.85), round(turn + Math.PI / 2, 1, 0), (along) => 0.35 + 0.65 * along, (along) => 0.15 + 0.85 * along, 0.1);
+    const scallop = (turn: number, index: number): number => 1 + (index < 2 ? 0.03 : 0) * Math.cos(9 * turn);
+    const bell = [[0.34, -0.06, 1, 0.12], [0.375, -0.02, 0.8, 0.1], [0.385, 0.05, 0.42, 0.06], [0.36, 0.13, 0.26, 0.03], [0.3, 0.2, 0.2, 0], [0.2, 0.255, 0.2, 0], [0.09, 0.28, 0.3, 0], [0, 0.285, 0.36, 0]] as const;
+    const hollow = [[0.34, -0.06, 0.8, 0.12], [0.31, 0.03, 0.22, 0.06], [0.2, 0.13, 0.3, 0], [0, 0.16, 0.6, 0]] as const;
+    for (const skin of [bell, hollow]) turned(growth, [0, 0, 0], skin.map(([radius, y, glow, loose]) => ({ radius, y, glow, loose })), 36, scallop);
+    for (let thread = 0; thread < 13; thread++) {
+      const turn = (thread / 13) * 2 * Math.PI;
+      const long = 0.6 + 0.6 * share(thread, 11);
+      tube(growth, Array.from({ length: 7 }, (_, index) => ({ at: round(turn, 0.335 * (1 - 0.25 * (index / 6)), -0.05 - (long * index) / 6), radius: 0.0065 * (1 - 0.8 * (index / 6)), glow: 0.4 + 0.5 * (index / 6), loose: 0.12 + (0.88 * index) / 6 })), 3);
+    }
+    for (let arm = 0; arm < 5; arm++) {
+      const turn = (arm / 5) * 2 * Math.PI + 0.3;
+      const long = 0.5 + 0.3 * share(arm, 12);
+      const spine = Array.from({ length: 10 }, (_, index): Vec3 => round(turn + 0.5 * Math.sin(index * 1.1), 0.09 * (1 - 0.3 * (index / 9)), 0.08 - (long * index) / 9));
+      leaf(growth, spine, (along) => 0.034 * (1 - along * 0.85) * (1 + 0.3 * Math.cos(along * 28)), round(turn + Math.PI / 2, 1, 0), (along) => 0.55 + 0.4 * along, (along) => 0.05 + 0.75 * along, 0.35);
     }
   },
   moth: (growth) => {

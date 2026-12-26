@@ -85,7 +85,7 @@ export function leaf(growth: Growth, spine: readonly Vec3[], widthAt: (share: nu
       const edge = (at: Vec3, share: number): Vec3 => add(at, scale(add(scale(side, hand), lift), widthAt(share)));
       const [p, q] = [edge(a, near), edge(b, far)];
       const [ga, gb, la, lb] = [glowAt(near), glowAt(far), looseAt(near), looseAt(far)];
-      flat(growth, hand > 0 ? [a, p, q] : [a, q, p], [ga, ga, gb], [la, la, lb]);
+      flat(growth, hand > 0 ? [a, p, q] : [a, q, p], hand > 0 ? [ga, ga, gb] : [ga, gb, ga], hand > 0 ? [la, la, lb] : [la, lb, la]);
       flat(growth, hand > 0 ? [a, q, b] : [a, b, q], [ga, gb, gb], [la, lb, lb]);
     }
   }
