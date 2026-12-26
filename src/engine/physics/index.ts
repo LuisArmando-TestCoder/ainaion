@@ -4,6 +4,7 @@ export * from './boating.ts';
 export * from './body-lean.ts';
 export * from './cave-drips.ts';
 export * from './caverns.ts';
+export * from './dodging.ts';
 export * from './footprints.ts';
 export * from './gateway.ts';
 export * from './giants.ts';

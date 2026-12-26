@@ -31,6 +31,7 @@ import { createRippleField, type RippleField } from './ripples.ts';
 import { type Berth, type Boating, NO_ROWING, type Blade } from './boating.ts';
 import type { Timbers } from './timbers.ts';
 import type { Caverns } from './caverns.ts';
+import { createDodging, type Dodging } from './dodging.ts';
 import { createGliding, type Gliding } from './gliding.ts';
 import { createSeating, type Seating, SEATING } from './seating.ts';
 import { STARBOARD } from './rowboat.ts';
@@ -230,7 +231,7 @@ interface Moved {
 const DRIP_RING = 0.65;
 const NO_STORM: Vec3 = [Infinity, Infinity, Infinity];
 
-export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn()): Simulation {
+export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading: Vec3 = sunDirection(0), stormHeart: Vec3 = NO_STORM, boating?: Boating, timbers?: Timbers, gliding: Gliding = createGliding(null), caverns?: Caverns, seating: Seating = createSeating([]), planetTurn: PlanetTurn = createPlanetTurn(), dodging: Dodging = createDodging()): Simulation {
   const bare = boating?.withHulls(land) ?? land;
   const decked = timbers?.withDecks(bare) ?? bare;
   const ground = caverns?.withCaves(decked) ?? decked;
@@ -383,7 +384,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const ridden = rideOverSteps(riding, nextTarget, walker, footing, SIDES.filter((side) => turned.state.feet[side].mode === 'held'), seconds);
     riding = ridden.ride;
-    const besides = limbsOutOfWalls(besideWalls(ridden.pose, room), room);
+    const besides = limbsOutOfWalls(besideWalls(dodging.hold(ridden.pose, walker, seconds), room), room);
     const reached = offTheGround ? besides : feetClearOfSteps(besides, footing);
     const body = stepRagdoll(ragdoll, target, reached, seconds, room, offTheGround);
     target = reached;
@@ -558,7 +559,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     keep: () => {
       const own = self();
       const kept = { monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill };
-      const restores = [herd.keep(), ripples.keep()];
+      const restores = [herd.keep(), ripples.keep(), dodging.keep()];
       return () => {
         embody(own);
         ({ monster, elapsed, headTurn, steadyBefore, steady, wetLimbs, water, effort, breath, hasStoodStill } = kept);

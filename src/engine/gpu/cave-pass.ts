@@ -18,6 +18,7 @@ import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { skyLightOver } from '../world/sky-light.ts';
+import { createBatPass } from './bat-pass.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
 import { CAVE_MIRROR, createCaveMirror } from './cave-mirror.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -153,6 +154,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const rock = solid('cave rock', rockModule, ['rockVertex', 'rockFragment'], [caveLayout], caveVertexBuffer);
   const plants = solid('cave plants', growthModule, ['plantVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
   const creatures = solid('cave creatures', growthModule, ['creatureVertex', 'growthFragment'], [caveLayout, rowsLayout], growthBuffer);
+  const bats = createBatPass(device, caveLayout, growthBuffer);
   const rooms = solid('gallery', galleryModule, ['galleryVertex', 'galleryFragment'], [caveLayout, galleryLayout], galleryBuffer);
   const air = aired('cave air', ['vertexMain', 'airFragment'], [caveLayout, screenLayout]);
   const mossHalos = aired('cave moss light', ['mossHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
@@ -293,6 +295,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
+      bats.look(view.bats);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
     },
     drawSolids: (pass, _, seen) => {
@@ -321,7 +324,8 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setPipeline(plants.now);
       triangles += drawRuns(pass, seen, skin.plants, plantsWithin, (kind, metres) => (metres > CAVES_SEEN.coarseFrom && growths.afar[kind]) || growths.plants[kind]!);
       pass.setPipeline(creatures.now);
-      return triangles + drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
+      triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (kind) => growths.creatures[CREATURE_KINDS[kind]!]);
+      return triangles + bats.draw(pass);
     },
     drawAir: (encoder, view, seen, scene, output, region) => {
       if (!skin) return;

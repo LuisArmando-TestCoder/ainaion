@@ -51,6 +51,7 @@ export * from './wind-texture.ts';
 export * from './world-resources.ts';
 export * from './molecule-pass.ts';
 export { MOLECULE_PICTURE } from './shaders/molecule.wgsl.ts';
+export * from './bat-pass.ts';
 export * from './cave-pass.ts';
 export * from './cave-mouth-pass.ts';
 export * from './gallery-works.ts';

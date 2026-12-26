@@ -17,3 +17,14 @@ export function nearestOn({ from, to }: Pick<Capsule, 'from' | 'to'>, point: Vec
 export function gapTo(capsule: Capsule, point: Vec3): number {
   return distanceBetween(point, nearestOn(capsule, point)) - capsule.radius;
 }
+
+export function metresBetweenLines([a, b]: readonly [Vec3, Vec3], [c, d]: readonly [Vec3, Vec3]): number {
+  const [first, second, apart] = [sub(b, a), sub(d, c), sub(a, c)];
+  const [own, other, both] = [dot(first, first), dot(second, second), dot(first, second)];
+  const skew = own * other - both * both;
+  const clamp = (share: number): number => Math.max(0, Math.min(1, share));
+  const guess = skew > 1e-12 ? clamp((both * dot(second, apart) - dot(first, apart) * other) / skew) : 0;
+  const onSecond = clamp(other > 0 ? (both * guess + dot(second, apart)) / other : 0);
+  const onFirst = clamp(own > 0 ? (both * onSecond - dot(first, apart)) / own : 0);
+  return distanceBetween(add(a, scale(first, onFirst)), add(c, scale(second, onSecond)));
+}

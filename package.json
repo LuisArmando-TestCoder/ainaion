@@ -26,6 +26,7 @@
     "verify:arrival": "node scripts/verify-arrival.mjs",
     "verify:turning": "node scripts/verify-turning.mjs",
     "verify:time": "node scripts/verify-time.mjs",
+    "verify:squeaks": "node scripts/verify-squeaks.mjs",
     "verify:music": "node scripts/verify-music.mjs",
     "verify:old-pieces": "node scripts/verify-old-pieces.mjs",
     "verify:silence": "node scripts/verify-silence.mjs",
@@ -43,9 +44,10 @@
     "preview:laboratory": "node scripts/build-laboratory.mjs",
     "preview:medusa": "node scripts/build-medusa-preview.mjs",
     "shot:medusa": "node scripts/shoot-medusa.mjs",
+    "shot:bats": "node scripts/shoot-bats.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:opening && npm run verify:arrival && npm run verify:portals && npm run verify:pictures && npm run verify:classroom && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:little-giant && npm run verify:caves && npm run verify:hall && npm run verify:ring && npm run verify:turning && npm run verify:time && npm run verify:music && npm run verify:old-pieces && npm run verify:silence && npm run verify:play && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:opening && npm run verify:arrival && npm run verify:portals && npm run verify:pictures && npm run verify:classroom && npm run verify:laboratory && npm run verify:gpu && npm run verify:ship && npm run verify:travel && npm run verify:little-giant && npm run verify:caves && npm run verify:hall && npm run verify:ring && npm run verify:squeaks && npm run verify:turning && npm run verify:time && npm run verify:music && npm run verify:old-pieces && npm run verify:silence && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

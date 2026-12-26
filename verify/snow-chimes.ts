@@ -16,7 +16,7 @@ export async function recordSnow(seconds: number, snowfall: number, windSpeed: n
   const listen = (): void => {
     sound.score({ ...QUIET, song: 'snow', rise });
     if (hasMusic) sound.play();
-    sound.update({ ears: { position: HEAD, forward: [0, 0, 1], up: [0, 1, 0] }, mouth: HEAD, noises: [], limbsInWater: [], giants: [], ship: NO_SHIP, pouring: null, shrines: [], meeting: null, snowfall, cave: null, echo: null, water: null, whales: WHALES.map(({ lengthMetres }) => ({ at: [0, -90 * PLANET.radius, 0] as const, lengthMetres })), walls: { openness: 1, opening: [0, 1, 0], behindWalls: WHALES.map(() => 0) }, ground: 'snow', windAt: () => [windSpeed, 0, 0], windOver: () => [windSpeed, 0, 0] }, STEP);
+    sound.update({ ears: { position: HEAD, forward: [0, 0, 1], up: [0, 1, 0] }, mouth: HEAD, noises: [], bats: [], limbsInWater: [], giants: [], ship: NO_SHIP, pouring: null, shrines: [], meeting: null, snowfall, cave: null, echo: null, water: null, whales: WHALES.map(({ lengthMetres }) => ({ at: [0, -90 * PLANET.radius, 0] as const, lengthMetres })), walls: { openness: 1, opening: [0, 1, 0], behindWalls: WHALES.map(() => 0) }, ground: 'snow', windAt: () => [windSpeed, 0, 0], windOver: () => [windSpeed, 0, 0] }, STEP);
   };
   const ticks = Math.floor(seconds / STEP) - 1;
   for (let tick = 0; tick < ticks; tick++) {

@@ -37,7 +37,7 @@ export async function recordGiantWalk(seconds: number): Promise<{ readonly chann
     giants.step(STEP, context.currentTime, still, [position]);
     const heard = giants.heard();
     heard[0]!.steps.forEach(({ kind, ground, waterDepth }) => note.push(`${context.currentTime.toFixed(1)} s ${kind} ${waterDepth > 0 ? `in ${waterDepth.toFixed(1)} m of water` : `on ${ground}`}`));
-    sound.update({ ears: { position, forward: scale(halfway.right, -1), up: beside }, mouth: position, noises: [], limbsInWater: [], ship: NO_SHIP, giants: heard, whales: [], walls: { openness: 1, opening: beside, behindWalls: heard.map(() => 0) }, pouring: null, shrines: [], meeting: null, snowfall: 0, cave: null, echo: null, water: null, ground: groundKindAt(planet, beside), windAt: still, windOver: still }, STEP);
+    sound.update({ ears: { position, forward: scale(halfway.right, -1), up: beside }, mouth: position, noises: [], bats: [], limbsInWater: [], ship: NO_SHIP, giants: heard, whales: [], walls: { openness: 1, opening: beside, behindWalls: heard.map(() => 0) }, pouring: null, shrines: [], meeting: null, snowfall: 0, cave: null, echo: null, water: null, ground: groundKindAt(planet, beside), windAt: still, windOver: still }, STEP);
   };
   const ticks = Math.floor(seconds / STEP) - 1;
   for (let tick = 0; tick < ticks; tick++) {

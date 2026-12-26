@@ -11,6 +11,7 @@ import { createSnowChimeVoice } from './snow-chime-voice.ts';
 import { placeFarSound } from './far-sound.ts';
 import { createGiantVoice } from './giant-voice.ts';
 import { renderWater } from './bubbles.ts';
+import { createBatVoice, type HeardSqueak } from './bat-voice.ts';
 import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
 import { type Pouring, POURING, pouringLevels, pouringSplash } from './pouring-voice.ts';
@@ -45,6 +46,7 @@ export interface Soundscape {
   readonly shrines: readonly Shrine[];
   readonly meeting: Duet | null;
   readonly snowfall: number;
+  readonly bats: readonly HeardSqueak[];
 }
 
 export interface Sound {
@@ -337,6 +339,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   worldRinging.connect(echo.input);
   const chimeVoice = createChimeVoice(context, world, { ...echo, input: worldRinging });
   const snowChimes = createSnowChimeVoice(context, { dry: world, wet: worldRinging }, echo);
+  const batVoice = createBatVoice(context, world);
   let song: SongName = 'snow';
   let slowed = 0;
   return {
@@ -359,6 +362,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
       duet.hear(scape.meeting, scape.ears.position);
       chimeVoice.hear(scape.shrines, scape.ears.position, scape.windAt, seconds);
       snowChimes.hear({ snowfall: scape.snowfall, windSpeed: length(scape.windAt(scape.mouth)), song }, scape.ears.position, seconds);
+      batVoice.hear(scape.bats, scape.ears.position);
       shipVoice.hear(scape.ship, scape.ears, seconds);
       scape.noises.forEach((heard) => hearNoise(heard, scape.ears.position));
     },

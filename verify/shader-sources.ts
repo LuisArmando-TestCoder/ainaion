@@ -1,5 +1,6 @@
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
+import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { caveMouthWgsl } from '../src/engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { GALLERY_WGSL } from '../src/engine/gpu/shaders/gallery.wgsl.ts';
@@ -103,6 +104,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'cave rock': CAVE_ROCK_WGSL,
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
+  'cave bats': BAT_WGSL,
   'cave mouth': caveMouthWgsl(SEED),
   gallery: GALLERY_WGSL,
   'gallery works': GALLERY_WORK_WGSL,
