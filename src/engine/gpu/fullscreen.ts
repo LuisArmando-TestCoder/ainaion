@@ -1,6 +1,6 @@
 /** @central The one way to build and run a full-screen pass: a covering triangle, a bind group of what it reads and the textures it fills. */
 import type { ScreenRegion } from '../world/portal.ts';
-import { confine } from './scene-targets.ts';
+import { confine, type Scissor } from './scene-targets.ts';
 import { renderPipeline } from './late-pipeline.ts';
 
 export interface Part {
@@ -8,9 +8,15 @@ export interface Part {
   readonly region: ScreenRegion;
 }
 
+export interface Layer {
+  readonly group: GPUBindGroup;
+  readonly within?: readonly Scissor[];
+}
+
 export interface FullscreenPass {
   readonly bind: (...resources: readonly GPUBindingResource[]) => GPUBindGroup;
   readonly run: (encoder: GPUCommandEncoder, group: GPUBindGroup, target: GPUTextureView, load?: GPULoadOp, part?: Part) => void;
+  readonly runLayers: (encoder: GPUCommandEncoder, target: GPUTextureView, layers: readonly Layer[]) => void;
 }
 
 export type FullscreenReads = readonly ('uniform' | 'depth' | 'color' | 'sampler')[];
@@ -32,14 +38,30 @@ export function createFullscreenPass(device: GPUDevice, label: string, code: str
     fragment: { module, entryPoint: 'fragmentMain', targets: [{ format, ...(blend && { blend }) }] },
     primitive: { topology: 'triangle-list' },
   });
+  const begin = (encoder: GPUCommandEncoder, target: GPUTextureView, load: GPULoadOp): GPURenderPassEncoder => {
+    const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: target, loadOp: load, storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
+    pass.setPipeline(pipeline.now);
+    return pass;
+  };
   return {
     bind: (...resources) => device.createBindGroup({ label, layout, entries: resources.map((resource, binding) => ({ binding, resource })) }),
     run: (encoder, group, target, load = 'clear', part) => {
-      const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: target, loadOp: load, storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
-      pass.setPipeline(pipeline.now);
+      const pass = begin(encoder, target, load);
       pass.setBindGroup(0, group);
       if (part) confine(pass, part.region, part.target);
       pass.draw(3);
+      pass.end();
+    },
+    runLayers: (encoder, target, layers) => {
+      const pass = begin(encoder, target, 'clear');
+      for (const { group, within } of layers) {
+        pass.setBindGroup(0, group);
+        if (!within) pass.draw(3);
+        for (const { x, y, width, height } of within ?? []) {
+          pass.setScissorRect(x, y, width, height);
+          pass.draw(3);
+        }
+      }
       pass.end();
     },
   };

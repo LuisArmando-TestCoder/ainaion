@@ -54,10 +54,10 @@ async function reportsOf(sizes) {
   await page.evaluate((lines) => {
     document.body.dataset.state = 'running';
     const rows = ([first, ...rest]) => [first, ...rest.map((line) => Object.assign(document.createElement('small'), { textContent: line }))];
-    document.getElementById('clock').replaceChildren(...rows(['23:59', 'Day 100']));
+    document.getElementById('clock').replaceChildren(...rows(['23:59', 'Die 100']));
     for (const element of document.querySelectorAll('#stats, [data-speed]')) element.replaceChildren(...rows(lines));
     document.getElementById('stats').toggleAttribute('data-pinned', true);
-    document.querySelector('[data-status]').textContent = 'None within reach';
+    document.querySelector('[data-status]').textContent = 'Nulle in le vicinitate';
   }, speeds);
   await page.addStyleTag({ content: '* { transition: none !important; }' });
 

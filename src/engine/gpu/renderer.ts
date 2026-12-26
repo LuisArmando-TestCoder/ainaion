@@ -363,7 +363,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
       const isSunless = seen !== undefined || view.white !== undefined;
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, metres(view.camera) - surfaceRadius(planet, normalize(view.camera)), shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {

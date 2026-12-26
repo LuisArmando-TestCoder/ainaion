@@ -20,6 +20,6 @@ test('a cost settles towards the latest frame, starts at its first value and goe
 test('the readout names the whole cost on the graphics card and then its dearest parts', () => {
   const stats = { frameSeconds: 0.016, width: 1280, height: 720, triangles: 5000, stepMilliseconds: 1, partCosts: { sky: 2, trees: 5, sand: 0.01 } };
   const lines = speedLines(stats, 0.016);
-  assert.deepEqual(lines.slice(-3), ['7.0 ms graphics card', '5.0 ms trees', '2.0 ms sky']);
+  assert.deepEqual(lines.slice(-3), ['7.0 ms carta graphic', '5.0 ms arbores', '2.0 ms celo']);
   assert.equal(speedLines({ ...stats, partCosts: {} }, 0.016).length, 5);
 });

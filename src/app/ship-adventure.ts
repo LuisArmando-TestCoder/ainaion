@@ -186,7 +186,7 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     }
     for (const { rock, atoms } of hunt.gathered()) {
       hold.take(atoms);
-      hauled = { line: `${ROCK_NAMES[rock.kind]}, ${written(rockKilograms(rock.kind, rock.radius) / 1000)} tonnes`, since: now };
+      hauled = { line: `${ROCK_NAMES[rock.kind]}, ${written(rockKilograms(rock.kind, rock.radius) / 1000)} tonnas`, since: now };
       haul = mostOf(atoms, ADVENTURE.namesTold);
       hauls++;
     }
@@ -254,16 +254,16 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
   };
   const cabinWords = (): string | null => {
     const mode = cockpit.mode();
-    if (boarding.led() === 'round') return 'The hatch is coming down. Press E again to be seated at once.';
+    if (boarding.led() === 'round') return 'Le porta descende. Preme E ancora pro seder te immediatemente.';
     if (isLed()) return '';
     if (!cockpit.isSeated()) return null;
     if (cabin.walk.isUp()) {
       const near = cabin.walk.atHand();
-      return near === 'seat' ? 'Press E to take the seat. Walk with W A S D and drag to look around.' : near === 'hatch' ? (mode === 'standing' ? 'Press E to open the hatch and go out.' : 'The hatch stays shut in flight.') : '';
+      return near === 'seat' ? 'Preme E pro prender le sede. Ambula con W A S D e trahe pro reguardar circum te.' : near === 'hatch' ? (mode === 'standing' ? 'Preme E pro aperir le porta e exir.' : 'Le porta resta claudite durante le volo.') : '';
     }
     if (mode !== 'standing') return null;
-    if (isInFirstPerson) return 'Hold Space to lift off. Press B to get up, E to go out.';
-    return !hasBeenInside && cockpit.seatedFor() > ADVENTURE.tellsWayIn ? 'Press V to go into the cockpit.' : null;
+    if (isInFirstPerson) return 'Tene Spatio pro decollar. Preme B pro levar te, E pro exir.';
+    return !hasBeenInside && cockpit.seatedFor() > ADVENTURE.tellsWayIn ? 'Preme V pro entrar in le cabina.' : null;
   };
 
   return {
@@ -370,11 +370,11 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
       if (said !== null) return { line: said, tally: '', held: 0 };
       const told = toldBy(journey.story(), { atHand: atHand(), seat: cockpit.mode(), now, seatedFor: cockpit.seatedFor(), hasFlown: cockpit.hasFlown(), foundNoGround: cockpit.foundNoGround(), isOnSand: world.isOnSand });
       const craft = cockpit.craft();
-      if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Climb out of the air before the hyperdrive.', tally: '', held: 0 };
-      if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Release H to drop out. Drag to look around, hold C to look back.' : 'Charging the hyperdrive.', tally: '', held: isLeaping(craft) ? 0 : craft.leap };
+      if (craft && cockpit.mode() === 'flying' && wantsLeap && heightOf(craft.at) < SPACEFLIGHT.leap.from) return { line: 'Ascende foras del aere ante le hypersalto.', tally: '', held: 0 };
+      if (craft && cockpit.mode() === 'flying' && wantsLeap && craft.leap > 0) return { line: isLeaping(craft) ? 'Relaxa H pro exir. Trahe pro reguardar circum te, tene C pro reguardar a retro.' : 'Le hypersalto se prepara.', tally: '', held: isLeaping(craft) ? 0 : craft.leap };
       if (hauled && now - hauled.since < ADVENTURE.haulToldSeconds) return { line: hauled.line, tally: haul, held: 0 };
-      if (hauled && hauls === 1 && now - hauled.since < 2 * ADVENTURE.haulToldSeconds) return { line: 'Press L to open the laboratory and join these atoms.', tally: '', held: 0 };
-      if (isHunting && spaceSeconds < ADVENTURE.spaceToldSeconds) return { line: 'Hold the mouse button or F to fire. Hold H for the hyperdrive.', tally: '', held: 0 };
+      if (hauled && hauls === 1 && now - hauled.since < 2 * ADVENTURE.haulToldSeconds) return { line: 'Preme L pro aperir le laboratorio e unir iste atomos.', tally: '', held: 0 };
+      if (isHunting && spaceSeconds < ADVENTURE.spaceToldSeconds) return { line: 'Tene le button del mus o F pro tirar. Tene H pro le hypersalto.', tally: '', held: 0 };
       return { ...told, held: journey.heldShare() };
     },
     forceCollision: () => {

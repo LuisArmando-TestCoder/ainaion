@@ -4,6 +4,7 @@ import {
   type Arrangement,
   assemble,
   type Assembly,
+  chemicalName,
   copiesToSettle,
   createAssembly,
   createShape,
@@ -31,6 +32,11 @@ import {
 } from '../../engine/matter/index.ts';
 
 export const CHEMIST = { searchSteps: 60, shakeWarmth: 0.3, coolingSteps: 110, coolingStepsPerTick: 2, settlingStepsPerTick: 10, stillness: 0.0008, mostSettlingSteps: 1500, tangled: 0.06, mostShakes: 5, harderEachShake: 0.35, largestFire: 48 } as const;
+
+const nameOf = (molecule: Molecule): ScientificName => {
+  const { text, from } = scientificName(molecule);
+  return { text: chemicalName(text), from };
+};
 
 export interface Product {
   readonly molecule: Molecule;
@@ -94,12 +100,12 @@ export function productsOf(molecule: Molecule): readonly Product[] {
   for (const part of splitMolecules(molecule)) {
     const identity = part.atoms.length === 1 ? part.atoms[0]! : identityOf(part);
     const before = found.get(identity);
-    found.set(identity, before ? { ...before, each: before.each + 1 } : { molecule: part, identity, name: scientificName(part), each: 1 });
+    found.set(identity, before ? { ...before, each: before.each + 1 } : { molecule: part, identity, name: nameOf(part), each: 1 });
   }
   return [...found.values()].sort((a, b) => b.molecule.atoms.length - a.molecule.atoms.length);
 }
 
-const study = (molecule: Molecule): Study => ({ molecule, identity: identityOf(molecule), name: scientificName(molecule), places: settledShape(molecule) });
+const study = (molecule: Molecule): Study => ({ molecule, identity: identityOf(molecule), name: nameOf(molecule), places: settledShape(molecule) });
 
 export function createChemist(): Chemist {
   let order: Order = { number: 0, atoms: [], staysWhole: true, celsius: 0 };

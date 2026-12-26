@@ -28,6 +28,7 @@ import { createRoomScene, type Scene } from './room-scene.ts';
 import { createWhiteRoom, OPEN_SIGHT, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
 import { menuPictures } from './pictures/catalogue.ts';
+import { bindSigns, fadedBy } from './pictures/glass-panels.ts';
 import { unpackLineModels } from './pictures/line-models.ts';
 import { createMenuMotion } from './menu-motion.ts';
 import { bindHourSlider, type HeldHour } from './hour-slider.ts';
@@ -157,9 +158,9 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   if (signal.aborted) return;
   signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
   gpu.device.lost.then((info) => {
-    if (!signal.aborted) showFailure(`The GPU device was lost: ${info.message}`);
+    if (!signal.aborted) showFailure(`Le carta graphic se ha perdite: ${info.message}`);
   });
-  gpu.device.addEventListener('uncapturederror', (event) => showFailure(`GPU error: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
+  gpu.device.addEventListener('uncapturederror', (event) => showFailure(`Error del carta graphic: ${(event as GPUUncapturedErrorEvent).error.message}`), { signal });
 
   const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
   const firstLook: Look = opensBySun ? { aside: CROSSING.lookAside, up: CROSSING.lookAbove + (CROSSING.horizon[0] + CROSSING.horizon[1]) / 2 } : { aside: CAMERA_SIDE_ANGLE, up: 0 };
@@ -203,7 +204,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
       },
       timeScale: () => paceOfTime(),
-      stopped: (error) => showFailure(`The world stopped on an error. Reload the page to go on. ${reasonOf(error)}`),
+      stopped: (error) => showFailure(`Le mundo se ha arrestate con un error. Recarga le pagina pro continuar. ${reasonOf(error)}`),
     }, signal);
   }
 
@@ -657,6 +658,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (awaitedPlace === 'little-giant') visitLittleGiant();
     awaitedPlace = undefined;
   });
+  const signs = bindSigns(document.body);
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
   const seatElement = document.getElementById('seat');
   seatElement?.addEventListener('click', () => {
@@ -1148,16 +1150,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     return { boards: rows, boardCount: count, revision, sways: timbers.sways() };
   };
   let glass: ReturnType<typeof menu.glass> = [];
-  const seenThroughGlass = (): FrameView['prism'] => {
-    const prism = motion.prism();
-    if (prism) return { ...prism, glass, glassStrength: prism.openness };
-    return glass.length > 0 && (chooser.strength() > 0 || classroom.isOpen()) ? { openness: 0, seconds: 0, glass, glassStrength: 1 } : undefined;
-  };
   const viewFor = (output: GPUTexture, detail: number): FrameView => {
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: seenThroughGlass(), treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
+    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: pointOfView.ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(), { prism: motion.prism(), glass, treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, newts: newtsShown(), drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || pointOfView.ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;
@@ -1207,8 +1204,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     menu.paint(frameSeconds, clock.hour);
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
-    if (motion.openness() > 0) glass = laboratory.isOpen() ? laboratory.glass(frameSeconds) : menu.glass(frameSeconds);
-    else glass = [...(chooser.strength() > 0 ? chooser.glass(frameSeconds).map((panel) => ({ ...panel, strength: panel.strength * chooser.strength() })) : []), ...classroom.glass(frameSeconds)];
+    const openness = motion.prism()?.openness ?? 0;
+    const overWorld = signs.shown(frameSeconds);
+    if (openness > 0) glass = [...(laboratory.isOpen() ? laboratory.glass(frameSeconds) : menu.glass(frameSeconds)).map(fadedBy(openness)), ...overWorld];
+    else glass = [...(chooser.strength() > 0 ? chooser.glass(frameSeconds).map(fadedBy(chooser.strength())) : []), ...classroom.glass(frameSeconds), ...overWorld];
     classroom.tell();
     if (!holdsCamera()) scale = nextScale(scale, frameSeconds, highestLevel(devicePixelRatio));
     const output = present();

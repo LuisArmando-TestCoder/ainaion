@@ -6,6 +6,8 @@ import { saltName } from './salts.ts';
 import { readerOf } from './structural.ts';
 import { CannotName } from './words.ts';
 
+export { chemicalName } from './interlingua.ts';
+
 export interface ScientificName {
   readonly text: string;
   readonly from: 'structure' | 'composition';

@@ -7,7 +7,7 @@ const ENDING_IDE: Readonly<Record<string, string>> = {
   H: 'hydride', He: 'helide', C: 'carbide', N: 'nitride', O: 'oxide', P: 'phosphide', S: 'sulfide', Fe: 'ferride', Cu: 'cupride', Ag: 'argentide', Au: 'auride', Sn: 'stannide', Pb: 'plumbide', Sb: 'antimonide', Bi: 'bismuthide', As: 'arsenide', Hg: 'mercuride', Zn: 'zincide', Ni: 'nickelide', Co: 'cobaltide', Mn: 'manganide', W: 'tungstide',
 };
 
-export const ideOf = ({ symbol, name }: Element): string => ENDING_IDE[symbol] ?? `${name.toLowerCase().replace(/(ium|um|ine|on|en|ese)$/, '')}ide`;
+export const ideOf = ({ symbol, english }: Element): string => ENDING_IDE[symbol] ?? `${english.toLowerCase().replace(/(ium|um|ine|on|en|ese)$/, '')}ide`;
 
 const NOBLE = 18;
 const HALOGEN = 17;
@@ -24,7 +24,7 @@ function sequenceOf({ symbol, group, block, period, number }: Element): number {
 }
 
 const HALOGENS_AND_CHALCOGENS = ['F', 'Cl', 'Br', 'I', 'At', 'O', 'S', 'Se', 'Te', 'Po'];
-const byName = (a: Element, b: Element): number => Number(a.symbol === 'H') - Number(b.symbol === 'H') || a.name.localeCompare(b.name);
+const byName = (a: Element, b: Element): number => Number(a.symbol === 'H') - Number(b.symbol === 'H') || a.english.localeCompare(b.english);
 
 function divided(elements: readonly Element[], giving: readonly string[]): readonly [positive: readonly Element[], negative: readonly Element[]] {
   const ranked = [...elements].sort((a, b) => sequenceOf(b) - sequenceOf(a));
@@ -36,7 +36,7 @@ function divided(elements: readonly Element[], giving: readonly string[]): reado
 
 export function compositionName(counts: Counts, giving: readonly string[] = []): string {
   const elements = Object.keys(counts).map(elementOf);
-  const word = ({ symbol, name }: Element): string => `${several(counts[symbol]!)}${name.toLowerCase()}`;
+  const word = ({ symbol, english }: Element): string => `${several(counts[symbol]!)}${english.toLowerCase()}`;
   if (elements.length === 1) return word(elements[0]!);
   const [positive, negative] = divided(elements, giving);
   const isPair = elements.length === 2 && positive[0]!.symbol !== 'H';

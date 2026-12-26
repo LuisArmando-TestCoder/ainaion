@@ -9,7 +9,7 @@ export const MENU_KEYS = ['Escape', 'Backquote'] as const;
 export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed'] as const;
 export type Switch = (typeof SWITCHES)[number];
 const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sound', KeyP: 'speed' };
-const NOT_FOUND = 'None within reach';
+const NOT_FOUND = 'Nulle in le vicinitate';
 
 export interface MenuActions {
   readonly goTo: (place: CheatPlace) => boolean;

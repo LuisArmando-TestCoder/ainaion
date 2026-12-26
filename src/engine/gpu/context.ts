@@ -10,14 +10,14 @@ export interface GpuContext {
 
 async function openDevice(): Promise<GPUDevice> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('WebGPU is not available in this browser.');
+  if (!adapter) throw new Error('WebGPU non es disponibile in iste navigator.');
   return adapter.requestDevice({ requiredFeatures: WANTED_FEATURES.filter((feature) => adapter.features.has(feature)) });
 }
 
 export async function createGpuContext(canvas: HTMLCanvasElement, alphaMode: GPUCanvasAlphaMode = 'opaque', shared?: GPUDevice): Promise<GpuContext> {
   const device = shared ?? (await openDevice());
   const context = canvas.getContext('webgpu');
-  if (!context) throw new Error('Could not create a WebGPU canvas context.');
+  if (!context) throw new Error('Iste navigator non pote crear un contexto WebGPU.');
   const format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format, alphaMode, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   const present = (width: number, height: number): GPUTexture => {

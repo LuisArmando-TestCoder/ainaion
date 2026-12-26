@@ -1,12 +1,14 @@
 /** @central Times each part of a frame on the graphics card itself. While someone is watching, every pass of the frame writes the time it began and ended; the sums come back a few frames later. A card works on several passes at once, and one that waits for another is on the clock too, so each pass counts only for the time it kept the card busy after all passes before it had ended: the parts add up to the frame. It costs nothing while nobody watches, and does nothing where the browser gives no graphics timer. */
 
+import type { PartName } from './view.ts';
+
 export const STOPWATCH = { passes: 192, readers: 3, settles: 0.12 } as const;
 
 export type PartCosts = Readonly<Record<string, number>>;
 
-export interface Stopwatch {
+export interface Stopwatch<Name extends string = PartName> {
   readonly wind: (isWatched: boolean) => void;
-  readonly part: (name: string) => void;
+  readonly part: (name: Name) => void;
   readonly time: (encoder: GPUCommandEncoder) => GPUCommandEncoder;
   readonly gather: (encoder: GPUCommandEncoder) => void;
   readonly read: () => void;
@@ -32,9 +34,9 @@ export function settledCosts(shown: PartCosts, latest: PartCosts, share: number)
   return Object.fromEntries(Object.entries(latest).map(([name, spent]) => [name, name in shown ? shown[name]! + (spent - shown[name]!) * share : spent]));
 }
 
-const UNTIMED: Stopwatch = { wind: () => {}, part: () => {}, time: (encoder) => encoder, gather: () => {}, read: () => {}, costs: () => ({}) };
+const UNTIMED: Stopwatch<string> = { wind: () => {}, part: () => {}, time: (encoder) => encoder, gather: () => {}, read: () => {}, costs: () => ({}) };
 
-export function createStopwatch(device: GPUDevice): Stopwatch {
+export function createStopwatch<Name extends string = PartName>(device: GPUDevice): Stopwatch<Name> {
   if (!device.features.has('timestamp-query')) return UNTIMED;
   const bytes = STOPWATCH.passes * 2 * TICK_BYTES;
   const querySet = device.createQuerySet({ label: 'stopwatch', type: 'timestamp', count: STOPWATCH.passes * 2 });
@@ -42,7 +44,7 @@ export function createStopwatch(device: GPUDevice): Stopwatch {
   const idle = Array.from({ length: STOPWATCH.readers }, () => device.createBuffer({ label: 'stopwatch reader', size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
   let reader: GPUBuffer | undefined;
   let names: string[] = [];
-  let current = '';
+  let current: Name | '' = '';
   let shown: PartCosts = {};
 
   const stamped = (): { timestampWrites?: GPURenderPassTimestampWrites & GPUComputePassTimestampWrites } => {

@@ -57,7 +57,7 @@ export function createClassroom({ page, place, land, keep, standThere, being, no
     if (!place) return;
     [number, told, checked, past] = [index, undefined, undefined, []];
     const { title, asks, label, unit, idea, formula, kind } = question();
-    card.ask({ number, title, asks: asks(place.facts), label, unit, idea, formula, shows: kind === 'measured' ? 'both' : 'answer', answers: kind === 'measured' ? 'Check' : 'Throw', answered: QUESTIONS.map(({ id }) => answered.has(id)) });
+    card.ask({ number, title, asks: asks(place.facts), label, unit, idea, formula, shows: kind === 'measured' ? 'both' : 'answer', answers: kind === 'measured' ? 'Verificar' : 'Jectar', answered: QUESTIONS.map(({ id }) => answered.has(id)) });
     card.tell(QUIET_CARD);
   };
   const throwIt = (how: Throw, judge?: (stone: Thrown) => Verdict): void => {
@@ -100,7 +100,7 @@ export function createClassroom({ page, place, land, keep, standThere, being, no
   signal.addEventListener('abort', leave, { once: true });
 
   const watchOf = ({ stone }: Told): string => {
-    const pace = stone.pace > CLASSROOM.saysPaceFrom ? `, shown ${stone.pace < 10 ? stone.pace.toFixed(1) : Math.round(stone.pace)} times faster` : '';
+    const pace = stone.pace > CLASSROOM.saysPaceFrom ? `, monstrate ${stone.pace < 10 ? stone.pace.toFixed(1) : Math.round(stone.pace)} vices plus rapide` : '';
     const flown = flownFor(stone, now());
     return `${flown < 90 ? `${flown.toFixed(2)} s` : lengthOfTime(flown)}${pace}`;
   };

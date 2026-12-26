@@ -30,7 +30,9 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 
 ## Words on the screen
 
-Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow; over the world they lie on `--plate`. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
+Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow; over the world they lie on the menu's liquid glass: a sign carries `data-glass="card" data-sign`, and the finish pass bends and softens the world only where a sign is. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
+
+Everything a person reads is in Interlingua. `tests/interlingua.test.ts` lets the page, the lesson, the laboratory and the notes on the elements use only the words in `tests/interlingua-words.txt`; look a new word up in an Interlingua dictionary before adding it. Molecule names are kept in English, the language of the naming rules and of the sources, and `src/engine/matter/naming/interlingua.ts` turns each one when it is shown. Trade names stay as they are.
 
 ## Menu pictures
 

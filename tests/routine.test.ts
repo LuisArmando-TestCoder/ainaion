@@ -39,7 +39,7 @@ test('the day number is global but turns over at each place\u2019s own midnight'
   assert.ok(localClock(first, midnightAt(first) + 1).hour < 0.05);
   assert.ok(Math.abs(midnightAt(first) - midnightAt(second)) > HOUR_SECONDS);
   assert.equal(localClock(first, midnightAt(first) + 1 + DAY_SECONDS).day, localClock(first, midnightAt(first) + 1).day + 1);
-  assert.deepEqual(clockLines({ day: 0, hour: 14.5 }), ['14:30', 'Day 1']);
+  assert.deepEqual(clockLines({ day: 0, hour: 14.5 }), ['14:30', 'Die 1']);
 });
 
 test('the daily list offers each chore in its hours, once a day', () => {

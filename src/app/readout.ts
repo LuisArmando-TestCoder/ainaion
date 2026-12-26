@@ -1,6 +1,7 @@
 /** @central The numbers in the corners: the local hour with its time zone, and how fast the world is drawn. The hour in the world follows every change at once, and the speed is written only while it can be seen. */
 import type { PartCosts } from '../engine/gpu/index.ts';
 import { type LocalClock } from '../engine/world/index.ts';
+import { PART_WORDS } from './part-words.ts';
 
 export interface FrameStats {
   readonly frameSeconds: number;
@@ -29,23 +30,23 @@ export function hourText(clock: LocalClock): string {
   return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 }
 
-export const clockLines = (clock: LocalClock): readonly string[] => [hourText(clock), `Day ${clock.day + 1}`];
+export const clockLines = (clock: LocalClock): readonly string[] => [hourText(clock), `Die ${clock.day + 1}`];
 
 function costLines(costs: PartCosts): readonly string[] {
   const parts = Object.entries(costs).sort((a, b) => b[1] - a[1]);
   if (parts.length === 0) return [];
   const whole = parts.reduce((sum, [, spent]) => sum + spent, 0);
   const dearest = parts.slice(0, DEAREST_PARTS).filter(([, spent]) => spent >= CHEAPEST_SHOWN);
-  return [['graphics card', whole] as const, ...dearest].map(([name, spent]) => `${spent.toFixed(1)} ms ${name}`);
+  return [['carta graphic', whole] as const, ...dearest.map(([name, spent]) => [PART_WORDS[name] ?? name, spent] as const)].map(([name, spent]) => `${spent.toFixed(1)} ms ${name}`);
 }
 
 export function speedLines(stats: FrameStats, averageSeconds: number): readonly string[] {
   return [
-    `${Math.round(1 / averageSeconds)} fps`,
-    `${(averageSeconds * 1000).toFixed(1)} ms a frame`,
-    `${stats.stepMilliseconds.toFixed(1)} ms simulation`,
+    `${Math.round(1 / averageSeconds)} imagines/s`,
+    `${(averageSeconds * 1000).toFixed(1)} ms per imagine`,
+    `${stats.stepMilliseconds.toFixed(1)} ms de simulation`,
     `${stats.width} \u00d7 ${stats.height}`,
-    `${Math.round(stats.triangles / 1000)}k triangles`,
+    `${Math.round(stats.triangles / 1000)}k triangulos`,
     ...costLines(stats.partCosts),
   ];
 }

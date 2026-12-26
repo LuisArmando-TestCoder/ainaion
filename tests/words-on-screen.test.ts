@@ -1,4 +1,4 @@
-/** @central The words on the screen: two typefaces and no others, never a shadow behind a letter, a plate dark enough to read them over white sand, and no menu button lying over the world. */
+/** @central The words on the screen: two typefaces and no others, never a shadow behind a letter, the menu's liquid glass under every word over the world, and no menu button lying over the world. */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -10,11 +10,11 @@ const sources = [...readdirSync('src/app', { recursive: true, encoding: 'utf8' }
 const written = sources.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 const page = readFileSync('src/app/index.html', 'utf8');
 const look = readFileSync('src/app/look.css', 'utf8');
-const LEAST_CONTRAST = 4.5;
-const LAID_OVER_THE_WORLD = ['#boat', '#glider', '#portal', '#seat', '#invitation p', '#farewell', '#journey [data-tally]', '#stats', '#marks [data-words]::after'];
+
+const LAID_OVER_THE_WORLD = ['data-now', 'id="stats"', 'id="boat"', 'id="glider"', 'id="portal"', 'id="seat"', 'data-line', 'data-tally', 'data-when="walk"', 'data-when="look"'];
 
 test('no letter has a shadow', () => {
-  for (const { file, text } of written) assert.doesNotMatch(text, /text-shadow|textShadow/, `${file} puts a shadow behind letters; lay them on var(--plate) instead`);
+  for (const { file, text } of written) assert.doesNotMatch(text, /text-shadow|textShadow/, `${file} puts a shadow behind letters; lay them on glass with data-glass and data-sign instead`);
 });
 
 test('every word is set in Orbitron or Lexend', () => {
@@ -26,15 +26,14 @@ test('every word is set in Orbitron or Lexend', () => {
   }
 });
 
-const light = (channel: number): number => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-
-test('white words on their plate can be read over white sand', () => {
-  const [red, green, blue, strength] = look.match(/--plate: rgba\(([^)]+)\)/)![1]!.split(',').map(Number) as [number, number, number, number];
-  const [r, g, b] = [red, green, blue].map((channel) => light((channel * strength + 255 * (1 - strength)) / 255)) as [number, number, number];
-  assert.ok(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= LEAST_CONTRAST);
-  const plated = page.split('\n').find((line) => line.includes('border-radius: 1.1em; background: var(--plate)')) ?? '';
-  for (const words of LAID_OVER_THE_WORLD) assert.ok(plated.includes(words.split(' ')[0]!), `${words} has no plate`);
-  for (const words of ['#hour [data-now]', '#lesson', '#journey [data-line]']) assert.match(page.split('\n').find((line) => line.trim().startsWith(`${words} {`)) ?? '', /background: [^;]*var\(--plate\)/, `${words} has no plate`);
+test('every word that lies over the world lies on glass, and never on a flat plate', () => {
+  for (const { file, text } of written) assert.doesNotMatch(text, /--plate/, `${file} paints a plate; use data-glass and data-sign instead`);
+  for (const place of LAID_OVER_THE_WORLD) {
+    const tag = page.match(new RegExp(`<[a-z]+ [^>]*${place}[^>]*>`))?.[0] ?? '';
+    assert.match(tag, /data-glass="card"/, `${place} has no glass`);
+    assert.match(tag, /data-sign/, `${place} is not marked as a sign, so its glass is missing while the menu is closed`);
+  }
+  assert.equal((page.match(/data-mark="(rock|toward|home)"><b data-glass="card" data-sign>/g) ?? []).length, 3, 'a distance in flight has no glass');
 });
 
 const filmic = (light: number): number => (light * (2.51 * light + 0.03)) / (light * (2.43 * light + 0.59) + 0.14);

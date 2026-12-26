@@ -10,7 +10,7 @@ import {
 const record = createRecord(readFileSync('assets/matter/names.txt', 'utf8'));
 const listAtoms = (formula: string): string[] => [...formula.matchAll(/([A-Z][a-z]?)(\d*)/g)].flatMap(([, symbol, count]) => Array.from({ length: Number(count || 1) }, () => symbol!));
 const bestOf = (formula: string, staysWhole = true, celsius = ROOM_CELSIUS): Molecule => assemble(listAtoms(formula), { staysWhole, celsius })[0]!.molecule;
-const NAMES = { H2O: 'water', CO2: 'carbon dioxide', CH4: 'methane', NH3: 'ammonia', C6H6: 'benzene', C2H6O: 'ethanol', H2SO4: 'sulfuric acid', NaCl: 'sodium chloride' } as const;
+const NAMES = { H2O: 'aqua', CO2: 'dioxydo de carbon', CH4: 'methano', NH3: 'ammoniaco', C6H6: 'benzene', C2H6O: 'ethanol', H2SO4: 'acido sulfuric', NaCl: 'chloruro de natrium' } as const;
 const ANGLES = [['H2O', 104.5], ['NH3', 106.7], ['CH4', 109.5], ['CO2', 180], ['BF3', 120], ['SO2', 119]] as const;
 const LIVE_STEPS = 400;
 const COOLING_STEPS = 110;
@@ -50,7 +50,7 @@ test('a ring opens without a tangle, whatever the shake', () => {
 
 test('in a flame, methane and oxygen become water and carbon dioxide, and give heat', () => {
   const burnt = bestOf('CH4O4', false, FLAME_CELSIUS);
-  assert.deepEqual(splitMolecules(burnt).map((part) => record.find(identityOf(part))?.name).sort(), ['carbon dioxide', 'water', 'water']);
+  assert.deepEqual(splitMolecules(burnt).map((part) => record.find(identityOf(part))?.name).sort(), ['aqua', 'aqua', 'dioxydo de carbon']);
   assert.ok(holdingOf(burnt).total > holdingOf(bestOf('CH4')).total + 2 * holdingOf(bestOf('O2')).total + 700);
 });
 

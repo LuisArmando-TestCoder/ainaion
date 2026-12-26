@@ -52,7 +52,7 @@ async function open(): Promise<void> {
   const targets = createSceneTargetCache(device);
   const backdrop = createBackdrop(device);
   const night = backdrop.bind({ buffer: frame });
-  const stopwatch = createStopwatch(device);
+  const stopwatch = createStopwatch<string>(device);
   const viewerAt = (seconds: number): Vec3 => scale(darkNear(FIRST_HOME, sunDirection(seconds)), PLANET.radius);
   const shoal = createMedusaShoal(MEDUSA_FLOCKS, { skyline: () => PLANET.radius, closed: [] }, viewerAt(OPENS_AT), OPENS_AT);
   const medusas = createMedusaPass(device, frame, noise, shoal.medusas, createHallAir(device));
@@ -112,7 +112,7 @@ async function open(): Promise<void> {
     stopwatch.part('medusa');
     medusas.draw(encoder, view, scene, picture);
     stopwatch.part('finish');
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, ember: 0, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, glass: [], ember: 0, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

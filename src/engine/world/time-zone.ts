@@ -8,14 +8,14 @@ export const TIME_ZONE = { hours: 24, poleMetres: 80 } as const;
 
 function zoneName(position: Vec3, home: Vec3): string {
   const ahead = Math.round(hoursAhead(position, home));
-  if (ahead === 0) return 'Home time';
-  return Math.abs(ahead) === TIME_ZONE.hours / 2 ? `Home \u00b1${Math.abs(ahead)} h` : `Home ${ahead > 0 ? '+' : '\u2212'}${Math.abs(ahead)} h`;
+  if (ahead === 0) return 'Hora de casa';
+  return Math.abs(ahead) === TIME_ZONE.hours / 2 ? `Casa \u00b1${Math.abs(ahead)} h` : `Casa ${ahead > 0 ? '+' : '\u2212'}${Math.abs(ahead)} h`;
 }
 
 export function timeZoneAt(position: Vec3, home: Vec3, seed: number): string {
   const direction = normalize(position);
-  if (metresFromMount(seed, direction) < MOUNT.reach) return 'Mount Olympus';
+  if (metresFromMount(seed, direction) < MOUNT.reach) return 'Monte Olympo';
   const towardsPole = dot(direction, SKY_FRAME.axis);
-  if (Math.abs(towardsPole) > Math.cos(TIME_ZONE.poleMetres / PLANET.radius)) return towardsPole > 0 ? 'North Pole' : 'South Pole';
+  if (Math.abs(towardsPole) > Math.cos(TIME_ZONE.poleMetres / PLANET.radius)) return towardsPole > 0 ? 'Polo Nord' : 'Polo Sud';
   return zoneName(direction, home);
 }

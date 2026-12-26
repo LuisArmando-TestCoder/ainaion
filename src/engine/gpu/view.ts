@@ -73,6 +73,7 @@ export interface FrameView {
   readonly revealing: RevealingTreeShown | undefined;
   readonly trees: readonly Plot[];
   readonly prism: PrismShown | undefined;
+  readonly glass: readonly GlassPanel[];
   readonly treeRage: number;
   readonly whiteness: number;
   readonly rush: Rush;
@@ -105,8 +106,6 @@ export interface GlassPanel {
 export interface PrismShown {
   readonly openness: number;
   readonly seconds: number;
-  readonly glass: readonly GlassPanel[];
-  readonly glassStrength: number;
 }
 
 export interface WendigoCopy {
@@ -151,6 +150,7 @@ export interface RenderStats {
 
 export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall', 'traces'] as const;
 export type PassName = (typeof PASSES)[number];
+export type PartName = PassName | 'fog and choosing' | 'land, plants and beasts';
 
 export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'glider', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'snowfall', 'traces']);
 export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'figure', 'brea', 'portal', 'finish']);

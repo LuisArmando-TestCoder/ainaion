@@ -100,10 +100,10 @@ test('any balls and edges a page knows only while it runs become a picture', () 
 });
 
 test('the glass is told where each tile lies on the screen it is drawn on', () => {
-  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.5, lit: 1 }], 1000, 500, 0.5);
+  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.25, lit: 1 }], 1000, 500);
   assert.equal(packed.length, GLASS_FLOATS);
   assert.deepEqual([...packed.slice(4, 11)].map((value) => Number(value.toFixed(3))), [500, 125, 100, 50, 25, 0.25, 1]);
-  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10, 1).length, GLASS_FLOATS);
+  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10).length, GLASS_FLOATS);
 });
 
 test('pictures share any room without leaving it, and grow with it', () => {
@@ -178,10 +178,10 @@ test('any balls and edges a page knows only while it runs become a picture', () 
 });
 
 test('the glass is told where each tile lies on the screen it is drawn on', () => {
-  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.5, lit: 1 }], 1000, 500, 0.5);
+  const packed = packGlass([{ x: 0.5, y: 0.25, width: 0.1, height: 0.1, corner: 0.5, strength: 0.25, lit: 1 }], 1000, 500);
   assert.equal(packed.length, GLASS_FLOATS);
   assert.deepEqual([...packed.slice(4, 11)].map((value) => Number(value.toFixed(3))), [500, 125, 100, 50, 25, 0.25, 1]);
-  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10, 1).length, GLASS_FLOATS);
+  assert.equal(packGlass(Array.from({ length: 90 }, () => ({ x: 0, y: 0, width: 1, height: 1, corner: 0, strength: 1, lit: 0 })), 10, 10).length, GLASS_FLOATS);
 });
 
 test('pictures share any room without leaving it, and grow with it', () => {

@@ -1,4 +1,6 @@
 /** @central The names people have given to molecules, with facts they measured. A name is found by fingerprint only after physics has made the molecule; it never decides what forms. */
+import { chemicalName } from './naming/interlingua.ts';
+
 export interface Known {
   readonly name: string;
   readonly compound: number | undefined;
@@ -24,7 +26,7 @@ export function createRecord(text: string): Record {
       const line = lines.get(identity);
       if (line === undefined) return undefined;
       const [name, compound, melts, boils, ignites, burnsFrom, warming] = line.split('|');
-      return { name: name!, compound: numberIn(compound), melts: numberIn(melts), boils: numberIn(boils), ignites: numberIn(ignites), burnsFrom: numberIn(burnsFrom), warming: numberIn(warming) };
+      return { name: chemicalName(name!), compound: numberIn(compound), melts: numberIn(melts), boils: numberIn(boils), ignites: numberIn(ignites), burnsFrom: numberIn(burnsFrom), warming: numberIn(warming) };
     },
   };
 }

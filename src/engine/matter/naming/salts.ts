@@ -66,7 +66,7 @@ const NUMERALS = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'] as cons
 
 function metalText(symbol: string, count: number, pairs: number, isCounted: boolean): string {
   const element = elementOf(symbol);
-  return `${several(count)}${element.name.toLowerCase()}${steadyCharge(element) === undefined && !isCounted ? `(${NUMERALS[pairs]})` : ''}`;
+  return `${several(count)}${element.english.toLowerCase()}${steadyCharge(element) === undefined && !isCounted ? `(${NUMERALS[pairs]})` : ''}`;
 }
 
 export function saltName(molecule: Molecule): string | undefined {

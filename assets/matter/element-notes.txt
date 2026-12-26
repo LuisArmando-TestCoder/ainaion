@@ -1,118 +1,118 @@
-H|Burns to water and lifts rockets. One shared pair fills it.
-He|Shares with nothing. Cools magnets and fills balloons.
-Li|Gives its outer electron away; carries charge in batteries.
-Be|Stiff and light metal that lets X-rays through. Its dust is poisonous.
-B|Always short of electrons, so it hardens glass and catches neutrons.
-C|Four equal bonds, and it chains with itself without end. The frame of life.
-N|Locks into triple pairs. Forcing it out of them stores energy, for food or for blasts.
-O|Pulls electrons from almost everything. Fire, rust and breath are its work.
-F|The strongest pull of all. It takes an electron from nearly any atom it meets.
-Ne|Shares with nothing. Glows red orange in a lit tube.
-Na|Soft metal that bursts into flame in water; half of table salt.
-Mg|Burns white and bright. Sits at the heart of the green in leaves.
-Al|Light metal that seals itself under its own oxide.
-Si|Builds sand, stone and glass with oxygen, and chips on its own.
-P|Carries energy inside every living cell, and burns in air.
-S|Rings of eight when alone. Smells once it holds hydrogen.
-Cl|Greedy gas that kills germs, and calm once it is in salt.
-Ar|Shares with nothing. Shields hot metal while it is welded.
-K|Moves nerve signals and feeds plants. Burns violet.
-Ca|Hardens bone, shell, chalk and cement.
-Sc|Makes aluminium stronger with a pinch.
-Ti|As strong as steel at half the weight. Its oxide is the white in paint.
-V|Toughens steel and changes colour with every electron it loses.
-Cr|Shines, resists rust, and colours rubies red.
-Mn|Splits water inside leaves, and hardens steel.
-Fe|The end point of burning stars. Magnetic, and carries oxygen in blood.
-Co|Blue in glass, magnetic, and the centre of vitamin B12.
-Ni|Resists rust and helps hydrogen onto other molecules.
-Cu|Carries current and heat. Turns green in air.
-Zn|Rusts first so that steel does not. Needed by enzymes.
-Ga|Melts in the hand. Makes light in LEDs.
-Ge|An early chip material, clear to infrared light.
-As|Poison, because it passes for phosphorus inside cells.
-Se|Conducts more when light falls on it.
-Br|A red liquid. Slows fire inside plastics.
-Kr|Almost never shares; fluorine can force it.
-Rb|Keeps time in atomic clocks. Burns on contact with air.
-Sr|Red in fireworks. Bone takes it for calcium.
-Y|Part of lasers and superconductors.
-Zr|Hardly notices neutrons, so it wraps reactor fuel.
-Nb|Superconducts in the magnets of scanners.
-Mo|Keeps steel strong when hot, and lets bacteria catch nitrogen.
-Tc|Has no stable form. Lights up organs in medical scans.
-Ru|Hardens platinum and helps build molecules.
-Rh|Cleans exhaust gases.
-Pd|Soaks up hundreds of times its volume of hydrogen.
-Ag|Carries current better than any other metal. Stops bacteria.
-Cd|Poison that yellow paint and old batteries share.
-In|Clear and conducting as an oxide: every touch screen.
-Sn|Coats cans and joins circuits.
-Sb|Slows fire and hardens lead.
-Te|Turns heat straight into current.
-I|Violet vapour that cleans wounds. The thyroid needs it.
-Xe|A noble gas that gives in to fluorine. Pushes ion engines.
-Cs|Its electron defines the second.
-Ba|Blocks X-rays. Green in fireworks.
-La|Bends light in lenses and stores hydrogen.
-Ce|Sparks in lighters, and polishes glass.
-Pr|Yellow green in glass and in goggles for welders.
-Nd|The strongest permanent magnets.
-Pm|Has no stable form. It glows.
-Sm|Magnets that stay strong when hot.
-Eu|Red light in screens and in the marks on banknotes.
-Gd|Shows up in magnetic scans and swallows neutrons.
-Tb|Green light in screens and lamps.
-Dy|Keeps magnets strong in the heat of a motor.
-Ho|The most magnetic atom of all.
-Er|Renews light inside long glass fibres.
-Tm|Gives a small, steady source of X-rays.
-Yb|Runs the steadiest clocks yet made.
-Lu|Helps scanners see tumours.
-Hf|Swallows neutrons, and insulates gates in chips.
-Ta|The body accepts it. Stores charge in phones.
-W|The highest melting point of any metal.
-Re|Keeps jet blades from creeping when hot.
-Os|The densest element.
-Ir|Nearly nothing corrodes it. A thin layer of it marks the end of the dinosaurs.
-Pt|Lets others react on its surface and leaves unchanged.
-Au|Never rusts. Its colour comes from electrons near the speed of light.
-Hg|A metal that is liquid, for the same reason gold is yellow. Poison.
-Tl|Poison without taste.
-Pb|Stops radiation and harms nerves.
-Bi|Nearly stable: it outlasts the universe many times over.
-Po|Gives off alpha rays and warms itself.
-At|The rarest natural element on Earth.
-Rn|A radioactive gas that seeps out of rock.
-Fr|Lasts minutes.
-Ra|Once painted on watch hands to glow.
-Ac|Glows blue in the dark.
-Th|Could feed reactors. Lasts billions of years.
-Pa|Rare, poisonous and radioactive.
-U|Splits, and sets others splitting. Heavy fuel.
-Np|Forms in reactors from uranium.
-Pu|Powers probes far from the sun with its own heat.
-Am|Sits in smoke alarms.
-Cm|Hot enough to glow. Rode to Mars to read rocks.
-Bk|Made by the microgram.
-Cf|Throws out neutrons, enough to start a reactor.
-Es|First seen in the dust of a hydrogen bomb.
-Fm|Found in the same dust.
-Md|Made one atom at a time.
-No|Made one atom at a time.
-Lr|Made one atom at a time.
-Rf|Lasts minutes to hours.
-Db|Its longest form lasts about a day.
-Sg|Lasts minutes.
-Bh|Lasts seconds to minutes.
-Hs|Lasts seconds.
-Mt|Lasts seconds.
-Ds|Lasts seconds.
-Rg|Lasts seconds to minutes.
-Cn|Perhaps a gas, though its column is metal.
-Nh|Lasts seconds.
-Fl|Lasts seconds.
-Mc|Lasts under a second.
-Lv|Lasts a fraction of a second.
-Ts|Lasts a fraction of a second.
-Og|Lasts under a thousandth of a second. A handful of atoms were ever made.
+H|Arde a aqua e leva rocchettas. Un par compartite lo completa.
+He|Comparti con nemo. Refresca magnetes e plena ballones.
+Li|Da via su electron exterior; porta carga in batterias.
+Be|Metallo rigide e legier que lassa passar le radios X. Su pulvere es venenose.
+B|Sempre manca de electrones, dunque illo indura vitro e capta neutrones.
+C|Quatro ligamines equal, e illo forma catenas con se mesme sin fin. Le ossatura del vita.
+N|Se serra in pares triple. Fortiar lo foras de illos accumula energia, pro alimento o pro explosiones.
+O|Attrahe electrones ab quasi toto. Foco, ferrugine e respiration es su obra.
+F|Le attraction le plus forte de totes. Illo prende un electron de quasi omne atomo que illo incontra.
+Ne|Comparti con nemo. Luce rubie e orange in un tubo electric.
+Na|Metallo molle que se inflamma in aqua; medietate del sal de tabula.
+Mg|Arde blanc e brillante. Es in le corde del verde del folios.
+Al|Metallo legier que se sigilla sub su proprie oxydo.
+Si|Construe arena, petra e vitro con oxygeno, e microcircuitos sol.
+P|Porta energia intra cata cellula vive, e arde in aere.
+S|Anellos de octo quando sol. Ha mal odor quando illo tene hydrogeno.
+Cl|Gas avide que occide microbios, e calme quando illo es in sal.
+Ar|Comparti con nemo. Protege metallo calide durante le soldatura.
+K|Move le signales del nervos e nutri plantas. Arde violette.
+Ca|Indura ossos, conchas, creta e cemento.
+Sc|Un pauco de illo rende le aluminium plus forte.
+Ti|Tanto forte como aciero con le medietate del peso. Su oxydo es le blanc del pictura.
+V|Rende le aciero plus tenace e cambia color con cata electron que illo perde.
+Cr|Brilla, resiste al ferrugine, e colora rubies de rubie.
+Mn|Finde aqua intra folios, e indura aciero.
+Fe|Le puncto final del stellas que arde. Magnetic, e porta oxygeno in le sanguine.
+Co|Blau in vitro, magnetic, e le centro del vitamina B12.
+Ni|Resiste al ferrugine e adjuta hydrogeno a unir se a altere moleculas.
+Cu|Conduce currente e calor. Deveni verde in le aere.
+Zn|Se corrode primo a fin que le aciero non lo face. Le enzymas lo require.
+Ga|Funde in le mano. Face lumine in LEDs.
+Ge|Un del prime materiales de circuitos, transparente al lumine infrarubie.
+As|Veneno, proque illo passa pro phosphoro intra cellulas.
+Se|Conduce plus quando lumine cade super illo.
+Br|Un liquido rubie. Retarda le foco intra plasticos.
+Kr|Quasi nunquam comparti; fluor pote fortiar lo.
+Rb|Mesura le tempore in horologios atomic. Arde al contacto con aere.
+Sr|Rubie in focos artificial. Le osso lo prende pro calcium.
+Y|Parte de lasers e superconductores.
+Zr|Quasi non remarca neutrones, dunque illo inveloppa le combustibile de reactores.
+Nb|Superconductor in le magnetes de scanners.
+Mo|Mantene le aciero forte quando calide, e permitte a bacterios captar nitrogeno.
+Tc|Non ha un forma stabile. Illumina organos in examines medical.
+Ru|Indura platino e adjuta a construer moleculas.
+Rh|Netta le gases de escappamento.
+Pd|Absorbe hydrogeno a centos de vices su volumine.
+Ag|Conduce currente melio que omne altere metallo. Arresta bacterios.
+Cd|Veneno del pictura jalne e del ancian batterias.
+In|Transparente e conductor como oxydo: cata schermo tactile.
+Sn|Coperi cannas e uni circuitos.
+Sb|Retarda le foco e indura plumbo.
+Te|Converte calor directemente in currente.
+I|Vapor violette que netta vulneres. Le glandula thyroide lo require.
+Xe|Un gas nobile que cede al fluor. Propelle motores de iones.
+Cs|Su electron defini le secunda.
+Ba|Bloca radios X. Verde in focos artificial.
+La|Curva lumine in lentes e guarda hydrogeno.
+Ce|Da scintillas in accenditores, e poli vitro.
+Pr|Verde jalne in vitro e in le berillos de soldatores.
+Nd|Le magnetes permanente le plus forte.
+Pm|Non ha un forma stabile. Illo luce.
+Sm|Magnetes que resta forte quando calide.
+Eu|Lumine rubie in schermos e in le marcas de billetes de banca.
+Gd|Se vide in examines magnetic e ingluti neutrones.
+Tb|Lumine verde in schermos e lampas.
+Dy|Mantene magnetes forte in le calor de un motor.
+Ho|Le atomo le plus magnetic de totes.
+Er|Renova lumine intra longe fibras de vitro.
+Tm|Da un parve fonte constante de radios X.
+Yb|Move le horologios le plus constante jammais facite.
+Lu|Adjuta scanners a vider tumores.
+Hf|Ingluti neutrones, e isola portas in microcircuitos.
+Ta|Le corpore lo accepta. Guarda carga in telephonos.
+W|Le puncto de fusion le plus alte de omne metallo.
+Re|Impedi que le palas de motores a reaction se deforma quando calide.
+Os|Le elemento le plus dense.
+Ir|Quasi nihil lo corrode. Un strato fin de illo marca le fin del dinosauros.
+Pt|Lassa alteres reager super su superficie e resta sin cambio.
+Au|Nunquam se oxyda. Su color veni de electrones quasi tanto rapide como le lumine.
+Hg|Un metallo que es liquide, per le mesme ration que auro es jalne. Veneno.
+Tl|Veneno sin gusto.
+Pb|Arresta radiation e face mal al nervos.
+Bi|Quasi stabile: illo dura multe vices plus que le universo.
+Po|Emitte radios alpha e se caleface mesme.
+At|Le elemento natural le plus rar del Terra.
+Rn|Un gas radioactive que exi del rocca.
+Fr|Dura minutas.
+Ra|Un tempore pingite super horologios pro lucer.
+Ac|Luce blau in le obscuro.
+Th|Poterea alimentar reactores. Dura milliardos de annos.
+Pa|Rar, venenose e radioactive.
+U|Se finde, e face finder se alteres. Combustibile pesante.
+Np|Se forma in reactores ab uranium.
+Pu|Alimenta sondas lontan del sol con su proprie calor.
+Am|Se trova in detectores de fumo.
+Cm|Tanto calide que illo luce. Viagiava a Marte pro leger roccas.
+Bk|Facite per microgrammas.
+Cf|Emitte neutrones, satis pro initiar un reactor.
+Es|Vidite primo in le pulvere de un bomba de hydrogeno.
+Fm|Trovate in le mesme pulvere.
+Md|Facite un atomo a vice.
+No|Facite un atomo a vice.
+Lr|Facite un atomo a vice.
+Rf|Dura minutas usque a horas.
+Db|Su forma le plus longe dura circa un die.
+Sg|Dura minutas.
+Bh|Dura secundas usque a minutas.
+Hs|Dura secundas.
+Mt|Dura secundas.
+Ds|Dura secundas.
+Rg|Dura secundas usque a minutas.
+Cn|Forsan un gas, ben que su columna es metallo.
+Nh|Dura secundas.
+Fl|Dura secundas.
+Mc|Dura minus que un secunda.
+Lv|Dura un fraction de secunda.
+Ts|Dura un fraction de secunda.
+Og|Dura minus que un millesimo de secunda. Solmente alicun atomos ha essite facite.

@@ -68,7 +68,7 @@ const breaksOn = (name, slide, slides, least) => {
     if (!each.matches('.slides') && [overflowX, overflowY].some((overflow) => overflow === 'auto' || overflow === 'scroll')) broken.add(`${each.className || each.tagName} can scroll`);
   }
   if (Math.abs(room.getBoundingClientRect().left + slide * edge.width) > 1) broken.add('the slide does not stand still in the window');
-  if (lab.querySelector('[data-part="count"]').textContent !== `${slide + 1} of ${slides}`) broken.add(`the number reads "${lab.querySelector('[data-part="count"]').textContent}"`);
+  if (lab.querySelector('[data-part="count"]').textContent !== `${slide + 1} de ${slides}`) broken.add(`the number reads "${lab.querySelector('[data-part="count"]').textContent}"`);
   if (lab.querySelectorAll('.lab-count [data-passed]').length !== slide + 1 || lab.querySelectorAll('.lab-count i').length !== slides) broken.add('the progress line does not match the number');
   const words = [...lab.querySelectorAll('.lab-close, .slide-names, .lab-count')].flatMap(wordsIn).concat(wordsIn(sheet));
   if (!wordsIn(sheet).length && ![...sheet.querySelectorAll('.piece svg')].some((drawing) => isHere(drawing.getBoundingClientRect()))) broken.add('the slide is empty');
@@ -127,8 +127,8 @@ async function turnAtoms(where) {
   for (let slide = 0; slide < before.slides; slide++) {
     const now = await page.evaluate(pickerNow);
     if (now.molecule !== before.molecule || now.page !== before.page) failures.push(`${where} atoms ${slide + 1}: turning the atoms moved the molecule or the page, from ${before.molecule} on ${before.page} to ${now.molecule} on ${now.page}`);
-    if (now.atoms !== `${slide + 1} of ${before.slides}`) failures.push(`${where} atoms ${slide + 1} of ${before.slides}: the number reads "${now.atoms}"`);
-    const broken = await page.evaluate(breaksOn, 'molecule', 0, Number(before.page.split(' of ')[1]), LEAST);
+    if (now.atoms !== `${slide + 1} de ${before.slides}`) failures.push(`${where} atoms ${slide + 1} of ${before.slides}: the number reads "${now.atoms}"`);
+    const broken = await page.evaluate(breaksOn, 'molecule', 0, Number(before.page.split(' de ')[1]), LEAST);
     failures.push(...broken.map((each) => `${where} atoms ${slide + 1} of ${before.slides}: ${each}`));
     if (PICTURES && slide === 1) await page.screenshot({ path: `${PICTURES}/${where}-more-atoms.png` });
     if (before.slides > 1) await page.click('[data-pick="1"]');

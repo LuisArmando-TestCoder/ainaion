@@ -77,7 +77,7 @@ test('the picture has room for every atom and every pair a full bench can hold',
   assert.ok(BENCH.mostAtoms * pairsPerAtom <= MOLECULE_PICTURE.mostBonds);
 });
 
-const FAMOUS = [['sugar (sucrose)', { C: 12, H: 22, O: 11 }], ['caffeine', { C: 8, H: 10, N: 4, O: 2 }], ['aspirin', { C: 9, H: 8, O: 4 }], ['acetone', { C: 3, H: 6, O: 1 }], ['ethanol', { C: 2, H: 6, O: 1 }]] as const;
+const FAMOUS = [['sucro (sucrosa)', { C: 12, H: 22, O: 11 }], ['caffeina', { C: 8, H: 10, N: 4, O: 2 }], ['aspirina', { C: 9, H: 8, O: 4 }], ['acetona', { C: 3, H: 6, O: 1 }], ['ethanol', { C: 2, H: 6, O: 1 }]] as const;
 for (const [name, recipe] of FAMOUS) {
   test(`the atoms of ${name} give it at once, and what loose atoms find is offered beside it`, () => {
     const { catalogue, hold, bench } = openBench();

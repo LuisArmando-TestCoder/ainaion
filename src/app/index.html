@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ia">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,9 +11,9 @@ __LOOK__
   #world:active { cursor: grabbing; }
   .corner { position: fixed; z-index: 2; }
   #hour, #sky, #stats, #ways, #marks, [data-tally], #lesson :is(small, h3, button, [data-watch]) { font-family: var(--signs); font-weight: 500; }
-  :is(#boat, #glider, #portal, #seat, #invitation p) span, #farewell span, #journey [data-tally]:not(:empty), #stats:not(:empty), #hour [data-day] small, #marks [data-words]::after { padding: 0.45em 1.1em; border-radius: 1.1em; background: var(--plate); }
-  :is(#hour [data-day] small, #marks [data-words]::after) { padding: 0.25em 0.6em; }
-  :is(#invitation p, #farewell) span { display: inline-block; }
+  [data-sign] { padding: 0.45em 1.1em; }
+  #marks [data-sign] { padding: 0.25em 0.8em; }
+  #farewell span { display: inline-block; }
   .top { top: var(--edge); }
   .left { left: var(--edge); }
   .right { right: var(--edge); text-align: right; }
@@ -28,7 +28,7 @@ __LOOK__
   #hour[data-held] [data-day] { opacity: 0.94; }
   #hour [data-day] small { position: absolute; bottom: 0.35em; translate: -50% 0; font-size: var(--small); line-height: 1; opacity: 0.85; }
   #hour [data-day] small::before { content: ""; position: absolute; left: 50%; bottom: 1.35em; width: 1px; height: 0.45em; background: currentColor; }
-  #hour [data-now] { position: absolute; white-space: nowrap; top: 50%; left: 50%; padding: 0 0.8em; font-weight: 500; line-height: calc(var(--tall) - 2 * var(--rim)); border-radius: 999px; background: var(--plate); translate: calc(-50% + var(--slid, 0px)) -50%; transition: translate 0.45s var(--slides), background-color 0.3s, color 0.3s, box-shadow 0.3s; }
+  #hour [data-now] { position: absolute; white-space: nowrap; top: 50%; left: 50%; padding: 0 0.8em; font-weight: 500; line-height: calc(var(--tall) - 2 * var(--rim)); border-radius: 999px; translate: calc(-50% + var(--slid, 0px)) -50%; transition: translate 0.45s var(--slides), background-color 0.3s, color 0.3s, box-shadow 0.3s; }
   #hour[data-held] [data-now] { color: #10131c; background: rgba(255, 255, 255, 0.95); box-shadow: 0 2px 14px rgba(0, 0, 0, 0.4); transition: background-color 0.3s, color 0.3s, box-shadow 0.3s; }
   #hour [data-now] small { margin-left: 0.6em; font-size: var(--small); opacity: 0.85; }
   #hour[data-held] [data-now] small { display: none; }
@@ -81,25 +81,25 @@ __LOOK__
   #journey { opacity: 0; transition: opacity 0.8s; }
   #journey[data-shown] { opacity: 1; }
   #journey p { width: fit-content; margin: 0 auto; }
-  #journey [data-line] { padding: 0.45em 1.1em; border-radius: 1.1em; background: linear-gradient(#fff, #fff) left bottom / calc(var(--held, 0) * 100%) 2px no-repeat var(--plate); }
-  #journey [data-tally] { margin-top: 0.5em; font-size: var(--small); opacity: 0.85; white-space: pre-wrap; }
+  #journey [data-line] { background: linear-gradient(#fff, #fff) 1.1em calc(100% - 0.3em) / calc(var(--held, 0) * (100% - 2.2em)) 2px no-repeat; }
+  #journey [data-tally] { margin-top: 0.5em; font-size: var(--small); white-space: pre-wrap; }
   body[data-menu="open"] #journey, body:not([data-ending="free"]) #journey { visibility: hidden; }
   #marks { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   #marks i { position: absolute; left: 0; top: 0; width: 0; height: 0; font-style: normal; }
   #marks i::before { content: ""; position: absolute; translate: -50% -50%; }
-  #marks i::after { content: attr(data-words); position: absolute; white-space: nowrap; font-size: var(--small); }
+  #marks b { position: absolute; white-space: nowrap; font-size: var(--small); }
   #marks [data-mark="aim"]::before { width: 22px; height: 22px; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: radial-gradient(circle, #fff 1.6px, transparent 2.4px); box-shadow: 0 0 6px rgba(0, 0, 0, 0.35), inset 0 0 6px rgba(0, 0, 0, 0.35); }
   #marks [data-mark="rock"]::before { width: var(--size, 26px); height: var(--size, 26px); border: 1.5px solid #8fe3ff; border-radius: 50%; mask: conic-gradient(#000 12%, transparent 12% 38%, #000 38% 62%, transparent 62% 88%, #000 88%); }
-  #marks [data-mark="rock"]::after { left: calc(var(--size, 26px) / 2 + 8px); top: -0.6em; color: #c9f1ff; }
+  #marks [data-mark="rock"] b { left: calc(var(--size, 26px) / 2 + 8px); top: -0.6em; color: #c9f1ff; }
   #marks [data-mark="home"]::before { width: 11px; height: 11px; border: 1.5px solid #ffd9a0; rotate: 45deg; }
-  #marks [data-mark="home"]::after { left: 14px; top: -0.6em; color: #ffe6c2; }
+  #marks [data-mark="home"] b { left: 14px; top: -0.6em; color: #ffe6c2; }
   #marks [data-mark="toward"]::before { width: 7px; height: 7px; border: 1.5px solid #8fe3ff; border-radius: 50%; }
-  #marks [data-mark="toward"]::after { left: 12px; top: -0.6em; color: #c9f1ff; }
-  #marks [data-side="left"]::after { left: auto; right: 14px; }
+  #marks [data-mark="toward"] b { left: 12px; top: -0.6em; color: #c9f1ff; }
+  #marks [data-side="left"] b { left: auto; right: 14px; }
   body[data-menu="open"] #marks { visibility: hidden; }
   body[data-laboratory] :is(.corner, #journey, #marks, #boat, #glider, #portal, #ways, #seat) { visibility: hidden; }
   body[data-aboard] #world { cursor: crosshair; }
-  #lesson { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--edge) + var(--dock) + 3 * var(--rim)); box-sizing: border-box; width: min(24em, 100vw - 2 * var(--edge)); max-height: calc(100vh - 2 * var(--edge) - var(--dock) - 6 * var(--rim)); padding: 1.1em 1.25em; border-radius: 24px; background: var(--plate); font-size: clamp(13px, 1.95vmin, 17px); line-height: 1.45; letter-spacing: 0; }
+  #lesson { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--edge) + var(--dock) + 3 * var(--rim)); box-sizing: border-box; width: min(24em, 100vw - 2 * var(--edge)); max-height: calc(100vh - 2 * var(--edge) - var(--dock) - 6 * var(--rim)); padding: 1.1em 1.25em; border-radius: 24px; font-size: clamp(13px, 1.95vmin, 17px); line-height: 1.45; letter-spacing: 0; }
   #lesson[hidden], #lesson [hidden], body[data-menu="open"] #lesson, body[data-laboratory] #lesson { display: none; }
   #lesson p { margin: 0.6em 0 0; }
   #lesson p:empty { display: none; }
@@ -127,7 +127,7 @@ __LOOK__
   @keyframes farewell { 12%, 80% { opacity: 0.9; } }
   body[data-state="loading"] { background: #f4f6f5; }
   #invitation { position: fixed; z-index: 1; bottom: 11vh; left: var(--edge); right: var(--edge); text-align: center; color: #fff; pointer-events: none; }
-  #invitation p { margin: 0.4em 0 0; line-height: 1.4; opacity: 0; transition: opacity 0.9s; }
+  #invitation p { width: fit-content; margin: 0.4em auto 0; line-height: 1.4; opacity: 0; transition: opacity 0.9s; }
   #invitation[data-asks~="walk"] [data-when="walk"], #invitation[data-asks~="look"] [data-when="look"] { opacity: 1; }
   body[data-state="loading"] .corner { visibility: hidden; }
   body[data-state="running"] .corner { animation: arrive 1.2s; }
@@ -137,43 +137,43 @@ __LOOK__
 </head>
 <body data-state="loading" data-ending="free">
 <canvas id="world"></canvas>
-<div id="hour" class="corner top middle" role="timer" aria-label="Local hour. Tap to open the menu, drag to move time" aria-live="off"><div data-day></div><b data-now></b></div>
-<div id="stats" class="corner top right lines"></div>
+<div id="hour" class="corner top middle" role="timer" aria-label="Hora local. Tocca pro aperir le menu, trahe pro mover le tempore" aria-live="off"><div data-day></div><b data-now data-glass="card" data-sign></b></div>
+<div id="stats" class="corner top right lines" data-glass="card" data-sign></div>
 <div id="menu" role="dialog" aria-label="Menu" tabindex="-1" inert>
-  <button id="sky" class="corner top middle" data-closes data-glass="pill" data-picture="clock" aria-label="Close the menu"><span id="clock" class="lines"></span></button>
+  <button id="sky" class="corner top middle" data-closes data-glass="pill" data-picture="clock" aria-label="Clauder le menu"><span id="clock" class="lines"></span></button>
   <div class="slides" data-slides>
-    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="entries" data-beside="figure"><button data-act="resume">Resume</button><button data-act="restart">Restart</button><button data-act="classroom" data-added>Classroom</button></div><p><span data-glass="pill">Vrikshavalliyam ha, soya re vanachare</span></p></div></section>
-    <section class="slide" aria-label="Land"><div class="spread"><h2>Land</h2><div class="entries"><button data-place="sand">Sand</button><button data-place="grass">Meadow</button><button data-place="wood">Mossy wood</button><button data-place="path">Path</button><button data-place="sand-grass">Sand grass</button><button data-place="canyon">Canyon</button><button data-place="mountain">Mountain</button><button data-place="temple">Temple</button><button data-place="sierra">Sierra</button><button data-place="snow">Snow</button><button data-place="gravel">Tundra</button><button data-place="rock">Rock</button><button data-place="water">Deep water</button><button data-place="boat">Boat</button><button data-place="glider" data-added>Glider</button></div></div></section>
-    <section class="slide" aria-label="Built"><div class="spread"><h2>Built</h2><div class="entries"><button data-place="garden">Garden</button><button data-place="ruins">Sanctuary</button><button data-place="pillars">Pillars</button><button data-place="portal">Meadow portal</button><button data-place="far-portal">Snow portal</button><button data-place="stairs" data-added>Stairs</button><button data-place="cave" data-added>Cave</button><button data-place="gallery" data-added>Gallery</button></div></div></section>
-    <section class="slide" aria-label="Living"><div class="spread"><h2>Living</h2><div class="entries"><button data-place="tree">Tree of light</button><button data-place="monster">Wendigo</button><button data-place="giant">White giant</button><button data-place="little-giant" data-added>Little giant</button><button data-place="whale-rays">Sun whale</button><button data-place="medusas">Medusas</button><button data-place="nightwings" data-hour="midnight" aria-label="Butterflies at night">Butterflies</button><button data-place="nightwing-giant" data-hour="midnight" aria-label="Butterflies crossing a giant">Crossing</button><button data-place="ships">Ships</button><button data-place="ship-formation">Formation</button><button data-place="ship-stunt">Aerobatics</button><button data-place="ship-crash">Collision</button><button data-place="great-ship">Great ship</button><button data-act="laboratory">Laboratory</button></div></div></section>
-    <section class="slide" aria-label="Time"><div class="spread"><h2>Time</h2><div class="entries"><button data-hour="dawn">Dawn</button><button data-hour="noon">Noon</button><button data-hour="dusk">Dusk</button><button data-hour="midnight">Midnight</button><button data-place="evening" aria-label="Evening valley">Valley</button><button data-place="sand" data-hour="midnight" aria-label="Sand at midnight">Sand</button><button data-place="water" data-hour="midnight" aria-label="Water at midnight">Water</button><button data-place="snow" data-hour="midnight" aria-label="Snow at midnight">Snow</button><button data-place="grass" data-hour="midnight" aria-label="Meadow at midnight">Meadow</button></div></div></section>
-    <section class="slide" aria-label="World"><div class="spread"><h2>World</h2><div class="entries"><button data-cheat="sprint" aria-pressed="false">Sprint</button><button data-cheat="wind" aria-pressed="false">Wind</button><button data-cheat="rays" aria-pressed="true">Sun rays</button><button data-cheat="eyes" aria-pressed="false"><kbd>V</kbd>First person</button><button data-cheat="sound" aria-pressed="true"><kbd>M</kbd>Sound</button><button data-cheat="speed" aria-pressed="false"><kbd>P</kbd>Speed</button></div></div></section>
-    <section class="slide" aria-label="Speed"><div class="spread"><h2>Speed</h2><div class="beside"><div class="entries"><div data-picture="speedometer"></div></div><div class="figures lines" data-glass="slab" data-speed></div></div></div></section>
-    <section class="slide" aria-label="Keys"><div class="spread"><h2>Keys</h2><div class="entries"><div data-key="move"><kbd>W A S D</kbd>Move</div><div data-key="sprint"><kbd>Shift</kbd>Sprint</div><div data-key="jump"><kbd>Space</kbd>Jump</div><div data-key="slide"><kbd>C</kbd>Slide</div><div data-key="pace"><kbd>X</kbd>Walk, jog</div><div data-key="dig"><kbd>F</kbd>Dig</div><div data-key="use"><kbd>E</kbd>Use</div><div data-key="hyperdrive"><kbd>H</kbd>Hyperdrive</div><div data-key="laboratory"><kbd>L</kbd>Laboratory</div><div data-key="boat"><kbd>B Q E A D</kbd>Boat, oars</div><div data-key="glider" data-added><kbd>G J</kbd>Glider</div><div data-key="portal" data-added><kbd>T</kbd>Portal</div><div data-key="look"><kbd>Drag</kbd>Look</div><div data-key="rise"><kbd>Scroll</kbd>Rise</div></div></div></section>
+    <section class="slide" aria-label="Ainaion"><div class="spread"><h1>Ainaion</h1><div class="entries" data-beside="figure"><button data-act="resume">Continuar</button><button data-act="restart">Recomenciar</button><button data-act="classroom" data-added>Classe</button></div><p><span data-glass="pill">Vrikshavalliyam ha, soya re vanachare</span></p></div></section>
+    <section class="slide" aria-label="Terra"><div class="spread"><h2>Terra</h2><div class="entries"><button data-place="sand">Arena</button><button data-place="grass">Prato</button><button data-place="wood">Bosco</button><button data-place="path">Sentiero</button><button data-place="sand-grass">Herba</button><button data-place="canyon">Canyon</button><button data-place="mountain">Montania</button><button data-place="temple">Templo</button><button data-place="sierra">Sierra</button><button data-place="snow">Nive</button><button data-place="gravel">Tundra</button><button data-place="rock">Rocca</button><button data-place="water">Profundo</button><button data-place="boat">Barca</button><button data-place="glider" data-added>Planator</button></div></div></section>
+    <section class="slide" aria-label="Construite"><div class="spread"><h2>Construite</h2><div class="entries"><button data-place="garden">Jardin</button><button data-place="ruins">Sanctuario</button><button data-place="pillars">Pilares</button><button data-place="portal">Portal del prato</button><button data-place="far-portal">Portal del nive</button><button data-place="stairs" data-added>Scala</button><button data-place="cave" data-added>Caverna</button><button data-place="gallery" data-added>Galeria</button></div></div></section>
+    <section class="slide" aria-label="Vivente"><div class="spread"><h2>Vivente</h2><div class="entries"><button data-place="tree">Arbore rosate</button><button data-place="monster">Wendigo</button><button data-place="giant">Gigante blanc</button><button data-place="little-giant" data-added>Parve gigante</button><button data-place="whale-rays">Balena solar</button><button data-place="medusas">Medusas</button><button data-place="nightwings" data-hour="midnight" aria-label="Papiliones in le nocte">Papiliones</button><button data-place="nightwing-giant" data-hour="midnight" aria-label="Papiliones cruciante un gigante">Cruciamento</button><button data-place="ships">Naves</button><button data-place="ship-formation">Formation</button><button data-place="ship-stunt">Acrobatia</button><button data-place="ship-crash">Collision</button><button data-place="great-ship">Grande nave</button><button data-act="laboratory">Laboratorio</button></div></div></section>
+    <section class="slide" aria-label="Tempore"><div class="spread"><h2>Tempore</h2><div class="entries"><button data-hour="dawn">Alba</button><button data-hour="noon">Mediedie</button><button data-hour="dusk">Crepusculo</button><button data-hour="midnight">Medienocte</button><button data-place="evening" aria-label="Valle al vespere">Valle</button><button data-place="sand" data-hour="midnight" aria-label="Arena a medienocte">Arena</button><button data-place="water" data-hour="midnight" aria-label="Aqua a medienocte">Aqua</button><button data-place="snow" data-hour="midnight" aria-label="Nive a medienocte">Nive</button><button data-place="grass" data-hour="midnight" aria-label="Prato a medienocte">Prato</button></div></div></section>
+    <section class="slide" aria-label="Mundo"><div class="spread"><h2>Mundo</h2><div class="entries"><button data-cheat="sprint" aria-pressed="false">Currer</button><button data-cheat="wind" aria-pressed="false">Vento</button><button data-cheat="rays" aria-pressed="true">Radios del sol</button><button data-cheat="eyes" aria-pressed="false"><kbd>V</kbd>Prime persona</button><button data-cheat="sound" aria-pressed="true"><kbd>M</kbd>Sono</button><button data-cheat="speed" aria-pressed="false"><kbd>P</kbd>Velocitate</button></div></div></section>
+    <section class="slide" aria-label="Velocitate"><div class="spread"><h2>Velocitate</h2><div class="beside"><div class="entries"><div data-picture="speedometer"></div></div><div class="figures lines" data-glass="slab" data-speed></div></div></div></section>
+    <section class="slide" aria-label="Claves"><div class="spread"><h2>Claves</h2><div class="entries"><div data-key="move"><kbd>W A S D</kbd>Mover</div><div data-key="sprint"><kbd>Shift</kbd>Currer</div><div data-key="jump"><kbd>Spatio</kbd>Saltar</div><div data-key="slide"><kbd>C</kbd>Glissar</div><div data-key="pace"><kbd>X</kbd>Passo</div><div data-key="dig"><kbd>F</kbd>Excavar</div><div data-key="use"><kbd>E</kbd>Usar</div><div data-key="hyperdrive"><kbd>H</kbd>Hypersalto</div><div data-key="laboratory"><kbd>L</kbd>Atomos</div><div data-key="boat"><kbd>B Q E A D</kbd>Barca</div><div data-key="glider" data-added><kbd>G J</kbd>Planator</div><div data-key="portal" data-added><kbd>T</kbd>Portal</div><div data-key="look"><kbd>Traher</kbd>Reguardar</div><div data-key="rise"><kbd>Rolar</kbd>Ascender</div></div></div></section>
   </div>
-  <nav class="slide-names" data-glass="pill" aria-label="Slides"><button data-slide="ainaion"><span>Ainaion</span></button><button data-slide="land"><span>Land</span></button><button data-slide="built"><span>Built</span></button><button data-slide="living"><span>Living</span></button><button data-slide="time"><span>Time</span></button><button data-slide="world"><span>World</span></button><button data-slide="speed"><span>Speed</span></button><button data-slide="keys"><span>Keys</span></button><b class="status" data-status role="status"></b></nav>
+  <nav class="slide-names" data-glass="pill" aria-label="Paginas"><button data-slide="ainaion"><span>Ainaion</span></button><button data-slide="land"><span>Terra</span></button><button data-slide="built"><span>Construite</span></button><button data-slide="living"><span>Vivente</span></button><button data-slide="time"><span>Tempore</span></button><button data-slide="world"><span>Mundo</span></button><button data-slide="speed"><span>Velocitate</span></button><button data-slide="keys"><span>Claves</span></button><b class="status" data-status role="status"></b></nav>
 </div>
-<div id="farewell" role="status"><span>You belong to the Wendigo now. To begin again, press Esc or tap the hour, then choose Restart.</span></div>
-<div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"></i><i data-mark="toward"></i><i data-mark="home"></i></div>
-<section id="lesson" class="lines" data-glass="card" aria-label="Lesson" hidden>
-  <header><small>Introductory mechanics</small><nav aria-label="Questions"><button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button></nav></header>
+<div id="farewell" role="status"><span data-glass="card" data-sign>Ora tu pertine al Wendigo. Pro recomenciar, preme Esc o tocca le hora, e elige Recomenciar.</span></div>
+<div id="marks" aria-hidden="true" hidden><i data-mark="aim"></i><i data-mark="rock"><b data-glass="card" data-sign></b></i><i data-mark="toward"><b data-glass="card" data-sign></b></i><i data-mark="home"><b data-glass="card" data-sign></b></i></div>
+<section id="lesson" class="lines" data-glass="card" aria-label="Lection" hidden>
+  <header><small>Mechanica introductori</small><nav aria-label="Questiones"><button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button><button data-step="5">5</button></nav></header>
   <h3 data-title></h3>
   <p data-asks></p>
-  <div><button data-show>Throw</button><p data-watch role="timer" aria-live="off"></p></div>
+  <div><button data-show>Jectar</button><p data-watch role="timer" aria-live="off"></p></div>
   <form><label><span data-label></span><input inputmode="decimal" autocomplete="off" size="6"><span data-unit></span></label><button data-answer></button></form>
   <p data-says role="status"></p>
   <div data-hint hidden><p data-idea></p><b data-formula></b></div>
-  <footer><button data-on>Next</button><button data-hints aria-expanded="false">Show the idea</button><button data-leave>Leave the lesson</button></footer>
+  <footer><button data-on>Sequente</button><button data-hints aria-expanded="false">Monstrar le idea</button><button data-leave>Quitar le lection</button></footer>
 </section>
 <div id="hints">
-  <button id="portal" class="lines" data-help="none"><span data-when="given">The tree gives you its power over portals<br><b>T</b> opens one, the <b>arrow keys</b> choose where it leads, then walk in</span><span data-when="choose">The <b>arrow keys</b> choose where it leads, then walk in<br><b>T</b> close</span><span data-when="no-room">A portal needs level, open ground</span><span data-when="soon">The ways are still opening</span><span data-when="not-yet">Only the pink tree of the great temple gives this power</span></button>
-  <button id="boat" class="lines" data-help="none"><span data-when="board">Step into the boat <b>B</b></span><span data-when="row"><b>Q</b> pull left oar, <b>E</b> pull right oar<br><b>A</b> push left, <b>D</b> push right, <b>W</b> both, <b>S</b> both back<br><b>Shift</b> harder, <b>Space</b> brake, <b>B</b> get out</span></button>
-  <button id="glider" class="lines" data-help="none"><span data-when="take">Take the glider <b>G</b></span><span data-when="open"><b>G</b> open the glider, <b>J</b> staff in hand</span><span data-when="leap">Run and leap off the edge, <b>G</b> fold</span><span data-when="fly"><b>A</b> <b>D</b> bank, <b>W</b> dive, <b>S</b> pull up, <b>Space</b> flare<br><b>G</b> fold</span></button>
-  <button id="seat" class="lines" data-help="none"><span data-when="sit">Sit down <b>E</b></span><span data-when="rise">Move to get up, <b>Drag</b> to look around</span></button>
-  <div id="journey" role="status"><p data-line></p><p data-tally></p></div>
-  <div id="ways" aria-label="Where the portal leads" hidden><button data-way="last" data-glass="tile" data-added aria-pressed="false" hidden>Last portal</button><button data-way="garden" data-glass="tile" data-added aria-pressed="false" hidden>Garden</button><button data-way="wood" data-glass="tile" data-added aria-pressed="false" hidden>Mossy wood</button><button data-way="sand" data-glass="tile" data-added aria-pressed="false" hidden>Sand</button><button data-way="snow" data-glass="tile" data-added aria-pressed="false" hidden>Snow</button><button data-way="canyon" data-glass="tile" data-added aria-pressed="false" hidden>Canyon</button><button data-way="mountain" data-glass="tile" data-added aria-pressed="false" hidden>Mountain</button><button data-way="temple" data-glass="tile" data-added aria-pressed="false" hidden>Temple</button><button data-way="sierra" data-glass="tile" data-added aria-pressed="false" hidden>Sierra</button><button data-way="water" data-glass="tile" data-added aria-pressed="false" hidden>Shore</button><button data-way="tree" data-glass="tile" data-added aria-pressed="false" hidden>Tree of light</button></div>
+  <button id="portal" class="lines" data-glass="card" data-sign data-help="none"><span data-when="given">Le arbore te da su poter super le portales<br><b>T</b> aperi un, le <b>claves de sagitta</b> elige ubi illo duce, postea entra</span><span data-when="choose">Le <b>claves de sagitta</b> elige ubi illo duce, postea entra<br><b>T</b> claude lo</span><span data-when="no-room">Un portal require terra plan e aperte</span><span data-when="soon">Le vias ancora se aperi</span><span data-when="not-yet">Solmente le arbore rosate del grande templo da iste poter</span></button>
+  <button id="boat" class="lines" data-glass="card" data-sign data-help="none"><span data-when="board">Entra in le barca <b>B</b></span><span data-when="row"><b>Q</b> tira le remo sinistre, <b>E</b> tira le remo dextre<br><b>A</b> pulsa le sinistre, <b>D</b> pulsa le dextre, <b>W</b> ambe avante, <b>S</b> ambe a retro<br><b>Shift</b> plus forte, <b>Spatio</b> frena, <b>B</b> exi</span></button>
+  <button id="glider" class="lines" data-glass="card" data-sign data-help="none"><span data-when="take">Prende le planator <b>G</b></span><span data-when="open"><b>G</b> aperi le planator, <b>J</b> baston in mano</span><span data-when="leap">Curre e salta del bordo, <b>G</b> plica lo</span><span data-when="fly"><b>A</b> <b>D</b> inclina, <b>W</b> descende, <b>S</b> ascende, <b>Spatio</b> frena<br><b>G</b> plica lo</span></button>
+  <button id="seat" class="lines" data-glass="card" data-sign data-help="none"><span data-when="sit">Sede te <b>E</b></span><span data-when="rise">Move te pro levar te, <b>trahe</b> pro reguardar circum te</span></button>
+  <div id="journey" role="status"><p data-line data-glass="card" data-sign></p><p data-tally data-glass="card" data-sign></p></div>
+  <div id="ways" aria-label="Ubi le portal duce" hidden><button data-way="last" data-glass="tile" data-added aria-pressed="false" hidden>Ultime portal</button><button data-way="garden" data-glass="tile" data-added aria-pressed="false" hidden>Jardin</button><button data-way="wood" data-glass="tile" data-added aria-pressed="false" hidden>Bosco</button><button data-way="sand" data-glass="tile" data-added aria-pressed="false" hidden>Arena</button><button data-way="snow" data-glass="tile" data-added aria-pressed="false" hidden>Nive</button><button data-way="canyon" data-glass="tile" data-added aria-pressed="false" hidden>Canyon</button><button data-way="mountain" data-glass="tile" data-added aria-pressed="false" hidden>Montania</button><button data-way="temple" data-glass="tile" data-added aria-pressed="false" hidden>Templo</button><button data-way="sierra" data-glass="tile" data-added aria-pressed="false" hidden>Sierra</button><button data-way="water" data-glass="tile" data-added aria-pressed="false" hidden>Costa</button><button data-way="tree" data-glass="tile" data-added aria-pressed="false" hidden>Arbore rosate</button></div>
 </div>
-<div id="invitation" role="status" data-asks=""><p data-when="walk"><span><b>W A S D</b> to walk</span></p><p data-when="look"><span>Hold the mouse button and drag to look around</span></p></div>
+<div id="invitation" role="status" data-asks=""><p data-when="walk" data-glass="card" data-sign><b>W A S D</b> pro ambular</p><p data-when="look" data-glass="card" data-sign>Tene le button del mus e trahe pro reguardar circum te</p></div>
 <div id="notice"></div>
 <output id="probe" hidden></output>
 <script type="module">__BUNDLE__</script>

@@ -13,6 +13,9 @@ const DAY_COLOURS: readonly (readonly [sunHeight: number, colour: Rgb])[] = [
   [1, [70, 140, 214]],
 ];
 const HOURS = 24;
+const PALE_FROM = 118;
+const DARK_INK = '#10131c';
+const LIGHT_INK = '#ffffff';
 
 export interface HeldHour {
   readonly hour: number;
@@ -26,11 +29,19 @@ export interface HourHands {
   readonly tap: () => void;
 }
 
-export function dayColour(sunHeight: number): string {
+function dayRgb(sunHeight: number): Rgb {
   const above = DAY_COLOURS.findIndex(([height]) => height >= sunHeight);
   const [from, to] = above === 0 ? [DAY_COLOURS[0]!, DAY_COLOURS[0]!] : above < 0 ? [DAY_COLOURS.at(-1)!, DAY_COLOURS.at(-1)!] : [DAY_COLOURS[above - 1]!, DAY_COLOURS[above]!];
   const share = to[0] === from[0] ? 0 : (sunHeight - from[0]) / (to[0] - from[0]);
-  return `rgb(${from[1].map((value, channel) => Math.round(value + (to[1][channel]! - value) * share)).join(' ')})`;
+  const mixed = (channel: 0 | 1 | 2): number => Math.round(from[1][channel] + (to[1][channel] - from[1][channel]) * share);
+  return [mixed(0), mixed(1), mixed(2)];
+}
+
+export const dayColour = (sunHeight: number): string => `rgb(${dayRgb(sunHeight).join(' ')})`;
+
+export function inkOver(sunHeight: number): string {
+  const [red, green, blue] = dayRgb(sunHeight);
+  return 0.299 * red + 0.587 * green + 0.114 * blue > PALE_FROM ? DARK_INK : LIGHT_INK;
 }
 
 interface Grip {
@@ -58,6 +69,7 @@ function paintDay(day: HTMLElement, { hour, sunHeight }: HeldHour): void {
   day.replaceChildren(...hourLabels(hour).map((label) => {
     const mark = document.createElement('small');
     mark.textContent = String(label.hour).padStart(2, '0');
+    mark.style.color = inkOver(sunHeight((label.share - 0.5) * DAY_SECONDS));
     mark.style.left = `${label.share * 100}%`;
     return mark;
   }));

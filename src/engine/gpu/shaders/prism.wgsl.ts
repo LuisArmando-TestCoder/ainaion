@@ -156,9 +156,6 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let wide = vec2f(size.x / size.y, 1.0);
   let open = lens.menu.x;
   let here = textureLoad(picture, vec2i(clip.xy), 0);
-  if (open <= 0.0) {
-    return here;
-  }
   let texel = 1.0 / vec2f(textureDimensions(spread));
   let flare = flareAt(uv, texel);
   let reach = texel * 9.0;

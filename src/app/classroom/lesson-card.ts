@@ -65,7 +65,7 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
   const showIdea = (isShown: boolean): void => {
     hint.hidden = !isShown;
     hints.setAttribute('aria-expanded', String(isShown));
-    hints.textContent = isShown ? 'Hide the idea' : 'Show the idea';
+    hints.textContent = isShown ? 'Celar le idea' : 'Monstrar le idea';
   };
 
   written.addEventListener('keydown', (event) => {
@@ -99,7 +99,7 @@ export function bindLessonCard(page: HTMLElement, hands: CardHands, signal: Abor
         if (index === number) step.setAttribute('aria-current', 'step');
         else step.removeAttribute('aria-current');
       });
-      write('on', number + 1 === steps.length ? 'Finish' : 'Next');
+      write('on', number + 1 === steps.length ? 'Finir' : 'Sequente');
       part('[data-show]').hidden = shows !== 'both';
       written.value = '';
       written.setAttribute('aria-invalid', 'false');

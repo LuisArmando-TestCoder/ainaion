@@ -111,18 +111,18 @@ test('wrong answers are told apart', () => {
     return says;
   };
   const hit = facts.away / Math.sqrt((2 * facts.drop) / facts.gravity);
-  assert.match(said('light', hit * 0.7), /before/);
-  assert.match(said('light', hit * 1.3), /past/);
-  assert.match(said('light', facts.circleSpeed), /never came down/);
-  assert.match(said('circle', 40), /fell/);
-  assert.match(said('circle', facts.escapeSpeed * 1.1), /not coming back/);
-  assert.match(said('return', 30), /It took/);
-  assert.match(said('escape', facts.circleSpeed * 1.1), /turns/);
-  assert.match(said('escape', facts.escapeSpeed * 1.3), /to spare/);
-  assert.match(said('escape', 20), /fell/);
+  assert.match(said('light', hit * 0.7), /ante/);
+  assert.match(said('light', hit * 1.3), /post/);
+  assert.match(said('light', facts.circleSpeed), /nunquam ha descendite/);
+  assert.match(said('circle', 40), /ha cadite/);
+  assert.match(said('circle', facts.escapeSpeed * 1.1), /non retorna/);
+  assert.match(said('return', 30), /ha durate/);
+  assert.match(said('escape', facts.circleSpeed * 1.1), /se torna/);
+  assert.match(said('escape', facts.escapeSpeed * 1.3), /superflue/);
+  assert.match(said('escape', 20), /ha cadite/);
   const pull = QUESTIONS[0]!;
   assert.ok(pull.kind === 'measured');
-  assert.match(pull.judge(facts.gravity / 2, facts).says, /half/);
+  assert.match(pull.judge(facts.gravity / 2, facts).says, /medietate/);
 });
 
 test('an ellipse that comes back counts as a stone that never lands', () => {

@@ -39,7 +39,8 @@ export function createFlightMarks(element: HTMLElement | null): FlightMarks {
   const part = (name: string): HTMLElement | null => element?.querySelector<HTMLElement>(`[data-mark="${name}"]`) ?? null;
   const [aim, rock, toward, home] = [part('aim'), part('rock'), part('toward'), part('home')];
   const label = (mark: HTMLElement | null, words: string): void => {
-    if (mark && mark.dataset.words !== words) mark.dataset.words = words;
+    const written = mark?.querySelector('b');
+    if (written && written.textContent !== words) written.textContent = words;
   };
   return {
     show: (marked, camera, rush, width, height) => {
@@ -64,8 +65,8 @@ export function createFlightMarks(element: HTMLElement | null): FlightMarks {
         rock?.style.setProperty('--size', `${Math.min(height * MARKS.widest, Math.max(MARKS.leastRock, seen)).toFixed(1)}px`);
         label(rock, farOff(marked.rock.metres));
       }
-      if (marked.toward) label(toward, `Asteroids ${farOff(marked.toward.metres)}`);
-      if (marked.home) label(home, `Home ${farOff(marked.home.metres)}`);
+      if (marked.toward) label(toward, `Asteroides ${farOff(marked.toward.metres)}`);
+      if (marked.home) label(home, `Casa ${farOff(marked.home.metres)}`);
     },
   };
 }

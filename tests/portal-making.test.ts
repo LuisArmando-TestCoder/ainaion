@@ -441,8 +441,8 @@ test('the page offers every way in glass, and glass alone leaves the world clear
   assert.equal([...page.matchAll(/data-way="/g)].length, WAYS.length);
   assert.ok(page.includes('data-key="portal"'));
   const panel = { x: 0, y: 0, width: 0.1, height: 0.1, corner: 0.2, strength: 1, lit: 0 };
-  assert.ok(packGlass([panel], 100, 100, 0.5)[4 + 5]! > 0);
-  assert.match(readFileSync('src/engine/gpu/shaders/prism.wgsl.ts', 'utf8'), /if \(open <= 0\.0\) \{\s*return here;/);
+  assert.ok(packGlass([panel], 100, 100)[4 + 5]! > 0);
+  assert.match(readFileSync('src/engine/gpu/finish-pass.ts', 'utf8'), /shot\.prism \? undefined : glassOverWorld/);
 });
 
 test('the tree stays asleep in the picture until someone could see it', () => {
