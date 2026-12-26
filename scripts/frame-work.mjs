@@ -131,13 +131,13 @@ for (const place of places) {
   const hall = budget.hall && inHall(budget.hall, startsAt);
   const { passes, parts, written } = await page.evaluate((at, picture, how) => window.workOf(at, picture, how), place, PICTURE, { hour: budget.hour, zoom: budget.zoom, hall, from: START, startsAt });
   const points = Object.values(parts).reduce((sum, part) => sum + part, 0);
-  const widest = Object.entries(WIDEST_OF).map(([name, widestOf]) => ({ name, metres: written[WIDEST_BOUNDS[name].buffer] ? widestOf(written[WIDEST_BOUNDS[name].buffer]) : 0 }));
-  const tooWide = widest.filter(({ name, metres }) => metres > WIDEST_BOUNDS[name].metres);
+  const widest = Object.entries(WIDEST_OF).map(([name, widestOf]) => ({ name, metres: written[WIDEST_BOUNDS[name].buffer] ? widestOf(written[WIDEST_BOUNDS[name].buffer]) : 0, most: budget.widest?.[name] ?? WIDEST_BOUNDS[name].metres }));
+  const tooWide = widest.filter(({ metres, most }) => metres > most);
   const isInside = points > 0 && points <= budget.points && passes <= budget.passes && tooWide.length === 0;
   if (!isInside) process.exitCode = 1;
   noteCount(place, mark, isInside);
   const heaviest = Object.entries(parts).sort((a, b) => b[1] - a[1]).slice(0, HEAVIEST_SHOWN).map(([name, part]) => `${name} ${millions(part)}`);
-  console.log(`${isInside ? 'ok' : 'FAIL'} ${place}: ${millions(points)} points of ${millions(budget.points)}, ${passes} passes of ${budget.passes} (${heaviest.join(', ')}); widest ${widest.map(({ name, metres }) => `${name} ${metres.toFixed(0)} m of ${WIDEST_BOUNDS[name].metres}`).join(', ')}`);
+  console.log(`${isInside ? 'ok' : 'FAIL'} ${place}: ${millions(points)} points of ${millions(budget.points)}, ${passes} passes of ${budget.passes} (${heaviest.join(', ')}); widest ${widest.map(({ name, metres, most }) => `${name} ${metres.toFixed(0)} m of ${most}`).join(', ')}`);
 }
 const failure = await page.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
 if (failure) errors.push(failure);
