@@ -8,7 +8,7 @@ import { loftSurface, stitchedRings } from '../../src/engine/mesh/solid-mesh.ts'
 import { NIGHTWING_LOOK } from '../../src/engine/gpu/shaders/nightwing.wgsl.ts';
 import { MEDUSA_SHAPE as BELL } from '../../src/engine/gpu/shaders/medusa-body.wgsl.ts';
 import { GREAT_PIECES } from '../../src/engine/world/great-ship.ts';
-import { GLOW_TREE, treeFlow } from '../../src/engine/world/glow-tree.ts';
+import { GLOW_TREE, sampledLine, SHELLS } from '../../src/engine/world/glow-tree.ts';
 import type { GardenPart } from '../../src/engine/world/garden-part.ts';
 import { GARDEN_FURNITURE, type GardenObjectKind } from '../../src/engine/world/garden-objects.ts';
 import { MEDUSA_KINDS, squeezeAt } from '../../src/engine/world/medusa.ts';
@@ -206,24 +206,21 @@ export function portal(): Form {
   return joined(strand(front), strand(back), strand(inner), ...ribs, ...ripples);
 }
 
-export function treeOfLight(strands = 26): Form {
-  const site = { rise: GLOW_TREE.canopyHeight };
-  const paths = listed(strands, (share, index) => {
-    const isBound = index % 7 === 3;
-    const turn = share * TURN * 5;
-    const points: Vec3[] = [];
-    let [radius, height, around] = [GLOW_TREE.rootRadius * (0.35 + 0.65 * ((index * 0.618) % 1)), 0, turn];
-    for (let step = 0; step < 1500 && height < site.rise * (isBound ? 1.9 : 3); step++) {
-      if (step % 24 === 0) points.push([radius * Math.cos(around), height, radius * Math.sin(around)]);
-      const { radial, upward, around: spin } = treeFlow(radius, height, GLOW_TREE.canopyTurn, isBound);
-      radius = Math.max(0.5, radius + radial * 0.02 + (height > 60 ? 0.05 + 0.1 * ((index * 0.37) % 1) : 0));
-      height = Math.max(0, height + upward * 0.02);
-      around += (spin / Math.max(radius, 2)) * 0.02 + 0.002;
-    }
-    return points;
+const TREE_PICTURE = { torus: 6, space: 4, roots: 4, everyTorus: 2, everySpace: 2, tallest: 560, points: 28, sways: 2.5 } as const;
+
+export function treeOfLight(): Form {
+  const shells = SHELLS.map((shell, index) => ({ ...shell, index })).filter(({ kind, index }) => index % (kind === 'torus' ? TREE_PICTURE.everyTorus : TREE_PICTURE.everySpace) === 0 || kind === 'roots');
+  const paths = shells.flatMap(({ kind, from, index }) => {
+    const seen = sampledLine(kind, from).filter(({ up }) => up >= 0 && up < TREE_PICTURE.tallest);
+    const step = Math.ceil(seen.length / TREE_PICTURE.points);
+    const kept = seen.filter((_, at) => at % step === 0 || at === seen.length - 1);
+    return listed(TREE_PICTURE[kind], (share) => kept.map(({ out, up }): Vec3 => {
+      const angle = (share + (index % 2) * 0.08) * TURN;
+      return [out * Math.cos(angle), up, out * Math.sin(angle)];
+    }));
   });
-  return joined(...paths.filter((path) => path.length > 2).map((path, index) => strandMoving((share) => path.map(([x, y, z], at) => {
-    const loose = 5 * (at / path.length);
+  return joined(...paths.map((path, index) => strandMoving((share) => path.map(([x, y, z], at) => {
+    const loose = TREE_PICTURE.sways * Math.min(1, y / GLOW_TREE.waist);
     return [x + loose * wave(share + index * 0.31 + at * 0.07), y, z + loose * wave(share + 0.25 + index * 0.17 + at * 0.05)];
   }))));
 }

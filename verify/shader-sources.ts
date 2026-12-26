@@ -30,7 +30,7 @@ import { WHITE_FLOOR_WGSL, WHITE_SHOWN_WGSL } from '../src/engine/gpu/shaders/wh
 import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
-import { glowTreeDrawWgsl, glowTreeStepWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
+import { glowTreeDrawWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
@@ -192,7 +192,6 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'snow lamp light': lampLightWgsl(SEED, SOLID_LAYERS.snow.set),
   'snow solids': solidDrawWgsl(SEED, SOLID_LAYERS.snow.set),
   'sand bed': SAND_STEP_WGSL,
-  'tree growth': glowTreeStepWgsl(),
   'tree strands': glowTreeDrawWgsl(),
   'height bake': bakeWgsl(SEED),
   'surface bake': surfaceBakeWgsl(SEED),

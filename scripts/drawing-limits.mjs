@@ -19,4 +19,5 @@ export const DRAWING_LIMITS = {
   gallery: { points: 0.3e6, passes: 30 },
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },
   'medusas-in-temple': { points: 6.3e6, passes: 41, hall: { hour: 15.6, being: [8, 0, 6], eye: [7.6, 1.7, 0.4], target: [-1, 1.35, 0] } },
+  tree: { points: 1.2e6, passes: 36 },
 };

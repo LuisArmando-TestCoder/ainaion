@@ -42,9 +42,9 @@ export interface DebugHandle {
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
   readonly openInHyperdrive: () => void;
-  readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
+  readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
   readonly plantRevealingTree: (at: readonly [number, number, number]) => void;
   readonly givePortals: () => void;
@@ -109,7 +109,6 @@ export interface DebugHooks {
   readonly openMenu: (seconds: number) => void;
   readonly showFrame: (seconds: number) => void;
   readonly openInHyperdrive: () => void;
-  readonly growTree: (seconds: number) => void;
   readonly settleGas: () => void;
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly setView: (zoom: number, orbit: number, pitch?: number) => void;
@@ -120,6 +119,7 @@ export interface DebugHooks {
   readonly raiseGreatShip: (metres: number) => void;
   readonly watchMonster: (standpoint: Standpoint | null) => void;
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
+  readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: DebugHandle['perchAt'];
   readonly watchFrom: DebugHandle['watchFrom'];
   readonly caves: DebugHandle['caves'];
@@ -147,10 +147,10 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     openMenu: hooks.openMenu,
     showFrame: hooks.showFrame,
     openInHyperdrive: hooks.openInHyperdrive,
-    growTree: hooks.growTree,
     settleGas: hooks.settleGas,
     setView: hooks.setView,
     standAt: hooks.standAt,
+    lookTo: hooks.lookTo,
     perchAt: hooks.perchAt,
     watchFrom: hooks.watchFrom,
     caves: hooks.caves,

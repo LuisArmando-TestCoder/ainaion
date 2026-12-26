@@ -77,7 +77,7 @@ function* structuresPatiently(planet: Planet, tree: Vec3, before: HeightGrid): P
   return [
     ...gardenSites(planet.seed).map(({ centre }) => ({ up: normalize(centre), radius: GARDENS.radius + GIANT_OBSTACLES.hedge })),
     ...clearingsOf(planet.seed),
-    { up: tree, radius: GLOW_TREE.rootRadius },
+    { up: tree, radius: GLOW_TREE.clearing },
     ...(yield* pillarFields(planet, before)),
   ];
 }

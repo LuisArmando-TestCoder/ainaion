@@ -110,7 +110,6 @@ export interface Renderer {
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
-  readonly growTree: (seconds: number) => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
   readonly interiorHeld: () => { readonly sections: readonly string[]; readonly bytes: number };
@@ -345,7 +344,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     carry: finish.carry,
-    growTree: glowTree.settle,
     settleGas: whales.settle,
     showRays: whales.showRays,
     interiorHeld: interior.held,
@@ -377,7 +375,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         if (runs('medusas')) medusas.step(encoder, around);
-        if (runs('glow tree')) glowTree.grow(encoder, view.seconds, view.detail, view.treeRage);
+        if (runs('glow tree')) glowTree.shine(view.seconds, view.detail, view.treeRage);
       }, veil);
     },
   };

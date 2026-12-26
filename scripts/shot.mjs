@@ -27,7 +27,6 @@ const steering = new URLSearchParams(query);
 const heldKeys = steering.get('keys')?.split(',') ?? [];
 for (const key of heldKeys) await page.keyboard.down(key);
 const held = Number(steering.get('hold') ?? 0);
-await page.evaluate((seconds) => window.ainaion.growTree(seconds), Number(steering.get('tree') ?? 0));
 if (steering.has('film')) {
   await page.evaluate(async (seconds) => {
     for (let filmed = 0; filmed < seconds; filmed += 1 / 30) {

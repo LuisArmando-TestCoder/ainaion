@@ -1,4 +1,4 @@
-/** @central The ending. When the being reaches the heart of the tree of light the player's controls stop for good: light swallows everything, the being wakes on the far side of the planet, and from then on it belongs to the Wendigo and walks by itself. Only a new playthrough, or a place picked in the menu, gives the controls back. The phases run in one direction and are counted in simulated seconds. */
+/** @central The ending. When the being reaches the heart of the tree of light the player's controls stop for good: light swallows everything, the being wakes on the far side of the planet, in the meadow of endless sun at the foot of the great mountain, and from then on it belongs to the Wendigo and walks by itself. Only a new playthrough, or a place picked in the menu, gives the controls back. The phases run in one direction and are counted in simulated seconds. */
 import { type Companion, companionOf, keepingOff, type KeptOff, stepCompanion, type Terrain, wayOut } from '../engine/life/index.ts';
 import { add, anyPerpendicular, normalize, rotateAround, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { type Simulation, WALK_SPEED, type WalkerIntent } from '../engine/physics/index.ts';
@@ -12,7 +12,7 @@ export const ENDING = {
   wakesAfter: 3,
   wayMetres: 85,
   bearings: 10,
-  farTilts: [0, 0.16, 0.32, 0.48],
+  farTilts: [0.4, 0.48, 0.56, 0.64],
   keepsOffTree: 60,
   driestMargin: 1.2,
 } as const;

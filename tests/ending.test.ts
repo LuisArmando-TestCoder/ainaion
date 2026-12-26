@@ -11,10 +11,8 @@ import { doorPair, throughDoor } from '../src/engine/physics/monster-door.ts';
 import { planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, stepWalker } from '../src/engine/physics/walker.ts';
 import { gardenDoors } from '../src/engine/world/garden-portals.ts';
-import { treeSiteNear } from '../src/engine/world/glow-tree.ts';
-import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
+import { treeSiteOn } from '../src/engine/world/glow-tree.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
-import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
@@ -22,7 +20,7 @@ const RUNNING_AWAY = { forward: 3, turn: 1 };
 const planet = buildPlanet(WORLD_SEED);
 const ground = planetGround(planet);
 const terrain = { under: ground.under, waterRadius: ground.sea! };
-const { base, up } = treeSiteNear(meadowHomeNear(FIRST_HOME, pastureOf(planet)), ground);
+const { base, up } = treeSiteOn(WORLD_SEED, ground);
 const keptOff = gardenDoors(WORLD_SEED).map(({ portal }) => ({ at: portal.origin, metres: 3 }));
 
 interface Moment {

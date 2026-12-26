@@ -4,17 +4,15 @@ import { test } from 'node:test';
 import { distanceBetween, dot, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { createWalker, headingToward, stepWalker, type WalkerState } from '../src/engine/physics/walker.ts';
-import { treeSiteNear } from '../src/engine/world/glow-tree.ts';
-import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
+import { treeSiteOn } from '../src/engine/world/glow-tree.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
-import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { isAtHeart, stormAt, stormLight, stormQuake, stormWindAt, TREE_STORM } from '../src/engine/world/tree-storm.ts';
 
 const STEP = 1 / 60;
 const planet = buildPlanet(WORLD_SEED);
 const ground = planetGround(planet);
-const { base, up, east } = treeSiteNear(meadowHomeNear(FIRST_HOME, pastureOf(planet)), ground);
+const { base, up, east } = treeSiteOn(WORLD_SEED, ground);
 
 const placeAt = (metres: number, bearing: number): Vec3 => normalize(rotateAround(up, rotateAround(east, up, bearing), metres / PLANET.radius));
 test('everything about the storm grows together from its edge to its heart, and nothing of it is felt outside', () => {
@@ -69,7 +67,7 @@ test('a being who stops is walked backward by the wind, but never out of the sto
 });
 
 test('close to the tree the whole body answers: both hands up, no joint jumps, planted feet stay', () => {
-  const at = placeAt(16, 2);
+  const at = placeAt(16, 4);
   const simulation = createSimulation(ground, at, sub(base, at), base);
   let before = simulation.body();
   for (let seconds = 0; seconds < 14; seconds += STEP) {

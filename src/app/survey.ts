@@ -2,7 +2,7 @@
 import { keepsOffTrail, type Route } from '../engine/life/index.ts';
 import { dot, normalize, type Patient, type Vec3 } from '../engine/math/index.ts';
 import { giantRoutePatiently, planetGround } from '../engine/physics/index.ts';
-import { type Clearance, besideMount, clearOfGrounds, createPathsPatiently, FIRST_HOME, gardenSites, isOffApproach, isOffMount, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type RevealingTree, revealingTreeOf, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimberPatiently, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, templeOn, type TimberPlan, type TreeSite, treeSiteNear } from '../engine/world/index.ts';
+import { type Clearance, besideMount, clearOfGrounds, createPathsPatiently, FIRST_HOME, gardenSites, isOffApproach, isOffMount, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type RevealingTree, revealingTreeOf, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimberPatiently, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, templeOn, type TimberPlan, type TreeSite, treeSiteOn } from '../engine/world/index.ts';
 
 export const TOWERS_KEEP_OFF = { home: 290, gardens: 50 } as const;
 const GLADES = { home: 7, glowTree: 24 } as const;
@@ -23,7 +23,7 @@ export interface Sites {
 
 export function sitesOn(planet: Planet): Sites {
   const home = meadowHomeNear(FIRST_HOME, pastureOf(planet));
-  return { home, tree: treeSiteNear(home, planetGround(planet)) };
+  return { home, tree: treeSiteOn(planet.seed, planetGround(planet)) };
 }
 
 export function freeGroundOn(planet: Planet, { home, tree }: Sites, route: Route): Clearance {

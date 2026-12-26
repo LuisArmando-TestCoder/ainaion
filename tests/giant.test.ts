@@ -14,11 +14,9 @@ import { distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '
 import { createGiants, structuresOn } from '../src/engine/physics/giants.ts';
 import { createRippleField } from '../src/engine/physics/ripples.ts';
 import { planetGround } from '../src/engine/physics/simulation.ts';
-import { treeSiteNear } from '../src/engine/world/glow-tree.ts';
-import { meadowHomeNear, pastureOf } from '../src/engine/world/home.ts';
+import { treeSiteOn } from '../src/engine/world/glow-tree.ts';
 import { WORLD_SEED } from '../src/engine/world/index.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
-import { FIRST_HOME } from '../src/engine/world/sky.ts';
 import { PLANET, TERRAIN } from '../src/engine/world/terrain-params.ts';
 
 const STEP = 1 / 60;
@@ -26,7 +24,7 @@ const asset = parseGiant(readFileSync('assets/giant.bin'));
 const planet = buildPlanet(WORLD_SEED);
 const waterRadius = PLANET.radius + TERRAIN.seaLevel;
 const terrain = { under: (up: Vec3) => ({ radius: surfaceRadius(planet, up) }), waterRadius };
-const tree = treeSiteNear(meadowHomeNear(FIRST_HOME, pastureOf(planet)), planetGround(planet)).up;
+const tree = treeSiteOn(WORLD_SEED, planetGround(planet)).up;
 const structures = structuresOn(planet, tree);
 const route = planRoute(terrain, structures, PLANET.radius, WORLD_SEED);
 const routes = [route, mirroredRoute(route)];

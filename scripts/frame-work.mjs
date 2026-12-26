@@ -13,7 +13,7 @@ function inHall({ hour, being, eye, target }, now) {
   const [at, from, toward] = [being, eye, target].map((spot) => fromShrine(shrine, spot));
   return { at, from, toward, facing: normalize(sub(toward, at)), wait: ((hour - localClock(shrine.up, now).hour + 24) % 24) * (DAY_SECONDS / 24) };
 }
-const START = 'tree';
+const START = { at: [0.2346916, 0.9538933, -0.1870892], facing: [0.1435082, -0.0786404, -0.1144027] };
 const startOf = (place) => 5 + Object.keys(BUDGET).indexOf(place) * 2 * DAY_SECONDS;
 const PICTURE = { width: 356, height: 298, pictures: 3 };
 const HEAVIEST_SHOWN = 6;
@@ -72,10 +72,12 @@ function countWork() {
   };
   window.workOf = async (place, { width, height, pictures }, { hour, zoom, hall, from, startsAt }) => {
     window.ainaion.skip(startsAt - window.ainaion.state().seconds);
-    for (const stop of [from, place]) {
-      document.querySelector(`[data-place="${stop}"]`)?.click();
-      window.ainaion.advance(1);
-    }
+    window.ainaion.watchFrom(null);
+    window.ainaion.standAt(from.at, from.facing);
+    window.ainaion.lookTo(0, 0);
+    window.ainaion.advance(1);
+    document.querySelector(`[data-place="${place}"]`)?.click();
+    window.ainaion.advance(1);
     if (hour) document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
     if (hall) {
       window.ainaion.skip(hall.wait);

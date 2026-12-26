@@ -1,61 +1,190 @@
-import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
+/** @central The tree of light. It is a drawing of the planet's magnetic pole that happens to look like a tree: every strand of it is a true field line of one long coil that stands in the ground. The winding is thin along the trunk and thick in the crown. Lines of the crown's own winding never leave it: they come out at the top, roll over and go back in at the waist, and together make the torus of the crown. Lines that come up out of the ground pass through the torus; the inner ones escape to space, the outer ones sink back round the crown and into the snow as roots. It stands exactly opposite the great mountain, where the sun never rises, as the mountain stands where it never sets. SHELLS says which lines are drawn: `from` is how far from the axis a line starts, as a share of the coil's radius, in the crown for the torus and in the trunk for the others, and `meridians` how many of it stand around the axis. */
+import { add, anyPerpendicular, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
+import { type AxialPlace, type Coils, fieldLine } from './coil-field.ts';
+import { mountOf } from './mount.ts';
+import { nearestWhere } from './places.ts';
+import { SKY_FRAME } from './sky.ts';
 
 export const GLOW_TREE = {
-  strands: 180_000,
-  filaments: 3000,
-  strandFloats: 8,
-  canopyHeight: 240,
-  canopyRadius: 130,
-  canopySpread: 0.75,
-  canopyTurn: 1,
-  trunkRadius: 7,
-  rootFlare: 2.2,
-  rootHeight: 14,
-  rootRadius: 22,
-  riseSpeed: 36,
-  swirlSpeed: 4,
-  gatherRate: 0.7,
-  fraySpeed: 3.5,
-  frayScale: 0.035,
-  frayDrift: 0.003,
-  spaceShare: 0.14,
+  threads: 8,
+  segments: 112,
+  coilRadius: 7,
+  foot: -6,
+  waist: 160,
+  top: 285,
+  trunkWinds: 0.25,
+  rootsFrom: -12,
   spaceHeight: 760,
-  shortestLife: 18,
-  longestLife: 30,
-  spaceLife: 30,
-  strandWidth: 0.14,
-  streakOverlap: 1.1,
-  longestStreak: 30,
-  dispersion: 0.07,
+  spaceReach: 620,
+  fadesFrom: 330,
+  outerFades: 0.55,
+  windingDims: 0.15,
+  windingClears: 3,
+  threadApart: 0.035,
+  dispersion: 0.01,
+  longestSegment: 26,
+  sharpestTurn: 0.16,
+  beatMetres: 150,
+  riseSpeed: 36,
+  beatRest: 0.4,
+  turnSpeed: 0.006,
+  tremble: 0.5,
+  trembleScale: 0.22,
+  trembleSpeed: 0.7,
+  strandWidth: 0.21,
   brightness: 0.9,
-  longestStep: 0.05,
-  arcFromStart: 0.5,
-  bearings: 12,
+  clearing: 22,
   driestMargin: 1.5,
   sparsestDetail: 0.25,
   rageLight: 1.6,
-  rageFray: 2.2,
+  rageTremble: 3,
   rageFlicker: 0.5,
 } as const;
 
-export const STRANDS_PER_FILAMENT = GLOW_TREE.strands / GLOW_TREE.filaments;
+export type ShellKind = 'torus' | 'space' | 'roots';
 
-export function filamentOf(strand: number): number {
-  return Math.floor(strand / STRANDS_PER_FILAMENT);
+export interface Shell {
+  readonly kind: ShellKind;
+  readonly from: number;
+  readonly meridians: number;
 }
 
-export function headStart(strand: number): number {
-  return (strand % STRANDS_PER_FILAMENT) / STRANDS_PER_FILAMENT;
-}
+export const SHELLS: readonly Shell[] = [
+  { kind: 'torus', from: 0.57, meridians: 20 },
+  { kind: 'torus', from: 0.64, meridians: 20 },
+  { kind: 'torus', from: 0.72, meridians: 20 },
+  { kind: 'torus', from: 0.81, meridians: 20 },
+  { kind: 'torus', from: 0.91, meridians: 20 },
+  { kind: 'space', from: 0.1, meridians: 16 },
+  { kind: 'space', from: 0.24, meridians: 16 },
+  { kind: 'space', from: 0.35, meridians: 16 },
+  { kind: 'space', from: 0.46, meridians: 16 },
+  { kind: 'roots', from: 0.92, meridians: 16 },
+];
 
-export function strandsShown(detail: number): number {
-  const share = Math.max(GLOW_TREE.sparsestDetail, Math.min(1, detail));
-  return Math.ceil(GLOW_TREE.filaments * share) * STRANDS_PER_FILAMENT;
+const TREE = GLOW_TREE;
+const CHANNELS = 3;
+const FULL_TURN = 2 * Math.PI;
+const GOLDEN_SHARE = 0.61803399;
+const LONGEST_LINE = 4000;
+
+export const BUNDLES = SHELLS.reduce((sum, { meridians }) => sum + meridians, 0);
+export const FILAMENTS = BUNDLES * TREE.threads;
+export const SAMPLES_PER_LINE = TREE.segments + 1;
+
+export const TREE_COILS: Coils = {
+  radius: TREE.coilRadius,
+  ends: [
+    { height: TREE.foot, winds: TREE.trunkWinds },
+    { height: TREE.waist, winds: 1 - TREE.trunkWinds },
+    { height: TREE.top, winds: -1 },
+  ],
+};
+
+export function filamentsShown(detail: number): number {
+  const share = Math.max(TREE.sparsestDetail, Math.min(1, detail));
+  return Math.ceil(TREE.threads * share) * BUNDLES;
 }
 
 export function glowGain(detail: number): number {
-  return Math.sqrt(GLOW_TREE.strands / strandsShown(detail));
+  return Math.sqrt(FILAMENTS / filamentsShown(detail));
+}
+
+export interface LineSample extends AxialPlace {
+  readonly beats: number;
+  readonly light: number;
+}
+
+const apart = (a: AxialPlace, b: AxialPlace): number => Math.hypot(b.out - a.out, b.up - a.up);
+
+function wholeLine(kind: ShellKind, share: number): readonly AxialPlace[] {
+  const crownMiddle = (TREE.waist + TREE.top) / 2;
+  if (kind === 'torus') {
+    const from = { out: share * TREE.coilRadius, up: crownMiddle };
+    let hasLeft = false;
+    const orbit = fieldLine(TREE_COILS, from, 1, ({ out, up }, metres) => {
+      hasLeft ||= out > TREE.coilRadius;
+      return (hasLeft && out < TREE.coilRadius && up > crownMiddle) || metres > LONGEST_LINE;
+    });
+    return [...orbit.slice(0, -1), from];
+  }
+  const inTrunk = { out: share * TREE.coilRadius, up: TREE.waist / 2 };
+  const isGone = ({ out, up }: AxialPlace): boolean => up > TREE.spaceHeight || up < TREE.rootsFrom || out > TREE.spaceReach;
+  const down = fieldLine(TREE_COILS, inTrunk, -1, (place) => isGone(place) || place.out > TREE.coilRadius);
+  let hasFallen = false;
+  const upward = fieldLine(TREE_COILS, inTrunk, 1, (place, metres) => {
+    hasFallen ||= place.out > TREE.coilRadius && place.up < TREE.waist;
+    return isGone(place) || (hasFallen && place.out < TREE.coilRadius) || metres > LONGEST_LINE;
+  });
+  return [...down.slice(1).reverse(), ...upward];
+}
+
+function runningSums(line: readonly AxialPlace[], costOf: (index: number) => number): readonly number[] {
+  const sums = [0];
+  for (let index = 1; index < line.length; index++) sums.push(sums[index - 1]! + costOf(index));
+  return sums;
+}
+
+function turnAt(line: readonly AxialPlace[], index: number): number {
+  const [before, here, after] = [line[index - 1]!, line[index]!, line[index + 1]];
+  if (!after) return 0;
+  const [a, b] = [Math.atan2(here.up - before.up, here.out - before.out), Math.atan2(after.up - here.up, after.out - here.out)];
+  return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+}
+
+function lightOf(kind: ShellKind, { out, up }: AxialPlace): number {
+  const inTheOpen = TREE.windingDims + (1 - TREE.windingDims) * smoothstep(TREE.coilRadius, TREE.windingClears * TREE.coilRadius, out);
+  if (kind === 'torus') return inTheOpen;
+  if (kind === 'space') return inTheOpen * (1 - smoothstep(TREE.fadesFrom, TREE.spaceHeight, Math.hypot(out, up)));
+  return inTheOpen * (1 - TREE.outerFades * smoothstep(TREE.coilRadius, TREE.waist, out));
+}
+
+export function sampledLine(kind: ShellKind, share: number): readonly LineSample[] {
+  const line = wholeLine(kind, share);
+  const metres = runningSums(line, (index) => apart(line[index - 1]!, line[index]!));
+  const effort = runningSums(line, (index) => apart(line[index - 1]!, line[index]!) / TREE.longestSegment + turnAt(line, index) / TREE.sharpestTurn);
+  const length = metres.at(-1)!;
+  const beatMetres = kind === 'torus' ? length / Math.max(1, Math.round(length / TREE.beatMetres)) : TREE.beatMetres;
+  let next = 1;
+  return Array.from({ length: SAMPLES_PER_LINE }, (_, sample) => {
+    const wanted = (sample / TREE.segments) * effort.at(-1)!;
+    while (next < line.length - 1 && effort[next]! < wanted) next += 1;
+    const between = Math.min(1, (wanted - effort[next - 1]!) / Math.max(1e-9, effort[next]! - effort[next - 1]!));
+    const [from, to] = [line[next - 1]!, line[next]!];
+    const place = { out: from.out + (to.out - from.out) * between, up: from.up + (to.up - from.up) * between };
+    return { ...place, beats: (metres[next - 1]! + (metres[next]! - metres[next - 1]!) * between) / beatMetres, light: lightOf(kind, place) };
+  });
+}
+
+export interface Filament {
+  readonly line: number;
+  readonly angle: number;
+  readonly own: number;
+  readonly channel: number;
+}
+
+export interface TreeLines {
+  readonly lines: readonly (readonly LineSample[])[];
+  readonly filaments: readonly Filament[];
+  readonly reach: { readonly middle: number; readonly radius: number };
+}
+
+function boundsOf(lines: TreeLines['lines']): TreeLines['reach'] {
+  const middle = TREE.spaceHeight / 2;
+  return { middle, radius: Math.max(...lines.flat().filter(({ light }) => light > 0).map(({ out, up }) => Math.hypot(out, up - middle))) };
+}
+
+export function treeLines(): TreeLines {
+  const lines = SHELLS.flatMap(({ kind, from }) => Array.from({ length: CHANNELS }, (_, channel) => sampledLine(kind, from + (channel - 1) * TREE.dispersion)));
+  const bundles = SHELLS.flatMap(({ meridians }, shell) => Array.from({ length: meridians }, (_, meridian) => ({ shell, angle: ((meridian + (shell % 2) / 2) / meridians) * FULL_TURN })));
+  const filaments = Array.from({ length: FILAMENTS }, (_, filament): Filament => {
+    const { shell, angle } = bundles[filament % BUNDLES]!;
+    const own = ((filament + 1) * GOLDEN_SHARE) % 1;
+    const channel = Math.floor(filament / BUNDLES) % CHANNELS;
+    return { line: shell * CHANNELS + channel, angle: angle + (own - 0.5) * TREE.threadApart, own, channel };
+  });
+  return { lines, filaments, reach: boundsOf(lines) };
 }
 
 export interface TreeSite {
@@ -76,42 +205,10 @@ export function siteAt(direction: Vec3, land: Land): TreeSite {
   return { base: scale(up, land.under(up).radius), east, up, north: cross(up, east) };
 }
 
-export function treeSiteNear(start: Vec3, land: Land): TreeSite {
-  const from = normalize(start);
-  const axis = normalize(anyPerpendicular(from));
-  const candidates = Array.from({ length: GLOW_TREE.bearings }, (_, bearing) => {
-    const tilt = rotateAround(axis, from, (2 * Math.PI * bearing) / GLOW_TREE.bearings);
-    return normalize(rotateAround(from, tilt, GLOW_TREE.arcFromStart));
-  });
-  const dry = (direction: Vec3): boolean => land.under(direction).radius > (land.sea ?? -Infinity) + GLOW_TREE.driestMargin;
-  return siteAt(candidates.find(dry) ?? candidates[0]!, land);
-}
-
-export interface Flow {
-  readonly radial: number;
-  readonly upward: number;
-  readonly around: number;
-}
-
-export function trunkRadiusAt(height: number): number {
-  return GLOW_TREE.trunkRadius * (1 + GLOW_TREE.rootFlare * Math.exp(-Math.max(height, 0) / GLOW_TREE.rootHeight));
-}
-
-export function treeFlow(radius: number, height: number, turn: number, spaceBound: boolean): Flow {
-  const tree = GLOW_TREE;
-  const trunk = trunkRadiusAt(height);
-  const inside = Math.exp(-((radius / trunk) ** 2));
-  const belowCanopy = 1 - smoothstep(0.55 * tree.canopyHeight, 0.85 * tree.canopyHeight, height);
-  const jet = tree.riseSpeed * inside * (spaceBound ? 1 : 1 - 0.8 * smoothstep(0.6 * tree.canopyHeight, 1.1 * tree.canopyHeight, height));
-  const gather = -tree.gatherRate * (radius - 0.6 * trunk) * (spaceBound ? 1 : belowCanopy);
-  const spread = tree.canopySpread * tree.canopyRadius;
-  const fromCore = ((radius - tree.canopyRadius) ** 2 + (height - tree.canopyHeight) ** 2) / (spread * spread);
-  const vortex = spaceBound ? 0 : turn * Math.exp(-fromCore);
-  return {
-    radial: gather + vortex * (height - tree.canopyHeight),
-    upward: jet + vortex * (tree.canopyRadius - radius),
-    around: tree.swirlSpeed * inside,
-  };
+export function treeSiteOn(seed: number, land: Land): TreeSite {
+  const darkest = scale(mountOf(seed)?.up ?? SKY_FRAME.axis, -1);
+  const isDry = (direction: Vec3): boolean => land.under(direction).radius > (land.sea ?? -Infinity) + GLOW_TREE.driestMargin;
+  return siteAt(nearestWhere(darkest, isDry) ?? darkest, land);
 }
 
 export function inTreeFrame(site: TreeSite, local: Vec3): Vec3 {
