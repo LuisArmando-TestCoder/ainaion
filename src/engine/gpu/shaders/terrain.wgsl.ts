@@ -44,7 +44,11 @@ const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.3, 0.34, 0.42);
-const TURF_SHADE = 0.34;
+const TURF_SHADE_NEAR = 0.6;
+const TURF_KEEPS_WARM = 0.6;
+const TURF_SHADE_FAR = 0.8;
+const TURF_BARE_FROM = 26.0;
+const TURF_BARE_BY = 48.0;
 const EARTH = vec3f(1.0, 0.68, 0.42);
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
@@ -405,7 +409,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   if (in.sierra > 0.0) {
     rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, select(1.0, 0.0, mountNear(up))), 0.25 + 0.75 * grown), in.sierra);
   }
-  grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown);
+  grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, smoothstep(TURF_BARE_FROM, TURF_BARE_BY, distance(p, frame.centre.xyz)));
   let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));
   let drySand = mix(SAND * (0.92 + 0.16 * tone), ${vec3(DUNE_GRASS_LOOK.ground)}, underGrass);
   let sandColor = mix(drySand, WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
@@ -417,9 +421,9 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   }
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);
-  let albedo = mix(sandColor * sand + rockColor * rock + grassColor * TURF_SHADE * meadow + snowColor * snow, tended.rgb, tended.a);
+  let albedo = mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a);
   let states = dayStateShares(sun, up);
-  let shaded = ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ruledShadow(grassColor * TURF_SHADE, ${biomeIndex('meadow')}u, states) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow;
+  let shaded = ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + mix(ruledShadow(grassColor, ${biomeIndex('meadow')}u, states), grassColor, TURF_KEEPS_WARM) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow;
   let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a));
   let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow * tints.shade;
   let lit = albedo * sunLight * tints.light;

@@ -10,6 +10,7 @@ const sources = [...readdirSync('src/app', { recursive: true, encoding: 'utf8' }
 const written = sources.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 const page = readFileSync('src/app/index.html', 'utf8');
 const look = readFileSync('src/app/look.css', 'utf8');
+const LEAST_CONTRAST = 4.5;
 
 const LAID_OVER_THE_WORLD = ['data-now', 'id="stats"', 'id="boat"', 'id="glider"', 'id="portal"', 'id="seat"', 'data-line', 'data-tally', 'data-when="walk"', 'data-when="look"'];
 

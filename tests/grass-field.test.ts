@@ -15,7 +15,9 @@ import {
   patchKey,
   projectOntoFace,
   REACH_METRES,
+  scatteredShare,
   SNAP_METRES,
+  thickness,
 } from '../src/engine/world/grass-field.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
@@ -137,10 +139,29 @@ test('there is room for every blade even at a corner of the cube, where the cell
       for (let cell = 0; cell < patchSide * patchSide; cell++) {
         const root = bladeDirection(face, cellX + (cell % patchSide), cellY + Math.floor(cell / patchSide), 0.5, 0.5, layout);
         const away = arcMetres(corner, root);
-        if (away < reachMetres && away > innerMetres && ownsBlade(face, root)) grown++;
+        if (away < reachMetres && away > innerMetres && ownsBlade(face, root)) grown += scatteredShare(layout, away);
       }
     }
-    assert.ok(grown <= maxBlades, `${layer.name}: ${grown} blades can grow, room for ${maxBlades}`);
-    assert.ok(grown > maxBlades * 0.8, `${layer.name}: room for ${maxBlades} is far more than the ${grown} that can grow`);
+    assert.ok(grown <= maxBlades, `${layer.name}: ${Math.round(grown)} blades can grow, room for ${maxBlades}`);
+    assert.ok(grown > maxBlades * 0.8, `${layer.name}: room for ${maxBlades} is far more than the ${Math.round(grown)} that can grow`);
+  }
+});
+
+test('far blades stand fewer and wider, and cover as much ground as the near ones', () => {
+  const { thinning, width } = BLADES;
+  assert.ok(thinning);
+  const covered = (away: number): number => thickness(BLADES, away) * width * (away >= thinning.to ? thinning.widens : 1);
+  assert.equal(thickness(BLADES, 0), 1);
+  assert.ok(thickness(BLADES, thinning.to) < 0.5);
+  assert.ok(covered(thinning.to) > covered(0) * 0.85, 'the meadow turns bald where the blades thin out');
+});
+
+test('a blade is scattered before the walker is near enough to see it stand, so none pops up', () => {
+  for (const layer of ALL_GRASS) {
+    const layout = layoutOf(layer);
+    for (let away = 0; away < layout.reachMetres; away += 0.25) {
+      const nearestBeforeNextScatter = Math.max(0, away - layout.snapMetres * Math.SQRT2);
+      assert.ok(scatteredShare(layout, away) >= Math.min(1, thickness(layer, nearestBeforeNextScatter)), `${layer.name} at ${away} m`);
+    }
   }
 });

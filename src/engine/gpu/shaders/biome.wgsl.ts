@@ -7,9 +7,9 @@ const f = (value: number): string => value.toFixed(6);
 export const biomeWgsl = (seed: number): string => `
 ${sierraWgsl(seed)}
 ${mountWgsl(seed)}
-const MEADOW = vec3f(0.2, 0.44, 0.1);
-const MEADOW_SUN = vec3f(0.36, 0.58, 0.13);
-const STRAW = vec3f(0.66, 0.58, 0.34);
+const MEADOW = vec3f(0.12, 0.185, 0.04);
+const MEADOW_SUN = vec3f(0.27, 0.275, 0.06);
+const STRAW = vec3f(0.47, 0.41, 0.17);
 const SNOW_LATITUDE = ${f(TERRAIN.snowLatitude)};
 const SNOW_BAND = ${f(B.snowBand)};
 const SEA_LEVEL = ${f(TERRAIN.seaLevel)};

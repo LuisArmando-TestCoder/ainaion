@@ -1,5 +1,11 @@
 import { PLANET } from './terrain-params.ts';
-import { WIND, WIND_MIDDLE } from './wind-params.ts';
+import { cross } from '../math/vec3.ts';
+import { PREVAILING, WIND, WIND_MIDDLE, WIND_WAVES } from './wind-params.ts';
+
+const TURN = 2 * Math.PI;
+const f = (value: number): string => value.toFixed(5);
+const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
+const ASIDE = cross(PREVAILING, [0, 1, 0]);
 
 export const WIND_WGSL = `
 const WIND_CELLS = ${WIND.cells};
@@ -28,6 +34,12 @@ fn windOver(world: vec3f) -> vec3f {
   let flow = mix(low, high, part.y);
   let east = frame.windEast.xyz;
   return east * flow.x + cross(frame.windCentre.xyz, east) * flow.y;
+}
+
+fn windWave(world: vec3f, seconds: f32) -> f32 {
+  let bow = sin(dot(world, ${vec3(ASIDE)}) * ${f(TURN / WIND_WAVES.asideMetres)} + seconds * 0.23);
+  let rolled = dot(world, ${vec3(PREVAILING)}) - seconds * ${f(WIND_WAVES.metresPerSecond)};
+  return 0.5 + 0.5 * sin(rolled * ${f(TURN / WIND_WAVES.metres)} + ${f(WIND_WAVES.bows)} * bow);
 }
 
 fn windBend(speed: f32) -> f32 {

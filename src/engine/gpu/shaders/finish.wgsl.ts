@@ -40,6 +40,13 @@ export const FINISH = {
   hueKept: 0.55,
   shadowTint: [0.985, 0.995, 1.03],
   lightTint: [1.025, 1.0, 0.965],
+  meadowLightTint: [1.05, 1.005, 0.925],
+  meadowBelowMetres: [12, 40],
+  meadowSun: [0.02, 0.25],
+  sharpWithinMetres: 22,
+  softestAtMetres: 110,
+  softestShare: 0.0021,
+  softTaps: 10,
   vignette: 0.24,
   grain: 0.012,
   heartLight: [70, 66, 72],
@@ -52,6 +59,7 @@ export const FINISH_LENS = defineStruct('FinishLens', [
   { name: 'sun', type: 'vec4f' },
   { name: 'eye', type: 'vec4f' },
   { name: 'tree', type: 'vec4f' },
+  { name: 'meadow', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -327,6 +335,7 @@ ${LENS_WGSL}
 @group(0) @binding(3) var shafts: texture_2d<f32>;
 @group(0) @binding(4) var eye: texture_2d<f32>;
 @group(0) @binding(5) var smoothSampler: sampler;
+@group(0) @binding(6) var sceneDepth: texture_depth_2d;
 ${COVER_WGSL}
 ${LUMINANCE_WGSL}
 ${INTERLEAVED_WGSL}
@@ -352,6 +361,43 @@ fn sharpened(pixel: vec2i, centre: vec3f) -> vec3f {
   return clamp(crisp, min(centre, min(min(left, right), min(above, below))), max(centre, max(max(left, right), max(above, below))));
 }
 
+fn metresTo(uv: vec2f, depth: f32) -> f32 {
+  let far = lens.inverseViewProjection * vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), depth, 1.0);
+  return distance(far.xyz / far.w, lens.camera.xyz);
+}
+
+fn softness(metres: f32) -> f32 {
+  return smoothstep(${f(FINISH.sharpWithinMetres)}, ${f(FINISH.softestAtMetres)}, metres);
+}
+
+fn throughLens(pixel: vec2i, uv: vec2f, size: vec2f, centre: vec3f) -> vec3f {
+  let crisp = sharpened(pixel, centre);
+  let depth = textureLoad(sceneDepth, pixel, 0);
+  if (lens.meadow.x <= 0.0 || depth <= 0.0) {
+    return crisp;
+  }
+  let metres = metresTo(uv, depth);
+  let soft = softness(metres) * lens.meadow.x;
+  let reach = soft * ${f(FINISH.softestShare)} * size.y;
+  if (reach < 0.3) {
+    return crisp;
+  }
+  let extent = vec2i(size) - vec2i(1);
+  var sum = centre;
+  var weights = 1.0;
+  for (var tap = 1; tap <= ${FINISH.softTaps}; tap++) {
+    let turn = f32(tap) * 2.399963;
+    let aside = vec2f(cos(turn), sin(turn)) * reach * sqrt(f32(tap) / ${f(FINISH.softTaps)});
+    let place = clamp(vec2i(uv * size + aside), vec2i(0), extent);
+    let beside = textureLoad(sceneDepth, place, 0);
+    let near = select(metres * depth / max(beside, 1e-6), ${f(FINISH.softestAtMetres)}, beside <= 0.0);
+    let weight = softness(near) * lens.meadow.x / max(soft, 1e-3);
+    sum += textureLoad(picture, place, 0).rgb * min(weight, 1.0);
+    weights += min(weight, 1.0);
+  }
+  return mix(crisp, sum / weights, clamp(reach - 0.3, 0.0, 1.0));
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
@@ -360,11 +406,11 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let adapted = textureLoad(eye, vec2i(0), 0).rg;
   let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
-  let light = sharpened(vec2i(clip.xy), here.rgb) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
+  let light = throughLens(vec2i(clip.xy), uv, size, here.rgb) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);
-  let tint = mix(${rgb(FINISH.shadowTint)}, ${rgb(FINISH.lightTint)}, smoothstep(0.0, 0.7, level));
+  let tint = mix(${rgb(FINISH.shadowTint)}, mix(${rgb(FINISH.lightTint)}, ${rgb(FINISH.meadowLightTint)}, lens.meadow.x), smoothstep(0.0, 0.7, level));
   let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;
   let corner = (uv - 0.5) * vec2f(1.0, 0.85);
   let shaded = graded * (1.0 - mix(${f(FINISH.vignette)}, ${f(FINISH.emberVignette)}, lens.eye.y) * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));

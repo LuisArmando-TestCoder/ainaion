@@ -3,7 +3,7 @@ import { brightnessOf, type Colour } from './colour.ts';
 import type { GrassLayer } from './grass-field.ts';
 import { paintOf, type FloraBiome } from './palettes.ts';
 
-export const FLOWER_DENSITY: Readonly<Record<FloraBiome, number>> = { meadow: 0.6, sand: 0.035, snow: 0.02, rock: 0.12 };
+export const FLOWER_DENSITY: Readonly<Record<FloraBiome, number>> = { meadow: 0.72, sand: 0.035, snow: 0.02, rock: 0.12 };
 
 export interface FlowerKind {
   readonly name: string;
@@ -22,16 +22,19 @@ export interface FlowerKind {
   readonly stalk: string;
   readonly frozen: boolean;
   readonly wild: number;
+  readonly spray?: number;
 }
 
 export const MAX_PETALS = 12;
 export const MAX_LAYERS = 3;
 
-export const FULL_BLOOM = { within: 4.5, gone: 8, slack: 4, layerShrinks: 0.22, layerLifts: 0.34, curl: 0.32, heartShare: 0.24, baseShade: 0.66, heartSpreads: 0.4, petalVariety: 0.3, spireTop: 0.5 } as const;
+export const FULL_BLOOM = { within: 3.4, gone: 5.7, slack: 2.8, layerShrinks: 0.22, layerLifts: 0.34, curl: 0.32, heartShare: 0.24, baseShade: 0.66, heartSpreads: 0.4, petalVariety: 0.3, spireTop: 0.5 } as const;
 
 export const FLOWER_KINDS: readonly FlowerKind[] = [
   { name: 'poppy', biome: 'meadow', petals: 5, layers: 2, petalLength: 0.075, petalWidth: 0.085, pointed: 0.55, cup: 0.9, spire: 0, stem: [0.28, 0.5], petal: 'poppy', petalTip: 'sand', heart: 'plum', stalk: 'leaf', frozen: false, wild: 0.12 },
   { name: 'iris', biome: 'meadow', petals: 6, layers: 2, petalLength: 0.08, petalWidth: 0.05, pointed: 0.6, cup: 0.55, spire: 0, stem: [0.3, 0.55], petal: 'iris', petalTip: 'sea', heart: 'straw', stalk: 'leaf', frozen: false, wild: 0.12 },
+  { name: 'blue star', biome: 'meadow', petals: 7, layers: 2, petalLength: 0.058, petalWidth: 0.03, pointed: 0.5, cup: 0.3, spire: 0, stem: [0.24, 0.38], petal: 'sky', petalTip: 'iris', heart: 'poppy', stalk: 'leaf', frozen: false, wild: 0.15 },
+  { name: "baby's breath", biome: 'meadow', petals: 12, layers: 3, petalLength: 0.04, petalWidth: 0.036, pointed: 0.55, cup: 0.6, spire: 0, stem: [0.26, 0.4], petal: 'cloud', petalTip: 'sand', heart: 'cloud', stalk: 'leaf', frozen: false, wild: 0.12, spray: 0.19 },
   { name: 'daisy', biome: 'meadow', petals: 12, layers: 3, petalLength: 0.06, petalWidth: 0.022, pointed: 0.6, cup: 0.15, spire: 0, stem: [0.2, 0.42], petal: 'cloud', petalTip: 'cloud', heart: 'straw', stalk: 'leaf', frozen: false, wild: 0.12 },
   { name: 'lupin', biome: 'meadow', petals: 12, layers: 3, petalLength: 0.04, petalWidth: 0.036, pointed: 0.45, cup: 0.6, spire: 0.55, stem: [0.4, 0.7], petal: 'sea', petalTip: 'iris', heart: 'cloud', stalk: 'leaf', frozen: false, wild: 0.12 },
   { name: 'buttercup', biome: 'meadow', petals: 5, layers: 2, petalLength: 0.04, petalWidth: 0.045, pointed: 0.7, cup: 0.5, spire: 0, stem: [0.16, 0.3], petal: 'straw', petalTip: 'straw', heart: 'poppy', stalk: 'leaf', frozen: false, wild: 0.12 },
@@ -47,8 +50,8 @@ export const FLOWER_KINDS: readonly FlowerKind[] = [
 
 export const FLOWERS: GrassLayer = {
   name: 'flowers',
-  spacing: 0.6,
-  snapCells: 8,
+  spacing: 0.52,
+  snapCells: 6,
   growsFrom: 0,
   grownBy: 0,
   fadeStart: 30,
@@ -63,9 +66,24 @@ export const FLOWERS: GrassLayer = {
   salt: 23,
 };
 
+export const SPRAY = {
+  blossoms: 26,
+  blossomScale: 0.21,
+  blossomLength: 0.04,
+  farBlossomScale: 1.55,
+  branchesFrom: 0.45,
+  branchWidth: 0.3,
+  stemWidth: 0.45,
+  tall: 0.95,
+  hangs: 0.3,
+  brightness: 1.15,
+} as const;
+
 export const FLOWER_DRIFTS = {
-  metres: 9,
+  metres: 7.5,
   speciesMetres: 26,
+  companyShare: 0.6,
+  companyMetres: 2.6,
   sparsest: 0.12,
   sway: 0.35,
   frostGlint: 3.5,
@@ -76,9 +94,11 @@ export const FLOWER_DRIFTS = {
   clearOfLens: 3,
   bloomScale: 2.6,
   stemScale: 1.35,
-  driftFrom: -0.35,
-  driftFull: 0.3,
+  driftFrom: -0.18,
+  driftFull: 0.16,
 } as const;
+
+export const COMPANIONS = ['blue star', "baby's breath"] as const;
 
 export function kindsOf(biome: FloraBiome): readonly FlowerKind[] {
   return FLOWER_KINDS.filter((kind) => kind.biome === biome);

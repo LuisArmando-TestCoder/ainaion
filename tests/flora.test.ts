@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { brightnessOf } from '../src/engine/world/colour.ts';
-import { FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_LAYERS, MAX_PETALS, paintsOf, shadeHue } from '../src/engine/world/flora.ts';
+import { COMPANIONS, FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_LAYERS, MAX_PETALS, paintsOf, shadeHue, SPRAY } from '../src/engine/world/flora.ts';
 import { FLORA_BIOMES, paintOf } from '../src/engine/world/palettes.ts';
 
 test('every flower is painted only from the palette that rules its biome', () => {
@@ -61,4 +61,14 @@ test('sand grows the biggest blooms and few of them; snow grows the smallest and
   kindsOf('snow').forEach((kind) => assert.ok(kind.petalLength <= Math.min(...kindsOf('meadow').map((meadow) => meadow.petalLength)), `${kind.name} is not little`));
   assert.ok(FLOWER_DENSITY.sand < FLOWER_DENSITY.meadow / 10);
   FLORA_BIOMES.filter((biome) => biome !== 'snow').forEach((biome) => assert.ok(FLOWER_DENSITY.snow < FLOWER_DENSITY[biome], `${biome} is sparser than snow`));
+});
+
+test('two kinds keep every meadow drift company: blue stars and white sprays', () => {
+  const companions = COMPANIONS.map((name) => kindsOf('meadow').find((kind) => kind.name === name));
+  assert.ok(companions.every((kind) => kind !== undefined));
+  assert.equal(companions.filter((kind) => kind?.spray).length, 1);
+});
+
+test('a spray has blossoms left for its far shape and branches left for its near one', () => {
+  assert.ok(SPRAY.blossoms > MAX_PETALS && SPRAY.blossoms < MAX_PETALS * MAX_LAYERS);
 });

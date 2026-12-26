@@ -1,16 +1,19 @@
 import { dominantFace, FACES, faceDirection, unwarp, type Direction } from './cube-sphere.ts';
+import { smoothstep } from './noise.ts';
 import { PLANET } from './terrain-params.ts';
 
 export const GRASS = {
-  spacing: 0.125,
-  snapCells: 16,
+  spacing: 0.08,
+  snapCells: 24,
   fadeStart: 9,
   fadeEnd: 13.5,
   maxPatches: 3,
   refreshSeconds: 2,
   bladeMin: 0.2,
-  bladeMax: 0.5,
+  bladeMax: 0.56,
   sparsestDetail: 0.1,
+  ranks: 64,
+  shrinksWithin: 0.08,
   trampleDepth: 0.012,
   trampledShare: 0.8,
 } as const;
@@ -18,8 +21,16 @@ export const GRASS = {
 const QUARTER_TURN = Math.PI / 4;
 const CORNER_SQUEEZE = Math.SQRT2;
 const ROOM_FOR_CHANCE = 1.03;
+const RINGS = 200;
 
 export type GrassDress = 'meadow' | 'dune';
+
+export interface Thinning {
+  readonly from: number;
+  readonly to: number;
+  readonly keeps: number;
+  readonly widens: number;
+}
 
 export interface GrassLayer {
   readonly name: string;
@@ -38,6 +49,7 @@ export interface GrassLayer {
   readonly cameraFadeEnd: number;
   readonly visibleFrom: number;
   readonly salt: number;
+  readonly thinning?: Thinning;
 }
 
 export const BLADES: GrassLayer = {
@@ -48,14 +60,15 @@ export const BLADES: GrassLayer = {
   grownBy: 0,
   fadeStart: GRASS.fadeStart,
   fadeEnd: GRASS.fadeEnd,
-  width: 0.075,
+  width: 0.028,
   tufts: 1,
   tallness: 1,
-  groundLight: 0.8,
+  groundLight: 0.93,
   cameraFadeStart: 14,
   cameraFadeEnd: 24,
   visibleFrom: 60,
   salt: 0,
+  thinning: { from: 3.5, to: 10, keeps: 0.4, widens: 2.2 },
 };
 
 export const CLUMPS: GrassLayer = {
@@ -67,9 +80,9 @@ export const CLUMPS: GrassLayer = {
   fadeStart: 36,
   fadeEnd: 48,
   width: 0.62,
-  tufts: 6,
-  tallness: 1.25,
-  groundLight: 0.9,
+  tufts: 11,
+  tallness: 1.2,
+  groundLight: 0.96,
   cameraFadeStart: 60,
   cameraFadeEnd: 95,
   visibleFrom: 150,
@@ -88,11 +101,27 @@ export interface GrassLayout {
   readonly maxBlades: number;
 }
 
+export function thickness({ thinning }: GrassLayer, away: number): number {
+  return thinning ? 1 - (1 - thinning.keeps) * smoothstep(thinning.from, thinning.to, away) : 1;
+}
+
+export function scatteredShare(layout: Pick<GrassLayout, 'layer' | 'snapMetres'>, away: number): number {
+  const nearest = Math.max(0, away - layout.snapMetres * Math.SQRT2);
+  return Math.min(1, thickness(layout.layer, nearest) + GRASS.shrinksWithin);
+}
+
+function groundCovered(layout: Pick<GrassLayout, 'layer' | 'snapMetres'>, inner: number, reach: number): number {
+  const width = (reach - inner) / RINGS;
+  const ringArea = (ring: number): number => 2 * Math.PI * (inner + (ring + 0.5) * width) * width;
+  const standing = Array.from({ length: RINGS }, (_, ring) => ringArea(ring) * scatteredShare(layout, inner + (ring + 0.5) * width));
+  return standing.reduce((sum, share) => sum + share, 0);
+}
+
 export function layoutOf(layer: GrassLayer): GrassLayout {
   const snapMetres = layer.spacing * layer.snapCells;
   const reachMetres = layer.fadeEnd + snapMetres * Math.SQRT2;
   const innerMetres = Math.max(0, layer.growsFrom - snapMetres * Math.SQRT2 - 1);
-  const ring = Math.PI * (reachMetres * reachMetres - innerMetres * innerMetres);
+  const standing = groundCovered({ layer, snapMetres }, innerMetres, reachMetres);
   return {
     layer,
     cellUv: layer.spacing / (PLANET.radius * QUARTER_TURN),
@@ -100,7 +129,7 @@ export function layoutOf(layer: GrassLayer): GrassLayout {
     reachMetres,
     innerMetres,
     patchSide: Math.ceil((2 * CORNER_SQUEEZE * (reachMetres + snapMetres)) / layer.spacing / layer.snapCells) * layer.snapCells,
-    maxBlades: Math.ceil((ring / (layer.spacing * layer.spacing)) * CORNER_SQUEEZE * ROOM_FOR_CHANCE),
+    maxBlades: Math.ceil((standing / (layer.spacing * layer.spacing)) * CORNER_SQUEEZE * ROOM_FOR_CHANCE),
   };
 }
 

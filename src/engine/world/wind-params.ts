@@ -26,6 +26,15 @@ export const WIND = {
   flatteningSpeed: 14,
 } as const;
 
+export const WIND_WAVES = {
+  metres: 8,
+  asideMetres: 21,
+  metresPerSecond: 3.2,
+  bows: 1.4,
+  stills: 0.45,
+  carries: 1.15,
+} as const;
+
 export const WIND_CELL_FLOATS = 2;
 export const WIND_FLOATS = WIND.cells * WIND.cells * WIND_CELL_FLOATS;
 export const WIND_MIDDLE = (WIND.cells - 1) / 2;

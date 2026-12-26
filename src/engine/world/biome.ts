@@ -47,3 +47,9 @@ export function biomeAt(p: Point, normal: Point, seed: number, hasMount = true):
     straw: 4 * green * (1 - green),
   };
 }
+
+export function meadowUnder(eye: Point, seed: number): number {
+  const radius = Math.hypot(...eye);
+  const up: Point = [eye[0] / radius, eye[1] / radius, eye[2] / radius];
+  return biomeAt([up[0] * PLANET.radius, up[1] * PLANET.radius, up[2] * PLANET.radius], up, seed).meadow;
+}

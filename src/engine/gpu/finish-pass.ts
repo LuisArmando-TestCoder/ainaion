@@ -1,4 +1,5 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism and glass, grade. Glass over the open world is graded in the same pass, only where it lies. Portal windows never pass through here on their own, so nothing is graded twice. */
+import { smoothstep } from '../math/smoothstep.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { Passage } from '../world/portal.ts';
@@ -20,6 +21,7 @@ export interface FinishShot {
   readonly glass: readonly GlassPanel[];
   readonly ember: number;
   readonly noon: number;
+  readonly meadow: number;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
 }
@@ -55,6 +57,12 @@ export function noonUnder(camera: Vec3, sun: Vec3, metresAboveGround: number, sh
   const risen = Math.min(1, Math.max(0, (dot(normalize(camera), sun) - low) / (high - low)));
   const surfaced = Math.min(1, Math.max(0, 1 + metresAboveGround / FINISH.noonFadesDownMetres));
   return risen * risen * (3 - 2 * risen) * surfaced * (1 - sheltered);
+}
+
+export function meadowSoftness(meadowShare: number, sunHeight: number, metresAboveGround: number, sheltered: number): number {
+  const daylight = smoothstep(...FINISH.meadowSun, sunHeight);
+  const standing = metresAboveGround < 0 ? 0 : 1 - smoothstep(...FINISH.meadowBelowMetres, metresAboveGround);
+  return meadowShare * daylight * standing * (1 - sheltered);
 }
 
 export function sunOnScreen(viewProjection: Mat4, camera: Vec3, sun: Vec3): readonly [x: number, y: number, strength: number] {
@@ -95,7 +103,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const shafts = createFullscreenPass(device, 'sun shafts', SHAFTS_WGSL, SCENE_FORMAT, ['uniform', 'depth', 'color']);
   const poolShafts = createFullscreenPass(device, 'sun shafts pool', SHAFT_POOL_WGSL, SCENE_FORMAT, ['color', 'sampler']);
   const eye = createFullscreenPass(device, 'eye', EYE_WGSL, SCENE_FORMAT, ['uniform', 'color', 'color']);
-  const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler']);
+  const grade = createFullscreenPass(device, 'grade', GRADE_WGSL, format, ['uniform', 'color', 'color', 'color', 'color', 'sampler', 'depth']);
 
   const prism = createPrismPass(device);
   const glass = createGlassPass(device);
@@ -157,6 +165,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('sun', [...sunOnScreen(shot.steady.viewProjection, shot.camera, shot.sun), shot.frameIndex % 64]);
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
+    put('meadow', [shot.meadow, 0, 0, 0]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 
@@ -181,7 +190,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
       shafts.run(encoder, shafts.bind(buffer, depth, settled[now]!), shaftView);
       poolShafts.run(encoder, poolingShafts, pooledShafts);
       eye.run(encoder, eye.bind(buffer, settled[now]!, eyes[before]!), eyes[now]!);
-      const graded = (seen: GPUTextureView): GPUBindGroup => grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth);
+      const graded = (seen: GPUTextureView): GPUBindGroup => grade.bind(buffer, seen, levels[now]![0]!.view, pooledShafts, eyes[now]!, smooth, depth);
       const world = shot.prism ? seenThroughMenu(encoder, output, settled[now]!, shot.prism, shot.glass, shot.frameIndex) : settled[now]!;
       const signs = shot.prism ? undefined : glassOverWorld(encoder, settledTextures[now]!, shot.glass);
       grade.runLayers(encoder, output.createView(), [{ group: graded(world) }, ...(signs ? [{ group: graded(signs.picture), within: signs.within }] : [])]);

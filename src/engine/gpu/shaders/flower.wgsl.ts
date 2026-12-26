@@ -1,6 +1,6 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
 import { toOklab, type Colour } from '../../world/colour.ts';
-import { FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, shadeHue, type FlowerKind } from '../../world/flora.ts';
+import { COMPANIONS, FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, MAX_PETALS, shadeHue, SPRAY, type FlowerKind } from '../../world/flora.ts';
 import { EMBER_DUSK } from '../../world/ember-dusk.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
@@ -8,6 +8,7 @@ import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
+import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
@@ -34,6 +35,7 @@ const vec4 = (colour: Colour, last: number): string => `vec4f(${colour.map(f).jo
 const KINDS_IN_BIOME_ORDER: readonly FlowerKind[] = FLORA_BIOMES.flatMap((biome) => FLOWER_KINDS.filter((kind) => kind.biome === biome));
 const firstOf = (biome: string): number => KINDS_IN_BIOME_ORDER.findIndex((kind) => kind.biome === biome);
 const countOf = (biome: string): number => KINDS_IN_BIOME_ORDER.filter((kind) => kind.biome === biome).length;
+const companion = (which: number): number => KINDS_IN_BIOME_ORDER.findIndex((kind) => kind.name === COMPANIONS[which]);
 const DENSEST = Math.max(...FLORA_BIOMES.map((biome) => FLOWER_DENSITY[biome]));
 
 function kindWgsl(kind: FlowerKind): string {
@@ -43,7 +45,7 @@ function kindWgsl(kind: FlowerKind): string {
   const role = (paint: string): string => f(roleOf(kind.biome, litColour(kind.biome, paint)));
   const roles = `vec4f(${[kind.petal, kind.petalTip, kind.heart, kind.stalk].map(role).join(', ')})`;
   const shade = vec4(toOklab(shadeHue(kind.biome, kind.petal)), FLORA_BIOMES.indexOf(kind.biome));
-  return `Kind(${shape}, ${form}, ${lab(kind.petal, kind.frozen ? 1 : 0)}, ${lab(kind.petalTip, kind.layers)}, ${lab(kind.heart, kind.wild)}, ${lab(kind.stalk)}, ${shade}, ${roles})`;
+  return `Kind(${shape}, ${form}, ${lab(kind.petal, kind.frozen ? 1 : 0)}, ${lab(kind.petalTip, kind.layers)}, ${lab(kind.heart, kind.wild)}, ${lab(kind.stalk, kind.spray)}, ${shade}, ${roles})`;
 }
 
 const FLOWER_STRUCT = `
@@ -220,7 +222,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let looks = hash3(vec3i(cell, tile.x), SEED + 63u + SALT);
   let wildSpecies = fract(gradientNoise3(flat * SPECIES_SCALE, SEED + 64u) * 1.7 + 0.5 + 0.3 * unitOf(looks));
   let species = select(wildSpecies, garden.y, bedded);
-  let kindIndex = BIOME_FIRST[biomeIndex] + min(u32(species * f32(BIOME_KINDS[biomeIndex])), BIOME_KINDS[biomeIndex] - 1u);
+  let ruling = BIOME_FIRST[biomeIndex] + min(u32(species * f32(BIOME_KINDS[biomeIndex])), BIOME_KINDS[biomeIndex] - 1u);
+  let isCompanion = !bedded && biomeIndex == ${FLORA_BIOMES.indexOf('meadow')}u && unitOf(looks >> 8u) < ${f(FLOWER_DRIFTS.companyShare)};
+  let companion = select(${companion(0)}u, ${companion(1)}u, gradientNoise3(flat * ${f(1 / FLOWER_DRIFTS.companyMetres)}, SEED + 66u) + 0.4 * (unitOf(looks >> 4u) - 0.5) > 0.0);
+  let kindIndex = select(ruling, companion, isCompanion);
   let kind = KINDS[kindIndex];
   let height = mix(kind.form.z, kind.form.w, unitOf(traits >> 16u)) * ${f(FLOWER_DRIFTS.stemScale)};
   let facing = unitOf(looks >> 16u) * 2.0 * PI;
@@ -284,12 +289,12 @@ fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
   return v - up * dot(v, up);
 }
 
-fn swayOf(flow: vec3f, seconds: f32, seed: f32) -> vec3f {
+fn swayOf(flow: vec3f, seconds: f32, seed: f32, wave: f32) -> vec3f {
   let speed = length(flow);
   if (speed < 1e-3) {
     return vec3f(0.0);
   }
-  let lean = windBend(speed);
+  let lean = windBend(speed) * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
   let nod = 0.3 * lean * sin(seconds * 3.4 + seed * 40.0);
   return flow / speed * SWAY * (lean + nod);
 }
@@ -301,6 +306,36 @@ fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
     return vec3f(0.0);
   }
   return offset / away * 0.9 * (1.0 - smoothstep(0.1, PUSH_RADIUS, away));
+}
+
+struct SprayPoint {
+  world: vec3f,
+  normal: vec3f,
+  isBranch: bool,
+}
+
+fn sprayPoint(place: vec4f, foot: vec3f, top: vec3f, up: vec3f, reach: f32, size: f32, look: f32, fullness: f32) -> SprayPoint {
+  let isBranch = place.x >= ${f(SPRAY.blossoms)};
+  let which = select(place.x, place.x - ${f(SPRAY.blossoms)}, isBranch);
+  let chance = fract(sin(vec3f(12.9898, 39.346, 73.156) * (which + 1.0) + look * 78.233) * 43758.5453);
+  let turn = which * GOLDEN_ANGLE + look * 40.0;
+  let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
+  let outward = east * cos(turn) + cross(up, east) * sin(turn);
+  let wide = sqrt(chance.x);
+  let away = outward * wide + up * (${f(SPRAY.tall)} * (1.0 - wide * wide) * (0.35 + 0.65 * chance.y) - ${f(SPRAY.hangs)} * wide * chance.z);
+  let blossom = top + away * reach;
+  let toCamera = normalize(frame.camera.xyz - blossom);
+  let across = normalize(cross(toCamera, up) + east * 1e-4);
+  if (isBranch) {
+    let fork = mix(foot, top, ${f(SPRAY.branchesFrom)} + 0.5 * chance.y);
+    let along = mix(fork, blossom, place.y) + up * reach * 0.12 * sin(PI * place.y);
+    return SprayPoint(along + across * 0.5 * place.z * STEM_WIDTH * ${f(SPRAY.branchWidth)} * size * fullness, up, true);
+  }
+  let isExtra = place.x >= ${f(MAX_PETALS)};
+  let shown = select(mix(${f(SPRAY.farBlossomScale)}, 1.0, fullness), fullness, isExtra) * (0.7 + 0.6 * chance.z);
+  let soft = petalWidthAt(place.y, fullness);
+  let puff = across * place.z * soft * 0.5 + cross(across, toCamera) * (0.5 - place.y);
+  return SprayPoint(blossom + puff * shown * ${f(SPRAY.blossomScale)} * BLOOM * size * ${f(SPRAY.blossomLength)}, normalize(away + up), false);
 }
 
 fn petalWidthAt(row: f32, roundness: f32) -> f32 {
@@ -331,7 +366,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let height = flower.root.w * size * keptUnderGiant(press);
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
-  let bend = swayOf(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w) + pushFromWalker(root, up);
+  let bend = swayOf(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w, windWave(root, frame.camera.w)) + pushFromWalker(root, up);
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   var out: FlowerOut;
   var world = root;
@@ -350,9 +385,11 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let heart = kind.heart.xyz + paletteStep(home, neighbour, neighbourShare, u32(kind.roles.z), states);
   if (place.x == STEM) {
     let across = normalize(cross(up, tangentPart(frame.camera.xyz - root, up)) + east * 1e-4);
-    world = root + (up * place.y + bend * place.y * place.y) * height * shortening + across * 0.5 * place.z * STEM_WIDTH * size;
+    world = root + (up * place.y + bend * place.y * place.y) * height * shortening + across * 0.5 * place.z * STEM_WIDTH * size * select(1.0, ${f(SPRAY.stemWidth)}, kind.stalk.a > 0.0);
     normal = normalize(cross(across, up + bend * 2.0 * place.y));
     rise = place.y;
+  } else if (place.x < STEM && kind.stalk.a > 0.0) {
+    world = root;
   } else if (place.x < STEM) {
     let axis = normalize(up + bend * 2.0);
     let turn = place.z * 2.0 * PI;
@@ -365,6 +402,20 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
     shade = color;
     rise = 1.0;
     part = 1.0;
+  } else if (kind.stalk.a > 0.0) {
+    let top = root + (up + bend) * height * shortening;
+    let spray = sprayPoint(place, root, top, normalize(up + bend), kind.stalk.a * size, size, flower.look.y, fullness);
+    world = spray.world;
+    normal = spray.normal;
+    rise = 1.0;
+    if (!spray.isBranch) {
+      let blush = fract(place.x * 0.618 + flower.look.y);
+      let petalStep = paletteStep(home, neighbour, neighbourShare, u32(kind.roles.x), states);
+      let bright = ${f(SPRAY.brightness)} * (0.85 + 0.3 * blush);
+      color = bright * linearOfOklab(mix(kind.petal.xyz + petalStep, kind.tip.xyz + petalStep, blush * 0.6));
+      shade = bright * linearOfOklab(kind.shade.xyz + petalStep);
+      part = 1.0;
+    }
   } else {
     let slot = place.x % kind.shape.x;
     let layer = floor(place.x / kind.shape.x);
