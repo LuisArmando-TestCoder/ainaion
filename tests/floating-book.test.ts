@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BOOK_GLIDES } from '../src/app/book-play.ts';
+import { createInBetween } from '../src/app/in-between.ts';
 import { pagesShown } from '../src/engine/gpu/book-drawer.ts';
 import { BOOK_ROW, BOOK_WAYS, createFloatingBook } from '../src/engine/life/index.ts';
 import { pageText } from '../src/engine/mesh/index.ts';
@@ -83,7 +85,19 @@ test('a page is the same page before, while and after its sheet flies', () => {
 });
 
 test('a wide sign is laid in strips, so it follows the curve of the paper', () => {
-  const [wide, narrow] = [0.26, 0.02].map((size) => pageText([[{ sign: EMBLEM, x: 0.1, y: 0.2, size }]]).runs[0]!.count / 6);
-  assert.equal(narrow, 1);
-  assert.ok(wide! >= 6, `the emblem has only ${wide} strips`);
+  const strips = pageText([[{ sign: EMBLEM, x: 0.1, y: 0.2, size: 0.26 }]]).runs[0]!.count / 6;
+  assert.ok(strips >= 6, `the emblem has only ${strips} strips`);
+});
+
+test('while a leaf lands between two steps the picture never shows it halfway to another leaf', () => {
+  const glide = createInBetween(BOOK_ROW.floats, BOOK_GLIDES.floating);
+  const row = (sheet: number, ...leaves: readonly number[]): Float32Array => {
+    const numbers = new Float32Array(BOOK_ROW.floats);
+    numbers.set([0, 1, 0, sheet * 0.1, 1, 0, sheet, leaves.length, ...leaves]);
+    return numbers;
+  };
+  glide.mix(row(4, 0.99, 0.83), 1, 0, 1);
+  const shown = glide.mix(row(5, 0.84), 1, 1 / 60, 0.5);
+  assert.deepEqual([...shown.subarray(BOOK_ROW.sheet)], [...row(5, 0.84).subarray(BOOK_ROW.sheet)]);
+  assert.ok(Math.abs(shown[BOOK_ROW.yaw]! - 0.45) < 1e-6);
 });

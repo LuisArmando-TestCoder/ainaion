@@ -5,7 +5,7 @@ import { reachedPose, type HeldBar, type Reached } from '../anim/reaching.ts';
 import { type BodyPose, SIDES, sideSign, type Side } from '../body/anatomy.ts';
 import { type ArmTurns, barInHand, mixedTurns, type PlacedArm } from '../body/arm-joints.ts';
 import { frameOf, orthogonalTo } from '../body/frames.ts';
-import type { BarToHold } from '../body/grip.ts';
+import { type BarToHold, gripAround } from '../body/grip.ts';
 import { rotateByQuaternion, type Quaternion } from '../math/dual-quaternion.ts';
 import { blendedTurn, joined, turnToBasis, undone } from '../math/quaternion.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
@@ -320,7 +320,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
     const bar = gripOn(placed, side, spread);
     const before = grasped[side];
     const wanted = turnsHolding(body, side, bar, mixedTurns(GLIDER_ARMS.onTheBar, GLIDER_ARMS.onTheBarLying, prone));
-    return { turns: before ? turnedToward(before.turns, wanted, seconds) : wanted, share, radius: bar.radius, opens: 0 };
+    return { turns: before ? turnedToward(before.turns, wanted, seconds) : wanted, share, shape: gripAround(bar.radius).shape, opens: 0 };
   };
   const withStaff = (body: Reached, walker: WalkerState, seated: number, seconds: number): Reached => {
     const { pose } = body;
@@ -346,7 +346,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
     const bar = onBar.R > 0 ? turnsHolding(pose, 'R', gripOn(placed, 'R', spread), GLIDER_ARMS.onTheBar) : null;
     const wanted = bar ? (staffHold ? mixedTurns(staffHold.turns, bar, onBar.R) : bar) : staffHold!.turns;
     const before = grasped.R;
-    const right: ArmHold = { turns: before ? turnedToward(before.turns, wanted, seconds) : wanted, share, radius: onBar.R > 0.5 ? gripOn(placed, 'R', spread).radius : GLIDER.casing, opens: Math.max(staffHold?.opens ?? 0, Math.sin(Math.PI * onBar.R)) };
+    const right: ArmHold = { turns: before ? turnedToward(before.turns, wanted, seconds) : wanted, share, shape: gripAround(onBar.R > 0.5 ? gripOn(placed, 'R', spread).radius : GLIDER.casing).shape, opens: Math.max(staffHold?.opens ?? 0, Math.sin(Math.PI * onBar.R)) };
     grasped = { L: left, R: right };
     return withArmsHolding(body, grasped);
   };
@@ -396,7 +396,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
         placed = placedBetween(standing!, inTheHand(body.pose, walker), lifted);
         const wanted = turnsHolding(body.pose, 'R', staffGrip(placed, GLIDING.hand.grips, 'toHead'), GLIDER_ARMS.carrying);
         const turns = grasped.R ? turnedToward(grasped.R.turns, wanted, seconds) : wanted;
-        grasped = { L: null, R: { turns, share: eased(taking, 0, 0.42), radius: GLIDER.casing, opens: 0 } };
+        grasped = { L: null, R: { turns, share: eased(taking, 0, 0.42), shape: gripAround(GLIDER.casing).shape, opens: 0 } };
         if (taking >= 1) {
           staffHold = { turns, along: GLIDING.hand.grips, spun: Math.PI, opens: 0 };
           [taking, isOwned, carried] = [null, true, CARRIED.hand];

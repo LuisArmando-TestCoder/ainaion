@@ -42,6 +42,7 @@ import type { RowboatPass } from './rowboat-pass.ts';
 import type { MountainWorksPass } from './mountain-works-pass.ts';
 import type { TemplePass } from './temple-pass.ts';
 import type { GliderPass } from './glider-pass.ts';
+import type { HeldBookPass } from './held-book-pass.ts';
 import type { TimberPass } from './timber-pass.ts';
 import type { RockPass } from './rock-pass.ts';
 import type { SnowfallPass } from './snowfall-pass.ts';
@@ -71,6 +72,7 @@ export interface ScenePasses {
   readonly mouth: CaveMouthPass;
   readonly timber: TimberPass;
   readonly glider: GliderPass;
+  readonly heldBook: HeldBookPass;
   readonly wendigo: WendigoPass;
   readonly giants: GiantPass;
   readonly giantWater: GiantWaterPass;
@@ -143,7 +145,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -249,7 +251,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const built = outside(() => (runs('boats') ? boats.draw(pass, view) : 0) + (runs('mountain works') ? works.draw(pass, view) : 0));
     const temple = isIndoors ? hall : drawTemples();
     const wooden = outside(() => (runs('cave mouth') ? mouth.draw(pass, view) : 0) + (runs('timber') ? timber.draw(pass, view) : 0));
-    const gliderTriangles = runs('glider') ? glider.draw(pass, view) : 0;
+    const gliderTriangles = (runs('glider') ? glider.draw(pass, view) : 0) + (runs('held book') ? heldBook.draw(pass, view) : 0);
     if (runs('wendigo')) wendigo.draw(pass);
     const shipTriangles = outside(() => (runs('great ship') ? greatShip.draw(pass) : 0));
     const interiorTriangles = runs('ship interior') ? interior.drawThroughHatch(pass) : 0;
@@ -358,6 +360,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (beyond) level.portal.cutHole(pass);
     const triangles = caves.drawSolids(pass, view, seen);
     if (runs('glider')) glider.draw(pass, view);
+    if (runs('held book')) heldBook.draw(pass, view);
     const giantTriangles = runs('giants') ? giants.draw(pass, 'halls') : 0;
     if (runs('wendigo')) wendigo.draw(pass);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);

@@ -158,4 +158,6 @@ export * from './script/strands.ts';
 export * from './script/messages.ts';
 export * from './script/typeset.ts';
 export * from './cave/cave-book.ts';
+export * from './cave/page-bend.ts';
+export * from './cave/shown-book.ts';
 export * from './script/book-text.ts';

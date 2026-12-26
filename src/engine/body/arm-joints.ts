@@ -152,23 +152,43 @@ function solved(matrix: number[][], wanted: number[]): number[] {
   return wanted;
 }
 
-export interface ArmReach {
+export interface ArmSearch {
   readonly chest: Frame;
   readonly shoulder: Vec3;
   readonly side: Side;
-  readonly bar: BarToHold;
   readonly easy: ArmTurns;
   readonly from?: ArmTurns;
   readonly ease?: number;
 }
 
-export function reachedArm({ chest, shoulder, side, bar, easy, from = easy, ease = REACHING_ARM.cares.ease }: ArmReach): ArmTurns {
-  const { steps, nudge, damping, bold, cares } = REACHING_ARM;
-  const missesOf = (turns: ArmTurns): number[] => {
-    const held = barInHand(placedArm(chest, shoulder, side, turns), side, bar.radius);
-    const [place, line] = [sub(held.at, bar.at), sub(held.thumbward, bar.thumbward)];
-    return [...place.map((miss) => miss * cares.place), ...line.map((miss) => miss * cares.line), ...ARM_TURNS.map((turn) => ((turns[turn] - easy[turn]) / HALF_RANGE[turn]) * ease)];
-  };
+export interface ArmReach extends ArmSearch {
+  readonly bar: BarToHold;
+}
+
+export interface HandLie {
+  readonly wrist: Vec3;
+  readonly fingers: Vec3;
+  readonly palm: Vec3;
+}
+
+const cared = (misses: Vec3, care: number): readonly number[] => misses.map((miss) => miss * care);
+
+export function reachedArm({ bar, ...search }: ArmReach): ArmTurns {
+  const { place, line } = REACHING_ARM.cares;
+  return searchedArm(search, (arm) => {
+    const held = barInHand(arm, search.side, bar.radius);
+    return [...cared(sub(held.at, bar.at), place), ...cared(sub(held.thumbward, bar.thumbward), line)];
+  });
+}
+
+export function laidArm({ lie, ...search }: ArmSearch & { readonly lie: HandLie }): ArmTurns {
+  const { place, line } = REACHING_ARM.cares;
+  return searchedArm(search, ({ wrist, fingers, palm }) => [...cared(sub(wrist, lie.wrist), place), ...cared(sub(fingers, lie.fingers), line), ...cared(sub(palm, lie.palm), line)]);
+}
+
+function searchedArm({ chest, shoulder, side, easy, from = easy, ease = REACHING_ARM.cares.ease }: ArmSearch, missedBy: (arm: PlacedArm) => readonly number[]): ArmTurns {
+  const { steps, nudge, damping, bold } = REACHING_ARM;
+  const missesOf = (turns: ArmTurns): number[] => [...missedBy(placedArm(chest, shoulder, side, turns)), ...ARM_TURNS.map((turn) => ((turns[turn] - easy[turn]) / HALF_RANGE[turn]) * ease)];
   const costOf = (misses: readonly number[]): number => misses.reduce((sum, miss) => sum + miss * miss, 0);
   let turns = withinRange(from);
   let misses = missesOf(turns);

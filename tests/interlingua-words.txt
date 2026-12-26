@@ -147,6 +147,7 @@ chemicals
 chloro
 chromo
 chronometro
+cinctura
 circa
 circuitos
 circulo
@@ -423,6 +424,7 @@ lentes
 leva
 levar
 libere
+libro
 ligamine
 ligamines
 ligno
@@ -619,6 +621,7 @@ plus
 plutonium
 poli
 polonium
+pone
 porta
 portal
 portales

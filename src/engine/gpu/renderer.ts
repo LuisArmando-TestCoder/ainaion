@@ -17,6 +17,8 @@ import { templeShell } from '../mesh/temple-shell.ts';
 import type { Drape } from '../world/hangings.ts';
 import type { Temple } from '../world/temple.ts';
 import { createTemplePass } from './temple-pass.ts';
+import { createBookShelf } from './book-shelf.ts';
+import { createHeldBookPass } from './held-book-pass.ts';
 import { createCavePass } from './cave-pass.ts';
 import { createCaveMouthPass, createMouthShade, createMouthShelf } from './cave-mouth-pass.ts';
 import type { GalleryWork } from './gallery-works.ts';
@@ -181,7 +183,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, mouthShelf)])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
-  const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, seed));
+  const bookShelf = createBookShelf(device, noise);
+  const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, mouthShelf));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
@@ -203,6 +206,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const boats = part('boats', () => createRowboatPass(device, world, seed));
   const glider = part('glider', () => createGliderPass(device, world, seed));
+  const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, seed));
   const timber = part('timber', () => createTimberPass(device, world, seed, timberShelf, ways.timber.sites));
   yield;
   const shipSkin = part('ships', () => createShipSkin(device));
@@ -286,7 +290,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -309,6 +313,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     packBodyCasters(view.casting, casters);
     packSail(view.glider, casters);
     glider.upload(view.glider);
+    heldBook.upload(view.heldBook);
     sanctuaries.upload(view.sanctuaries, view.revealing, casters);
     device.queue.writeBuffer(world.casters, 0, casters);
     wendigo.upload(view.wendigo);

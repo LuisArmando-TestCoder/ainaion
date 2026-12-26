@@ -2,7 +2,9 @@
 import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
 import { BOOK } from '../world/cave/cave-book.ts';
-import { createBookDrawer, PAINTED } from './book-drawer.ts';
+import { PAINTED } from './book-drawer.ts';
+import type { BookShelf } from './book-shelf.ts';
+import { createFloatingBookDrawer } from './floating-book-drawer.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { CAVE_WRITING_WGSL } from './shaders/cave-writing.wgsl.ts';
@@ -24,9 +26,8 @@ interface Written {
   readonly signs: GPUBindGroup;
 }
 
-export function createScriptDrawer(device: GPUDevice, caveLayout: GPUBindGroupLayout): ScriptDrawer {
+export function createScriptDrawer(device: GPUDevice, caveLayout: GPUBindGroupLayout, shelf: BookShelf): ScriptDrawer {
   const label = 'cave writing';
-  const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }] });
   const module = device.createShaderModule({ label, code: CAVE_WRITING_WGSL });
   const paint = renderPipeline(device, {
@@ -37,7 +38,7 @@ export function createScriptDrawer(device: GPUDevice, caveLayout: GPUBindGroupLa
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater', depthBias: 4, depthBiasSlopeScale: 1 },
   });
-  const floating = createBookDrawer(device, caveLayout, sampler);
+  const floating = createFloatingBookDrawer(device, shelf, caveLayout);
   let written: Written | undefined;
 
   const drawWriting = (pass: GPURenderPassEncoder, isShown: IsShown): number => {
@@ -55,8 +56,9 @@ export function createScriptDrawer(device: GPUDevice, caveLayout: GPUBindGroupLa
       const picture = signPicture(device, signs);
       const buffer = device.createBuffer({ label, size: vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       device.queue.writeBuffer(buffer, 0, vertices);
-      written = { vertices: buffer, runs, signs: device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: picture }, { binding: 1, resource: sampler }] }) };
-      floating.shelve({ signs: picture, shadow: bookShadow });
+      written = { vertices: buffer, runs, signs: device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: picture }, { binding: 1, resource: shelf.sampler }] }) };
+      shelf.shelve(picture);
+      floating.cast(bookShadow);
     },
     draw: (pass, book, isShown) => {
       const isBookShown = book !== undefined && isShown([book[0]!, book[1]!, book[2]!], BOOK.clear, SCRIPT_SEEN.book);

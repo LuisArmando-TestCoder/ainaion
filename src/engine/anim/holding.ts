@@ -2,8 +2,8 @@
 import { SIDES, type BodyPose, type Side } from '../body/anatomy.ts';
 import { ARM_TURNS, armTurns, mixedTurns, placedArm, reachedArm, withArm, type ArmTurns, type PlacedArm } from '../body/arm-joints.ts';
 import { frameOf } from '../body/frames.ts';
-import { gripAround, type BarToHold } from '../body/grip.ts';
-import { blendedShape, HAND_SHAPES } from '../body/hands.ts';
+import type { BarToHold } from '../body/grip.ts';
+import { blendedShape, HAND_SHAPES, type HandShape } from '../body/hands.ts';
 import { palmDrawn } from '../body/skinning.ts';
 import type { Reached } from './reaching.ts';
 
@@ -12,7 +12,7 @@ export const HOLDING = { quickest: 9, closes: [0.45, 1], keepsFrom: 0.3 } as con
 export interface ArmHold {
   readonly turns: ArmTurns;
   readonly share: number;
-  readonly radius: number;
+  readonly shape: HandShape;
   readonly opens: number;
 }
 
@@ -43,12 +43,12 @@ export function withArmsHolding(body: Reached, holds: ArmHolds): Reached {
   return SIDES.reduce<Reached>((held, side) => {
     const hold = holds[side];
     if (!hold || hold.share <= 0) return held;
-    const { turns, share, radius, opens } = hold;
+    const { turns, share, shape, opens } = hold;
     const arm = armOf(held.pose, side, share < 1 ? mixedTurns(turnsOf(body, side), turns, share) : turns);
     const [from, to] = HOLDING.closes;
     const closed = clamp01((share - from) / (to - from)) * (1 - opens);
     const reaching = blendedShape(body.hands[side].shape, HAND_SHAPES.open, clamp01(share / from));
-    const hand = { shape: blendedShape(reaching, gripAround(radius).shape, closed), palm: arm.palm, held: Math.max(body.hands[side].held, clamp01(share / HOLDING.keepsFrom)) };
+    const hand = { shape: blendedShape(reaching, shape, closed), palm: arm.palm, held: Math.max(body.hands[side].held, clamp01(share / HOLDING.keepsFrom)) };
     return { pose: withArm(held.pose, side, arm), hands: { ...held.hands, [side]: hand } };
   }, body);
 }

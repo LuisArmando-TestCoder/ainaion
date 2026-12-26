@@ -40,6 +40,7 @@ const WORDS = {
   'boats': 'barcas',
   'timber': 'ligno',
   'glider': 'planator',
+  'held book': 'libro in le mano',
   'hyperdrive': 'hypersalto',
   'mountain works': 'obras del montania',
   'temples': 'templos',

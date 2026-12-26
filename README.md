@@ -85,12 +85,24 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 - Everything written in the caves is in Interlingua, in two letterings that `world/script/lettering.ts` holds side by side. `KNITTED` is Yarndings 20, a free font of knitted patterns (`assets/yarndings`, SIL Open Font License), for the walls and for a sign that fills a page. `WOVEN` is the alphabet of `world/script/alphabet.ts`, for the text of the book.
 - `npm run knit` reads the signs of Yarndings into `world/script/yarndings.ts`. Only its small letters are used, because several capitals are crosses. The page itself never loads the font.
-- How a page is drawn: `pagesOf` lays the text out in metres on a flat page, and `pageText` turns it into triangles that carry a place on the page from 0 to 1 (across from the left edge, up from the foot) and a place in the one picture of signs (`mesh/script/sign-atlas.ts`). Paper and text stay flat until the vertex shader bends both with the same function, so any book with sheets of its own can bend the same pages: call `textFragment` with that picture and put the text a millimetre above the paper.
+- How a page is drawn: `pagesOf` lays the text out in metres on a flat page, and `pageText` turns it into triangles that carry a place on the page from 0 to 1 (across from the left edge, up from the foot) and a place in the one picture of signs (`mesh/script/sign-atlas.ts`). The paper is bent once, on the processor, by `world/cave/page-bend.ts`: every sheet is a chain of straight pieces between `PAGE_KNOTS`, the mesh and the text are cut at the same knots, and the shader, the fingers and the tests all read that one chain. So ink never sinks into its page and a finger never leaves it.
+- Pages in flight keep a hair of air between them and are painted from the lowest up, each followed by its own text (`gpu/book-drawer.ts`). `tests/book-pages` fails if two sheets touch or cross.
 - `world/script/messages.ts` holds the messages on the walls of the pink cave and `world/script/book-text.ts` the text of the book. Changing the words is enough: `world/cave/cave-writing.ts` and `world/cave/cave-book.ts` lay them out again.
 - `life/floating-book.ts` is how the book behaves. It wakes when someone comes near, returns to the last page read and turns one by itself every `BOOK_WAYS` seconds.
 - `gpu/script-drawer.ts` draws both, and only in the caves where they can be seen.
 - `npm run shot:caves -- <folder> words0,book0,leaf5,shut3` takes pictures of them.
-- Tests: `tests/cave-script` and `tests/floating-book`.
+- Tests: `tests/cave-script`, `tests/floating-book` and `tests/book-pages`.
+
+## The magic book in the hands
+
+- Near the floating book, `R` takes it. It shuts, shrinks and comes to the right hand, and stays there while the being walks or runs with nothing held down. `R` opens and shuts it, the arrow keys turn its pages, and `K` hangs it at the hip or takes it back in the hand. On a gamepad the right arm of the cross takes, opens and shuts it. The sign on the screen can be clicked instead.
+- `body/book-grip.ts` closes the fingers on a book or a page until their flesh touches it. `body/arm-joints.ts` then finds arm joints within `ARM_RANGE` that bring the hand there (`laidArm`).
+- `physics/book-in-hands.ts` says where the book lies in the hands and the hands on the book, `physics/page-turning.ts` when each thing happens in a turned page, and `physics/book-carrying.ts` which of it is happening now. A swim, a climb, a boat or the wings stow the book, and a run shuts it.
+- The being's own right is the side the rig calls `L`, because it faces along +z. `CARRYING_SIDE` is the one place that says so.
+- `gpu/book-shelf.ts` holds the mesh, the text and the signs once for both books. `gpu/floating-book-drawer.ts` draws the one in the cave, `gpu/held-book-pass.ts` the one in the hands, anywhere in the world.
+- `app/book-play.ts` brings the eye to the open page. A drag looks round it and the wheel comes closer.
+- `npm run shot:book -- <folder> carried,opened,turned` plays it all with a real keyboard and takes pictures. It fails if the book is not where the keys should have brought it.
+- Tests: `tests/book-carrying` measures the fingers against the edge of the page, the joints against what a person can do, and the book against the body.
 
 ## Classroom
 

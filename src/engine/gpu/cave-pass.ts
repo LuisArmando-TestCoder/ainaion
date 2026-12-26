@@ -19,6 +19,7 @@ import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { createBatPass } from './bat-pass.ts';
+import type { BookShelf } from './book-shelf.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
 import { CAVE_MIRROR, createCaveMirror } from './cave-mirror.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -83,7 +84,7 @@ function cellsOf(plan: GalleryPlan): Uint32Array<ArrayBuffer> {
   return cells;
 }
 
-export function createCavePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, cave: CaveView, works: readonly GalleryWork[], seed: number): CavePass {
+export function createCavePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, cave: CaveView, works: readonly GalleryWork[], shelf: BookShelf, seed: number): CavePass {
   const label = 'caves';
   const { space, gallery } = cave;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -164,7 +165,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const falling = aired('cave drops', ['dropVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
 
-  const script = createScriptDrawer(device, caveLayout);
+  const script = createScriptDrawer(device, caveLayout, shelf);
   const growths = caveGrowths();
   const growthVertices = filled('cave growth', growths.vertices, GPUBufferUsage.VERTEX);
   const plan = planGallery();

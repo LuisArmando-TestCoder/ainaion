@@ -1,4 +1,4 @@
-/** @central Smooths what only moves once a step. It remembers the numbers of the step before and shows a mix of the two, so animals and the Wendigo glide in slow motion and on fast screens. It shows the newest numbers as they are when steps were skipped or something jumped. */
+/** @central Smooths what only moves once a step. It remembers the numbers of the step before and shows a mix of the two, so animals and the Wendigo glide in slow motion and on fast screens. It shows the newest numbers as they are when steps were skipped or something jumped. Numbers that only mean something for the same things, as the way of a leaf does for one sheet, are mixed only while `sameWhile` names the same things in both steps. */
 import { STEP_SECONDS } from '../engine/clock/index.ts';
 
 export interface InBetween {
@@ -9,6 +9,7 @@ export interface Layout {
   readonly stride: number;
   readonly turnsAt?: number;
   readonly farthestMove: number;
+  readonly sameWhile?: { readonly named: readonly number[]; readonly from: number; readonly to: number };
 }
 
 const QUATERNION = 4;
@@ -19,7 +20,7 @@ function signBetween(before: Float32Array, after: Float32Array, at: number): num
   return along < 0 ? -1 : 1;
 }
 
-export function createInBetween(size: number, { stride, turnsAt, farthestMove }: Layout): InBetween {
+export function createInBetween(size: number, { stride, turnsAt, farthestMove, sameWhile }: Layout): InBetween {
   let before = new Float32Array(size);
   let after = new Float32Array(size);
   const shown = new Float32Array(size);
@@ -34,10 +35,16 @@ export function createInBetween(size: number, { stride, turnsAt, farthestMove }:
     steppedAt = seconds;
     usedBefore = used;
   };
+  const isNewest = (from: number): ((column: number) => boolean) => {
+    const isAnother = sameWhile?.named.some((column) => before[from + column] !== after[from + column]) === true;
+    return (column) => isAnother && column >= sameWhile!.from && column < sameWhile!.to;
+  };
   const mixPart = (from: number, blend: number): void => {
     const sign = turnsAt === undefined ? 1 : signBetween(before, after, from + turnsAt);
+    const staysNewest = isNewest(from);
     let farthest = 0;
     for (let index = from; index < from + stride; index++) {
+      if (staysNewest(index - from)) continue;
       const step = after[index]! - before[index]! * sign;
       farthest = Math.max(farthest, Math.abs(step));
       shown[index] = after[index]! - step * (1 - blend);

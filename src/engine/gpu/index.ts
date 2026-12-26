@@ -38,6 +38,8 @@ export * from './temporal.ts';
 export * from './terrain-pass.ts';
 export * from './timber-pass.ts';
 export * from './glider-pass.ts';
+export * from './held-book-pass.ts';
+export * from './floating-book-drawer.ts';
 export * from './timber-shelf.ts';
 export * from './view-pipeline.ts';
 export * from './view.ts';
