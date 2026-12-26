@@ -1,5 +1,5 @@
 /** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
-import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
+import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
 import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
@@ -290,7 +290,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
     },
     look: (view, seen) => {
       const { up, across, inward } = space;
-      planes = sidePlanes(view.viewProjection);
+      planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       if (was && view.seconds > was.seconds) speed += (Math.min(6, distanceBetween(seen.being, was.at) / (view.seconds - was.seconds)) - speed) * 0.2;
       stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
