@@ -5,7 +5,8 @@ import { giantGroundWgsl, giantPrintWgsl } from './giant-print.wgsl.ts';
 export const GIANT_PRINT = {
   shown: 40,
   floats: 12,
-  headerFloats: 12,
+  headerFloats: 20,
+  groups: 3,
   reach: 0.07,
   centreBehind: 0.025,
   depth: 0.0095,
@@ -71,11 +72,6 @@ export interface GiantPrint {
   readonly rim: number;
 }
 
-export interface PrintsShown {
-  readonly here: readonly GiantPrint[];
-  readonly beyond: readonly GiantPrint[];
-}
-
 function melted(one: number, other: number): number {
   const near = Math.max(0, GIANT_PRINT.toesMelt - Math.abs(one - other)) / GIANT_PRINT.toesMelt;
   return Math.max(0, Math.min(one, other) - near * near * GIANT_PRINT.toesMelt * 0.25);
@@ -110,23 +106,28 @@ export const GIANT_PRINT_FLOATS = GIANT_PRINT.headerFloats + GIANT_PRINT.shown *
 
 function boundsOf(prints: readonly GiantPrint[], height: number): readonly [number, number, number, number] {
   if (prints.length === 0) return [0, 0, 0, 0];
-  const middle = scale(prints.reduce<Vec3>((sum, { at }) => [sum[0] + at[0], sum[1] + at[1], sum[2] + at[2]], [0, 0, 0]), 1 / prints.length);
+  const middle = [0, 1, 2].map((axis) => (Math.min(...prints.map(({ at }) => at[axis]!)) + Math.max(...prints.map(({ at }) => at[axis]!))) / 2) as unknown as Vec3;
   return [...middle, Math.max(...prints.map(({ at }) => Math.hypot(...sub(at, middle)))) + 2 * GIANT_PRINT.reach * height];
 }
 
-export function packGiantPrints({ here, beyond }: PrintsShown, height: number, target: Float32Array): Float32Array {
+const BOUNDS_AT = 4;
+const ENDS_AT = BOUNDS_AT + GIANT_PRINT.groups * 4;
+
+export function packGiantPrints(groups: readonly (readonly GiantPrint[])[], height: number, target: Float32Array): Float32Array {
   target.fill(0);
-  const prints = [...here, ...beyond];
+  const apart = Array.from({ length: GIANT_PRINT.groups }, (_, group) => groups.flatMap((prints, index) => (Math.min(index, GIANT_PRINT.groups - 1) === group ? prints : [])));
+  const prints = apart.flat();
   if (prints.length === 0) return target;
-  target.set([...boundsOf(here, height), prints.length, height, here.length, 0, ...boundsOf(beyond, height)]);
+  target.set([prints.length, height, 0, 0, ...apart.flatMap((group) => boundsOf(group, height)), ...apart.map((_, group) => apart.slice(0, group + 1).flat().length)]);
   prints.forEach(({ at, forward, sole, depth, rim }, index) => target.set([...at, depth, ...forward, SOLE_NAMES.indexOf(sole), rim, 0, 0, 0], GIANT_PRINT.headerFloats + index * GIANT_PRINT.floats));
   return target;
 }
 
-export const giantPrintsIn = (packed: Float32Array): number => packed[3 + 1]!;
-export const giantPrintsHere = (packed: Float32Array): number => packed[3 + 3]!;
-export const widestPrints = (packed: ArrayLike<number>): number => Math.max(packed[3]!, packed[GIANT_PRINT.headerFloats - 1]!);
-export const giantPrintHeight = (packed: Float32Array): number => packed[3 + 2]!;
+export const giantPrintsIn = (packed: ArrayLike<number>): number => packed[0]!;
+export const giantPrintsHere = (packed: ArrayLike<number>): number => packed[ENDS_AT]!;
+export const widestPrints = (packed: ArrayLike<number>): number => Math.max(...Array.from({ length: GIANT_PRINT.groups }, (_, group) => packed[BOUNDS_AT + group * 4 + 3]!));
+export const printBounds = (packed: ArrayLike<number>, group: number): readonly [number, number, number, number] => [0, 1, 2, 3].map((part) => packed[BOUNDS_AT + group * 4 + part]!) as unknown as readonly [number, number, number, number];
+export const giantPrintHeight = (packed: ArrayLike<number>): number => packed[1]!;
 export function giantPrintPlace(packed: Float32Array, index: number): Vec3 {
   const from = GIANT_PRINT.headerFloats + index * GIANT_PRINT.floats;
   return [packed[from]!, packed[from + 1]!, packed[from + 2]!];

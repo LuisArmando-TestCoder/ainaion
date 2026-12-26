@@ -8,7 +8,7 @@ import { createNightwings, NIGHTWING_NIGHTS } from '../src/app/nightwings.ts';
 import { GIANT, LITTLE_GIANT, parseGiant } from '../src/engine/life/index.ts';
 import { add, distanceBetween, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { createLittleGiant, createTrodden, type Giants } from '../src/engine/physics/index.ts';
-import { type CaveView, eyesThrough, giantPrintsHere, giantPrintsIn, widestPrints, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
+import { type CaveView, eyesThrough, GIANT_PRINT, giantPrintsHere, giantPrintsIn, printBounds, widestPrints, metresFromNearest, PLANET, PORTAL, type Portal, type PortalPair, portalOn, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const asset = parseGiant(readFileSync('assets/giant.bin'));
 const FIELD_OF_VIEW = 1;
@@ -85,12 +85,36 @@ test('prints around the eye and prints beyond a door are bounded apart, so the g
   const walkers = [eye, beyond].map((at) => ({ lastStep: () => 0, footfall: (_: unknown, step: number) => ({ at, forward: far.right, print: step === 0 ? { depth: 0.7, rim: 1 } : unpressed, pressed: 1, liftedFor: 0 }) }));
   trodden.step(walkers as unknown as Giants['each'], eye);
   const packed = trodden.shown(eyesThrough(eye, pair));
-  const [here, there] = [packed.subarray(0, 4), packed.subarray(8, 12)];
+  const [here, there] = [printBounds(packed, 0), printBounds(packed, 1)];
   const between = distanceBetween(eye, beyond);
   assert.ok(giantPrintsHere(packed) > 0 && giantPrintsHere(packed) < giantPrintsIn(packed));
   assert.ok(distanceBetween([here[0]!, here[1]!, here[2]!], eye) < 1 && distanceBetween([there[0]!, there[1]!, there[2]!], beyond) < 1);
   assert.ok(here[3]! + there[3]! < between);
   assert.equal(widestPrints(packed), Math.max(here[3]!, there[3]!));
+});
+
+test('prints seen through two doors are bounded apart too, however far the doors stand from each other', () => {
+  const trodden = createTrodden();
+  const eyes: readonly Vec3[] = [on(0), on(900), on(1800)];
+  const unpressed = { depth: 0, rim: 1 };
+  const walkers = eyes.map((at) => ({ lastStep: () => 0, footfall: (_: unknown, step: number) => ({ at, forward: far.right, print: step === 0 ? { depth: 0.7, rim: 1 } : unpressed, pressed: 1, liftedFor: 0 }) }));
+  trodden.step(walkers as unknown as Giants['each'], eyes[0]!);
+  const packed = trodden.shown(eyes);
+  eyes.forEach((eye, group) => {
+    const [x, y, z] = printBounds(packed, group);
+    assert.ok(distanceBetween([x, y, z], eye) < 1);
+  });
+  assert.ok(widestPrints(packed) < 20);
+});
+
+test('many prints on one side of the eye do not pull the bound away from a lone print on the other', () => {
+  const trodden = createTrodden();
+  const unpressed = { depth: 0, rim: 1 };
+  const spots: readonly Vec3[] = [on(-200), ...Array.from({ length: 6 }, (_, index) => on(190 + index * 2))];
+  const walkers = spots.map((at) => ({ lastStep: () => 0, footfall: (_: unknown, step: number) => ({ at, forward: far.right, print: step === 0 ? { depth: 0.7, rim: 1 } : unpressed, pressed: 1, liftedFor: 0 }) }));
+  trodden.step(walkers as unknown as Giants['each'], on(0));
+  const reach = 2 * GIANT_PRINT.reach * GIANT.height;
+  assert.ok(widestPrints(trodden.shown([on(0)])) < 200 + reach + 5);
 });
 
 test('a flock of night butterflies stays awake on the side the being has left', () => {

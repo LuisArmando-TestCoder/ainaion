@@ -15,7 +15,7 @@ export const DRAWING_LIMITS = {
   mountain: { points: 2.9e6, passes: 39 },
   temple: { points: 3e6, passes: 43 },
   sierra: { points: 1.9e6, passes: 38 },
-  cave: { points: 2e6, passes: 40, widest: { 'giant prints': 500 } },
+  cave: { points: 2e6, passes: 40 },
   gallery: { points: 0.3e6, passes: 30 },
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },
   'medusas-in-temple': { points: 5.7e6, passes: 41, hall: { hour: 15.6, being: [8, 0, 6], eye: [7.6, 1.7, 0.4], target: [-1, 1.35, 0] } },
@@ -25,5 +25,5 @@ export const DRAWING_LIMITS = {
 export const WIDEST_BOUNDS = {
   'the being\'s own shadow': { buffer: 'shadow casters', metres: 2 },
   'any shadow body': { buffer: 'shadow casters', metres: 60 },
-  'giant prints': { buffer: 'giant prints', metres: 280 },
+  'giant prints': { buffer: 'giant prints', metres: 300 },
 };

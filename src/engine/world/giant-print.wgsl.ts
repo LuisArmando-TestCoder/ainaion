@@ -1,6 +1,7 @@
 /** @central The GPU twin of giant-print.ts: how far a giant's feet have pushed the ground up or down at a place, and which way that ground now leans. */
 export interface PrintSizes {
   readonly shown: number;
+  readonly groups: number;
   readonly reach: number;
   readonly centreBehind: number;
   readonly gone: number;
@@ -25,9 +26,9 @@ struct GiantPrint {
 }
 
 struct GiantPrints {
-  bounds: vec4f,
   count: vec4f,
-  beyond: vec4f,
+  bounds: array<vec4f, ${sizes.groups}>,
+  ends: vec4f,
   each: array<GiantPrint, ${sizes.shown}>,
 }
 
@@ -88,29 +89,36 @@ fn withinPrints(point: vec3f, bounds: vec4f) -> bool {
   return dot(away, away) < bounds.w * bounds.w;
 }
 
-fn giantPrintsNear(point: vec3f) -> vec2i {
-  let split = i32(giantPrints.count.z);
-  return vec2i(select(split, 0, withinPrints(point, giantPrints.bounds)), select(split, i32(giantPrints.count.x), withinPrints(point, giantPrints.beyond)));
-}
-
 fn giantPress(point: vec3f) -> f32 {
-  let near = giantPrintsNear(point);
   var hole = 0.0;
   var rim = 0.0;
-  for (var index = near.x; index < near.y; index++) {
-    let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
-    hole = min(hole, change);
-    rim = max(rim, change);
+  var first = 0;
+  for (var group = 0; group < ${sizes.groups}; group++) {
+    let end = i32(giantPrints.ends[group]);
+    if (withinPrints(point, giantPrints.bounds[group])) {
+      for (var index = first; index < end; index++) {
+        let change = pressedBy(giantPrints.each[index], point, giantPrints.count.y);
+        hole = min(hole, change);
+        rim = max(rim, change);
+      }
+    }
+    first = end;
   }
   return hole + rim;
 }
 
 fn insideGiantPrint(point: vec3f, share: f32) -> bool {
-  let near = giantPrintsNear(point);
-  for (var index = near.x; index < near.y; index++) {
-    if (insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
-      return true;
+  var first = 0;
+  for (var group = 0; group < ${sizes.groups}; group++) {
+    let end = i32(giantPrints.ends[group]);
+    if (withinPrints(point, giantPrints.bounds[group])) {
+      for (var index = first; index < end; index++) {
+        if (insidePrint(onSole(giantPrints.each[index], point, giantPrints.count.y), share)) {
+          return true;
+        }
+      }
     }
+    first = end;
   }
   return false;
 }
