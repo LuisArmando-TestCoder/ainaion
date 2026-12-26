@@ -117,7 +117,7 @@ export interface Simulation {
   readonly stepAboard: () => boolean;
   readonly gliding: Pick<Gliding, 'stage' | 'isFlying' | 'carried' | 'flight' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly nearGlider: () => boolean;
-  readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods'>;
+  readonly book: Pick<BookCarrying, 'stage' | 'carried' | 'sheet' | 'placed' | 'pack' | 'rods' | 'give'>;
   readonly takeBook: (found: BookFound) => boolean;
   readonly turnBook: () => boolean;
   readonly turnReading: () => boolean;

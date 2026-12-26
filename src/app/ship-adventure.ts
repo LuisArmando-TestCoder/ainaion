@@ -10,13 +10,13 @@ import { headroom, isInsideHull, SHIP_OPENED, DECK, type DeckSpot, type Rush, GR
 import { type Hold, rockKilograms } from '../engine/matter/index.ts';
 import { mostOf, ROCK_NAMES, written } from './haul.ts';
 import type { ShipHeard } from './audio/ship-voice.ts';
-import { createCockpit } from './cockpit.ts';
+import { type CockpitRecord, createCockpit } from './cockpit.ts';
 import type { Controls } from './input.ts';
 import { createBoarding, SHIP_BOARDING } from './ship-boarding.ts';
 import { createShipCabin } from './ship-cabin.ts';
 import { type CompanyStage, createShipCompany } from './ship-company.ts';
 import type { Marked } from './flight-marks.ts';
-import { createShipJourney, standingPose, type JourneyWorld, type ShipEvent } from './ship-journey.ts';
+import { createShipJourney, type JourneyRecord, standingPose, type JourneyWorld, type ShipEvent } from './ship-journey.ts';
 import type { SkyFlock } from './sky-flock.ts';
 
 export const ADVENTURE = {
@@ -69,7 +69,16 @@ export interface PilotHands {
   readonly camera: CameraPose;
 }
 
+export interface AdventureRecord {
+  readonly now: number;
+  readonly journey: JourneyRecord;
+  readonly ship: CockpitRecord | null;
+  readonly company: CompanyStage;
+}
+
 export interface ShipAdventure {
+  readonly record: () => AdventureRecord | null;
+  readonly resume: (record: AdventureRecord) => void;
   readonly isSeated: () => boolean;
   readonly hasAtHand: () => boolean;
   readonly strays: () => readonly ShownShip[];
@@ -268,6 +277,20 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
   };
 
   return {
+    record: () => {
+      const told = journey.record();
+      return told && { now, journey: told, ship: cockpit.record(), company: company.stage() };
+    },
+    resume: (record) => {
+      now = record.now;
+      journey.resume(record.journey);
+      if (record.ship) {
+        cockpit.resume(record.ship);
+        company.resume(record.company);
+      }
+      modeBefore = cockpit.mode();
+      flock.letGo(COLLISION.ships);
+    },
     isLed,
     intent: (walker, wanted) => {
       const ship = parkedShip();

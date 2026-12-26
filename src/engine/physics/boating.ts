@@ -70,6 +70,11 @@ export interface Berth {
   readonly backs?: boolean;
 }
 
+export interface BoatsRecord {
+  readonly moved: readonly { readonly index: number; readonly up: Vec3; readonly bow: Vec3 }[];
+  readonly aboard: number | null;
+}
+
 export interface Boating {
   readonly isAboard: () => boolean;
   readonly boats: () => readonly BoatState[];
@@ -86,6 +91,8 @@ export interface Boating {
   readonly drift: (elapsed: number, seconds: number) => void;
   readonly casting: (from: Vec3, elapsed: number) => readonly (readonly HullCapsule[])[];
   readonly pack: (elapsed: number, target: Float32Array) => Float32Array;
+  readonly record: () => BoatsRecord;
+  readonly resume: (record: BoatsRecord) => void;
 }
 
 const SEA = PLANET.radius + TERRAIN.seaLevel;
@@ -164,7 +171,8 @@ function carriedWalker(walker: WalkerState, boat: BoatState, side: 1 | -1, share
 const sideOf = (boat: BoatState, walker: WalkerState): 1 | -1 => (dot(sub(walker.position, scale(boat.up, SEA)), portOf(boat)) < 0 ? -1 : 1);
 
 export function createBoating(moorings: readonly Mooring[], land: Ground, kept: readonly KeptClear[]): Boating {
-  const boats = moorings.map(mooredBoat);
+  const moored = moorings.map(mooredBoat);
+  const boats = [...moored];
   const out = boats.map(() => 0);
   const settled = boats.map(() => true);
   let aboard: number | null = null;
@@ -326,6 +334,13 @@ export function createBoating(moorings: readonly Mooring[], land: Ground, kept: 
         [hull, ...BOAT_SIDES.map((side) => placedWithin(hull, oarShown(shown, side, out[index]!)))].forEach(({ turn, at }, row) => target.set([...turn, ...at, index], (index * ROWS_PER_BOAT + row) * BOAT_ROW_FLOATS));
       });
       return target;
+    },
+    record: () => ({ moved: boats.flatMap(({ up, bow }, index) => (boats[index] === moored[index] ? [] : [{ index, up, bow }])), aboard }),
+    resume: (record) => {
+      record.moved.filter(({ index }) => index in boats).forEach(({ index, up, bow }) => (boats[index] = mooredBoat({ up: normalize(up), bow: normalize(tangentPart(bow, up)) })));
+      if (record.aboard === null || !(record.aboard in boats)) return;
+      [aboard, crossing, isLeaving, load, shove] = [record.aboard, null, false, NO_LOAD, 0];
+      [settled[aboard], out[aboard]] = [false, 0];
     },
   };
 }

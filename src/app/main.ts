@@ -89,6 +89,9 @@ import { loadCaves } from './caves/cave-loader.ts';
 import { CAVE_PLAY, createCavePlay } from './caves/cave-play.ts';
 import { worksToHang } from './gallery/pieces.ts';
 import { VIEW_PICTURES } from './gallery/view-pictures.ts';
+import type { Life } from './life-keep/life.ts';
+import { createLifeWriter, type LifeKeep, NO_LIFE_KEEP, openLifeKeep } from './life-keep/life-keep.ts';
+import { createLifeRecorder } from './life-keep/life-parts.ts';
 import { createWalls } from './audio/walls.ts';
 import { type HeardWhale } from './audio/whale-loudness.ts';
 
@@ -147,18 +150,33 @@ function whalesHeard(whales: readonly Whale[], ears: Vec3, seconds: number, sun:
   });
 }
 
-async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
+const seedOf = (params: URLSearchParams): number => Number(params.get('seed') ?? WORLD_SEED);
+
+function lifeKeepOf(params: URLSearchParams): LifeKeep {
+  const isStaged = (params.has('frozen') && params.get('frozen') !== 'life') || params.has('at') || document.body.dataset.opens !== undefined;
+  return isStaged ? NO_LIFE_KEEP : openLifeKeep(seedOf(params));
+}
+
+interface Playthrough {
+  readonly signal: AbortSignal;
+  readonly keep: LifeKeep;
+  readonly comeBack: () => Life | undefined;
+  readonly restart: () => void;
+}
+
+async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<void> {
   const canvas = document.getElementById('world');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing #world canvas.');
   const params = new URLSearchParams(location.search);
-  const seed = Number(params.get('seed') ?? WORLD_SEED);
+  const seed = seedOf(params);
   const isFrozen = params.has('frozen');
   const isFilmed = params.get('frozen') === 'opening';
   const opensBySun = (!isFrozen || isFilmed) && !params.has('at');
-  const meetsTheWendigo = opensBySun && document.body.dataset.opens === undefined;
   const gpu = await createGpuContext(canvas);
   if (signal.aborted) return;
   signal.addEventListener('abort', () => gpu.device.destroy(), { once: true });
+  const life = comeBack();
+  const meetsTheWendigo = opensBySun && !life && document.body.dataset.opens === undefined;
   gpu.device.lost.then((info) => {
     if (!signal.aborted) showFailure(`Le carta graphic se ha perdite: ${info.message}`);
   });
@@ -206,7 +224,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
         bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
       },
       timeScale: () => paceOfTime(),
-      stopped: (error) => showFailure(`Le mundo se ha arrestate con un error. Recarga le pagina pro continuar. ${reasonOf(error)}`),
+      stopped: (error) => {
+        keep.forget();
+        showFailure(`Le mundo se ha arrestate con un error. Recarga le pagina pro continuar. ${reasonOf(error)}`);
+      },
     }, signal);
   }
 
@@ -254,7 +275,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => openGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks, walkways.isEnteredBy), walkways.isEnteredBy)));
   const stairsAt = stairsViews(timberwork.feet, landRadius(planet, rocks), SEA_RADIUS);
   const opensAtStairs = document.body.dataset.opens === 'stairs' && opensBySun ? stairsAt(0) : undefined;
-  const start = opensAtStairs?.at ?? startFrom(params, home);
+  const start = opensAtStairs?.at ?? (life ? normalize(caverns.landOf(life.being.at)) : startFrom(params, home));
   if (!opensBySun) await built('trees at the start', forest.plantAround(start, FOREST.onArrivalMetres));
   const wendigoAsset = await built('wendigo', atOnce(() => parseWendigo(wendigoBytes)));
   const giantAsset = await built('giant', atOnce(() => parseGiant(giantBytes)));
@@ -309,6 +330,10 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), caverns, createSeating(restingPlacesOf(temple)), planetTurn, dodging);
   const surface = (): Vec3 => caverns.landOf(simulation.walker().position);
   if (opensAtStairs) simulation.skip(secondsToLight(start, simulation.seconds()));
+  if (life) {
+    simulation.skip(life.being.seconds);
+    planetTurn.face(life.being.sunSeconds, life.being.seconds);
+  }
   const { ground } = simulation;
   const snowfallHeard = (position: Vec3, openness: number): number => (adventure.isSeated() ? 0 : openness * snowfallOver(normalize(position), surfaceRadius(planet, normalize(position)), planet.seed));
   const kindUnder = (position: Vec3): GroundKind => (timbers.holds(position) ? 'wood' : ground.kindAt?.(normalize(position)) ?? groundKindAt(planet, position));
@@ -690,9 +715,12 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     input.lookTo(0, CAVE_PLAY.lookUp);
     return true;
   };
+  let isEveryoneBack = false;
   const awaited = cavesLoading.then(() => {
     const waits = cavePlay.littleOnesPlace(caveRoom);
     if (waits) littleGiant.waitAt(waits.at, waits.facing);
+    if (life) lifeRecorder.resumeLittleGiant(life);
+    isEveryoneBack = true;
     if (awaitedPlace === 'gallery') enterCaves('gallery');
     if (awaitedPlace === 'little-giant') visitLittleGiant();
     awaitedPlace = undefined;
@@ -849,6 +877,19 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
   isPageOpen = () => menu.isOpen() || laboratory.isOpen();
+  const lifeRecorder = createLifeRecorder({
+    simulation, planetTurn, giants, littleGiant, sanctuaries, boating, timbers, dug, adventure, input, menu,
+    parent: { get: () => parent, set: (index) => (parent = index) },
+    heading: () => heading,
+    stand: (at, forward, faced) => {
+      perchAt(at, forward);
+      heading = faced;
+      view.carry(() => faced);
+      herd.lay(simulation.walker().position, simulation.seconds());
+    },
+  });
+  const isLifeSettled = (): boolean => scene === worldScene && isEveryoneBack && !arrival && travel.lag() === null && ending.phase() === 'free' && !adventure.isLed();
+  const lifeWriter = createLifeWriter(keep, () => (isLifeSettled() ? lifeRecorder.record() : undefined), window, signal);
   const timeHand = createTimeHand();
   const lifePace = (): number => {
     const pace = timeHand.sunSeconds() === null || scene !== worldScene ? 1 : timeHand.pace();
@@ -868,6 +909,11 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (!isFrozen) drawWorld = draw;
     roomPass.close();
     showWorld();
+  };
+  const goOnWith = (kept: Life): void => {
+    lifeRecorder.resume(kept);
+    enterWorld();
+    step(STEP_SECONDS);
   };
   const openAtOnce = (crossing: WhaleCrossing | null): void => {
     if (crossing) goToCrossing(crossing, arriveAt);
@@ -944,6 +990,7 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
   let stepMilliseconds = 0;
   const step = (seconds: number): void => {
     stepMilliseconds = elapsedMilliseconds(() => (lifePace() < 0 ? stepBack() : advance(seconds)));
+    lifeWriter.step(seconds);
   };
   const wayKeeper = createWayKeeper(trails);
   const alongTheWay = (wanted: Vec3): Vec3 => {
@@ -1382,13 +1429,14 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
       };
     },
   });
-  const crossing = opensBySun && !opensAtStairs ? crossingAhead() : null;
+  const crossing = opensBySun && !opensAtStairs && !life ? crossingAhead() : null;
   if (opensBySun) await built('trees around the being', forest.plantAround(crossing?.direction ?? start, FOREST.onArrivalMetres));
   if (isFrozen) {
     await meshing;
     await awaited;
     await compiled(gpu.device);
     if (isFilmed) scene = meet(destinationOf(crossing), () => true);
+    else if (life) goOnWith(life);
     else {
       camera.snap();
       enterWorld();
@@ -1401,9 +1449,15 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
     if (!signal.aborted) showFailure(reasonOf(error));
   };
   Promise.all([meshing, awaited, compiled(gpu.device)]).then(() => (isWhole = true)).catch(failed);
-  const canOpen = (): boolean => roomScene.isBeingSteered() && [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
+  const canOpen = (): boolean => (life !== undefined || roomScene.isBeingSteered()) && [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
   while (!signal.aborted && !canOpen()) await nextFrame();
   if (signal.aborted) return;
+  if (life) {
+    if (caverns.holds(life.being.at)) await awaited;
+    signal.throwIfAborted();
+    goOnWith(life);
+    return;
+  }
   if (!meetsTheWendigo) {
     openAtOnce(crossing);
     return;
@@ -1414,13 +1468,18 @@ async function begin(signal: AbortSignal, restart: () => void): Promise<void> {
 
 function play(): void {
   const playing = new AbortController();
+  const keep = lifeKeepOf(new URLSearchParams(location.search));
+  let life: Life | undefined;
   const restart = (): void => {
     playing.abort();
+    keep.forget();
     play();
   };
   document.body.dataset.state = 'loading';
-  begin(playing.signal, restart).catch((error: unknown) => {
-    if (!playing.signal.aborted) showFailure(reasonOf(error));
+  begin({ signal: playing.signal, keep, comeBack: () => (life = keep.read()), restart }).catch((error: unknown) => {
+    if (playing.signal.aborted) return;
+    if (life) restart();
+    else showFailure(reasonOf(error));
   });
 }
 

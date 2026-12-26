@@ -73,6 +73,7 @@ export interface BookCarrying {
   readonly carried: () => number;
   readonly sheet: () => number;
   readonly take: (found: BookFound) => boolean;
+  readonly give: (sheet: number) => void;
   readonly turnHand: () => boolean;
   readonly turnReading: () => boolean;
   readonly turnPage: (way: Way) => boolean;
@@ -243,6 +244,7 @@ export function createBookCarrying(): BookCarrying {
       change({ taking: 0, found, sheet: found.sheet, placed: found.pose, open: found.open });
       return true;
     },
+    give: (sheet) => change({ isOwned: true, sheet }),
     turnHand: () => {
       if (!state.isOwned) return false;
       goFor(state.wish === CARRIED_AT.hip ? CARRIED_AT.hand : CARRIED_AT.hip);
