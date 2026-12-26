@@ -9,6 +9,7 @@ import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { clearOfWriting, mossBesideWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
+import { writeOnDome } from '../../world/cave/dome-writing.ts';
 import { BOOK, bookHome, isClearOfBook, standAroundBook } from '../../world/cave/cave-book.ts';
 import { mouthMesh } from './mouth-mesh.ts';
 import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
@@ -108,7 +109,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const floor = yield* layCaveFloorPatiently(shape);
   const { moss: spread, plants: grown, creatures } = growCaveLife(shape, floor);
   const home = bookHome(shape);
-  const written = writeOnWalls(shape);
+  const written = [...writeOnWalls(shape), ...writeOnDome(shape)];
   const moss = mossBesideWriting(spread, written);
   const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfBook(at, home));
   yield;

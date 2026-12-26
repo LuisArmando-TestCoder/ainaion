@@ -237,6 +237,9 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       const mesh = growths.afar[kind] ?? growths.plants[kind]!;
       if (isMirrored(centre, radius)) pass.draw(mesh.count, count, mesh.first, first);
     }
+    script.draw(pass, undefined, isMirrored);
+    pass.setBindGroup(1, skin.life);
+    pass.setVertexBuffer(0, growthVertices);
     pass.setPipeline(creatures.now);
     for (const { kind, centre, radius, first, count } of skin.creatures) {
       const mesh = growths.creatures[CREATURE_KINDS[kind]!];

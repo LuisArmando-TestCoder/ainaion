@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { planCave, shapeCave, writeOnWalls } from '../src/engine/world/index.ts';
+import { planCave, shapeCave, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
 const [folder = 'shots', chosen = 'mouth,throat,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
@@ -36,7 +36,7 @@ const inRoom = (index, share) => {
   return { stand: way[step], face: toward(way[step], ahead) };
 };
 const alongWay = (share) => { const step = Math.floor(share * (way.length - 2)); return { stand: way[step], face: toward(way[step], way[step + 1]) }; };
-const runs = Object.values(Object.groupBy(writeOnWalls(shapeCave(planCave())), ({ message }) => message));
+const runs = Object.values(Object.groupBy([writeOnWalls, writeOnDome].flatMap((write) => write(shapeCave(planCave()))), ({ message }) => message));
 const words = (index) => {
   const middle = runs[index].reduce((most, sign) => add(most, scale(sign.at, 1 / runs[index].length)), [0, 0, 0]);
   const room = places.filter((place) => place.chamber !== undefined).reduce((best, place) => (Math.hypot(place.at[0] - middle[0], place.at[2] - middle[2]) < Math.hypot(best.at[0] - middle[0], best.at[2] - middle[2]) ? place : best));

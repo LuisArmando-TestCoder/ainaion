@@ -29,6 +29,7 @@ export interface WallSign {
   readonly sign: string;
   readonly at: Spot;
   readonly across: Spot;
+  readonly up: Spot;
   readonly out: Spot;
   readonly size: number;
   readonly phase: number;
@@ -161,7 +162,7 @@ function setOn(stretch: Stretch, message: string, text: SetText, letter: number,
     const half = (SIGNS[sign]!.width * letter) / 2;
     const along = middle + (x - text.width / 2) * letter + half;
     const { at, across, out } = frameAt(stretch, along, half);
-    return { sign, at: [at[0], at[1] + foot - line * KNITTED.line * letter, at[2]], across, out, size: letter, phase: along, message };
+    return { sign, at: [at[0], at[1] + foot - line * KNITTED.line * letter, at[2]], across, up: [0, 1, 0], out, size: letter, phase: along, message };
   });
 }
 
@@ -240,16 +241,18 @@ function writeUpTower(shape: CaveShape): readonly WallSign[] {
 
 export const writeOnWalls = (shape: CaveShape): readonly WallSign[] => [...writeOnMessageWalls(shape), ...writeUpTower(shape)];
 
-const hides = ({ sign, at, across, out, size }: WallSign, [x, y, z]: Spot): boolean => {
-  const { aside, up, out: before, into } = WALL_WRITING.clears;
+const along = (way: Spot, x: number, y: number, z: number): number => way[0] * x + way[1] * y + way[2] * z;
+
+const hides = ({ sign, at, across, up, out, size }: WallSign, [x, y, z]: Spot): boolean => {
+  const { aside, up: over, out: before, into } = WALL_WRITING.clears;
   const [dx, dy, dz] = [x - at[0], y - at[1], z - at[2]];
-  const away = dx * out[0] + dz * out[2];
-  return Math.abs(dx * across[0] + dz * across[2]) < (SIGNS[sign]!.width * size) / 2 + aside && dy > -up && dy < size + up && away > -into && away < before;
+  const [above, away] = [along(up, dx, dy, dz), along(out, dx, dy, dz)];
+  return Math.abs(along(across, dx, dy, dz)) < (SIGNS[sign]!.width * size) / 2 + aside && above > -over && above < size + over && away > -into && away < before;
 };
 
 export function clearOfWriting(plants: readonly CavePlant[], signs: readonly WallSign[]): CavePlant[] {
-  return plants.filter(({ at, along, size }) => {
-    const tip: Spot = [at[0] + along[0] * size, at[1] + along[1] * size, at[2] + along[2] * size];
+  return plants.filter(({ at, along: grows, size }) => {
+    const tip: Spot = [at[0] + grows[0] * size, at[1] + grows[1] * size, at[2] + grows[2] * size];
     return !signs.some((sign) => hides(sign, at) || hides(sign, tip));
   });
 }

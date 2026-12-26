@@ -83,10 +83,10 @@ function cutFromRock({ at, across, up, out, half, bottom, top }: RockFrame, rock
   return laid;
 }
 
-function signOnRock({ sign, at, across, out, size, phase }: WallSign, rock: RockSkin): number[] {
+function signOnRock({ sign, at, across, up, out, size, phase }: WallSign, rock: RockSkin): number[] {
   const { left, right, top, bottom } = signPlace(sign);
   const own = signFrame(sign);
-  const frame: RockFrame = { at, across, up: [0, 1, 0], out, half: (own.wide / 2) * size, bottom: own.bottom * size, top: own.top * size };
+  const frame: RockFrame = { at, across, up, out, half: (own.wide / 2) * size, bottom: own.bottom * size, top: own.top * size };
   return cutFromRock(frame, rock, (share, down) => [left + (right - left) * share, top + (bottom - top) * down, phase]);
 }
 

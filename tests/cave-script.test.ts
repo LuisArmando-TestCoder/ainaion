@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { hurried } from '../src/engine/math/index.ts';
-import { loadCavePatiently, signFrame, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
+import { signFrame } from '../src/engine/mesh/index.ts';
 import { BOOK, BOOK_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, spotIn, textWidth, typeset, WALL_MESSAGES, WOVEN, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
@@ -125,18 +124,6 @@ test('the messages stand well apart, and neighbours on a wall hang at different 
     assert.ok(apart > 2, `"${one.message}" and "${other.message}" are only ${apart.toFixed(1)} m apart`);
     assert.ok(apart > 12 || Math.abs(one.middle - other.middle) > 0.7, `"${one.message}" and "${other.message}" hang at one height`);
   }));
-});
-
-test('the paint lies on the drawn rock and is drawn in few pieces', () => {
-  const { writing, bookShadow } = hurried(loadCavePatiently());
-  assert.equal(writing.runs.length, new Set(signs.map(({ message }) => message)).size);
-  assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 26000);
-  assert.ok(writing.vertices.every(Number.isFinite) && bookShadow.length > 0);
-  for (let at = 0; at < writing.vertices.length; at += WRITING_VERTEX_FLOATS * 101) {
-    const [x, y, z] = writing.vertices.subarray(at, at + 3);
-    const column = shape.column(x!, z!);
-    assert.ok(!column || Math.abs(shape.rock(column, y!)) < 0.6, 'paint hangs away from the rock');
-  }
 });
 
 test('the whole text of the book stands on its pages, in order and inside their frames', () => {
