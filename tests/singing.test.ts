@@ -8,7 +8,7 @@ import { breathAt, meendSeconds, melodyAt, mouthAt, SINGING, VOWELS } from '../s
 const BARS = Array.from({ length: 64 }, (_, bar) => bar);
 const WATERS: readonly Water[] = Object.values(EMOTIONS).map(({ water }) => water);
 const STILL_WATERS = WATERS.map((water) => ({ ...water, stirred: 0 }));
-const sungIn = (name: SongName): readonly { readonly bar: number; readonly sung: Sung }[] => BARS.flatMap((bar) => entrancesOf(SONGS[name], bar, phraseFor(SONGS[name], bar, RESTED_MOOD).length > 0 ? phraseFor(SONGS[name], bar, RESTED_MOOD) : [{ tick: 48, pitch: 43 }]).map(({ sung }) => ({ bar, sung })));
+const sungIn = (name: SongName): readonly { readonly bar: number; readonly sung: Sung }[] => SONGS[name].isLedByDrone ? BARS.flatMap((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).flatMap(({ sung }) => (sung ? [{ bar, sung }] : []))) : BARS.flatMap((bar) => entrancesOf(SONGS[name], bar, phraseFor(SONGS[name], bar, RESTED_MOOD).length > 0 ? phraseFor(SONGS[name], bar, RESTED_MOOD) : [{ tick: 48, pitch: 43 }]).map(({ sung }) => ({ bar, sung })));
 const everySinger = (check: (song: Song, name: SongName, bar: number, sung: Sung) => void): void => SONG_NAMES.forEach((name) => sungIn(name).forEach(({ bar, sung }) => check(SONGS[name], name, bar, sung)));
 
 test('the fluid never piles up, and without stirring its viscosity only ever calms it', () => {
@@ -140,6 +140,13 @@ test('the push of the water moves the mouth from o through a to e, and a breath 
   assert.deepEqual(mouthAt(0), VOWELS.a);
   assert.ok(mouthAt(-1)[1]![0] < VOWELS.a[1][0] && mouthAt(1)[1]![0] > VOWELS.a[1][0]);
   everySinger((_, name, __, sung) => assert.ok(breathAt(sung, 0) < 1e-9 && breathAt(sung, 1) < 1e-9 && breathAt(sung, 0.5) > 0.3, name));
+});
+
+test('a line drawn by hand keeps its own breath and pitch, and the voice adds nothing', () => {
+  const [breaths, bends] = [[0, 1, 0.8, 0.4, 0], [0, 200, -300, 50, 0]];
+  const drawn: Sung = { swaras: [{ at: 0, pitch: 24, touches: null, sways: false }], bends, breaths, mouths: [0, 0], isDrawn: true };
+  breaths.forEach((breath, index) => assert.equal(breathAt(drawn, index / 4), breath));
+  bends.forEach((bend, index) => assert.ok(Math.abs(melodyAt(drawn, 8, 0, index * 2) - melodyAt(drawn, 8, 0, 0) - bend) < 1e-6));
 });
 
 test('near the Wendigo the singer and his drone are the quietest of all songs', () => {
