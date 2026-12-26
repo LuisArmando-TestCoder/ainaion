@@ -34,6 +34,14 @@ export function boundsOfBody(body: CastingBody): Bounds {
   return { centre, radius: ends.reduce((reach, { at, radius }) => Math.max(reach, distanceBetween(at, centre) + radius), 0) };
 }
 
+export interface CastingRod {
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly radius: number;
+}
+
+export const rodsCasting = (rods: readonly CastingRod[]): readonly CastingBody[] => (rods.length === 0 ? [] : [rods.map(({ from, to, radius }) => ({ from, to, fromRadius: radius, toRadius: radius }))]);
+
 export interface CastingSanctuary {
   readonly up: Vec3;
   readonly east: Vec3;

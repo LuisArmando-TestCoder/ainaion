@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boundsOfBody, CASTER_FLOATS, packBodyCasters, packShade, type CastingBody } from '../src/engine/gpu/casters.ts';
+import { boundsOfBody, CASTER_FLOATS, packBodyCasters, packShade, rodsCasting, type CastingBody } from '../src/engine/gpu/casters.ts';
 import { CASTER_STRUCT_WGSL, CASTERS } from '../src/engine/gpu/shaders/casters.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { distanceBetween, type Vec3 } from '../src/engine/math/vec3.ts';
@@ -69,4 +69,14 @@ test('the fans the shadow is cast from cover the cloth that is drawn, and no mor
       });
     });
   }
+});
+
+test('a staff left standing far from the being casts as a body of its own, so the being stays a small caster', () => {
+  const being = body(12);
+  const staff = { from: [130, 0, 0], to: [130, 2, 0], radius: 0.03 } as const;
+  const together = [being, ...rodsCasting([staff])];
+  assert.equal(together.length, 2);
+  assert.ok(boundsOfBody([...being, ...rodsCasting([staff])[0]!]).radius > CASTERS.largeFrom);
+  for (const one of together) assert.ok(boundsOfBody(one).radius < CASTERS.largeFrom);
+  assert.deepEqual(rodsCasting([]), []);
 });
