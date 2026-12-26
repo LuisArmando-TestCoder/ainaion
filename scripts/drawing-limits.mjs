@@ -25,5 +25,5 @@ export const DRAWING_LIMITS = {
 export const WIDEST_BOUNDS = {
   'the being\'s own shadow': { buffer: 'shadow casters', metres: 2 },
   'any shadow body': { buffer: 'shadow casters', metres: 60 },
-  'giant prints': { buffer: 'giant prints', metres: 280 },
+  'giant prints': { buffer: 'giant prints', metres: 380 },
 };
