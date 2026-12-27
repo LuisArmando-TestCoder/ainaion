@@ -3,11 +3,12 @@ import { smoothstep } from '../../math/smoothstep.ts';
 import type { PlantRoom } from '../plant-spacing.ts';
 import type { ClumpRule } from '../placement-rules.ts';
 import { gradientNoise3 } from '../noise.ts';
-import { intoWall } from './gorge.ts';
+import { intoWall, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
+import type { GiantKind } from './jungle-trees.ts';
 import { ROOT_STONE } from './root-shape.ts';
 
-export type JungleKind = 'umbrella' | 'spire' | 'gnarled' | 'fern' | 'parasol' | 'funnel' | 'spike';
+export type JungleKind = GiantKind | 'fern' | 'parasol' | 'funnel' | 'spike';
 
 export interface JungleGrowth {
   readonly perSquare: number;
@@ -21,9 +22,9 @@ export interface JungleGrowth {
 }
 
 export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
-  umbrella: { perSquare: 0.006, room: { stem: 2.7, spread: 6.5, from: 6, to: 20 }, sizes: [0.8, 1.35], seen: 420, trunk: 2.2, minds: 'wind' },
-  spire: { perSquare: 0.004, room: { stem: 2, spread: 4.5, from: 4, to: 24 }, sizes: [0.85, 1.3], seen: 420, trunk: 1.7, minds: 'wind' },
-  gnarled: { perSquare: 0.005, room: { stem: 2.4, spread: 5.5, from: 3, to: 11 }, sizes: [0.6, 1.05], seen: 300, trunk: 2 },
+  umbrella: { perSquare: 0.0014, room: { stem: 7, spread: 15, from: 30, to: 90 }, sizes: [0.7, 1.15], seen: 1100, trunk: 8, minds: 'wind' },
+  spire: { perSquare: 0.0009, room: { stem: 6, spread: 10, from: 38, to: 125 }, sizes: [0.7, 1.1], seen: 1100, trunk: 7, minds: 'wind' },
+  gnarled: { perSquare: 0.0014, room: { stem: 6, spread: 11, from: 14, to: 40 }, sizes: [0.55, 1.05], seen: 700, trunk: 7 },
   fern: { perSquare: 0.03, room: { stem: 0.5, spread: 2.3, from: 2.4, to: 5.8 }, sizes: [0.45, 1.0], seen: 130, clumps: { every: 26, across: [5, 11], strips: 70, grows: [-0.05, 0.3], packs: 0.3, seed: 733 }, inClump: { perSquare: 0.5, tallest: 1.55, leans: 1, swaysMore: 1.6 } },
   parasol: { perSquare: 0.045, room: { stem: 0.2, spread: 1.6, from: 0.3, to: 2.3 }, sizes: [0.6, 1.4], seen: 85 },
   funnel: { perSquare: 0.048, room: { stem: 0.15, spread: 0.85, from: 0.1, to: 1.7 }, sizes: [0.5, 1.3], seen: 70 },
@@ -32,14 +33,23 @@ export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
 
 export const JUNGLE_KINDS = Object.keys(JUNGLE) as readonly JungleKind[];
 
-export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 6, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, lowOver: 14 } } as const;
+export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 8, rootsReach: 22, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, flora: { trees: 150, plants: 14 }, youngest: 0.42 } } as const;
 
-export function jungleShare(x: number, z: number, isLow = false): number {
-  const { clearing: { metres, from, to }, noise, thinsToEdge: { over: tallOver, ragged, patch, lowOver } } = JUNGLE_LAND;
-  const over = isLow ? lowOver : tallOver;
+export function jungleShare(x: number, z: number, over: number = JUNGLE_LAND.thinsToEdge.flora.plants): number {
+  const { clearing: { metres, from, to }, noise, thinsToEdge: { ragged, patch } } = JUNGLE_LAND;
   const { min, max } = ROOT_STONE.bounds;
   const fromEdge = Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z) + ragged * gradientNoise3(x / patch, 1.5, z / patch, noise);
   return (1 - smoothstep(0.02, 0.4, saltShare(x, z))) * smoothstep(from, to, gradientNoise3(x / metres, 0.5, z / metres, noise)) * smoothstep(0, over, fromEdge);
 }
 
 export const windDwarfs = (x: number, y: number, z: number): number => JUNGLE_LAND.dwarfed + (1 - JUNGLE_LAND.dwarfed) * smoothstep(0, JUNGLE_LAND.windReaches, intoWall(x, y, z));
+
+export const GROUND_SAMPLES = { turns: 8, rings: [0.42, 1] } as const;
+
+export function groundRound(x: number, z: number, metres: number): readonly number[] {
+  const here = plainAt(x, z);
+  return GROUND_SAMPLES.rings.flatMap((ring) => Array.from({ length: GROUND_SAMPLES.turns }, (_, index) => {
+    const turn = (index / GROUND_SAMPLES.turns) * 2 * Math.PI;
+    return plainAt(x + Math.cos(turn) * metres * ring, z + Math.sin(turn) * metres * ring) - here;
+  }));
+}

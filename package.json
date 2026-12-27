@@ -58,6 +58,7 @@
     "preview:clouds": "node scripts/build-clouds-preview.mjs",
     "shot:clouds": "node scripts/shoot-clouds.mjs",
     "shot:medusa": "node scripts/shoot-medusa.mjs",
+    "shot:jungle": "node scripts/shoot-jungle.mjs",
     "shot:bats": "node scripts/shoot-bats.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",
     "shot:roots": "node scripts/shoot-roots.mjs",

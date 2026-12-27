@@ -2,7 +2,7 @@
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { createJungleDrawer, createJunglePipeline, type JungleDrawer } from './jungle-drawer.ts';
+import { createJungleDrawer, createJunglePipelines, type JungleDrawer } from './jungle-drawer.ts';
 import { createFloatingDrawer } from './floating-drawer.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
@@ -107,7 +107,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
-  const jungle = createJunglePipeline(device, ownLayout);
+  const jungle = createJunglePipelines(device, ownLayout);
   const isInhabited = beyond.recipe.isUninhabited !== true;
   const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });

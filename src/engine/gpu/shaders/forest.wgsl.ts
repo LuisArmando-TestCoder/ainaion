@@ -10,6 +10,7 @@ import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
+import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
@@ -247,17 +248,7 @@ struct Skin {
   normal: vec3f,
 }
 
-@diagnostic(off, derivative_uniformity)
-fn bulged(world: vec3f, n: vec3f, relief: f32) -> vec3f {
-  let across = dpdxFine(world);
-  let down = dpdyFine(world);
-  let r1 = cross(down, n);
-  let r2 = cross(n, across);
-  let area = dot(across, r1);
-  let slope = sign(area) * (dpdxFine(relief) * r1 + dpdyFine(relief) * r2);
-  return normalize(max(abs(area), 1e-9) * n - slope);
-}
-
+${BULGED_WGSL}
 fn barkOf(in: TreeOut, up: vec3f) -> Skin {
   let kind = in.kinds.y;
   let n = normalize(in.normal);

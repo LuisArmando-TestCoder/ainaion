@@ -35,6 +35,7 @@ import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
+import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -64,7 +65,7 @@ export const ROOTS_LOOK = {
   light: [0.12, -0.62, 0.77],
   salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70, mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
-  sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
+  sun: { canopy: 214, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, shadeFades: 45, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
@@ -219,6 +220,10 @@ fn caveGlow(local: vec3f) -> vec3f {
   return ${vec3([...ROOTS_LOOK.caveGlow.colour])} / (1.0 + square / ${f(ROOTS_LOOK.caveGlow.softens)}) * (1.0 - smoothstep(${f(ROOTS_LOOK.caveGlow.until * 0.4)}, ${f(ROOTS_LOOK.caveGlow.until)}, sqrt(square)));
 }
 
+fn turfAt(local: vec3f, level: f32, speckle: f32) -> vec3f {
+  return mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(local * 0.03 + 0.3));
+}
+
 fn saltAt(spot: vec2f) -> f32 {
   return saltOn(normalize(vec3f(spot.x, roots.up.w, spot.y)));
 }
@@ -322,7 +327,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
   let speckle = (grainAt(in.local * 0.9) * 0.5 + grainAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
   let stone = mix(${vec3([...ROOTS_LOOK.stone])}, ${vec3([...ROOTS_LOOK.seam])}, smoothstep(0.9, 1.5, relief));
-  let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
+  let plants = turfAt(in.local, level, speckle);
   let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
   let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt);
@@ -342,8 +347,30 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
 }
 `;
 
-const grassWgsl = (salt: string): string => `
+interface GrassLight {
+  readonly glow: string;
+  readonly day: string;
+  readonly painting: string;
+  readonly painted: string;
+}
+
+const CAVE_GRASS_LIGHT: GrassLight = {
+  glow: `${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0))`,
+  day: 'dayUnderground(tuft.own.z)',
+  painting: '',
+  painted: `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y) * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 * in.day + in.glow)`,
+};
+
+const JUNGLE_GRASS_LIGHT: GrassLight = {
+  glow: 'caveGlow(tuft.at.xyz)',
+  day: '1.0',
+  painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}`,
+  painted: `lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y) + turfAt(in.local, 1.0, 0.5) * in.glow`,
+};
+
+const grassWgsl = (salt: string, { glow, day, painting, painted }: GrassLight): string => `
 ${rootsCommonWgsl(salt)}
+${painting}
 struct Tuft {
   at: vec4f,
   own: vec4f,
@@ -364,6 +391,8 @@ struct BladeOut {
   @location(1) tone: vec2f,
   @location(2) glow: vec3f,
   @location(3) @interpolate(flat) day: f32,
+  @location(4) local: vec3f,
+  @location(5) side: vec3f,
 }
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
@@ -389,7 +418,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
   let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + blown + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), select(caveGlow(tuft.at.xyz) + litFromAbove(vec3f(0.0, 1.0, 0.0), tuft.at.xyz, 1.0) * ${f(ROOTS_LOOK.sun.onGrass)}, ${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0)), roots.inward.w > 0.0), select(1.0, dayUnderground(tuft.own.z), roots.inward.w > 0.0));
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), ${glow}, ${day}, local, way);
 }
 
 @fragment
@@ -398,13 +427,12 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
-  let paint = mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y);
-  return vec4f(paint * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 * in.day + in.glow), 1.0);
+  return vec4f(${painted}, 1.0);
 }
 `;
 
-export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL);
-export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL);
+export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL, JUNGLE_GRASS_LIGHT);
+export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL, CAVE_GRASS_LIGHT);
 
 const ROOTS_SUN_LOOKUP: SunLookupPlaces = { group: 0, transmittance: 9, sampler: 10 };
 const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };

@@ -1,0 +1,142 @@
+/** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it. */
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+
+export const JUNGLE_VERTEX_FLOATS = 8;
+export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, cane: 5, moss: 6 } as const;
+export const MATTER_STEP = 32;
+
+export interface PlantBody {
+  readonly vertices: ArrayBuffer;
+  readonly triangles: Uint32Array<ArrayBuffer>;
+}
+
+export type Dice = () => number;
+
+export interface Paint {
+  readonly matter: keyof typeof JUNGLE_MATTER;
+  readonly glow?: number;
+  readonly shade?: number;
+  readonly sways?: number;
+}
+
+export interface LeafShape {
+  readonly at: Vec3;
+  readonly along: Vec3;
+  readonly normal: Vec3;
+  readonly long: number;
+  readonly wide: number;
+  readonly paint: Paint;
+  readonly tipGlow?: number;
+  readonly isPointed?: boolean;
+}
+
+export const between = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
+export const roundAt = (angle: number, reach: number, y: number): Vec3 => [Math.cos(angle) * reach, y, Math.sin(angle) * reach];
+
+const unsigned = (share: number): number => Math.round(Math.max(0, Math.min(1, share)) * 255);
+const signed = (share: number): number => Math.round(Math.max(-1, Math.min(1, share)) * 127);
+const FOLD = 0.45;
+
+export function createBody() {
+  const rows: { readonly at: Vec3; readonly out: Vec3; readonly normal: Vec3; readonly paint: Paint; readonly along: number }[] = [];
+  const triangles: number[] = [];
+  const put = (at: Vec3, out: Vec3, normal: Vec3, paint: Paint, along: number): number => rows.push({ at, out, normal, paint, along }) - 1;
+  const capped = (first: number, sides: number, tip: Vec3, way: Vec3, paint: Paint, along: number): void => {
+    const end = put(tip, rows[first]!.out, way, paint, along);
+    for (let side = 0; side < sides; side++) triangles.push(first + side, first + ((side + 1) % sides), end);
+  };
+  const tube = (points: readonly Vec3[], girths: readonly number[], sides: number, paintAt: (share: number) => Paint): void => {
+    let right: Vec3 = [1, 0, 0];
+    const start = rows.length;
+    const long = [0];
+    points.slice(1).forEach((point, piece) => long.push(long[piece]! + length(sub(point, points[piece]!))));
+    const grainFrom = (start * 0.37) % 40;
+    points.forEach((point, piece) => {
+      const way = normalize(sub(points[Math.min(points.length - 1, piece + 1)]!, points[Math.max(0, piece - 1)]!));
+      const flat = sub(right, scale(way, dot(right, way)));
+      right = normalize(length(flat) > 0.05 ? flat : cross(way, [0, 0, 1]));
+      const over = cross(way, right);
+      const share = piece / (points.length - 1);
+      const first = rows.length;
+      const paint = paintAt(share);
+      const grainAt = (turn: number): Vec3 => (paint.matter === 'bark' ? [Math.cos(turn) * girths[piece]!, Math.sin(turn) * girths[piece]!, grainFrom + long[piece]!] : [0, 0, 0]);
+      for (let side = 0; side < sides; side++) {
+        const turn = (side / sides) * 2 * Math.PI;
+        const out = add(scale(right, Math.cos(turn)), scale(over, Math.sin(turn)));
+        const here = put(add(point, scale(out, girths[piece]!)), grainAt(turn), out, paint, share);
+        if (piece === 0) continue;
+        const next = here - side + ((side + 1) % sides);
+        triangles.push(here - sides, next - sides, here, here, next - sides, next);
+      }
+      if (piece === points.length - 1) capped(first, sides, add(point, scale(way, girths[piece]! * 1.5)), way, paintAt(1), 1);
+    });
+    const back = normalize(sub(points[0]!, points[1]!));
+    capped(start, sides, add(points[0]!, scale(back, girths[0]! * 0.6)), back, paintAt(0), 0);
+  };
+  const skin = (rings: readonly (readonly Vec3[])[], tip: Vec3, paintAt: (ring: number, column: number) => Paint): void => {
+    const sides = rings[0]!.length;
+    const pointAt = (ring: number, column: number): Vec3 => rings[Math.max(0, Math.min(rings.length - 1, ring))]![(column + sides) % sides]!;
+    const starts = rings.map((points, ring) => {
+      const heart = scale(points.reduce<Vec3>((sum, point) => add(sum, point), [0, 0, 0]), 1 / sides);
+      const first = rows.length;
+      points.forEach((point, column) => {
+        const slope = normalize(cross(sub(pointAt(ring + 1, column), pointAt(ring - 1, column)), sub(pointAt(ring, column + 1), pointAt(ring, column - 1))));
+        put(point, [point[0] - heart[0], point[2] - heart[2], point[1]], dot(slope, sub(point, heart)) < 0 ? scale(slope, -1) : slope, paintAt(ring, column), ring / (rings.length - 1));
+      });
+      return first;
+    });
+    starts.slice(1).forEach((here, ring) => {
+      const below = starts[ring]!;
+      for (let column = 0; column < sides; column++) {
+        const next = (column + 1) % sides;
+        triangles.push(below + column, below + next, here + column, here + column, below + next, here + next);
+      }
+    });
+    capped(starts.at(-1)!, sides, tip, [0, 1, 0], paintAt(rings.length - 1, 0), 1);
+  };
+  const leaf = ({ at, along, normal, long, wide, paint, tipGlow = paint.glow ?? 0, isPointed = false }: LeafShape): void => {
+    const side = normalize(cross(along, normal));
+    const half = (share: number): Vec3 => scale(side, (wide / 2) * share);
+    const [left, right] = [normalize(sub(normal, scale(side, FOLD))), normalize(add(normal, scale(side, FOLD)))];
+    const base = put(at, scale(along, -long / 2), normal, paint, 0);
+    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(-1)), left, paint, isPointed ? 0.34 : 0.5);
+    put(at, add(scale(along, isPointed ? -long * 0.16 : 0), half(1)), right, paint, isPointed ? 0.34 : 0.5);
+    triangles.push(base, base + 1, base + 2);
+    if (isPointed) {
+      put(at, add(scale(along, long * 0.2), half(-0.66)), left, paint, 0.7);
+      put(at, add(scale(along, long * 0.2), half(0.66)), right, paint, 0.7);
+      triangles.push(base + 2, base + 1, base + 3, base + 2, base + 3, base + 4);
+    }
+    const tip = put(at, scale(along, long / 2), normal, { ...paint, glow: tipGlow }, 1);
+    triangles.push(tip - 1, tip - 2, tip);
+  };
+  const ribbon = (points: readonly Vec3[], sideAt: (piece: number) => Vec3, wideAt: (share: number) => number, paintAt: (share: number) => Paint, trough = 0): void => {
+    points.forEach((point, piece) => {
+      const share = piece / (points.length - 1);
+      const side = sideAt(piece);
+      const way = sub(points[Math.min(points.length - 1, piece + 1)]!, points[Math.max(0, piece - 1)]!);
+      const normal = normalize(cross(side, way));
+      const here = put(point, scale(side, -wideAt(share) / 2), normalize(add(normal, scale(side, trough))), paintAt(share), 0);
+      put(point, scale(side, wideAt(share) / 2), normalize(sub(normal, scale(side, trough))), paintAt(share), 1);
+      if (piece > 0) triangles.push(here - 2, here - 1, here, here, here - 1, here + 1);
+    });
+  };
+  const fan = (middle: Vec3, rim: readonly Vec3[], normal: Vec3, inside: Paint, outside: Paint): void => {
+    const heart = put(middle, [0, 0, 0], normal, inside, 0);
+    rim.forEach((at) => put(at, [0, 0, 0], normalize(add(normal, scale(sub(at, middle), 0.25))), outside, 1));
+    rim.forEach((_, index) => triangles.push(heart, heart + 1 + index, heart + 1 + ((index + 1) % rim.length)));
+  };
+  const packed = (): PlantBody => {
+    const vertices = new ArrayBuffer(rows.length * JUNGLE_VERTEX_FLOATS * 4);
+    const [metres, small, bytes] = [new Float32Array(vertices), new Int8Array(vertices), new Uint8Array(vertices)];
+    rows.forEach(({ at, out, normal, paint: { matter, glow = 0, shade = 1, sways = 0 }, along }, index) => {
+      metres.set([...at, ...out], index * JUNGLE_VERTEX_FLOATS);
+      small.set([...normal.map(signed), signed(sways)], index * JUNGLE_VERTEX_FLOATS * 4 + 24);
+      bytes.set([JUNGLE_MATTER[matter] * MATTER_STEP, unsigned(glow), unsigned(shade), unsigned(along)], index * JUNGLE_VERTEX_FLOATS * 4 + 28);
+    });
+    return { vertices, triangles: Uint32Array.from(triangles) };
+  };
+  return { tube, skin, leaf, ribbon, fan, packed };
+}
+
+export type Body = ReturnType<typeof createBody>;
