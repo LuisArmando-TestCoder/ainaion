@@ -77,16 +77,18 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' } },
       { binding: 6, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 8, visibility: FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
   const coast = createCoastPicture(device, GRADIENT_NOISE_WGSL, RIFT_SALT);
   const [columns, rows] = CARVING.cells;
   const carved = device.createTexture({ label: 'room carving', size: [columns, rows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   let carvedRevision = -1;
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 5, resource: world.wind }] });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
-  const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms))], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond)]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond)]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
     label,

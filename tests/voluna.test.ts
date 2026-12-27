@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { farSkyWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
-import { rootsAirWgsl, ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { rootsAirWgsl, ROOTS_LOOK, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
@@ -36,10 +36,11 @@ test('the ground of the recipe meets the stone roots at the edge of the opening,
   for (const [x, z] of [[0, 0], [510, 100], [-510, 850]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), true);
 });
 
-test('the meadow of the roots is toned only where it is drawn, never on the land beyond the opening nor on salt', () => {
-  const toned = rootsAirWgsl(plan).split('\n').filter((line) => line.includes('nearsEdge') && !line.includes('let nearsEdge'));
-  assert.ok(toned.length > 0);
-  for (const line of toned) assert.match(line, /nearsEdge \* isOpened \* \(1\.0 - saltAt\(local\.xz\)\)/);
+test('the ground of the roots takes the light of the meadow only where it is green, never on salt or bare stone', () => {
+  const lit = rootsStoneWgsl('', plan).split('\n').filter((line) => line.includes('let asMeadow'));
+  assert.equal(lit.length, 1);
+  assert.match(lit[0]!, /\* green \*/);
+  assert.doesNotMatch(rootsAirWgsl(plan), /meadowTone|nearsEdge/);
 });
 
 test('the frame of the rift and the frame of the world read one coast', () => {

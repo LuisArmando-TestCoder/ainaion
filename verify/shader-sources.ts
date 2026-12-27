@@ -147,7 +147,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
   'salt coast': coastBakeWgsl(GRADIENT_NOISE_WGSL, RIFT_SALT),
-  'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED)),
+  'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED), { recipe: COMPARED.voluna, seed: plan.seed }),
   'room lamps': roomLampWgsl(ROOMS_PLANNED),
   'room writing': roomWritingWgsl(clueOnRoot(planRoots()).at),
   'room chisel': ROOM_CHISEL_WGSL,

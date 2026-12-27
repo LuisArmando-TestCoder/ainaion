@@ -19,6 +19,7 @@ import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
+import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -63,7 +64,7 @@ export const ROOTS_LOOK = {
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
-  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, groundWithin: [1.5, 12], groundUnder: 60, meadowTone: [0.5, 0.4, 0.56], lowSunTone: [1, 0.9, 0.95], sunFrom: [0.12, 0.32], greenBy: 0.2, shadeFades: 45 },
+  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, shadeFades: 45, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
@@ -223,9 +224,10 @@ fn underBeing(local: vec3f) -> f32 {
 
 export const ROOTS_COMMON_WGSL = rootsCommonWgsl(BY_THE_SALT_WGSL);
 
-export const rootsStoneWgsl = (rooms: string): string => `
+export const rootsStoneWgsl = (rooms: string, beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 ${rooms}
+${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 struct StoneOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -273,6 +275,7 @@ fn reliefAt(p: vec3f, close: f32) -> f32 {
 
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
+  let metresPerPixel = length(fwidth(in.world));
   if (cutAway(in.world)) {
     discard;
     return vec4f(0.0);
@@ -301,7 +304,12 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
-    return vec4f(outside + paint * flame * lampOn(in.local, n), 1.0);
+    let outOfStone = abs(in.local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
+    let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
+    let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * green * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
+    let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
+    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), turf, sunAt(in.local) * in.open * in.open, metresPerPixel);
+    return vec4f(mix(outside, meadow, asMeadow) + paint * flame * lampOn(in.local, n), 1.0);
   }
   let own = roomPainted(room, in.local, smoothed);
   let kept = own.color * (flame * lampOn(in.local, own.normal) + litByMist(own.normal, in.open) * 0.12 + 0.02) * underBeing(in.local) + own.glow;
@@ -373,6 +381,7 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
 export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL);
 export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL);
 
+const ROOTS_SUN_LOOKUP: SunLookupPlaces = { group: 0, transmittance: 9, sampler: 10 };
 const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };
 
 export const rootsAirWgsl = (beyond: PlanetPlan): string => `
@@ -689,7 +698,6 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let belt = beltOver(direction, metres, jitter);
   let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
   let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
-  let nearsEdge = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * (1.0 - smoothstep(${f(EDGE.groundWithin[0])}, ${f(EDGE.groundWithin[1])}, local.y - ${f(GORGE.rim)})) * smoothstep(${f(-EDGE.groundUnder)}, ${f(-EDGE.groundUnder + 10)}, local.y - ${f(GORGE.rim)});
   let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots)), mist.rgb, mist.a);
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
@@ -708,8 +716,6 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);
   }
-  let isGreen = smoothstep(0.0, ${f(EDGE.greenBy)}, (scene.g - max(scene.r, scene.b)) / max(scene.g, 1e-4));
-  finished = mix(finished, finished * mix(${vec3([...EDGE.lowSunTone])}, ${vec3([...EDGE.meadowTone])}, smoothstep(${f(EDGE.sunFrom[0])}, ${f(EDGE.sunFrom[1])}, roots.sunWay.y)), isGreen * nearsEdge * isOpened * (1.0 - saltAt(local.xz)) * (1.0 - shines));
   return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
