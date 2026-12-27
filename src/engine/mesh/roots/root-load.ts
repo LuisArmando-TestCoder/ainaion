@@ -11,7 +11,7 @@ import { layWriting, WRITING_VERTEX_FLOATS, type WritingMesh } from '../cave/wri
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { type RootSolid, skinRootsPatiently } from './root-mesh.ts';
 
-export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], grass: { perSquare: 11, levelFrom: 0.86, keepsFromRooms: 1.6, seed: 41 }, pause: 4096 } as const;
+export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], grass: { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41 }, pause: 4096 } as const;
 export const ROOT_VERTEX_BYTES = 16;
 export const ROOT_TUFT_FLOATS = 8;
 

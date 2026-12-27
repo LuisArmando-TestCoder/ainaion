@@ -1,6 +1,7 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
+import { planRoots } from '../../world/roots/root-plan.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -23,10 +24,11 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [1.0, 1.42, 1.66], high: [0.3, 0.64, 0.98], night: 0.1, metres: 78, thickens: 90, clearNear: 18, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 46, whole: 5 },
+  grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 9 },
 } as const;
 
 const { mist, grass } = ROOTS_LOOK;
+const PASS_AHEAD = planRoots().pass[2];
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
@@ -190,17 +192,16 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
-@fragment
-fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+fn directionAt(ndc: vec2f) -> vec3f {
+  return normalize(unproject(ndc, 0.5) - frame.camera.xyz);
+}
+
+fn ndcAt(at: vec4f) -> vec2f {
   let uv = at.xy / frame.screen.xy;
-  let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-  let direction = normalize(unproject(ndc, 0.5) - frame.camera.xyz);
-  let scene = textureLoad(sceneColor, vec2i(at.xy), 0);
-  let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
-  var metres = 900.0;
-  if (depth > 0.0) {
-    metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
-  }
+  return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+}
+
+fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   let way = rootsWay(direction);
   let start = entryMetres(frame.camera.xyz, direction);
   let gone = max(metres - start, 0.0);
@@ -219,6 +220,32 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let past = max(over, 0.0);
   let share = 1.0 - exp(-past * past / (past + ${f(mist.clearNear)}) * thick * veil / ${f(mist.metres)});
   let light = mistToward(way) * (1.0 + wisps * 0.12);
-  return vec4f(mix(scene.rgb, light, share), scene.a);
+  return vec4f(light, share);
+}
+
+@fragment
+fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let ndc = ndcAt(at);
+  let direction = directionAt(ndc);
+  let scene = textureLoad(sceneColor, vec2i(at.xy), 0);
+  let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
+  var metres = 900.0;
+  if (depth > 0.0) {
+    metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
+  }
+  let mist = mistOver(direction, metres);
+  return vec4f(mix(scene.rgb, mist.rgb, mist.a), scene.a);
+}
+
+@fragment
+fn openingFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let direction = directionAt(ndcAt(at));
+  let way = rootsWay(direction);
+  let metres = (select(0.0, ${f(PASS_AHEAD)}, way.z > 0.0) - roots.eye.z) / way.z;
+  if (textureLoad(sceneColor, vec2i(at.xy), 0).r >= 0.0 || metres <= 0.0) {
+    discard;
+    return vec4f(0.0);
+  }
+  return mistOver(direction, metres);
 }
 `;

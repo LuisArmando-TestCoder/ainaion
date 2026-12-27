@@ -425,7 +425,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     roots.drawAir(encoder(), scene, output, region);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen)), traveller, onward, mist, blackness, portals];
+  const mistInOpening: Stage = ({ scene, output, region, beyond, encoder }) => {
+    if (beyond) roots.drawOpeningMist(encoder(), scene, output, region);
+    return {};
+  };
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen)), traveller, onward, mist, blackness, portals, mistInOpening];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

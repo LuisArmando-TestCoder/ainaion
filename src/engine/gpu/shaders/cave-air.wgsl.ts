@@ -5,7 +5,8 @@ import { RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CREATURE_PATH_WGSL } from './cave-growth.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
-import { f } from './wgsl-values.ts';
+import { ROOTS_LOOK } from './roots.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const CAVE_AIR = {
   haloReach: 3.6,
@@ -22,6 +23,9 @@ export const CAVE_AIR = {
   beingReach: 1.1,
   wide: 2.4,
 } as const;
+
+export const ROOT_MIST = { fades: 24, reach: 90, steps: 8, metres: 52, share: 0.4 } as const;
+const ROOT_MIST_COLOUR = ROOTS_LOOK.mist.deep.map((deep, axis) => ROOTS_LOOK.mist.high[axis]! + (deep - ROOTS_LOOK.mist.high[axis]!) * ROOT_MIST.share);
 
 export const MOST_DROPS = 32;
 export const WATER_FILM = { gleam: 0.3, falls: 3, bends: 0.55, behind: 20, beingTall: 2.1 } as const;
@@ -158,6 +162,20 @@ fn filmMirror(uv: vec2f, slope: vec2f, origin: vec3f, way: vec3f, reach: f32) ->
   return select(above, textureSampleLevel(sceneColor, sceneSampler, place.xy, 0.0).rgb, isBeing);
 }
 
+fn rootMistOver(color: vec3f, direction: vec3f, start: f32, reach: f32) -> vec3f {
+  if (cave.eye.z > ${f(ROOT_MIST.fades * 4)}) {
+    return color;
+  }
+  let long = clamp(reach - start, 0.0, ${f(ROOT_MIST.reach)});
+  var thick = 0.0;
+  for (var step = 0; step < ${ROOT_MIST.steps}; step++) {
+    let spot = caveLocal(frame.camera.xyz + direction * (start + long * (f32(step) + 0.5) / ${f(ROOT_MIST.steps)}));
+    thick += exp(-dot(spot, spot) / ${f(ROOT_MIST.fades ** 2)});
+  }
+  let share = 1.0 - exp(-thick * long / ${f(ROOT_MIST.steps * ROOT_MIST.metres)});
+  return mix(color, ${vec3(ROOT_MIST_COLOUR)} * cave.day.w, share);
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let uv = at.xy / frame.screen.xy;
@@ -207,7 +225,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   if (mark < 0.5) {
     return vec4f(color, mark);
   }
-  return vec4f(hazeOver(color, max(reach - entryMetres(frame.camera.xyz, direction), 0.0)), mark);
+  let start = entryMetres(frame.camera.xyz, direction);
+  return vec4f(rootMistOver(hazeOver(color, max(reach - start, 0.0)), direction, start, reach), mark);
 }
 
 struct TorchRow {

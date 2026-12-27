@@ -26,6 +26,7 @@ export interface RootsPass {
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen) => number;
   readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+  readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly forget: (scene: SceneTargets) => void;
 }
 
@@ -93,6 +94,13 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
     vertex: { module: airModule, entryPoint: 'vertexMain' },
     fragment: { module: airModule, entryPoint: 'airFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list' },
+  });
+  const openingMist = renderPipeline(device, {
+    label: 'root opening mist',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
+    vertex: { module: airModule, entryPoint: 'vertexMain' },
+    fragment: { module: airModule, entryPoint: 'openingFragment', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
     primitive: { topology: 'triangle-list' },
   });
   const screens = new WeakMap<SceneTargets, GPUBindGroup>();
@@ -172,6 +180,15 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         triangles += count / 3;
       }
       return triangles;
+    },
+    drawOpeningMist: (encoder, scene, output, region) => {
+      const pass = encoder.beginRenderPass({ label: 'root opening mist', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
+      confine(pass, region, output);
+      pass.setBindGroup(0, own);
+      pass.setBindGroup(1, screenOf(scene));
+      pass.setPipeline(openingMist.now);
+      pass.draw(3);
+      pass.end();
     },
     drawAir: (encoder, scene, output, region) => {
       const pass = encoder.beginRenderPass({ label: 'root air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });

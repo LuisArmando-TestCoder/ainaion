@@ -1,4 +1,5 @@
 /** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
+import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
@@ -314,7 +315,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
       put('swirl', [...swirlsRound, view.bookTakenAt === undefined ? 0 : Math.max(0, view.seconds - view.bookTakenAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
-      put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), 0]);
+      put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
       bats.look(view.bats);
