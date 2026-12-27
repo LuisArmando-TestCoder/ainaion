@@ -32,6 +32,7 @@ import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
+import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
@@ -68,7 +69,7 @@ export const ROOTS_LOOK = {
   sun: { canopy: 214, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
-  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, shadeFades: 45, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
+  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
@@ -192,10 +193,16 @@ fn sunUnder(local: vec3f, crowns: f32) -> f32 {
   if (walls <= 0.0) {
     return 0.0;
   }
-  let canopy = gapsBefore(local, ${f(ROOTS_LOOK.sun.gaps)});
-  let covered = crowns * (1.0 - saltAt(local.xz)) * smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 20)}, abs(local.x)) * (1.0 - smoothstep(${f(ROOTS_LOOK.sun.canopy - 10)}, ${f(ROOTS_LOOK.sun.canopy + 4)}, local.y));
-  let arches = mix(1.0, gapsBefore(local, ${f(ROOTS_LOOK.sun.archGaps)}), ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y));
-  return walls * mix(arches, canopy, covered * onTop);
+  let hidden = ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y);
+  var passes = 1.0;
+  if (hidden > 0.0) {
+    passes = mix(1.0, gapsBefore(local, ${f(ROOTS_LOOK.sun.archGaps)}), hidden);
+  }
+  let roofed = crowns * onTop * smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 20)}, abs(local.x)) * (1.0 - smoothstep(${f(ROOTS_LOOK.sun.canopy - 10)}, ${f(ROOTS_LOOK.sun.canopy + 4)}, local.y));
+  if (roofed > 0.0) {
+    passes = mix(passes, gapsBefore(local, ${f(ROOTS_LOOK.sun.gaps)}), roofed * (1.0 - saltAt(local.xz)));
+  }
+  return walls * passes;
 }
 
 fn metresInBox(spot: vec2f) -> f32 {
@@ -204,7 +211,7 @@ fn metresInBox(spot: vec2f) -> f32 {
 }
 
 fn sunAt(local: vec3f) -> f32 {
-  return sunUnder(local, smoothstep(0.0, ${f(ROOTS_LOOK.edge.shadeFades)}, metresInBox(local.xz)));
+  return sunUnder(local, 0.0);
 }
 
 fn skyOver(local: vec3f) -> f32 {
@@ -493,6 +500,8 @@ ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(4) var lutSampler: sampler;
 @group(1) @binding(5) var mirrorPicture: texture_2d<f32>;
 @group(1) @binding(6) var mirrorDepth: texture_depth_2d;
+@group(1) @binding(9) var giantPicture: texture_2d<f32>;
+@group(1) @binding(10) var giantSampler: sampler;
 ${cloudscapeFarWgsl(VOLUNA_CLOUDS, beyond, ROOTS_AIR_CLOUDS)}
 ${LAND_REACHES_IN_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
@@ -502,6 +511,13 @@ ${MIDNIGHT_WGSL}
 ${INTERLEAVED_WGSL}
 ${STARS_WGSL}
 ${BLACK_HOLE_WGSL}
+${giantWeatherReadWgsl('giantPicture', 'giantSampler')}
+fn billows(p: vec3f) -> f32 {
+  let warp = vec3f(grainAt(p * 0.31), grainAt(p.zxy * 0.31 + 0.4), grainAt(p.yzx * 0.31 + 0.7)) - 0.5;
+  let q = p + warp * 0.9;
+  return grainAt(q) * 0.55 + grainAt(q * 2.3 + 0.2) * 0.28 + grainAt(q * 5.1 + 0.6) * 0.17;
+}
+
 ${giantSkyWgsl(jove)}
 
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
@@ -539,8 +555,12 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let spot = rootsLocal(place).xz;
   let salt = saltOn(rootsWay(place));
   let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
-  let broad = billows(place * 2.7);
-  let patches = billows(place * 11.0 + 0.3);
+  var broad = 0.0;
+  var patches = 0.0;
+  if (aloft > 0.0) {
+    broad = billows(place * 2.7);
+    patches = billows(place * 11.0 + 0.3);
+  }
   let wood = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, smoothstep(0.3, 0.7, mix(tone, patches, aloft))) * mix(1.0, 0.25 + 0.9 * broad + 0.8 * patches, aloft);
   let height = dot(place, frame.sun.xyz);
   let sunHere = mix(roots.sunlight.rgb * max(roots.sunWay.y, 0.0), vec3f(1.0, 0.93, 0.84) * frame.sun.w * max(height, 0.0), aloft);
@@ -549,16 +569,20 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let mist = mistToward(vec3f(0.0, 1.0, 0.0)) * dayHere;
   let onSalt = ${vec3([...ROOTS_LOOK.salt.white])} * (0.5 * roots.across.w * dayHere + sunHere * ${f(ROOTS_LOOK.sun.onSalt)} + fill * 0.5);
   var color = mix(wood * (mist * 1.6 + sunHere * 0.7 + fill), onSalt, salt);
-  let glows = (smoothstep(0.03, 0.0, abs(patches - 0.52)) * 0.5 + smoothstep(0.6, 0.72, billows(place * 23.0))) * smoothstep(0.38, 0.6, broad) * (1.0 - salt);
-  color += mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, broad) * glows * aloft * (1.0 - smoothstep(-0.1, 0.15, height)) * ${f(ROOTS_LOOK.far.glows)};
+  if (aloft > 0.0) {
+    let glows = (smoothstep(0.03, 0.0, abs(patches - 0.52)) * 0.5 + smoothstep(0.6, 0.72, billows(place * 23.0))) * smoothstep(0.38, 0.6, broad) * (1.0 - salt);
+    color += mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, broad) * glows * aloft * (1.0 - smoothstep(-0.1, 0.15, height)) * ${f(ROOTS_LOOK.far.glows)};
+  }
   let shuts = smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, spot.y) + 1.0 - smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, spot.y);
   let half = mix(${f(GORGE.half)}, ${f(-GORGE.ends.shut)}, shuts);
   let off = abs(spot.x);
   let onPlain = smoothstep(half, half + 40.0, off);
   color = mix(mix(mistToward(vec3f(0.0, -1.0, 0.0)) * (0.25 + 0.75 * dayHere) * mix(0.95, 0.3, smoothstep(0.0, 1.0, off / half)), color, onPlain), color, 1.0 - over);
-  color = mix(color, ${vec3([...ROOTS_LOOK.far.cloud])} * (sunHere * 0.6 + fill * 0.6), aloft * 0.75 * smoothstep(0.52, 0.7, billows(place * 3.1 + frame.camera.w * 0.0004)));
-  let level = max(-dot(direction, place), 0.0);
-  color += ${vec3([...ROOTS_LOOK.far.air])} * pow(max(1.0 - level, 0.0), 3.0) * aloft * dayHere * frame.sun.w * 0.12;
+  if (aloft > 0.0) {
+    color = mix(color, ${vec3([...ROOTS_LOOK.far.cloud])} * (sunHere * 0.6 + fill * 0.6), aloft * 0.75 * smoothstep(0.52, 0.7, billows(place * 3.1 + frame.camera.w * 0.0004)));
+    let level = max(-dot(direction, place), 0.0);
+    color += ${vec3([...ROOTS_LOOK.far.air])} * pow(max(1.0 - level, 0.0), 3.0) * aloft * dayHere * frame.sun.w * 0.12;
+  }
   let up = normalize(frame.camera.xyz);
   let ratio = FILM_RADIUS / length(frame.camera.xyz);
   let past = -sqrt(max(1.0 - ratio * ratio, 0.0)) - dot(direction, up);
@@ -726,19 +750,12 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;
 }
 
-fn landSeen(direction: vec3f, way: vec3f, behind: vec3f, jitter: f32, aloft: f32) -> vec4f {
-  let plain = plainToward(direction, behind, aloft);
-  if (plain.share <= 0.0) {
-    return vec4f(0.0);
-  }
-  let mist = mistOver(direction, plain.metres);
-  let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - plain.salt) * (1.0 - aloft);
-  let world = frame.camera.xyz + direction * plain.metres;
-  let local = rootsLocal(world);
-  let shell = max(belowShell(direction), 0.0);
-  let bank = bankOver(roots.eye.xyz + way * shell, local, max(plain.metres - shell, 0.0));
-  let banked = atMidnight(mix(mix(plain.color, bank.rgb, bank.a * (1.0 - aloft)), mist.rgb, sunk) + raysThrough(direction, plain.metres, jitter), direction, plain.metres, false, plain.salt > 0.8);
-  return vec4f(mix(banked, overSalt(banked, world, local, direction), plain.top), plain.share);
+struct Veils {
+  mist: f32,
+  bank: f32,
+  sunken: f32,
+  film: f32,
+  haze: f32,
 }
 
 fn levelledAt(spot: vec2f) -> f32 {
@@ -755,55 +772,72 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let way = rootsWay(direction);
   let jitter = interleaved(at.xy, frame.screen.z % 64.0);
   let aloft = aloftShare();
-  if (depth <= 0.0) {
+  let isSky = depth <= 0.0;
+  let toLand = metresToBall(direction, FILM_RADIUS);
+  let sinks = smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - aloft);
+  let shines = select(clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0), 0.0, isSky);
+  var seen = scene.rgb;
+  var metres = select(900.0, toLand, toLand > 0.0);
+  var veils = Veils(sinks, 0.0, 0.0, 0.0, 0.0);
+  var toPlain = 1.0;
+  if (isSky) {
     let clear = heavenToward(direction);
     let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
-    let sky = clear * clouds.a + clouds.rgb;
-    let toLand = metresToBall(direction, FILM_RADIUS);
-    let metres = select(900.0, toLand, toLand > 0.0);
-    let mist = mistOver(direction, metres);
-    let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - aloft);
-    let unseen = sunkenShare(way, metres) * (1.0 - aloft);
-    let open = atMidnight(mix(mix(sky, mist.rgb, sunk), ${vec3([...mist.dark])} * roots.across.w, unseen) + raysThrough(direction, metres, jitter) * (1.0 - unseen), direction, metres, max(sunk, unseen) < 0.5, false);
-    let land = landSeen(direction, way, sky, jitter, aloft);
-    let belt = beltOver(direction, select(40000.0, metres, max(sunk, land.a) > 0.5), jitter);
-    return vec4f(mix(open, land.rgb, land.a) * (1.0 - belt.a) + belt.rgb, scene.a);
+    seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
+    veils.sunken = sunkenShare(way, metres) * (1.0 - aloft);
+  } else {
+    metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
+    let local = rootsLocal(frame.camera.xyz + direction * metres);
+    let isBeyondLand = toLand > 0.0 && toLand < metres;
+    let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, isBeyondLand);
+    let height = length(frame.camera.xyz) - FILM_RADIUS;
+    let closes = landCloses(height, select(metres, toLand, isBeyondLand));
+    let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), closes, jitter));
+    let overLand = mix(1.0, isOpened, min(closes * 8.0, 1.0));
+    let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
+    veils = Veils(overLand, smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand, 0.0, 1.0, overLand * (1.0 - aloft));
+    let isLevel = local.y > ${f(GORGE.rim - 12)} && local.y < ${f(GORGE.rim + 9)};
+    toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(${f(ROOTS_LOOK.far.landFrom)}, ${f(ROOTS_LOOK.far.landTo)}, metres) * select(0.0, 1.0, isLevel));
+    if (isBeyondLand) {
+      toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
+    }
+    toPlain *= (1.0 - shines) * isOpened;
   }
-  let metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
-  let mist = mistOver(direction, metres);
+  if (toPlain > 0.0 && toLand > 0.0 && !isMirrored()) {
+    let plain = plainToward(direction, seen, aloft);
+    let shown = toPlain * plain.share;
+    seen = mix(seen, plain.color, shown);
+    metres = mix(metres, plain.metres, shown);
+    veils.mist = mix(veils.mist, sinks * (1.0 - plain.salt), shown);
+    veils.bank = mix(veils.bank, 1.0 - aloft, shown);
+    veils.sunken *= 1.0 - shown;
+    veils.haze *= 1.0 - shown;
+    veils.film = mix(veils.film, plain.top, shown);
+  }
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
-  let belt = beltOver(direction, metres, jitter);
-  let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
-  let toLand = metresToBall(direction, FILM_RADIUS);
-  let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, toLand > 0.0 && toLand < metres);
-  let height = length(frame.camera.xyz) - FILM_RADIUS;
-  let closes = landCloses(height, select(metres, toLand, toLand > 0.0 && toLand < metres));
-  let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), closes, jitter));
-  let overLand = mix(1.0, isOpened, min(closes * 8.0, 1.0));
-  var misted = scene.rgb;
-  if (intoRoots > 0.0 && overLand > 0.0) {
+  if (veils.bank > 0.0) {
     let shell = max(belowShell(direction), 0.0);
     let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));
-    misted = mix(misted, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand);
+    seen = mix(seen, bank.rgb, bank.a * veils.bank);
   }
-  misted = mix(misted, mist.rgb, mist.a * overLand);
-  let seen = mix(misted, mistToward(way) * ${f(ROOTS_LOOK.groundHaze.light)}, groundHaze(local, metres) * overLand * (1.0 - aloft)) + raysThrough(direction, metres, jitter);
-  let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
-  let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
-  var finished = overSalt(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines), world, local, direction);
-  let isLevel = local.y > ${f(GORGE.rim - 12)} && local.y < ${f(GORGE.rim + 9)};
-  var toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(${f(ROOTS_LOOK.far.landFrom)}, ${f(ROOTS_LOOK.far.landTo)}, metres) * select(0.0, 1.0, isLevel));
-  if (toLand > 0.0 && toLand < metres - 0.4) {
-    toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
+  if (veils.mist > 0.0) {
+    let mist = mistOver(direction, metres);
+    seen = mix(seen, mist.rgb, mist.a * veils.mist);
+    veils.mist *= mist.a;
   }
-  toPlain *= 1.0 - shines;
-  toPlain *= isOpened;
-  if (toPlain > 0.0 && !isMirrored()) {
-    let land = landSeen(direction, way, seen, jitter, aloft);
-    finished = mix(finished, land.rgb, toPlain * land.a);
+  if (veils.haze > 0.0) {
+    seen = mix(seen, mistToward(way) * ${f(ROOTS_LOOK.groundHaze.light)}, groundHaze(local, metres) * veils.haze);
   }
-  return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
+  seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken) + raysThrough(direction, metres, jitter) * (1.0 - veils.sunken);
+  let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
+  let isOpenSky = isSky && veils.film <= 0.0 && max(veils.mist, veils.sunken) < 0.5;
+  seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
+  if (veils.film > 0.0) {
+    seen = mix(seen, overSalt(seen, world, local, direction), veils.film);
+  }
+  let belt = beltOver(direction, select(metres, 40000.0, isOpenSky), jitter);
+  return vec4f(seen * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
 @fragment

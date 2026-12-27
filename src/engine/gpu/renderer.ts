@@ -48,6 +48,7 @@ import { createAtmosphereLuts } from './atmosphere-luts.ts';
 import { CASTER_FLOATS, packBodyCasters, packSail } from './casters.ts';
 import { createGliderPass } from './glider-pass.ts';
 import { createCloudNoise } from './cloud-noise.ts';
+import { createGiantWeather } from './giant-weather.ts';
 import { createCloudShellPatiently } from './cloudscape.ts';
 import { createFireflyPass } from './firefly-pass.ts';
 import { createSolidPass, SOLID_LAYERS } from './solid-pass.ts';
@@ -186,6 +187,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const halo = part('figure', () => createHaloPass(device, world.frame));
   const noise = createCloudNoise(device, seed);
+  const giantAloft = planet.recipe.sky && createGiantWeather(device, planet.recipe.sky);
   yield;
   const shell = yield* createCloudShellPatiently(device, planet);
   const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds, planet, shell));
@@ -194,9 +196,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
   const fog = part('fog', () => createFogPass(device, world, planet));
   yield;
-  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet, shell));
+  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet, shell, giantAloft));
   yield;
-  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, noise, planet));
+  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, planet, giantAloft));
   yield;
   const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
   yield;
@@ -229,8 +231,11 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const towardJove = normalize(add(scale(across, jovesX), add(scale(overRoots, jovesY), scale(inward, jovesZ))));
   const cloudsBeyond = yield* createCloudShellPatiently(device, ways.beyondRoots);
   if (!cloudsBeyond) throw new Error('the planet beyond the roots has no clouds');
+  const { sky: skyBeyond } = ways.beyondRoots.recipe;
+  if (!skyBeyond) throw new Error('the planet beyond the roots circles no giant');
+  const giantBeyond = part('stone roots', () => createGiantWeather(device, skyBeyond));
   let picturesAmongRoots = 0;
-  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, ways.beyondRoots, ways.roots));
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, giantBeyond, ways.beyondRoots, ways.roots));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
@@ -445,6 +450,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
+        if (isAmongRoots) giantBeyond.blow(view.seconds);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
@@ -452,6 +458,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('cloud shade')) cloudShade(encoder, around);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
+        giantAloft?.blow(view.seconds);
         if (runs('medusas')) medusas.step(encoder, around);
         if (runs('glow tree')) glowTree.shine(view.seconds, view.detail, view.treeRage);
       }, veil);

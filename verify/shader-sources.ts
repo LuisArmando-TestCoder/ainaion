@@ -15,6 +15,8 @@ import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { carryWgsl, settleWgsl, spinWgsl } from '../src/engine/gpu/shaders/giant-weather.wgsl.ts';
+import { VOLUNA_SKY } from '../src/engine/world/planets/voluna.ts';
 import { coastBakeWgsl } from '../src/engine/gpu/coast-bake.ts';
 import { RIFT_SALT } from '../src/engine/world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
@@ -148,6 +150,9 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'held book': heldBookWgsl(plan),
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
+  'giant weather spun': spinWgsl(VOLUNA_SKY),
+  'giant weather settled': settleWgsl(VOLUNA_SKY),
+  'giant weather carried': carryWgsl(VOLUNA_SKY),
   'salt coast': coastBakeWgsl(GRADIENT_NOISE_WGSL, RIFT_SALT),
   'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED), { recipe: COMPARED.voluna, seed: plan.seed }),
   'room lamps': roomLampWgsl(ROOMS_PLANNED),

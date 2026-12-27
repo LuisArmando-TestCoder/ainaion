@@ -188,3 +188,18 @@ test('the mist of the coast is only worked out where a coast is in sight', () =>
   assert.ok(!seesFrom(woods!, COAST_SEEN.highest + 1), 'mist worked out from high above');
   assert.ok(!seesFrom(woods!, 3, { ...recipe, biomes: {} }), 'mist on a planet without a coast of its own');
 });
+
+const bodyOf = (shader: string, called: string): string => {
+  const from = shader.indexOf(`fn ${called}(`);
+  return shader.slice(from, shader.indexOf('\n}', from));
+};
+
+test('no surface among the roots wears the shade of crowns that do not stand over it', () => {
+  const plan = buildPlanet(SEED, recipe);
+  assert.equal(bodyOf(rootsStoneWgsl('', plan), 'sunAt').split('return ')[1], 'sunUnder(local, 0.0);');
+});
+
+test('the air of the roots passes over a pixel once', () => {
+  const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe)), 'airFragment');
+  for (const called of ['plainToward', 'heavenToward', 'cloudsFar', 'mistOver', 'bankOver', 'raysThrough', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
+});

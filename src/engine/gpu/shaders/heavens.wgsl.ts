@@ -7,6 +7,7 @@ import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { PlanetSky } from '../../world/planet-sky.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
+import { giantWeatherReadWgsl } from './giant-weather.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const STARS_WGSL = `
@@ -113,23 +114,20 @@ fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncove
 }
 `;
 
-export interface GrainBindings {
-  readonly grain: number;
+export interface GiantBindings {
+  readonly picture: number;
   readonly sampler: number;
 }
 
-export const GRAIN_BINDINGS: GrainBindings = { grain: 12, sampler: 13 };
+export const GIANT_BINDINGS: GiantBindings = { picture: 12, sampler: 13 };
 
 const DAYLIGHT = [-0.15, 0.25] as const;
 
-const skyOfGiantWgsl = (sky: PlanetSky, airTall: number, at: GrainBindings): string => `
+const skyOfGiantWgsl = (sky: PlanetSky, airTall: number, at: GiantBindings): string => `
 const STAR_GAIN = 1.0;
-@group(0) @binding(${at.grain}) var grain: texture_3d<f32>;
-@group(0) @binding(${at.sampler}) var grainSampler: sampler;
-fn grainAt(p: vec3f) -> f32 {
-  return textureSampleLevel(grain, grainSampler, p, 0.0).r;
-}
-
+@group(0) @binding(${at.picture}) var giantPicture: texture_2d<f32>;
+@group(0) @binding(${at.sampler}) var giantSampler: sampler;
+${giantWeatherReadWgsl('giantPicture', 'giantSampler')}
 ${BLACK_HOLE_WGSL}
 ${STARS_WGSL}
 ${giantSkyWgsl(sky)}
@@ -156,6 +154,6 @@ fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncove
 }
 `;
 
-export const heavensWgsl = ({ recipe: { sky, shape } }: PlanetPlan, at: GrainBindings = GRAIN_BINDINGS): string => (sky ? skyOfGiantWgsl(sky, shape.atmosphereHeight, at) : HEAVENS_WGSL);
+export const heavensWgsl = ({ recipe: { sky, shape } }: PlanetPlan, at: GiantBindings = GIANT_BINDINGS): string => (sky ? skyOfGiantWgsl(sky, shape.atmosphereHeight, at) : HEAVENS_WGSL);
 
 export const airBeforeHeavensWgsl = ({ recipe: { sky } }: PlanetPlan, factor: string): string => (sky ? `${factor} * mix(1.0, airGivesWay(direction, origin), dot(sky.transmittance, vec3f(0.2126, 0.7152, 0.0722)))` : factor);

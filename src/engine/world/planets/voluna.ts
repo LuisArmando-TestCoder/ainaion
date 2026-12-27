@@ -276,8 +276,9 @@ export const VOLUNA_MEADOW = {
 export const VOLUNA_SKY = {
   upright: [0, 1, 0],
   hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
-  globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
-  spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
+  globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2, partsClouds: { share: 0.9, rise: [0.06, 0.3], round: [1.3, 0.85] } },
+  spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13, spins: -14, tint: [0.72, 0.22, 0.1] },
+  bands: { across: 2.7, shift: 0.12 },
   haze: { gain: 0.34, tall: 0.09 },
   cream: [1.5, 1.22, 0.9],
   ochre: [0.86, 0.5, 0.25],

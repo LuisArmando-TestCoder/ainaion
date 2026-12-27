@@ -1,4 +1,4 @@
-/** @central The sky of a planet that circles a giant, painted from its recipe: the giant with its bands and its storm, and the black hole at its true size from there. Directions are taken in the frame the sky is written in, so the land of stone roots paints it in its own plan and a whole planet paints it in the world, with one brush. Whoever uses it brings `grainAt`, a cloud noise that repeats, and the black hole itself. */
+/** @central The sky of a planet that circles a giant, painted from its recipe: the giant with its bands and its storm, and the black hole at its true size from there. Directions are taken in the frame the sky is written in, so the land of stone roots paints it in its own plan and a whole planet paints it in the world, with one brush. Whoever uses it brings `giantWeatherAt`, the fluid that drags the bands, and the black hole itself. */
 import { BLACK_HOLE } from '../../world/black-hole.ts';
 import type { PlanetSky } from '../../world/planet-sky.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -6,12 +6,6 @@ import { f, vec3 } from './wgsl-values.ts';
 export const holeSeenFrom = ({ hole }: PlanetSky): number => (BLACK_HOLE.distance * hole.horizonKilometres) / hole.awayKilometres;
 
 export const giantSkyWgsl = (sky: PlanetSky): string => `
-fn billows(p: vec3f) -> f32 {
-  let warp = vec3f(grainAt(p * 0.31), grainAt(p.zxy * 0.31 + 0.4), grainAt(p.yzx * 0.31 + 0.7)) - 0.5;
-  let q = p + warp * 0.9;
-  return grainAt(q) * 0.55 + grainAt(q * 2.3 + 0.2) * 0.28 + grainAt(q * 5.1 + 0.6) * 0.17;
-}
-
 fn bandAt(across: f32) -> vec3f {
   let wide = 0.5 + 0.5 * sin(across * 6.283);
   let thin = 0.5 + 0.5 * sin(across * 17.9 + 1.3);
@@ -32,21 +26,25 @@ fn giantGlobe(way: vec3f, seconds: f32, sunWay: vec3f) -> vec4f {
   let east = normalize(cross(axis, middle));
   let up = dot(normal, axis);
   let around = atan2(dot(normal, east), -dot(normal, cross(east, axis)));
-  let turned = around + seconds * ${f(sky.globe.turns)};
-  let swirl = billows(vec3f(turned * 1.6, up * 7.0, 0.3)) - 0.5;
-  let fine = billows(vec3f(turned * 5.0 + swirl * 2.0, up * 24.0, 0.8)) - 0.5;
+  let weather = giantWeatherAt(around, up, seconds);
+  let dragged = weather.x - up;
   let off = vec2f(around - ${f(sky.spot.across)}, up - ${f(sky.spot.up)}) / vec2f(${f(sky.spot.wide)}, ${f(sky.spot.tall)});
-  let eye = length(off) + fine * 0.35;
-  let bends = 0.05 * exp(-dot(off, off) * 0.35) * sign(off.y);
-  let belt = up + swirl * 0.075 + fine * 0.03 + bends;
-  let bands = bandAt(belt * 2.7 + 0.12) * (0.82 + 0.75 * fine + 0.3 * swirl);
+  let eye = length(off) + dragged * 1.2 + weather.y * 0.12;
+  let bands = bandAt(weather.x * ${f(sky.bands.across)} + ${f(sky.bands.shift)}) * (0.88 + 0.55 * weather.y);
   let poles = mix(bands, ${vec3(sky.umber)} * 1.3, smoothstep(0.62, 0.95, abs(up)));
-  let ringed = mix(poles, ${vec3(sky.cream)}, 0.7 * smoothstep(1.45, 1.1, eye));
-  let spotted = mix(ringed, vec3f(0.72, 0.22, 0.1) * (1.0 + fine), smoothstep(1.02, 0.8, eye));
+  let ringed = mix(poles, ${vec3(sky.cream)}, 0.6 * smoothstep(1.5, 1.1, eye));
+  let spotted = mix(ringed, ${vec3(sky.spot.tint)} * (1.0 + 0.6 * weather.y + 1.2 * dragged), smoothstep(1.05, 0.8, eye));
   let sun = dot(normal, normalize(sunWay + 0.9 * normalize(${vec3(sky.globe.sun)})));
   let lit = smoothstep(-0.08, 0.75, sun) + 0.012;
   let limb = pow(max(1.0 - out * out, 0.0), 0.22);
   return vec4f(max(spotted, vec3f(0.0)) * lit * limb * ${f(sky.globe.gain)}, smoothstep(1.0, 0.992, out));
+}
+
+fn cloudsPartedAt(way: vec3f, rise: f32) -> f32 {
+  let middle = normalize(${vec3(sky.globe.toward)});
+  let ahead = dot(way, middle);
+  let out = length(way - middle * ahead) / ${f(sky.globe.reach)};
+  return ${f(sky.globe.partsClouds.share)} * step(0.0, ahead) * smoothstep(${sky.globe.partsClouds.round.map(f).join(', ')}, out) * smoothstep(${sky.globe.partsClouds.rise.map(f).join(', ')}, rise);
 }
 
 fn holeToward(way: vec3f, seconds: f32) -> HoleSky {

@@ -4,7 +4,7 @@ import { HYPERDRIVE } from '../../world/hyperdrive.ts';
 import { RELATIVITY_WGSL } from '../../world/relativity.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
-import { type GrainBindings, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
+import { type GiantBindings, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -26,16 +26,16 @@ const { threads: T, gas: G, glare } = HYPERDRIVE_LOOK;
 
 export const FAR_SKY_DOWNSCALE = 2;
 
-export const FAR_SKY_GRAIN: GrainBindings = { grain: 5, sampler: 6 };
+export const FAR_SKY_GIANT: GiantBindings = { picture: 5, sampler: 6 };
 
-const bentWgsl = (plan: PlanetPlan, grain?: GrainBindings): string => `
+const bentWgsl = (plan: PlanetPlan, giant?: GiantBindings): string => `
 ${commonWgsl(plan)}
 ${LUT_BINDINGS_WGSL}
 ${EVENING_SKY_WGSL}
 ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
 ${PIXEL_ANGLE_WGSL}
-${heavensWgsl(plan, grain)}
+${heavensWgsl(plan, giant)}
 ${RELATIVITY_WGSL}
 fn drawnOut(rest: vec3f, toward: vec3f, by: f32) -> vec3f {
   return normalize(rest + (toward - rest * dot(rest, toward)) * by);
@@ -51,7 +51,7 @@ fn wayAround(rest: vec3f) -> vec2f {
 
 export function farSkyWgsl(plan: PlanetPlan): string {
   return `
-${bentWgsl(plan, FAR_SKY_GRAIN)}
+${bentWgsl(plan, FAR_SKY_GIANT)}
 fn gasWall(radius: f32, around: f32, ahead: f32, travelled: f32, salt: u32) -> vec3f {
   let place = (ahead * radius + travelled) / (radius * ${f(G.long)});
   let turned = around + place * ${f(G.twist)};

@@ -3,13 +3,12 @@ import { bareSight } from './planet-sight.ts';
 import { brightestOf, pictureOf, readBack, wide } from './read-back.ts';
 import { cubeSphereWgsl, terrainFieldWgsl } from '../src/engine/gpu/shaders/terrain-field.wgsl.ts';
 import { commonWgsl } from '../src/engine/gpu/shaders/common.wgsl.ts';
-import { GRAIN_BINDINGS, heavensWgsl, LUT_BINDINGS_WGSL } from '../src/engine/gpu/shaders/heavens.wgsl.ts';
+import { GIANT_BINDINGS, heavensWgsl, LUT_BINDINGS_WGSL } from '../src/engine/gpu/shaders/heavens.wgsl.ts';
 import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { EVENING_SKY_WGSL } from '../src/engine/world/evening-sky.ts';
 import { createCloudShellPatiently } from '../src/engine/gpu/cloudscape.ts';
 import { cloudscapeFarWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
 import { hurried } from '../src/engine/math/patience.ts';
-import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
@@ -28,6 +27,8 @@ import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { worldWgsl } from '../src/engine/world/world.wgsl.ts';
+import type { PlanetPlan } from '../src/engine/world/planet-recipe.ts';
+import { createGiantWeather, type GiantWeather } from '../src/engine/gpu/giant-weather.ts';
 import type { PlanetSky } from '../src/engine/world/planet-sky.ts';
 import { RIFT_FRAME, wayTo } from '../src/engine/world/roots/salar.ts';
 import { ALONG_THE_FLAT, LARGE, ON_THE_FLAT } from '../tests/support/large-planet.ts';
@@ -173,6 +174,14 @@ interface InFront {
 
 const NOTHING_IN_FRONT: InFront = { wgsl: '', over: 'behind', entries: [] };
 
+async function weatherOver(device: GPUDevice, { recipe: { sky } }: PlanetPlan): Promise<GiantWeather> {
+  if (!sky) throw new Error('this planet circles no giant');
+  const weather = createGiantWeather(device, sky);
+  await compiled(device);
+  weather.settleDown();
+  return weather;
+}
+
 async function photographSky(on: Stood, forward: Vec3, narrowed: number, [width, height]: readonly [number, number], inFrontOn: (device: GPUDevice, sun: Vec3) => Promise<InFront>): Promise<SkyPhoto> {
   const planet = PLANETS[on];
   const { device, errors } = await standOn(on);
@@ -199,6 +208,7 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   return vec4f(${over}, 1.0);
 }` });
   const pipeline = await device.createRenderPipelineAsync({ layout: 'auto', vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'heavensFragment', targets: [{ format: SCENE_FORMAT }] } });
+  const weather = await weatherOver(device, planet);
   const luts = createAtmosphereLuts(device);
   const group = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
@@ -206,8 +216,8 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       { binding: 0, resource: { buffer } },
       { binding: 2, resource: luts.transmittance.createView() },
       { binding: 4, resource: luts.sampler },
-      { binding: GRAIN_BINDINGS.grain, resource: createCloudNoise(device, SEED).shape.createView() },
-      { binding: GRAIN_BINDINGS.sampler, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) },
+      { binding: GIANT_BINDINGS.picture, resource: weather.view },
+      { binding: GIANT_BINDINGS.sampler, resource: weather.sampler },
       ...entries,
     ],
   });
@@ -269,7 +279,7 @@ export async function photographLeap(on: Stood, width: number, height: number): 
   frame.set([LEAP.stretch, LEAP.shown, 0, 0], FRAME.offsets.rushDrawn);
   const buffer = device.createBuffer({ size: frame.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(buffer, 0, frame);
-  const leap = createHyperdrivePass(device, buffer, createAtmosphereLuts(device), createCloudNoise(device, SEED), planet);
+  const leap = createHyperdrivePass(device, buffer, createAtmosphereLuts(device), planet, await weatherOver(device, planet));
   await compiled(device);
   const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
   const [color, space, output] = [0, 1, 2].map(() => device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage })) as [GPUTexture, GPUTexture, GPUTexture];

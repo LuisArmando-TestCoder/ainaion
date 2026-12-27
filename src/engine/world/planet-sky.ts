@@ -6,8 +6,9 @@ export type Tint = readonly [number, number, number];
 export interface PlanetSky {
   readonly upright: Vec3;
   readonly hole: { readonly toward: Vec3; readonly horizonKilometres: number; readonly awayKilometres: number; readonly gain: number; readonly glint: { readonly wide: number; readonly gain: number; readonly tint: Tint } };
-  readonly globe: { readonly toward: Vec3; readonly reach: number; readonly axis: Vec3; readonly sun: Vec3; readonly turns: number; readonly gain: number; readonly showsByDay: number; readonly brighterByDay: number };
-  readonly spot: { readonly across: number; readonly up: number; readonly wide: number; readonly tall: number };
+  readonly globe: { readonly toward: Vec3; readonly reach: number; readonly axis: Vec3; readonly sun: Vec3; readonly gain: number; readonly showsByDay: number; readonly brighterByDay: number; readonly partsClouds: { readonly share: number; readonly rise: readonly [number, number]; readonly round: readonly [number, number] } };
+  readonly spot: { readonly across: number; readonly up: number; readonly wide: number; readonly tall: number; readonly spins: number; readonly tint: Tint };
+  readonly bands: { readonly across: number; readonly shift: number };
   readonly haze: { readonly gain: number; readonly tall: number };
   readonly cream: Tint;
   readonly ochre: Tint;
