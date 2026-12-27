@@ -783,6 +783,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (waits) littleGiant.waitAt(waits.at, waits.facing);
     if (life) lifeRecorder.resumeLittleGiant(life);
     isEveryoneBack = true;
+    openRoots().catch(failed);
     if (awaitedPlace === 'gallery') enterCaves('gallery');
     if (awaitedPlace === 'little-giant') visitLittleGiant();
     if (!isBeyondRift(awaitedPlace)) awaitedPlace = undefined;
