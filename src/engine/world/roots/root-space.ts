@@ -1,5 +1,6 @@
 /** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. */
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
 import type { Portal, PortalPair } from '../portal.ts';
 import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
 import { mouthOn } from '../wormhole.ts';
@@ -7,7 +8,26 @@ import { RIFT } from './rift.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
-export const ROOT_SPACE = { radius: 4600, room: 190, sky: 26000 } as const;
+export const ROOT_SPACE = { radius: 4600, room: 190, sky: 26000, round: [0.3, 0.65] } as const;
+
+const [FLAT_WITHIN, ROUND_FROM] = ROOT_SPACE.round;
+const FLAT_REACH = Math.tan(FLAT_WITHIN);
+
+export const spreadAt = (turn: number): number => {
+  const round = smoothstep(FLAT_WITHIN, ROUND_FROM, turn);
+  return Math.tan(Math.min(turn, ROUND_FROM)) * (1 - round) + turn * round;
+};
+
+const turnAt = (spread: number): number => {
+  if (spread >= ROUND_FROM) return spread;
+  let [low, high]: [number, number] = [FLAT_WITHIN, ROUND_FROM];
+  for (let halving = 0; halving < 30; halving++) {
+    const middle = (low + high) / 2;
+    if (spreadAt(middle) < spread) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+};
 
 export interface RiftSite {
   readonly foot: Vec3;
@@ -21,6 +41,8 @@ export interface RootSpace {
   readonly riftFoot: Vec3;
   readonly pair: PortalPair;
   readonly holds: (world: Vec3) => boolean;
+  readonly stay: (isHere: boolean) => void;
+  readonly settle: (world: Vec3) => void;
   readonly worldOf: (at: Spot) => Vec3;
   readonly localOf: (world: Vec3) => Spot;
   readonly riftLocalOf: (world: Vec3) => Spot;
@@ -33,10 +55,25 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   const inward = normalize(tangentPart(toward, up));
   const across = cross(up, inward);
   const { radius, room } = ROOT_SPACE;
-  const worldOf = ([x, y, z]: Spot): Vec3 => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
+  const worldOf = ([x, y, z]: Spot): Vec3 => {
+    const out = Math.hypot(x, z) / radius;
+    if (out < FLAT_REACH) return scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
+    const turn = turnAt(out);
+    const level = scale(add(scale(across, x), scale(inward, z)), Math.sin(turn) / (out * radius));
+    return scale(add(scale(up, Math.cos(turn)), level), radius + y);
+  };
   const localOf = (world: Vec3): Spot => {
-    const spread = radius / dot(world, up);
-    return [dot(world, across) * spread, length(world) - radius, dot(world, inward) * spread];
+    const far = length(world);
+    const rise = dot(world, up) / far;
+    if (rise > Math.cos(FLAT_WITHIN)) return [(dot(world, across) * radius) / (rise * far), far - radius, (dot(world, inward) * radius) / (rise * far)];
+    const [x, z] = [dot(world, across), dot(world, inward)];
+    const spread = (spreadAt(Math.acos(Math.max(-1, rise))) * radius) / Math.max(1e-9, Math.hypot(x, z));
+    return [x * spread, far - radius, z * spread];
+  };
+  let isHere = false;
+  const isInShell = (world: Vec3): boolean => {
+    const high = length(world) - radius;
+    return high > ROOT_STONE.bounds.min[1] - room && high < ROOT_STONE.bounds.max[1] + room;
   };
   const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const { onLand, inRoots } = RIFT.ball;
@@ -63,6 +100,15 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
       const { width, height } = CAVE_MOUTH.arch;
       return { near: { origin: add(foothold, scale(upThere, height / 2 - 0.9)), right: cross(upThere, normal), up: upThere, normal, width, height, isPlain: true }, far: beyond };
     },
-    holds: (world) => dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room),
+    holds: (world) => {
+      if (!isInShell(world)) return false;
+      return isHere || (dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room));
+    },
+    settle: (world) => {
+      isHere = isInShell(world);
+    },
+    stay: (stays) => {
+      isHere = stays;
+    },
   };
 }

@@ -8,6 +8,7 @@ import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
+import { FAR_PLAIN } from '../world/roots/gorge.ts';
 
 export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, canopy: 215, edge: 1.5, wall: 60 } as const;
 
@@ -83,12 +84,12 @@ export function createHighland(space: RootSpace): Highland {
   let here: Vec3 = space.up;
   let isInside = false;
 
-  const isPast = (x: number, z: number): boolean => x < min[0] + edge || x > max[0] - edge || z > max[2] - edge;
+  const isPast = (x: number, z: number): boolean => x < min[0] + edge || x > max[0] - edge || z > max[2] - edge || z < min[2] + edge;
   const under = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
     const up = normalize(direction);
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
-    if (isPast(x, z)) return { radius: radius + level + wall };
+    if (isPast(x, z)) return { radius: radius + FAR_PLAIN };
     const [fromX, , fromZ] = space.localOf(standing);
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const isUnderfoot = dot(up, normalize(standing)) > nearby;
@@ -104,10 +105,12 @@ export function createHighland(space: RootSpace): Highland {
     isOpen: () => ground !== undefined,
     attend: (position) => {
       isInside = space.holds(position);
+      space.stay(isInside);
       here = position;
     },
     leave: () => {
       isInside = false;
+      space.stay(false);
     },
     holds: space.holds,
     isInside: () => isInside,
@@ -147,6 +150,11 @@ export function createHighland(space: RootSpace): Highland {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;
           if (y > HIGHLAND.canopy && b[1] >= y) return 1;
+          const [x, z] = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
+          if (isPast(x, z)) {
+            if (y < FAR_PLAIN) return (step - 1) / steps;
+            continue;
+          }
           if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return (step - 1) / steps;
           if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return (step - 1) / steps;
         }

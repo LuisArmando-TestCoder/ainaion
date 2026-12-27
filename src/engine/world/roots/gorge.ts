@@ -14,17 +14,28 @@ export const GORGE = {
   lip: 16,
   noise: 907,
   solid: 24,
+  ends: { near: [-500, -330], far: [620, 800], shut: 80 },
+  levels: { across: [380, 480], near: [-520, -420], far: [720, 820] },
 } as const;
 
-export const SALAR = { level: 167, film: 0.03, reach: { middle: [900, 1300], from: 1500, to: 2300 }, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
+export const SALAR = { level: 167, film: 0.03, reach: { middle: [900, 1300], from: 1700, to: 2300 }, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
 
 const TURN = 2 * Math.PI;
 export const wave = (at: number, metres: number, from: number): number => 0.65 * Math.sin((at / metres) * TURN + from) + 0.35 * Math.sin((at / metres) * TURN * 2.3 + from * 1.7);
 
 export const saltShare = (x: number, z: number): number => (x > 0 ? smoothstep(SALAR.from, SALAR.from + SALAR.over, z + SALAR.shore.by * Math.sin((x / SALAR.shore.metres) * TURN)) : 0);
 
+export const saltReach = (x: number, z: number): number => 1 - smoothstep(SALAR.reach.from, SALAR.reach.to, Math.hypot(x - SALAR.reach.middle[0], z - SALAR.reach.middle[1]));
+
+export const FAR_PLAIN = SALAR.level + SALAR.film;
+
+export const rollingShare = (x: number, z: number): number => (1 - smoothstep(...GORGE.levels.across, Math.abs(x))) * (1 - smoothstep(...GORGE.levels.far, z)) * smoothstep(...GORGE.levels.near, z);
+
+export const riftShuts = (z: number): number => smoothstep(...GORGE.ends.far, z) + 1 - smoothstep(...GORGE.ends.near, z);
+
 export function plainAt(x: number, z: number): number {
-  const hills = GORGE.rim + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1);
+  const rolling = rollingShare(x, z);
+  const hills = FAR_PLAIN + (GORGE.rim - FAR_PLAIN + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1)) * rolling;
   return hills + (SALAR.level - hills) * saltShare(x, z);
 }
 
@@ -35,7 +46,8 @@ const level = { y: NaN, z: NaN, middle: 0, widths: [0, 0] as [number, number] };
 export function intoWall(x: number, y: number, z: number): number {
   if (level.y !== y || level.z !== z) {
     const { rim, half, wanders, swells, leans, ledge } = GORGE;
-    const widthOn = (side: number): number => half + swells.by * wave(z, swells.metres, 1.2 + side) + leans * (y - rim * 0.4) + ledge.by * wave(y + 9 * wave(z, 160, side), ledge.every * 2, side);
+    const shuts = riftShuts(z);
+    const widthOn = (side: number): number => -GORGE.ends.shut * shuts + (1 - shuts) * (half + swells.by * wave(z, swells.metres, 1.2 + side) + leans * (y - rim * 0.4) + ledge.by * wave(y + 9 * wave(z, 160, side), ledge.every * 2, side));
     level.y = y;
     level.z = z;
     level.middle = wanders.by * (wave(z, wanders.metres, 0) - WANDERS_AT_HEART);

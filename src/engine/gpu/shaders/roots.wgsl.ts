@@ -49,7 +49,7 @@ export const ROOTS_LOOK = {
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
-  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4 },
+  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 380, landTo: 760 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: {
     hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
@@ -81,8 +81,32 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(3) var grainSampler: sampler;
 @group(0) @binding(4) var carved: texture_2d<f32>;
 ${CUT_WGSL}
+const FLAT_WITHIN = ${f(ROOT_SPACE.round[0])};
+const ROUND_FROM = ${f(ROOT_SPACE.round[1])};
+fn spreadAt(turn: f32) -> f32 {
+  let round = smoothstep(FLAT_WITHIN, ROUND_FROM, turn);
+  return tan(min(turn, ROUND_FROM)) * (1.0 - round) + turn * round;
+}
+
 fn rootsWorld(local: vec3f) -> vec3f {
-  return normalize(roots.up.xyz * roots.up.w + roots.across.xyz * local.x + roots.inward.xyz * local.z) * (roots.up.w + local.y);
+  let out = length(local.xz) / roots.up.w;
+  if (out < ${f(Math.tan(ROOT_SPACE.round[0]))}) {
+    return normalize(roots.up.xyz * roots.up.w + roots.across.xyz * local.x + roots.inward.xyz * local.z) * (roots.up.w + local.y);
+  }
+  var turn = out;
+  if (out < ROUND_FROM) {
+    var low = FLAT_WITHIN;
+    var high = ROUND_FROM;
+    for (var halving = 0; halving < 14; halving++) {
+      let middle = 0.5 * (low + high);
+      let isShort = spreadAt(middle) < out;
+      low = select(low, middle, isShort);
+      high = select(middle, high, isShort);
+    }
+    turn = 0.5 * (low + high);
+  }
+  let level = local.xz / (out * roots.up.w);
+  return (roots.up.xyz * cos(turn) + (roots.across.xyz * level.x + roots.inward.xyz * level.y) * sin(turn)) * (roots.up.w + local.y);
 }
 
 fn rootsTurned(way: vec3f) -> vec3f {
@@ -92,7 +116,11 @@ fn rootsTurned(way: vec3f) -> vec3f {
 fn rootsLocal(world: vec3f) -> vec3f {
   let far = length(world);
   let toward = rootsWay(world / far);
-  return vec3f(toward.x / toward.y * roots.up.w, far - roots.up.w, toward.z / toward.y * roots.up.w);
+  if (toward.y > ${f(Math.cos(ROOT_SPACE.round[0]))}) {
+    return vec3f(toward.x / toward.y * roots.up.w, far - roots.up.w, toward.z / toward.y * roots.up.w);
+  }
+  let spot = toward.xz / max(length(toward.xz), 1e-6) * spreadAt(acos(clamp(toward.y, -1.0, 1.0))) * roots.up.w;
+  return vec3f(spot.x, far - roots.up.w, spot.y);
 }
 
 fn rootsWay(way: vec3f) -> vec3f {
@@ -365,13 +393,6 @@ fn metresToBall(direction: vec3f, radius: f32) -> f32 {
   return select(-1.0, -along - sqrt(max(inside, 0.0)), inside > 0.0 && along < 0.0 && far > radius);
 }
 
-fn spotOnBall(place: vec3f) -> vec2f {
-  let toward = rootsWay(place);
-  let turn = acos(clamp(toward.y, -1.0, 1.0));
-  let round = toward.xz / max(length(toward.xz), 1e-6) * turn * roots.up.w;
-  return mix(toward.xz / max(toward.y, 0.2) * roots.up.w, round, smoothstep(0.2, 0.6, turn));
-}
-
 fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let metres = metresToBall(direction, FILM_RADIUS);
   if (metres < 0.0 || isMirrored()) {
@@ -379,7 +400,7 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   }
   let over = smoothstep(40.0, 220.0, length(frame.camera.xyz) - FILM_RADIUS);
   let place = normalize(frame.camera.xyz + direction * metres);
-  let spot = spotOnBall(place);
+  let spot = rootsLocal(place).xz;
   let toMiddle = length(spot - vec2f(${SALAR.reach.middle.map(f).join(', ')})) + 900.0 * (grainAt(vec3f(spot.x, 5.0, spot.y) * 0.00042) - 0.5);
   let salt = saltAt(spot) * (1.0 - smoothstep(${f(SALAR.reach.from)}, ${f(SALAR.reach.to)}, toMiddle));
   let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
@@ -395,9 +416,9 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   var color = mix(wood * (mist * 1.6 + sunHere * 0.7 + fill), onSalt, salt);
   let glows = (smoothstep(0.03, 0.0, abs(patches - 0.52)) * 0.5 + smoothstep(0.6, 0.72, billows(place * 23.0))) * smoothstep(0.38, 0.6, broad) * (1.0 - salt);
   color += mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, broad) * glows * aloft * (1.0 - smoothstep(-0.1, 0.15, height)) * ${f(ROOTS_LOOK.far.glows)};
-  let ends = 1.0 - smoothstep(2600.0, 5200.0, abs(spot.y));
-  let half = ${f(GORGE.half)} * mix(1.0, 0.12 + 0.88 * ends, aloft);
-  let off = abs(spot.x + aloft * 260.0 * (grainAt(vec3f(1.0, 2.0, spot.y * 0.0004)) - 0.5) * smoothstep(700.0, 2000.0, abs(spot.y)));
+  let shuts = smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, spot.y) + 1.0 - smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, spot.y);
+  let half = mix(${f(GORGE.half)}, ${f(-GORGE.ends.shut)}, shuts);
+  let off = abs(spot.x);
   let onPlain = smoothstep(half, half + 40.0, off);
   color = mix(mix(mistToward(vec3f(0.0, -1.0, 0.0)) * (0.25 + 0.75 * dayHere) * mix(0.95, 0.3, smoothstep(0.0, 1.0, off / half)), color, onPlain), color, 1.0 - over);
   color = mix(color, ${vec3([...ROOTS_LOOK.far.cloud])} * (sunHere * 0.6 + fill * 0.6), aloft * 0.75 * smoothstep(0.52, 0.7, billows(place * 3.1 + frame.camera.w * 0.0004)));
@@ -625,6 +646,26 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   return mix(seen * mix(1.0, ${f(ROOTS_LOOK.salt.wet)}, wet), shown, share);
 }
 
+fn landSeen(direction: vec3f, way: vec3f, behind: vec3f, jitter: f32, aloft: f32) -> vec4f {
+  let plain = plainToward(direction, behind, aloft);
+  if (plain.share <= 0.0) {
+    return vec4f(0.0);
+  }
+  let mist = mistOver(direction, plain.metres);
+  let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - plain.salt) * (1.0 - aloft);
+  let world = frame.camera.xyz + direction * plain.metres;
+  let local = rootsLocal(world);
+  let shell = max(belowShell(direction), 0.0);
+  let bank = bankOver(roots.eye.xyz + way * shell, local, max(plain.metres - shell, 0.0));
+  let banked = atMidnight(mix(mix(plain.color, bank.rgb, bank.a * (1.0 - aloft)), mist.rgb, sunk) + raysThrough(direction, plain.metres, jitter), direction, plain.metres, false, plain.salt > 0.8);
+  return vec4f(mix(banked, overSalt(banked, world, local, direction), plain.top), plain.share);
+}
+
+fn levelledAt(spot: vec2f) -> f32 {
+  let rolling = (1.0 - smoothstep(${f(GORGE.levels.across[0])}, ${f(GORGE.levels.across[1])}, abs(spot.x))) * (1.0 - smoothstep(${f(GORGE.levels.far[0])}, ${f(GORGE.levels.far[1])}, spot.y)) * smoothstep(${f(GORGE.levels.near[0])}, ${f(GORGE.levels.near[1])}, spot.y);
+  return 1.0 - rolling;
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let ndc = ndcAt(at);
@@ -633,23 +674,17 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
   let way = rootsWay(direction);
   let jitter = interleaved(at.xy, frame.screen.z % 64.0);
+  let aloft = aloftShare();
   if (depth <= 0.0) {
     let sky = heavenToward(direction);
-    let aloft = aloftShare();
-    let plain = plainToward(direction, sky, aloft);
-    let metres = select(900.0, plain.metres, plain.share > 0.5);
+    let toLand = metresToBall(direction, FILM_RADIUS);
+    let metres = select(900.0, toLand, toLand > 0.0);
     let mist = mistOver(direction, metres);
-    let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - plain.salt * plain.share) * (1.0 - aloft);
-    let isLand = max(sunk, plain.share) > 0.5;
-    let belt = beltOver(direction, select(40000.0, metres, isLand), jitter);
-    let land = atMidnight(mix(plain.color, mist.rgb, sunk) + raysThrough(direction, metres, jitter), direction, metres, false, plain.salt > 0.8);
-    let open = atMidnight(mix(sky, mist.rgb, sunk) + raysThrough(direction, metres, jitter), direction, metres, !isLand, false);
-    var seen = open;
-    if (plain.share > 0.0) {
-      let world = frame.camera.xyz + direction * plain.metres;
-      seen = mix(open, mix(land, overSalt(land, world, rootsLocal(world), direction), plain.top), plain.share);
-    }
-    return vec4f(seen * (1.0 - belt.a) + belt.rgb, scene.a);
+    let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - aloft);
+    let open = atMidnight(mix(sky, mist.rgb, sunk) + raysThrough(direction, metres, jitter), direction, metres, sunk < 0.5, false);
+    let land = landSeen(direction, way, sky, jitter, aloft);
+    let belt = beltOver(direction, select(40000.0, metres, max(sunk, land.a) > 0.5), jitter);
+    return vec4f(mix(open, land.rgb, land.a) * (1.0 - belt.a) + belt.rgb, scene.a);
   }
   let metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
   let mist = mistOver(direction, metres);
@@ -662,14 +697,19 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltAt(local.xz) > 0.8 && abs(local.y - ${f(SALAR.level)}) < 0.2;
-  var finished = mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines);
-  let aloft = aloftShare();
-  let toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(90.0, 300.0, metres) * select(0.0, 1.0, isFilm)) * (1.0 - shines);
-  if (toPlain > 0.0) {
-    let plain = plainToward(direction, seen, aloft);
-    finished = mix(finished, atMidnight(plain.color, direction, metres, false, isFilm), toPlain * plain.share);
+  var finished = overSalt(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines), world, local, direction);
+  let isLevel = local.y > ${f(GORGE.rim - 12)} && local.y < ${f(GORGE.rim + 9)};
+  var toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(${f(ROOTS_LOOK.far.landFrom)}, ${f(ROOTS_LOOK.far.landTo)}, metres) * select(0.0, 1.0, isLevel));
+  let toLand = metresToBall(direction, FILM_RADIUS);
+  if (toLand > 0.0 && toLand < metres - 0.4) {
+    toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
   }
-  return vec4f(overSalt(finished, world, local, direction) * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
+  toPlain *= 1.0 - shines;
+  if (toPlain > 0.0 && !isMirrored()) {
+    let land = landSeen(direction, way, seen, jitter, aloft);
+    finished = mix(finished, land.rgb, toPlain * land.a);
+  }
+  return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
 @fragment

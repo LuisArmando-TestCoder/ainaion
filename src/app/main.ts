@@ -601,6 +601,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const perchAt = (place: Vec3, facing: Vec3): void => {
     arriveAt(normalize(place), facing);
+    rootsRoom.settle(place);
     simulation.teleport(place, facing);
     heading = simulation.walker().forward;
     view.carry(() => heading);

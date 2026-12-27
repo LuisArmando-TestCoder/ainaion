@@ -1,5 +1,5 @@
 /** @central What a pair of eyes among the stone roots needs to know: where it is there, and where the being stands. */
-import { dot, length, type Vec3 } from '../../math/vec3.ts';
+import { length, type Vec3 } from '../../math/vec3.ts';
 import type { ShelteredPlace } from '../shelter.ts';
 import type { Carving } from './carving.ts';
 import { ROOT_STONE } from './root-shape.ts';
@@ -19,7 +19,7 @@ export interface RootsView {
 
 const looksDown = (space: RootSpace, eye: Vec3, being: Vec3): boolean => {
   const far = length(eye);
-  return far > ROOT_SPACE.radius && far < ROOT_SPACE.radius + ROOT_SPACE.sky && dot(eye, space.up) > 0 && space.holds(being);
+  return far > ROOT_SPACE.radius && far < ROOT_SPACE.radius + ROOT_SPACE.sky && space.holds(being);
 };
 
 export const createRootsView = (space: RootSpace, carving: Carving): RootsView => ({
