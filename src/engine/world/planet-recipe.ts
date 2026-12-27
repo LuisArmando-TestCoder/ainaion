@@ -54,6 +54,7 @@ export interface PlanetRecipe {
   readonly landforms: readonly Reshape[];
   readonly cover: GroundCover;
   readonly meadow: MeadowPaint;
+  readonly growsOverSea: number;
   readonly mechanics: Mechanics;
   readonly hasGardens: boolean;
   readonly stripes?: Stripes;

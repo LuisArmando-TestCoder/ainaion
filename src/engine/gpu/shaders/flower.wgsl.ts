@@ -201,7 +201,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let root = groundPoint(direction);
-  if (distance(root, params.reference.xyz) > REACH || length(root) - PLANET_RADIUS < SEA_LEVEL + 0.25) {
+  if (distance(root, params.reference.xyz) > REACH || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(plan.recipe.growsOverSea)}) {
     return;
   }
   let rulers = rulingBiomes(biomeAt(root, broadNormal(root)));

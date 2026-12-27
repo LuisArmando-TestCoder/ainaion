@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { distanceBetween, length, normalize, type Vec3 } from '../src/engine/math/index.ts';
 import { biomeWgsl } from '../src/engine/gpu/shaders/biome.wgsl.ts';
-import { grassDrawWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
+import { flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
+import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
 import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/index.ts';
@@ -105,4 +106,12 @@ test('a meadow is as dense on a planet of any size, and wears the paint its reci
   const plan = { recipe: STRANGE, seed: 3 };
   assert.ok(biomeWgsl(plan).includes('const MEADOW = vec3f(0.31, 0.07, 0.42);'));
   assert.match(grassDrawWgsl(plan, layoutOf(BLADES, STRANGE.shape.radius)), /vec3f\(0\.130*, 0\.370*, 0\.930*\)/);
+});
+
+test('grass and flowers keep as far above the sea as the recipe says', () => {
+  const plan = { recipe: STRANGE, seed: 3 };
+  for (const [scatter, layer] of [[grassScatterWgsl, BLADES], [flowerScatterWgsl, FLOWERS]] as const) {
+    const [, metres] = /SEA_LEVEL \+ ([\d.]+)\)/.exec(scatter(plan, layoutOf(layer, STRANGE.shape.radius))) ?? [];
+    assert.equal(Number(metres), STRANGE.growsOverSea, scatter.name);
+  }
 });

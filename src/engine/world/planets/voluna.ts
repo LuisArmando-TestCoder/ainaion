@@ -244,6 +244,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     landforms: [level, salt.level],
     cover: { bare: [], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
+    growsOverSea: PLATEAU.overWater / 2,
     mechanics: { gravity: 9.8 },
     hasGardens: false,
     openings: [opening],

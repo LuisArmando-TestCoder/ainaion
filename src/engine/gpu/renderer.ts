@@ -99,7 +99,6 @@ import { createTreeShadeMap } from './tree-shade.ts';
 import { createTreeShadePass } from './tree-shade-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
-import { PLATEAU } from '../world/planets/voluna.ts';
 import { createPortalPass } from './portal-pass.ts';
 import { createMouthPass } from './mouth-pass.ts';
 import { createFogPass } from './fog-pass.ts';
@@ -175,7 +174,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const terrain = part('terrain', () => createTerrainPass(device, world, planet));
   const onVoluna = world.onto(ways.beyondRoots, new Uint8Array(ways.groundMap.texels.length).fill(255));
   const beyondRoots = part('terrain', () => createTerrainPass(device, onVoluna, ways.beyondRoots));
-  const beyondBlades = GRASS_LAYERS.map((layer) => part('grass blades', () => createGrassPass(device, onVoluna, ways.beyondRoots, layer, PLATEAU.overWater / 2)));
+  const beyondBlades = GRASS_LAYERS.map((layer) => part('grass blades', () => createGrassPass(device, onVoluna, ways.beyondRoots, layer)));
   yield;
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const halo = part('figure', () => createHaloPass(device, world.frame));
