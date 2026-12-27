@@ -11,7 +11,7 @@ export const JUNGLE_LOOK = {
   leaf: { tipShare: [0.15, 0.7] },
   fern: { tipShare: 0.45 },
   greenGlow: 0.9,
-  wet: { darkens: 0.8, sheen: 0.13, glint: 0.4, tight: 48, rim: 4 },
+  wet: { darkens: 0.8, sheen: 0.07, glint: 0.25, tight: 64, rim: 4, atMost: 0.1 },
   bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
   beard: [0.1, 0.11, 0.04],
   petal: [[0.5, 0.16, 0.03], [0.42, 0.05, 0.03]],
@@ -128,8 +128,8 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let toEye = normalize(roots.eye.xyz - in.local);
   let facing = select(-n, n, dot(n, toEye) > 0.0);
   let rim = pow(max(1.0 - dot(facing, toEye), 0.0), ${f(wet.rim)});
-  let sheen = (roots.skyFill.rgb * skyOver(in.local) + mistToward(reflect(-toEye, facing)) * 0.5) * rim * ${f(wet.sheen)};
+  let sheen = roots.skyFill.rgb * skyOver(in.local) * rim * ${f(wet.sheen)};
   let glint = roots.sunlight.rgb * sun * pow(max(dot(reflect(-toEye, facing), roots.sunWay.xyz), 0.0), ${f(wet.tight)}) * ${f(wet.glint)};
-  return vec4f(paint * ${f(wet.darkens)} * lit * 1.35 + (sheen + glint) * shade + glowing * glow, 1.0);
+  return vec4f(paint * ${f(wet.darkens)} * lit * 1.35 + min((sheen + glint) * shade, vec3f(${f(wet.atMost)})) + glowing * glow, 1.0);
 }
 `;
