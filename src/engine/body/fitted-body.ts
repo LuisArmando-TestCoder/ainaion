@@ -5,7 +5,7 @@ import { BODIES, type Physique } from './bodies.ts';
 import { frameOf, toLocal, toWorld, type FrameName } from './frames.ts';
 import { turnedBy } from './hands.ts';
 import { turnOf } from './skinning.ts';
-import { solveTwoBone } from './two-bone.ts';
+import { bentToward, solveTwoBone } from './two-bone.ts';
 
 export const FITTING = {
   palmAt: 0.51,
@@ -87,7 +87,7 @@ export function createFitting({ rest }: Pick<Physique, 'rest'>): Fitting {
       const [hipAt, shoulderAt] = [kept(hip), kept(shoulder)];
       const ahead = scale(turned(`knee${side}`, AHEAD), FITTING.kneesAhead);
       const leg = solveTwoBone(hipAt, mix(kept(ankle), stands, touching.feet), thigh, shin, add(sub(knee, hip), ahead));
-      const arm = solveTwoBone(shoulderAt, mix(kept(wrist), holds, touching.hands[side]), upperArm, forearm, sub(elbow, shoulder));
+      const arm = solveTwoBone(shoulderAt, mix(kept(wrist), holds, touching.hands[side]), upperArm, forearm, bentToward(shoulder, elbow, wrist));
       return [
         [`hip${side}`, hipAt], [`knee${side}`, leg.middle], [`ankle${side}`, leg.end], [`toe${side}`, next(`ankle${side}`, `toe${side}`, leg.end)],
         [`shoulder${side}`, shoulderAt], [`elbow${side}`, arm.middle], [`wrist${side}`, arm.end], [`hand${side}`, next(`wrist${side}`, `hand${side}`, arm.end)],

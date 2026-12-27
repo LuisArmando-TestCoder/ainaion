@@ -8,7 +8,7 @@ import { DRAWN_BONES, HAND_SIDES } from './hand-rig.ts';
 import { createFingerFolding, EASY_HANDS, fingersOf, palmOf, turnedBy as apply, type HandPose, type HandsPose, type Rigid } from './hands.ts';
 import { armTwist } from './arm-joints.ts';
 import { createShoulderGirdle } from './shoulder-girdle.ts';
-import { solveTwoBone } from './two-bone.ts';
+import { bentToward, solveTwoBone } from './two-bone.ts';
 
 const PELVIS_BONES: ReadonlySet<Joint> = new Set(['belly', 'hipL', 'kneeL', 'ankleL', 'toeL', 'hipR', 'kneeR', 'ankleR', 'toeR']);
 const PARALLEL = 0.8;
@@ -78,9 +78,9 @@ export type BoneTransform = Rigid;
 
 function withHeldHands(drawn: BodyPose, posed: BodyPose, hands: HandsPose, { upperArm, forearm }: { readonly upperArm: number; readonly forearm: number }): BodyPose {
   const kept = HAND_SIDES.filter((side) => hands[side].held > 0).flatMap((side) => {
-    const [shoulder, elbow, wrist] = [drawn[`shoulder${side}`], drawn[`elbow${side}`], drawn[`wrist${side}`]];
+    const [shoulder, wrist] = [drawn[`shoulder${side}`], drawn[`wrist${side}`]];
     const goal = mix(wrist, posed[`wrist${side}`], hands[side].held);
-    const arm = solveTwoBone(shoulder, goal, upperArm, forearm, sub(elbow, shoulder));
+    const arm = solveTwoBone(shoulder, goal, upperArm, forearm, bentToward(posed[`shoulder${side}`], posed[`elbow${side}`], posed[`wrist${side}`]));
     return [[`elbow${side}`, arm.middle], [`wrist${side}`, arm.end], [`hand${side}`, add(arm.end, sub(posed[`hand${side}`], posed[`wrist${side}`]))]] as const;
   });
   return kept.length === 0 ? drawn : ({ ...drawn, ...Object.fromEntries(kept) } as BodyPose);

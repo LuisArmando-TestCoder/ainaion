@@ -1,4 +1,4 @@
-/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. A picture may lean while flakes fall or oars swing through it, so it counts as off the middle only when it is so at every moment looked at. */
+/** @central Fails when two pieces of text on the page share a spot, when one leaves the window, when a slide of the menu does not fit it whole, or when an entry has no picture, a tiny one, one that is cut or one that lies over something else, when the first slide covers the standing figure or shows the switch between the two bodies too small to be noticed, or when what is inside a piece of glass does not lie in its middle. The page is laid out in a real browser with its pictures but without the world, at many window sizes, with the longest numbers it can show. A picture may lean while flakes fall or oars swing through it, so it counts as off the middle only when it is so at every moment looked at. */
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -17,6 +17,7 @@ const LEAST_PIECES = 4;
 const LEAST_PICTURE = 44;
 const LEAST_TALL = 24;
 const LEAST_SWITCHER = 20;
+const LEAST_BODY_SWITCH = { share: 0.055, pixels: 20 };
 const FIGURE_STANDS = { left: -0.1, right: 0.02, top: 0.405, bottom: 0.79 };
 const CENTRED = { brightest: 90, pixels: 2.5, share: 0.035, dockShare: 0.11, leastTall: 0.36 };
 const MOMENTS = 5;
@@ -119,6 +120,12 @@ async function reportsOf(sizes) {
       const isOver = (box) => box.right > at.left && box.left < at.right && box.bottom > at.top && box.top < at.bottom;
       return [...document.querySelectorAll('[data-beside="figure"] > *')].filter((tile) => isOver(tile.getBoundingClientRect())).map((tile) => `"${tile.textContent.trim()}" covers the standing figure`);
     }, FIGURE_STANDS);
+
+  const smallBodySwitches = () =>
+    page.evaluate(({ share, pixels }) => {
+      const least = Math.max(pixels, share * innerHeight);
+      return [...document.querySelectorAll('#menu [data-body]')].filter((button) => button.getBoundingClientRect().height < least).map((button) => `the switch to "${button.textContent.trim()}" is only ${button.getBoundingClientRect().height.toFixed()} tall and easily missed`);
+    }, LEAST_BODY_SWITCH);
 
   const measuresNow = async () => {
     await page.evaluate(() => {
@@ -246,7 +253,7 @@ async function reportsOf(sizes) {
       await turnTo(slide);
       await page.evaluate((at) => document.querySelectorAll('[data-slide]:not([hidden])').forEach((name, each) => name.setAttribute('aria-current', String(each === at))), slide);
       await settle();
-      if (slide === 0) problems.push(...(await tilesOverFigure()));
+      if (slide === 0) problems.push(...(await tilesOverFigure()), ...(await smallBodySwitches()));
       problems.push(...(await picturesNow()), ...(await offCentre()));
       const { count, shared, cut } = await wordsNow();
       pieces += count;

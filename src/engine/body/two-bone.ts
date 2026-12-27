@@ -16,3 +16,7 @@ export function solveTwoBone(root: Vec3, goal: Vec3, upper: number, lower: numbe
   const bendToward = normalize(orthogonalTo(pole, along));
   return { middle: add(add(root, scale(along, projection)), scale(bendToward, offset)), end };
 }
+
+export function bentToward(root: Vec3, middle: Vec3, end: Vec3): Vec3 {
+  return orthogonalTo(sub(middle, root), normalize(sub(end, root)));
+}
