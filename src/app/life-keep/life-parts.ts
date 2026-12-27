@@ -4,6 +4,7 @@ import type { Boating, Giants, LittleGiant, Simulation, Timbers } from '../../en
 import type { DugVolume, PlanetTurn } from '../../engine/world/index.ts';
 import type { Input } from '../input.ts';
 import type { MenuPanel, Switch } from '../menu-panel.ts';
+import type { WornBody } from '../worn-body.ts';
 import type { Sanctuaries } from '../sanctuaries.ts';
 import type { ShipAdventure } from '../ship-adventure.ts';
 import type { Ways } from '../ways.ts';
@@ -21,7 +22,8 @@ export interface LifeParts {
   readonly dug: Pick<DugVolume, 'record' | 'resume'>;
   readonly adventure: Pick<ShipAdventure, 'record' | 'resume'>;
   readonly input: Pick<Input, 'looks' | 'lookTo' | 'setZoom'>;
-  readonly menu: Pick<MenuPanel, 'press' | 'pressed'>;
+  readonly menu: Pick<MenuPanel, 'press' | 'pressed' | 'wear'>;
+  readonly wornBody: Pick<WornBody, 'name'>;
   readonly ways: Pick<Ways, 'record' | 'resume'>;
   readonly heading: () => Vec3;
   readonly stand: (at: Vec3, forward: Vec3, heading: Vec3) => void;
@@ -34,7 +36,7 @@ export interface LifeRecorder {
 }
 
 export function createLifeRecorder(parts: LifeParts): LifeRecorder {
-  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu, ways } = parts;
+  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu, ways, wornBody } = parts;
   const hasBook = (): boolean => simulation.book.stage() !== 'none' && simulation.book.stage() !== 'taking';
   const hasGlider = (): boolean => !['none', 'waiting', 'taking'].includes(simulation.gliding.stage());
   return {
@@ -51,6 +53,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
         boards: timbers.record(),
         dug: dug.record(),
         ...(ship && { ship }),
+        body: wornBody.name(),
         switches: menu.pressed(),
         visits: ways.record(),
       };
@@ -64,6 +67,7 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
       if (life.giants) giants.skip(life.giants.travelled - giants.each[0]!.travelled());
       if (life.belongings?.hasGlider) simulation.gliding.give();
       if (life.belongings && life.belongings.bookSheet !== null) simulation.book.give(life.belongings.bookSheet);
+      if (life.body) menu.wear(life.body);
       if (life.switches) Object.entries(life.switches).forEach(([name, isOn]) => menu.press(name as Switch, isOn));
       parts.stand(at, forward, heading);
       input.lookTo(orbit, -pitch);

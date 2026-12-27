@@ -1,4 +1,4 @@
-/** @central Turns a model's own Mixamo skeleton into the engine's landmark file, so swapping the being is one command and no joint is placed by hand. */
+/** @central Turns a model's own Mixamo skeleton into the engine's landmark file, so giving the being another body is one command and no joint is placed by hand. A generated model is never quite the same on both sides, and the engine has one hand and mirrors it, so `evens` says how far each joint of the model has to move to stand as the mirror of the other side. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
@@ -66,7 +66,28 @@ function landmarksOf(skeleton) {
   return joints;
 }
 
+const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+const ALONG_FINGER = [1, 2, 3, 4];
+const SIDES = ['Left', 'Right'];
+const otherSide = { Left: 'Right', Right: 'Left' };
+
+function mirroredSkeleton(skeleton) {
+  const middle = skeleton.get(CENTRE_LINE.pelvis)[0];
+  const reflected = ([x, y, z]) => [2 * middle - x, y, z];
+  return new Map([...skeleton].map(([name, point]) => {
+    const side = SIDES.find((each) => name.startsWith(each));
+    return [name, side ? midway(point, reflected(skeleton.get(name.replace(side, otherSide[side])))) : [middle, point[1], point[2]]];
+  }));
+}
+
+function fingersOf(even) {
+  return Object.fromEntries(FINGERS.map((finger) => [finger.toLowerCase(), ALONG_FINGER.map((part) => even.get(`${MODEL_SIDE_OF.R}Hand${finger}${part}`))]));
+}
+
+const evensOf = (skeleton, even) => Object.fromEntries([...skeleton].map(([name, point]) => [name, even.get(name).map((value, axis) => value - point[axis])]));
+
 const skeleton = readSkeleton(new Uint8Array(await readFile(glbPath)));
-const landmarks = { source: basename(glbPath), modelAxes: MODEL_AXES, joints: landmarksOf(skeleton) };
+const even = mirroredSkeleton(skeleton);
+const landmarks = { source: basename(glbPath), modelAxes: MODEL_AXES, joints: landmarksOf(skeleton), hands: fingersOf(even), evens: evensOf(skeleton, even) };
 await writeFile(outPath, `${JSON.stringify(landmarks, null, 2)}\n`);
 console.log(`${Object.keys(landmarks.joints).length} landmarks from ${skeleton.size} skeleton joints -> ${outPath}`);

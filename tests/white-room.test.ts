@@ -7,6 +7,7 @@ import { createEntrance, ENTRANCE } from '../src/app/entrance.ts';
 import { createFollowCamera } from '../src/app/follow-camera.ts';
 import type { Controls, Input } from '../src/app/input.ts';
 import { createRoomScene } from '../src/app/room-scene.ts';
+import { createWornBody } from '../src/app/worn-body.ts';
 import { createHeadingLatch, STILL } from '../src/app/steering.ts';
 import { createViewHeading } from '../src/app/view-heading.ts';
 import { createWhiteRoom, OPEN_SIGHT } from '../src/app/white-room.ts';
@@ -16,7 +17,7 @@ const entranceHere = (): ReturnType<typeof createEntrance> => createEntrance(sca
 
 function roomWith(isReady: () => boolean): ReturnType<typeof createWhiteRoom> {
   const pass: WhiteRoomPass = { isReady: () => true, canShowBeing: isReady, welcome: () => {}, draw: () => {}, close: () => {} };
-  return createWhiteRoom(pass, entranceHere());
+  return createWhiteRoom(pass, entranceHere(), createWornBody());
 }
 
 const shotOf = (room: ReturnType<typeof createWhiteRoom>): RoomShot => {
@@ -29,7 +30,7 @@ test('a held key moves the being only once it has arrived, and the picture never
   const entrance = entranceHere();
   const shots: RoomShot[] = [];
   const pass: WhiteRoomPass = { isReady: () => true, canShowBeing: () => true, welcome: () => {}, draw: (_encoder, _output, shot) => shots.push(shot), close: () => {} };
-  const room = createWhiteRoom(pass, entrance);
+  const room = createWhiteRoom(pass, entrance, createWornBody());
   let looks = { orbit: 1, pitch: 0.5, zoom: 1 };
   const input = {
     looks: () => looks,
@@ -56,7 +57,7 @@ test('a held key moves the being only once it has arrived, and the picture never
 function walkedIn(look = LOOK): { readonly entrance: ReturnType<typeof createEntrance>; readonly room: ReturnType<typeof createWhiteRoom>; readonly seconds: number } {
   const entrance = createEntrance(scale(FIRST_HOME, PLANET.radius), sunDirection(0), look);
   const pass: WhiteRoomPass = { isReady: () => true, canShowBeing: () => true, welcome: () => {}, draw: () => {}, close: () => {} };
-  const room = createWhiteRoom(pass, entrance);
+  const room = createWhiteRoom(pass, entrance, createWornBody());
   let seconds = 0;
   while (!entrance.isOver() && seconds < 30) {
     room.simulation.step(entrance.intent(room.simulation.walker()), 1 / 60);
@@ -118,6 +119,6 @@ test('the room is handed the shape of the being it welcomes', () => {
   const welcomed: FigureShape[] = [];
   const pass: WhiteRoomPass = { isReady: () => true, canShowBeing: () => true, welcome: (shape) => welcomed.push(shape), draw: () => {}, close: () => {} };
   const shape = { boneCount: 3 } as FigureShape;
-  createWhiteRoom(pass, entranceHere()).welcome(shape);
+  createWhiteRoom(pass, entranceHere(), createWornBody()).welcome(shape);
   assert.deepEqual(welcomed, [shape]);
 });

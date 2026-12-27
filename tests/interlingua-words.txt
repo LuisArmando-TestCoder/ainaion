@@ -317,6 +317,7 @@ facer
 facerea
 facie
 facite
+femina
 fermium
 ferro
 ferrugine
@@ -379,6 +380,7 @@ helium
 herba
 hic
 holmium
+homine
 hora
 horas
 horizontalmente

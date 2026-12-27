@@ -1,11 +1,12 @@
 /** @central The white room as a place to be: the being's own simulation on an endless white floor, and the picture of the room that follows it. It runs from the first moment, long before there is a planet, on the far side of the planet from everything the world shows first. The floor follows the being like ground until something else has to stand on it; from then on it is one level plane. */
-import { type BodyPose, boneDualQuaternions } from '../engine/body/index.ts';
+import type { BodyPose } from '../engine/body/index.ts';
 import { cross, dot, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
 import { createSimulation, type Ground, type Simulation } from '../engine/physics/index.ts';
 import type { FigureShape, RoomShadow, RoomShot, WhiteRoomPass } from '../engine/gpu/index.ts';
 import { PLANET, type Plane, type Sight } from '../engine/world/index.ts';
 import type { Entrance } from './entrance.ts';
 import type { CameraPose } from './follow-camera.ts';
+import type { WornBody } from './worn-body.ts';
 import { lensOf } from './portal-views.ts';
 
 export const OPEN_SIGHT: Sight = { clearShare: () => 1, clear: () => true };
@@ -19,6 +20,7 @@ interface Standing {
 
 export interface WhiteRoom {
   readonly simulation: Simulation;
+  readonly body: () => BodyPose;
   readonly welcome: (being: FigureShape) => void;
   readonly isInhabited: () => boolean;
   readonly step: (seconds: number) => void;
@@ -29,7 +31,7 @@ export interface WhiteRoom {
   readonly pose: (body: BodyPose) => void;
 }
 
-export function createWhiteRoom(pass: WhiteRoomPass, { start, setsOut }: Pick<Entrance, 'start' | 'setsOut'>): WhiteRoom {
+export function createWhiteRoom(pass: WhiteRoomPass, { start, setsOut }: Pick<Entrance, 'start' | 'setsOut'>, worn: Pick<WornBody, 'fitted' | 'bones'>): WhiteRoom {
   let levelAbout: Vec3 | null = null;
   const ground: Ground = { sea: 0, under: (direction) => ({ radius: levelAbout ? PLANET.radius / dot(normalize(direction), levelAbout) : PLANET.radius }) };
   const onFloor = (position: Vec3): Vec3 => scale(normalize(position), ground.under(position).radius);
@@ -43,6 +45,7 @@ export function createWhiteRoom(pass: WhiteRoomPass, { start, setsOut }: Pick<En
 
   return {
     simulation,
+    body: () => worn.fitted(simulation),
     welcome: (shape) => {
       being = shape;
       pass.welcome(shape);
@@ -64,7 +67,7 @@ export function createWhiteRoom(pass: WhiteRoomPass, { start, setsOut }: Pick<En
       levelAbout = normalize(now.feet);
     },
     floor: () => [...upAt(now.feet), PLANET.radius],
-    pose: (body) => being?.pose(boneDualQuaternions(body, simulation.headTurn(), simulation.chestSwell(), simulation.hands())),
+    pose: (body) => being?.pose(worn.bones(body, simulation, simulation.hands())),
     shot: (camera, body, aspect, blend, others = []) => {
       const feet = mix(before.feet, now.feet, blend);
       const walked = [before.walked[0] + (now.walked[0] - before.walked[0]) * blend, before.walked[1] + (now.walked[1] - before.walked[1]) * blend] as const;

@@ -1,16 +1,21 @@
+/** @central Turns a rigged model into one of the being's bodies: its mesh, bound to the engine's own bones, and its rest pose. BODIES names the two bodies, how tall each stands and which files are its own. Landmarks come from scripts/landmarks-from-skeleton.mjs; afterwards scripts/rig-hands.mjs binds the hands. */
 import { readFile, writeFile } from 'node:fs/promises';
 import jpeg from 'jpeg-js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const TARGET_TRIANGLES = 24000;
-const STATURE = 1.72;
 const INFLUENCES = 4;
 const FALLOFF = 5;
 const SMOOTHING = 0.5;
 const SMOOTHING_PASSES = 6;
 
-const [glbPath, landmarksPath = 'assets/figure-landmarks.json', outPath = 'assets/figure.bin', rigPath = 'src/engine/body/figure-rig.ts'] = process.argv.slice(2);
-if (!glbPath) throw new Error('usage: node scripts/import-figure.mjs <model.glb> [landmarks.json] [out.bin] [rig.ts]');
+const BODIES = {
+  male: { stature: 1.72, landmarksPath: 'assets/figure-landmarks.json', outPath: 'assets/figure.bin', rigPath: 'src/engine/body/figure-rig.ts', restName: 'FIGURE_REST' },
+  female: { stature: 1.62, landmarksPath: 'assets/figure-female-landmarks.json', outPath: 'assets/figure-female.bin', rigPath: 'src/engine/body/female-rig.ts', restName: 'FEMALE_REST', handsName: 'FEMALE_HANDS' },
+};
+const [glbPath, bodyName] = process.argv.slice(2);
+const target = BODIES[bodyName];
+if (!glbPath || !target) throw new Error(`usage: node scripts/import-figure.mjs <model.glb> <${Object.keys(BODIES).join('|')}>`);
 
 const PARENT = {
   belly: 'pelvis', chest: 'belly', neck: 'chest', head: 'neck',
@@ -223,13 +228,20 @@ function sampler(jpegBytes) {
 }
 
 const model = readGlb(new Uint8Array(await readFile(glbPath)));
-const { joints: landmarks, modelAxes } = JSON.parse(await readFile(landmarksPath, 'utf8'));
+const { joints: landmarks, modelAxes, hands, evens } = JSON.parse(await readFile(target.landmarksPath, 'utf8'));
 const toBody = bodyFrameOf(modelAxes);
 let modelHeight = 0;
 for (let i = 1; i < model.positions.length; i += 3) modelHeight = Math.max(modelHeight, model.positions[i]);
-const size = STATURE / modelHeight;
+const size = target.stature / modelHeight;
 const middle = toBody(landmarks.pelvis, 1)[0];
 const joints = Object.fromEntries(Object.entries(landmarks).map(([name, point]) => [name, toBody(point, size, middle)]));
+
+function evened(vertex) {
+  const own = [0, 1, 2].map((axis) => model.positions[vertex * 3 + axis]);
+  if (!evens || !model.skin) return own;
+  const moves = [0, 1, 2, 3].map((k) => scale(evens[model.skin.names[model.skin.joints[vertex * 4 + k]]], model.skin.weights[vertex * 4 + k]));
+  return moves.reduce(add, own);
+}
 
 await MeshoptSimplifier.ready;
 const vertexCount = model.positions.length / 3;
@@ -245,7 +257,7 @@ const attributes = new Uint8Array(uniqueCount * 12);
 const raw = [];
 for (let v = 0; v < uniqueCount; v++) {
   const old = used[v];
-  const point = toBody([model.positions[old * 3], model.positions[old * 3 + 1], model.positions[old * 3 + 2]], size, middle);
+  const point = toBody(evened(old), size, middle);
   positions.set(point, v * 3);
   raw.push(model.skin ? authoredWeights(model.skin, old, point, joints) : rawWeights(point, joints));
 }
@@ -264,14 +276,14 @@ const bridges = simplified.length / 3 - triangles;
 const header = new Uint32Array([uniqueCount, kept.length]);
 const indices = uniqueCount < 65536 ? Uint16Array.from(kept) : kept;
 const padding = new Uint8Array((4 - (indices.byteLength % 4)) % 4);
-await writeFile(outPath, Buffer.concat([header, positions, attributes, indices, padding].map((part) => Buffer.from(part.buffer, part.byteOffset, part.byteLength))));
+await writeFile(target.outPath, Buffer.concat([header, positions, attributes, indices, padding].map((part) => Buffer.from(part.buffer, part.byteOffset, part.byteLength))));
 
-const rig = Object.entries(joints)
-  .map(([name, p]) => `  ${name}: [${p.map((value) => value.toFixed(4)).join(', ')}],`)
-  .join('\n');
+const written = (point) => `[${point.map((value) => value.toFixed(4)).join(', ')}]`;
+const rig = Object.entries(joints).map(([name, point]) => `  ${name}: ${written(point)},`).join('\n');
+const rest = `export const ${target.restName}: BodyPose = {\n${rig}\n};\n`;
 const bones = BONES.map((bone) => `'${bone.child}'`).join(', ');
-await writeFile(
-  rigPath,
-  `import type { BodyPose, Joint } from './anatomy.ts';\n\nexport const FIGURE_BONES: readonly Joint[] = [${bones}];\n\nexport const FIGURE_REST: BodyPose = {\n${rig}\n};\n`,
-);
+const ownBones = `import type { BodyPose, Joint } from './anatomy.ts';\n\nexport const FIGURE_BONES: readonly Joint[] = [${bones}];\n\n${rest}`;
+const fingers = Object.entries(hands ?? {}).map(([finger, points]) => `  ${finger}: [${points.map((point) => written(toBody(point, size, middle))).join(', ')}],`).join('\n');
+const ownHands = `import type { BodyPose } from './anatomy.ts';\nimport type { HandRest } from './hand-rig.ts';\n\n${rest}\nexport const ${target.handsName}: HandRest = {\n${fingers}\n};\n`;
+await writeFile(target.rigPath, target.handsName ? ownHands : ownBones);
 console.log(`${vertexCount} vertices -> ${uniqueCount}, ${model.indices.length / 3} triangles -> ${triangles}, scale ${size.toFixed(3)}, ${bridges} limb-bridging triangles dropped, weights ${model.skin ? "from the model's skeleton" : 'from distance to bones'}`);

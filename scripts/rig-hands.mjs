@@ -1,13 +1,18 @@
-/** @central Binds the skin of the hands and forearms to the finger bones and the turning forearm of src/engine/body/hand-rig.ts, in place in assets/figure.bin. Run it once after import-figure.mjs. It stops if the hands are bound already. */
+/** @central Binds the skin of the hands and forearms to the finger bones and the turning forearm of src/engine/body/hand-rig.ts, in place in the mesh of one body, female or male. Run it once after import-figure.mjs. It stops if the hands are bound already. */
 import { readFile, writeFile } from 'node:fs/promises';
-import { FIGURE_BONES, FIGURE_REST } from '../src/engine/body/figure-rig.ts';
-import { DRAWN_BONES, FINGER_FLESH, FINGERS, fingerBone, HAND_REST, turnBone } from '../src/engine/body/hand-rig.ts';
+import { BODIES } from '../src/engine/body/bodies.ts';
+import { FIGURE_BONES } from '../src/engine/body/figure-rig.ts';
+import { DRAWN_BONES, FINGER_FLESH, FINGERS, fingerBone, turnBone } from '../src/engine/body/hand-rig.ts';
 
-const [path = 'assets/figure.bin'] = process.argv.slice(2);
+const PATHS = { male: 'assets/figure.bin', female: 'assets/figure-female.bin' };
+const [name] = process.argv.slice(2);
+const path = PATHS[name];
+if (!path) throw new Error(`usage: node scripts/rig-hands.mjs <${Object.keys(PATHS).join('|')}>`);
+const { rest, hands } = BODIES[name];
 const FALLOFF = 4;
 const SMOOTHING_PASSES = 2;
 const BENDS_OVER = { thumb: [0.017, 0.009, 0.007], finger: [0.011, 0.0075, 0.0065] };
-const HAND_FROM = 0.648;
+const HAND_PAST_WRIST = 0.018;
 const WRIST_BLEND = 0.018;
 const TURN_FROM = 0.12;
 const TURN_FULL = 0.88;
@@ -36,11 +41,12 @@ const wide = vertexCount >= 65536;
 const pointOf = (v) => [0, 1, 2].map((k) => bytes.readFloatLE(positionsAt + v * 12 + k * 4));
 const indexOf = (i) => (wide ? bytes.readUInt32LE(indicesAt + i * 4) : bytes.readUInt16LE(indicesAt + i * 2));
 const boneIndex = new Map(DRAWN_BONES.map((name, index) => [name, index]));
-const wrist = FIGURE_REST.wristR;
-const elbow = FIGURE_REST.elbowR;
+const wrist = rest.wristR;
+const elbow = rest.elbowR;
+const handFrom = wrist[0] + HAND_PAST_WRIST;
 
 function onFinger(point, finger) {
-  const points = HAND_REST[finger];
+  const points = hands[finger];
   const over = finger === 'thumb' ? BENDS_OVER.thumb : BENDS_OVER.finger;
   const past = [0, 1, 2].map((joint) => {
     const out = unit(sub(points[joint + 1], points[joint]));
@@ -52,8 +58,8 @@ function onFinger(point, finger) {
 }
 
 function handShares(point, side) {
-  const gaps = FINGERS.map((finger) => Math.max(0, Math.min(...[0, 1, 2].map((k) => segmentGap(point, HAND_REST[finger][k], HAND_REST[finger][k + 1]) - FINGER_FLESH[finger][k]))));
-  const palmGap = Math.max(0, Math.min(...FINGERS.slice(1).map((finger) => segmentGap(point, wrist, HAND_REST[finger][0]) - PALM_FLESH)));
+  const gaps = FINGERS.map((finger) => Math.max(0, Math.min(...[0, 1, 2].map((k) => segmentGap(point, hands[finger][k], hands[finger][k + 1]) - FINGER_FLESH[finger][k]))));
+  const palmGap = Math.max(0, Math.min(...FINGERS.slice(1).map((finger) => segmentGap(point, wrist, hands[finger][0]) - PALM_FLESH)));
   const closest = Math.min(palmGap, ...gaps) + 0.002;
   const pull = (gap) => (closest / (gap + 0.002)) ** FALLOFF;
   const total = pull(palmGap) + gaps.reduce((sum, gap) => sum + pull(gap), 0);
@@ -68,7 +74,7 @@ function handShares(point, side) {
 }
 
 function armShares(point, side) {
-  const hand = smooth(HAND_FROM - WRIST_BLEND, HAND_FROM + WRIST_BLEND, point[0]);
+  const hand = smooth(handFrom - WRIST_BLEND, handFrom + WRIST_BLEND, point[0]);
   const turned = smooth(TURN_FROM, TURN_FULL, (point[0] - elbow[0]) / (wrist[0] - elbow[0]));
   const shares = new Map([[`wrist${side}`, (1 - hand) * (1 - turned)], [turnBone(side), (1 - hand) * turned]]);
   if (hand > 0) handShares(point, side).forEach((share, bone) => shares.set(bone, (shares.get(bone) ?? 0) + share * hand));

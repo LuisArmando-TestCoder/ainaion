@@ -1,5 +1,6 @@
 /** @central The composition root. Every system is created and wired here once: planet, simulation, renderer, camera, input, sound, portal travel and the menu. The fixed step runs in `advance`, the picture is built in `viewFor`. Restarting ends one playthrough through its signal, which lets go of everything it held, and begins another. */
-import figureBytes from '../../assets/figure.bin';
+import femaleBytes from '../../assets/figure-female.bin';
+import maleBytes from '../../assets/figure.bin';
 import wendigoBytes from '../../assets/wendigo.bin';
 import giantBytes from '../../assets/giant.bin';
 import whaleBytes from '../../assets/whale.bin';
@@ -25,6 +26,7 @@ import { createFirstHints, type FirstHints, type Hint } from './first-hints.ts';
 import { type Arrival, createArrival, type Destination, gateBefore, MEETING, meetingSong, paceBefore, risesBefore, walksToHost } from './first-meeting.ts';
 import { createEntrance } from './entrance.ts';
 import { createRoomScene, type Scene } from './room-scene.ts';
+import { createWornBody } from './worn-body.ts';
 import { createWhiteRoom, OPEN_SIGHT, ROOM_ZOOM } from './white-room.ts';
 import { bindMenu, type Switch, SWITCHES } from './menu-panel.ts';
 import { menuPictures } from './pictures/catalogue.ts';
@@ -196,7 +198,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const roomPass = createWhiteRoomPass(gpu.device, gpu.format);
   const firstLook: Look = opensBySun ? { aside: CROSSING.lookAside, up: CROSSING.lookAbove + (CROSSING.horizon[0] + CROSSING.horizon[1]) / 2 } : { aside: CAMERA_SIDE_ANGLE, up: 0 };
   const entrance = createEntrance(scaled(FIRST_HOME, -PLANET.radius), sunDirection(0), firstLook);
-  const room = createWhiteRoom(roomPass, entrance);
+  const wornBody = createWornBody();
+  const room = createWhiteRoom(roomPass, entrance, wornBody);
   const isWorldShown = (): boolean => document.body.dataset.state === 'running';
   let isPageOpen = (): boolean => false;
   const input = createInput(canvas, START_ZOOM, firstLook.aside, () => !isPageOpen(), signal);
@@ -254,7 +257,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     signal.throwIfAborted();
     return result;
   };
-  const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, parseFigureMesh(figureBytes), DRAWN_BONES.length)));
+  const figure = await built('figure', atOnce(() => createFigureShape(gpu.device, { female: parseFigureMesh(femaleBytes), male: parseFigureMesh(maleBytes) }, wornBody.name(), DRAWN_BONES.length)));
+  wornBody.dress(figure);
   room.welcome(figure);
   const planet = await built('planet', atOnce(() => buildPlanet(seed)));
   await built('mesas', mesasPatiently(seed));
@@ -492,7 +496,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     return caverns.holds(door.there.ground) ? comingOut('front', doorPair({ ...door, here: door.there, there: door.here }), doorSeenFrom) : doorPair(door);
   };
   const holdsCamera = (): boolean => isInRoom || (arrival !== undefined && travel.lag() !== null);
-  const snapshot = (): Snapshot => ({ body: being().body(), hands: being().hands(), camera: cameraPose() });
+  const snapshot = (): Snapshot => ({ body: wornBody.fitted(being()), hands: being().hands(), camera: cameraPose() });
   let pair: PortalPair | null = gardenPairNear(doors, home);
   const passage = rootsRoom.passInto(caveRoom.door, planRoots().pass);
   const areRootsOpen = (): boolean => highland.isOpen() && renderer.areRootsOpen();
@@ -954,6 +958,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         adventure.abandonSeat();
         return classroom.open();
       },
+      wear: wornBody.wear,
       turn: {
         sprint: input.lockSprint,
         wind: simulation.wind.blowHard,
@@ -970,9 +975,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   );
   const atFirst: Readonly<Record<Switch, boolean>> = { sprint: false, wind: params.has('gale'), rays: true, eyes: false, sound: true, speed: params.has('stats') };
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
+  menu.wear(wornBody.name());
   isPageOpen = () => menu.isOpen() || laboratory.isOpen();
   const lifeRecorder = createLifeRecorder({
-    simulation, planetTurn, giants, littleGiant, sanctuaries, boating, timbers, dug, adventure, input, menu, ways,
+    simulation, planetTurn, giants, littleGiant, sanctuaries, boating, timbers, dug, adventure, input, menu, ways, wornBody,
     parent: { get: () => parent, set: (index) => (parent = index) },
     heading: () => heading,
     stand: (at, forward, faced) => {
@@ -1203,7 +1209,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const followed = travel.followed(walker, heading);
     camera.update(followed.walker, { heading: followed.heading, yaw: controls.orbit, pitch: controls.pitch, zoom: arrival ? Math.min(controls.zoom, ROOM_ZOOM) : cavePlay.zoom(walker.position, highland.isInside() ? zoomOverVoluna(pointOfView.zoom(controls.zoom)) : pointOfView.zoom(controls.zoom)), resting: Math.abs(walker.speed) < RESTING_SPEED, seated: isSeated && simulation.seating.faces() !== null, gliding: isFlying || (simulation.gliding.stage() === 'open' && !walker.grounded), overSteps: simulation.overSteps() }, seconds);
     const rower = { walker: followed.walker, head, isAboard: simulation.isAboard() || isFlying || isSeated, facesAhead: isFlying || isSeated, looksLevel: isSeated };
-    camera.look(pointOfView.view(camera.pose(), rowersEyes.standing(rower, seconds), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
+    camera.look(pointOfView.view(camera.pose(), wornBody.eyesOver(rowersEyes.standing(rower, seconds)), rowersEyes.facing(rower, controls.orbit, pointOfView.isFirstPerson()), seconds, rowersEyes.lowered(), { turned: controls.turned, isLooking: controls.looking, isMoving: isMoving(followed.walker), isCarried: rower.isAboard }));
     camera.look(readingEye.view(camera.pose(), simulation.book, followed.walker, { turned: controls.turned, zoom: controls.zoom }));
     input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);
     if (!adventure.isSeated()) {
@@ -1292,6 +1298,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       openRootsNear(simulation.walker().position);
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, flyer }), seconds), seconds);
+      wornBody.step(simulation, seconds);
       arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);
     }
     document.body.toggleAttribute('data-aboard', isPiloting);
@@ -1367,7 +1374,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const heldBookShown = (): Float32Array => {
     const stepped = simulation.seconds();
     const isInCaves = caverns.holds(simulation.walker().position);
-    return heldBookGlide.mix(simulation.book.pack(heldBookRow, isInCaves ? 1 : 0), 1, stepped, blend);
+    return heldBookGlide.mix(wornBody.atItsHip(simulation.book.pack(heldBookRow, isInCaves ? 1 : 0), simulation), 1, stepped, blend);
   };
   const bookShown = (): Float32Array | undefined => {
     if (!isBookFloating()) return undefined;
@@ -1377,7 +1384,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const ownBodyShown = (): number => readingEye.ownBodyShown(pointOfView.ownBodyShown());
   const gliderShown = (): Float32Array => {
     const stepped = simulation.seconds();
-    return staffInOwnSight(gliderGlide.mix(simulation.gliding.pack(gliderRow), 1, stepped, blend), simulation.gliding, pointOfView.ownBodyShown());
+    return staffInOwnSight(gliderGlide.mix(wornBody.onItsBack(simulation.gliding.pack(gliderRow), simulation), 1, stepped, blend), simulation.gliding, pointOfView.ownBodyShown());
   };
   const timbersShown = (): FrameView['timber'] => {
     const { rows, count, revision } = timbers.boards();
@@ -1388,7 +1395,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const shown = between(previous, snapshot(), blend);
     const seconds = simulation.seconds();
     packSand(sandPlaces.next({ ...simulation.walker(), feet: simulation.footDrags(), wind: 1 - simulation.wind.calmAt(simulation.walker().position) }, simulation.footprints.at(seconds), simulation.footprints.count(), seconds, kindUnder), sand);
-    return buildFrameView(simulation, being(), isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), glass, treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), clues: clues.stones(), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), bookTakenAt, drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
+    return buildFrameView(simulation, being(), wornBody, isInRoom || arrival ? host : wendigo, shownGiants, shownLittleGiant, { camera: shown.camera, body: shown.body, hands: shown.hands, aspect: output.width / output.height, blend, span: drawnSpan, detail, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: ownBodyShown() }, { pressing: sand, beds: sandPlaces.beds(), pressed: sandPlaces.active(), giantPrints: trodden.shown(eyesThrough(shown.camera.eye, pair)) }, ripples, gateways(), digging.view(), sanctuaries.shown(pair), { prism: motion.prism(), glass, treeRage: stormLight(stormHere().share), whiteness: Math.max(ending.light(), revealing.whiteness()), clues: clues.stones(), revealing: revealing.shown(blend), caves: adventure.isSeated() ? undefined : caveView, roots: adventure.isSeated() ? undefined : rootsView, newts: newtsShown(), bats: batsShown(), book: bookShown(), bookTakenAt, drops: caverns.falling(-STEP_SECONDS * (1 - blend)), traces: classroom.traces(seconds - drawnSpan * (1 - blend)) }, { ...skyFlock.shown(blend), medusas: [...shoal.poses(blend), ...visit.poses(blend)], nightwings: nightwings.shown(blend) }, adventure.shown(blend, shown.camera, output.width / output.height), forest.plots(), { rows: boatsShown(), casting: boating.casting(shown.camera.eye, seconds) }, timbersShown(), gliderShown(), heldBookShown());
   };
   const drawInto = (output: GPUTexture, skips: ReadonlySet<PassName> = new Set(), detail = 1): void => {
     const skipped = adventure.isSeated() || laboratory.isOpen() || ownBodyShown() === 0 ? new Set([...skips, 'figure' as const]) : skips;

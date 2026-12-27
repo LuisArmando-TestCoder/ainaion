@@ -35,7 +35,7 @@ export function createRoomScene(device: GPUDevice, pass: WhiteRoomPass, room: Wh
   const { simulation } = room;
   let heading = entrance.facing;
   let isBeingSteered = false;
-  const snapshot = (): Snapshot => ({ body: simulation.body(), hands: simulation.hands(), camera: isBeingSteered ? camera.pose() : entrance.seen(camera.pose(), simulation.walker().position) });
+  const snapshot = (): Snapshot => ({ body: room.body(), hands: simulation.hands(), camera: isBeingSteered ? camera.pose() : entrance.seen(camera.pose(), simulation.walker().position) });
   const awaited = { ...simulation.walker(), position: entrance.mark, forward: entrance.facing };
   const awaitBeing = (seconds: number): void => {
     camera.update(awaited, { heading, yaw: entrance.look.aside, pitch: -entrance.look.up, zoom: 1, resting: true }, seconds);

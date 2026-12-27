@@ -2,7 +2,7 @@
 import { add, cross, mix, normalize, rotateAround, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Side } from './anatomy.ts';
 import { FIGURE_REST } from './figure-rig.ts';
-import { FINGERS, HAND_REST, PHALANGES, type Finger } from './hand-rig.ts';
+import { FINGERS, HAND_REST, PHALANGES, type Finger, type HandRest } from './hand-rig.ts';
 
 export type FingerFold = readonly [number, number, number];
 export type HandShape = Readonly<Record<Finger, FingerFold>> & { readonly across: number };
@@ -52,31 +52,35 @@ function about(pivot: Vec3, axis: Vec3, angle: number): Rigid {
   return { rotation, translation: sub(pivot, turnedBy(rotation, pivot)) };
 }
 
-const directionOf = (finger: Finger, phalanx: number): Vec3 => normalize(sub(HAND_REST[finger][phalanx + 1]!, HAND_REST[finger][phalanx]!));
-
-function foldAxis(finger: Finger, phalanx: number): Vec3 {
+function foldAxis(rest: HandRest, finger: Finger, phalanx: number): Vec3 {
   const toward = finger === 'thumb' ? normalize(add(TOWARD_PINKY, scale(PALM_DOWN, 0.35))) : PALM_DOWN;
-  return normalize(cross(directionOf(finger, phalanx), toward));
+  return normalize(cross(normalize(sub(rest[finger][phalanx + 1]!, rest[finger][phalanx]!)), toward));
 }
 
-const FOLD_AXES = Object.fromEntries(FINGERS.map((finger) => [finger, PHALANGES.map((phalanx) => foldAxis(finger, phalanx))])) as unknown as Readonly<Record<Finger, readonly Vec3[]>>;
 const UNMOVED: Rigid = { rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], translation: [0, 0, 0] };
 
-export function foldedFinger(finger: Finger, shape: HandShape): readonly [Rigid, Rigid, Rigid] {
-  let carried = finger === 'thumb' ? about(HAND_REST.thumb[0], ALONG_ARM, shape.across) : UNMOVED;
-  return PHALANGES.map((phalanx) => {
-    carried = after(about(HAND_REST[finger][phalanx]!, FOLD_AXES[finger][phalanx]!, shape[finger][phalanx]!), carried);
-    return carried;
-  }) as unknown as readonly [Rigid, Rigid, Rigid];
+export type FingerFolding = (finger: Finger, shape: HandShape) => readonly [Rigid, Rigid, Rigid];
+
+export function createFingerFolding(rest: HandRest): FingerFolding {
+  const axes = Object.fromEntries(FINGERS.map((finger) => [finger, PHALANGES.map((phalanx) => foldAxis(rest, finger, phalanx))])) as unknown as Readonly<Record<Finger, readonly Vec3[]>>;
+  return (finger, shape) => {
+    let carried = finger === 'thumb' ? about(rest.thumb[0], ALONG_ARM, shape.across) : UNMOVED;
+    return PHALANGES.map((phalanx) => {
+      carried = after(about(rest[finger][phalanx]!, axes[finger][phalanx]!, shape[finger][phalanx]!), carried);
+      return carried;
+    }) as unknown as readonly [Rigid, Rigid, Rigid];
+  };
 }
+
+export const foldedFinger = createFingerFolding(HAND_REST);
 
 export function mirrored({ rotation, translation }: Rigid): Rigid {
   const [a, b, c, d, e, f, g, h, i] = rotation as unknown as [number, number, number, number, number, number, number, number, number];
   return { rotation: [a, -b, -c, -d, e, f, -g, h, i], translation: [-translation[0], translation[1], translation[2]] };
 }
 
-export function fingersOf(hand: Rigid, shape: HandShape, side: Side): readonly Rigid[] {
-  return FINGERS.flatMap((finger) => foldedFinger(finger, shape).map((bone) => after(side === 'R' ? bone : mirrored(bone), hand)));
+export function fingersOf(hand: Rigid, shape: HandShape, side: Side, folded: FingerFolding): readonly Rigid[] {
+  return FINGERS.flatMap((finger) => folded(finger, shape).map((bone) => after(side === 'R' ? bone : mirrored(bone), hand)));
 }
 
 export function palmOf(hand: readonly number[]): Vec3 {

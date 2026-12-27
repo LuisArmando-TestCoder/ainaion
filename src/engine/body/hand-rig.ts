@@ -1,4 +1,4 @@
-/** @central The bones of the hands at rest, measured on the being's own mesh with the arms straight out and the palms down. Each finger is four points from the knuckle to the tip, given for the right hand; the left is its mirror. scripts/rig-hands.mjs binds the skin of assets/figure.bin to them, and DRAWN_BONES is the order in which every drawn bone is packed: the ragdoll skeleton first, then for each hand the turning forearm and the fingers. */
+/** @central The bones of the hands at rest, measured on the male mesh with the arms straight out and the palms down; female-rig.ts holds those of the female body, read from its model. Each finger is four points from the knuckle to the tip, given for the right hand; the left is its mirror. scripts/rig-hands.mjs binds the skin of each body to its own, and DRAWN_BONES is the order in which every drawn bone is packed: the ragdoll skeleton first, then for each hand the turning forearm and the fingers. */
 import type { Vec3 } from '../math/vec3.ts';
 import type { Side } from './anatomy.ts';
 import { FIGURE_BONES } from './figure-rig.ts';
@@ -7,7 +7,9 @@ export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
 export type Finger = (typeof FINGERS)[number];
 export type FingerPoints = readonly [Vec3, Vec3, Vec3, Vec3];
 
-export const HAND_REST: Readonly<Record<Finger, FingerPoints>> = {
+export type HandRest = Readonly<Record<Finger, FingerPoints>>;
+
+export const HAND_REST: HandRest = {
   thumb: [[0.668, 1.313, 0.017], [0.708, 1.301, 0.0365], [0.737, 1.283, 0.0485], [0.763, 1.2735, 0.0645]],
   index: [[0.738, 1.326, 0.0205], [0.79, 1.316, 0.0295], [0.819, 1.3085, 0.0344], [0.843, 1.3, 0.038]],
   middle: [[0.74, 1.328, -0.0085], [0.8, 1.3205, -0.0025], [0.832, 1.308, 0.0018], [0.8575, 1.3012, 0.0045]],

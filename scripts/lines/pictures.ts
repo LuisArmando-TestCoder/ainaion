@@ -1,6 +1,7 @@
 /** @central One picture for every entry of the menu, arranged from the world's own low-poly forms. A picture names its form, how long one round of its movement takes, whether it turns all the way or only sways, and what moves it when that is not time. To give a new entry its picture, add it here under the entry's group and name. */
 import type { Vec3 } from '../../src/engine/math/index.ts';
 import { figurePart, flownBy, giant, leaping, sliding, standingStill, walking, wendigo, whale } from './beings.ts';
+import type { BodyName } from '../../src/engine/body/index.ts';
 import type { CheatHour, CheatPlace } from '../../src/app/cheats.ts';
 import type { Switch } from '../../src/app/menu-panel.ts';
 import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.ts';
@@ -443,6 +444,7 @@ export const PICTURES = {
     speed: () => picture(joined(dial(), needle((share) => 0.55 + 0.2 * Math.sin(TURN * share) * Math.cos(Math.PI * share))), sky),
   },
   act: { resume: () => picture(joined(standing(walking(1.5, 620), 1.7), circle([0, 0, 0], 0.6, 32, 'y')), { ...alive, seconds: 2 }), restart: () => picture(again(), { pitch: 0.42, seconds: 9 }), laboratory: () => picture(waterMolecule(), { pitch: 0.24 }), classroom: () => picture(roundTheWorld(), { pitch: 0.42, seconds: 5, sways: true }) },
+  body: { female: () => picture(standing(standingStill(620, 'female'), 1.6), { ...alive, seconds: 7.3 }), male: () => picture(standing(standingStill(620, 'male'), 1.7), { ...alive, seconds: 7.3 }) },
   key: {
     laboratory: () => picture(waterMolecule(), { pitch: 0.24 }),
     move: () => picture(move(), { pitch: 0.34, seconds: 1.9 }),
@@ -464,4 +466,4 @@ export const PICTURES = {
     speedometer: () => picture(joined(dial(), needle((share) => share)), { beat: 'pace', sways: true, pitch: 0.08 }),
     world: () => picture(world(), { pitch: 0.3 }),
   },
-} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly key: Pictured; readonly picture: Pictured };
+} as const satisfies { readonly place: Pictured<CheatPlace>; readonly hour: Pictured<CheatHour>; readonly cheat: Pictured<Switch>; readonly night: Pictured; readonly act: Pictured; readonly body: Pictured<BodyName>; readonly key: Pictured; readonly picture: Pictured };

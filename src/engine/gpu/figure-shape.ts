@@ -1,4 +1,5 @@
-/** @central The being's shape on the GPU: its mesh and the bones that pose it. It is uploaded once and shared by everyone who draws the being, the world and the white room. */
+/** @central The being's shape on the GPU: the mesh of every body it can wear and the bones that pose whichever it wears. It is uploaded once and shared by everyone who draws the being, the world and the white room, so `wear` changes the body everywhere at once. */
+import type { BodyName } from '../body/bodies.ts';
 import { restNormals, FIGURE_VERTEX_BYTES, type FigureMesh } from '../body/figure-mesh.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 
@@ -6,8 +7,16 @@ export interface FigureShape {
   readonly boneCount: number;
   readonly boneLayout: GPUBindGroupLayout;
   readonly boneGroup: GPUBindGroup;
+  readonly wear: (body: BodyName) => void;
   readonly pose: (bones: Float32Array) => void;
   readonly draw: (pass: GPURenderPassEncoder) => void;
+}
+
+interface Uploaded {
+  readonly vertices: readonly GPUBuffer[];
+  readonly indices: GPUBuffer;
+  readonly format: GPUIndexFormat;
+  readonly count: number;
 }
 
 export const FIGURE_VERTEX_BUFFERS: readonly GPUVertexBufferLayout[] = [
@@ -23,26 +32,38 @@ export const FIGURE_VERTEX_BUFFERS: readonly GPUVertexBufferLayout[] = [
   },
 ];
 
-export function createFigureShape(device: GPUDevice, mesh: FigureMesh, boneCount: number): FigureShape {
+export function createFigureShape(device: GPUDevice, meshes: Readonly<Record<BodyName, FigureMesh>>, first: BodyName, boneCount: number): FigureShape {
   const filled = (label: string, data: ArrayBufferView, usage: GPUBufferUsageFlags): GPUBuffer => {
     const size = Math.ceil(data.byteLength / 4) * 4;
     const buffer = device.createBuffer({ label, size, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data.buffer, data.byteOffset, size);
     return buffer;
   };
-  const buffers = [filled('figure positions', mesh.positions, GPUBufferUsage.VERTEX), filled('figure normals', restNormals(mesh), GPUBufferUsage.VERTEX), filled('figure skin', mesh.attributes, GPUBufferUsage.VERTEX)];
-  const indices = filled('figure indices', mesh.indices, GPUBufferUsage.INDEX);
+  const uploaded = (name: BodyName): Uploaded => {
+    const mesh = meshes[name];
+    return {
+      vertices: [filled(`${name} positions`, mesh.positions, GPUBufferUsage.VERTEX), filled(`${name} normals`, restNormals(mesh), GPUBufferUsage.VERTEX), filled(`${name} skin`, mesh.attributes, GPUBufferUsage.VERTEX)],
+      indices: filled(`${name} indices`, mesh.indices, GPUBufferUsage.INDEX),
+      format: mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32',
+      count: mesh.indexCount,
+    };
+  };
+  const bodies: Readonly<Record<BodyName, Uploaded>> = { female: uploaded('female'), male: uploaded('male') };
+  let worn = bodies[first];
   const bones = device.createBuffer({ label: 'figure bones', size: boneCount * DUAL_QUATERNION_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boneLayout = device.createBindGroupLayout({ label: 'figure bones', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   return {
     boneCount,
     boneLayout,
     boneGroup: device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bones } }] }),
+    wear: (body) => {
+      worn = bodies[body];
+    },
     pose: (frames) => device.queue.writeBuffer(bones, 0, frames.buffer, frames.byteOffset, frames.byteLength),
     draw: (pass) => {
-      buffers.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
-      pass.setIndexBuffer(indices, mesh.indices instanceof Uint16Array ? 'uint16' : 'uint32');
-      pass.drawIndexed(mesh.indexCount);
+      worn.vertices.forEach((buffer, slot) => pass.setVertexBuffer(slot, buffer));
+      pass.setIndexBuffer(worn.indices, worn.format);
+      pass.drawIndexed(worn.count);
     },
   };
 }

@@ -1,7 +1,7 @@
-/** @central The living meshes of the world as low-poly forms in motion: the being in any pose, the Wendigo, the white giant and the space whale. Each is simplified from the very mesh the world draws, and moved by the very code that moves it there. */
+/** @central The living meshes of the world as low-poly forms in motion: the being in any pose and in either of its bodies, the Wendigo, the white giant and the space whale. Each is simplified from the very mesh the world draws, and moved by the very code that moves it there. */
 import { readFileSync } from 'node:fs';
 import { acrobatic, type Feat, FLAT_GROUND, glidingStance, reachedPose, slidden, targetPose } from '../../src/engine/anim/index.ts';
-import { boneDualQuaternions, type BodyPose, DRAWN_BONES, FIGURE_VERTEX_BYTES, parseFigureMesh, skinVertex } from '../../src/engine/body/index.ts';
+import { BODIES, type BodyName, type BodyPose, createFitting, createSkinning, DRAWN_BONES, FIGURE_VERTEX_BYTES, FIRST_BODY, parseFigureMesh, skinVertex, type Touching } from '../../src/engine/body/index.ts';
 import { createGiantBody } from '../../src/engine/life/giant/body.ts';
 import { frameTurn, type GiantTerrain } from '../../src/engine/life/giant/gait.ts';
 import { strideMetres, GIANT } from '../../src/engine/life/giant/plan.ts';
@@ -44,29 +44,37 @@ function swung({ form, bonesOf }: Skin, carries: readonly Carry[]): Form {
   return { ...form, frames: carries.map((carry) => points.map((point, corner) => held[corner]!.reduce<Vec3>((sum, [bone, weight]) => add(sum, scale(carry(bone, point), weight)), [0, 0, 0]))) };
 }
 
-const figure = parseFigureMesh(new Uint8Array(readFileSync('assets/figure.bin')));
-const figurePoints = strided(figure.positions, 3);
+const drawnBody = (name: BodyName, path: string) => {
+  const figure = parseFigureMesh(new Uint8Array(readFileSync(path)));
+  return { figure, points: strided(figure.positions, 3), fit: createFitting(BODIES[name]), skinning: createSkinning(BODIES[name]) };
+};
+const DRAWN_BODIES = { female: drawnBody('female', 'assets/figure-female.bin'), male: drawnBody('male', 'assets/figure.bin') } as const satisfies Record<BodyName, unknown>;
+const ON_FEET: Touching = { hands: { L: 0, R: 0 }, feet: 1 };
+const BY_HANDS: Touching = { hands: { L: 1, R: 1 }, feet: 0 };
 const figureSkins = new Map<string, Skin>();
 
-function figureSkin(target: number, part = ''): Skin {
-  const known = figureSkins.get(`${target}${part}`);
+function figureSkin(target: number, part = '', body: BodyName = FIRST_BODY): Skin {
+  const { figure, points } = DRAWN_BODIES[body];
+  const key = `${body} ${target}${part}`;
+  const known = figureSkins.get(key);
   if (known) return known;
   const names = new RegExp(part);
   const mainBone = (vertex: number): string => String(DRAWN_BONES[figure.attributes[vertex * FIGURE_VERTEX_BYTES + 4]!]);
   const faces = Array.from({ length: figure.indexCount / 3 }, (_, face) => [0, 1, 2].map((corner) => figure.indices[face * 3 + corner]!)).filter((face) => face.every((vertex) => names.test(mainBone(vertex))));
-  const skin = skinOf(figurePoints, faces.flat(), figure.attributes, FIGURE_VERTEX_BYTES, 4, target);
-  figureSkins.set(`${target}${part}`, skin);
+  const skin = skinOf(points, faces.flat(), figure.attributes, FIGURE_VERTEX_BYTES, 4, target);
+  figureSkins.set(key, skin);
   return skin;
 }
 
-export function figureIn(poses: readonly BodyPose[], target = 420): Form {
-  const skin = figureSkin(target);
+export function figureIn(poses: readonly BodyPose[], target = 420, { body = FIRST_BODY, touching = ON_FEET }: { readonly body?: BodyName; readonly touching?: Touching } = {}): Form {
+  const skin = figureSkin(target, '', body);
+  const { fit, skinning } = DRAWN_BODIES[body];
   const points = skin.form.frames[0]!;
   const held = points.map((_, corner) => skin.bonesOf(corner));
   return {
     ...skin.form,
     frames: poses.map((pose) => {
-      const packed = boneDualQuaternions(pose);
+      const packed = skinning.boneDualQuaternions(fit(pose, touching));
       return points.map((point, corner) => skinVertex(packed, { bones: held[corner]!.map(([bone]) => bone), weights: held[corner]!.map(([, weight]) => weight) }, point));
     }),
   };
@@ -74,12 +82,12 @@ export function figureIn(poses: readonly BodyPose[], target = 420): Form {
 
 export function flownBy(target?: number): Form {
   const { pose } = reachedPose(glidingStance({ prone: 1, sway: 0, shift: [0, 0, 0], grips: { L: barGrip(-1, 1), R: barGrip(1, 1) } }));
-  return figureIn([pose], target);
+  return figureIn([pose], target, { touching: BY_HANDS });
 }
 
 export const figurePart = (part: string, target: number): Form => figureSkin(target, part).form;
 export const walking = (speed: number, target?: number): Form => figureIn(round((share) => targetPose(share, speed)), target);
-export const standingStill = (target?: number): Form => figureIn(round((share) => targetPose(0, 0, undefined, undefined, share * 7.3)), target);
+export const standingStill = (target?: number, body?: BodyName): Form => figureIn(round((share) => targetPose(0, 0, undefined, undefined, share * 7.3)), target, body && { body });
 export const sliding = (): Form => figureIn(round((share) => slidden({ aside: 0.12 * Math.sin(2 * Math.PI * share), ahead: 0, edge: 0, dig: 0, lead: 'L', sunk: 0 }, FLAT_GROUND)));
 export const leaping = (): Form =>
   figureIn(round((share) => {
