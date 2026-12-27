@@ -172,5 +172,7 @@ export * from './roots/root-ground.ts';
 export * from './roots/root-shape.ts';
 export * from './roots/root-space.ts';
 export * from './roots/root-view.ts';
+export * from './roots/rooms.ts';
+export * from './script/room-messages.ts';
 export { planRoots, type Root, type RootPlan, ROOTS } from './roots/root-plan.ts';
 export { HOLLOW, type Hollow, hollowBeside, type HollowWish } from './roots/hollow.ts';

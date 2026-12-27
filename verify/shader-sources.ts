@@ -4,7 +4,9 @@ import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.t
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
-import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, ROOTS_STONE_WGSL } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { planRoots } from '../src/engine/world/roots/root-plan.ts';
+import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { caveMouthWgsl } from '../src/engine/gpu/shaders/cave-mouth.wgsl.ts';
 import { GALLERY_WGSL } from '../src/engine/gpu/shaders/gallery.wgsl.ts';
@@ -93,6 +95,7 @@ import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts'
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
+const { rooms: ROOMS_PLANNED } = planRoots();
 
 export const SHADERS: Readonly<Record<string, string>> = {
   terrain: terrainWgsl(SEED),
@@ -112,7 +115,9 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'held book': heldBookWgsl(SEED),
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
-  'stone roots': ROOTS_STONE_WGSL,
+  'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED)),
+  'room lamps': roomLampWgsl(ROOMS_PLANNED),
+  'room writing': ROOM_WRITING_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   'root mist': ROOTS_AIR_WGSL,
   'cave bats': BAT_WGSL,

@@ -25,14 +25,34 @@ await mkdir(folder, { recursive: true });
 const { up, across, inward, radius, foot } = await page.evaluate(async () => { const r = window.ainaion.roots(); await r.open(); return { ...r, open: 0 }; });
 const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
 const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
-const { way } = planRoots();
+const { way, rooms } = planRoots();
+const ROOM_VIEWS = { footprints: [0, 1], evenings: [1, 1], fwords: [0, 0], ewords: [1, 0], fsteps: [0, 2], eabove: [1, 2], fdoor: [0, 3], edoor: [1, 3], echosen: [1, 4], fpair: [0, 5] };
 const along = (share) => { const i = Math.floor(share * (way.points.length - 2)); return [way.points[i].at, way.points[i + 1].at]; };
+const chosenViews = (all, heart, wide, tall, inTo) => {
+  const chosen = all[1].evenings.find(({ isChosen }) => isChosen).toward;
+  const reach = ([x, y, z]) => add(heart, [x * wide, y * tall, z * wide]);
+  return [[heart, add(heart, [0, 2, 0]), reach(chosen)], [add(heart, scale(inTo, 2)), add(heart, add(scale(inTo, 0.5), [0, 1.1, 0])), add(heart, scale(inTo, -0.1))]];
+};
 const sceneOf = (name) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
   if (kind === 'entry') return { stand: [0, 0.5, 3], face: [0, 0, 1] };
   if (kind === 'way') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a) }; }
   if (kind === 'free') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a), eye: inRoots(add(a, [0, 9, 0])), target: inRoots(add(add(a, [0, 6, 0]), sub(b, a))) }; }
   if (kind === 'macro') return { stand: [0, 0.5, 3], face: [0, 0, 1], eye: inRoots([95, 25, 60]), target: inRoots([0, -40, 118]) };
+  if (kind in ROOM_VIEWS) {
+    const [{ away, hollow: { door, heart, radius: wide, tall } }, view] = [rooms[ROOM_VIEWS[kind][0]], ROOM_VIEWS[kind][1]];
+    const from = (metres, high) => add(heart, [away[0] * metres, high, away[1] * metres]);
+    const inTo = normalize([heart[0] - door[0], 0, heart[2] - door[2]]);
+    const beside = add(heart, scale(inTo, -wide * 0.55));
+    const [stand, eye, target] = [
+      [from(0.4, 0), from(-wide * 0.35, 1.7), from(wide, 1.5)],
+      [beside, add(heart, add(scale(inTo, -wide * 0.8), [0, 1.9, 0])), add(heart, add(scale(inTo, wide * 0.6), [0, kind === 'evenings' ? tall * 0.55 : 0.2, 0]))],
+      kind === 'eabove' ? [from(-1, 0), from(-wide * 0.5, 1.2), from(wide * 0.1, tall)] : [add(heart, scale(inTo, 2.5)), add(heart, add(scale(inTo, 1.1), [0, 1.9, 0])), add(heart, scale(inTo, -0.7))],
+      [door, add(door, add(scale(inTo, -1.5), [0, 2.2, 0])), add(heart, [0, 1, 0])],
+      ...chosenViews(rooms, heart, wide, tall, inTo),
+    ][view];
+    return { stand: add(stand, [0, 0.5, 0]), face: inTo, eye: inRoots(eye), target: inRoots(target) };
+  }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };
   throw new Error(name);

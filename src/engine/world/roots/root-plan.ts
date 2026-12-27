@@ -1,6 +1,7 @@
 /** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. The trunk hangs in the mist above, the steep roots come down from it, the broad ones wind round it slowly enough to walk on, arches leave one root and join another, and all of them end in the floor of the deep, where two rows of ribs make the hall that leads to the caves. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
 import type { Hollow } from './hollow.ts';
+import { planRooms, type Room } from './rooms.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
 export type Spot = readonly [x: number, y: number, z: number];
@@ -41,6 +42,7 @@ export interface RootPlan {
   readonly roots: readonly Root[];
   readonly way: Root;
   readonly pass: Spot;
+  readonly rooms: readonly Room[];
   readonly hollows: readonly Hollow[];
 }
 
@@ -263,5 +265,6 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const joined = [way, ...steep, ...winding];
   const [x, middle] = ROOTS.heart;
   const end = middle + ROOTS.end;
-  return { way, roots: [buttress, way, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)], pass: [x, floorUnder(x, end), end], hollows: [] };
+  const rooms = planRooms(way);
+  return { way, roots: [buttress, way, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)], pass: [x, floorUnder(x, end), end], rooms, hollows: rooms.map(({ hollow }) => hollow) };
 }

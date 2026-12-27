@@ -3,17 +3,22 @@ import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frust
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot } from '../math/vec3.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
+import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
+import { planRoots } from '../world/roots/root-plan.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { ROOTS_AIR_WGSL, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, ROOTS_STONE_WGSL } from './shaders/roots.wgsl.ts';
+import { ROOTS_AIR_WGSL, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
+import { ROOM_LAMP_VERTICES, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from './shaders/rooms.wgsl.ts';
+import { PAINTED } from './book-drawer.ts';
+import { signPicture } from './sign-picture.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 235, dayFrom: -0.25, dayTo: 0.3 } as const;
+export const ROOTS_SEEN = { stone: 235, rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
 
 export interface RootsPass {
   readonly fill: (load: RootLoad) => void;
@@ -26,6 +31,7 @@ export interface RootsPass {
 
 export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space }: RootsView): RootsPass {
   const label = 'stone roots';
+  const { rooms } = planRoots();
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const frame = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const frameData = new Float32Array(ROOTS_FRAME.floats);
@@ -44,7 +50,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
-  const [stoneModule, grassModule, airModule] = [['stone roots', ROOTS_STONE_WGSL], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms))], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
     label,
@@ -61,6 +67,26 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     fragment: { module: grassModule, entryPoint: 'grassFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
+  });
+  const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
+  const lamps = renderPipeline(device, {
+    label: 'room lamps',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
+    vertex: { module: lampModule, entryPoint: 'lampVertex' },
+    fragment: { module: lampModule, entryPoint: 'lampFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil,
+  });
+  const signLayout = device.createBindGroupLayout({ label: 'room writing', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
+  const signSampler = device.createSampler({ label: 'room writing', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
+  const writingModule = device.createShaderModule({ label: 'room writing', code: ROOM_WRITING_WGSL });
+  const writing = renderPipeline(device, {
+    label: 'room writing',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, signLayout] }),
+    vertex: { module: writingModule, entryPoint: 'writingVertex', buffers: [{ arrayStride: WRITING_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x2' }] }] },
+    fragment: { module: writingModule, entryPoint: 'writingFragment', targets: [{ format: SCENE_FORMAT, blend: PAINTED }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater', depthBias: 4, depthBiasSlopeScale: 1 },
   });
   const air = renderPipeline(device, {
     label: 'root air',
@@ -82,18 +108,21 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  let shown: { readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[] } | undefined;
+  let shown: { readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
 
   return {
     isFilled: () => shown !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tufts, tiles }) => {
+    fill: ({ vertices, skin, tufts, tiles, signs, writing: laid }) => {
       shown = {
         vertices: filled(vertices, GPUBufferUsage.VERTEX),
         indices: filled(skin.triangles, GPUBufferUsage.INDEX),
         tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: filled(tufts, GPUBufferUsage.STORAGE) } }] }),
         tiles,
+        signs: device.createBindGroup({ label: 'room writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
+        written: filled(laid.vertices, GPUBufferUsage.VERTEX),
+        runs: laid.runs,
       };
     },
     look: (view, seen) => {
@@ -127,6 +156,20 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         const kept = Math.ceil(tile.tufts * Math.min(1, (whole / Math.max(metresTo(tile), 0.1) + 0.06) * 1.35));
         pass.draw(blades * 6, kept, 0, tile.firstTuft);
         triangles += blades * 2 * kept;
+      }
+      rooms.forEach(({ hollow: { heart, radius } }, which) => {
+        if (distanceBetween(heart, eye) > ROOTS_SEEN.rooms + radius || !sphereTouches(planes, space.worldOf(heart), radius)) return;
+        pass.setPipeline(lamps.now);
+        pass.draw(ROOM_LAMP_VERTICES, 1, 0, which);
+        triangles += ROOM_LAMP_VERTICES / 3;
+      });
+      for (const { centre, radius, first, count } of shown.runs) {
+        if (distanceBetween(centre, eye) > ROOTS_SEEN.rooms || !sphereTouches(planes, space.worldOf(centre), radius)) continue;
+        pass.setPipeline(writing.now);
+        pass.setBindGroup(1, shown.signs);
+        pass.setVertexBuffer(0, shown.written);
+        pass.draw(count, 1, first);
+        triangles += count / 3;
       }
       return triangles;
     },

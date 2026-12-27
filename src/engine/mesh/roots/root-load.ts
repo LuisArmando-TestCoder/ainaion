@@ -4,9 +4,14 @@ import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSkin } from '../../world/roots/root-ground.ts';
 import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
+import { roomHolding, writeInRoom } from '../../world/roots/rooms.ts';
+import { CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
+import type { RockSkin } from '../cave/cave-load.ts';
+import { layWriting, WRITING_VERTEX_FLOATS, type WritingMesh } from '../cave/writing-mesh.ts';
+import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { type RootSolid, skinRootsPatiently } from './root-mesh.ts';
 
-export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], grass: { perSquare: 11, levelFrom: 0.86, seed: 41 }, pause: 4096 } as const;
+export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], grass: { perSquare: 11, levelFrom: 0.86, keepsFromRooms: 1.6, seed: 41 }, pause: 4096 } as const;
 export const ROOT_VERTEX_BYTES = 16;
 export const ROOT_TUFT_FLOATS = 8;
 
@@ -24,6 +29,8 @@ export interface RootLoad {
   readonly vertices: ArrayBuffer;
   readonly tufts: Float32Array<ArrayBuffer>;
   readonly tiles: readonly RootTile[];
+  readonly signs: SignAtlas;
+  readonly writing: WritingMesh;
 }
 
 function* dressedPatiently({ stone }: RootShape, { corners, normals }: RootSolid): Patient<ArrayBuffer> {
@@ -40,6 +47,24 @@ function* dressedPatiently({ stone }: RootShape, { corners, normals }: RootSolid
     if (index % ROOT_LOAD.pause === 0) yield;
   }
   return vertices;
+}
+
+function wallsNear([x, y, z]: Spot, reach: number, { corners, triangles }: RootSolid): RockSkin {
+  const isNear = (corner: number): boolean => Math.hypot(corners[corner * 3]! - x, corners[corner * 3 + 1]! - y, corners[corner * 3 + 2]! - z) < reach;
+  const own = new Map<number, number>();
+  const kept: number[] = [];
+  for (let at = 0; at < triangles.length; at += 3) {
+    const three = [triangles[at]!, triangles[at + 1]!, triangles[at + 2]!];
+    if (!three.every(isNear)) continue;
+    for (const corner of three) {
+      if (!own.has(corner)) own.set(corner, own.size);
+      kept.push(own.get(corner)!);
+    }
+  }
+  const stride = CAVE_VERTEX_BYTES / 4;
+  const places = new Float32Array(own.size * stride);
+  for (const [corner, index] of own) places.set(corners.subarray(corner * 3, corner * 3 + 3), index * stride);
+  return { vertices: places.buffer, triangles: Uint16Array.from(kept), tiles: [{ centre: [x, y, z], radius: reach, first: 0, count: kept.length, baseVertex: 0 }] };
 }
 
 function rankFrom(rows: number[], first: number): void {
@@ -78,7 +103,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
       }
       const [a, b, c] = own.map((corner) => corner * 3) as [number, number, number];
       const level = (normals[a + 1]! + normals[b + 1]! + normals[c + 1]!) / 3;
-      if (level < grass.levelFrom) return;
+      if (level < grass.levelFrom || roomHolding(shape.plan.rooms, [corners[a]!, corners[a + 1]!, corners[a + 2]!], ROOT_LOAD.grass.keepsFromRooms)) return;
       const flat = Math.abs((corners[b]! - corners[a]!) * (corners[c + 2]! - corners[a + 2]!) - (corners[b + 2]! - corners[a + 2]!) * (corners[c]! - corners[a]!)) / 2;
       const wanted = Math.floor(flat * grass.perSquare + dice());
       for (let tuft = 0; tuft < wanted; tuft++) {
@@ -93,7 +118,14 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
     tiles.push({ centre, radius: Math.hypot(...[0, 1, 2].map((axis) => high[axis]! - low[axis]!)) / 2, first, count: group.length * 3, firstTuft, tufts: rows.length / ROOT_TUFT_FLOATS - firstTuft });
     first += group.length * 3;
   }
-  return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted }, vertices, tufts: Float32Array.from(rows.length > 0 ? rows : [0, 0, 0, 0, 0, 0, 0, 0]), tiles };
+  yield;
+  const written = shape.plan.rooms.map((room) => layWriting(writeInRoom(room), wallsNear(room.hollow.heart, room.hollow.radius + 4, solid)));
+  const writing: WritingMesh = {
+    vertices: Float32Array.from(written.flatMap(({ vertices: own }) => [...own])),
+    runs: written.flatMap(({ runs }, which) => runs.map((run) => ({ ...run, first: run.first + written.slice(0, which).reduce((sum, { vertices: own }) => sum + own.length / WRITING_VERTEX_FLOATS, 0) }))),
+  };
+  const signs = yield* bakeSignsPatiently();
+  return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted }, vertices, tufts: Float32Array.from(rows.length > 0 ? rows : [0, 0, 0, 0, 0, 0, 0, 0]), tiles, signs, writing };
 }
 
-export const rootBuffersOf = ({ skin, vertices, tufts }: RootLoad): ArrayBuffer[] => [skin.corners.buffer, skin.triangles.buffer, vertices, tufts.buffer];
+export const rootBuffersOf = ({ skin, vertices, tufts, signs, writing }: RootLoad): ArrayBuffer[] => [...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices, tufts.buffer];

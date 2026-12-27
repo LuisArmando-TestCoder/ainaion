@@ -27,6 +27,8 @@ import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
 import { ROOT_LOAD } from '../engine/mesh/roots/root-load.ts';
 import { ROOT_MESH } from '../engine/mesh/roots/root-mesh.ts';
 import { RIFT_MESH } from '../engine/mesh/roots/rift-mesh.ts';
+import { EVENINGS, ROOM_THINGS, ROOMS } from '../engine/world/roots/rooms.ts';
+import { ROOM_MESSAGES } from '../engine/world/script/room-messages.ts';
 import { HOLLOW } from '../engine/world/roots/hollow.ts';
 import { RIFT } from '../engine/world/roots/rift.ts';
 import { ROOT_FOAM } from '../engine/world/roots/root-foam.ts';
@@ -37,6 +39,7 @@ import { ROOT_SPACE } from '../engine/world/roots/root-space.ts';
 import { ROOTS_SHELTER } from '../engine/world/roots/root-view.ts';
 import { HIGHLAND } from '../engine/physics/highland.ts';
 import { ROOTS_SEEN } from '../engine/gpu/roots-pass.ts';
+import { ROOM_LAMP, ROOM_LOOK } from '../engine/gpu/shaders/rooms.wgsl.ts';
 import { ROOTS_LOOK } from '../engine/gpu/shaders/roots.wgsl.ts';
 import { BAT_MESH, BAT_WING } from '../engine/mesh/cave/bat-mesh.ts';
 import { SCRIPT_SEEN } from '../engine/gpu/script-drawer.ts';
@@ -469,7 +472,7 @@ export const SETTINGS = {
   timber: { CANYON_ROUTE, TIMBER_PLAN, TIMBER, MATTER_OF, TIMBER_FLOORS, TIMBER_PLAY, BRIDGE_SWAY, BOARD_FALL, SHOVE, TIMBER_SEEN, TIMBER_LOOK, STAIRS_VIEW },
   bats: { BAT, BAT_LANE, BAT_AIMS, BAT_FIGURES, BAT_TIMES, BAT_SQUEAKS, BAT_MESH, BAT_WING, BAT_LOOK, BAT_VOICE, BAT_ECHO, BAT_PLAY, DODGE, DODGING, KNOWN_MOVES, POSTURE_RANGE },
   caves: { CAVE_VOICE, CAVE_ECHO, HALL_ECHO, CAVE_WILD, CAVE_SHELTER, CAVE, CAVE_ROCK, FILM_SILL, HOLLOWS, CAVE_CLIMATES, AIR_FOLLOWS, NEWT, NEWT_LIFE, CAVE_DENS, NEWT_JOINTS, CAVE_DRIPS, POOL_RINGS, FALLING_DROP, DROP, CAVE_FLOOR, CAVE_MOSS, GROWTH, PLANTING, CREATURES, MEDUSA_TOWER, MEDUSA_SWIRL, CAVE_MOUTH, CAVE_SITE, CAVE_SPACE, CAVERN, CAVE_MESH, MOUTH_MESH, CAVES_SEEN, MOUTH_SEEN, CAVE_LIGHT, CAVE_ROCK_LOOK, CAVE_MIRROR, WATER_FILM, MOSS_IN, CLIMBERS, GROWTH_LOOK, CAVE_AIR, MOUTH_LOOK, CAVE_PLAY },
-  stoneRoots: { ROOTS, ROOT_FOAM, ROOT_STONE, RIFT, HOLLOW, ROOT_SPACE, ROOT_GROUND, ROOTS_SHELTER, ROOT_LOAD, ROOT_MESH, RIFT_MESH, HIGHLAND, ROOTS_SEEN, ROOTS_LOOK },
+  stoneRoots: { ROOTS, ROOT_FOAM, ROOT_STONE, RIFT, HOLLOW, ROOMS, ROOM_THINGS, EVENINGS, ROOM_MESSAGES, ROOM_LOOK, ROOM_LAMP, ROOT_SPACE, ROOT_GROUND, ROOTS_SHELTER, ROOT_LOAD, ROOT_MESH, RIFT_MESH, HIGHLAND, ROOTS_SEEN, ROOTS_LOOK },
   caveWriting: { WALL_WRITING, TOWER_WRITING, DOME_WRITING, WRITING_LOOK, WRITING_MESH, SCRIPT_SEEN, SIGN_ATLAS, KNIT, PAINT, RIBBON },
   floatingBook: { BOOK, BOOK_WAYS, PAGE_BEND, BOOK_LOOK, FLOATING_LEANS, FLOATING_LOOK, TEXT_LIES, BOOK_MESH },
   carriedBook: { BOOK_GRIPS, IN_HANDS, BOOK_ARMS, BOOK_CARRYING, PAGE_TURNING, HELD_SEEN, HELD_LOOK, BOOK_PLAY },

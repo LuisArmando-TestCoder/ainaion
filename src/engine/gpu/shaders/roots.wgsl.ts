@@ -28,6 +28,8 @@ export const ROOTS_LOOK = {
 
 const { mist, grass } = ROOTS_LOOK;
 
+export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
+
 export const ROOTS_COMMON_WGSL = `
 ${FRAME.wgsl}
 ${ROOTS_FRAME.wgsl}
@@ -69,8 +71,9 @@ fn underBeing(local: vec3f) -> f32 {
 }
 `;
 
-export const ROOTS_STONE_WGSL = `
+export const rootsStoneWgsl = (rooms: string): string => `
 ${ROOTS_COMMON_WGSL}
+${rooms}
 struct StoneOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -117,7 +120,15 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
   let paint = mix(stone * (0.75 + 0.5 * speckle), plants, green);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.3, 0.36, 0.38) * max(n.y, 0.0) * in.open * roots.across.w;
-  return vec4f(paint * lit * underBeing(in.local) * 1.15, 1.0);
+  let outside = paint * lit * underBeing(in.local) * 1.15;
+  let flame = ${vec3([...LAMP_COLOUR])};
+  let room = roomAt(in.local);
+  if (room.which < 0) {
+    return vec4f(outside + paint * flame * lampOn(in.local, n), 1.0);
+  }
+  let own = roomPainted(room, in.local, smoothed);
+  let kept = own.color * (flame * lampOn(in.local, own.normal) + litByMist(own.normal, in.open) * 0.12 + 0.02) * underBeing(in.local) + own.glow;
+  return vec4f(mix(outside + paint * flame * lampOn(in.local, n), kept, room.share), 1.0);
 }
 `;
 
