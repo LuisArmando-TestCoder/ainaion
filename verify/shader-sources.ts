@@ -10,6 +10,7 @@ import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { caveMouthWgsl } from '../src/engine/gpu/shaders/cave-mouth.wgsl.ts';
@@ -126,6 +127,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   jungle: JUNGLE_WGSL,
+  floating: FLOATING_WGSL,
+  halos: FLOATING_HALO_WGSL,
   'root mist': ROOTS_AIR_WGSL,
   'cave bats': BAT_WGSL,
   'cave mouth': caveMouthWgsl(SEED),

@@ -3,6 +3,7 @@ import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frust
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipeline, type JungleDrawer } from './jungle-drawer.ts';
+import { createFloatingDrawer } from './floating-drawer.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
@@ -91,6 +92,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     depthStencil,
   });
   const jungle = createJunglePipeline(device, ownLayout);
+  const floating = createFloatingDrawer(device, ownLayout, screenLayout, space);
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
   const lamps = renderPipeline(device, {
     label: 'room lamps',
@@ -228,6 +230,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       drawPieces(shown.afar, ({ centre }) => distanceBetween(centre, eye) >= ROOTS_SEEN.whole);
       drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes);
+      triangles += floating.draw(pass, eye, planes);
       const { blades, seen, whole } = ROOTS_LOOK.grass;
       const { meadow } = shown;
       const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < seen);
@@ -280,6 +283,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setBindGroup(1, screenOf(scene));
       pass.setPipeline(air.now);
       pass.draw(3);
+      floating.drawHalos(pass);
       pass.end();
     },
   };

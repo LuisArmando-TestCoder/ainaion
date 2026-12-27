@@ -173,6 +173,7 @@ export * from './roots/root-foam.ts';
 export * from './roots/gorge.ts';
 export * from './roots/jungle.ts';
 export * from './roots/surface-light.ts';
+export * from './roots/floating.ts';
 export * from './roots/surface-views.ts';
 export * from './roots/trunks.ts';
 export * from './roots/root-ground.ts';

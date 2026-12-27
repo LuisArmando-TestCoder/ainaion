@@ -5,6 +5,8 @@ import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE, SALAR } from '../../world/roots/gorge.ts';
+import { HAZE_BELT } from '../../world/roots/floating.ts';
+import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
@@ -43,6 +45,7 @@ export const ROOTS_LOOK = {
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
+  belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: {
     hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
     globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
@@ -79,6 +82,12 @@ fn rootsWorld(local: vec3f) -> vec3f {
 
 fn rootsTurned(way: vec3f) -> vec3f {
   return roots.across.xyz * way.x + roots.up.xyz * way.y + roots.inward.xyz * way.z;
+}
+
+fn rootsLocal(world: vec3f) -> vec3f {
+  let far = length(world);
+  let toward = rootsWay(world / far);
+  return vec3f(toward.x / toward.y * roots.up.w, far - roots.up.w, toward.z / toward.y * roots.up.w);
 }
 
 fn rootsWay(way: vec3f) -> vec3f {
@@ -453,12 +462,6 @@ fn heavenToward(direction: vec3f) -> vec3f {
   return mix(beyond, globe.rgb * mix(1.0, ${f(jove.globe.brighterByDay)}, roots.across.w), globe.a) * air.transmittance + air.light * thin + hazeToward(rise) * (1.0 - 0.7 * roots.across.w);
 }
 
-fn rootsLocal(world: vec3f) -> vec3f {
-  let far = length(world);
-  let toward = rootsWay(world / far);
-  return vec3f(toward.x / toward.y * roots.up.w, far - roots.up.w, toward.z / toward.y * roots.up.w);
-}
-
 fn bankOver(eye: vec3f, there: vec3f, metres: f32) -> vec4f {
   let onPlain = 0.5 * (smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 45)}, abs(eye.x)) + smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 45)}, abs(there.x)));
   if (onPlain <= 0.0 || max(eye.y, there.y) < ${f(GORGE.rim - 30)}) {
@@ -491,6 +494,39 @@ fn raysThrough(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
   return roots.sunlight.rgb * lit * stride * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)}));
 }
 
+fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
+  let reach = ${vec3([...HAZE_BELT.reach])};
+  let origin = rootsWay(frame.camera.xyz - rootsWorld(${vec3([...HAZE_BELT.middle])})) / reach;
+  let way = rootsWay(direction) / reach;
+  let a = dot(way, way);
+  let b = dot(origin, way);
+  let inside = b * b - a * (dot(origin, origin) - 1.0);
+  if (inside <= 0.0) {
+    return vec4f(0.0);
+  }
+  let start = max((-b - sqrt(inside)) / a, 0.0);
+  let end = min((-b + sqrt(inside)) / a, metres);
+  if (end <= start) {
+    return vec4f(0.0);
+  }
+  let stride = (end - start) / ${f(ROOTS_LOOK.belt.steps)};
+  var passes = 1.0;
+  var light = vec3f(0.0);
+  let drift = vec3f(frame.camera.w * 0.006, 0.0, frame.camera.w * 0.004);
+  for (var step = 0; step < ${ROOTS_LOOK.belt.steps}; step++) {
+    let q = origin + way * (start + (f32(step) + jitter) * stride);
+    let p = q * reach * ${f(ROOTS_LOOK.belt.grain)} + drift;
+    let body = grainAt(p * vec3f(0.55, 1.1, 0.55)) * 0.62 + grainAt(p * vec3f(1.7, 3.1, 1.7) + 0.3) * 0.38;
+    let thick = smoothstep(0.36, 0.72, body + 0.16 * (1.0 - dot(q, q))) * smoothstep(1.0, 0.55, dot(q, q));
+    let taken = 1.0 - exp(-thick * stride * ${f(ROOTS_LOOK.belt.thick)});
+    let tone = grainAt(p * 0.7 + 0.6);
+    let shine = mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, smoothstep(0.35, 0.65, tone)) * pow(max(grainAt(p * 2.3 + 0.1), 0.0), 2.0) * ${f(ROOTS_LOOK.belt.gain)};
+    light += passes * taken * (${vec3([...ROOTS_LOOK.belt.dark])} + shine + roots.sunlight.rgb * ${f(ROOTS_LOOK.belt.sunlit)});
+    passes *= 1.0 - taken;
+  }
+  return vec4f(light, 1.0 - passes);
+}
+
 fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let wet = smoothstep(0.62, 0.95, saltAt(local.xz)) * (1.0 - smoothstep(0.12 + far * 0.0012, 0.3 + far * 0.0024, abs(local.y - ${f(SALAR.level)})));
@@ -510,7 +546,7 @@ fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f
     }
     let spot = vec2i(vec2f(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5) * frame.screen.xy);
     let depth = textureLoad(sceneDepth, spot, 0);
-    if (depth > at.z) {
+    if (depth > at.z && textureLoad(sceneColor, spot, 0).a < ${f(1 + BEING_MARK.afloat / 2)}) {
       let met = unproject(at.xy, depth);
       let behind = distance(frame.camera.xyz, world + mirrored * reach) - distance(frame.camera.xyz, met);
       if (length(met) > length(world) + 0.12 + far * 0.008 && behind < 0.5 + far * 0.012 + reach * 0.35) {
@@ -520,7 +556,7 @@ fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f
     }
     reach = reach * 1.2 + 0.05;
   }
-  let dry = smoothstep(0.62, 0.78, grainAt(vec3f(local.x, 0.0, local.z) * 0.0061 + 0.2)) * 0.75;
+  let dry = smoothstep(0.5, 0.72, billows(vec3f(local.x, 0.0, local.z) * 0.0061 + 0.2)) * 0.75;
   let grazing = pow(max(1.0 - max(dot(-direction, up), 0.0), 0.0), 3.0) * (1.0 - dry);
   return mix(under, seen, wet * mix(0.55 - 0.4 * dry, ${f(ROOTS_LOOK.salt.film)}, grazing));
 }
@@ -545,15 +581,19 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let sunk = mist.a * smoothstep(0.05, -0.12, rise);
     let open = mix(mix(sky, mist.rgb, sunk), plain.rgb, plain.a);
     let isLand = max(sunk, plain.a) > 0.5;
-    return vec4f(atMidnight(open + raysThrough(direction, metres, jitter), direction, metres, !isLand, false), scene.a);
+    let belt = beltOver(direction, select(4000.0, metres, isLand), jitter);
+    return vec4f(atMidnight(open + raysThrough(direction, metres, jitter), direction, metres, !isLand, false) * (1.0 - belt.a) + belt.rgb, scene.a);
   }
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
   let filmed = saltFilm(scene.rgb, world, local, direction);
   let bank = bankOver(roots.eye.xyz, local, metres);
-  let seen = mix(mix(filmed, bank.rgb, bank.a), mist.rgb, mist.a) + raysThrough(direction, metres, jitter);
+  let belt = beltOver(direction, metres, jitter);
+  let misted = mix(mix(filmed, bank.rgb, bank.a), mist.rgb, mist.a);
+  let seen = misted + raysThrough(direction, metres, jitter);
+  let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltAt(local.xz) > 0.8 && abs(local.y - ${f(SALAR.level)}) < 0.2;
-  return vec4f(atMidnight(seen, direction, metres, false, isFilm), scene.a);
+  return vec4f(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines) * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
 @fragment
