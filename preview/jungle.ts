@@ -70,7 +70,7 @@ const lineUp = (kind: JungleKind, forms: number): Jungle => {
   const [x0, z0] = [200, 90];
   const rows = Array.from({ length: forms }, (_, form) => {
     const [x, z] = [x0 + form * 70, z0];
-    return [x, plainAt(x, z), z, 0.4, 1, 0.35, 0.2, JUNGLE[kind].seen, 0, 0, 0, 1, ...groundRound([x, plainAt(x, z), z], JUNGLE_LAND.rootsReach, (east, _, north) => plainAt(east, north))];
+    return [x, plainAt(x, z), z, 0.4, 1, 0.35, 0.2, JUNGLE[kind].seen, 0, 0, 0, JUNGLE[kind].yields ? 1 : -1, ...groundRound([x, plainAt(x, z), z], JUNGLE_LAND.rootsReach, (east, _, north) => plainAt(east, north))];
   });
   return { rows: Float32Array.from(rows.flat()), trunks: new Float32Array(0), runs: rows.map((row, form) => ({ kind, form, centre: [row[0]!, row[1]!, row[2]!], radius: 130, first: form, count: 1 })) };
 };
@@ -80,6 +80,7 @@ export interface Shot {
   readonly target: readonly [x: number, over: number, z: number];
   readonly alone?: { readonly kind: JungleKind; readonly forms: number };
   readonly hidesGrass?: boolean;
+  readonly being?: readonly [x: number, z: number];
 }
 
 async function openStage() {
@@ -134,14 +135,14 @@ async function openStage() {
     device.queue.writeBuffer(buffer, 0, data);
   };
   const shoot = async (shot: Shot, width: number, height: number) => {
-    const { eye, target, alone, hidesGrass } = shot;
+    const { eye, target, alone, hidesGrass, being } = shot;
     const [from, to] = [standing(eye), standing(target)];
     const world = space.worldOf(from);
     const view = multiply(perspectiveReversedInfinite(STAGE.spread, width / height, STAGE.near), lookAt(world, space.worldOf(to), normalize(world)));
     const sun = normalize(STAGE.sun);
     const turned = normalize(add(add(scale(space.across, sun[0]), scale(space.up, sun[1])), scale(space.inward, sun[2])));
     write(FRAME, frame, { viewProjection: [...view], inverseViewProjection: [...invert(view)], camera: [...world, STAGE.seconds], sun: [...turned, 1], windCentre: [...space.up, 0], windEast: [...space.across, 0], clip: [0, 0, 0, 1], screen: [width, height, 0, 0] });
-    write(ROOTS_FRAME, roots, { up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 1], inward: [...space.inward, 1], eye: [...from, 0], being: [0, -900, 0, 0], sunWay: [...sun, 0], sunAcross: [...normalize([sun[2], 0, -sun[0]]), 0], sunlight: [...STAGE.sunlight, 1], skyFill: [...STAGE.sky, 0] });
+    write(ROOTS_FRAME, roots, { up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 1], inward: [...space.inward, 1], eye: [...from, 0], being: being ? [...standing([being[0], 0, being[1]]), 0] : [0, -900, 0, 0], sunWay: [...sun, 0], sunAcross: [...normalize([sun[2], 0, -sun[0]]), 0], sunlight: [...STAGE.sunlight, 1], skyFill: [...STAGE.sky, 0] });
     const target2d = (format: GPUTextureFormat): GPUTexture => device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const [color, depth, output] = [target2d(SCENE_FORMAT), target2d(DEPTH_FORMAT), createCaptureTexture(device, 'rgba8unorm', width, height)];
     const work = device.createCommandEncoder();

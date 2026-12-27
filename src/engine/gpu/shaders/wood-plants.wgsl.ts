@@ -1,15 +1,15 @@
 /** @central How the woods of a planet are drawn. Leaves have no mesh: each is one small folded blade that the vertex step bends out of a stored row. A plant far away shows only the first of its leaves, each made larger, so it keeps its shape and its colour while it costs little. A small compute step gives every plant its wind and its sunlight once. The painting is the meadow's, from woodland.wgsl.ts, and an old tree's crown is bent to the room that its neighbours leave it. */
 import { MATTER, SHAPE } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
-import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { CROWN_ROOM, OLD_TREE } from '../../world/woodland/index.ts';
+import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { BOW_WGSL, makesRoomWgsl, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
+import { BOW_WGSL, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
 import { SPRIG, SPRIG_WGSL } from './sprig.wgsl.ts';
@@ -21,7 +21,7 @@ export const WOOD_PAINT = {
   rocks: 0.45, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, casts: 0.7, fewerGrow: 0.52, tallest: 12,
   mossy: { bark: 0.14, stone: 0.42 }, moss: [0.104, 0.12, 0.018], stoneRelief: 0.075, detailUntil: 26,
   warms: { leaf: [1.45, 1.3, 0.4], petal: [1.1, 0.95, 0.9] }, behind: 0.42, peach: [0, 0.3, 0.18], openSky: [0.16, 0.84], deepSun: 0.4,
-  room: { clearsBeing: 0.75, clearedBy: 1.5, goneByLens: 0.25, clearOfLens: 0.8, looksFor: 30 }, caneGone: 0.5, shadeWide: 0.12,
+ parts: { least: 0.3, byLimber: 0.7, widest: 1.3 }, shadeWide: 0.12,
 } as const;
 
 export const WOOD_INSTANCE_FLOATS = 16;
@@ -148,7 +148,7 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   let bent = (toward * (1.0 + ${f(P.rocks)} * swing) + cross(up, toward) * 0.3 * swing) * strength * build.y;
   var bend = vec3f(0.0);
   if (plants[id.x].look.y == ${f(CROWNLESS.yields)}) {
-    bend = partFrom(frame.walker.xyz, foot, up);
+    bend = partOver(frame.walker.xyz, foot, up, clamp(${f(P.parts.least)} + ${f(P.parts.byLimber)} * build.w, 0.0, ${f(P.parts.widest)}));
   }
   let low = groundVisibility(foot + up * 0.4, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(foot + up * ${f(P.tallest)}, frame.sun.xyz, SHADOW_STEPS_FAR);
@@ -165,7 +165,7 @@ ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${PALETTE_BLEND_WGSL}
 ${WOODLAND_WGSL}
-${makesRoomWgsl(P.room)}
+${SIGHT_VEIL_WGSL}
 ${BOW_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<WoodPlant>;
 @group(1) @binding(1) var<storage, read> states: array<PlantState>;
@@ -196,7 +196,7 @@ struct SolidOut {
 fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
   let up = normalize(plant.foot.xyz);
   let over = state.bent.xyz * metresUp * metresUp / (metresUp + state.bent.w);
-  return over - up * dot(over, over) / (2.0 * max(metresUp, 0.05)) + bowAt(state.bend.xyz, up, max(metresUp, 0.0));
+  return over - up * dot(over, over) / (2.0 * max(metresUp, 0.05));
 }
 
 fn lightOn(state: PlantState, metresUp: f32) -> vec3f {
@@ -212,12 +212,12 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let part = leafCorner(index % LEAF_POINTS, shape);
   let up = normalize(plant.foot.xyz);
   let metresUp = leaf.at.y * plant.foot.w;
-  let along = woodTurned(plant, leaf.along.xyz);
-  let normal = woodTurned(plant, leaf.normal.xyz);
+  let along = turnedAt(woodTurned(plant, leaf.along.xyz), state.bend.xyz, up, state.bent.w, metresUp);
+  let normal = turnedAt(woodTurned(plant, leaf.normal.xyz), state.bend.xyz, up, state.bent.w, metresUp);
   let side = normalize(cross(normal, along));
-  let root = restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp);
+  let root = plant.foot.xyz + bowAt(restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp) - plant.foot.xyz, state.bend.xyz, up, state.bent.w);
   let grown = leafSize(plant, index / LEAF_POINTS);
-  let size = plant.foot.w * grown * roomLeftAt(root, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) * select(1.0, 0.0, cutAway(root));
+  let size = plant.foot.w * grown * select(1.0, 0.0, cutAway(root));
   let slims = select(1.0, pow(max(grown, 1.0), ${f(-SPRIG.slims)}), shape == ${SHAPE.sprig}u);
   let reach = vec2f(leaf.at.w, leaf.along.w * slims) * size;
   let beat = frame.camera.w * 4.6 + dot(leaf.at.xyz, vec3f(7.0, 9.0, 5.0)) + plant.ahead.w * 60.0;
@@ -234,17 +234,19 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   let metresUp = max(at.y, 0.0) * plant.foot.w;
   let matter = u32(at.w);
   var world = restOf(plant, at.xyz);
+  var normalTurned = woodTurned(plant, normal.xyz);
   if (matter != ${MATTER.stone}u) {
-    world += bentBy(state, plant, metresUp);
+    let up = normalize(plant.foot.xyz);
+    world = plant.foot.xyz + bowAt(world + bentBy(state, plant, metresUp) - plant.foot.xyz, state.bend.xyz, up, state.bent.w);
+    normalTurned = turnedAt(normalTurned, state.bend.xyz, up, state.bent.w, metresUp);
   }
-  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, woodTurned(plant, normal.xyz), paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(state, metresUp), matter);
+  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, normalTurned, paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(state, metresUp), matter);
 }
 
 fn openSky(n: vec3f, up: vec3f) -> vec3f {
   return skyFacing(n, up, frame.sun.xyz) * frame.shadeTint.rgb;
 }
 ${SPRIG_WGSL}
-${SIGHT_VEIL_WGSL}
 @fragment
 fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let isGap = isBetweenNeedles(in.part, fwidth(in.part));
@@ -288,7 +290,7 @@ fn gritOf(world: vec3f, near: f32) -> f32 {
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn solidLight(in: SolidOut) -> @location(0) vec4f {
-  if (cutAway(in.world) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z) || (in.matter == ${MATTER.cane}u && roomLeftAt(in.world, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) < ${f(P.caneGone)})) {
+  if (cutAway(in.world) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

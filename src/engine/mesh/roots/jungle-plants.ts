@@ -1,4 +1,4 @@
-/** @central The small bodies of the jungle's plants, each grown once and set down many times: tree ferns arch over giant leaves, and funnels wind upward and fold when one comes near. A body for far away has few and wide leaves. The giants have an engine of their own in jungle-trees.ts. */
+/** @central The small bodies of the jungle's plants, each grown once and set down many times: tree ferns arch over giant leaves, and funnels wind upward. A body for far away has few and wide leaves. The giants have an engine of their own in jungle-trees.ts. */
 import { add, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import type { JungleKind } from '../../world/roots/jungle.ts';
 import type { GiantKind } from '../../world/roots/jungle-trees.ts';

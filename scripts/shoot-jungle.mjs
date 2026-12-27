@@ -14,6 +14,10 @@ const VIEWS = {
   crown: { alone: { kind: 'umbrella', forms: 1 }, eye: [186, 34, 66], target: [204, 52, 91] },
   up: { alone: { kind: 'umbrella', forms: 1 }, eye: [192, 1.8, 78], target: [201, 34, 91] },
   far: { alone: { kind: 'umbrella', forms: 1 }, eye: [200, 6, -110], target: [200, 40, 90] },
+  leaves: { alone: { kind: 'parasol', forms: 1 }, eye: [200, 2.2, 83], target: [200, 0.9, 90], hidesGrass: true },
+  leavesPassed: { alone: { kind: 'parasol', forms: 1 }, eye: [200, 2.2, 83], target: [200, 0.9, 90], hidesGrass: true, being: [200.7, 90] },
+  palm: { alone: { kind: 'fern', forms: 1 }, eye: [200, 2.2, 80], target: [200, 2.6, 90], hidesGrass: true },
+  palmPassed: { alone: { kind: 'fern', forms: 1 }, eye: [200, 2.2, 80], target: [200, 2.6, 90], hidesGrass: true, being: [200.7, 90] },
   wild: { eye: [235, 1.9, 118], target: [300, 16, 60] }, deep: { eye: [230, 1.9, 60], target: [300, 14, 120] }, over: { eye: [165, 70, 0], target: [280, 30, 120] },
 };
 

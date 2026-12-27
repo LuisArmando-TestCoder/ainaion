@@ -36,7 +36,6 @@ export interface WoodLists {
 
 const CROWNS: Partial<Record<string, number>> = { fallenOak: 5, oldTree: 11, golden: 12, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
 
-const STANDS_FIRM: ReadonlySet<string> = new Set(['oldTree', 'golden', 'conifer', 'autumn', 'ivy']);
 const FINE: ReadonlySet<string> = new Set(['bottlebrush', 'threadleaf', 'dewdrop', 'bougainvillea']);
 
 const keepsOf = (kind: string, isCasting: boolean): number => {
@@ -115,12 +114,12 @@ export function createWoodLists(lyingOf: (plant: WoodPlant) => Lying | undefined
         seen.forEach(({ plant, share }) => {
           const { kind, size, wide, full, own, crown } = plant;
           const { middle, along } = lyingOf(plant) ?? upright(plant);
-          const { gives, beats, limber } = bendingOf(kind, full, own);
+          const { gives, beats, limber, yields } = bendingOf(kind, full, own);
           if (crown) {
             crowns = larger(crowns, (crowned + 1) * CROWN_FLOATS);
             crowns.set(crown, crowned * CROWN_FLOATS);
           }
-          plants.set([...middle, size, ...along, own, share, crown ? crowned : CROWNLESS[STANDS_FIRM.has(kind) || gives === 0 ? 'firm' : 'yields'], model.firstLeaf, Math.max(1, model.leaves), wide / size, gives, beats, limber], count * WOOD_INSTANCE_FLOATS);
+          plants.set([...middle, size, ...along, own, share, crown ? crowned : CROWNLESS[yields ? 'yields' : 'firm'], model.firstLeaf, Math.max(1, model.leaves), wide / size, gives, beats, limber], count * WOOD_INSTANCE_FLOATS);
           crowned += crown ? 1 : 0;
           count += 1;
         });

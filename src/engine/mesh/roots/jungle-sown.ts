@@ -76,7 +76,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
   };
   for (const { kind: name, spot: [x, y, z], size } of placed) {
     const kind = name as JungleKind;
-    const { seen, yields } = JUNGLE[kind];
+    const { seen, yields, stem } = JUNGLE[kind];
     const form = isGiant(kind) ? Math.floor(dice() * JUNGLE_TREES[kind].forms) : 0;
     const key = [kind, form, Math.floor(x / JUNGLE_SOWN.square), Math.floor(z / JUNGLE_SOWN.square)].join();
     const { clumps, inClump } = JUNGLE[kind];
@@ -88,6 +88,7 @@ export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Pa
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);
+    if (stem) trunks.push(x, y, z, stem * size);
     if (!isGiant(kind)) continue;
     for (const [out, over, girth] of postsFor(kind, form)) trunks.push(x + (out * Math.cos(turn) - over * Math.sin(turn)) * size, y, z + (out * Math.sin(turn) + over * Math.cos(turn)) * size, girth * size);
   }

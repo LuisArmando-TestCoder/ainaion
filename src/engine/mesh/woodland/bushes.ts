@@ -52,7 +52,7 @@ const around = ([right, over]: readonly [Vec3, Vec3], angle: number): Vec3 => ad
 const headingOf = (curve: Curve, share: number): Vec3 => normalize(sub(curve(Math.min(1, share + 0.04)), curve(Math.max(0, share - 0.04))));
 
 const arch = (from: Vec3, angle: number, reach: number, rise: number, falls: number): Curve => (share) => add(from, [Math.cos(angle) * reach * share ** 1.25, rise * share - falls * share ** 3, Math.sin(angle) * reach * share ** 1.25]);
-const twig = (parts: Parts, curve: Curve, pieces: number, girth: number, sides: number, paint: Paint): void => parts.tube(Array.from({ length: pieces + 1 }, (_, piece) => curve(piece / pieces)), (share) => girth * (1.08 - share), sides, paint, 'cane');
+const twig = (parts: Parts, curve: Curve, pieces: number, girth: number, sides: number, paint: Paint): void => parts.tube(Array.from({ length: pieces + 1 }, (_, piece) => curve(piece / pieces)), (share) => girth * (1.08 - share), sides, paint);
 
 function darkCore(parts: Parts, dice: Dice, middle: Vec3, reach: Vec3, long: number, paint: Paint): void {
   each(BUSH_BODY.coreLeaves, () => {
@@ -210,7 +210,7 @@ const jade: Grow = (parts, dice) => {
   });
   const branch = (from: Vec3, heading: Vec3, long: number, girth: number, left: number): void => {
     const end = add(from, scale(heading, long));
-    parts.tube([from, add(add(from, scale(heading, long * 0.5)), scale(anyWay(dice), long * 0.07)), end], (share) => girth * (1 - 0.3 * share) * (1 + 0.1 * Math.sin(share * 25)), 6, bark, 'cane');
+    parts.tube([from, add(add(from, scale(heading, long * 0.5)), scale(anyWay(dice), long * 0.07)), end], (share) => girth * (1 - 0.3 * share) * (1 + 0.1 * Math.sin(share * 25)), 6, bark);
     if (left === 0) return paddles(end, heading, pairs);
     if (left < forks) paddles(end, heading, 1);
     each(left === forks ? 3 : 2, (index) => branch(end, normalize(add(add(heading, scale(around(besides(heading), index * GOLDEN + dice() * 2), 0.75)), [0, 0.3, 0])), long * (0.72 + 0.2 * dice()), girth * 0.68, left - 1));
@@ -225,11 +225,11 @@ const goldenCane: Grow = (parts, dice) => {
     const angle = index * GOLDEN;
     const rise = tall * (0.16 + 0.36 * dice() * (1.1 - order * 0.4));
     const stem = arch(scale(toward(angle), 0.14 + 0.3 * order), angle, 0.45 * rise, rise, 0);
-    parts.tube(Array.from({ length: 17 }, (_, piece) => stem(piece / 16)), (share) => 0.052 * (1 - 0.25 * share) * (Math.round(share * 16) % 3 === 0 ? 1.14 : 1), 7, cane, 'cane');
+    parts.tube(Array.from({ length: 17 }, (_, piece) => stem(piece / 16)), (share) => 0.052 * (1 - 0.25 * share) * (Math.round(share * 16) % 3 === 0 ? 1.14 : 1), 7, cane);
     const collar = stem(1);
     const heading = headingOf(stem, 0.95);
     const crown = add(collar, scale(heading, 0.42));
-    parts.tube([collar, add(collar, scale(heading, 0.2)), crown], (share) => 0.052 - 0.02 * share, 7, shaft, 'cane');
+    parts.tube([collar, add(collar, scale(heading, 0.2)), crown], (share) => 0.052 - 0.02 * share, 7, shaft);
     each(fronds, (frond, age) => {
       const turn = angle + frond * GOLDEN;
       const long = 1.75 * spread(dice, 0.3);

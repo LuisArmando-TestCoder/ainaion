@@ -3,7 +3,7 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../..
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
-export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8, cane: 9 } as const;
+export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8 } as const;
 export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3, sprig: 4 } as const;
 
 export type Paint = readonly [number, number, number];

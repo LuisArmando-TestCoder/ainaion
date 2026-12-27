@@ -4,7 +4,7 @@ import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math
 import { hurried } from '../src/engine/math/patience.ts';
 import { BUSH_PAINTS } from '../src/engine/mesh/woodland/bushes.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
-import { LEAF_FLOATS, MATTER, SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
+import { LEAF_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, STORYBOOK_LAYERS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { BUSHES, type BushName, PINE_REACH, risesAt, THICKETS } from '../src/engine/world/woodland/index.ts';
 
@@ -60,13 +60,4 @@ test('a pine is clothed in needles, not a bare pole', () => {
   const { firstLeaf, leaves: count } = models[WOOD_KINDS.indexOf('conifer') * WOOD_MODELS.variants]!;
   const needles = Array.from({ length: count }, (_, leaf) => (firstLeaf + leaf) * LEAF_FLOATS).reduce((area, at) => area + leaves[at + 3]! * leaves[at + 7]!, 0);
   assert.ok(needles > 6 * PINE_TALL * PINE_REACH, `${needles} square metres`);
-});
-
-test('the stems of a bush are cane, which yields to the being and clears the view of it', () => {
-  const { models, corners } = hurried(woodModelsPatiently());
-  WOOD_KINDS.filter(isBush).forEach((kind) => {
-    const first = WOOD_KINDS.indexOf(kind) * WOOD_MODELS.variants;
-    const [from, to] = [models[first]!.firstCorner, models[first + 1]!.firstCorner];
-    for (let corner = from; corner < to; corner++) assert.equal(corners[corner * SOLID_FLOATS + 3], MATTER.cane, kind);
-  });
 });
