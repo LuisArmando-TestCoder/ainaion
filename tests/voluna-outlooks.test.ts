@@ -1,10 +1,10 @@
 /** @central Every way of the gallery that lies on Voluna leads somewhere real. These tests hold that each one stands in the land beyond the rift with a direction to look in, and that a name the recipe has lost is an error and not a missing tile. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cross, dot, length, normalize } from '../src/engine/math/index.ts';
+import { cross, dot, hurried, length, normalize } from '../src/engine/math/index.ts';
 import { rootSpace, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
-import { isLandmark, landmarksOf, volunaOutlooks } from '../src/app/voluna-outlooks.ts';
+import { isLandmark, landmarksPatiently, volunaOutlooks } from '../src/app/voluna-outlooks.ts';
 import { FOUND_LANDS, FOUND_WAYS } from '../src/app/ways.ts';
 
 const SEED = 7;
@@ -12,7 +12,7 @@ const DEEPEST = 500;
 const foot = normalize([0.3, 0.8, -0.5]);
 const room = rootSpace({ foot, inward: cross(foot, [0, 0, 1]) });
 const recipe = volunaAt(room);
-const land = { room, radius: recipe.shape.radius, places: recipe.places(SEED), landmarks: landmarksOf({ recipe, seed: SEED }) };
+const land = { room, radius: recipe.shape.radius, places: recipe.places(SEED), landmarks: hurried(landmarksPatiently({ recipe, seed: SEED })) };
 const waysOnVoluna = FOUND_WAYS.filter((way) => FOUND_LANDS[way].planet === 'voluna');
 
 test('every way on Voluna has an outlook in the land beyond the rift', () => {

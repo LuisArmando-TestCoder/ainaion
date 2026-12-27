@@ -51,7 +51,7 @@ import { openPortalKeep } from './portal-keep.ts';
 import { createHallMeeting } from './hall-meeting.ts';
 import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
-import { FREE_SPOT, freeSpotNear, isFreeSpot, isLandmark, landmarksOf, placeOnVoluna, volunaOutlooks } from './voluna-outlooks.ts';
+import { FREE_SPOT, freeSpotNear, isFreeSpot, isLandmark, landmarksPatiently, placeOnVoluna, volunaOutlooks } from './voluna-outlooks.ts';
 import { createWays, FOUND_LANDS, FOUND_WAYS, outlookFrom, type Outlooks, type Standing, type Viewpoint, type Way } from './ways.ts';
 import type { Footing } from '../engine/world/index.ts';
 import { createShipAdventure } from './ship-adventure.ts';
@@ -324,6 +324,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const visit = createMedusaVisit(temple?.shrine, planetTurn.sunSeconds, 0);
   const butterflies = await built('butterflies', atOnce(() => butterfliesOver(paths, planet)));
   const renderer = await built('gpu upload', createRendererPatiently(gpu.device, gpu.format, planet, { figure, wendigo: wendigoAsset, giant: giantAsset, whale: whaleAsset, herd: herd.whales, medusas: [...shoal.medusas, ...visit.medusas] }, treeSite, rocks, { groundMap, butterflies, woods, timber: timberwork, roots: rootsView, beyondRoots: voluna, beyondWoods: volunaWoods, caves: { view: caveView, works: worksToHang(planGallery().slots.length, VIEW_PICTURES) } }, trails, temple && { ...temple, cloths: unpackDrapes(clothBytes) }));
+  const landmarks = await built('landmarks', landmarksPatiently(voluna));
   const meshing = built('meshing', renderer.furnish());
   let newts: Newts | undefined;
   let newtsGlide: InBetween | undefined;
@@ -517,7 +518,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footingAt(at)) : undefined);
   const seenFrom = (view: { readonly at: Vec3; readonly toward: Vec3 } | undefined): Viewpoint | undefined => view && { at: view.at, toward: sub(view.toward, view.at) };
   const beyondRift = voluna.recipe.places(seed);
-  const volunaLand = { room: rootsRoom, radius: voluna.recipe.shape.radius, places: beyondRift, landmarks: landmarksOf(voluna) };
+  const volunaLand = { room: rootsRoom, radius: voluna.recipe.shape.radius, places: beyondRift, landmarks };
   const isAbsent = (name: string | undefined): boolean => isLandmark(name) && volunaLand.landmarks[name].length === 0;
   const standsFree = (up: Vec3): boolean => isFreeSpot(voluna, volunaWoods, up);
   const overVoluna = volunaOutlooks(volunaLand);

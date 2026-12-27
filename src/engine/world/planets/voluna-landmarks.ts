@@ -1,5 +1,6 @@
 /** @central The landmarks of Voluna, found in the world itself: the bridges the paths laid, the falls and rivers the water cut, and the woods, thickets and peaks the noise raised. No place is written down here, so whatever another seed or a new bridge brings is a landmark at once. Every kind is a list with the finest first. A landmark says where one stands to see it and what lies ahead; places on a path are free of trees, and places by the water stand on its dry bank. */
 import { add, cross, distanceBetween, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import type { Bridge, BridgeName } from '../bridges/index.ts';
 import type { NamedPlace } from '../planet-recipe.ts';
 import { directionIn, netOver, type RiverLand } from '../rivers/index.ts';
@@ -26,6 +27,7 @@ export const LANDMARK_VIEW = {
   thicketFrom: 0.12,
   slopeLooks: 40,
   bearings: 12,
+  stride: 32,
 } as const;
 
 export interface LandmarkLand {
@@ -50,13 +52,13 @@ function finest(spots: readonly Spot[], apartMetres: number, radius: number): re
   return spots.toSorted((one, other) => other.worth - one.worth).reduce<readonly Spot[]>((kept, spot) => (kept.length < V.most && kept.every(({ up }) => distanceBetween(up, spot.up) * radius > apartMetres) ? [...kept, spot] : kept), []);
 }
 
-export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails }: LandmarkLand): (seed: number) => Landmarks {
+export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails }: LandmarkLand): (seed: number) => Patient<Landmarks> {
   const moved = (up: Vec3, toward: Vec3, metres: number): Vec3 => normalize(add(scale(up, radius), scale(toward, metres)));
   const headingTo = (from: Vec3, to: Vec3): Vec3 => normalize(tangentPart(sub(to, from), from));
 
-  const find = (seed: number): Landmarks => {
+  return function* find(seed) {
     const standing = ({ up, toward }: Pick<Spot, 'up' | 'toward'>, pitch: number = V.pitch): NamedPlace => ({ up, toward: normalize(tangentPart(toward, up)), pitch, above: heightAt(up, seed) + V.overGround });
-    const isDry = (up: Vec3): boolean => (rivers.riverAt(up, seed)?.toBank ?? Infinity) >= V.bank.dry && heightAt(up, seed) > seaLevel;
+    const isDry = (up: Vec3): boolean => heightAt(up, seed) > seaLevel && (rivers.riverAt(up, seed)?.toBank ?? Infinity) >= V.bank.dry;
     const bankBeside = (water: Vec3, along: Vec3, level: number): Vec3 => {
       const aside = normalize(cross(along, water));
       const banks = [-1, 1].map((side) => Array.from({ length: V.bank.most / V.bank.step }, (_, step) => moved(water, aside, side * (step + 1) * V.bank.step)).find(isDry)).filter((up) => up !== undefined);
@@ -71,7 +73,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       return trails.bridgesOf(seed).filter(({ level }) => level.name === name).toSorted((one, other) => other.long - one.long).map(before);
     };
 
-    const waterfalls = rivers.fallsOf(seed).toSorted((one, other) => other.drop - one.drop).map(({ lip, toward, drop, pool }) => {
+    const waterfalls = (): readonly NamedPlace[] => rivers.fallsOf(seed).toSorted((one, other) => other.drop - one.drop).map(({ lip, toward, drop, pool }) => {
       const below = moved(normalize(lip), toward, V.fall.back + V.fall.perDrop * drop);
       const up = bankBeside(below, toward, pool.level);
       return standing({ up, toward: headingTo(up, normalize(lip)) }, V.fall.pitch);
@@ -90,20 +92,20 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
     };
     const reachesSea = (line: (typeof lines)[number]): boolean => line.at(-1)!.level <= seaLevel + V.meets;
 
-    const onTrails = trails.webOf(seed).loops.flatMap(({ line }) => line.flatMap((at, index) => {
-      const next = line[index + 1];
-      if (!next || index % V.every !== 0) return [];
+    const steps = trails.webOf(seed).loops.flatMap(({ line }) => line.slice(0, -1).map((at, index) => ({ at, next: line[index + 1]! })).filter((_, index) => index % V.every === 0));
+    const onTrails = (yield* mappedPatiently(steps, ({ at, next }) => {
       const up = directionIn(rivers.country, at);
       return isDry(up) ? [{ up, toward: headingTo(up, directionIn(rivers.country, next)) }] : [];
-    }));
+    }, V.stride)).flat();
+    const countries = yield* mappedPatiently(onTrails, (spot) => ({ spot, country: countryAt(spot.up, radius, seed) }), V.stride);
     const woods = (worthOf: (country: ReturnType<typeof countryAt>) => number): readonly NamedPlace[] =>
-      finest(onTrails.map((spot) => ({ ...spot, worth: worthOf(countryAt(spot.up, radius, seed)) })).filter(({ worth }) => worth > 0), V.apart.wood, radius).map((spot) => standing(spot));
+      finest(countries.map(({ spot, country }) => ({ ...spot, worth: worthOf(country) })).filter(({ worth }) => worth > 0), V.apart.wood, radius).map((spot) => standing(spot));
 
-    const beside = onTrails.flatMap(({ up, toward }) => [-1, 1].map((side): Spot => {
+    const beside = (yield* mappedPatiently(onTrails, ({ up, toward }) => [-1, 1].map((side): Spot => {
       const aside = scale(cross(toward, up), side);
       const [x, y, z] = scale(moved(up, aside, V.thicketAside), radius);
       return { up, toward: aside, worth: risesAt({ x, y, z }) };
-    }));
+    }), V.stride)).flat();
 
     const net = netOver(rivers.country);
     const downhill = (up: Vec3): Vec3 => {
@@ -113,29 +115,26 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       const drop = (way: Vec3): number => heightAt(moved(up, way, V.slopeLooks), seed);
       return ways.reduce((lowest, way) => (drop(way) < drop(lowest) ? way : lowest));
     };
-    const heights = Array.from({ length: net.places }, (_, place) => directionIn(rivers.country, net.flatOf(place))).filter((up) => isOpen(up) && isDry(up)).map((up) => ({ up, toward: up, worth: heightAt(up, seed) }));
+    const heights = (yield* mappedPatiently(Array.from({ length: net.places }, (_, place) => place), (place) => {
+      const up = directionIn(rivers.country, net.flatOf(place));
+      return isOpen(up) && isDry(up) ? [{ up, toward: up, worth: heightAt(up, seed) }] : [];
+    }, V.stride)).flat();
 
-    return {
-      fortress: bridges('fortress'),
-      'stone-bridge': bridges('stone'),
-      'arched-bridge': bridges('arched'),
-      'railed-bridge': bridges('railed'),
-      'plank-bridge': bridges('planks'),
+    const kinds: Readonly<Record<Landmark, () => readonly NamedPlace[]>> = {
+      fortress: () => bridges('fortress'),
+      'stone-bridge': () => bridges('stone'),
+      'arched-bridge': () => bridges('arched'),
+      'railed-bridge': () => bridges('railed'),
+      'plank-bridge': () => bridges('planks'),
       waterfall: waterfalls,
-      spring: lines.map((line) => byRiver(line, 0)),
-      river: lines.map((line) => byRiver(line, widestOf(line))),
-      estuary: lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),
-      'golden-valley': woods(({ toForest, toValley }) => Math.min(-toForest, toValley)),
-      'misty-coast': woods(({ toForest, toValley }) => Math.min(-toForest, -toValley)),
-      thicket: finest(beside.filter(({ worth }) => worth > V.thicketFrom), V.apart.thicket, radius).map((spot) => standing(spot)),
-      peak: finest(heights, V.apart.peak, radius).map(({ up }) => standing({ up, toward: downhill(up) })),
+      spring: () => lines.map((line) => byRiver(line, 0)),
+      river: () => lines.map((line) => byRiver(line, widestOf(line))),
+      estuary: () => lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),
+      'golden-valley': () => woods(({ toForest, toValley }) => Math.min(-toForest, toValley)),
+      'misty-coast': () => woods(({ toForest, toValley }) => Math.min(-toForest, -toValley)),
+      thicket: () => finest(beside.filter(({ worth }) => worth > V.thicketFrom), V.apart.thicket, radius).map((spot) => standing(spot)),
+      peak: () => finest(heights, V.apart.peak, radius).map(({ up }) => standing({ up, toward: downhill(up) })),
     };
-  };
-
-  const kept = new Map<number, Landmarks>();
-  return (seed) => {
-    const landmarks = kept.get(seed) ?? find(seed);
-    kept.set(seed, landmarks);
-    return landmarks;
+    return Object.fromEntries(yield* mappedPatiently(VOLUNA_LANDMARKS, (kind) => [kind, kinds[kind]()] as const, 1)) as unknown as Landmarks;
   };
 }

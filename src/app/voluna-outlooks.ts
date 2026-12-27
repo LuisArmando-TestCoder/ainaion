@@ -1,5 +1,5 @@
 /** @central Where the places of Voluna are, for the menu and for the ways of the T gallery. Each way of FOUND_LANDS on Voluna has its outlook here, and the types refuse a way without one. A place the recipe names is taken from there, and a name it no longer knows is an error at once. Only the prairie is looked for in the land itself, and a Voluna without one offers no way to it. A landmark is the nearest of its kind, and a kind the world does not hold has no outlook; the menu puts its tile away. The cave opens before the pass under the stone roots, found from their plan. */
-import { distanceBetween, normalize, scale, type Vec3 } from '../engine/math/index.ts';
+import { distanceBetween, normalize, type Patient, scale, type Vec3 } from '../engine/math/index.ts';
 import { type Landmark, type Landmarks, type NamedPlace, type NamedPlaces, plainAt, PLANET, type PlanetPlan, type PlanetWoods, planRoots, ringAround, type RootSpace, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 import type { Viewpoint, VolunaWay } from './ways.ts';
 
@@ -31,10 +31,10 @@ export function freeSpotNear(up: Vec3, radius: number, isFree: (spot: Vec3) => b
   return [up, ...FREE_SPOT.rings.flatMap((metres) => ringOnVoluna(up, metres, radius))].find(isFree) ?? up;
 }
 
-export const landmarksOf = ({ recipe, seed }: PlanetPlan): Landmarks => {
-  const found = recipe.landmarks?.(seed) ?? {};
+export function* landmarksPatiently({ recipe, seed }: PlanetPlan): Patient<Landmarks> {
+  const found = recipe.landmarks ? yield* recipe.landmarks(seed) : {};
   return Object.fromEntries(VOLUNA_LANDMARKS.map((name) => [name, found[name] ?? []])) as unknown as Landmarks;
-};
+}
 
 type SoughtWay = Extract<VolunaWay, 'prairie'>;
 export type VolunaOutlooks = Readonly<Record<Landmark, (from: Vec3) => Viewpoint | undefined> & Record<Exclude<VolunaWay, Landmark | SoughtWay>, () => Viewpoint> & Record<SoughtWay, () => Viewpoint | undefined>>;
