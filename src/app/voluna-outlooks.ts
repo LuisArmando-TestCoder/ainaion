@@ -1,4 +1,4 @@
-/** @central Where the places of Voluna are, for the menu and for the ways of the T gallery. Each way of FOUND_LANDS on Voluna has its outlook here, and the types refuse a way without one. A place the recipe names is taken from there, and a name it no longer knows is an error at once. A landmark is the nearest of its kind, and a kind the world does not hold has no outlook; the menu puts its tile away. The cave opens before the pass under the stone roots, found from their plan. */
+/** @central Where the places of Voluna are, for the menu and for the ways of the T gallery. Each way of FOUND_LANDS on Voluna has its outlook here, and the types refuse a way without one. A place the recipe names is taken from there, and a name it no longer knows is an error at once. Only the prairie is looked for in the land itself, and a Voluna without one offers no way to it. A landmark is the nearest of its kind, and a kind the world does not hold has no outlook; the menu puts its tile away. The cave opens before the pass under the stone roots, found from their plan. */
 import { distanceBetween, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { type Landmark, type Landmarks, type NamedPlace, type NamedPlaces, plainAt, PLANET, type PlanetPlan, type PlanetWoods, planRoots, ringAround, type RootSpace, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 import type { Viewpoint, VolunaWay } from './ways.ts';
@@ -36,7 +36,8 @@ export const landmarksOf = ({ recipe, seed }: PlanetPlan): Landmarks => {
   return Object.fromEntries(VOLUNA_LANDMARKS.map((name) => [name, found[name] ?? []])) as unknown as Landmarks;
 };
 
-export type VolunaOutlooks = Readonly<Record<Landmark, (from: Vec3) => Viewpoint | undefined> & Record<Exclude<VolunaWay, Landmark>, () => Viewpoint>>;
+type SoughtWay = Extract<VolunaWay, 'prairie'>;
+export type VolunaOutlooks = Readonly<Record<Landmark, (from: Vec3) => Viewpoint | undefined> & Record<Exclude<VolunaWay, Landmark | SoughtWay>, () => Viewpoint> & Record<SoughtWay, () => Viewpoint | undefined>>;
 
 export function volunaOutlooks(land: VolunaLand): VolunaOutlooks {
   const seen = (place: NamedPlace): Viewpoint => ({ at: placeOnVoluna(place, land), toward: place.toward });
@@ -54,7 +55,7 @@ export function volunaOutlooks(land: VolunaLand): VolunaOutlooks {
   return {
     jungle: named('jungle'),
     'giant-forest': named('giant-forest'),
-    prairie: named('prairie'),
+    prairie: () => (land.places.prairie ? named('prairie')() : undefined),
     salt: named('salt'),
     roots: () => ({ at: land.room.worldOf(BEFORE_ROOTS), toward: land.room.inward }),
     cave: () => {

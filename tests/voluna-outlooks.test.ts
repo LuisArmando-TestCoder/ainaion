@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cross, dot, length, normalize } from '../src/engine/math/index.ts';
-import { rootSpace, volunaAt } from '../src/engine/world/index.ts';
+import { rootSpace, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
+import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { isLandmark, landmarksOf, volunaOutlooks } from '../src/app/voluna-outlooks.ts';
 import { FOUND_LANDS, FOUND_WAYS } from '../src/app/ways.ts';
 
@@ -39,4 +40,11 @@ test('a landmark leads to the nearest of its kind, and a kind the world lacks le
   assert.ok(waterfall && others.length > 0);
   for (const each of land.landmarks.waterfall) assert.deepEqual(volunaOutlooks(land).waterfall(each.up)?.toward, each.toward);
   assert.equal(volunaOutlooks({ ...land, landmarks: { ...land.landmarks, waterfall: [] } }).waterfall(foot), undefined);
+});
+
+test('the world itself has a prairie, and a Voluna without one offers no way to it and does not fail', () => {
+  assert.ok(VOLUNA_OF_THE_WORLD.places(WORLD_SEED).prairie);
+  const { prairie, ...others } = land.places;
+  assert.ok(prairie);
+  assert.equal(volunaOutlooks({ ...land, places: others }).prairie(), undefined);
 });
