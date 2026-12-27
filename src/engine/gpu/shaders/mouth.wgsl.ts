@@ -104,7 +104,7 @@ fn glued(v: vec3f) -> vec3f {
 
 fn ringTurn(rim: f32) -> f32 {
   let fromRim = min(abs(log(max(rim, 1e-4))) / ${f(RING.width)}, 1.0);
-  return mouth.ring.x * ${f(RING.turnsAtRim)} * pow(1.0 - fromRim, 3.0);
+  return mouth.ring.x * ${f(RING.turnsAtRim)} * pow(max(1.0 - fromRim, 0.0), 3.0);
 }
 
 fn follow(ray: vec3f, landAt: f32) -> Followed {
