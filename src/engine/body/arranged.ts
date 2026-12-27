@@ -15,6 +15,7 @@ export type ArmBones = Readonly<Record<'upperArm' | 'forearm' | 'hand', Vec3>>;
 export interface Arrangement {
   readonly feet: Readonly<Record<Side, FootPlace>>;
   readonly lean: number;
+  readonly nod?: number;
   readonly arms: (pose: BodyPose, side: Side) => ArmBones;
   readonly centre: Vec3;
   readonly knees?: (side: Side) => Vec3;
@@ -43,15 +44,15 @@ export const mixedArm = (from: ArmBones, to: ArmBones, share: number): ArmBones 
   hand: turnedBoneToward(from.hand, to.hand, share),
 });
 
-function leant(base: BodyPose, lean: number): MutablePose {
+function leant(base: BodyPose, lean: number, nod: number): MutablePose {
   const pose = { ...base } as MutablePose;
-  if (lean === 0) return pose;
+  if (lean === 0 && nod === 0) return pose;
   const middle = mix(base.hipL, base.hipR, 0.5);
   const about = (pivot: Vec3, was: Vec3, point: Vec3, angle: number): Vec3 => add(pivot, rotateAround(sub(point, was), RIGHT, angle));
   pose.pelvis = about(middle, middle, base.pelvis, lean * ARRANGING.pelvisLeans);
   pose.belly = about(middle, middle, base.belly, lean * ARRANGING.pelvisLeans);
   TRUNK.forEach((joint) => (pose[joint] = about(pose.belly, base.belly, base[joint], lean)));
-  pose.head = about(pose.neck, base.neck, base.head, lean * ARRANGING.headLeans);
+  pose.head = about(pose.neck, base.neck, base.head, lean * ARRANGING.headLeans + nod);
   return pose;
 }
 
@@ -82,8 +83,8 @@ function withLegs(pose: MutablePose, feet: Arrangement['feet'], knees: (side: Si
 
 const UPPER: readonly Joint[] = ['pelvis', 'belly', 'chest', 'neck', 'head', 'hipL', 'hipR', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
 
-export function arranged(base: BodyPose, { feet, lean, arms, centre, knees = () => KNEES_AHEAD }: Arrangement): BodyPose {
-  const pose = leant(base, lean);
+export function arranged(base: BodyPose, { feet, lean, nod = 0, arms, centre, knees = () => KNEES_AHEAD }: Arrangement): BodyPose {
+  const pose = leant(base, lean, nod);
   withLegs(pose, feet, knees);
   for (let pass = 0; pass < ARRANGING.passes; pass++) {
     withArms(pose, arms);

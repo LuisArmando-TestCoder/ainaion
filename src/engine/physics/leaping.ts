@@ -1,7 +1,8 @@
-/** @central The jump as work done by the legs. A jump asked for is not a jump yet: the weight first sinks, no faster than a body can drop, then the legs push it up until it has the speed of the leap, and only then the feet leave the ground. In the air nothing but gravity moves the weight. On landing the legs take the speed out of it over as much of their length as the fall needs, and stand up again. `centreOf` is the height of the weight above where it is on straight legs; the walker asks here and applies the answer. */
+/** @central The jump as work done by the legs. A jump asked for is not a jump yet: the weight first sinks, no faster than a body can drop, then the legs push it up until it has the speed of the leap, and only then the feet leave the ground. In the air nothing but gravity moves the weight. On landing the legs take the speed out of it over as much of their length as the fall needs, and stand up again, ever slower the nearer they are to rest. `centreOf` is the height of the weight above where it is on straight legs; the walker asks here and applies the answer. */
 import { LEAPING, type LeapMotion, type LeapStage } from '../anim/leaping.ts';
 import { stanceFractionAt } from '../anim/gait.ts';
 import type { Side } from '../body/anatomy.ts';
+import { cushioned } from '../math/cushion.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 
 export const LEAP = {
@@ -10,7 +11,7 @@ export const LEAP = {
   deep: { standing: 0.2, running: 0.08 },
   rise: { standing: 0.1, running: 0.05 },
   leastDepth: 0.06,
-  landing: { depthPerSpeedSquared: 0.0125, deepest: 0.36, runningShare: 0.6, risesIn: 0.22, risesPerMetre: 0.9 },
+  landing: { depthPerSpeedSquared: 0.0125, deepest: 0.4, cushion: 0.16, runningShare: 0.6, risesIn: 0.22, risesPerMetre: 0.9, recoversPerMetre: 0.55, settles: { exponent: 1.6, fromDepth: 0.1 } },
   armsFoldIn: 0.06,
   knees: { ahead: 0.45, coastsFor: 0.25, clear: [0.1, 0.35] },
   second: { gathers: 0.07, kicks: 0.1, waits: 0.14 },
@@ -48,7 +49,7 @@ function sinking(distance: number): { readonly top: number; readonly quickens: n
 
 const pushLasts = (leap: Leaping): number => (2 * (riseOf(leap) - leap.from)) / leap.speed;
 const fallTakenIn = ({ speed, depth }: Leaping): number => (speed <= 0 ? 0 : (2 * depth) / speed);
-const standsUpIn = ({ from, depth }: Leaping): number => LEAP.landing.risesIn + LEAP.landing.risesPerMetre * Math.abs(from - depth);
+const standsUpIn = ({ from, depth }: Leaping): number => LEAP.landing.risesIn + LEAP.landing.risesPerMetre * Math.abs(from - depth) + LEAP.landing.recoversPerMetre * depth;
 
 export function stageLasts(leap: Leaping): number {
   if (leap.stage === 'gathering') return sinking(leap.from + leap.depth).lasts;
@@ -70,7 +71,12 @@ export function centreOf(leap: Leaping): number {
   if (stage === 'pushing') return from + (riseOf(leap) - from) * Math.min(1, seconds / pushLasts(leap)) ** 2;
   const taken = fallTakenIn(leap);
   if (seconds < taken) return from - speed * seconds + (speed * seconds ** 2) / (2 * taken);
-  return (from - depth) * (1 - smoothstep(0, standsUpIn(leap), seconds - taken));
+  return (from - depth) * (1 - risen((seconds - taken) / standsUpIn(leap), depth));
+}
+
+function risen(share: number, depth: number): number {
+  const { exponent, fromDepth } = LEAP.landing.settles;
+  return smoothstep(0, 1, 1 - (1 - Math.min(1, share)) ** mixed(1, exponent, Math.min(1, depth / fromDepth)));
 }
 
 export const isPushingOff = ({ stage }: Leaping): boolean => stage === 'gathering' || stage === 'pushing';
@@ -83,6 +89,13 @@ export interface Alighting {
 export const isStoppedLanding = (before: Alighting, after: Alighting): boolean => !before.blocked && after.blocked && after.grounded && after.leap.stage === 'landing';
 export const isStoppedToSpring = (before: Alighting, after: Alighting): boolean => !before.blocked && before.grounded && after.blocked && !after.grounded;
 export const takesTheFall = (leap: Leaping): boolean => leap.stage === 'landing' && leap.seconds < fallTakenIn(leap);
+
+export function landingLoad(leap: Leaping, gravity: number, seconds: number): number {
+  const taken = fallTakenIn(leap);
+  if (leap.stage !== 'landing' || taken === 0) return 0;
+  const felt = Math.max(0, Math.min(seconds, leap.seconds, taken - leap.seconds + seconds));
+  return ((leap.speed / taken) * felt) / seconds / gravity;
+}
 
 function legsAt(phase: number, speed: number): { readonly lead: Side; readonly left: number } {
   const leaves = (own: number): number => fraction(stanceFractionAt(speed) - own);
@@ -106,14 +119,16 @@ function gripOf(leap: Leaping): number {
   return stage === 'landing' ? grip * (1 - smoothstep(fallTakenIn(leap), stageLasts(leap), seconds)) : 0;
 }
 
+export const armsFreeIn = (leap: Leaping): number => (leap.stage === 'landing' || leap.stage === 'none' ? leap.arms : 1 - gripOf(leap));
+
 export const thrown = (leap: Leaping): Leaping => ({ ...leap, stage: 'flying', seconds: 0, from: riseOf(leap), grip: 1 });
 
 export const falling = (leap: Leaping): Leaping => ({ ...NO_LEAP, stage: 'flying', from: centreOf(leap), lead: leap.lead, running: leap.running, grip: gripOf(leap), arms: leap.arms });
 
 export function landedFrom(leap: Leaping, fallSpeed: number, speed: number, late: number, stepAhead = 0): Leaping {
-  const { depthPerSpeedSquared, deepest, runningShare: share } = LEAP.landing;
+  const { depthPerSpeedSquared, deepest, cushion, runningShare: share } = LEAP.landing;
   const running = runningShare(speed);
-  const depth = Math.min(deepest, depthPerSpeedSquared * fallSpeed ** 2) * mixed(1, share, running) * (1 - smoothstep(LEAP.knees.clear[0], LEAP.knees.clear[1], stepAhead));
+  const depth = cushioned(depthPerSpeedSquared * fallSpeed ** 2, deepest, cushion) * mixed(1, share, running) * (1 - smoothstep(LEAP.knees.clear[0], LEAP.knees.clear[1], stepAhead));
   return { ...NO_LEAP, stage: 'landing', seconds: late, from: centreOf(leap), depth, speed: fallSpeed, lead: leap.lead, running, grip: gripOf(leap), arms: leap.arms };
 }
 

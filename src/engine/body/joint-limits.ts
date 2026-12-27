@@ -147,6 +147,24 @@ function coneAngle(pose: BodyPose, limit: ConeLimit): number {
   return Math.acos(Math.max(-1, Math.min(1, dot(upper, lower)))) / DEGREE;
 }
 
+export interface BendingRoom {
+  readonly ahead: number;
+  readonly back: number;
+}
+
+const pitchFrom = (rest: Vec3, along: Vec3): number => Math.atan2(along[2], along[1] * Math.sign(rest[1])) / DEGREE;
+
+export function bendingRoom(pose: BodyPose, pivot: Joint): BendingRoom {
+  const limit = JOINT_LIMITS.find((each) => each.pivot === pivot);
+  if (limit?.kind === 'swing') {
+    const rest = restOf(limit);
+    const pitch = pitchFrom(rest, toLocal(frameOf(pose, limit.frame), direction(pose, limit.pivot, limit.child))) - pitchFrom(rest, rest);
+    return { ahead: limit.forward - pitch, back: limit.backward + pitch };
+  }
+  const bend = limit?.kind === 'hinge' ? hingeBend(pose, limit) : null;
+  return limit?.kind === 'hinge' && bend !== null ? { ahead: limit.max - bend, back: bend - limit.min } : { ahead: 0, back: 0 };
+}
+
 export function limitExcess(pose: BodyPose, limit: JointLimit): number {
   if (limit.kind === 'swing') {
     const swing = swingOf(pose, limit);

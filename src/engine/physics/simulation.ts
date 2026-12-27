@@ -23,7 +23,7 @@ import { createFootprintField, dragOf, plantOf, type FootDrag, type FootprintFie
 import { createMonster, type DoorSpot, type Guest, lulled, risingAt, stepMonster, type Monster } from '../life/monster.ts';
 import { doorAt, throughDoor } from './monster-door.ts';
 import { footfallsBetween } from '../life/footfalls.ts';
-import { isPushingOff, isStoppedLanding, isStoppedToSpring } from './leaping.ts';
+import { isPushingOff, isStoppedLanding, isStoppedToSpring, landingLoad } from './leaping.ts';
 import { limbsInWater, type LimbInWater } from './limbs-in-water.ts';
 import { nearestWater, noiseAt, waterDepthOver, type Noise, type Waters } from './noises.ts';
 import type { Trodden } from './trodden.ts';
@@ -58,6 +58,7 @@ import { stormAt, stormWindAt } from '../world/tree-storm.ts';
 import { isAtEase } from '../anim/dodging.ts';
 import { gaitWeight } from '../anim/gait.ts';
 import { handsInMotion, HANDS_IN_MOTION } from '../anim/hands.ts';
+import { RELAXED, stepJointSprings, type JointSprings } from '../anim/joint-springs.ts';
 import { idleMotion } from '../anim/idle.ts';
 import { shieldedPose, stepShield, UNSHIELDED, type ShieldState } from '../anim/shield.ts';
 
@@ -71,6 +72,7 @@ export interface Self {
   readonly shown: BodyPose;
   readonly hands: HandsPose;
   readonly riding: StepRide;
+  readonly springs: JointSprings;
 }
 
 export interface Simulation {
@@ -203,6 +205,7 @@ export function carriedSelf(self: Self, passage: Passage): Self {
     shown: carriedPose(self.shown, passage),
     hands: self.hands,
     riding: carriedRide(self.riding, self.walker, passage),
+    springs: self.springs,
   };
 }
 
@@ -261,6 +264,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let target = worldTarget(walker, ground);
   let turning = createTurnState(target, walker, ground);
   let riding = levelRide;
+  let springs = RELAXED;
   let headTurn = 0;
   let looksToward: Vec3 | null = null;
   let ragdoll = createRagdoll(target);
@@ -296,9 +300,9 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let elapsed = 0;
   const clockAt = (position: Vec3): LocalClock => localClock(position, planetTurn.sunSeconds(elapsed));
   let posedSpeed = walker.speed;
-  const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding });
+  const self = (): Self => ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding, springs });
   const embody = (other: Self): void => {
-    ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding } = other);
+    ({ walker, posedSpeed, target, turning, ragdoll, shownBefore, shown, hands, riding, springs } = other);
     [steadyBefore, steady] = [shownBefore, shown];
     sinceWaterSearch = Infinity;
   };
@@ -319,6 +323,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     turning = createTurnState(target, walker, ground);
     ragdoll = createRagdoll(target);
     riding = levelRide;
+    springs = RELAXED;
   };
   const joined = (pose: BodyPose, held: HandsPose, seconds: number): Pick<Moved, 'pose' | 'hands'> => {
     if (!joining) return { pose, hands: held };
@@ -399,7 +404,8 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const footing = footingAround(floor, walker);
     const room = roomAround(floor, walker);
     const mayLookRound = !aloft(walker) && walker.feat === 'none' && walker.hold === null && !swimming(walker) && walker.slide === 0 && book.stage() !== 'reading';
-    const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds), walker, seconds, footing, mayLookRound ? looksToward : null);
+    springs = stepJointSprings(springs, landingLoad(walker.leap, gravityOf(ground), seconds), seconds);
+    const turned = stepTurning(turning, worldTarget(posed(), footing, leaning, elapsed + seconds, springs), walker, seconds, footing, mayLookRound ? looksToward : null);
     const gust = wind.at(walker.position);
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const shielded = shieldedPose(turned.pose, shield, gust);
