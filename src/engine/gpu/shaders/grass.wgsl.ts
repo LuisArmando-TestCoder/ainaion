@@ -126,7 +126,9 @@ fn thickness(away: f32) -> f32 {
 
 const dressOf = ({ recipe: { meadow } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades)[layer.dress ?? 'meadow'];
 
-export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
+export const BLADES_OVER_SEA = 0.25;
+
+export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout, overSea: number = BLADES_OVER_SEA): string {
   const { layer } = layout;
   const dress = dressOf(plan, layout);
   return `
@@ -215,7 +217,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let reference = params.reference.xyz;
   let root = groundPoint(direction);
   let away = distance(root, reference);
-  if (away > REACH || away < INNER || rank > scatteredShare(away) || length(root) - PLANET_RADIUS < SEA_LEVEL + 0.25) {
+  if (away > REACH || away < INNER || rank > scatteredShare(away) || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(overSea)}) {
     return;
   }
   let broad = broadNormal(root);

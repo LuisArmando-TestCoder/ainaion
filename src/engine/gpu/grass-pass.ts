@@ -6,11 +6,11 @@ import type { WorldResources } from './world-resources.ts';
 
 export type { GrassPass } from './scattered-pass.ts';
 
-export function createGrassPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, layer: GrassLayer): GrassPass {
+export function createGrassPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, layer: GrassLayer, overSea?: number): GrassPass {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
   return createScatteredPass(device, world, {
     layout,
-    scatterWgsl: grassScatterWgsl(plan, layout),
+    scatterWgsl: grassScatterWgsl(plan, layout, overSea),
     drawWgsl: grassDrawWgsl(plan, layout),
     instanceFloats: BLADE_FLOATS,
     vertices: BLADE_VERTICES,
