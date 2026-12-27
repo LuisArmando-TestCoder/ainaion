@@ -16,6 +16,7 @@ export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
   readonly isOpen: () => boolean;
   readonly attend: (position: Vec3) => void;
+  readonly arrive: (position: Vec3) => void;
   readonly leave: () => void;
   readonly holds: (position: Vec3) => boolean;
   readonly isInside: () => boolean;
@@ -108,6 +109,11 @@ export function createHighland(space: RootSpace): Highland {
       space.stay(isInside);
       here = position;
     },
+    arrive: (position) => {
+      space.settle(position);
+      isInside = space.holds(position);
+      here = position;
+    },
     leave: () => {
       isInside = false;
       space.stay(false);
@@ -181,6 +187,10 @@ export function withHighland(caverns: Caverns, highland: Highland): Underground 
     attend: (position) => {
       caverns.attend(position);
       highland.attend(position);
+    },
+    arrive: (position) => {
+      caverns.attend(position);
+      highland.arrive(position);
     },
     leave: () => {
       caverns.leave();

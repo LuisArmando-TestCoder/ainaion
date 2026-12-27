@@ -391,7 +391,7 @@ test('every way is found from home, kept apart, and skipped when its place has n
   const view = (metres: number, bearing: number) => () => atOnce(() => ({ at: away(metres, bearing), toward: forward }));
   const find = Object.fromEntries(FOUND_WAYS.map((way, index) => [way, view(100 + 30 * index, index)])) as unknown as Parameters<typeof createWays>[0]['find'];
   const others = [farPortal(0, 0)];
-  const parts = { home: up, find: { ...find, snow: () => atOnce(() => undefined) }, plantAround: function* () {}, footing: flat, isFree: open, others: () => others };
+  const parts = { home: up, find: { ...find, snow: () => atOnce(() => undefined) }, plantAround: function* () {}, footingAt: () => flat, isFree: open, others: () => others };
   const [one, two] = [createWays(parts), createWays(parts)];
   hurried(one.prepare());
   hurried(two.prepare());
@@ -411,7 +411,7 @@ test('ground that is kept free of portals can still let in the one way that stan
   const place = away(140);
   const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'temple' || way === 'mountain' ? { at: place, toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
   const isFree = (direction: Vec3, way: FoundWay): boolean => way === 'temple' || distanceBetween(scale(direction, GROUND), scale(place, GROUND)) > 60;
-  const ways = createWays({ home: up, find, plantAround: function* () {}, footing: flat, isFree, others: () => [] });
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: () => flat, isFree, others: () => [] });
   hurried(ways.prepare());
   assert.deepEqual([...ways.ready().keys()], ['temple']);
   assert.ok(distanceBetween(ways.ready().get('temple')!.origin, scale(place, GROUND)) < 5);
@@ -502,4 +502,13 @@ test('looking for the wood pauses between plots and finds the same wood as looki
 
 test('the paint of a tree is mixed once, not for every picture', () => {
   assert.equal(floraPaintOf('snow'), floraPaintOf('snow'));
+});
+
+test('a way stands on the ground of its own place, whatever ground the being walks on', () => {
+  const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'garden' ? { at: away(140), toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
+  const asked: Vec3[] = [];
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: (place) => (asked.push(place), flat), isFree: open, others: () => [] });
+  hurried(ways.prepare());
+  assert.deepEqual(asked, [away(140)]);
+  assert.ok(ways.ready().has('garden'));
 });

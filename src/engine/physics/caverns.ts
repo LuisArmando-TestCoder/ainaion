@@ -29,6 +29,7 @@ export interface Caverns {
   readonly open: (floor: CaveFloor) => void;
   readonly isOpen: () => boolean;
   readonly attend: (position: Vec3) => void;
+  readonly arrive?: (position: Vec3) => void;
   readonly leave: () => void;
   readonly holds: (position: Vec3) => boolean;
   readonly isBeneath: () => boolean;

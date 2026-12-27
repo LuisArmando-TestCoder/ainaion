@@ -50,6 +50,7 @@ import { createHallMeeting } from './hall-meeting.ts';
 import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
 import { createWays, outlookFrom, type Viewpoint, type Way } from './ways.ts';
+import type { Footing } from '../engine/world/index.ts';
 import { createShipAdventure } from './ship-adventure.ts';
 import { createCabinet } from './laboratory/cabinet.ts';
 import { atomsIn } from '../engine/matter/index.ts';
@@ -500,11 +501,12 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const archesInPlay = (): readonly Portal[] => (isInRoom || arrival) ? (pair ? [pair.near, pair.far] : []) : archesNear(doors, simulation.walker().position, pair, sanctuaries.pair(), making.pair(), riftDoor());
   const footing = { under: ground.under, waterRadius: SEA_RADIUS };
-  const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footing) : undefined);
+  const footingAt = (place: Vec3): Footing => ({ under: simulation.groundUnder(() => place).under, waterRadius: SEA_RADIUS });
+  const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footingAt(at)) : undefined);
   const seenFrom = (view: { readonly at: Vec3; readonly toward: Vec3 } | undefined): Viewpoint | undefined => view && { at: view.at, toward: sub(view.toward, view.at) };
   const ways = createWays({
     home,
-    footing,
+    footingAt,
     plantAround: forest.plantAround,
     isFree: (direction, way) => (way === 'temple' || freeGround(direction, VIEW_ROOM.portals)) && !rocks.near(direction, VIEW_ROOM.portals) && clearOfTrees(trunkAt, direction, VIEW_ROOM.portals) && clearOfSnow(direction, VIEW_ROOM.portals) && clues.isClear(direction, VIEW_ROOM.portals),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],

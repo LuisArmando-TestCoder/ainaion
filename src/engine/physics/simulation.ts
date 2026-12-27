@@ -586,7 +586,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     embody,
     carry: (passage) => {
       embody(carriedSelf(self(), passage));
-      caverns?.attend(walker.position);
+      (caverns?.arrive ?? caverns?.attend)?.(walker.position);
       gliding.carry(passage);
       book.carry(passage);
       joining = joining && { ...joining, from: carriedPose(joining.from, passage), ...(joining.movesWith && { movesWith: passage.point(joining.movesWith) }) };
