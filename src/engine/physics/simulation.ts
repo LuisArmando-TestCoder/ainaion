@@ -384,6 +384,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
     if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
+    walker = caverns?.kept?.(walker) ?? walker;
     timbers?.attend(walker);
     posedSpeed += Math.max(-POSE_PACE_CHANGE * seconds, Math.min(POSE_PACE_CHANGE * seconds, walker.speed - posedSpeed));
     const floor = underfoot();
@@ -452,6 +453,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   };
   const glide = ({ flyer = NO_ASK, jump = false }: WalkerIntent, seconds: number): Moved => {
     timbers?.attend(walker);
+    caverns?.attend(walker.position);
     const flown = gliding.fly(walker, jump ? { ...flyer, pitch: -1 } : flyer, wind.at(walker.position), ground, seconds);
     walker = flown.walker;
     posedSpeed = walker.speed;

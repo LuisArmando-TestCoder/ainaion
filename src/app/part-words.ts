@@ -45,6 +45,7 @@ const WORDS = {
   'mountain works': 'obras del montania',
   'temples': 'templos',
   'caves': 'cavernas',
+  'stone roots': 'radices de petra',
   'cave mouth': 'bucca del caverna',
   'snowfall': 'nive cadente',
   'traces': 'tracias',

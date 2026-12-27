@@ -1,0 +1,143 @@
+/** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. */
+import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { smoothstep } from '../math/smoothstep.ts';
+import { distanceBetween, dot } from '../math/vec3.ts';
+import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
+import type { ScreenRegion } from '../world/portal.ts';
+import { ROOT_SPACE } from '../world/roots/root-space.ts';
+import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { renderPipeline } from './late-pipeline.ts';
+import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
+import { ROOTS_AIR_WGSL, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, ROOTS_STONE_WGSL } from './shaders/roots.wgsl.ts';
+import type { FrameView } from './view.ts';
+import type { WorldResources } from './world-resources.ts';
+
+export const ROOTS_SEEN = { stone: 235, dayFrom: -0.25, dayTo: 0.3 } as const;
+
+export interface RootsPass {
+  readonly fill: (load: RootLoad) => void;
+  readonly isFilled: () => boolean;
+  readonly look: (view: FrameView, seen: RootsSeen) => void;
+  readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen) => number;
+  readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+  readonly forget: (scene: SceneTargets) => void;
+}
+
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space }: RootsView): RootsPass {
+  const label = 'stone roots';
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const frame = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frameData = new Float32Array(ROOTS_FRAME.floats);
+  const put = (name: string, values: readonly number[]): void => frameData.set(values, ROOTS_FRAME.offsets[name]);
+  put('up', [...space.up, ROOT_SPACE.radius]);
+  const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+  const ownLayout = device.createBindGroupLayout({
+    label,
+    entries: [
+      { binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 3, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+    ],
+  });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }] });
+  const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
+  const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
+  const [stoneModule, grassModule, airModule] = [['stone roots', ROOTS_STONE_WGSL], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
+  const stone = renderPipeline(device, {
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
+    vertex: { module: stoneModule, entryPoint: 'stoneVertex', buffers: [{ arrayStride: ROOT_VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] }] },
+    fragment: { module: stoneModule, entryPoint: 'stoneFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil,
+  });
+  const grass = renderPipeline(device, {
+    label: 'root grass',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, tuftLayout] }),
+    vertex: { module: grassModule, entryPoint: 'grassVertex' },
+    fragment: { module: grassModule, entryPoint: 'grassFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil,
+  });
+  const air = renderPipeline(device, {
+    label: 'root air',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
+    vertex: { module: airModule, entryPoint: 'vertexMain' },
+    fragment: { module: airModule, entryPoint: 'airFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list' },
+  });
+  const screens = new WeakMap<SceneTargets, GPUBindGroup>();
+  const screenOf = (scene: SceneTargets): GPUBindGroup => {
+    const known = screens.get(scene);
+    if (known) return known;
+    const group = device.createBindGroup({ label: 'root air', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }] });
+    screens.set(scene, group);
+    return group;
+  };
+  const filled = (bytes: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
+    const buffer = device.createBuffer({ label, size: bytes.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, bytes);
+    return buffer;
+  };
+  let shown: { readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[] } | undefined;
+  let planes: readonly Plane[] = [];
+
+  return {
+    isFilled: () => shown !== undefined,
+    forget: (scene) => screens.delete(scene),
+    fill: ({ vertices, skin, tufts, tiles }) => {
+      shown = {
+        vertices: filled(vertices, GPUBufferUsage.VERTEX),
+        indices: filled(skin.triangles, GPUBufferUsage.INDEX),
+        tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: filled(tufts, GPUBufferUsage.STORAGE) } }] }),
+        tiles,
+      };
+    },
+    look: (view, seen) => {
+      planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
+      const { night } = ROOTS_LOOK.mist;
+      const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
+      put('across', [...space.across, day]);
+      put('inward', [...space.inward, 0]);
+      put('eye', [...seen.eye, 0]);
+      put('being', [...seen.being, 0]);
+      device.queue.writeBuffer(frame, 0, frameData);
+    },
+    drawSolids: (pass, { eye }) => {
+      if (!shown) return 0;
+      const metresTo = ({ centre, radius }: RootTile): number => distanceBetween(centre, eye) - radius;
+      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
+      let triangles = 0;
+      pass.setBindGroup(0, own);
+      pass.setPipeline(stone.now);
+      pass.setVertexBuffer(0, shown.vertices);
+      pass.setIndexBuffer(shown.indices, 'uint32');
+      for (const { first, count } of near) {
+        pass.drawIndexed(count, 1, first);
+        triangles += count / 3;
+      }
+      const { blades, seen, whole } = ROOTS_LOOK.grass;
+      pass.setPipeline(grass.now);
+      pass.setBindGroup(1, shown.tufts);
+      for (const tile of near) {
+        if (tile.tufts === 0 || metresTo(tile) > seen) continue;
+        const kept = Math.ceil(tile.tufts * Math.min(1, (whole / Math.max(metresTo(tile), 0.1) + 0.06) * 1.35));
+        pass.draw(blades * 6, kept, 0, tile.firstTuft);
+        triangles += blades * 2 * kept;
+      }
+      return triangles;
+    },
+    drawAir: (encoder, scene, output, region) => {
+      const pass = encoder.beginRenderPass({ label: 'root air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
+      confine(pass, region, output);
+      pass.setBindGroup(0, own);
+      pass.setBindGroup(1, screenOf(scene));
+      pass.setPipeline(air.now);
+      pass.draw(3);
+      pass.end();
+    },
+  };
+}

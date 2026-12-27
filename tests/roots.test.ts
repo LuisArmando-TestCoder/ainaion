@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { hurried } from '../src/engine/math/patience.ts';
+import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
+import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
+import { rootSpace } from '../src/engine/world/roots/root-space.ts';
+import { PARKOUR } from '../src/engine/physics/parkour.ts';
+import { GRAVITY, STEP_UP } from '../src/engine/physics/walker.ts';
+
+const shape = shapeRoots();
+const solid = hurried(skinRootsPatiently(shape));
+const ground = layRootGround(solid);
+const PACE = 0.5;
+const JUMP_UP = PARKOUR.jump.speed ** 2 / (2 * GRAVITY);
+
+interface Stand { readonly i: number; readonly k: number; readonly level: number }
+
+const nameOf = ({ i, k, level }: Stand): string => `${i},${k},${Math.round(level * 4)}`;
+const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
+function spread(start: Stand, onward: (stand: Stand, i: number, k: number) => readonly Stand[]): Map<string, Stand> {
+  const reached = new Map([[nameOf(start), start]]);
+  const queue = [start];
+  for (let stand = queue.pop(); stand; stand = queue.pop()) {
+    for (const [di, dk] of BESIDE) {
+      for (const next of onward(stand, stand.i + di, stand.k + dk)) {
+        if (reached.has(nameOf(next))) continue;
+        reached.set(nameOf(next), next);
+        queue.push(next);
+      }
+    }
+  }
+  return reached;
+}
+
+const stepTo = ({ level }: Stand, i: number, k: number, highest: number = STEP_UP): Stand | undefined => {
+  const top = ground.topUnder(i * PACE, k * PACE, level, ROOT_GROUND.headroom);
+  return top === undefined || top - level > highest ? undefined : { i, k, level: top };
+};
+const walkedFrom = (start: Stand, mostDrop: number): Map<string, Stand> =>
+  spread(start, (stand, i, k) => {
+    const next = stepTo(stand, i, k);
+    return next && stand.level - next.level <= mostDrop ? [next] : [];
+  });
+const leadingTo = (end: Stand): Map<string, Stand> =>
+  spread(end, (stand, i, k) => ground.storeys(i * PACE, k * PACE).map(({ top }) => ({ i, k, level: top })).filter((from) => from.level < -100 && stepTo(from, stand.i, stand.k, JUMP_UP)?.level === stand.level));
+
+const rift: Stand = { i: 0, k: 2, level: ground.topUnder(0, 1, 0, STEP_UP)! };
+const [passX, passY, passZ] = shape.plan.pass;
+const isAtPass = ({ i, k, level }: Stand): boolean => Math.abs(i * PACE - passX) <= 1 && Math.abs(k * PACE - passZ) <= 2 && Math.abs(level - passY) < 1.5;
+
+test('one can walk from the rift to the pass into the caves without ever falling', () => {
+  const reached = [...walkedFrom(rift, 1.2).values()];
+  assert.ok(Math.abs(rift.level) < 0.3, `the rift opens onto level ground, not ${rift.level}`);
+  assert.ok(reached.some(isAtPass), `${reached.length} places reached, the lowest at ${reached.reduce((lowest, { level }) => Math.min(lowest, level), 0)}`);
+});
+
+test('whoever falls into the deep can walk and jump to the pass', () => {
+  const fallen: Stand[] = [];
+  for (let i = -100; i <= 100; i += 8) {
+    for (let k = 80; k <= 640; k += 8) {
+      const lowest = ground.storeys(i * PACE, k * PACE).at(-1);
+      if (lowest && lowest.top < -120 && Math.abs(i * PACE) < 50 && ground.roofOver(i * PACE, k * PACE, lowest.top) > lowest.top + ROOT_GROUND.headroom) fallen.push({ i, k, level: lowest.top });
+    }
+  }
+  const [endI, endK] = [Math.round(passX / PACE), Math.round(passZ / PACE) - 3];
+  const leads = leadingTo({ i: endI, k: endK, level: ground.storeys(endI * PACE, endK * PACE).at(-1)!.top });
+  const stuck = fallen.filter((stand) => !leads.has(nameOf(stand)));
+  assert.ok(fallen.length > 300, `${fallen.length} places in the deep`);
+  assert.deepEqual(stuck, []);
+});
+
+test('there is ground under every place, so nobody falls out of the land', () => {
+  for (let x = -110; x <= 110; x += 1.7) for (let z = 6; z <= 330; z += 1.9) assert.ok(ground.storeys(x, z).length > 0, `nothing under ${x}, ${z}`);
+});
+
+test('the ground is the drawn skin, and the drawn skin is the stone', () => {
+  for (let x = -90; x <= 90; x += 3.1) {
+    for (let z = 10; z <= 320; z += 3.7) {
+      for (const { bottom, top } of ground.storeys(x, z)) {
+        if (bottom > -Infinity && top - bottom > 3) assert.ok(shape.stone(x, (top + bottom) / 2, z) > -0.5, `stone between ${bottom} and ${top} at ${x}, ${z}`);
+      }
+    }
+  }
+});
+
+test('where the skin folds over itself, no stone is imagined between the fold and what lies far below', () => {
+  const faces = [{ y: -150, isTop: true }, { y: 66.9, isTop: false }, { y: 66.8, isTop: true }, { y: -65, isTop: true }, { y: -83, isTop: false }];
+  const corners = Float32Array.from(faces.flatMap(({ y }) => [-1, y, -1, 3, y, -1, -1, y, 3]));
+  const triangles = Uint32Array.from(faces.flatMap(({ isTop }, face) => (isTop ? [0, 2, 1] : [0, 1, 2]).map((corner) => face * 3 + corner)));
+  assert.deepEqual(layRootGround({ corners, triangles }).storeys(0, 0), [{ bottom: -83, top: -65 }, { bottom: -Infinity, top: -150 }]);
+});
+
+test('however far the holes are opened, the filaments stay joined', () => {
+  const [step, wide, tall, long] = [2, 100, 110, 100];
+  for (const holes of [0, 0.5, 1]) {
+    const { stone } = shapeRoots(undefined, holes);
+    const isStone = new Uint8Array(wide * tall * long);
+    let all = 0;
+    for (let at = 0; at < isStone.length; at++) {
+      const [i, j, k] = [at % wide, Math.floor(at / wide) % tall, Math.floor(at / wide / tall)];
+      isStone[at] = stone(-100 + i * step, -152 + j * step, 18 + k * step) > 0 ? 1 : 0;
+      all += isStone[at]!;
+    }
+    let largest = 0;
+    for (let from = 0; from < isStone.length; from++) {
+      if (!isStone[from]) continue;
+      const stack = [from];
+      isStone[from] = 0;
+      let size = 0;
+      for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
+        size++;
+        const [i, j, k] = [at % wide, Math.floor(at / wide) % tall, Math.floor(at / wide / tall)];
+        for (const [isInside, beside] of [[i > 0, at - 1], [i < wide - 1, at + 1], [j > 0, at - wide], [j < tall - 1, at + wide], [k > 0, at - wide * tall], [k < long - 1, at + wide * tall]] as const) {
+          if (!isInside || !isStone[beside]) continue;
+          isStone[beside] = 0;
+          stack.push(beside);
+        }
+      }
+      largest = Math.max(largest, size);
+    }
+    assert.ok(largest / all > 0.985, `at ${holes} the largest piece holds ${largest / all} of the stone`);
+  }
+});
+
+test('a place in the roots goes out to the world and back unchanged', () => {
+  const space = rootSpace({ foot: [0, 421, 30], inward: [1, 0, 0] });
+  for (const at of [[0, 0, 0], [60, -140, 300], [-80, 70, 40]] as const) {
+    const world = space.worldOf(at);
+    assert.ok(space.holds(world));
+    space.localOf(world).forEach((metres, axis) => assert.ok(Math.abs(metres - at[axis]!) < 1e-6));
+  }
+  assert.ok(!space.holds([0, 421, 30]));
+});

@@ -1,0 +1,180 @@
+/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
+import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
+import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
+import { ROOT_STONE } from '../world/roots/root-shape.ts';
+import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
+import type { Sight } from '../world/voxel-sight.ts';
+import type { Caverns } from './caverns.ts';
+import type { Ground, WalkerState } from './walker.ts';
+
+export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, edge: 1.5, wall: 60 } as const;
+
+export interface Highland {
+  readonly open: (ground: RootGround) => void;
+  readonly isOpen: () => boolean;
+  readonly attend: (position: Vec3) => void;
+  readonly leave: () => void;
+  readonly holds: (position: Vec3) => boolean;
+  readonly isInside: () => boolean;
+  readonly withRoots: (land: Ground, standing?: () => Vec3) => Ground;
+  readonly kept: (walker: WalkerState) => WalkerState;
+  readonly sight: (open: Sight) => Sight;
+  readonly landOf: (position: Vec3) => Vec3;
+  readonly holdsRock: (point: Vec3) => boolean;
+  readonly raise: () => void;
+}
+
+function riftTopAt(x: number, z: number): number {
+  const { startsAt, headroom, step, halvings, top } = HIGHLAND.outcrop;
+  const isRock = (y: number): boolean => riftOnLand(x, y, z) > 0;
+  const sill = riftSill(z);
+  if (z < RIFT.closes.to && !isRock(sill + startsAt) && !isRock(sill + startsAt / 2)) {
+    let roof = startsAt;
+    while (roof < headroom && !isRock(sill + roof)) roof += step / 2;
+    if (roof >= headroom && riftMound(x, sill + startsAt, z) > 0) return isRock(sill - 0.1) ? sill : -Infinity;
+  }
+  for (let y: number = top; y > -2; y -= step) {
+    if (!isRock(y)) continue;
+    let [open, shut] = [y + step, y];
+    for (let halving = 0; halving < halvings; halving++) {
+      const middle = (open + shut) / 2;
+      if (isRock(middle)) shut = middle;
+      else open = middle;
+    }
+    return open;
+  }
+  return -Infinity;
+}
+
+export function createHighland(space: RootSpace): Highland {
+  const { radius } = ROOT_SPACE;
+  const { min, max } = ROOT_STONE.bounds;
+  const { near, underfoot, tall, falls, lookStep, edge, wall } = HIGHLAND;
+  const nearby = Math.cos(near / radius);
+  const outcrop = new Map<number, number>();
+  let isRaised = false;
+  const cornerAt = (column: number, row: number): number => {
+    const key = (row + 512) * 1024 + column + 512;
+    const known = outcrop.get(key);
+    if (known !== undefined) return known;
+    const height = riftTopAt(column * HIGHLAND.outcrop.cell, row * HIGHLAND.outcrop.cell);
+    outcrop.set(key, height);
+    return height;
+  };
+  const landUnder = (direction: Vec3, land: number): number => {
+    if (!isRaised) return land;
+    const [x, , z] = space.riftLocalOf(scale(normalize(direction), length(space.riftFoot)));
+    if (Math.hypot(x, z) > HIGHLAND.outcrop.reach) return land;
+    const [u, v] = [x / HIGHLAND.outcrop.cell, z / HIGHLAND.outcrop.cell];
+    const [column, row] = [Math.floor(u), Math.floor(v)];
+    const [a, b, c, d] = [cornerAt(column, row), cornerAt(column + 1, row), cornerAt(column, row + 1), cornerAt(column + 1, row + 1)];
+    const [s, t] = [u - column, v - row];
+    const height = Math.min(a, b, c, d) === -Infinity ? Math.max(a, b, c, d) : (a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t;
+    if (height === -Infinity) return land;
+    const raised = length(space.riftWorldOf([x, height, z]));
+    const isInDoorway = z > -RIFT.doorway && height < riftSill(z) + HIGHLAND.outcrop.startsAt / 2;
+    return isInDoorway ? raised : Math.max(land, raised);
+  };
+  let ground: RootGround | undefined;
+  let here: Vec3 = space.up;
+  let isInside = false;
+
+  const isPast = (x: number, z: number): boolean => x < min[0] + edge || x > max[0] - edge || z > max[2] - edge;
+  const under = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
+    const up = normalize(direction);
+    const level = length(standing) - radius;
+    const [x, , z] = space.localOf(scale(up, radius));
+    if (isPast(x, z)) return { radius: radius + level + wall };
+    const isUnderfoot = dot(up, normalize(standing)) > nearby;
+    const top = ground?.topUnder(x, z, level, isUnderfoot ? underfoot : ROOT_GROUND.headroom);
+    return { radius: radius + (top ?? (z < 1.5 ? 0 : min[1])) };
+  };
+
+  return {
+    open: (laid) => {
+      ground = laid;
+    },
+    isOpen: () => ground !== undefined,
+    attend: (position) => {
+      isInside = space.holds(position);
+      here = position;
+    },
+    leave: () => {
+      isInside = false;
+    },
+    holds: space.holds,
+    isInside: () => isInside,
+    withRoots: (land, standing) => {
+      const isHere = (): boolean => (standing ? space.holds(standing()) : isInside);
+      return {
+        ...land,
+        get sea() {
+          return isHere() ? -Infinity : (land.sea ?? -Infinity);
+        },
+        under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
+        looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
+        kindAt: (direction) => {
+          if (isHere()) return 'grass';
+          const bare = land.under(direction).radius;
+          return landUnder(direction, bare) > bare ? 'rock' : (land.kindAt?.(direction) ?? 'rock');
+        },
+      };
+    },
+    kept: (walker) => {
+      if (!ground || !space.holds(walker.position) || walker.grounded || walker.ledge !== null) return walker;
+      const [x, y, z] = space.localOf(walker.position);
+      const roof = ground.roofOver(x, z, y + underfoot);
+      const isStopped = walker.fallSpeed < 0 && y + tall > roof;
+      const above = y - (ground.topUnder(x, z, y, underfoot) ?? min[1]);
+      const slowed = Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
+      const fallSpeed = isStopped ? 0 : Math.min(walker.fallSpeed, slowed);
+      if (!isStopped && fallSpeed === walker.fallSpeed) return walker;
+      return { ...walker, fallSpeed, position: isStopped ? scale(normalize(walker.position), radius + Math.max(y - (y + tall - roof), y - above)) : walker.position };
+    },
+    sight: (open) => {
+      const clearShare: Sight['clearShare'] = (from, to) => {
+        if (!space.holds(from) || !ground) return open.clearShare(from, to);
+        const [a, b] = [space.localOf(from), space.localOf(to)];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / lookStep));
+        for (let step = 1; step <= steps; step++) {
+          const share = step / steps;
+          const y = a[1] + (b[1] - a[1]) * share;
+          if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return (step - 1) / steps;
+        }
+        return 1;
+      };
+      return { clearShare, clear: (from, to) => clearShare(from, to) === 1 };
+    },
+    landOf: (position) => (space.holds(position) ? space.riftFoot : position),
+    raise: () => {
+      isRaised = true;
+    },
+    holdsRock: (point) => {
+      if (!isRaised) return false;
+      const [x, y, z] = space.riftLocalOf(point);
+      return Math.hypot(x, y, z) < HIGHLAND.outcrop.reach && riftOnLand(x, y, z) > 0;
+    },
+  };
+}
+
+export function withHighland(caverns: Caverns, highland: Highland): Caverns {
+  return {
+    ...caverns,
+    attend: (position) => {
+      caverns.attend(position);
+      highland.attend(position);
+    },
+    leave: () => {
+      caverns.leave();
+      highland.leave();
+    },
+    holds: (position) => caverns.holds(position) || highland.holds(position),
+    holdsRock: (point) => caverns.holdsRock(point) || highland.holdsRock(point),
+    isBeneath: () => caverns.isBeneath() || highland.isInside(),
+    withCaves: (land, standing) => highland.withRoots(caverns.withCaves(land, standing), standing),
+    kept: highland.kept,
+    sight: (open) => highland.sight(caverns.sight(open)),
+    landOf: (position) => highland.landOf(caverns.landOf(position)),
+  };
+}

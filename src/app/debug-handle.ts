@@ -55,6 +55,7 @@ export interface DebugHandle {
   readonly pickWay: (way: Way) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
   readonly caves: () => CaveLandmarks | undefined;
+  readonly roots: () => RootLandmarks;
   readonly befriendLittleGiant: () => void;
   readonly rests: () => readonly RestingPlace[];
   readonly sit: () => boolean;
@@ -88,6 +89,12 @@ export interface CaveLandmarks {
   readonly gallery: readonly [number, number, number];
   readonly farHall: { readonly from: number; readonly to: number; readonly width: number; readonly height: number };
   readonly hall: readonly [number, number, number];
+}
+
+export interface RootLandmarks extends Pick<CaveLandmarks, 'up' | 'across' | 'inward' | 'radius'> {
+  readonly foot: readonly [number, number, number];
+  readonly isOpen: boolean;
+  readonly open: () => Promise<void>;
 }
 
 declare global {
@@ -127,6 +134,7 @@ export interface DebugHooks {
   readonly perchAt: DebugHandle['perchAt'];
   readonly watchFrom: DebugHandle['watchFrom'];
   readonly caves: DebugHandle['caves'];
+  readonly roots: DebugHandle['roots'];
   readonly plantRevealingTree: DebugHandle['plantRevealingTree'];
   readonly givePortals: DebugHandle['givePortals'];
   readonly makePortal: DebugHandle['makePortal'];
@@ -158,6 +166,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     perchAt: hooks.perchAt,
     watchFrom: hooks.watchFrom,
     caves: hooks.caves,
+    roots: hooks.roots,
     plantRevealingTree: hooks.plantRevealingTree,
     givePortals: hooks.givePortals,
     makePortal: hooks.makePortal,

@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { hurried } from '../src/engine/math/patience.ts';
+import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
+import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
+import { CAVE_SITE, layRootGround, PLANET, RIFT, rootSpace, shapeRoots } from '../src/engine/world/index.ts';
+
+const shape = shapeRoots();
+const ground = layRootGround(hurried(skinRootsPatiently(shape)));
+const space = rootSpace({ foot: scale(normalize([0.3, 0.8, 0.4]), PLANET.radius), inward: [0.2, 0.1, 1] });
+const highland = createHighland(space);
+highland.open(ground);
+highland.raise();
+const land: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
+const noCaves: Caverns = {
+  open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+  withCaves: (bare) => bare, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, holdsRock: () => false, sight: (open) => open, placeAt: () => undefined, landOf: (position) => position,
+};
+const TICK = 1 / 60;
+const wayPoints = shape.plan.way.points.map(({ at }) => at);
+const heading = (across: number, inward: number, at: Vec3): Vec3 => normalize(tangentPart(add(scale(space.across, across), scale(space.inward, inward)), normalize(at)));
+const startingOn = (around: Ground, at: Vec3, toward: Vec3) => createSimulation(around, at, toward, undefined, undefined, undefined, undefined, withHighland(noCaves, highland));
+
+type Place = (typeof wayPoints)[number];
+
+function walkAlong(points: readonly Place[], level: number): void {
+  const [startX, , startZ] = points[0]!;
+  const start = space.worldOf([startX, ground.topUnder(startX, startZ, level, 0.6)!, startZ]);
+  const simulation = starting(start, heading(points[1]![0] - startX, points[1]![2] - startZ, start));
+  const mostSeconds = 900;
+  let [next, airborne, reachedAt] = [1, 0, 0];
+  for (let seconds = 0; seconds < mostSeconds; seconds += TICK) {
+    const walker = simulation.walker();
+    const [x, y, z] = space.localOf(walker.position);
+    const where = `${[x, y, z].map((metres) => metres.toFixed(1)).join()} on the way to point ${next} of ${points.length}`;
+    while (next < points.length && Math.hypot(points[next]![0] - x, points[next]![2] - z) < 3) {
+      next += 1;
+      reachedAt = seconds;
+    }
+    if (next === points.length) return;
+    const wanted = heading(points[next]![0] - x, points[next]![2] - z, walker.position);
+    simulation.step({ forward: PACES.jog, turn: Math.max(-1, Math.min(1, headingToward(walker, wanted) * 2)) }, TICK);
+    airborne = simulation.walker().grounded ? 0 : airborne + TICK;
+    assert.ok(airborne < 2.5, `falls for ${airborne.toFixed(1)} s near ${where}`);
+    assert.ok(seconds - reachedAt < 20, `stands still at ${where}`);
+  }
+  assert.fail(`still walking after ${mostSeconds} s`);
+}
+
+const starting = (at: Vec3, toward: Vec3) => startingOn(land, at, toward);
+
+test('the being walks the whole broad root from the rift down to the deep on the drawn stone', () => walkAlong([[0, 0, 2], ...wayPoints.filter(([, , z]) => z > 4)], 0.4));
+
+test('the being walks the hall of the deep to the pass', () => walkAlong([...[215, 235, 255, 275, 295, 315].map((z) => [0, 0, z] as const), shape.plan.pass], -140));
+
+test('a fall into the deep is borne by the mist and ends gently on its floor', () => {
+  let place: readonly [number, number] | undefined;
+  for (let x = -40; x <= 40 && !place; x += 2) for (let z = 40; z <= 200 && !place; z += 2) if ((ground.storeys(x, z)[0]?.top ?? 0) < -110) place = [x, z];
+  assert.ok(place, 'somewhere the deep lies open to the sky of mist');
+  const start = space.worldOf([place[0], 20, place[1]]);
+  const simulation = starting(start, heading(0, 1, start));
+  let [fastest, last, seconds] = [0, 0, 0];
+  while (seconds < 60) {
+    const before = length(simulation.walker().position);
+    simulation.step({ forward: 0, turn: 0 }, TICK);
+    const speed = (before - length(simulation.walker().position)) / TICK;
+    if (simulation.walker().grounded && seconds > 1) break;
+    fastest = Math.max(fastest, speed);
+    last = speed;
+    seconds += TICK;
+  }
+  assert.ok(seconds < 40, `lands after ${seconds.toFixed(1)} s`);
+  assert.ok(fastest < HIGHLAND.falls.fastest + 0.5, `no faster than the mist allows, not ${fastest.toFixed(1)}`);
+  assert.ok(last < 7, `touches down at ${last.toFixed(1)} m/s`);
+});
+
+test('a leap under low stone never lifts the head into it', () => {
+  let tried = 0;
+  for (let x = -60; x <= 60; x += 3) for (let z = 30; z <= 320; z += 3) for (const { top } of ground.storeys(x, z)) {
+    const roof = ground.roofOver(x, z, top + 0.1);
+    if (tried >= 12 || roof - top < 1.95 || roof - top > 2.5) continue;
+    tried += 1;
+    const start = space.worldOf([x, top, z]);
+    const simulation = starting(start, heading(0, 1, start));
+    for (let tick = 0; tick < 60; tick++) {
+      simulation.step({ forward: 0, turn: 0, jump: tick > 5 }, TICK);
+      const [, y] = space.localOf(simulation.walker().position);
+      assert.ok(y < roof, `at ${x},${z} he passes through a roof ${(roof - top).toFixed(2)} m up`);
+    }
+  }
+  assert.ok(tried > 3, `${tried} low places tried`);
+});
+
+test('the cleft lets the being walk from the land to the threshold and its stone does not', () => {
+  const { sill, before } = CAVE_SITE;
+  const isInCliff = (direction: Vec3): boolean => space.riftLocalOf(scale(normalize(direction), PLANET.radius))[2] > before;
+  const ways: readonly (readonly [number, boolean])[] = [[0, true], [RIFT.wide + 2.6, false], [-RIFT.wide - 2.6, false]];
+  for (const [across, opens] of ways) {
+    const start = add(space.riftFoot, add(scale(space.across, across), scale(space.inward, -9)));
+    const simulation = startingOn({ under: (direction) => ({ radius: PLANET.radius - sill.above + (isInCliff(direction) ? 24 : 0) }), sea: 0 }, scale(normalize(start), PLANET.radius - sill.above), heading(0, 1, start));
+    for (let tick = 0; tick < 60 * 9; tick++) simulation.step({ forward: PACES.walk, turn: 0 }, TICK);
+    const [, , z] = space.riftLocalOf(simulation.walker().position);
+    const [, y] = space.riftLocalOf(simulation.walker().position);
+    if (opens) assert.ok(Math.abs(y) < 0.12, `he stands ${y.toFixed(2)} m off the threshold`);
+    assert.equal(z > 0, opens, `starting ${across} m aside he reaches ${z.toFixed(1)}`);
+  }
+});
+
+test('the pass joins the end of the hall to the way into the caves', () => {
+  const far = { origin: [0, 3201, 0] as Vec3, right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, normal: [0, 0, 1] as Vec3, width: 4.3, height: 4.5, isPlain: true };
+  const { near } = space.passInto({ near: far, far }, shape.plan.pass);
+  assert.ok(distanceBetween(near.origin, space.worldOf(shape.plan.pass)) < 2);
+  assert.ok(dot(near.normal, space.inward) < -0.99, 'it faces whoever comes down the hall');
+});

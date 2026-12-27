@@ -57,6 +57,18 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 - The wings' shadow is worked out exactly from their three fans in `casters.wgsl.ts`. Keep it free of loops: a loop over the outline cost every frame 1.4 ms, even with the wing shut.
 - Tests: `tests/glider-pickup`, `glider-flying`, `glider-landing`, `glider-stowing`, and `glider-joints`, which watches every joint through all of it. `arm-joints` tests the ranges and the search.
 
+## Land of stone roots
+
+A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves.
+
+- `world/roots/root-foam.ts` is the cheese: bubbles in a twisted space, with stone left in the walls between two bubbles and in the edges where three meet. `ROOT_STONE.holes` in `root-shape.ts` is the knob, from 0 to 1. It wears the walls away by equal factors and never touches the edges, so the filaments stay whole at any setting.
+- `world/roots/root-plan.ts` lays the broad roots one walks on, the deep and its hall. `rift.ts` is the torn opening, one formula for both of its sides.
+- `world/roots/hollow.ts` holds rooms inside thin roots. `hollowBeside(root, { from, to, side, radius, tall })` gives a room with a way in at one share of the root and a way out at another; put it in `hollows` of the plan. The plan has none yet.
+- `mesh/roots/root-load.ts` bakes the skin, its light and its grass in a thread of its own, only when the being comes within `RIFT.awakens` metres or picks the rift in the menu.
+- `world/roots/root-ground.ts` reads the ground from the very triangles that are drawn. Storeys lie over one another, so every question says how high the one who asks stands. `physics/highland.ts` turns that into ground, roofs, sight and the slow fall through the mist.
+- `gpu/roots-pass.ts` and `shaders/roots.wgsl.ts` draw it in place of the land, never beside it. `ROOTS_LOOK` holds the colours, the mist and the grass.
+- `npm run verify:roots -- folder` walks through the rift and the pass both ways; `npm run shot:roots -- folder entry,way30,hall` takes pictures. Tests: `tests/roots`, `tests/highland`, `tests/hollow`.
+
 ## Hyperdrive
 
 - `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.
