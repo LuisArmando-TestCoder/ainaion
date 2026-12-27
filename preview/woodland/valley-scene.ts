@@ -107,7 +107,7 @@ function layWaters(parts: Parts, { trail }: ValleyPlan, dice: Dice): void {
   const spot = (column: number, row: number): Flat => [bx + POOL.sheer - 1 + (row / 70) * 28, bz + (column / 45 - 1) * 20];
   parts.sheet(90, 70, (column, row) => {
     const [x, z] = spot(column, row);
-    return [x, VALLEY.level + 0.03 - 0.1 * (row / 70) ** 4, z];
+    return [x, VALLEY.level + 0.03 - 0.1 * (row / 70) ** 4 - 0.6 * smoothstep(0.6, 2.4, toPool(x, z)), z];
   }, () => [1, 1, 1], { matter: 'pool', foamAt: (column, row) => toSegment(landing, ...spot(column, row)), farAt: (column, row) => Math.max(0, -toPool(...spot(column, row))) });
   const [logFrom, logTo] = LOG;
   layLog(parts, [logFrom[0], valleyHeight(...logFrom) + 0.65, logFrom[1]], [logTo[0], valleyHeight(...logTo) + 0.75, logTo[1]], 0.85, dice);
