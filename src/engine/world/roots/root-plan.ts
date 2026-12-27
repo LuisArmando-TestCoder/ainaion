@@ -1,5 +1,6 @@
 /** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. The trunk hangs in the mist above, the steep roots come down from it, the broad ones wind round it slowly enough to walk on, arches leave one root and join another, and all of them end in the floor of the deep, where two rows of ribs make the hall that leads to the caves. The net of the mycelium grows from the paths last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
+import { intoWall } from './gorge.ts';
 import type { Hollow } from './hollow.ts';
 import { growMycelium } from './mycelium.ts';
 import { planRooms, type Room } from './rooms.ts';
@@ -25,6 +26,7 @@ export const ROOTS = {
   hall: { from: 26, to: 214, half: 17, tall: 46, every: 17, girth: [2.6, 4.4], sinks: 7 },
   bowl: { along: 70, from: 54, to: 150, rises: 52, steep: 1.7 },
   end: 219,
+  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7 },
 } as const;
 
 export interface RootPoint {
@@ -32,7 +34,7 @@ export interface RootPoint {
   readonly girth: number;
 }
 
-export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'hypha';
+export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'hypha' | 'span';
 
 export interface Root {
   readonly kind: RootKind;
@@ -265,6 +267,41 @@ function ribs(dice: Dice): Root[] {
   });
 }
 
+function wallAt(side: number, y: number, z: number): number | undefined {
+  if (intoWall(0, y, z) >= 0) return undefined;
+  let [air, stone] = [0, 420];
+  for (let round = 0; round < 22; round++) {
+    const middle = (air + stone) / 2;
+    if (intoWall(side * middle, y, z) < 0) air = middle;
+    else stone = middle;
+  }
+  return side * stone;
+}
+
+function spans(dice: Dice): Root[] {
+  const { count, girth, along, low, high, drifts, rises, inWall, step } = ROOTS.spans;
+  const made: Root[] = [];
+  while (made.length < count) {
+    const side = dice() < 0.5 ? -1 : 1;
+    const [fromZ, fromY] = [between(along, dice()), between([low, high], dice())];
+    const [toZ, toY] = [fromZ + (2 * dice() - 1) * drifts, Math.max(low, Math.min(high, fromY + (2 * dice() - 1) * rises))];
+    const [fromX, toX] = [wallAt(side, fromY, fromZ), wallAt(-side, toY, toZ)];
+    if (fromX === undefined || toX === undefined) continue;
+    const [startX, endX] = [fromX + side * inWall, toX - side * inWall];
+    const pieces = Math.max(2, Math.ceil(Math.hypot(endX - startX, toY - fromY, toZ - fromZ) / step));
+    made.push({
+      kind: 'span',
+      lawn: undefined,
+      points: Array.from({ length: pieces + 1 }, (_, index): RootPoint => {
+        const share = index / pieces;
+        const soft = smoothstep(0, 1, share);
+        return { at: [startX + (endX - startX) * share, fromY + (toY - fromY) * soft, fromZ + (toZ - fromZ) * soft], girth };
+      }),
+    });
+  }
+  return made;
+}
+
 export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const dice = diceOf(seed, 71);
   const { girth, behind, foot } = ROOTS.buttress;
@@ -286,7 +323,7 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const end = middle + ROOTS.end;
   const rooms = planRooms(way);
   const pass: Spot = [x, floorUnder(x, end), end];
-  const old = [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)];
+  const old = [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice), ...spans(diceOf(seed, 73))];
   let whole: readonly Root[] | undefined;
   return {
     way,

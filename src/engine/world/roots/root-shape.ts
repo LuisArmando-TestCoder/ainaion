@@ -1,16 +1,15 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. */
-import { GORGE, plainAt } from './gorge.ts';
+import { GORGE, gorgeStone, intoWall, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';
-import { foamOf } from './root-foam.ts';
 import { hollowed } from './hollow.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
 export const ROOT_STONE = {
   cell: 8,
-  holes: 1,
+  wallSlope: 0.85,
   joins: 4.2,
   fuses: 9,
   weaves: 1.6,
@@ -79,19 +78,22 @@ export const metresInside = (x: number, z: number): number => {
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
 };
 
-export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
+export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
   const { cell, joins, fuses, weaves, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand');
   const isWoven = plan.roots.map(({ kind }) => kind === 'hypha');
-  const foam = foamOf(holes);
+  const walls = (x: number, y: number, z: number, rugged: number): number => {
+    const stone = gorgeStone(x, y, z, intoWall(x, y, z));
+    return stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1) ? stone : stone * ROOT_STONE.wallSlope - rugged;
+  };
   const { approach } = ROOT_STONE;
   const endAt = ROOTS.heart[1] + ROOTS.end;
 
   const metresFrom = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
     const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)));
-    const foamed = -foam(x, y, z, rugged);
+    const foamed = -walls(x, y, z, rugged);
     if (!near) return Math.min(far, foamed);
     let [broad, other, open, net]: [number, number, number, number] = [far, Math.min(far, foamed), far, far];
     let index = 0;

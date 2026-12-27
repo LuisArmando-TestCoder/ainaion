@@ -123,38 +123,6 @@ test('where the skin folds over itself, no stone is imagined between the fold an
   assert.deepEqual(layRootGround({ corners, triangles }).storeys(0, 0), [{ bottom: -83, top: -65 }, { bottom: -Infinity, top: -150 }]);
 });
 
-test('however far the holes are opened, the filaments stay joined', () => {
-  const [step, wide, tall, long] = [2, 100, 110, 100];
-  for (const holes of [0, 0.5, 1]) {
-    const { stone } = shapeRoots(undefined, holes);
-    const isStone = new Uint8Array(wide * tall * long);
-    let all = 0;
-    for (let at = 0; at < isStone.length; at++) {
-      const [i, j, k] = [at % wide, Math.floor(at / wide) % tall, Math.floor(at / wide / tall)];
-      isStone[at] = stone(-100 + i * step, -152 + j * step, 18 + k * step) > 0 ? 1 : 0;
-      all += isStone[at]!;
-    }
-    let largest = 0;
-    for (let from = 0; from < isStone.length; from++) {
-      if (!isStone[from]) continue;
-      const stack = [from];
-      isStone[from] = 0;
-      let size = 0;
-      for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
-        size++;
-        const [i, j, k] = [at % wide, Math.floor(at / wide) % tall, Math.floor(at / wide / tall)];
-        for (const [isInside, beside] of [[i > 0, at - 1], [i < wide - 1, at + 1], [j > 0, at - wide], [j < tall - 1, at + wide], [k > 0, at - wide * tall], [k < long - 1, at + wide * tall]] as const) {
-          if (!isInside || !isStone[beside]) continue;
-          isStone[beside] = 0;
-          stack.push(beside);
-        }
-      }
-      largest = Math.max(largest, size);
-    }
-    assert.ok(largest / all > 0.985, `at ${holes} the largest piece holds ${largest / all} of the stone`);
-  }
-});
-
 test('a place in the roots goes out to the world and back unchanged', () => {
   const space = rootSpace({ foot: [0, 421, 30], inward: [1, 0, 0] });
   for (const at of [[0, 0, 0], [60, -140, 300], [-80, 70, 40]] as const) {

@@ -73,7 +73,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
   };
   for (const { kind: name, spot: [x, y, z], size } of placed) {
     const kind = name as JungleKind;
-    const { seen } = JUNGLE[kind];
+    const { seen, yields } = JUNGLE[kind];
     const form = isGiant(kind) ? Math.floor(dice() * JUNGLE_TREES[kind].forms) : 0;
     const key = [kind, form, Math.floor(x / JUNGLE_SOWN.square), Math.floor(z / JUNGLE_SOWN.square)].join();
     const { clumps, inClump } = JUNGLE[kind];
@@ -81,7 +81,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
     const bouquet = clump && inClump ? [clump.away[0], clump.away[1], inClump.leans * clump.outward * (0.7 + 0.6 * dice()), 1 + (inClump.swaysMore - 1) * clump.outward] : [0, 0, 0, 1];
     const turn = dice() * 2 * Math.PI;
     const lies = isGiant(kind) ? groundRound(x, z, JUNGLE_LAND.rootsReach * size) : LEVEL;
-    const row = [x, y, z, turn, size, dice(), dice(), seen, ...bouquet, ...lies];
+    const row = [x, y, z, turn, size, dice(), dice(), seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...lies];
     const group = sown.get(key);
     if (group) group.push(row);
     else sown.set(key, [row]);

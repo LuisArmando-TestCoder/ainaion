@@ -183,7 +183,6 @@ export * from './cave/shown-book.ts';
 export * from './script/book-text.ts';
 export * from './roots/carving.ts';
 export * from './roots/rift.ts';
-export * from './roots/root-foam.ts';
 export * from './roots/gorge.ts';
 export * from './roots/salar.ts';
 export * from './roots/jungle.ts';

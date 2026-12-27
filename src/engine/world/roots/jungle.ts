@@ -15,6 +15,7 @@ export interface JungleGrowth {
   readonly room: PlantRoom;
   readonly sizes: readonly [number, number];
   readonly seen: number;
+  readonly yields: boolean;
   readonly trunk?: number;
   readonly minds?: 'wind';
   readonly clumps?: ClumpRule;
@@ -22,13 +23,13 @@ export interface JungleGrowth {
 }
 
 export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
-  umbrella: { perSquare: 0.0014, room: { stem: 7, spread: 15, from: 30, to: 90 }, sizes: [0.7, 1.15], seen: 1100, trunk: 8, minds: 'wind' },
-  spire: { perSquare: 0.0009, room: { stem: 6, spread: 10, from: 38, to: 125 }, sizes: [0.7, 1.1], seen: 1100, trunk: 7, minds: 'wind' },
-  gnarled: { perSquare: 0.0014, room: { stem: 6, spread: 11, from: 14, to: 40 }, sizes: [0.55, 1.05], seen: 700, trunk: 7 },
-  fern: { perSquare: 0.03, room: { stem: 0.5, spread: 2.3, from: 2.4, to: 5.8 }, sizes: [0.45, 1.0], seen: 130, clumps: { every: 26, across: [5, 11], strips: 70, grows: [-0.05, 0.3], packs: 0.3, seed: 733 }, inClump: { perSquare: 0.5, tallest: 1.55, leans: 1, swaysMore: 1.6 } },
-  parasol: { perSquare: 0.045, room: { stem: 0.2, spread: 1.6, from: 0.3, to: 2.3 }, sizes: [0.6, 1.4], seen: 85 },
-  funnel: { perSquare: 0.048, room: { stem: 0.15, spread: 0.85, from: 0.1, to: 1.7 }, sizes: [0.5, 1.3], seen: 70 },
-  spike: { perSquare: 0.11, room: { stem: 0.1, spread: 0.55, from: 0, to: 1.6 }, sizes: [0.6, 1.3], seen: 60 },
+  umbrella: { perSquare: 0.0014, room: { stem: 7, spread: 15, from: 30, to: 90 }, sizes: [0.7, 1.15], seen: 1100, yields: false, trunk: 8, minds: 'wind' },
+  spire: { perSquare: 0.0009, room: { stem: 6, spread: 10, from: 38, to: 125 }, sizes: [0.7, 1.1], seen: 1100, yields: false, trunk: 7, minds: 'wind' },
+  gnarled: { perSquare: 0.0014, room: { stem: 6, spread: 11, from: 14, to: 40 }, sizes: [0.55, 1.05], seen: 700, yields: false, trunk: 7 },
+  fern: { perSquare: 0.03, room: { stem: 0.5, spread: 2.3, from: 2.4, to: 5.8 }, sizes: [0.45, 1.0], seen: 130, yields: false, clumps: { every: 26, across: [5, 11], strips: 70, grows: [-0.05, 0.3], packs: 0.3, seed: 733 }, inClump: { perSquare: 0.5, tallest: 1.55, leans: 1, swaysMore: 1.6 } },
+  parasol: { perSquare: 0.045, room: { stem: 0.2, spread: 1.6, from: 0.3, to: 2.3 }, sizes: [0.6, 1.4], seen: 85, yields: true },
+  funnel: { perSquare: 0.048, room: { stem: 0.15, spread: 0.85, from: 0.1, to: 1.7 }, sizes: [0.5, 1.3], seen: 70, yields: true },
+  spike: { perSquare: 0.11, room: { stem: 0.1, spread: 0.55, from: 0, to: 1.6 }, sizes: [0.6, 1.3], seen: 60, yields: true },
 };
 
 export const JUNGLE_KINDS = Object.keys(JUNGLE) as readonly JungleKind[];

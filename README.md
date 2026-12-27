@@ -101,7 +101,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves. That pass is the only way in on foot: nothing on the land opens into them.
 
-- `world/roots/root-foam.ts` is the cheese: bubbles in a twisted space, with stone left in the walls between two bubbles and in the edges where three meet. `ROOT_STONE.holes` in `root-shape.ts` is the knob, from 0 to 1. It wears the walls away by equal factors and never touches the edges, so the filaments stay whole at any setting.
+- `world/roots/root-plan.ts` lays the great roots of the rift as `spans`: smooth round lines of one girth that leave one wall, cross the gorge on a soft curve and enter the other. `root-shape.ts` melts them into one another where they cross.
 - `world/roots/root-plan.ts` lays the broad roots one walks on, the deep and its hall. `rift.ts` is the torn opening, one formula for both of its sides.
 - `world/roots/mycelium.ts` weaves the net the rift is made of. Giant strands set out from the old paths and are never too steep to walk, so they are paths too. Thin hyphae fill the gorge between them, and loose ends fuse. `MYCELIUM` holds how dense, how thick and how steep it grows.
 - `world/roots/hollow.ts` holds rooms inside thin roots. `hollowBeside(root, { from, to, side, radius, tall })` gives a room with a way in at one share of the root and a way out at another; put it in `hollows` of the plan. The plan has none yet.

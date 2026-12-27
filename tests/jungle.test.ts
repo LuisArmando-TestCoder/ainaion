@@ -141,7 +141,7 @@ test('what grows in clumps stands only in them, taller at the heart and leaning 
     const clump = clumpAt(clumps!, x!, z!);
     assert.ok(clump);
     assert.ok(Math.hypot(awayX! - clump.away[0], awayZ! - clump.away[1]) < 1e-4);
-    assert.ok(leans! <= inClump!.leans * clump.outward * 1.3 + 1e-6 && sways! >= 1);
+    assert.ok(leans! <= inClump!.leans * clump.outward * 1.3 + 1e-6 && -sways! >= 1, 'a palm sways and is marked as one that does not yield to the being');
   }
   const mean = (rows: readonly number[][]): number => rows.reduce((sum, row) => sum + row[4]!, 0) / rows.length;
   const [heart, rim] = [ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward < 0.35), ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward > 0.75)];
