@@ -4,6 +4,7 @@ import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
+import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { FAR_PLAIN, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
@@ -60,6 +61,7 @@ export const ROOTS_LOOK = {
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
+  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, groundWithin: 4, meadowTone: [0.6, 0.56, 0.66] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
@@ -71,6 +73,7 @@ const { mist, grass, jove } = ROOTS_LOOK;
 const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
 
+const EDGE = ROOTS_LOOK.edge;
 const STONE = ROOT_STONE.bounds;
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
@@ -672,7 +675,10 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let shell = max(belowShell(direction), 0.0);
   let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));
   let belt = beltOver(direction, metres, jitter);
-  let misted = mix(mix(scene.rgb, bank.rgb, bank.a), mist.rgb, mist.a);
+  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
+  let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
+  let nearsEdge = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * step(abs(local.y - ${f(GORGE.rim)}), ${f(EDGE.groundWithin)});
+  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots)), mist.rgb, mist.a);
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
@@ -684,12 +690,12 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
   }
   toPlain *= 1.0 - shines;
-  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
   toPlain *= step(max(outOfStone.x, outOfStone.y), ${f(-PLATEAU.opensWithin)});
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);
   }
+  finished = mix(finished, finished * ${vec3([...EDGE.meadowTone])}, nearsEdge * step(max(outOfStone.x, outOfStone.y), 0.0) * (1.0 - shines));
   return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 

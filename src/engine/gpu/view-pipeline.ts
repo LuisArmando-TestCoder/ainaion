@@ -165,7 +165,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 const NO_PRINTS = new Float32Array(0);
-const BEYOND_ROOTS = { seenFromUnder: 6 } as const;
+const BEYOND_ROOTS = { seenFromUnder: 6, swaySeenWithin: 160 } as const;
 const BLADES_SEEN = Math.max(...GRASS_LAYERS.map((layer) => layoutOf(layer, VOLUNA_SHAPE.radius).reachMetres));
 const metresInsideRoots = ([x, , z]: Spot): number => {
   const { min, max } = ROOT_STONE.bounds;
@@ -456,18 +456,15 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const { view, runs, encoder } = shot;
     const showsLand = hasLandBeyond && seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder;
     const showsBlades = showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
-    if (showsBlades) {
-      beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
-      const choosing = encoder().beginComputePass({ label: 'sight beyond the roots' });
-      beyondBlades.forEach((layer) => layer.look(choosing, view.camera, view.centre));
-      choosing.end();
-    }
     const showsWoods = showsLand && runs('woods');
-    if (showsWoods) {
-      beyondWoods.sort(view);
-      const stirring = encoder().beginComputePass({ label: 'woods beyond the roots' });
-      beyondWoods.stir(stirring);
-      stirring.end();
+    if (showsBlades) beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
+    if (showsWoods) beyondWoods.sort(view);
+    const swaysWoods = showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
+    if (showsBlades || swaysWoods) {
+      const reckoning = encoder().beginComputePass({ label: 'sight beyond the roots' });
+      if (showsBlades) beyondBlades.forEach((layer) => layer.look(reckoning, view.camera, view.centre));
+      if (swaysWoods) beyondWoods.stir(reckoning);
+      reckoning.end();
     }
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
       const stone = roots.drawSolids(pass, seen);

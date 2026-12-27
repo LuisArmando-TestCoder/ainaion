@@ -29,11 +29,12 @@ export interface WoodShelf {
 
 export interface WoodPass {
   readonly sort: (view: Pick<FrameView, 'camera' | 'viewProjection' | 'detail'>) => void;
+  readonly hasToStir: () => boolean;
   readonly stir: (pass: GPUComputePassEncoder) => void;
   readonly draw: (pass: GPURenderPassEncoder) => number;
 }
 
-export const NO_WOODS: WoodPass = { sort: () => undefined, stir: () => undefined, draw: () => 0 };
+export const NO_WOODS: WoodPass = { sort: () => undefined, hasToStir: () => false, stir: () => undefined, draw: () => 0 };
 
 const CORNER_BUFFER: GPUVertexBufferLayout = { arrayStride: SOLID_FLOATS * FLOAT, attributes: [0, 1, 2].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })) };
 
@@ -108,6 +109,7 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
       const bound = (layout: GPUBindGroupLayout, buffers: readonly GPUBuffer[]): GPUBindGroup => device.createBindGroup({ label, layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
       groups = { stirred: bound(stirring, [rows, winds, counted]), drawn: bound(drawing, [rows, winds, rims, held.leaves]) };
     },
+    hasToStir: () => runs.length > 0 && groups !== undefined,
     stir: (pass) => {
       if (runs.length === 0 || !groups) return;
       pass.setPipeline(stir.now);
