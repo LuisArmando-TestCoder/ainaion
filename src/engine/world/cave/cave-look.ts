@@ -59,7 +59,7 @@ export interface ChamberLook {
 const ROCK = { stone: '#9d9b9b', bright: 0, waist: 0.2, rough: 0.32, sways: 0, clear: 1.5, pools: [], film: 0 } as const;
 
 export const CHAMBERS: readonly ChamberLook[] = [
-  { ...ROCK, name: 'white bore', climate: 'mossy', shape: 'bore', inks: ['#04140c', '#3f9a62', '#eafff0'], neon: '#2fff7e', stone: '#f4f6f0', bright: 0.85, turns: 28, long: 14, radius: 6.4, height: 10.8, waist: 0.41, rough: 0.1 },
+  { ...ROCK, name: 'dark bore', climate: 'mossy', shape: 'bore', inks: ['#04140c', '#1f5a38', '#7fd6a0'], neon: '#2fff7e', turns: 28, long: 14, radius: 6.4, height: 10.8, waist: 0.41, rough: 0.1 },
   { ...ROCK, name: 'blue gorge', climate: 'lagoon', shape: 'arches', inks: ['#02081a', '#1458b8', '#bfeaff'], neon: '#1fb4ff', turns: -34, long: 18, radius: 9.5, height: 11, clear: 2, pools: [{ along: -11, aside: 7, radius: 4.6 }, { along: 9, aside: -7, radius: 4.6 }] },
   { ...ROCK, name: 'violet thorns', climate: 'thorns', shape: 'grotto', inks: ['#0b0320', '#6a35c9', '#e6d2ff'], neon: '#a45bff', turns: 38, long: 11, radius: 13, height: 13, rough: 0.22, sways: 4.2, clear: 2.1 },
   { ...ROCK, name: 'painted nave', climate: 'painted', shape: 'nave', inks: ['#1c0512', '#cf5c93', '#ffe3ee'], neon: '#ff6fb4', stone: '#e8b9c9', bright: 0.45, turns: -30, long: 17, radius: 6.8, height: 9.5, rough: 0.12, clear: 1.8 },

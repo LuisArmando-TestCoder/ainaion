@@ -1,4 +1,4 @@
-/** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the white bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. */
+/** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. */
 import { diceOf } from '../sanctuary-plan.ts';
 import { linearOf, type Colour } from '../colour.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
@@ -35,7 +35,7 @@ interface MossGrowth {
 }
 
 export const MOSS_IN: Readonly<Record<ClimateName, MossGrowth>> = {
-  mossy: { count: 76, reach: [0.45, 1.8], power: [0.45, 0.95], rises: [-0.35, 1.5], halos: 0.2 },
+  mossy: { count: 40, reach: [0.45, 1.8], power: [1.2, 2.2], rises: [-0.35, 0.2], halos: 0.2 },
   lagoon: { count: 15, reach: [0.7, 1.4], power: [3, 4.6], rises: [0, 0.8], halos: 1 },
   thorns: { count: 165, reach: [1.7, 2.9], power: [1.1, 1.9], rises: [-0.42, 0.85], halos: 0.12 },
   painted: { count: 26, reach: [0.6, 1.3], power: [1.6, 2.4], rises: [0.95, 1.5], halos: 0.5 },

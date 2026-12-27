@@ -5,7 +5,7 @@ import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, creatureBody, GROWTH_FLOATS,
 import { CAVES_SEEN } from '../src/engine/gpu/index.ts';
 import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-common.wgsl.ts';
 import { CAVE_MESH } from '../src/engine/mesh/cave/cave-mesh.ts';
-import { CHAMBERS, CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
+import { CHAMBERS, CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, lightOf, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
 
 const BUDGET = { megabytes: 20, triangles: 750000, nearRock: 330000, nearLife: 380000 } as const;
 const load = hurried(loadCavePatiently());
@@ -112,7 +112,20 @@ test('a cave is dark: most rock lies in black, only what stands by something tha
     const { name, climate } = CHAMBERS[chamber]!;
     const isFullOfMoss = climate === 'thorns';
     assert.ok(black / all > (isFullOfMoss ? 0.25 : 0.38), `only ${((100 * black) / all).toFixed(0)}% of the ${name} is dark`);
-    assert.ok(bright / all > 0.01 && bright / all < (isFullOfMoss ? 0.4 : 0.2), `${((100 * bright) / all).toFixed(0)}% of the ${name} is bright`);
+    const isLeftDark = climate === 'mossy';
+    assert.ok((isLeftDark || bright / all > 0.01) && bright / all < (isFullOfMoss ? 0.4 : 0.2), `${((100 * bright) / all).toFixed(0)}% of the ${name} is bright`);
   });
   assert.ok(CAVE_LIGHT.ambient < 0.002 && CAVE_LIGHT.glowTone < 0.06);
+});
+
+test('the first cave has no white light, and nothing is lit on its ceiling', () => {
+  const [first] = CHAMBERS;
+  const [red, green, blue] = lightOf(first!);
+  assert.ok(Math.max(red, blue) < 0.5 * green, 'its light is as green as its moss');
+  const shape = shapeCave(planCave());
+  const { places } = shape.plan;
+  const { moss } = growCaveLife(shape, hurried(layCaveFloorPatiently(shape)));
+  const lamps = moss.filter(({ at, depth }) => depth === 0 && Math.hypot(at[0] - places[0]!.at[0], at[2] - places[0]!.at[2]) < first!.long);
+  assert.ok(lamps.length > 10);
+  for (const { at } of lamps) assert.ok(at[1] - places[0]!.at[1] < first!.height * 0.6, `a lamp hangs ${(at[1] - places[0]!.at[1]).toFixed(1)} m up`);
 });

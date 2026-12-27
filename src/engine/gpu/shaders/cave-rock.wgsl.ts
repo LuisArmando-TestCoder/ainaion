@@ -19,6 +19,7 @@ export const CAVE_ROCK_LOOK = {
   wet: 0.5,
   wetSharp: 46,
   mossGain: 2.3,
+  mossWhitens: 0.1,
   mossFrom: 0.42,
   mossTo: 0.62,
   mossRagged: 1.15,
@@ -129,7 +130,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let breath = 1.0 + ${f(L.breath)} * sin(frame.camera.w * 0.9 + in.local.x * 0.35 + in.local.z * 0.27);
   let lush = 0.25 + 1.5 * smoothstep(0.25, 0.8, tuft.b) * tuft.g + 0.5 * tuft.a * near;
   let core = smoothstep(0.35, 1.0, in.dress.y);
-  let hot = mix(hue, vec3f(1.0), 0.45 * core * smoothstep(0.35, 0.8, tuft.g) * (1.0 - 0.8 * isOwn));
+  let hot = mix(hue, vec3f(1.0), ${f(L.mossWhitens)} * core * smoothstep(0.35, 0.8, tuft.g) * (1.0 - 0.8 * isOwn));
   color = mix(color, hot * ${f(L.mossGain)} * lush * breath * (0.3 + 0.9 * core) * (1.0 - 0.45 * isOwn), moss);
   let clean = ${vecOf(L.white)} * (${f(L.whiteLight)} * spill * (0.45 + 0.55 * open) + brightnessOf(baked) * 0.4);
   color = mix(color + stone * spill * (0.4 + 0.6 * open) * ${f(L.spill)}, clean, white);
