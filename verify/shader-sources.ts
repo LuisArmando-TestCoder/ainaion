@@ -1,6 +1,7 @@
 import type { PlanetPlan } from '../src/engine/world/planet-recipe.ts';
 import { SUNSET_TOWERS } from '../src/engine/world/cloudscape.ts';
 import { cloudscapeLightWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
+import { COMPARED } from './compared-planets.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import { clueOnRoot } from '../src/engine/world/clues/clue-walls.ts';
 import { clueStoneWgsl } from '../src/engine/gpu/shaders/clue-stone.wgsl.ts';
@@ -143,7 +144,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   jungle: JUNGLE_WGSL,
   floating: FLOATING_WGSL,
   halos: FLOATING_HALO_WGSL,
-  'root mist': rootsAirWgsl(plan),
+  'root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'cave bats': BAT_WGSL,
   'cave mouth': caveMouthWgsl(plan),
   gallery: GALLERY_WGSL,
