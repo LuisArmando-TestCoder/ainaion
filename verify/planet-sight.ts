@@ -15,11 +15,12 @@ export interface BareSight {
   readonly aspect: number;
   readonly size: readonly [number, number];
   readonly seed: number;
+  readonly fovY?: number;
 }
 
-export function bareSight({ camera, forward, up, aspect, size, seed }: BareSight): { readonly frame: Float32Array<ArrayBuffer>; readonly viewProjection: Mat4 } {
+export function bareSight({ camera, forward, up, aspect, size, seed, fovY = LENS.fovY }: BareSight): { readonly frame: Float32Array<ArrayBuffer>; readonly viewProjection: Mat4 } {
   const view = lookAt(camera, add(camera, forward), up);
-  const viewProjection = multiply(perspectiveReversedInfinite(LENS.fovY, aspect, LENS.near), view);
+  const viewProjection = multiply(perspectiveReversedInfinite(fovY, aspect, LENS.near), view);
   const right: Vec3 = [view[0]!, view[4]!, view[8]!];
   const sun = normalize(add(add(scale(forward, SUN.ahead), scale(up, SUN.up)), scale(right, SUN.aside)));
   const impression = impressionOver(camera, sun, seed);

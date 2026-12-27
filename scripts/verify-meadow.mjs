@@ -1,0 +1,48 @@
+/** @central Stands in the prairie of Voluna and looks at its grass and little flowers from ever farther away. Fails when a shader or a draw is refused, or when a stage of the flowers or the strands of the grass cost more corners than they may. `node scripts/verify-meadow.mjs [folder] [views] [width] [height]` keeps the pictures. */
+import { build } from 'esbuild';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import puppeteer from 'puppeteer-core';
+import { browserArgs, browserPath } from './browser-path.mjs';
+import { STRANDS_MOST_CORNERS } from '../src/engine/world/grass-field.ts';
+import { FLOWER_DOTS, FLOWERS_NEAR, WILDFLOWER_STAGES } from '../src/engine/world/wildflowers.ts';
+
+const { bloom, simple, blot, dot } = WILDFLOWER_STAGES;
+const MOST_CORNERS = {
+  strands: [STRANDS_MOST_CORNERS],
+  [FLOWERS_NEAR.name]: [bloom.mostCorners, simple.mostCorners, simple.mostCorners, blot.mostCorners],
+  [FLOWER_DOTS.name]: [dot.mostCorners],
+};
+const SIGHTS = {
+  close: { metresUp: 0.75, turn: 0, pitch: -0.24, walkerAhead: 2, wind: 3 },
+  near: { metresUp: 1.5, turn: 0, pitch: -0.28, walkerAhead: 3, wind: 4 },
+  middle: { metresUp: 2.4, turn: 0.5, pitch: -0.16, walkerAhead: 6, wind: 5 },
+  far: { metresUp: 9, turn: 0.2, pitch: -0.2, walkerAhead: 12, wind: 5 },
+  blooms: { metresUp: 1.5, turn: -0.567, pitch: -0.288, walkerAhead: 3, wind: 4, fovY: 0.16 },
+  heads: { metresUp: 1.5, turn: -0.25, pitch: -0.2, walkerAhead: 3, wind: 4, fovY: 0.45 },
+  ray: { metresUp: 1.6, turn: 0, pitch: -0.22, walkerAhead: 5.5, wind: 3, isUnderCanopy: true },
+};
+const [folder, asked, width = '800', height = '450'] = process.argv.slice(2);
+
+const bundle = await build({ entryPoints: ['verify/meadow-stage.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const server = createServer((_, response) => response.end(`<!doctype html><script type="module">${bundle.outputFiles[0].text}</script>`));
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const browser = await puppeteer.launch({ protocolTimeout: 600000, executablePath: browserPath(), headless: 'new', args: browserArgs });
+const page = await browser.newPage();
+page.on('pageerror', (error) => console.log(`page: ${error.message}`));
+await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.waitForFunction(() => window.meadowStage !== undefined, { timeout: 240000 });
+for (const [name, sight] of Object.entries(SIGHTS).filter(([name]) => !asked || asked.split(',').includes(name))) {
+  const { png, corners, errors } = await page.evaluate((from, size) => window.meadowStage.photograph(from, ...size), sight, [Number(width), Number(height)]);
+  const overruns = Object.entries(MOST_CORNERS).flatMap(([layer, most]) => most.flatMap((limit, index) => (corners[layer][index] > limit ? [`${layer} ${index} draws ${corners[layer][index]} corners, ${limit} at most`] : [])));
+  const complaints = [...errors.slice(0, 3).map((error) => error.slice(0, 1500)), ...overruns];
+  if (complaints.length > 0) process.exitCode = 1;
+  console.log([`${complaints.length > 0 ? 'FAIL' : 'ok'} ${name} after ${process.uptime().toFixed(0)} s: ${JSON.stringify(corners)}`, ...complaints].join('\n  '));
+  if (!folder) continue;
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, `${name}.png`), Buffer.from(png.split(',')[1], 'base64'));
+}
+await browser.close();
+server.closeAllConnections();
+server.close();

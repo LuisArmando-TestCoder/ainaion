@@ -127,6 +127,7 @@ export interface ScenePasses {
 export interface LevelParts {
   readonly grass: (layer: (typeof ALL_GRASS)[number]) => GrassPass;
   readonly flowers: () => GrassPass;
+  readonly wildflowers: readonly (() => GrassPass)[];
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
   readonly sunwings: () => GrassPass;
@@ -203,7 +204,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       }
       return built;
     };
-    const blades = yield* plants([...ALL_GRASS.map((layer) => () => parts.grass(layer)), parts.flowers, parts.landmarks]);
+    const blades = yield* plants([...ALL_GRASS.map((layer) => () => parts.grass(layer)), parts.flowers, ...parts.wildflowers, parts.landmarks]);
     const solids = part('grass blades', parts.solids);
     yield;
     const winged = yield* plants([parts.fireflies, parts.sunwings]);

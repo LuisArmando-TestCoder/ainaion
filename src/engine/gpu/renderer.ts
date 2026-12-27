@@ -109,6 +109,7 @@ import { createCloudShadePass, createPassingShadeMaps, shadeLens, withoutPassing
 import { createTreeShadeMap } from './tree-shade.ts';
 import { createTreeShadePass } from './tree-shade-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
+import { createWildflowerPass, FLOWER_FIELDS } from './wildflower-pass.ts';
 import { GRASS_LAYERS } from '../world/grass-field.ts';
 import { createPortalPass } from './portal-pass.ts';
 import { createMouthPass } from './mouth-pass.ts';
@@ -188,7 +189,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const terrain = part('terrain', () => createTerrainPass(device, world, planet));
   const onVoluna = world.onto(ways.beyondRoots, new Uint8Array(ways.groundMap.texels.length).fill(255));
   const beyondRoots = part('terrain', () => createTerrainPass(device, onVoluna, ways.beyondRoots));
-  const beyondBlades = [...GRASS_LAYERS.map((layer) => part('grass blades', () => createGrassPass(device, onVoluna, ways.beyondRoots, layer))), part('grass blades', () => createSunwingPass(device, onVoluna, ways.beyondRoots))];
+  const beyondBlades = [...GRASS_LAYERS.map((layer) => part('grass blades', () => createGrassPass(device, onVoluna, ways.beyondRoots, layer))), ...FLOWER_FIELDS.map((field) => part('grass blades', () => createWildflowerPass(device, onVoluna, ways.beyondRoots, field))), part('grass blades', () => createSunwingPass(device, onVoluna, ways.beyondRoots))];
   yield;
   const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const halo = part('figure', () => createHaloPass(device, world.frame));
@@ -360,7 +361,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const pipeline = yield* createViewPipelinePatiently(
     device,
     { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondPollen, beyondFalls, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
-    { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
     stopwatch,

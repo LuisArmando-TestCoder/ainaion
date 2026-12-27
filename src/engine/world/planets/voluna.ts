@@ -332,10 +332,10 @@ export const VOLUNA_MEADOW = {
   straw: PLATEAU_LAWN.tips,
   blades: {
     root: [0.6, 0.66, 0.6],
-    tip: [1.6, 1.5, 1.2],
+    tip: [1.45, 1.6, 0.95],
     deepClump: [0.74, 0.86, 0.9],
     sunnyClump: [1.2, 1.08, 0.95],
-    glow: [1, 0.92, 0.34],
+    glow: [0.78, 1, 0.24],
   },
   shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1] },
 } as const satisfies MeadowPaint;

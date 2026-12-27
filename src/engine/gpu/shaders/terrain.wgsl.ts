@@ -8,6 +8,7 @@ import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe } from 
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
+import { SILK_LAND, SILK_WGSL } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -65,6 +66,7 @@ ${GROUND_PALETTE_WGSL}
 ${groundMapWgsl(plan)}
 ${materialBordersWgsl(plan.recipe.borders)}${cliffRockWgsl(plan.recipe.cliffs)}
 ${SAND_GRASS_WGSL}
+${SILK_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -420,6 +422,11 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}  var grassColor = MEADOW;
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
+    let seenSilk = 1.0 - smoothstep(${f(SILK_LAND.finest)}, ${f(SILK_LAND.coarsest)}, metresPerPixel);
+    if (seenSilk > 0.0) {
+      let lie = silkLie(up * PLANET_RADIUS, up, up, sun);
+      grassColor *= mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, lie.shade), seenSilk);
+    }
   }
   let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01)));
   if (in.sierra > 0.0) {

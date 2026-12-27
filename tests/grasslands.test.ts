@@ -1,4 +1,4 @@
-/** @central The grasslands of a planet hold nothing but grass, and the grass underfoot has no bald places. These tests hold that no tree, bush or flower stands on them, that their land rolls in broad swells and stays under the ceiling of the planet, that dry ground on Voluna turns to straw and never to sand, that a picture that saves work still keeps the turf closed, and that the first planet knows of none of it. */
+/** @central The grasslands of a planet hold only grass and a few little flowers, and the grass underfoot has no bald places. These tests hold that no tree, bush or flower stands on them, that their land rolls in broad swells and stays under the ceiling of the planet, that dry ground on Voluna turns to straw and never to sand, that a picture that saves work still keeps the turf closed, and that the first planet knows of none of it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
@@ -25,7 +25,7 @@ const spread = (count: number): readonly Vec3[] => Array.from({ length: count },
   return [around * Math.cos(index * TURN), y, around * Math.sin(index * TURN)];
 });
 
-test('nothing but grass stands on the prairie, and flowers keep out of it as well', () => {
+test('nothing taller than grass and its little flowers stands on the prairie, and the big flowers keep out of it as well', () => {
   const woods = createWoods(planet, { isClear: () => true, pathMetres: () => FAR });
   const around = (['standing', 'low'] as const).flatMap((storey) => woods.plotsNear(prairie!.up, 60).flatMap((plot) => woods.plotAt(plot, storey).plants));
   assert.equal(around.length, 0);

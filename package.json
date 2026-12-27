@@ -20,6 +20,7 @@
     "verify:menu": "node scripts/verify-menu.mjs",
     "verify:classroom": "node scripts/verify-classroom.mjs",
     "verify:laboratory": "node scripts/build-laboratory.mjs && node scripts/verify-laboratory-layout.mjs && node scripts/verify-laboratory.mjs",
+    "verify:meadow": "node scripts/verify-meadow.mjs",
     "verify:ship": "node scripts/verify-ship.mjs",
     "verify:pictures": "node scripts/verify-pictures.mjs",
     "pictures": "node scripts/show-pictures.mjs",
@@ -66,7 +67,7 @@
     "shot:clues": "node scripts/shoot-clues.mjs",
     "shot:book": "node scripts/shoot-book.mjs",
     "shot": "node scripts/shot.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:story && npm run verify:opening && npm run verify:arrival && npm run verify:coming-back && npm run verify:portals && npm run verify:crossing && npm run verify:pictures && npm run verify:classroom && npm run verify:laboratory && npm run verify:gpu && npm run verify:planet && npm run verify:woods && npm run verify:ship && npm run verify:travel && npm run verify:little-giant && npm run verify:caves && npm run verify:roots && npm run verify:hall && npm run verify:ring && npm run verify:squeaks && npm run verify:turning && npm run verify:time && npm run verify:music && npm run verify:old-pieces && npm run verify:silence && npm run verify:sanctuary-sound && npm run verify:music-lasts && npm run verify:crowded-sound && npm run verify:play && npm run verify:work && npm run verify:perf"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run verify:menu && npm run verify:story && npm run verify:opening && npm run verify:arrival && npm run verify:coming-back && npm run verify:portals && npm run verify:crossing && npm run verify:pictures && npm run verify:classroom && npm run verify:laboratory && npm run verify:gpu && npm run verify:planet && npm run verify:woods && npm run verify:meadow && npm run verify:ship && npm run verify:travel && npm run verify:little-giant && npm run verify:caves && npm run verify:roots && npm run verify:hall && npm run verify:ring && npm run verify:squeaks && npm run verify:turning && npm run verify:time && npm run verify:music && npm run verify:old-pieces && npm run verify:silence && npm run verify:sanctuary-sound && npm run verify:music-lasts && npm run verify:crowded-sound && npm run verify:play && npm run verify:work && npm run verify:perf"
   },
   "keywords": [],
   "author": "",

@@ -32,6 +32,12 @@ export interface Thinning {
   readonly widens: number;
 }
 
+export interface Slimming {
+  readonly to: number;
+  readonly within: number;
+  readonly by: number;
+}
+
 export interface GrassLayer {
   readonly name: string;
   readonly dress?: GrassDress;
@@ -50,6 +56,7 @@ export interface GrassLayer {
   readonly visibleFrom: number;
   readonly salt: number;
   readonly thinning?: Thinning;
+  readonly slims?: Slimming;
 }
 
 export const BLADES: GrassLayer = {
@@ -69,6 +76,26 @@ export const BLADES: GrassLayer = {
   visibleFrom: 60,
   salt: 0,
   thinning: { from: 3.5, to: 10, keeps: 0.4, widens: 2.2 },
+  slims: { to: 0.45, within: 4, by: 9 },
+};
+
+export const STRANDS: GrassLayer = {
+  name: 'strands',
+  spacing: 0.057,
+  snapCells: 32,
+  growsFrom: 0,
+  grownBy: 0,
+  fadeStart: 4,
+  fadeEnd: 6.6,
+  width: 0.011,
+  tufts: 1,
+  tallness: 1.2,
+  groundLight: 0.9,
+  cameraFadeStart: 6,
+  cameraFadeEnd: 9.5,
+  visibleFrom: 18,
+  salt: 31,
+  thinning: { from: 2, to: 6, keeps: 0.36, widens: 2.4 },
 };
 
 export const CLUMPS: GrassLayer = {
@@ -89,7 +116,9 @@ export const CLUMPS: GrassLayer = {
   salt: 7,
 };
 
-export const GRASS_LAYERS: readonly GrassLayer[] = [BLADES, CLUMPS];
+export const STRANDS_MOST_CORNERS = 500_000;
+
+export const GRASS_LAYERS: readonly GrassLayer[] = [BLADES, STRANDS, CLUMPS];
 
 export interface GrassLayout {
   readonly layer: GrassLayer;

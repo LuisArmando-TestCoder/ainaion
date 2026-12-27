@@ -89,6 +89,8 @@ import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/f
 import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/sunwing.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
+import { FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
+import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { GIANT } from '../src/engine/life/giant/plan.ts';
 import { shedWaterWgsl } from '../src/engine/gpu/shaders/shed-water.wgsl.ts';
@@ -266,6 +268,10 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   ])),
   butterflies: butterflyWgsl(plan),
   'flower scatter': flowerScatterWgsl(plan, laid(plan, FLOWERS)),
+  ...Object.fromEntries(FLOWER_FIELDS.flatMap(({ layer, shapes }) => [
+    [`${layer.name} scatter`, wildflowerScatterWgsl(plan, laid(plan, layer), shapes.meshes.length)],
+    [layer.name, wildflowerDrawWgsl(plan, laid(plan, layer))],
+  ])),
   flowers: flowerDrawWgsl(plan, laid(plan, FLOWERS)),
   'landmark scatter': landmarkScatterWgsl(plan, laid(plan, LANDMARKS)),
   landmarks: landmarkDrawWgsl(plan, laid(plan, LANDMARKS)),

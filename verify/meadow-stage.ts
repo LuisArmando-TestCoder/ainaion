@@ -1,0 +1,214 @@
+/** @central The meadow of a planet up close and far away, on a real graphics card: its ground, its grass and its little flowers, without the rest of the world. A sight may hang a canopy with one gap over the grass, so that a single ray of light falls into shade. */
+import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
+import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
+import { FRAME } from '../src/engine/gpu/frame-layout.ts';
+import { createGrassPass } from '../src/engine/gpu/grass-pass.ts';
+import { compiled } from '../src/engine/gpu/late-pipeline.ts';
+import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
+import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { TREE_SHADE, TREE_SHADE_LENS } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
+import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
+import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
+import { createWildflowerPass, FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
+import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
+import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
+import { add, anyPerpendicular, cross, normalize, rotateAround, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
+import { GRASS, GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
+import { createGroundMap } from '../src/engine/world/ground-map.ts';
+import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { sunAxes } from '../src/engine/world/sun-lens.ts';
+import { anchorAt, WIND_CELL_FLOATS, WIND_FLOATS } from '../src/engine/world/wind-params.ts';
+import { VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
+import { bareSight } from './planet-sight.ts';
+
+const SEED = 7;
+const EXPOSURE = 0.16;
+
+export interface MeadowSight {
+  readonly metresUp: number;
+  readonly turn: number;
+  readonly pitch: number;
+  readonly walkerAhead: number;
+  readonly aside?: number;
+  readonly wind: number;
+  readonly fovY?: number;
+  readonly isUnderCanopy?: boolean;
+}
+
+export interface MeadowPicture {
+  readonly png: string;
+  readonly corners: Readonly<Record<string, readonly number[]>>;
+  readonly errors: readonly string[];
+}
+
+const planet = buildPlanet(SEED, VOLUNA_OF_THE_WORLD);
+const prairie = VOLUNA_OF_THE_WORLD.places(SEED).prairie!;
+
+function letDrawsBeRead(device: GPUDevice): void {
+  const create = device.createBuffer.bind(device);
+  device.createBuffer = (asked) => create({ ...asked, usage: asked.usage & GPUBufferUsage.INDIRECT ? asked.usage | GPUBufferUsage.COPY_SRC : asked.usage });
+}
+
+async function setTheStage() {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter.');
+  const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize } });
+  letDrawsBeRead(device);
+  const errors: string[] = [];
+  device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
+  const shadeMap = createTreeShadeMap(device);
+  const wind = createWindTexture(device);
+  const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], wind, shadeMap, createPassingShadeMaps(device), createGroundMap([], []).texels.map(() => 255));
+  const terrain = createTerrainPass(device, world, planet);
+  const plants = [
+    ...GRASS_LAYERS.map((layer) => ({ name: layer.name, pass: createGrassPass(device, world, planet, layer) })),
+    ...FLOWER_FIELDS.map((field) => ({ name: field.layer.name, pass: createWildflowerPass(device, world, planet, field) })),
+  ];
+  device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
+  await compiled(device);
+  return { device, world, wind, shadeMap, terrain, plants, errors };
+}
+
+const CANOPY_WGSL = `
+@fragment
+fn canopy(@builtin(position) at: vec4f) -> @builtin(frag_depth) f32 {
+  let place = (at.xy / ${TREE_SHADE.pixels}.0 - 0.5) * 2.0 * REACH;
+  let gap = (fract(place / 8.0 + 0.5) - 0.5) * 8.0;
+  let turn = atan2(gap.y, gap.x);
+  if (length(gap) < 1.7 + 0.35 * sin(turn * 5.0) + 0.2 * sin(turn * 11.0)) {
+    discard;
+  }
+  return 0.95;
+}
+override REACH: f32 = 1.0;
+@vertex
+fn whole(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(index & 1u) * 4.0 - 1.0, f32(index >> 1u) * 4.0 - 1.0, 0.5, 1.0);
+}
+`;
+
+function hangCanopy({ device, shadeMap }: Awaited<ReturnType<typeof setTheStage>>, encoder: GPUCommandEncoder, around: Vec3, sun: Vec3, isHung: boolean): void {
+  const lens = new Float32Array(TREE_SHADE_LENS.floats);
+  const axes = sunAxes(sun);
+  if (isHung) lens.set([...around, 1, ...axes.right, 0, ...axes.over, 0, ...sun, 0]);
+  device.queue.writeBuffer(shadeMap.lens, 0, lens);
+  if (!isHung) return;
+  const module = device.createShaderModule({ code: CANOPY_WGSL });
+  TREE_SHADE.reaches.forEach((REACH, baseArrayLayer) => {
+    const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'whole' }, fragment: { module, entryPoint: 'canopy', constants: { REACH }, targets: [] }, depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' } });
+    const pass = encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: shadeMap.texture.createView({ dimension: '2d', baseArrayLayer, arrayLayerCount: 1 }), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    pass.setPipeline(pipeline);
+    pass.draw(3);
+    pass.end();
+  });
+}
+
+function steadyWind(metresPerSecond: number): Float32Array<ArrayBuffer> {
+  return new Float32Array(WIND_FLOATS).map((_, index) => (index % WIND_CELL_FLOATS === 0 ? metresPerSecond : 0));
+}
+
+let secondsShown = 0;
+let stage: ReturnType<typeof setTheStage> | undefined;
+
+const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
+const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
+
+interface IndirectDraw {
+  readonly buffer: GPUBuffer;
+  readonly offset: number;
+}
+
+function countedDraws(pass: GPURenderPassEncoder): readonly IndirectDraw[] {
+  const draws: IndirectDraw[] = [];
+  (['drawIndirect', 'drawIndexedIndirect'] as const).forEach((method) => {
+    const plainly = GPURenderPassEncoder.prototype[method].bind(pass);
+    const noted = (buffer: GPUBuffer, offset: number): undefined => {
+      draws.push({ buffer, offset });
+      plainly(buffer, offset);
+    };
+    pass[method] = noted;
+  });
+  return draws;
+}
+
+async function readBack(device: GPUDevice, bytes: number, copy: (encoder: GPUCommandEncoder, into: GPUBuffer) => void): Promise<ArrayBuffer> {
+  const into = device.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const encoder = device.createCommandEncoder();
+  copy(encoder, into);
+  device.queue.submit([encoder.finish()]);
+  await into.mapAsync(GPUMapMode.READ);
+  return into.getMappedRange().slice(0);
+}
+
+export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
+  const set = await (stage ??= setTheStage());
+  const { device, world, wind, terrain, plants, errors } = set;
+  const start = normalize(add(prairie.up, scale(anyPerpendicular(prairie.up), aside / planet.recipe.shape.radius)));
+  const camera = scale(start, surfaceRadius(planet, start) + metresUp);
+  const flatWay = rotateAround(prairie.toward, start, turn);
+  const forward = normalize(add(flatWay, scale(start, Math.tan(pitch))));
+  const walkerUp = normalize(add(camera, scale(flatWay, walkerAhead)));
+  const walker = scale(walkerUp, surfaceRadius(planet, walkerUp));
+  const { frame, viewProjection } = bareSight({ camera, forward, up: start, aspect: width / height, size: [width, height], seed: SEED, fovY });
+  const put = (name: string, values: ArrayLike<number>): void => frame.set(values, FRAME.offsets[name]);
+  const right = normalize(cross(forward, start));
+  const sun = normalize(add(add(scale(flatWay, 0.72), scale(start, 0.62)), scale(right, 0.45)));
+  const anchor = anchorAt(walkerUp);
+  put('sun', [...sun, 20]);
+  put('centre', [...walker, 0]);
+  put('walker', [...scale(start, 1), 0]);
+  put('tree', [0, 0, 0, 1]);
+  put('windCentre', [...anchor.centre, speed]);
+  put('windEast', [...anchor.east, 0]);
+  wind.write(steadyWind(speed));
+  device.queue.writeBuffer(world.frame, 0, frame);
+  world.ground.attend(camera);
+  const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const encoder = device.createCommandEncoder();
+  hangCanopy(set, encoder, walker, sun, isUnderCanopy);
+  secondsShown += GRASS.refreshSeconds * 2;
+  plants.forEach(({ pass }) => pass.scatter(encoder, camera, walker, secondsShown));
+  const choosing = encoder.beginComputePass();
+  plants.forEach(({ pass }) => pass.look(choosing, camera, walker));
+  choosing.end();
+  const clearing = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [3.4, 4.4, 5.4, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+  terrain.draw(clearing, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+  const counted = plants.map(({ name, pass }) => {
+    const draws = countedDraws(clearing);
+    pass.draw(clearing, camera, walker);
+    return { name, draws };
+  });
+  clearing.end();
+  device.queue.submit([encoder.finish()]);
+  const corners: Record<string, readonly number[]> = {};
+  for (const { name, draws } of counted) {
+    const costs: number[] = [];
+    for (const { buffer, offset } of draws) {
+      const args = new Uint32Array(await readBack(device, 8, (copying, into) => copying.copyBufferToBuffer(buffer, offset, into, 0, 8)));
+      costs.push(args[0]! * args[1]!);
+    }
+    corners[name] = costs;
+  }
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height])));
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const pen = canvas.getContext('2d')!;
+  const picture = pen.createImageData(width, height);
+  for (let at = 0; at < width * height; at++) {
+    const first = (Math.floor(at / width) * bytesPerRow) / 2 + (at % width) * 4;
+    picture.data.set([shown(wide(halves[first]!)), shown(wide(halves[first + 1]!)), shown(wide(halves[first + 2]!)), 255], at * 4);
+  }
+  pen.putImageData(picture, 0, 0);
+  return { png: canvas.toDataURL('image/png'), corners, errors };
+}
+
+declare global {
+  interface Window {
+    meadowStage?: { readonly photograph: typeof photograph };
+  }
+}
+
+window.meadowStage = { photograph };
