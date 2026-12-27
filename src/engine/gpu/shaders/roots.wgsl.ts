@@ -499,7 +499,38 @@ fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
 }
 `;
 
-export const rootsAirWgsl = (beyond: PlanetPlan): string => `
+const landClosingWgsl = (beyond: PlanetPlan): string => `
+${bareLandWgsl(beyond, ROOTS_LOOK.salt.white)}
+fn landClosing(direction: vec3f, metres: f32, isUnder: bool) -> vec4f {
+  if (!isUnder || metres <= 0.0) {
+    return vec4f(0.0);
+  }
+  let place = frame.camera.xyz + direction * metres;
+  let spot = rootsLocal(place).xz;
+  let inside = metresInBox(spot);
+  let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, metres);
+  let share = landNears(spot, inside, closes) * min(closes * 8.0, 1.0);
+  if (share <= 0.0 || landCovers(spot, inside, closes)) {
+    return vec4f(0.0);
+  }
+  return vec4f(bareLand(place, saltAt(spot), metres * ${f(ROOTS_LOOK.far.pixel)}), share);
+}
+`;
+
+const LAND_CLOSING_BLEND_WGSL = `  let onLevel = isSky || metres > toLand || abs(rootsLocal(frame.camera.xyz + direction * metres).y - ${f(GORGE.rim)}) < 10.0;
+  let closing = landClosing(direction, toLand, onLevel && shines <= 0.0 && !isMirrored());
+  if (closing.a > 0.0) {
+    seen = mix(seen, closing.rgb, closing.a);
+    metres = mix(metres, toLand, closing.a);
+    toPlain *= 1.0 - closing.a;
+    veils.sunken *= 1.0 - closing.a;
+    if (isSky) {
+      veils.mist *= 1.0 - closing.a;
+    }
+  }
+`;
+
+export const rootsAirWgsl = (beyond: PlanetPlan, { isClosing }: { readonly isClosing: boolean }): string => `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
@@ -516,7 +547,6 @@ ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(10) var giantSampler: sampler;
 ${cloudscapeFarWgsl(VOLUNA_CLOUDS, beyond, ROOTS_AIR_CLOUDS)}
 ${LAND_REACHES_IN_WGSL}
-${bareLandWgsl(beyond, ROOTS_LOOK.salt.white)}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${AIR_MARCH_WGSL}
 ${EVENING_SKY_WGSL}
@@ -778,21 +808,7 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;
 }
 
-fn landClosing(direction: vec3f, metres: f32, isUnder: bool) -> vec4f {
-  if (!isUnder || metres <= 0.0) {
-    return vec4f(0.0);
-  }
-  let place = frame.camera.xyz + direction * metres;
-  let spot = rootsLocal(place).xz;
-  let inside = metresInBox(spot);
-  let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, metres);
-  let share = landNears(spot, inside, closes) * min(closes * 8.0, 1.0);
-  if (share <= 0.0 || landCovers(spot, inside, closes)) {
-    return vec4f(0.0);
-  }
-  return vec4f(bareLand(place, saltAt(spot), metres * ${f(ROOTS_LOOK.far.pixel)}), share);
-}
-
+${isClosing ? landClosingWgsl(beyond) : ''}
 struct Veils {
   mist: f32,
   bank: f32,
@@ -848,18 +864,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     }
     toPlain *= (1.0 - shines) * isOpened;
   }
-  let onLevel = isSky || metres > toLand || abs(rootsLocal(frame.camera.xyz + direction * metres).y - ${f(GORGE.rim)}) < 10.0;
-  let closing = landClosing(direction, toLand, onLevel && shines <= 0.0 && !isMirrored());
-  if (closing.a > 0.0) {
-    seen = mix(seen, closing.rgb, closing.a);
-    metres = mix(metres, toLand, closing.a);
-    toPlain *= 1.0 - closing.a;
-    veils.sunken *= 1.0 - closing.a;
-    if (isSky) {
-      veils.mist *= 1.0 - closing.a;
-    }
-  }
-  if (toPlain > 0.0 && toLand > 0.0 && !isMirrored()) {
+${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 && !isMirrored()) {
     let plain = plainToward(direction, seen, aloft);
     let shown = toPlain * plain.share;
     seen = mix(seen, plain.color, shown);

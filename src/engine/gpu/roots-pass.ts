@@ -26,10 +26,10 @@ import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { GiantWeather } from './giant-weather.ts';
-import { renderPipeline } from './late-pipeline.ts';
+import { type Late, renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { CloudShell } from './cloudscape.ts';
-import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { isClosingFrom, type PlanetPlan } from '../world/planet-recipe.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
@@ -40,6 +40,9 @@ import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: 125, wholeOutside: 280, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+
+const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
+const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
 
 interface Pieces {
   readonly vertices: GPUBuffer;
@@ -91,7 +94,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
-  const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond)]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
+  const [stoneModule, grassModule, airModule, closingModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond, { isClosing: false })], ['closing air', rootsAirWgsl(beyond, { isClosing: true })]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
     label,
@@ -141,13 +144,13 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater', depthBias: 4, depthBiasSlopeScale: 1 },
   });
-  const air = renderPipeline(device, {
-    label: 'root air',
+  const [air, closingAir] = [['root air', airModule] as const, ['closing air', closingModule] as const].map(([name, module]) => renderPipeline(device, {
+    label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
-    vertex: { module: airModule, entryPoint: 'vertexMain' },
-    fragment: { module: airModule, entryPoint: 'airFragment', targets: [{ format: SCENE_FORMAT }] },
+    vertex: { module, entryPoint: 'vertexMain' },
+    fragment: { module, entryPoint: 'airFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list' },
-  });
+  })) as [Late<GPURenderPipeline>, Late<GPURenderPipeline>];
   const openingMist = renderPipeline(device, {
     label: 'root opening mist',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, screenLayout] }),
@@ -174,6 +177,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
   let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
+  let isLandClosing = false;
   const { min: { 0: left, 2: front }, max } = ROOT_STONE.core;
   const min = [left, GREAT_CAVE.box.min[1] - ROOTS_SEEN.seam, front];
   const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
@@ -205,6 +209,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     look: (view, seen) => {
       coast.bake();
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
+      isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
@@ -312,7 +317,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       confine(pass, region, output);
       pass.setBindGroup(0, own);
       pass.setBindGroup(1, screenOf(scene));
-      pass.setPipeline(air.now);
+      pass.setPipeline((isLandClosing ? closingAir : air).now);
       pass.draw(3);
       floating.drawHalos(pass);
       more(pass);

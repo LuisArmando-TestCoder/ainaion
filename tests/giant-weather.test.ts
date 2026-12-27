@@ -11,7 +11,7 @@ import { buildPlanet, FIRST_PLANET, RIFT_FRAME, volunaAt } from '../src/engine/w
 const voluna = buildPlanet(7, volunaAt(RIFT_FRAME));
 
 test('every sky with a giant paints the fluid, and a sky without one never asks for it', () => {
-  for (const shader of [rootsAirWgsl(voluna), compositeWgsl(voluna), farSkyWgsl(voluna)]) assert.equal(shader.split('giantWeatherAt(').length - 1, 2);
+  for (const shader of [rootsAirWgsl(voluna, { isClosing: true }), compositeWgsl(voluna), farSkyWgsl(voluna)]) assert.equal(shader.split('giantWeatherAt(').length - 1, 2);
   for (const shader of [compositeWgsl(buildPlanet(7, FIRST_PLANET)), farSkyWgsl(buildPlanet(7, FIRST_PLANET))]) assert.doesNotMatch(shader, /giantWeather/);
 });
 

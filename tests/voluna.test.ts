@@ -45,10 +45,10 @@ test('the land of the planet closes over the roots little by little as the eyes 
   assert.ok(PLATEAU.opensWithin.least + LAND_CLOSES.past > LAND_CLOSES.ragged);
   const eye = (metres: number): Vec3 => scale(up, closing.from + metres);
   assert.deepEqual([isClosingFrom(plan, eye(-1)), isClosingFrom(plan, eye(1))], [false, true]);
-  for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan)]) assert.match(shader, /landCovers\(/);
+  for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan, { isClosing: true })]) assert.match(shader, /landCovers\(/);
   assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC/);
   for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan)]) assert.doesNotMatch(shader, /interleaved|dither|jitter/);
-  const scattered = rootsAirWgsl(plan).split('\n').filter((line) => /land\w*\(|discard/.test(line) && /interleaved|dither|jitter/.test(line));
+  const scattered = rootsAirWgsl(plan, { isClosing: true }).split('\n').filter((line) => /land\w*\(|discard/.test(line) && /interleaved|dither|jitter/.test(line));
   assert.deepEqual(scattered, []);
 });
 
@@ -66,7 +66,7 @@ test('the ground of the roots takes the light of the meadow only where it is gre
   const lit = rootsStoneWgsl('', plan).split('\n').filter((line) => line.includes('let asMeadow'));
   assert.equal(lit.length, 1);
   assert.match(lit[0]!, /\* green \*/);
-  assert.doesNotMatch(rootsAirWgsl(plan), /meadowTone|nearsEdge/);
+  assert.doesNotMatch(rootsAirWgsl(plan, { isClosing: true }), /meadowTone|nearsEdge/);
 });
 
 test('the frame of the rift and the frame of the world read one coast', () => {
@@ -201,7 +201,7 @@ test('no surface among the roots wears the shade of crowns that do not stand ove
 });
 
 test('the air of the roots passes over a pixel once', () => {
-  const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe)), 'airFragment');
+  const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe), { isClosing: true }), 'airFragment');
   for (const called of ['plainToward', 'heavenToward', 'cloudsFar', 'mistOver', 'bankOver', 'raysThrough', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
 });
 
@@ -209,5 +209,12 @@ test('the air of the roots asks for nothing its pass does not bind', async () =>
   const pass = await readFile(new URL('../src/engine/gpu/roots-pass.ts', import.meta.url), 'utf8');
   const layoutOf = (label: string): string => pass.split('\n').slice(pass.split('\n').findIndex((line) => line.includes(label))).join('\n').split('] });')[0]!;
   const bound = [layoutOf('const ownLayout'), layoutOf('const screenLayout')].map((layout) => new Set([...layout.matchAll(/binding: (\d+)/g)].map(([, binding]) => binding!)));
-  for (const [, group, binding] of rootsAirWgsl(buildPlanet(SEED, recipe)).matchAll(/@group\((\d)\) @binding\((\d+)\)/g)) assert.ok(bound[Number(group)]!.has(binding!), `group ${group} binding ${binding}`);
+  for (const [, group, binding] of rootsAirWgsl(buildPlanet(SEED, recipe), { isClosing: true }).matchAll(/@group\((\d)\) @binding\((\d+)\)/g)) assert.ok(bound[Number(group)]!.has(binding!), `group ${group} binding ${binding}`);
+});
+
+test('from the ground the air of the roots carries none of the land that closes over them', async () => {
+  const [ground, aloft] = [false, true].map((isClosing) => rootsAirWgsl(plan, { isClosing })) as [string, string];
+  for (const heavy of ['bareLand', 'landClosing', 'fn biomeAt', 'meadowColor']) assert.ok(!ground.includes(heavy), heavy);
+  assert.ok(aloft.includes('landClosing('));
+  assert.match(await readFile(new URL('../src/engine/gpu/roots-pass.ts', import.meta.url), 'utf8'), /setPipeline\(\(isLandClosing \? closingAir : air\)\.now\)/);
 });
