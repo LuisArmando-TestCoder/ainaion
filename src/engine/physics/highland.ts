@@ -1,8 +1,9 @@
 /** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
 import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
+import { landReachesIn } from '../world/planets/voluna.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
-import { ROOT_STONE } from '../world/roots/root-shape.ts';
+import { metresInside, ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
@@ -97,7 +98,9 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number):
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const isUnderfoot = dot(up, normalize(standing)) > nearby;
     const top = ground?.topUnder(x, z, level, isUnderfoot ? underfoot : ROOT_GROUND.headroom);
-    return { radius: radius + (top ?? (z < 1.5 ? 0 : min[1])) };
+    const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
+    const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
+    return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? 0 : min[1]))) };
   };
 
   const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;

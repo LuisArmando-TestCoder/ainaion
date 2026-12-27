@@ -4,7 +4,7 @@ import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
-import { mostOfWgsl, OPEN_FROM, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
+import { isOpenWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -47,7 +47,6 @@ fn stripesSlant(direction: vec3f) -> f32 {
 `);
 
 export function terrainWgsl(plan: PlanetPlan): string {
-  const { openings = [] } = plan.recipe;
   return `
 ${commonWgsl(plan)}
 ${SAND_WGSL}
@@ -324,7 +323,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)${openings.length > 0 ? ` || ${mostOfWgsl(openings, 'normalize(p)')} > ${OPEN_FROM}` : ''}) {
+  if (isPrintedOver || cutAway(p) || openedAt(p)${isOpenWgsl(plan, 'normalize(p)')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

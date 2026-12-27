@@ -10,7 +10,7 @@ import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
 import { ROOT_STONE } from '../../world/roots/root-shape.ts';
-import { PLATEAU } from '../../world/planets/voluna.ts';
+import { LAND_REACHES_IN_WGSL } from '../../world/planets/voluna.ts';
 import { ALOFT } from '../../world/roots/surface-light.ts';
 import { FILM_WGSL, mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
@@ -440,6 +440,7 @@ ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(5) var mirrorPicture: texture_2d<f32>;
 @group(1) @binding(6) var mirrorDepth: texture_depth_2d;
 ${cloudscapeFarWgsl(VOLUNA_CLOUDS, beyond, ROOTS_AIR_CLOUDS)}
+${LAND_REACHES_IN_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${AIR_MARCH_WGSL}
 ${EVENING_SKY_WGSL}
@@ -721,7 +722,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
   }
   toPlain *= 1.0 - shines;
-  let isOpened = step(max(outOfStone.x, outOfStone.y), ${f(-PLATEAU.opensWithin)});
+  let isOpened = step(landReachesIn(local.xz), -max(outOfStone.x, outOfStone.y));
   toPlain *= isOpened;
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);

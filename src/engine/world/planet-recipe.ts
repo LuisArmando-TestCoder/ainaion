@@ -95,4 +95,6 @@ fn surfaceHeight(p: vec3f) -> f32 {
 }
 `;
 
+export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string): string => (openings.length > 0 ? ` || ${mostOfWgsl(openings, up)} > ${OPEN_FROM}` : '');
+
 export const isOpenAt = ({ recipe: { openings = [] }, seed }: PlanetPlan, up: Vec3): boolean => mostOf(openings, up, seed) > OPEN_FROM;

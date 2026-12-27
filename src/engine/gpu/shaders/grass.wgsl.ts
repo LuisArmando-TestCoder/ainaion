@@ -1,5 +1,5 @@
 import { type BladePaint, SUNNY_MEADOW } from '../../world/meadow-paint.ts';
-import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
@@ -215,7 +215,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let reference = params.reference.xyz;
   let root = groundPoint(direction);
   let away = distance(root, reference);
-  if (away > REACH || away < INNER || rank > scatteredShare(away) || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(plan.recipe.growsOverSea)}) {
+  if (away > REACH || away < INNER || rank > scatteredShare(away) || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(plan.recipe.growsOverSea)}${isOpenWgsl(plan, 'direction')}) {
     return;
   }
   let broad = broadNormal(root);

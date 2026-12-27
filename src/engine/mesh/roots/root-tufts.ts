@@ -9,7 +9,7 @@ import { saltShare } from '../../world/roots/salar.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000, thickensOver: 12 } as const;
+export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
@@ -35,7 +35,7 @@ export function lawnUnder({ corners, triangles, levelAt, rooms, clue }: Lawn, at
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }
 
-const grownShare = (x: number, z: number): number => smoothstep(PLATEAU.opensWithin, PLATEAU.opensWithin + ROOT_TUFTS.thickensOver, metresInside(x, z));
+const grownShare = (x: number, z: number): number => smoothstep(PLATEAU.opensWithin.least, PLATEAU.opensWithin.most, metresInside(x, z));
 
 export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<ArrayBuffer> {
   const { corners, triangles, levelAt } = lawn;

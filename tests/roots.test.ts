@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
-import { growStrandsPatiently, ROOT_STRANDS } from '../src/engine/mesh/roots/root-strands.ts';
+import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
 import { plainAt } from '../src/engine/world/roots/gorge.ts';
@@ -97,7 +98,7 @@ test('there is ground under every place, so nobody falls out of the land', () =>
 test('on all four sides the drawn skin ends level with the land beyond it, so there is no step to see or climb', () => {
   const { min, max } = shape.bounds;
   const between = (from: number, to: number): number[] => Array.from({ length: Math.floor((to - from) / 9) }, (_, index) => from + index * 9);
-  const rim = [PLATEAU.opensWithin, 3, 5].flatMap((inside) => [
+  const rim = [2, PLATEAU.opensWithin.least, PLATEAU.opensWithin.most].flatMap((inside) => [
     ...between(min[2] + inside, max[2] - inside).flatMap((z) => [[min[0] + inside, z], [max[0] - inside, z]] as const),
     ...between(min[0] + inside, max[0] - inside).flatMap((x) => [[x, min[2] + inside], [x, max[2] - inside]] as const),
   ]);
@@ -166,7 +167,7 @@ test('a place in the roots goes out to the world and back unchanged', () => {
 
 test('the strands are not stirred by what the land does beyond its heart, and crowd no tile', () => {
   const rim = [-500, 167, -540, -499, 167, -540, -500, 167, -539];
-  const wider = { ...solid, corners: Float32Array.from([...rim, ...solid.corners]), normals: Float32Array.from([0, 1, 0, 0, 1, 0, 0, 1, 0, ...solid.normals]) };
+  const wider = { ...solid, corners: Float32Array.from([...rim, ...solid.corners]), normals: Float32Array.from([0, 1, 0, 0, 1, 0, 0, 1, 0, ...solid.normals]), triangles: solid.triangles.map((corner) => corner + rim.length / 3) };
   const [own, others] = [solid, wider].map((skin) => hurried(growStrandsPatiently(shape, skin)));
   assert.deepEqual(others!.tiles, own!.tiles);
   assert.ok(Buffer.from(own!.vertices).equals(Buffer.from(others!.vertices)));
@@ -174,14 +175,31 @@ test('the strands are not stirred by what the land does beyond its heart, and cr
   for (const { count } of own!.tiles) assert.ok(count > 0 && count <= ROOT_STRANDS.most, `${count} points in one tile`);
 });
 
+test('no strand floats: every thick end of one lies in stone that is drawn', () => {
+  const cell = 3;
+  const { corners, triangles } = solid;
+  const cellOf = (place: Vec3): Vec3 => [Math.floor(place[0] / cell), Math.floor(place[1] / cell), Math.floor(place[2] / cell)];
+  const drawn = new Set(Array.from(new Set(triangles), (corner) => cellOf([corners[corner * 3]!, corners[corner * 3 + 1]!, corners[corner * 3 + 2]!]).join()));
+  const isByDrawn = (place: Vec3): boolean => {
+    const [i, j, k] = cellOf(place);
+    const around = [-1, 0, 1];
+    return around.some((x) => around.some((y) => around.some((z) => drawn.has([i + x, j + y, k + z].join()))));
+  };
+  const strands = hurried(strandsOver(shape, solid));
+  const thickEnds = strands.flatMap(({ points, girths }) => [0, points.length - 1].filter((end) => girths[end]! > Math.max(...girths) / 4).map((end) => points[end]!));
+  const floating = thickEnds.filter((end) => !isByDrawn(end) && shape.stone(...end) <= 0);
+  assert.ok(strands.length > 3000, `${strands.length} strands`);
+  assert.deepEqual(floating, []);
+});
+
 test('neither the stone nor its grass goes on past the land of the roots, and the grass thickens inward from its rim', () => {
   const { corners, triangles } = solid;
   const farthest = triangles.reduce((most, corner) => Math.min(most, metresInside(corners[corner * 3]!, corners[corner * 3 + 2]!)), 0);
   assert.ok(farthest > -ROOT_MESH.farVoxel * 1.5, `the stone reaches ${-farthest} m past the rim`);
-  const lawn = { corners: Float32Array.from([480, 167, 0, 540, 167, 0, 480, 167, 60, 540, 167, 60]), triangles: Uint32Array.from([0, 2, 1, 1, 2, 3]), levelAt: () => 1, rooms: shape.plan.rooms, clue: [0, 0, 0] as const };
+  const lawn = { corners: Float32Array.from([460, 167, 0, 540, 167, 0, 460, 167, 80, 540, 167, 80]), triangles: Uint32Array.from([0, 2, 1, 1, 2, 3]), levelAt: () => 1, rooms: shape.plan.rooms, clue: [0, 0, 0] as const };
   const sown = sowTile(lawn, { first: 0, count: 6 });
   const insides = Array.from({ length: sown.length / ROOT_TUFT_FLOATS }, (_, tuft) => metresInside(sown[tuft * ROOT_TUFT_FLOATS]!, sown[tuft * ROOT_TUFT_FLOATS + 2]!));
   const between = (from: number, to: number): number => insides.filter((metres) => metres >= from && metres < to).length;
-  assert.ok(Math.min(...insides) > PLATEAU.opensWithin);
-  assert.ok(between(3, 6) < between(8, 11) / 2 && between(8, 11) < between(20, 23));
+  assert.ok(Math.min(...insides) > PLATEAU.opensWithin.least);
+  assert.ok(between(22, 26) < between(29, 33) / 2 && between(29, 33) < between(40, 44));
 });

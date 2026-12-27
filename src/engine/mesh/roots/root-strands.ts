@@ -1,6 +1,6 @@
-/** @central The roots one sees as roots, grown over the stone as tapering tubes. Crawlers start on steep walls, follow the stone downward and branch; where the wall falls back they let go and hang. Spans reach from one wall of a crack to the other and sag. Frames of twisted roots stand along the galleries like the timber of a mine. Rootlets hang from every roof. They start only from the heart of the land, so what happens at its rim does not stir them, and no tile holds more than may be drawn. They are only drawn, never walked on, so they keep to steep stone, to roofs, and to heights nobody stands at. */
+/** @central The roots one sees as roots, grown over the stone as tapering tubes. Crawlers start on steep walls, follow the stone downward and branch; where the wall falls back they let go and hang. Spans reach from one wall of a crack to the other and sag. Frames of twisted roots stand along the galleries like the timber of a mine. Rootlets hang from every roof. Both ends of a span lie deep in stone, and stone that the skin leaves out holds nothing. They start only from the heart of the land, so what happens at its rim does not stir them, and no tile holds more than may be drawn. They are only drawn, never walked on, so they keep to steep stone, to roofs, and to heights nobody stands at. */
 import type { Patient } from '../../math/patience.ts';
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
 import { roomHolding } from '../../world/roots/rooms.ts';
@@ -11,9 +11,11 @@ export const ROOT_STRANDS = {
   tile: 24,
   most: 18000,
   crawl: { count: 1500, girth: [0.18, 1.5], steps: [18, 58], step: 1.25, swells: 5, falls: 0.42, wanders: 0.55, steepest: 0.45, branches: 0.13, forks: 2, lets: 1.1, hangs: 5 },
-  span: { count: 1100, girth: [0.08, 0.95], metres: [5, 60], sags: 0.13, sways: 0.075, pieces: 11, over: 3.2 },
+  span: { count: 1550, girth: [0.08, 0.95], metres: [5, 60], sags: 0.13, sways: 0.075, pieces: 11, flares: 1.45, over: 3.2 },
   frame: { looksAtEach: 23, every: 6.5, girth: [0.13, 0.22], strands: 3, pieces: 16, most: 6.2, twist: 0.2, from: -0.62 },
   rootlet: { count: 9000, girth: [0.018, 0.055], metres: [0.5, 3.4], pieces: 4, over: 2.3 },
+  drawn: { cell: 2, within: 1.9 },
+  buried: { over: 1.25, step: 0.3, most: 4 },
   clear: { rooms: 1.5, rift: 13 },
 } as const;
 
@@ -30,7 +32,7 @@ export interface Strands {
   readonly tiles: readonly StrandTile[];
 }
 
-interface Strand {
+export interface Strand {
   readonly points: readonly Vec3[];
   readonly girths: readonly number[];
   readonly sides: number;
@@ -39,7 +41,25 @@ interface Strand {
 const between = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
 const FLOATS = 4;
 
-export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, normals }: RootSolid): Patient<Strands> {
+function nearAnyOf(places: readonly Vec3[]): (place: Vec3) => boolean {
+  const { cell, within } = ROOT_STRANDS.drawn;
+  const cells = new Map<string, Vec3[]>();
+  for (const place of places) {
+    const key = place.map((metres) => Math.floor(metres / cell)).join();
+    const kept = cells.get(key);
+    if (kept) kept.push(place);
+    else cells.set(key, [place]);
+  }
+  return (place) => {
+    const [i, j, k] = place.map((metres) => Math.floor(metres / cell)) as [number, number, number];
+    for (const x of [i, i - 1, i + 1]) for (const y of [j, j - 1, j + 1]) for (const z of [k, k - 1, k + 1]) {
+      if (cells.get(`${x},${y},${z}`)?.some((drawn) => distanceBetween(drawn, place) < within)) return true;
+    }
+    return false;
+  };
+}
+
+export function* strandsOver({ stone, plan }: RootShape, { corners, normals, triangles }: RootSolid): Patient<readonly Strand[]> {
   const dice = diceOf(ROOT_STRANDS.seed, 5);
   const strands: Strand[] = [];
   const at = ([x, y, z]: Vec3): number => stone(x, y, z);
@@ -52,8 +72,17 @@ export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, nor
   const isClear = (p: Vec3): boolean => Math.hypot(p[0], p[1], p[2] - 2) > ROOT_STRANDS.clear.rift && Math.hypot(p[0] - plan.pass[0], p[2] - plan.pass[2]) > ROOT_STRANDS.clear.rift && !roomHolding(plan.rooms, p, ROOT_STRANDS.clear.rooms);
   const isNear = (p: Vec3): boolean => p.every((metres, axis) => metres > ROOT_STONE.core.min[axis]! && metres < ROOT_STONE.core.max[axis]!);
   const placeOf = (corner: number): Vec3 => [corners[corner]!, corners[corner + 1]!, corners[corner + 2]!];
-  const heart: number[] = [];
-  for (let corner = 0; corner < corners.length; corner += 3) if (isNear(placeOf(corner))) heart.push(corner);
+  const heart = [...new Set(triangles)].map((corner) => corner * 3).filter((corner) => isNear(placeOf(corner))).sort((one, other) => one - other);
+  const isByDrawnStone = nearAnyOf(heart.map(placeOf));
+  const buriedFrom = (from: Vec3, way: Vec3, girth: number): Vec3 | undefined => {
+    const { over, step, most } = ROOT_STRANDS.buried;
+    if (!isByDrawnStone(from)) return undefined;
+    for (let metres = step; metres < most; metres += step) {
+      const place = add(from, scale(way, metres));
+      if (at(place) > girth * over) return place;
+    }
+    return undefined;
+  };
   const seedWhere = (fits: (normal: Vec3, place: Vec3) => boolean): { place: Vec3; normal: Vec3 } | undefined => {
     for (let tries = 0; tries < 60; tries++) {
       const corner = heart[Math.floor(dice() * heart.length)]!;
@@ -88,6 +117,7 @@ export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, nor
       } else {
         if (normal[1] > steepest) break;
         p = sub(p, scale(normal, (off + girth * 0.25) * 0.9));
+        if (!isByDrawnStone(p)) break;
         const wander: Vec3 = [dice() - 0.5, (dice() - 0.5) * 0.7, dice() - 0.5];
         const pulled = add(add(way, [0, -falls, 0]), scale(wander, wanders * 2));
         way = normalize(sub(pulled, scale(normal, dot(pulled, normal))));
@@ -116,13 +146,15 @@ export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, nor
     const sag = metres * span.sags * (0.4 + dice());
     if (airAlong(middle, [0, -1, 0], span.over + sag) < span.over + sag) continue;
     const girth = between(span.girth, dice() ** 2);
+    const [start, end] = [buriedFrom(seed.place, scale(way, -1), girth * span.flares), buriedFrom(add(seed.place, scale(way, metres)), way, girth * span.flares)];
+    if (!start || !end) continue;
     const aside = normalize(cross(way, [0.1, 1, 0.2]));
     const [sway, turns] = [metres * span.sways * (dice() - 0.5) * 2, 1 + dice() * 1.6];
     const points = Array.from({ length: span.pieces + 1 }, (_, piece): Vec3 => {
       const share = piece / span.pieces;
-      return add(add(seed.place, scale(way, metres * share + (share === 0 ? -0.4 : share === 1 ? 0.4 : 0))), add(scale(aside, sway * Math.sin(share * Math.PI * turns) * 4 * share * (1 - share)), [0, -sag * 4 * share * (1 - share), 0]));
+      return add(share === 0 ? start : share === 1 ? end : add(seed.place, scale(way, metres * share)), add(scale(aside, sway * Math.sin(share * Math.PI * turns) * 4 * share * (1 - share)), [0, -sag * 4 * share * (1 - share), 0]));
     });
-    strands.push({ points, girths: points.map((_, piece) => girth * (0.55 + 0.9 * Math.abs(2 * piece / span.pieces - 1) ** 2)), sides: 5 });
+    strands.push({ points, girths: points.map((_, piece) => girth * (0.55 + (span.flares - 0.55) * Math.abs(2 * piece / span.pieces - 1) ** 2)), sides: 5 });
     if (index % 40 === 0) yield;
   }
   const seen = new Set<string>();
@@ -144,7 +176,7 @@ export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, nor
         const way = add(scale(aside, Math.cos(turn)), [0, Math.sin(turn), 0]);
         return { way, metres: airAlong(middle, way, most) };
       });
-      if (reaches.some(({ metres }) => metres > most) || airAlong(middle, along, 5) < 5 || airAlong(middle, scale(along, -1), 5) < 5) continue;
+      if (reaches.some(({ way, metres }) => metres > most || !isByDrawnStone(add(middle, scale(way, metres)))) || airAlong(middle, along, 5) < 5 || airAlong(middle, scale(along, -1), 5) < 5) continue;
       for (const row of [-1, 0, 1]) for (const height of [-1, 0, 1]) for (const shift of [-1, 0, 1]) seen.add([axis, Math.round(roof[axis] / every), ...middle.map((metres, which) => Math.round(metres / 5) + (which === axis ? 0 : which === 1 ? height : row + shift))].join());
       for (let ply = 0; ply < plies; ply++) {
         const own = between(girth, dice());
@@ -169,7 +201,11 @@ export function* growStrandsPatiently({ stone, plan }: RootShape, { corners, nor
     strands.push({ points, girths: points.map((_, piece) => girth * (1 - 0.8 * (piece / rootlet.pieces))), sides: 3 });
     if (index % 200 === 0) yield;
   }
-  return yield* tubed(strands, (p) => Math.max(0, Math.min(1, -stone(p[0], p[1], p[2]) / 3)));
+  return strands;
+}
+
+export function* growStrandsPatiently(shape: RootShape, solid: RootSolid): Patient<Strands> {
+  return yield* tubed(yield* strandsOver(shape, solid), ([x, y, z]) => Math.max(0, Math.min(1, -shape.stone(x, y, z) / 3)));
 }
 
 const drawnPoints = ({ points, sides }: Strand): number => (points.length - 1) * sides * 6;

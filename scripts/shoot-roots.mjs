@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { carvingWallIn, createCarving, plainAt, planRoots } from '../src/engine/world/index.ts';
+import { carvingWallIn, createCarving, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -24,8 +24,10 @@ if (broken) { console.log(broken); quit(1); }
 await mkdir(folder, { recursive: true });
 const { up, across, inward, radius, foot } = await page.evaluate(async () => { const r = window.ainaion.roots(); await r.open(); return { ...r, open: 0 }; });
 const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
+const localOf = (p) => { const wide = radius / dot(p, up); return [dot(p, across) * wide, Math.hypot(...p) - radius, dot(p, inward) * wide]; };
 const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
-const { way, rooms } = planRoots();
+const { stone, plan: { way, rooms } } = shapeRoots();
+const isInStone = (eye) => { const spot = localOf(eye); return !roomHolding(rooms, spot, 0) && stone(...spot) > 0; };
 const ROOM_VIEWS = { footprints: [0, 1], evenings: [1, 1], fwords: [0, 0], ewords: [1, 0], fsteps: [0, 2], eabove: [1, 2], fdoor: [0, 3], edoor: [1, 3], echosen: [1, 4], fpair: [0, 5] };
 const WINDOW_VIEWS = ['window', 'wout', 'wwords', 'wwall', 'wdoor', 'wown', 'wcut', 'wtool'].reduce((all, name) => ({ ...all, [name]: true }), {});
 const along = (share) => { const i = Math.floor(share * (way.points.length - 2)); return [way.points[i].at, way.points[i + 1].at]; };
@@ -40,7 +42,7 @@ const sceneOf = (name) => {
   if (kind === 'way') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a) }; }
   if (kind === 'free') { const [a, b] = along(Number(n) / 100); return { stand: add(a, [0, 4, 0]), face: sub(b, a), eye: inRoots(add(a, [0, 9, 0])), target: inRoots(add(add(a, [0, 6, 0]), sub(b, a))) }; }
   if (kind === 'climb') { const { points } = planRoots().climb; const i = Math.floor(Number(n) / 100 * (points.length - 2)); const [a, b] = [points[i].at, points[i + 1].at]; return { stand: add(a, [0, 5, 0]), face: sub(b, a) }; }
-  if (kind === 'macro') return { stand: [0, 0.5, 3], face: [0, 0, 1], eye: inRoots([95, 25, 60]), target: inRoots([0, -40, 118]) };
+  if (kind === 'macro') return { stand: [0, 0.5, 3], face: [0, 0, 1], eye: inRoots([32, 60, 40]), target: inRoots([0, -40, 118]) };
   if (kind in WINDOW_VIEWS) {
     const { bench: { at, faces: [x, z] }, hollow: { door, heart }, away } = rooms.find(({ name: own }) => own === 'window');
     const { ahead } = carvingWallIn(rooms.find(({ name: own }) => own === 'window'));
@@ -96,6 +98,7 @@ const sceneOf = (name) => {
 };
 for (const name of chosen.split(',')) {
   const s = sceneOf(name);
+  if (s.eye && !s.land && isInStone(s.eye)) throw new Error(`the eye of ${name} is inside stone, where a buried end looks as if it floats`);
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
   while (wait < DAY_SECONDS && !(process.env.NIGHT ? h(now + wait) <= -0.5 : h(now + wait) >= 0.5)) wait += 1;

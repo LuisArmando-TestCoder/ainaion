@@ -24,7 +24,7 @@ export const ROOT_STONE = {
   roughWithin: 4,
   bounds: { min: [-520, -172, -560], max: [520, 192, 860] },
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
-  meetsLand: [4, 48],
+  meetsLand: [42, 86],
   dam: 74,
   approach: { half: 7, long: 50 },
 } as const;

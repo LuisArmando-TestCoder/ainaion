@@ -5,7 +5,7 @@ import type { MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
-import { smoothstep } from '../noise.ts';
+import { gradientNoise3, smoothstep } from '../noise.ts';
 import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
@@ -104,7 +104,7 @@ export const VOLUNA_COVER: BiomeTable = {
   tundraGap: 0.03,
 };
 
-export const PLATEAU = { overWater: 0.05, rises: 2, risesOver: 120, wildFrom: 300, wildAt: 1800, opensWithin: 2 } as const;
+export const PLATEAU = { overWater: 0.05, rises: 2, risesOver: 120, wildFrom: 300, wildAt: 1800, opensWithin: { least: 20, most: 40, patch: 13, noise: 1303 } } as const;
 
 const { min, max } = ROOT_STONE.bounds;
 const MIDDLE = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2] as const;
@@ -134,22 +134,41 @@ function metresOutOf({ across, up, inward }: Frame): (direction: Vec3) => number
   };
 }
 
+const { least, most, patch, noise } = PLATEAU.opensWithin;
+
+export const landReachesIn = (x: number, z: number): number => least + (most - least) * Math.min(1, Math.max(0, 0.5 + gradientNoise3(x / patch, 0.5, z / patch, noise)));
+
+export const LAND_REACHES_IN_WGSL = `
+fn landReachesIn(spot: vec2f) -> f32 {
+  return ${f(least)} + ${f(most - least)} * clamp(0.5 + gradientNoise3(vec3f(spot.x / ${f(patch)}, 0.5, spot.y / ${f(patch)}), ${noise}u), 0.0, 1.0);
+}
+`;
+
 function plateauIn(rift: Frame): Plateau {
   const { across, up, inward } = rift;
   const metresOut = metresOutOf(rift);
-  const { overWater, rises, risesOver, wildFrom, wildAt, opensWithin } = PLATEAU;
+  const spotOf = (direction: Vec3): readonly [number, number] => {
+    const rise = dot(direction, up);
+    return [(dot(direction, across) / rise) * PLATEAU_BALL, (dot(direction, inward) / rise) * PLATEAU_BALL];
+  };
+  const isOverRoots = (direction: Vec3): boolean => metresOut(direction) < -most || (metresOut(direction) < -least && metresOut(direction) < -landReachesIn(...spotOf(direction)));
+  const { overWater, rises, risesOver, wildFrom, wildAt } = PLATEAU;
   const levelled = (height: number, direction: Vec3): number => {
     const out = metresOut(direction);
     const plain = SALAR.filmDeep + overWater + rises * smoothstep(0, risesOver, out);
     return plain + (height - plain) * smoothstep(wildFrom, wildAt, out);
   };
-  const wgsl = `
+  const wgsl = `${LAND_REACHES_IN_WGSL}
+fn plateauSpot(direction: vec3f) -> vec2f {
+  return vec2f(dot(direction, ${written(across)}), dot(direction, ${written(inward)})) / dot(direction, ${written(up)}) * ${f(PLATEAU_BALL)};
+}
+
 fn metresFromRoots(direction: vec3f) -> f32 {
   let rise = dot(direction, ${written(up)});
   if (rise < 0.5) {
     return ${f(FAR_SIDE)};
   }
-  let spot = vec2f(dot(direction, ${written(across)}), dot(direction, ${written(inward)})) / rise * ${f(PLATEAU_BALL)};
+  let spot = plateauSpot(direction);
   let out = abs(spot - vec2f(${MIDDLE.map(f).join(', ')})) - vec2f(${HALF.map(f).join(', ')});
   return max(out.x, out.y);
 }
@@ -165,11 +184,15 @@ fn woodsBeyond(direction: vec3f) -> f32 {
 }
 
 fn overTheRoots(direction: vec3f) -> f32 {
-  return select(0.0, 1.0, metresFromRoots(direction) < ${f(-opensWithin)});
+  let inside = -metresFromRoots(direction);
+  if (inside < ${f(least)}) {
+    return 0.0;
+  }
+  return select(0.0, 1.0, inside > landReachesIn(plateauSpot(direction)));
 }
 `;
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
-  return { overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl), woodsOpen: twin('woodsBeyond', (direction) => smoothstep(WOODS_BEYOND.from, WOODS_BEYOND.full, metresOut(direction)), () => wgsl) };
+  return { overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', (direction) => smoothstep(WOODS_BEYOND.from, WOODS_BEYOND.full, metresOut(direction)), () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;

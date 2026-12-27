@@ -33,7 +33,8 @@ test('the ground of the recipe meets the stone roots at the edge of the opening,
     assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
     assert.ok(Math.abs(heightAt(x, z) + SALAR.level - plainAt(x, z)) < 0.12, `${x} ${z}`);
   }
-  for (const [x, z] of [[0, 0], [510, 100], [-510, 850]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), true);
+  for (const [x, z] of [[0, 0], [478, 100], [-478, 818]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), true);
+  for (const [x, z] of [[502, 100], [-502, 842], [0, -542]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
 });
 
 test('the ground of the roots takes the light of the meadow only where it is green, never on salt or bare stone', () => {
