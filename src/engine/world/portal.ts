@@ -302,10 +302,11 @@ export function backOf(portal: Portal): Portal {
 
 export function doorwaysOf(pair: PortalPair, at: Vec3): readonly Crossing[] {
   if (pair.near.mouth !== undefined && pair.far.mouth !== undefined) return [mouthsFacing(pair.near, pair.far, at), mouthsFacing(pair.far, pair.near, at)];
+  const fronts: readonly Crossing[] = [{ entry: pair.near, exit: pair.far }, { entry: pair.far, exit: pair.near }];
+  if (pair.near.isPlain && pair.far.isPlain) return fronts;
   const [nearBack, farBack] = [backOf(pair.near), backOf(pair.far)];
   return [
-    { entry: pair.near, exit: pair.far },
-    { entry: pair.far, exit: pair.near },
+    ...fronts,
     { entry: nearBack, exit: farBack },
     { entry: farBack, exit: nearBack },
   ];

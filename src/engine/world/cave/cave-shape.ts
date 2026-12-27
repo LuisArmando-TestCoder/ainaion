@@ -14,6 +14,7 @@ export const CAVE_ROCK = {
   roughness: { tunnel: 0.6, floor: 0.11, filmed: 0.012 },
   roughMetres: 3.6,
   floorMetres: 1.7,
+  mouth: { flares: 0.55, from: 2.6, whole: 0.6 },
   noise: 77,
   poolDepth: { least: 0.8, perMetre: 0.16, most: 2.3 },
   waterBelowFloor: 0.14,
@@ -222,6 +223,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
     const [across, deep] = [Math.abs(chamber.along[0]) * chamber.long + wide, Math.abs(chamber.along[1]) * chamber.long + wide];
     spread(chamber.at[0] - across, chamber.at[2] - deep, chamber.at[0] + across, chamber.at[2] + deep, (bucket) => bucket.chambers.push(chamber));
   }
+  const flareAt = (z: number): number => CAVE_ROCK.mouth.flares * smoothstep(CAVE_ROCK.mouth.from, CAVE_ROCK.mouth.whole, z);
   const hallStarts = plan.hall.points[0]![2] + plan.places.at(-1)!.radius;
 
   const column = (x: number, z: number): CaveColumn | undefined => {
@@ -266,7 +268,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
       const floor = from[1] + (to[1] - from[1]) * along;
       const hall = isHall ? smoothstep(hallStarts, plan.gallery[2], z) : 0;
       square = Math.max(square, hall);
-      const outside = hall * CAVE_ROCK.hallOutside;
+      const outside = hall * CAVE_ROCK.hallOutside + flareAt(z);
       sections.push({ aside, floor, width: width + outside, height: height + outside, waist: CAVE_ROCK.waist, around: 0, forth: 0, power: hall > CAVE_ROCK.squareFrom ? 2 + 22 * smoothstep(CAVE_ROCK.squareFrom, 1, hall) : 2 });
       if (isAloft && inRoom > 0) continue;
       weigh(aside / width, floor, fromDepth + (toDepth - fromDepth) * along, CAVE_ROCK.roughness.tunnel);

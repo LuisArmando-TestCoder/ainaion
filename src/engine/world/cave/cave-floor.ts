@@ -65,7 +65,7 @@ export function* layCaveFloorPatiently(shape: CaveShape): Patient<CaveFloor> {
   return { left, near, across, away, floors, roofs };
 }
 
-function read(table: Float32Array, floor: CaveFloor, x: number, z: number): number {
+function read(table: Float32Array, floor: CaveFloor, x: number, z: number, parts = Infinity): number {
   const [u, v] = [(x - floor.left) / CAVE_FLOOR.cell, (z - floor.near) / CAVE_FLOOR.cell];
   const [column, row] = [Math.floor(u), Math.floor(v)];
   if (column < 0 || row < 0 || column >= floor.across - 1 || row >= floor.away - 1) return SHUT;
@@ -73,11 +73,17 @@ function read(table: Float32Array, floor: CaveFloor, x: number, z: number): numb
   const [a, b, c, d] = [table[slot]!, table[slot + 1]!, table[slot + floor.across]!, table[slot + floor.across + 1]!];
   if (a === SHUT || b === SHUT || c === SHUT || d === SHUT) return SHUT;
   const [s, t] = [u - column, v - row];
-  return (a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t;
+  const low = Math.min(a, b, c, d) + parts;
+  if (Math.max(a, b, c, d) < low) return (a + (b - a) * s) * (1 - t) + (c + (d - c) * s) * t;
+  const nearest = t < 0.5 ? (s < 0.5 ? a : b) : s < 0.5 ? c : d;
+  if (nearest >= low) return nearest;
+  const corners = [[a, (1 - s) * (1 - t)], [b, s * (1 - t)], [c, (1 - s) * t], [d, s * t]] as const;
+  const [sum, weight] = corners.reduce(([metres, shares], [height, share]) => (height < low ? [metres + height * share, shares + share] : [metres, shares]), [0, 0]);
+  return sum / weight;
 }
 
 export function caveFloorAt(floor: CaveFloor, x: number, z: number): number | undefined {
-  const height = read(floor.floors, floor, x, z);
+  const height = read(floor.floors, floor, x, z, CAVE_FLOOR.wallRises / 2);
   return height === SHUT ? undefined : height;
 }
 
