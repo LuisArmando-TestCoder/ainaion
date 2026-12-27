@@ -21,7 +21,8 @@ export const JUNGLE_LOOK = {
   folds: { from: 1.1, to: 3.2, least: 0.16 },
   sways: 3.2,
   stirs: 0.1,
-  room: { clearsBeing: 0.9, clearedBy: 2.4, goneByLens: 0.9, clearOfLens: 3.2, looksFor: 30, behindBeing: 1.6 },
+  room: { clearsBeing: 0, clearedBy: 0.05, goneByLens: 0.7, clearOfLens: 2.4, looksFor: 30, behindBeing: 1.6 },
+  parts: { fullBy: 1.1, bows: 0.45 },
 } as const;
 
 const { shines, folds, glows, leaf, petal, foliage, wet } = JUNGLE_LOOK;
@@ -70,7 +71,8 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
   let aside = partFrom(roots.being.xyz + vec3f(0.0, 0.9, 0.0), in.place.xyz + spun, vec3f(0.0, 1.0, 0.0));
-  let gust = (stir + blown) * in.bouquet.w * in.normal.w * min(size, 1.0) + aside * min(in.normal.w * 3.0, 1.0);
+  let yields = max(min(in.normal.w * 3.0, 1.0), select(clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, 1.0), 0.0, matter == ${JUNGLE_MATTER.bark}u));
+  let gust = (stir + blown) * in.bouquet.w * in.normal.w * min(size, 1.0) + (aside - vec3f(0.0, length(aside) * ${f(JUNGLE_LOOK.parts.bows)}, 0.0)) * yields;
   let chest = roots.being.xyz + vec3f(0.0, 0.9, 0.0);
   let room = roomLeftAt(in.place.xyz, roots.eye.xyz, chest + normalize(chest - roots.eye.xyz) * ${f(JUNGLE_LOOK.room.behindBeing)});
   let local = in.place.xyz + (spun + gust) * vec3f(room, mix(0.12, 1.0, room), room);
