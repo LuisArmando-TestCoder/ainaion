@@ -39,6 +39,11 @@ for (const { on, thing, narrowed } of ALOFT) {
   report(errors.length === 0 && brightest > LEAST_LIGHT, `the ${thing} over ${on} shines ${brightest.toFixed(2)} at its brightest${errors.map((error) => `\n  ${error}`).join('')}`);
   if (folder) await writeFile(join(folder, `the-${thing}-over-${on}.png`), Buffer.from(png.split(',')[1], 'base64'));
 }
+for (const on of ['voluna', 'large']) {
+  const { png, brightest, errors } = await page.evaluate((...asked) => window.planetStage.photographLeap(...asked), on, ...SIZE);
+  report(errors.length === 0 && brightest > LEAST_LIGHT, `the leap away from ${on} shines ${brightest.toFixed(2)} at its brightest${errors.map((error) => `\n  ${error}`).join('')}`);
+  if (folder) await writeFile(join(folder, `the-leap-from-${on}.png`), Buffer.from(png.split(',')[1], 'base64'));
+}
 await browser.close();
 server.closeAllConnections();
 server.close();

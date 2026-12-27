@@ -10,6 +10,7 @@ import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
+import { createHyperdrivePass } from '../src/engine/gpu/hyperdrive-pass.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
@@ -149,6 +150,8 @@ export async function photograph(name: string, width: number, height: number): P
   return { png: pictureOf(halves, bytesPerRow, width, height), triangles: drawn.triangles, drawn: drawn.chunks, errors };
 }
 
+const brightestOf = (halves: Uint16Array): number => halves.reduce((most, half, index) => (index % 4 === 3 ? most : Math.max(most, wide(half))), 0);
+
 function pictureOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): string {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d')!;
@@ -210,14 +213,41 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     pass.end();
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));
-  const brightest = halves.reduce((most, half, index) => (index % 4 === 3 ? most : Math.max(most, wide(half))), 0);
-  return { png: pictureOf(halves, bytesPerRow, width, height), brightest, errors };
+  return { png: pictureOf(halves, bytesPerRow, width, height), brightest: brightestOf(halves), errors };
+}
+
+const LEAP = { metresUp: 3000, beta: 0.4, stretch: 0.12, shown: 0.15 } as const;
+
+export async function photographLeap(on: Stood, width: number, height: number): Promise<{ readonly png: string; readonly brightest: number; readonly errors: readonly string[] }> {
+  const planet = PLANETS[on];
+  const { device, errors } = await standOn(on);
+  const up = RIFT_FRAME.up;
+  const camera = scale(up, surfaceRadius(planet, up) + LEAP.metresUp);
+  const toward = normalize(planet.recipe.sky?.globe.toward ?? RIFT_FRAME.across);
+  const { frame } = bareSight({ camera, forward: toward, up, aspect: width / height, size: [width, height], seed: SEED });
+  frame.set([...toward, 1], FRAME.offsets.rush);
+  frame.set([...normalize(tangentPart(up, toward)), LEAP.beta], FRAME.offsets.rushOver);
+  frame.set([LEAP.stretch, LEAP.shown, 0, 0], FRAME.offsets.rushDrawn);
+  const buffer = device.createBuffer({ size: frame.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, frame);
+  const leap = createHyperdrivePass(device, buffer, createAtmosphereLuts(device), createCloudNoise(device, SEED), planet);
+  await compiled(device);
+  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
+  const [color, space, output] = [0, 1, 2].map(() => device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage })) as [GPUTexture, GPUTexture, GPUTexture];
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage });
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
+    leap.draw(encoder, { color, depth }, space, output);
+    encoder.copyTextureToBuffer({ texture: output }, { buffer: into, bytesPerRow }, [width, height]);
+  }));
+  leap.rest();
+  return { png: pictureOf(halves, bytesPerRow, width, height), brightest: brightestOf(halves), errors };
 }
 
 declare global {
   interface Window {
-    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph; readonly photographHeavens: typeof photographHeavens };
+    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph; readonly photographHeavens: typeof photographHeavens; readonly photographLeap: typeof photographLeap };
   }
 }
 
-window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph, photographHeavens };
+window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph, photographHeavens, photographLeap };

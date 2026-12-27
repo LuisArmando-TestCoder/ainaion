@@ -190,7 +190,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet, shell));
   yield;
-  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, planet));
+  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, noise, planet));
   yield;
   const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
   yield;

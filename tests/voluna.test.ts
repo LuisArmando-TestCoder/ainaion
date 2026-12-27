@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { farSkyWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
@@ -113,9 +114,11 @@ test('its clouds part over the mist of the roots, fray around it and close farth
 });
 
 test('a planet with a giant in its recipe sees that sky, and any other the sky of the first planet', () => {
-  const [volunas, firsts] = [recipe, FIRST_PLANET].map((each) => compositeWgsl({ recipe: each, seed: SEED })) as [string, string];
-  assert.ok(volunas.includes('fn giantGlobe(') && !volunas.includes('saturnHit'));
-  assert.ok(firsts.includes('saturnHit') && !firsts.includes('giantGlobe') && !firsts.includes('grainSampler'));
+  for (const write of [compositeWgsl, farSkyWgsl]) {
+    const [volunas, firsts] = [recipe, FIRST_PLANET].map((each) => write({ recipe: each, seed: SEED })) as [string, string];
+    assert.ok(volunas.includes('fn giantGlobe(') && !volunas.includes('saturnHit'), write.name);
+    assert.ok(firsts.includes('saturnHit') && !firsts.includes('giantGlobe') && !firsts.includes('grainSampler'), write.name);
+  }
 });
 
 test('no shader of the ground, the sea or the film declares a name twice, whichever planet it paints', () => {

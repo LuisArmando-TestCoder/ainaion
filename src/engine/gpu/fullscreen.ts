@@ -19,12 +19,13 @@ export interface FullscreenPass {
   readonly runLayers: (encoder: GPUCommandEncoder, target: GPUTextureView, layers: readonly Layer[]) => void;
 }
 
-export type FullscreenReads = readonly ('uniform' | 'depth' | 'color' | 'sampler')[];
+export type FullscreenReads = readonly ('uniform' | 'depth' | 'color' | 'volume' | 'sampler')[];
 
 function entryOf(kind: FullscreenReads[number], binding: number): GPUBindGroupLayoutEntry {
   const visibility = GPUShaderStage.FRAGMENT;
   if (kind === 'uniform') return { binding, visibility, buffer: { type: 'uniform' } };
   if (kind === 'sampler') return { binding, visibility, sampler: { type: 'filtering' } };
+  if (kind === 'volume') return { binding, visibility, texture: { sampleType: 'float', viewDimension: '3d' } };
   return { binding, visibility, texture: { sampleType: kind === 'depth' ? 'depth' : 'float' } };
 }
 

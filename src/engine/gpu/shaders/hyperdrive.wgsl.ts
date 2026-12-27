@@ -1,10 +1,10 @@
-/** @central The world seen from a ship in hyperdrive. Each way of looking is bent back to the way its light really came from, and everything seen there is drawn out from the point the ship flies at, brightened and blued ahead, reddened and dimmed behind. Three things lie on top of each other: the far sky, the land and rocks already in the picture, and what the ship passes at close hand, stars as long threads and walls of glowing gas, both wrapped around its path so that they slide by in true perspective. The far sky and the gas are soft, so they are drawn first and at half the size. Nothing that belongs to the ship itself is bent, because it travels along. */
+/** @central The world seen from a ship in hyperdrive. Each way of looking is bent back to the way its light really came from, and everything seen there is drawn out from the point the ship flies at, brightened and blued ahead, reddened and dimmed behind. Three things lie on top of each other: the far sky, the land and rocks already in the picture, and what the ship passes at close hand, stars as long threads and walls of glowing gas, both wrapped around its path so that they slide by in true perspective. The far sky and the gas are soft, so they are drawn first and at half the size. Nothing that belongs to the ship itself is bent, because it travels along. It is the sky of the planet it leaves: where a giant hangs there, the giant hides the stars behind it. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { HYPERDRIVE } from '../../world/hyperdrive.ts';
 import { RELATIVITY_WGSL } from '../../world/relativity.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
-import { HEAVENS_WGSL, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
+import { type GrainBindings, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -26,14 +26,16 @@ const { threads: T, gas: G, glare } = HYPERDRIVE_LOOK;
 
 export const FAR_SKY_DOWNSCALE = 2;
 
-const bentWgsl = (plan: PlanetPlan): string => `
+export const FAR_SKY_GRAIN: GrainBindings = { grain: 5, sampler: 6 };
+
+const bentWgsl = (plan: PlanetPlan, grain?: GrainBindings): string => `
 ${commonWgsl(plan)}
 ${LUT_BINDINGS_WGSL}
 ${EVENING_SKY_WGSL}
 ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
 ${PIXEL_ANGLE_WGSL}
-${HEAVENS_WGSL}
+${heavensWgsl(plan, grain)}
 ${RELATIVITY_WGSL}
 fn drawnOut(rest: vec3f, toward: vec3f, by: f32) -> vec3f {
   return normalize(rest + (toward - rest * dot(rest, toward)) * by);
@@ -49,7 +51,7 @@ fn wayAround(rest: vec3f) -> vec2f {
 
 export function farSkyWgsl(plan: PlanetPlan): string {
   return `
-${bentWgsl(plan)}
+${bentWgsl(plan, FAR_SKY_GRAIN)}
 fn gasWall(radius: f32, around: f32, ahead: f32, travelled: f32, salt: u32) -> vec3f {
   let place = (ahead * radius + travelled) / (radius * ${f(G.long)});
   let turned = around + place * ${f(G.twist)};
@@ -85,7 +87,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     let gas = gasWall(${f(G.walls[0])}, way.x, way.y, frame.rushDrawn.z, 781u) + gasWall(${f(G.walls[1])}, way.x + 2.0, way.y, frame.rushDrawn.z, 785u);
     light += (gas * ${f(G.strength)} * exp(-abs(way.y) * ${f(G.fades)}) + ${vec3(glare.tint)} * ${f(glare.strength)}) * shown;
   }
-  return vec4f(light, 1.0);
+  return vec4f(light, ${plan.recipe.sky ? '1.0 - giantGlobe(rest, frame.camera.w, frame.sun.xyz).a' : '1.0'});
 }
 `;
 }
@@ -198,7 +200,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     trails += stars(drawnOut(rest, toward, smear * (f32(tap) + start) / ${f(HYPERDRIVE_LOOK.starTaps)}));
   }
   trails *= STAR_GAIN * mix(1.0, ${f(HYPERDRIVE_LOOK.starsGather)}, min(stretch * 4.0, 1.0)) / ${f(HYPERDRIVE_LOOK.starTaps)};
-  let far = farAt(clip.xy / frame.screen.xy);
+${plan.recipe.sky ? '  trails *= textureSampleLevel(farSky, lutSampler, clip.xy / frame.screen.xy, 0.0).a;\n' : ''}  let far = farAt(clip.xy / frame.screen.xy);
   var light = (far + trails) * (1.0 - land.a) + land.rgb;
 
   if (shown > 0.0) {
