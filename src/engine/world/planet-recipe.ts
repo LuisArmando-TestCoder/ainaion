@@ -2,7 +2,7 @@
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
 import type { Cloudscape } from './cloudscape.ts';
-import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
+import type { GroundTone, MeadowPaint, Turf } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
 import type { VegetationLayers } from './vegetation-layers.ts';
 import type { RiverLand } from './rivers/river-land.ts';
@@ -28,6 +28,12 @@ export const twin = <Measure>(called: string, measure: Measure, wgsl: (seed: num
 export const shareOfBoth = (called: string, one: Reading, other: Reading): Reading => twin(called, (up, seed) => one.measure(up, seed) * other.measure(up, seed), () => `
 fn ${called}(up: vec3f) -> f32 {
   return ${one.called}(up) * ${other.called}(up);
+}
+`, [one, other]);
+
+export const mostOfBoth = (called: string, one: Reading, other: Reading): Reading => twin(called, (up, seed) => Math.max(one.measure(up, seed), other.measure(up, seed)), () => `
+fn ${called}(up: vec3f) -> f32 {
+  return max(${one.called}(up), ${other.called}(up));
 }
 `, [one, other]);
 
@@ -71,6 +77,7 @@ export interface PlanetRecipe {
   readonly landforms: readonly Reshape[];
   readonly cover: GroundCover;
   readonly meadow: MeadowPaint;
+  readonly turf?: Turf;
   readonly grounds?: readonly GroundTone[];
   readonly borders?: Partial<Readonly<Record<BorderedMaterial, MaterialBorder>>>;
   readonly growsOverSea: number;
@@ -87,6 +94,7 @@ export interface PlanetRecipe {
   readonly woodsOpen?: Reading;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
+  readonly grasslands?: Reading;
   readonly rivers?: RiverLand;
   readonly trails?: TrailLand;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
@@ -107,7 +115,10 @@ export const mostOfWgsl = (readings: readonly Reading[], up: string): string => 
 
 const everyTwin = (twins: readonly Twin<unknown>[]): readonly Twin<unknown>[] => twins.flatMap((one) => [...everyTwin(one.uses), one]);
 
-export const declaredWgsl = (twins: readonly Twin<unknown>[], seed: number): string => [...new Set(everyTwin(twins).map(({ wgsl }) => wgsl(seed)))].join('\n');
+export function declaredWgsl(twins: readonly Twin<unknown>[], seed: number, already: readonly Twin<unknown>[] = []): string {
+  const known = new Set(everyTwin(already).map(({ wgsl }) => wgsl(seed)));
+  return [...new Set(everyTwin(twins).map(({ wgsl }) => wgsl(seed)))].filter((written) => !known.has(written)).join('\n');
+}
 
 export function heightOf({ terrain, landforms }: Pick<PlanetRecipe, 'terrain' | 'landforms'>): Field {
   const { wildHeight } = terrainOf(terrain);

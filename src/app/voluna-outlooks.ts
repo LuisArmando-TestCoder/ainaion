@@ -26,6 +26,7 @@ export function volunaOutlooks(land: VolunaLand): Readonly<Record<VolunaWay, () 
   return {
     jungle: named('jungle'),
     'giant-forest': named('giant-forest'),
+    prairie: named('prairie'),
     salt: named('salt'),
     cave: () => {
       const [x, y, z] = planRoots().pass;

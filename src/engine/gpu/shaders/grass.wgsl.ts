@@ -84,10 +84,10 @@ interface Dress {
 const PROBED_GROUND = `probedGround(root, direction)`;
 const M = MEADOW_GRASS_LOOK;
 const L = DUNE_GRASS_LOOK;
-const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<Record<GrassDress, Dress>> => ({
+const dressesIn = (paint: BladePaint, clearings: Reading | undefined, [from, to]: readonly [number, number] = [0.05, 0.75]): Readonly<Record<GrassDress, Dress>> => ({
   meadow: {
     skips: 'false',
-    share: 'smoothstep(0.05, 0.75, biome.meadow)',
+    share: `smoothstep(${from}, ${to}, biome.meadow)`,
     height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))${clearings ? ` * mix(1.0, ${f(M.heavyInClearings)}, ${clearings.called}(direction))` : ''}`,
     colour: `meadowColor(root, biome) * mix(${vec3(paint.deepClump)}, ${vec3(paint.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
     droop: 'lean',
@@ -125,7 +125,7 @@ fn thickness(away: f32) -> f32 {
 `;
 }
 
-const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings)[layer.dress ?? 'meadow'];
+const dressOf = ({ recipe: { meadow, clearings, turf } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings, turf?.rootsIn)[layer.dress ?? 'meadow'];
 
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
@@ -223,7 +223,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let ground = ${dress.ground};
   let biome = biomeAt(root, broad);
   let mapped = groundMapAt(direction);
-  if (unitOf(traits) > ${dress.share} * untrodden(direction, pathMetresAt(direction, away)) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
+  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * max(${plan.recipe.turf?.leastShare ?? GRASS.sparsestDetail}, frame.tree.w)) {
     return;
   }
   var shadow = 0.0;
@@ -347,7 +347,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   let curve = level * level * ${dress.clumped ? `mix(1.0, level, ${f(M.tipBows)})` : '1.0'};
   let spine = (up * level + bend * curve) * height * shortening;
-  let width = BLADE_WIDTH${clumped ? '' : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'}`};
+  let width = BLADE_WIDTH${clumped ? '' : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'}${plan.recipe.turf ? ` * mix(${f(plan.recipe.turf.widest)}, ${f(plan.recipe.turf.wide)}, frame.tree.w)` : ''}`};
   let world = root + spine + facing * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));

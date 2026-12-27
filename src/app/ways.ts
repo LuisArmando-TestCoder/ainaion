@@ -3,7 +3,7 @@ import { distanceBetween, normalize, type Patient, sub, type Vec3 } from '../eng
 import { type Footing, PLANET, type Portal, portalNear, ringAround } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
 
-export const FOUND_WAYS = ['grass', 'garden', 'wood', 'sand', 'snow', 'canyon', 'mountain', 'temple', 'sierra', 'water', 'tree', 'ruins', 'pillars', 'jungle', 'giant-forest', 'salt', 'cave'] as const;
+export const FOUND_WAYS = ['grass', 'garden', 'wood', 'sand', 'snow', 'canyon', 'mountain', 'temple', 'sierra', 'water', 'tree', 'ruins', 'pillars', 'jungle', 'giant-forest', 'prairie', 'salt', 'cave'] as const;
 export type FoundWay = (typeof FOUND_WAYS)[number];
 export const WAYS = ['last', ...FOUND_WAYS] as const;
 export type Way = (typeof WAYS)[number];
@@ -26,6 +26,7 @@ export const FOUND_LANDS = {
   pillars: { planet: 'terra', reach: 40 },
   jungle: { planet: 'voluna', reach: 200 },
   'giant-forest': { planet: 'voluna', reach: 200 },
+  prairie: { planet: 'voluna', reach: 400 },
   salt: { planet: 'voluna', reach: 400 },
   cave: { planet: 'voluna', reach: 40 },
 } as const satisfies Readonly<Record<FoundWay, { readonly planet: PlanetName; readonly reach: number }>>;

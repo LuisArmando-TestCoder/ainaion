@@ -6,8 +6,9 @@ import { bridgeMesh } from '../src/engine/mesh/bridges/index.ts';
 import { riverBody, RIVER_MESH } from '../src/engine/mesh/river-mesh.ts';
 import { BRIDGE_LEVELS, bridgeBetween, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
 import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
+import { clearingsIn } from '../src/engine/world/clearings.ts';
 import { heightOf } from '../src/engine/world/planet-recipe.ts';
-import { volunaAt } from '../src/engine/world/planets/voluna.ts';
+import { VOLUNA_CLEARINGS, volunaAt } from '../src/engine/world/planets/voluna.ts';
 import { RIFT_FRAME } from '../src/engine/world/roots/salar.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 import { crossingsOf, TRAIL_LOOPS } from '../src/engine/world/trails/index.ts';
@@ -110,9 +111,10 @@ test('the world has a bridge of every level, and each level is built of far more
 });
 
 test('the paths lead from clearing to clearing, far more than a path that knew of none would', () => {
-  const { clearings, rivers, trails } = VOLUNA_OF_THE_WORLD;
+  const { shape, rivers, trails } = VOLUNA_OF_THE_WORLD;
+  const clearings = clearingsIn(VOLUNA_CLEARINGS, shape.radius);
   const { half } = rivers!.country;
-  const openShare = (places: readonly (readonly [number, number])[]): number => places.filter((at) => clearings!.measure(directionIn(rivers!.country, at), WORLD_SEED) > 0.5).length / places.length;
+  const openShare = (places: readonly (readonly [number, number])[]): number => places.filter((at) => clearings.measure(directionIn(rivers!.country, at), WORLD_SEED) > 0.5).length / places.length;
   const country = Array.from({ length: 10000 }, (_, index) => [(((index % 100) + 0.5) / 50 - 1) * half, ((Math.floor(index / 100) + 0.5) / 50 - 1) * half] as const);
   const [everywhere, walked] = [country, trails!.webOf(WORLD_SEED).loops.flatMap(({ line }) => line)].map(openShare) as [number, number];
   assert.ok(everywhere > 0.08 && everywhere < 0.3, `clearings open ${(everywhere * 100).toFixed(0)}% of the country`);

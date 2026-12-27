@@ -1,15 +1,16 @@
 /** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. They part over the roots, whose own mist settles under them, and fray as they near it. */
 import { clearingsIn } from '../clearings.ts';
-import { cross, dot, normalize, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Cloudscape } from '../cloudscape.ts';
-import type { MeadowPaint } from '../meadow-paint.ts';
+import type { MeadowPaint, Turf } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
-import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, shareOfBoth, twin } from '../planet-recipe.ts';
+import { heightOf, type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, mostOfBoth, shareOfBoth, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { riversIn, type RiverLand } from '../rivers/index.ts';
 import { faults, softRanges } from '../slopes-land.ts';
 import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
+import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder } from '../woodland/grounds.ts';
 import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { volunaRifts, volunaTrails } from './voluna-ways.ts';
@@ -24,7 +25,7 @@ import type { BiomeTable, PlanetShape, TerrainTable } from '../terrain-params.ts
 
 export const VOLUNA_SHAPE: PlanetShape = {
   radius: PLATEAU_BALL + SALAR.level,
-  terrainCeiling: 64,
+  terrainCeiling: 88,
   chunksPerFace: 128,
   chunkQuads: 32,
   skirtDepth: 2,
@@ -120,6 +121,21 @@ export const VOLUNA_FAULTS = { lifts: 13, runs: 14, lineMetres: 380, liftMetres:
 
 export const VOLUNA_CLEARINGS = { metres: 120, opens: [0.2, 0.34], salt: 610 } as const;
 
+export const VOLUNA_GRASSLANDS = {
+  metres: 1100,
+  opens: [0.06, 0.18],
+  salt: 696,
+  startsFrom: [150, 420],
+  offRivers: [180, 420],
+  calms: { share: 0.7, to: SALAR.filmDeep + 3 },
+  swells: [{ tall: 15, metres: 240, salt: 645 }, { tall: 4, metres: 84, salt: 642 }],
+  everywhere: { shade: [0.058, 0.108, 0.034], sunny: [0.104, 0.156, 0.046] },
+  patches: {
+    deep: { metres: 170, from: [0.02, 0.1], salt: 643, shade: [0.034, 0.078, 0.04], sunny: [0.062, 0.108, 0.048] },
+    golden: { metres: 210, from: [0.12, 0.2], salt: 644, shade: [0.095, 0.112, 0.034], sunny: [0.155, 0.16, 0.048] },
+  },
+} as const satisfies GrasslandPlan & Readonly<Record<'startsFrom' | 'offRivers', readonly [number, number]>>;
+
 export const VOLUNA_RIVERS = { middle: [-1150, 1000], half: 1400, step: 40, offRoots: 60 } as const;
 
 const { min, max } = ROOT_STONE.bounds;
@@ -138,10 +154,13 @@ interface Plateau {
   readonly ranges: Reshape;
   readonly faults: Reshape;
   readonly faultsOpen: Reading;
+  readonly grasslands: Grasslands;
   readonly metresOut: (up: Vec3) => number;
 }
 
 export const FOREST_VIEW = { edge: 42, deep: 80, step: 12, pitch: 0.06, overGround: 0.1 } as const;
+
+export const PRAIRIE_VIEW = { reach: 1800, step: 100, around: 160, looks: 8, pitch: -0.04, overGround: 0.1 } as const;
 
 export const WOODS_BEYOND = { from: 12, full: 90 } as const;
 
@@ -225,6 +244,18 @@ fn rangesBeyond(direction: vec3f) -> f32 {
   return smoothstep(${VOLUNA_RANGES.risesFrom.map(f).join(', ')}, metresFromRoots(direction));
 }
 
+fn offRiverCountry(direction: vec3f) -> f32 {
+  if (dot(direction, ${written(up)}) < 0.5) {
+    return 1.0;
+  }
+  let away = abs(plateauSpot(direction) - vec2f(${VOLUNA_RIVERS.middle.map(f).join(', ')}));
+  return smoothstep(${VOLUNA_GRASSLANDS.offRivers.map(f).join(', ')}, max(away.x, away.y) - ${f(VOLUNA_RIVERS.half)});
+}
+
+fn grassBeyond(direction: vec3f) -> f32 {
+  return smoothstep(${VOLUNA_GRASSLANDS.startsFrom.map(f).join(', ')}, metresFromRoots(direction));
+}
+
 fn faultsBeyond(direction: vec3f) -> f32 {
   return smoothstep(${VOLUNA_FAULTS.startsFrom.map(f).join(', ')}, metresFromRoots(direction));
 }
@@ -245,9 +276,16 @@ fn landClosesOver(direction: vec3f, eye: vec3f) -> bool {
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
   const beyond = (called: string, [from, to]: readonly [number, number]): Reading => twin(called, (direction) => smoothstep(from, to, metresOut(direction)), () => wgsl);
   const ranges = softRanges(VOLUNA_RANGES, VOLUNA_SHAPE.radius, beyond('rangesBeyond', VOLUNA_RANGES.risesFrom));
-  const faultsOpen = beyond('faultsBeyond', VOLUNA_FAULTS.startsFrom);
+  const metresOffRivers = (direction: Vec3): number => {
+    if (dot(direction, up) < 0.5) return FAR_SIDE;
+    const [x, z] = spotOf(direction);
+    return Math.max(Math.abs(x - VOLUNA_RIVERS.middle[0]), Math.abs(z - VOLUNA_RIVERS.middle[1])) - VOLUNA_RIVERS.half;
+  };
+  const offRivers = twin('offRiverCountry', (direction: Vec3) => smoothstep(...VOLUNA_GRASSLANDS.offRivers, metresOffRivers(direction)), () => wgsl);
+  const grasslands = grasslandsIn(VOLUNA_GRASSLANDS, VOLUNA_SHAPE.radius, { grows: beyond('grassBeyond', VOLUNA_GRASSLANDS.startsFrom), swells: offRivers });
+  const faultsOpen = shareOfBoth('faultsOffSwells', beyond('faultsBeyond', VOLUNA_FAULTS.startsFrom), grasslands.offSwells);
   const broken = faults(VOLUNA_FAULTS, VOLUNA_SHAPE.radius, faultsOpen);
-  return { metresOut, faultsOpen, ranges, faults: broken, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: beyond('woodsBeyond', [WOODS_BEYOND.from, WOODS_BEYOND.full]) };
+  return { metresOut, faultsOpen, grasslands, ranges, faults: broken, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: beyond('woodsBeyond', [WOODS_BEYOND.from, WOODS_BEYOND.full]) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -263,6 +301,7 @@ export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
   shore: { borders: ['jungle', 'salt', 'rift'], elements: ruled(['funnel', 'spike'], ON_SHORE) },
   salt: { borders: ['shore'], elements: {} },
   rift: { borders: ['jungle', 'shore'], elements: {} },
+  grassland: { borders: [], elements: {} },
 };
 
 export const PLATEAU_LAWN = { ground: [0.054, 0.108, 0.032], tips: [0.17, 0.235, 0.062] } as const;
@@ -280,6 +319,8 @@ export const VOLUNA_MEADOW = {
   },
   shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1] },
 } as const satisfies MeadowPaint;
+
+export const VOLUNA_TURF = { leastShare: 0.65, wide: 1.35, widest: 1.8, rootsIn: [0.55, 0.85], keepsPaths: [0.05, 0.35] } as const satisfies Turf;
 
 export const VOLUNA_SKY = {
   upright: [0, 1, 0],
@@ -324,6 +365,28 @@ function forestEdgeIn(rift: Frame, { cover }: Pick<SaltLand, 'cover'>, level: Re
   return { 'giant-forest': { up, toward: normalize(tangentPart(sub(ahead, up), up)), pitch, above: level.measure(0, up, seed) + overGround } };
 }
 
+interface Prairie {
+  readonly rift: Frame;
+  readonly offSwells: Reading;
+  readonly roughHeight: (up: Vec3, seed: number) => number;
+  readonly heightAt: (up: Vec3, seed: number) => number;
+}
+
+function prairieIn({ rift, offSwells, roughHeight, heightAt }: Prairie, seed: number): NamedPlaces {
+  const { reach, step, around, looks, pitch, overGround } = PRAIRIE_VIEW;
+  const side = Array.from({ length: Math.floor((2 * reach) / step) + 1 }, (_, index) => index * step - reach);
+  const bearings = Array.from({ length: looks }, (_, index) => (2 * Math.PI * index) / looks);
+  const isGrass = (up: Vec3): boolean => offSwells.measure(up, seed) === 0;
+  const seen = side.flatMap((x) => side.map((z) => [MIDDLE[0] + x, MIDDLE[1] + z] as const)).filter(([x, z]) => isGrass(wayTo(rift, x, z))).map(([x, z]) => {
+    const ways = bearings.map((bearing) => wayTo(rift, x + around * Math.cos(bearing), z + around * Math.sin(bearing)));
+    const drops = ways.map((way) => (isGrass(way) ? roughHeight(wayTo(rift, x, z), seed) - roughHeight(way, seed) : 0));
+    return { up: wayTo(rift, x, z), ahead: ways[drops.indexOf(Math.max(...drops))]!, worth: drops.reduce((sum, drop) => sum + drop, 0) };
+  });
+  if (seen.length === 0) return {};
+  const { up, ahead } = seen.reduce((best, spot) => (spot.worth > best.worth ? spot : best));
+  return { prairie: { up, toward: normalize(tangentPart(sub(ahead, up), up)), pitch, get above() { return heightAt(up, seed) + overGround; } } };
+}
+
 function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: readonly Reshape[]): RiverLand {
   const { middle: [x, z], half, step, offRoots } = VOLUNA_RIVERS;
   const up = wayTo(rift, x, z);
@@ -334,8 +397,8 @@ function riversOf(rift: Frame, metresOut: (up: Vec3) => number, landforms: reado
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening, overMist, woodsOpen, ranges, faults: broken, faultsOpen, metresOut } = plateauIn(rift);
-  const wild = [level, ranges, broken, salt.level];
+  const { level, opening, overMist, woodsOpen, ranges, faults: broken, faultsOpen, grasslands, metresOut } = plateauIn(rift);
+  const wild = [level, grasslands.swells, ranges, broken, salt.level];
   const rivers = riversOf(rift, metresOut, wild);
   const offSalt = twin('offSalt', (up: Vec3, seed: number) => 1 - salt.cover.measure(up, seed), () => `
 fn offSalt(up: vec3f) -> f32 {
@@ -344,21 +407,28 @@ fn offSalt(up: vec3f) -> f32 {
 `, [salt.cover]);
   const rifts = volunaRifts(VOLUNA_SHAPE.radius, shareOfBoth('riftsMayOpen', shareOfBoth('brokenOffSalt', faultsOpen, offSalt), rivers.far));
   const landforms = [...wild, rivers.level, rifts.level];
+  const heightWith = (forms: readonly Reshape[]): Prairie['heightAt'] => {
+    const land = heightOf({ terrain: VOLUNA_TERRAIN, landforms: forms });
+    return (up, seed) => land(...scale(up, VOLUNA_SHAPE.radius), seed);
+  };
+  const prairie = (seed: number): NamedPlaces => prairieIn({ rift, offSwells: grasslands.offSwells, roughHeight: heightWith(wild), heightAt: heightWith(landforms) }, seed);
   const forestEdge = (seed: number): NamedPlaces => forestEdgeIn(rift, salt, level, seed);
-  const clearings = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
-  const trails = volunaTrails({ rift, clearings, metresOut, rivers, rifts, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
+  const glades = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
+  const trails = volunaTrails({ rift, clearings: glades, metresOut, rivers, rifts, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
   return {
     name: 'Voluna',
     shape: VOLUNA_SHAPE,
     terrain: VOLUNA_TERRAIN,
     biome: VOLUNA_COVER,
     landforms,
-    clearings,
+    grasslands: grasslands.share,
+    clearings: mostOfBoth('openToTheSky', glades, grasslands.share),
     rivers,
     trails,
     cover: { bare: [rivers.cover], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
-    grounds: groundsUnder(VOLUNA_SHAPE.radius),
+    turf: VOLUNA_TURF,
+    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones],
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,
     mechanics: { gravity: 9.8 },
@@ -370,7 +440,7 @@ fn offSalt(up: vec3f) -> f32 {
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,
-    places: (seed) => ({ ...places, ...forestEdge(seed) }),
+    places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed) }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

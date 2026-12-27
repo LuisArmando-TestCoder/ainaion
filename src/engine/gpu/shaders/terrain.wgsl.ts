@@ -420,7 +420,7 @@ ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   if (in.sierra > 0.0) {
     rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, stripesSlant(up)), 0.25 + 0.75 * grown), in.sierra);
   }
-  grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, smoothstep(TURF_BARE_FROM, TURF_BARE_BY, distance(p, frame.centre.xyz)));
+  grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grassyFloor(grown)) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, smoothstep(TURF_BARE_FROM, TURF_BARE_BY, distance(p, frame.centre.xyz)));
   let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));
   let drySand = mix(SAND * (0.92 + 0.16 * tone), ${vec3(DUNE_GRASS_LOOK.ground)}, underGrass);
   let sandColor = mix(drySand, WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));

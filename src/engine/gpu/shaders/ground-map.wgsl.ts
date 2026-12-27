@@ -1,7 +1,8 @@
-/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. The trails of the woods are finer than that picture, so `pathMetresAt` works them out from the same field that keeps the plants off them, and only near the eyes, where a path is wide enough to be seen. TREAD says how wide a path is worn bare and where the grass is whole again. */
+/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. The trails of the woods are finer than that picture, so `pathMetresAt` works them out from the same field that keeps the plants off them, and only near the eyes, where a path is wide enough to be seen. It stands after `biomeWgsl`, and declares only what that has not. TREAD says how wide a path is worn bare and where the grass is whole again. */
 import { GROUND_MAP } from '../../world/ground-map.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { hasWoods, WOODS } from '../../world/woodland/index.ts';
+import { biomeReadings } from './biome.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 export const TREAD = {
@@ -14,8 +15,10 @@ export const TREAD = {
   trailsSeen: [120, 220],
 } as const;
 
-export const trailsWgsl = ({ recipe: { biomes = {}, openings = [], woodsOpen, trails }, seed }: PlanetPlan): string => `
-${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : []), ...(trails ? [trails.metres] : [])], seed)}
+export const trailsWgsl = ({ recipe, seed }: PlanetPlan, already: Parameters<typeof declaredWgsl>[2] = []): string => {
+  const { biomes = {}, openings = [], woodsOpen, trails, grasslands } = recipe;
+  return `
+${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : []), ...(trails ? [trails.metres] : []), ...(grasslands ? [grasslands] : [])], seed, already)}
 fn trailMetresAt(direction: vec3f) -> f32 {
 ${trails ? `  let walked = ${trails.metres.called}(direction);
   if (walked >= 0.0) {
@@ -23,12 +26,24 @@ ${trails ? `  let walked = ${trails.metres.called}(direction);
   }` : ''}
 ${hasWoods(biomes) ? `  let field = gradientNoiseDerivative3(direction * PLANET_RADIUS / ${f(WOODS.trailMetres)}, SEED + ${WOODS.trailSalt}u);
   let slope = length(field.yzw - direction * dot(field.yzw, direction)) / ${f(WOODS.trailMetres)};
-  return abs(field.x) / max(slope, ${f(WOODS.trailFlattest)})${woodsOpen ? ` + (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)}` : ''};` : `  return ${f(GROUND_MAP.reach)};`}
+  return abs(field.x) / max(slope, ${f(WOODS.trailFlattest)})${woodsOpen ? ` + (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)}` : ''}${grasslands ? ` + ${grasslands.called}(direction) * ${f(GROUND_MAP.reach)}` : ''};` : `  return ${f(GROUND_MAP.reach)};`}
+}
+`;
+};
+
+const turfedWgsl = ({ recipe: { turf } }: PlanetPlan): string => `
+fn grassyFloor(grown: f32) -> f32 {
+  return ${turf ? `smoothstep(0.0, ${f(turf.keepsPaths[0])}, grown)` : 'grown'};
+}
+
+fn bladesOn(grown: f32) -> f32 {
+  return ${turf ? `smoothstep(${turf.keepsPaths.map(f).join(', ')}, grown)` : 'grown'};
 }
 `;
 
 export const groundMapWgsl = (plan: PlanetPlan): string => `
-${trailsWgsl(plan)}
+${trailsWgsl(plan, biomeReadings(plan.recipe))}
+${turfedWgsl(plan)}
 const GROUND_SIDE = ${GROUND_MAP.side};
 
 fn groundTexel(face: u32, cell: vec2i) -> vec2f {

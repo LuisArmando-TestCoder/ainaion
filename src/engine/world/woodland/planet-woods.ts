@@ -14,6 +14,7 @@ import { layerAt, shareBeside } from '../vegetation-layers.ts';
 import { OLD_TREE } from './biomes.ts';
 import { CROWN_ROOM } from './crown-room.ts';
 import { frontierAt } from './frontier.ts';
+import { GROUND_MAP } from '../ground-map.ts';
 import { countryAt, HABITAT, HABITATS, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
 
@@ -82,13 +83,13 @@ const isWoodName = (name: string): name is WoodName => name in HABITAT;
 export const hasWoods = (biomes: Readonly<Record<string, BiomeRules>>): boolean => Object.keys(biomes).some(isWoodName);
 const sized = ({ stem, spread, from, to }: PlantRoom, size: number): PlantRoom => ({ stem: stem * size, spread: spread * size, from: from * size, to: to * size });
 
-export function trailMetresOf({ seed, recipe: { shape: { radius }, trails } }: PlanetPlan): (up: Vec3) => number {
+export function trailMetresOf({ seed, recipe: { shape: { radius }, trails, grasslands } }: PlanetPlan): (up: Vec3) => number {
   const across = radius / WOODS.trailMetres;
   return (up) => {
     const walked = trails?.metres.measure(up, seed) ?? -1;
     if (walked >= 0) return walked;
     const [here, ...steep] = gradientNoiseDerivative3(up[0] * across, up[1] * across, up[2] * across, seed + WOODS.trailSalt);
-    return Math.abs(here) / Math.max(length(tangentPart(steep, up)) / WOODS.trailMetres, WOODS.trailFlattest);
+    return Math.abs(here) / Math.max(length(tangentPart(steep, up)) / WOODS.trailMetres, WOODS.trailFlattest) + (grasslands?.measure(up, seed) ?? 0) * GROUND_MAP.reach;
   };
 }
 

@@ -1,4 +1,4 @@
-import type { GroundTone, MeadowShades, Paint } from '../../world/meadow-paint.ts';
+import { type GroundTone, type MeadowShades, type Paint, sandWhenDry } from '../../world/meadow-paint.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
@@ -9,9 +9,12 @@ const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(
 
 export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
 
-export function biomeWgsl({ recipe: { terrain, biome: B, cover, meadow, grounds = [], clearings }, seed }: PlanetPlan): string {
+export const biomeReadings = ({ cover, grounds = [], clearings }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : [])];
+
+export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
+  const { terrain, biome: B, cover, meadow, grounds = [], turf } = recipe;
   return `
-${declaredWgsl([...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : [])], seed)}
+${declaredWgsl(biomeReadings(recipe), seed)}
 const MEADOW = ${vec3(meadow.shade)};
 const MEADOW_SUN = ${vec3(meadow.sunny)};
 const STRAW = ${vec3(meadow.straw)};
@@ -52,8 +55,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   return Biome(
     salt + others * (rocky + bare * tundra),
     others * (1.0 - rocky) * snowy,
-    others * open * green,
-    others * open * (1.0 - green),
+    others * open * (green + (1.0 - green) * ${f(1 - sandWhenDry(turf))}),
+    others * open * (1.0 - green) * ${f(sandWhenDry(turf))},
     dry,
     smoothstep(SNOW_LATITUDE - ${f(B.screeBand)}, SNOW_LATITUDE + ${f(B.snowBand * 0.5)}, snowLine),
     4.0 * green * (1.0 - green),

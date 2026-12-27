@@ -4,7 +4,7 @@ import type { PlanetName } from '../planets.ts';
 import type { Way } from '../ways.ts';
 import type { LineModel } from './line-models.ts';
 
-const WAY_PICTURES = { last: 'key portal', grass: 'place grass', garden: 'place garden', wood: 'place wood', sand: 'place sand', snow: 'place snow', canyon: 'place canyon', mountain: 'place mountain', temple: 'place temple', sierra: 'place sierra', water: 'place boat', tree: 'place tree', ruins: 'place ruins', pillars: 'place pillars', jungle: 'place jungle', 'giant-forest': 'place giant-forest', salt: 'place salt', cave: 'place cave' } as const satisfies Record<Way, string>;
+const WAY_PICTURES = { last: 'key portal', grass: 'place grass', garden: 'place garden', wood: 'place wood', sand: 'place sand', snow: 'place snow', canyon: 'place canyon', mountain: 'place mountain', temple: 'place temple', sierra: 'place sierra', water: 'place boat', tree: 'place tree', ruins: 'place ruins', pillars: 'place pillars', jungle: 'place jungle', 'giant-forest': 'place giant-forest', prairie: 'place prairie', salt: 'place salt', cave: 'place cave' } as const satisfies Record<Way, string>;
 const PLANET_PICTURES = { terra: 'place wood', voluna: 'place jungle' } as const satisfies Record<PlanetName, string>;
 const SLIDE_PICTURES = { ainaion: 'picture world', places: 'place path', built: 'place garden', living: 'place monster', time: 'hour dusk', world: 'cheat wind', speed: 'picture speedometer', keys: 'key jump' } as const;
 

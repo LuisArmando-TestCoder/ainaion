@@ -546,6 +546,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     pillars: (from) => atOnce(() => lookingOut(nearestPillarField(from, planet.seed))),
     jungle: () => atOnce(overVoluna.jungle),
     'giant-forest': () => atOnce(overVoluna['giant-forest']),
+    prairie: () => atOnce(overVoluna.prairie),
     salt: () => atOnce(overVoluna.salt),
     cave: () => atOnce(overVoluna.cave),
   };

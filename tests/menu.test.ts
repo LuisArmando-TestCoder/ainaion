@@ -214,7 +214,7 @@ test('every slide has its name in the row that turns to it, in the same order', 
 test('the menu shows the places of one planet at a time, and Terra is written as the one shown', () => {
   const placesOf = (planet: string): readonly (string | undefined)[] => [...page.matchAll(new RegExp(`<button data-planet="${planet}"( hidden)? data-place="([^"]+)"`, 'g'))].map(([, hidden, place]) => `${place}${hidden ?? ''}`);
   assert.ok(placesOf('terra').includes('sand') && placesOf('terra').every((place) => !place!.endsWith('hidden')));
-  assert.deepEqual(placesOf('voluna'), ['jungle hidden', 'giant-forest hidden', 'salt hidden', 'cave hidden', 'gallery hidden']);
+  assert.deepEqual(placesOf('voluna'), ['jungle hidden', 'giant-forest hidden', 'prairie hidden', 'salt hidden', 'cave hidden', 'gallery hidden']);
   for (const planet of PLANET_NAMES) assert.match(page, new RegExp(`<button data-world="${planet}"`));
   const [names, hidden] = [3, [1, 0, 1]];
   assert.equal(indexOfLeaf(names - 1, 0, hidden), 1);

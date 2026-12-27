@@ -1,4 +1,4 @@
-/** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. Its `shades`, where it has them, are a second and wider noise that lets one green pass into others: cool and deep where it falls, warm and light where it rises. A recipe names its own paint, and may lay another `GroundTone` under each of its biomes. SUNNY_MEADOW is the paint of the first planet. */
+/** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. Its `shades`, where it has them, are a second and wider noise that lets one green pass into others: cool and deep where it falls, warm and light where it rises. A `Turf` says how full the grass must stay underfoot: `leastShare` of its blades always stand, however far the picture has to save, and those left grow from `wide` towards `widest` to close the gaps. Where such grass grows the floor always has its colour: dry ground turns to straw and never to sand, no blade stands before the ground is grass by the share `rootsIn` names, and a path shows its earth only where it is trodden so bare, by `keepsPaths`, that no blade is left on it. A recipe names its own paint, and may lay another `GroundTone` under each of its biomes. SUNNY_MEADOW is the paint of the first planet. */
 import type { Reading } from './planet-recipe.ts';
 
 export type Paint = readonly [number, number, number];
@@ -23,6 +23,16 @@ export interface GroundTone {
   readonly shade: Paint;
   readonly sunny: Paint;
 }
+
+export interface Turf {
+  readonly leastShare: number;
+  readonly wide: number;
+  readonly widest: number;
+  readonly rootsIn: readonly [number, number];
+  readonly keepsPaths: readonly [number, number];
+}
+
+export const sandWhenDry = (turf: Turf | undefined): number => (turf ? 0 : 1);
 
 export interface MeadowPaint {
   readonly shade: Paint;
