@@ -26,7 +26,7 @@ export const ROOTS = {
   hall: { from: 26, to: 214, half: 17, tall: 46, every: 17, girth: [2.6, 4.4], sinks: 7 },
   bowl: { along: 70, from: 54, to: 150, rises: 52, steep: 1.7 },
   end: 219,
-  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7 },
+  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7, clearOfWays: 12, clearOfPass: 42 },
 } as const;
 
 export interface RootPoint {
@@ -34,7 +34,7 @@ export interface RootPoint {
   readonly girth: number;
 }
 
-export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'hypha' | 'span';
+export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'span';
 
 export interface Root {
   readonly kind: RootKind;
@@ -267,6 +267,8 @@ function ribs(dice: Dice): Root[] {
   });
 }
 
+const apartFrom = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
 function wallAt(side: number, y: number, z: number): number | undefined {
   if (intoWall(0, y, z) >= 0) return undefined;
   let [air, stone] = [0, 420];
@@ -278,8 +280,10 @@ function wallAt(side: number, y: number, z: number): number | undefined {
   return side * stone;
 }
 
-function spans(dice: Dice): Root[] {
-  const { count, girth, along, low, high, drifts, rises, inWall, step } = ROOTS.spans;
+function spans(dice: Dice, ways: readonly Root[], pass: Spot): Root[] {
+  const { count, girth, along, low, high, drifts, rises, inWall, step, clearOfWays, clearOfPass } = ROOTS.spans;
+  const walked = ways.flatMap(({ points }) => points.map(({ at }) => at));
+  const isClear = ({ at }: RootPoint): boolean => apartFrom(at, pass) > clearOfPass && walked.every((spot) => apartFrom(at, spot) > clearOfWays);
   const made: Root[] = [];
   while (made.length < count) {
     const side = dice() < 0.5 ? -1 : 1;
@@ -289,15 +293,12 @@ function spans(dice: Dice): Root[] {
     if (fromX === undefined || toX === undefined) continue;
     const [startX, endX] = [fromX + side * inWall, toX - side * inWall];
     const pieces = Math.max(2, Math.ceil(Math.hypot(endX - startX, toY - fromY, toZ - fromZ) / step));
-    made.push({
-      kind: 'span',
-      lawn: undefined,
-      points: Array.from({ length: pieces + 1 }, (_, index): RootPoint => {
-        const share = index / pieces;
-        const soft = smoothstep(0, 1, share);
-        return { at: [startX + (endX - startX) * share, fromY + (toY - fromY) * soft, fromZ + (toZ - fromZ) * soft], girth };
-      }),
+    const points = Array.from({ length: pieces + 1 }, (_, index): RootPoint => {
+      const share = index / pieces;
+      const soft = smoothstep(0, 1, share);
+      return { at: [startX + (endX - startX) * share, fromY + (toY - fromY) * soft, fromZ + (toZ - fromZ) * soft], girth };
     });
+    if (points.every(isClear)) made.push({ kind: 'span', lawn: undefined, points });
   }
   return made;
 }
@@ -323,7 +324,7 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const end = middle + ROOTS.end;
   const rooms = planRooms(way);
   const pass: Spot = [x, floorUnder(x, end), end];
-  const old = [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice), ...spans(diceOf(seed, 73))];
+  const old = [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)];
   let whole: readonly Root[] | undefined;
   return {
     way,
@@ -332,7 +333,10 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     rooms,
     hollows: rooms.map(({ hollow }) => hollow),
     get roots() {
-      return (whole ??= [...old, ...growMycelium([way, climb, ...winding], floorUnder, pass)]);
+      if (whole) return whole;
+      const strands = growMycelium([way, climb, ...winding], floorUnder, pass);
+      whole = [...old, ...strands, ...spans(diceOf(seed, 73), [way, climb, ...winding, ...strands], pass)];
+      return whole;
     },
   };
 }

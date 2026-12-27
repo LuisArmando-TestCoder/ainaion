@@ -12,7 +12,6 @@ export const ROOT_STONE = {
   wallSlope: 0.85,
   joins: 4.2,
   fuses: 9,
-  weaves: 1.6,
   stoutAt: 4.5,
   levels: 1.1,
   clears: { wide: 0.85, most: 6, middle: 3.6, soft: 1.8 },
@@ -79,11 +78,11 @@ export const metresInside = (x: number, z: number): number => {
 };
 
 export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
-  const { cell, joins, fuses, weaves, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
+  const { cell, joins, fuses, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand');
-  const isWoven = plan.roots.map(({ kind }) => kind === 'hypha');
+  const isSpan = plan.roots.map(({ kind }) => kind === 'span');
   const walls = (x: number, y: number, z: number, rugged: number): number => {
     const stone = gorgeStone(x, y, z, intoWall(x, y, z));
     return stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1) ? stone : stone * ROOT_STONE.wallSlope - rugged;
@@ -95,7 +94,7 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
     const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)));
     const foamed = -walls(x, y, z, rugged);
     if (!near) return Math.min(far, foamed);
-    let [broad, other, open, net]: [number, number, number, number] = [far, Math.min(far, foamed), far, far];
+    let [broad, other, open, great]: [number, number, number, number] = [far, Math.min(far, foamed), far, far];
     let index = 0;
     while (index < near.length) {
       const root = rootOf[near[index]!]!;
@@ -119,11 +118,10 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
       if (isBroad[root]) {
         broad = smoothMin(broad, best, joins);
         open = Math.min(open, over);
-      } else if (isWoven[root]) net = smoothMin(net, best, weaves);
+      } else if (isSpan[root]) great = smoothMin(great, best, fuses);
       else other = smoothMin(other, best, fuses);
     }
-    if (net < far) other = smoothMin(other, net, joins);
-    return smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins);
+    return smoothMin(smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins), great, fuses);
   };
 
   const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;

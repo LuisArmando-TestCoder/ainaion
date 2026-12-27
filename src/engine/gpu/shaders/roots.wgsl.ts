@@ -800,7 +800,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let clear = heavenToward(direction);
     let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
     seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
-    veils.sunken = sunkenShare(way, metres) * (1.0 - aloft);
+    veils.sunken = max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft);
   } else {
     metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
     let local = rootsLocal(frame.camera.xyz + direction * metres);

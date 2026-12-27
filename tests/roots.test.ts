@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
-import { ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { looseEdges, ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
 import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
-import { plainAt } from '../src/engine/world/roots/gorge.ts';
+import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
-import type { Spot } from '../src/engine/world/roots/root-plan.ts';
+import { ROOTS, type Spot } from '../src/engine/world/roots/root-plan.ts';
 import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
@@ -121,6 +121,31 @@ test('where the skin folds over itself, no stone is imagined between the fold an
   const corners = Float32Array.from(faces.flatMap(({ y }) => [-1, y, -1, 3, y, -1, -1, y, 3]));
   const triangles = Uint32Array.from(faces.flatMap(({ isTop }, face) => (isTop ? [0, 2, 1] : [0, 1, 2]).map((corner) => face * 3 + corner)));
   assert.deepEqual(layRootGround({ corners, triangles }).storeys(0, 0), [{ bottom: -83, top: -65 }, { bottom: -Infinity, top: -150 }]);
+});
+
+test('every great span of the rift is whole from wall to wall, and none crosses a way one walks or the pass to the caves', () => {
+  const { roots, pass } = shape.plan;
+  const walked = roots.filter(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand').flatMap(({ points }) => points.map(({ at }) => at));
+  const spans = roots.filter(({ kind }) => kind === 'span');
+  assert.equal(spans.length, ROOTS.spans.count);
+  for (const { points } of spans) {
+    for (const { at } of [points[0]!, points.at(-1)!]) assert.ok(shape.stone(at[0], at[1], at[2]) > 0 && intoWall(at[0], at[1], at[2]) > 0, `a span ends in the air at ${at.map(Math.round)}`);
+    for (const { at } of points) assert.ok(shape.stone(at[0], at[1], at[2]) > 0, `a span is cut through at ${at.map(Math.round)}`);
+  }
+  for (const { points } of spans) for (const { at } of points) {
+    assert.ok(Math.hypot(at[0] - pass[0], at[1] - pass[1], at[2] - pass[2]) > ROOTS.spans.clearOfPass);
+    for (const spot of walked) assert.ok(Math.hypot(at[0] - spot[0], at[1] - spot[1], at[2] - spot[2]) > ROOTS.spans.clearOfWays - 1e-9);
+  }
+});
+
+test('the skin has no open seam: wherever one piece of it ends, a hem goes down into the stone', () => {
+  const { corners, triangles } = solid;
+  const hemFrom = solid.parts!.at(-1)!.first;
+  const deep = (corner: number): boolean => corner >= hemFrom;
+  const loose = looseEdges(triangles, corners.length / 3);
+  const open = loose.filter(([from, to]) => !deep(from) && !deep(to));
+  assert.equal(solid.parts!.at(-1)!.rank, -1);
+  assert.ok(loose.length > 1000 && open.length === 0, `${open.length} of ${loose.length} loose edges lie open at the skin`);
 });
 
 test('a place in the roots goes out to the world and back unchanged', () => {

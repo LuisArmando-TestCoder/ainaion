@@ -5,8 +5,9 @@ import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 1.25, crumb: 7000 } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 1.25, crumb: 7000, skirt: 2.4 } as const;
 
+const NOWHERE = { min: [0, 0, 0], max: [0, 0, 0] } as const;
 const EVERYWHERE = { min: [-Infinity, -Infinity, -Infinity], max: [Infinity, Infinity, Infinity] } as const;
 
 export interface RootSolid extends RootSkin {
@@ -111,12 +112,40 @@ function joined(one: RootSolid, other: RootSolid): RootSolid {
   return { corners, normals, triangles };
 }
 
+export function looseEdges(triangles: ArrayLike<number>, count: number): [number, number][] {
+  const met = new Map<number, number>();
+  for (let at = 0; at < triangles.length; at += 3) for (let side = 0; side < 3; side++) {
+    const [from, to] = [triangles[at + side]!, triangles[at + (side + 1) % 3]!];
+    const key = Math.min(from, to) * count + Math.max(from, to);
+    met.set(key, met.has(key) ? -1 : from * count + to);
+  }
+  return [...met.values()].filter((edge) => edge >= 0).map((edge) => [Math.floor(edge / count), edge % count]);
+}
+
+function skirted({ corners, normals, triangles }: RootSolid): RootSolid {
+  const count = corners.length / 3;
+  const loose = looseEdges(triangles, count);
+  const below = new Map<number, number>();
+  for (const edge of loose) for (const corner of edge) if (!below.has(corner)) below.set(corner, count + below.size);
+  const [places, facing] = [new Float32Array((count + below.size) * 3), new Float32Array((count + below.size) * 3)];
+  places.set(corners);
+  facing.set(normals);
+  for (const [corner, under] of below) for (let axis = 0; axis < 3; axis++) {
+    places[under * 3 + axis] = corners[corner * 3 + axis]! - normals[corner * 3 + axis]! * ROOT_MESH.skirt;
+    facing[under * 3 + axis] = normals[corner * 3 + axis]!;
+  }
+  const all = new Uint32Array(triangles.length + loose.length * 6);
+  all.set(triangles);
+  loose.forEach(([from, to], index) => all.set([below.get(from)!, to, from, below.get(from)!, below.get(to)!, to], triangles.length + index * 6));
+  return { corners: places, normals: facing, triangles: all };
+}
+
 const columnsIn = ({ min, max }: RootShape['bounds'], inset: number): NonNullable<SkinPart['within']> => ({ min: [min[0] + inset, -Infinity, min[2] + inset], max: [max[0] - inset, Infinity, max[2] - inset] });
 
 export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
   const { voxel, crumb, outside } = ROOT_MESH.afar;
   const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), crumb);
-  return joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), ROOT_STONE.core, ROOT_MESH.laps));
+  return skirted(joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), ROOT_STONE.core, ROOT_MESH.laps)));
 }
 
 export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {
@@ -141,5 +170,7 @@ export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.
     whole = joined(onlyOutside(whole, { min, max }, laps), withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: { min, max } }, fine), crumb));
   }
   parts.push({ first: whole.corners.length / 3, rank: 0, within: EVERYWHERE });
-  return { ...joined(whole, onlyOutside(far, ROOT_STONE.core, ROOT_MESH.laps)), parts };
+  const bare = joined(whole, onlyOutside(far, ROOT_STONE.core, ROOT_MESH.laps));
+  parts.push({ first: bare.corners.length / 3, rank: -1, within: NOWHERE });
+  return { ...skirted(bare), parts };
 }
