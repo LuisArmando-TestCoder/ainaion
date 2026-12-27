@@ -32,10 +32,11 @@ export const JUNGLE: Readonly<Record<JungleKind, JungleGrowth>> = {
 
 export const JUNGLE_KINDS = Object.keys(JUNGLE) as readonly JungleKind[];
 
-export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 6, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46 } } as const;
+export const JUNGLE_LAND = { seed: 61, above: 140, level: 0.86, clearing: { metres: 74, from: -0.34, to: -0.12 }, windReaches: 85, dwarfed: 0.42, keepsFromPath: 6, trunkTall: 6, noise: 1217, thinsToEdge: { over: 80, ragged: 34, patch: 46, lowOver: 14 } } as const;
 
-export function jungleShare(x: number, z: number): number {
-  const { clearing: { metres, from, to }, noise, thinsToEdge: { over, ragged, patch } } = JUNGLE_LAND;
+export function jungleShare(x: number, z: number, isLow = false): number {
+  const { clearing: { metres, from, to }, noise, thinsToEdge: { over: tallOver, ragged, patch, lowOver } } = JUNGLE_LAND;
+  const over = isLow ? lowOver : tallOver;
   const { min, max } = ROOT_STONE.bounds;
   const fromEdge = Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z) + ragged * gradientNoise3(x / patch, 1.5, z / patch, noise);
   return (1 - smoothstep(0.02, 0.4, saltShare(x, z))) * smoothstep(from, to, gradientNoise3(x / metres, 0.5, z / metres, noise)) * smoothstep(0, over, fromEdge);

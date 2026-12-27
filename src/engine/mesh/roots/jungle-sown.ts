@@ -37,13 +37,13 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
       const flat = Math.min(normals[a + 1]!, normals[b + 1]!, normals[c + 1]!);
       if (Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!) < above || flat < level) continue;
       const square = Math.abs((corners[b]! - corners[a]!) * (corners[c + 2]! - corners[a + 2]!) - (corners[b + 2]! - corners[a + 2]!) * (corners[c]! - corners[a]!)) / 2;
-      const share = jungleShare(corners[a]!, corners[a + 2]!);
+      const share = jungleShare(corners[a]!, corners[a + 2]!, trunk === undefined);
       if (share <= 0) continue;
       const wanted = Math.floor((square * perSquare * share) / JUNGLE_SOWN.fits + dice());
       for (let plant = 0; plant < wanted; plant++) {
         const [u, v] = [Math.sqrt(dice()), dice()];
         const [x, y, z] = [0, 1, 2].map((axis) => corners[a + axis]! * (1 - u) + corners[b + axis]! * u * (1 - v) + corners[c + axis]! * u * v) as unknown as Spot;
-        const grows = jungleShare(x, z);
+        const grows = jungleShare(x, z, trunk === undefined);
         if (grows <= 0) continue;
         const dwarfed = windDwarfs(x, y, z);
         if (minds === 'wind' && dwarfed < 0.8) continue;
