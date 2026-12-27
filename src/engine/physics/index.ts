@@ -35,6 +35,7 @@ export * from './simulation.ts';
 export * from './ship-company.ts';
 export * from './spaceflight.ts';
 export * from './falling-board.ts';
+export * from './fallen-oaks.ts';
 export * from './timbers.ts';
 export * from './trodden.ts';
 export * from './turning.ts';

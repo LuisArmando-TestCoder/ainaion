@@ -168,7 +168,7 @@ export const FOREST_VIEW = { edge: 42, deep: 80, step: 12, pitch: 0.06, overGrou
 
 export const PRAIRIE_VIEW = { reach: 1800, step: 100, around: 160, looks: 8, pitch: -0.04, overGround: 0.1 } as const;
 
-export const WOODS_BEYOND = { from: 12, full: 90 } as const;
+export const WOODS_BEYOND = { from: 0, full: 105, wanders: 46, patch: 38, noise: 97 } as const;
 
 function metresOutOf({ across, up, inward }: Frame): (direction: Vec3) => number {
   return (direction) => {
@@ -207,6 +207,8 @@ fn landNears(spot: vec2f, inside: f32, closes: f32) -> f32 {
 }
 `;
 
+const woodsWander = (x: number, z: number): number => WOODS_BEYOND.wanders * gradientNoise3(x / WOODS_BEYOND.patch, 0.5, z / WOODS_BEYOND.patch, WOODS_BEYOND.noise);
+
 function plateauIn(rift: Frame, salt: SaltLand): Plateau {
   const { across, up, inward } = rift;
   const metresOut = metresOutOf(rift);
@@ -243,7 +245,12 @@ fn ontoPlateau(height: f32, direction: vec3f) -> f32 {
 }
 
 fn woodsBeyond(direction: vec3f) -> f32 {
-  return smoothstep(${f(WOODS_BEYOND.from)}, ${f(WOODS_BEYOND.full)}, metresFromRoots(direction));
+  let out = metresFromRoots(direction);
+  if (out <= 0.0 || out >= ${f(WOODS_BEYOND.full + WOODS_BEYOND.wanders)}) {
+    return select(0.0, 1.0, out > 0.0);
+  }
+  let spot = plateauSpot(direction) / ${f(WOODS_BEYOND.patch)};
+  return smoothstep(${f(WOODS_BEYOND.from)}, ${f(WOODS_BEYOND.full)}, out + ${f(WOODS_BEYOND.wanders)} * gradientNoise3(vec3f(spot.x, 0.5, spot.y), ${WOODS_BEYOND.noise}u) * smoothstep(0.0, ${f(WOODS_BEYOND.wanders)}, out));
 }
 
 fn rangesBeyond(direction: vec3f) -> f32 {
@@ -292,7 +299,13 @@ fn lowOnPrairie(direction: vec3f) -> f32 {
 `, [grasslands.offSwells]);
   const offTheEdges = shareOfBoth('rangesOffTheEdges', beyond('rangesBeyond', risesFrom), salt.inland(sinksToSalt));
   const ranges = softRanges(VOLUNA_RANGES, VOLUNA_SHAPE.radius, shareOfBoth('rangesMayRise', offTheEdges, lowOnPrairie));
-  return { metresOut, grasslands, ranges, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: beyond('woodsBeyond', [WOODS_BEYOND.from, WOODS_BEYOND.full]) };
+  const woodsBeyond = (direction: Vec3): number => {
+    const out = metresOut(direction);
+    const { from, full, wanders } = WOODS_BEYOND;
+    if (out <= 0 || out >= full + wanders) return Number(out > 0);
+    return smoothstep(from, full, out + woodsWander(...spotOf(direction)) * smoothstep(0, wanders, out));
+  };
+  return { metresOut, grasslands, ranges, overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(isOverRoots(direction)), () => wgsl), woodsOpen: twin('woodsBeyond', woodsBeyond, () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -427,7 +440,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clearings: mostOfBoth('openToTheSky', glades, grasslands.share),
     rivers,
     trails,
-    cover: { bare: [rivers.cover], dryness: [], cold: [], salt: [salt.cover] },
+    cover: { bare: [rivers.cover], mossed: [rivers.mossed], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     turf: VOLUNA_TURF,
     grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones],

@@ -1,11 +1,12 @@
 /** @central The misty coast: a sea, a beach, forested ridges that climb out of the mist, a river that cuts a gorge to the sea, and snowy volcanoes far behind. The land is one height function; pines are offered everywhere and placement-rules.ts keeps them apart, dry and off the sand. */
+import { SURF } from '../../src/engine/world/surf.ts';
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { fbm3, gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { type Candidate, type Placed } from '../../src/engine/world/placement-rules.ts';
 import { diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { COAST_RULES, type Flat, frontierAt, MEADOW_RULES, sowFrontier } from '../../src/engine/world/woodland/index.ts';
 
-export const COAST = { seed: 77, half: 420, inland: 620, beach: 26, tide: 0.5, ridge: 84, perSquare: 0.2 } as const;
+export const COAST = { seed: 77, half: 420, inland: 620, beach: 26, tide: 0.5, slope: SURF.slope, runsUp: 7, ridge: 84, perSquare: 0.2 } as const;
 export const BEACH_STAND: Flat = [-60, 14];
 export const HEADLAND: Flat = [-190, 200];
 export const MEADOW_STAND: Flat = [150, 346];
@@ -24,11 +25,13 @@ const volcanoHeight = (x: number, z: number): number => VOLCANOES.reduce((most, 
 
 export const inlandFrom = (x: number, z: number): number => z - 46 * gradientNoise3(x / 170, 0.5, 0.5, COAST.seed) + 190 * smoothstep(300, 1500, Math.abs(x)) * gradientNoise3(x / 520, 3.5, 0.5, COAST.seed);
 
+export const metresOut = (x: number, z: number): number => (COAST.tide + 0.4) / COAST.slope - inlandFrom(x, z);
+
 export function coastHeight(x: number, z: number): number {
   const inland = inlandFrom(x, z);
-  if (inland < COAST.beach) return Math.max(-5, inland * 0.075 - 0.4);
+  if (inland < COAST.beach) return Math.max(-5, inland * COAST.slope - 0.4);
   const folds = 1 - Math.abs(2 * fbm3(x / 520, 0.5, z / 360, COAST.seed + 1, 3));
-  const wild = COAST.beach * 0.075 - 0.4 + smoothstep(COAST.beach, 330, inland) * COAST.ridge * folds + smoothstep(COAST.beach, 70, inland) * (3 + 5 * gradientNoise3(x / 26, 0.5, z / 26, COAST.seed + 2)) + volcanoHeight(x, z);
+  const wild = COAST.beach * COAST.slope - 0.4 + smoothstep(COAST.beach, 330, inland) * COAST.ridge * folds + smoothstep(COAST.beach, 70, inland) * (3 + 5 * gradientNoise3(x / 26, 0.5, z / 26, COAST.seed + 2)) + volcanoHeight(x, z);
   const banks = smoothstep(13, 36, toGorge(x, z) + 6 * gradientNoise3(x / 11, 0.5, z / 11, COAST.seed + 9));
   return -2.5 + (wild + 2.5) * banks;
 }

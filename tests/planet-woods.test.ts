@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anyPerpendicular, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
 import { createWoodLists, leavesShown, WOOD_SEEN } from '../src/engine/gpu/wood-lists.ts';
 import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
-import { apartBy } from '../src/engine/world/plant-spacing.ts';
-import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, twin, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { bendingOf } from '../src/engine/world/plant-bending.ts';
+import { apartBy, roomGrown } from '../src/engine/world/plant-spacing.ts';
+import { buildPlanet, createWoods, FIRST_PLANET, RIFT_FRAME, STORYBOOK_BIOMES, twin, volunaAt, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { FOREST_KINDS, TREES_KEPT } from '../src/engine/world/woodland/biomes.ts';
 import { countryAt, HABITAT, type WoodName } from '../src/engine/world/woodland/habitats.ts';
 
 const FAR = 4;
@@ -60,7 +62,7 @@ test('the woods are the same in whatever order they are sown', () => {
   [...plots].reverse().forEach((plot) => assert.deepEqual(other.plotAt(plot, 'standing'), woods.plotAt(plot, 'standing')));
 });
 
-test('no crown reaches into the crown beside it', () => {
+test('no crown reaches into the crown beside it, though a young tree may stand wholly under an old one', () => {
   const trees = standingAround(deepest, 60).filter(({ crown }) => crown);
   assert.ok(trees.length > 8, `${trees.length} old trees`);
   const towards = (tree: (typeof trees)[number], other: (typeof trees)[number]): number => {
@@ -69,9 +71,11 @@ test('no crown reaches into the crown beside it', () => {
     const north = [tree.up[1] * east[2] - tree.up[2] * east[1], tree.up[2] * east[0] - tree.up[0] * east[2], tree.up[0] * east[1] - tree.up[1] * east[0]];
     const along = (axis: ArrayLike<number>): number => away[0]! * axis[0]! + away[1]! * axis[1]! + away[2]! * axis[2]!;
     const sector = Math.round(((Math.atan2(along(north), along(east)) / (2 * Math.PI) + 1) % 1) * tree.crown!.length) % tree.crown!.length;
-    return tree.crown![sector]! * tree.size;
+    return tree.crown![sector]! * tree.wide;
   };
-  trees.forEach((tree, index) => trees.slice(index + 1).forEach((other) => {
+  const { from, to } = FOREST_KINDS.oldTree.room;
+  const meets = (tree: (typeof trees)[number], other: (typeof trees)[number]): boolean => tree.size * from < other.size * to && other.size * from < tree.size * to;
+  trees.forEach((tree, index) => trees.slice(index + 1).filter((other) => meets(tree, other)).forEach((other) => {
     const apart = apartBy(onBall(tree), onBall(other));
     assert.ok(towards(tree, other) + towards(other, tree) <= apart, `${towards(tree, other)} + ${towards(other, tree)} over ${apart}`);
   }));
@@ -102,7 +106,7 @@ test('nothing that stands in the woods stands on a trail', () => {
 
 test('trunks are solid and the ground beside them is not', () => {
   const tree = standingAround(deepest, 40).find(({ kind }) => kind === 'oldTree')!;
-  assert.ok(woods.topAt(tree.up) > Math.hypot(...tree.foot) + 5);
+  assert.ok(woods.topAt(tree.up) > Math.hypot(...tree.foot) + 2);
   assert.equal(woods.topAt(normalize(scale(deepest, -1))), Number.NEGATIVE_INFINITY);
 });
 
@@ -140,7 +144,7 @@ test('standing in the deepest forest asks for few enough triangles', () => {
   const eye = scale(deepest, Math.hypot(...standingAround(deepest, 20)[0]!.foot) + 2);
   const plots = (storey: 'standing' | 'low', metres: number) => woods.plotsNear(deepest, metres).map((plot) => woods.plotAt(plot, storey));
   const asked = (lens: { readonly detail: number; readonly isCasting?: boolean }, standing: number, low: number): number =>
-    lists.sort(plots('standing', standing), plots('low', low), { eye, planes: [], ...lens }, models).reduce((sum, { model, count, leaves, isCoarse }) => sum + count * (leaves * (isCoarse ? 2 : 4) + (isCoarse ? model.coarseIndices : model.indices) / 3), 0);
+    lists.sort(plots('standing', standing), plots('low', low), { eye, planes: [], ...lens }, models).reduce((sum, { count, leaves, isCoarse, solid }) => sum + count * (leaves * (isCoarse ? 2 : 4) + solid.indices / 3), 0);
   const [seen, closeShade] = [asked({ detail: 1 }, 100, WOODS.reach.low), asked({ detail: WOOD_CAST.details[0], isCasting: true }, 68, WOOD_CAST.low)];
   assert.ok(seen < MOST.seen, `${seen} triangles all around`);
   assert.ok(closeShade < MOST.closeShade, `${closeShade} triangles in the close shade`);
@@ -155,4 +159,88 @@ test('the woods grow on only after the walker has gone some way, and give up wor
   let steps = 0;
   while (!work.next().done) steps += 1;
   assert.ok(steps < 20000, `${steps} steps`);
+});
+
+const missingNear = (from: typeof woods, up: Vec3, reach: Readonly<Record<'standing' | 'low', number>>): number =>
+  (['standing', 'low'] as const).flatMap((storey) => from.plotsNear(up, reach[storey]).filter((plot) => !from.grownAt(plot, storey))).length;
+
+test('whoever arrives in the woods finds the trees around already standing', () => {
+  const arriving = grown();
+  assert.ok(missingNear(arriving, deepest, WOODS.readyWithin) > 0);
+  arriving.growthWanted(deepest);
+  assert.equal(missingNear(arriving, deepest, WOODS.readyWithin), 0);
+});
+
+test('woods that were grown ahead are whole on arrival', () => {
+  const ahead = grown();
+  hurried(ahead.growAhead(deepest));
+  assert.equal(missingNear(ahead, deepest, WOODS.reach), 0);
+});
+
+test('the forest floor is as full everywhere as it is beside a trail', () => {
+  const voluna = buildPlanet(WORLD_SEED, volunaAt(RIFT_FRAME));
+  const forest = createWoods(voluna, { isClear: () => true, pathMetres: () => Infinity });
+  const ball = voluna.recipe.shape.radius;
+  const place = voluna.recipe.places(WORLD_SEED)['giant-forest']!;
+  const up = normalize(add(place.up, scale(place.toward, 90 / ball)));
+  const east = anyPerpendicular(up);
+  const north = cross(up, east);
+  const low = forest.plotsNear(up, 25).flatMap((plot) => forest.plotAt(plot, 'low').plants);
+  const spotAt = (aside: number, down: number): Vec3 => normalize(add(up, scale(add(scale(east, aside), scale(north, down)), 1 / ball)));
+  const spotsHere = Array.from({ length: 1600 }, (_, index) => spotAt((index % 40) - 19.5, Math.floor(index / 40) - 19.5));
+  const perSquare = (from: number, to: number): number => {
+    const there = spotsHere.filter((spot) => forest.trailMetres(spot) >= from && forest.trailMetres(spot) < to);
+    assert.ok(there.length > 40, `only ${there.length} spots from ${from} to ${to} metres off the trails`);
+    const beside = there.map((spot) => low.filter((plant) => apartBy(scale(plant.up, ball), scale(spot, ball)) < 1).length / Math.PI);
+    return beside.reduce((sum, count) => sum + count, 0) / there.length;
+  };
+  const [near, far] = [perSquare(2, 5), perSquare(8, 100)];
+  assert.ok(far > 1.2, `${far.toFixed(2)} plants on a square metre far from the trails`);
+  assert.ok(far > 0.75 * near, `${far.toFixed(2)} far from the trails and ${near.toFixed(2)} beside them`);
+});
+
+test('the oak forest keeps its small trees and none of its big ones', () => {
+  const TREES = ['oldTree', 'conifer', 'autumn'] as const;
+  const heights = TREES.flatMap((name) => standingAround(deepest, 120).filter(({ kind }) => kind === name).map(({ size }) => size * FOREST_KINDS[name].room.to));
+  assert.ok(heights.length > 60, `only ${heights.length} trees are left`);
+  assert.ok(Math.max(...heights) <= TREES_KEPT.tallest, `a tree of ${Math.max(...heights).toFixed(1)} metres still stands`);
+});
+
+test('age makes a tree tall, broad and dense, and the young ask for less room', () => {
+  const trees = standingAround(deepest, 120).filter(({ kind }) => kind === 'oldTree');
+  const byAge = [...trees].sort((one, other) => one.full - other.full);
+  const third = Math.floor(byAge.length / 3);
+  const [young, old] = [byAge.slice(0, third), byAge.slice(-third)];
+  assert.ok(third > 5, `only ${byAge.length} trees`);
+  const mean = (all: typeof trees, of: (tree: (typeof trees)[number]) => number): number => all.reduce((sum, tree) => sum + of(tree), 0) / all.length;
+  assert.ok(mean(old, ({ size }) => size) > 1.15 * mean(young, ({ size }) => size));
+  assert.ok(mean(old, ({ wide }) => wide) > 1.15 * mean(young, ({ wide }) => wide));
+  const asks = ({ size, wide }: (typeof trees)[number]): number => roomGrown(FOREST_KINDS.oldTree.room, size, wide).spread;
+  assert.ok(mean(young, asks) < mean(old, asks), 'the young ask for as much room as the old');
+});
+
+test('every plant that grows has its own way of bending, and stones have none', () => {
+  const sown = Object.values(HABITAT).flatMap((habitat) => Object.keys(habitat.sown));
+  const rigid = new Set(sown.filter((kind) => bendingOf(kind, 1, 0.5).gives === 0));
+  assert.deepEqual([...rigid].sort(), ['boulder', 'fallenOak', 'stone', 'wetStone']);
+  assert.ok(bendingOf('oldTree', 0.4, 0.5).gives > bendingOf('oldTree', 1, 0.5).gives, 'the young are as stiff as the old');
+  assert.ok(bendingOf('lupin', 1, 0.5).gives > 4 * bendingOf('oldTree', 1, 0.5).gives);
+  assert.notEqual(bendingOf('lupin', 1, 0.2).beats, bendingOf('lupin', 1, 0.8).beats);
+});
+
+test('the woods begin beside another land gently: low plants first, then few and small trees, then more and larger', () => {
+  const voluna = buildPlanet(WORLD_SEED, volunaAt(RIFT_FRAME));
+  const rim = createWoods(voluna, { isClear: () => true, pathMetres: () => Infinity });
+  const ball = voluna.recipe.shape.radius;
+  const openAt = (up: Vec3): number => voluna.recipe.woodsOpen!.measure(up, WORLD_SEED);
+  const place = voluna.recipe.places(WORLD_SEED)['giant-forest']!;
+  const sideways = cross(place.up, place.toward);
+  const spots = [-90, -45, 0, 45, 90].flatMap((aside) => [0, 40, 80, 120].map((ahead) => normalize(add(place.up, scale(add(scale(place.toward, ahead), scale(sideways, aside)), 1 / ball)))));
+  const growing = (storey: 'standing' | 'low') => [...new Map(spots.flatMap((up) => rim.plotsNear(up, 24)).map((plot) => [plot, plot])).keys()].flatMap((plot) => rim.plotAt(plot, storey).plants);
+  const trees = growing('standing').filter(({ kind }) => kind === 'oldTree' || kind === 'conifer' || kind === 'autumn').map((plant) => ({ ...plant, open: openAt(plant.up) }));
+  const [first, last] = [trees.filter(({ open }) => open < 0.5), trees.filter(({ open }) => open > 0.9)];
+  const mean = (all: typeof trees): number => all.reduce((sum, { size }) => sum + size, 0) / all.length;
+  assert.ok(first.length > 3, `only ${first.length} trees at the rim`);
+  assert.ok(mean(first) < 0.9 * mean(last), `${mean(first).toFixed(2)} at the rim, ${mean(last).toFixed(2)} within`);
+  assert.ok(growing('low').filter(({ up }) => openAt(up) > 0.1 && openAt(up) < 0.4).length > 200, 'the floor is bare at the rim');
 });

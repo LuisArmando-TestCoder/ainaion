@@ -47,6 +47,7 @@ export interface Closing {
 
 export interface GroundCover {
   readonly bare: readonly Reading[];
+  readonly mossed?: readonly Reading[];
   readonly dryness: readonly Reshape[];
   readonly cold: readonly Reshape[];
   readonly salt: readonly Reading[];

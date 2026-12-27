@@ -5,7 +5,7 @@ import { fbm3, gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { MEADOW_GRASS_LOOK } from '../../src/engine/gpu/shaders/grass.wgsl.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { airLight, type AtFrontier, bankOf, clumpsOf, type Flat, FOREST_DRESS, frontierAt, MIST_BANK } from '../../src/engine/world/woodland/index.ts';
-import { BEACH_STAND, COAST, COAST_FRONTIER, coastHeight, HEADLAND, inlandFrom, insideForest, isAutumnPatch, MEADOW_STAND, patchAt, planCoast, RIDGE_STAND, SNOW_FROM, VOLCANOES } from './coast-land.ts';
+import { BEACH_STAND, COAST, COAST_FRONTIER, coastHeight, HEADLAND, inlandFrom, insideForest, isAutumnPatch, MEADOW_STAND, metresOut, patchAt, planCoast, RIDGE_STAND, SNOW_FROM, VOLCANOES } from './coast-land.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint, type Parts } from '../../src/engine/mesh/woodland/parts.ts';
 import { farCrown, farPine, GROWN, picked, TINTS, toned } from '../../src/engine/mesh/woodland/valley-plants.ts';
@@ -43,7 +43,7 @@ export const COAST_LOOK: Look = {
 
 const over = ([x, z]: Flat, lift: number): Vec3 => [x, coastHeight(x, z) + lift, z];
 const ridge = over(RIDGE_STAND, 17);
-const beach = over(BEACH_STAND, 1.7);
+const beach = over([BEACH_STAND[0], BEACH_STAND[1] + 18], 2.2);
 const meadow = over(MEADOW_STAND, 5);
 const headland = over(HEADLAND, 2.2);
 const aloft: Vec3 = [-60, MIST_BANK.top + MIST_BANK.rolls + 16, 20];
@@ -54,7 +54,7 @@ const VIEWS: Readonly<Record<string, Eye>> = {
   night: { from: ridge, to: add(ridge, [100, -17, 12]), wide: 0.62, focus: 90, blur: 0, look: NIGHT },
   dusk: { from: ridge, to: add(ridge, [100, -17, 12]), wide: 0.62, focus: 90, blur: 0, look: DUSK },
   half: { from: ridge, to: add(ridge, [100, -17, 12]), wide: 0.66, focus: 90, blur: 0, look: HALF_MISTED },
-  beach: { from: beach, to: add(beach, [90, 12, 62]), wide: 0.75, focus: 50, blur: 0, look: NIGHT },
+  beach: { from: beach, to: add(beach, [90, -8, 8]), wide: 0.75, focus: 50, blur: 0, look: NIGHT },
   above: { from: aloft, to: add(aloft, [-100, -3, 6]), wide: 0.75, focus: 200, blur: 0, look: SEA_DUSK },
   clear: { from: [-40, 150, 60], to: [-150, 122, 300], wide: 0.72, focus: 200, blur: 0, look: CLEAR },
   lava: { from: [-420, 210, 1050], to: [-600, 300, 2050], wide: 0.62, focus: 900, blur: 0, look: { ...CLEAR, exposure: 0.34 } },
@@ -131,12 +131,9 @@ function layCoast(parts: Parts): void {
   parts.sheet(4, 160, (column, row) => [(column / 2 - 1) * COAST.half, COAST.tide - 0.02, 50 + (row / 160) * COAST.inland], () => [0.014, 0.03, 0.036], { foamAt: () => 0.04 });
   parts.sheet(300, 260, (column, row) => {
     const [x, z] = seaSpot(column, row);
-    return [x, COAST.tide + 0.12 * Math.sin(inlandFrom(x, z) * 0.5 + 2 * gradientNoise3(x / 40, 0.5, z / 40, 54)), z];
-  }, () => [0.02, 0.035, 0.045], { foamAt: (column, row) => {
-    const [x, z] = seaSpot(column, row);
-    const shore = inlandFrom(x, z) + 5 * gradientNoise3(x / 24, 0.5, z / 24, 59);
-    return Math.max(...[9, -3, -17, -34].map((line, wave) => (0.95 - 0.17 * wave) * (1 - smoothstep(0.8, 3.4, Math.abs(shore - line)))));
-  } });
+    const out = metresOut(x, z);
+    return [x, out > -COAST.runsUp ? Math.max(COAST.tide, coastHeight(x, z) + 0.02) : coastHeight(x, z) - 1, z];
+  }, () => [0.02, 0.035, 0.045], { matter: 'surf', foamAt: (column, row) => metresOut(...seaSpot(column, row)) });
 }
 
 export function growCoast(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>>; readonly grounds: Grounds } {

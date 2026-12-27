@@ -12,7 +12,7 @@ import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
 import { createWoodPass, createWoodShade, createWoodShelf } from '../src/engine/gpu/wood-pass.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
-import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { add, anyPerpendicular, cross, distanceBetween, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
@@ -37,6 +37,7 @@ interface Sight {
   readonly metresUp: number;
   readonly turn: number;
   readonly pitch: number;
+  readonly metresFromOak?: number;
 }
 
 const planet = buildPlanet(SEED, { ...FIRST_PLANET, biomes: STORYBOOK_BIOMES, layers: STORYBOOK_LAYERS });
@@ -94,9 +95,18 @@ function nurseryAt(up: Vec3, forward: Vec3, side: Vec3, kinds: readonly string[]
   const { radius } = planet.recipe.shape;
   const plants = kinds.map((kind, index) => {
     const spot = normalize(add(scale(up, radius), add(scale(forward, away + (index % 2) * 2), scale(side, (index - (kinds.length - 1) / 2) * NURSERY.apart * 0.62))));
-    return { wood: 'flowering thicket' as const, kind, size: 1, own: NURSERY.own, up: spot, foot: scale(spot, surfaceRadius(planet, spot)) };
+    return { wood: 'flowering thicket' as const, kind, size: 1, wide: 1, full: 1, own: NURSERY.own, up: spot, foot: scale(spot, surfaceRadius(planet, spot)) };
   });
   return { isAround: () => true, plotsNear: () => [0], grownAt: (_, storey) => (storey === 'standing' ? { middle: scale(up, radius), reach: 60, plants } : undefined) };
+}
+
+function besideOak(up: Vec3, metres: number): { readonly up: Vec3; readonly forward: Vec3 } {
+  woods.plotsNear(up, WOODS.reach.standing).forEach((plot) => woods.plotAt(plot, 'standing'));
+  const oak = woods.fallenNear(scale(up, planet.recipe.shape.radius), WOODS.reach.standing)[0];
+  if (!oak) throw new Error('No oak has fallen here.');
+  const { middle, along } = woods.lyingOf(oak)!;
+  const aside = normalize(add(cross(normalize(middle), along), scale(along, 0.5)));
+  return { up: normalize(add(middle, scale(aside, metres))), forward: scale(aside, -1) };
 }
 
 let shownWoods: Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> = woods;
@@ -107,14 +117,15 @@ let stage: ReturnType<typeof setTheStage> | undefined;
 const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
 const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
 
-export async function photograph({ metresUp, turn, pitch, beingAhead, beingBeside = 0, kinds = Object.keys(BUSHES), away = NURSERY.away, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
+export async function photograph({ metresUp, turn, pitch, beingAhead, beingBeside = 0, kinds = Object.keys(BUSHES), away = NURSERY.away, metresFromOak, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
   const { device, world, terrain, pass: woodPass, shade, errors } = await (stage ??= setTheStage());
   const middle = place.shows === 'thicket' ? thickestNear(placeIn(place)) : undefined;
-  const up = middle ? steppedBack(middle) : placeIn(place);
+  const oak = metresFromOak === undefined ? undefined : besideOak(placeIn(place), metresFromOak);
+  const up = middle ? steppedBack(middle) : (oak?.up ?? placeIn(place));
   const east = anyPerpendicular(up);
   const north = normalize([up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]]);
   const camera = scale(up, surfaceRadius(planet, up) + metresUp);
-  const flatWay = middle ? normalize(tangentPart(sub(middle, up), up)) : add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
+  const flatWay = middle ? normalize(tangentPart(sub(middle, up), up)) : oak?.forward ?? add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
   const forward = normalize(add(flatWay, scale(up, Math.tan(pitch))));
   const side = normalize([forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]]);
   shownWoods = place.shows === 'nursery' ? nurseryAt(up, flatWay, side, kinds, away) : woods;

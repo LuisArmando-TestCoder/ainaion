@@ -2,12 +2,12 @@
 import type { VegetationLayers } from '../vegetation-layers.ts';
 
 export const STORYBOOK_LAYERS = {
-  groves: { metres: 140, cut: 0.02, full: 0.32, thinnest: 0.12, salt: 610, over: ['conifer'], under: ['autumn', 'golden'] },
-  canopy: { metres: 96, cut: -0.12, full: 0.3, thinnest: 0.2, salt: 611, over: ['oldTree'], under: ['amber'] },
-  shrubs: { metres: 44, cut: 0, full: 0.4, thinnest: 0.05, salt: 612, over: ['red', 'pink'], under: ['green', 'bush'] },
-  floor: { metres: 24, cut: -0.08, full: 0.5, thinnest: 0.05, salt: 613, over: ['fern', 'shadeFern'], under: ['broadleaf'] },
+  groves: { metres: 140, cut: 0.02, full: 0.32, thinnest: 0.6, salt: 610, over: ['conifer'], under: ['autumn', 'golden'] },
+  canopy: { metres: 96, cut: -0.3, full: 0.3, thinnest: 0.65, salt: 611, over: ['oldTree'], under: ['amber'] },
+  shrubs: { metres: 44, cut: 0, full: 0.4, thinnest: 0.5, salt: 612, over: ['red', 'pink'], under: ['green', 'bush'] },
+  floor: { metres: 24, cut: -0.08, full: 0.5, thinnest: 0.5, salt: 613, over: ['fern', 'shadeFern'], under: ['broadleaf'] },
   screens: { metres: 31, cut: 0, full: 0.12, thinnest: 0.35, salt: 615, over: ['bottlebrush'], under: ['threadleaf'] },
   arches: { metres: 21, cut: 0, full: 0.12, thinnest: 0.35, salt: 616, over: ['dewdrop'], under: ['bougainvillea'] },
   feet: { metres: 13, cut: -0.05, full: 0.15, thinnest: 0.3, salt: 617, over: ['croton'], under: ['jade'] },
-  blossom: { metres: 16, cut: 0, full: 0.5, thinnest: 0.04, salt: 614, over: ['lupin', 'rosy'], under: ['redbell', 'susan', 'trillium'] },
+  blossom: { metres: 16, cut: 0, full: 0.5, thinnest: 0.5, salt: 614, over: ['lupin', 'rosy'], under: ['redbell', 'susan', 'trillium'] },
 } as const satisfies VegetationLayers;

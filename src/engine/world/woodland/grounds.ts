@@ -6,8 +6,8 @@ import { HABITATS } from './habitats.ts';
 
 export const WOOD_GROUNDS = {
   fades: 34,
-  forest: { shade: [0.03, 0.062, 0.022], sunny: [0.085, 0.125, 0.034] },
-  valley: { shade: [0.1, 0.095, 0.022], sunny: [0.235, 0.18, 0.045] },
+  forest: { shade: [0.05, 0.088, 0.02], sunny: [0.115, 0.15, 0.032] },
+  valley: { shade: [0.082, 0.1, 0.022], sunny: [0.185, 0.175, 0.038] },
 } as const;
 
 const f = (value: number): string => value.toFixed(6);

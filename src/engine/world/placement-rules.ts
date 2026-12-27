@@ -3,7 +3,8 @@ import { hurried, type Patient } from '../math/patience.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { gradientNoise3 } from './noise.ts';
-import { apartBy, createSpacing, type PlantRoom, roomReach, roomBetween } from './plant-spacing.ts';
+import { apartBy, createSpacing, type PlantRoom, roomReach, roomBetween, roomGrown } from './plant-spacing.ts';
+import type { Habit } from './plant-age.ts';
 
 export interface PlacedOn {
   readonly slope: number;
@@ -50,6 +51,8 @@ export function clumpAt({ every, across, strips, grows, seed }: ClumpRule, x: nu
 export interface ElementRule {
   readonly room: PlantRoom;
   readonly clumps?: ClumpRule;
+  readonly habit?: Habit;
+  readonly tallest?: number;
   readonly suits: readonly ((ground: PlacedOn) => boolean)[];
   readonly touches?: readonly string[];
   readonly keepsFrom?: Readonly<Record<string, number>>;
@@ -74,7 +77,7 @@ export interface Placed {
   readonly size: number;
 }
 
-export type Grown = Pick<Placed, 'kind' | 'size'>;
+export type Grown = Pick<Placed, 'kind' | 'size'> & { readonly wide?: number };
 
 type Elements = BiomeRules['elements'];
 type KindRoom = PlantRoom & { readonly kind: string };
@@ -82,10 +85,7 @@ type KindRoom = PlantRoom & { readonly kind: string };
 const TOLERANCE = 1e-6;
 const PAUSE_EVERY = 256;
 
-const roomOf = (elements: Elements, kind: string, size: number): KindRoom => {
-  const { stem, spread, from, to } = elements[kind]!.room;
-  return { kind, stem: stem * size, spread: spread * size, from: from * size, to: to * size };
-};
+const roomOf = (elements: Elements, kind: string, size: number, wide = size): KindRoom => ({ kind, ...roomGrown(elements[kind]!.room, size, wide) });
 
 const mayTouch = (elements: Elements, a: string, b: string): boolean => elements[a]!.touches?.includes(b) === true || elements[b]!.touches?.includes(a) === true;
 
@@ -99,7 +99,7 @@ const metresApart = (elements: Elements) => (a: KindRoom, b: KindRoom): number =
   return gap > 0 ? Math.max(roomBetween(a, b), a.spread + b.spread + gap) : roomBetween(a, b);
 };
 
-export const apartIn = ({ elements }: BiomeRules) => (a: Grown, b: Grown): number => metresApart(elements)(roomOf(elements, a.kind, a.size), roomOf(elements, b.kind, b.size));
+export const apartIn = ({ elements }: BiomeRules) => (a: Grown, b: Grown): number => metresApart(elements)(roomOf(elements, a.kind, a.size, a.wide), roomOf(elements, b.kind, b.size, b.wide));
 
 const widestGapIn = (elements: Elements): number => Math.max(0, ...Object.values(elements).flatMap(({ keepsFrom = {} }) => Object.values(keepsFrom)));
 

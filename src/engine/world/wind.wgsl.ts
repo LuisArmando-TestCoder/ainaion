@@ -1,4 +1,3 @@
-import { PLANET } from './terrain-params.ts';
 import { cross } from '../math/vec3.ts';
 import { PREVAILING, WIND, WIND_MIDDLE, WIND_WAVES } from './wind-params.ts';
 
@@ -18,14 +17,13 @@ fn windWave(world: vec3f, seconds: f32) -> f32 {
 export const WIND_WGSL = `
 const WIND_CELLS = ${WIND.cells};
 const WIND_MIDDLE = ${WIND_MIDDLE.toFixed(1)};
-const WIND_CELLS_PER_UNIT = ${(PLANET.radius / WIND.cellMetres).toFixed(1)};
 const WIND_FLATTENING = ${WIND.flatteningSpeed.toFixed(1)};
 
 fn windCellOf(direction: vec3f) -> vec2f {
   let centre = frame.windCentre.xyz;
   let east = frame.windEast.xyz;
   let north = cross(centre, east);
-  let reach = WIND_CELLS_PER_UNIT / max(dot(direction, centre), 1e-6);
+  let reach = frame.windEast.w / max(dot(direction, centre), 1e-6);
   return vec2f(dot(direction, east), dot(direction, north)) * reach + WIND_MIDDLE;
 }
 

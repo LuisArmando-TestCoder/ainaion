@@ -1,4 +1,4 @@
-/** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted. */
+/** @central Keeps the shade of trees and rocks up to date. It draws those near the being as the sun sees them, into the two pictures described by TREE_SHADE, and only when the sun has turned, the being has walked or new trees were planted or have grown. */
 import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
 import type { Band, Plot } from '../world/forest.ts';
@@ -66,17 +66,19 @@ export function createTreeShadePass(device: GPUDevice, map: TreeShadeMap, shelf:
   let drawn: Drawn | undefined;
   let waited = 0;
 
+  const standing = (plots: readonly Plot[], around: Vec3): number => plots.length + (rocks.grown?.(around) ?? 0);
+
   const isStale = (plots: readonly Plot[], around: Vec3, sun: Vec3): boolean => {
     waited += 1;
     if (!drawn || dot(drawn.sun, sun) < SUN_TURNED || distanceBetween(drawn.around, around) > beingMoves) return true;
-    return drawn.plots !== plots.length && waited > plotsWait;
+    return waited % plotsWait === 0 && drawn.plots !== standing(plots, around);
   };
 
   return {
     renew: (encoder, plots, around, sun) => {
       if (!isStale(plots, around, sun)) return;
       waited = 0;
-      drawn = { around, sun, plots: plots.length };
+      drawn = { around, sun, plots: standing(plots, around) };
       if (dot(normalize(around), sun) < sunAtLeast) {
         device.queue.writeBuffer(map.lens, 0, new Float32Array(TREE_SHADE_LENS.floats));
         return;

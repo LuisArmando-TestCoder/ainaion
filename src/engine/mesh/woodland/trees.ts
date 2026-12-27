@@ -3,10 +3,11 @@ import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { gradientNoise3 } from '../../world/noise.ts';
 import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Crown } from '../../world/woodland/index.ts';
+import { FUNGI, growFungi } from './fungi.ts';
 import type { Paint, Parts } from './parts.ts';
 import { GROW, PAINTS } from './plants.ts';
 
-export const BARK: Paint = [0.085, 0.055, 0.036];
+export const BARK: Paint = [0.088, 0.054, 0.028];
 const TURN = 2 * Math.PI;
 
 export interface Trunk {
@@ -33,6 +34,15 @@ export const girthOf = ({ girth, tall, own }: Trunk) => (share: number, angle: n
 export function raiseTrunk(parts: Parts, trunk: Trunk): void {
   const spine = spineOf(trunk);
   parts.tube(Array.from({ length: 27 }, (_, piece) => spine((piece / 26) ** 1.7)), (share, angle) => girthOf(trunk)(share ** 1.7, angle), 30, BARK);
+}
+
+export function fungiUp(parts: Parts, trunk: Trunk, dice: Dice): void {
+  const [spine, girth] = [spineOf(trunk), girthOf(trunk)];
+  growFungi(parts, (metres, turn) => {
+    const share = metres / trunk.tall;
+    const out: Vec3 = [Math.cos(turn), 0, Math.sin(turn)];
+    return { at: add(spine(share), scale(out, girth(share, -turn - Math.PI / 2))), out };
+  }, dice);
 }
 
 export function mossUp(parts: Parts, trunk: Trunk, count: number, reaches: number, shadeWay: number, dice: Dice): void {
@@ -85,6 +95,11 @@ export function layLog(parts: Parts, from: Vec3, to: Vec3, girth: number, dice: 
     const hangs = Math.abs(turn) > 0.95;
     parts.leaf({ at: add(add(add(scale(from, 1 - share), scale(to, share)), [0, 0.12 * Math.sin(share * 9.1), 0]), scale(out, girth * (1 - 0.3 * share))), along: hangs ? [side[0] * 0.1, -1, side[2] * 0.1] : normalize(add(out, [dice() - 0.5, 0, dice() - 0.5])), normal: normalize(add(out, [0, 0.3, 0])), long: hangs ? 0.15 + 0.5 * dice() ** 3 : 0.1, wide: 0.04, paint: scale(PAINTS.moss, 0.6 + 0.7 * dice()), open: 0.6, sways: hangs ? 0.2 : 0.02 });
   }
+  growFungi(parts, (metres, turn) => {
+    const share = Math.min(0.95, metres / FUNGI.highest);
+    const out = scale(side, Math.sin(turn) < 0 ? -1 : 1);
+    return { at: add(add(add(scale(from, 1 - share), scale(to, share)), [0, 0.12 * Math.sin(share * 9.1) + girth * 0.35 * Math.cos(turn), 0]), scale(out, girth * (1 - 0.3 * share) * 0.93)), out };
+  }, dice);
   for (let index = 0; index < 9; index++) GROW.fern(parts, add(add(scale(from, 1 - index / 9), scale(to, index / 9)), [0, girth * 0.9, 0]), 0.3 + 0.2 * dice(), dice() * 6, dice);
 }
 

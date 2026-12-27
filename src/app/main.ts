@@ -13,7 +13,7 @@ import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench,
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { BAT, BAT_ROW_FLOATS, placeOf, LITTLE_GIANT, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
-import { type Noise, carriedPose, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
+import { type Noise, carriedPose, createFallenOaks, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
 import { type Landmark, LANDMARK_VIEW, VOLUNA_LANDMARKS, volunaAt, listenToRivers, bookHome, clueOnRoot, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, layTrunks, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, type OpenWay, wayInPlay, seenBy, seenByAny, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, createWoods, WOODS, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid, BOOK } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
@@ -293,13 +293,14 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
   await built('rivers and paths', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true, pathMetres: () => GROUND_MAP.reach });
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up)), voluna.recipe.trails?.groundOf(seed));
+  const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), isBlocked: (up) => volunaWoods.trunkAt(up) !== undefined });
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), voluna.recipe.trails?.groundOf(seed));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
   const gallery = planGallery();
   const caverns = createCaverns(caveRoom, caveShape, gallery, () => simulation.book.stage() === 'none');
-  const beneath = withHighland(caverns, highland);
+  const beneath = withHighland(caverns, highland, fallenOaks.kept);
   const riftMiddle = normalize(rootsRoom.riftWorldOf(RIFT.mound.centre));
   const openGround: typeof freeGround = (direction, metres) => freeGround(direction, metres) && distanceBetween(direction, riftMiddle) * PLANET.radius > metres + RIFT.clears;
   const walkways = walkwaysOf(timberwork, temple);
@@ -341,10 +342,15 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     volume.forget();
   });
   let rootsLoading: Promise<void> | undefined;
+  const growWoodsAhead = async (): Promise<void> => {
+    const { 'giant-forest': wood, ...others } = voluna.recipe.places(seed);
+    for (const place of [wood, ...Object.values(others)]) if (place) await lay(volunaWoods.growAhead(place.up));
+  };
   const openRoots = (): Promise<void> => (rootsLoading ??= workedOutBeside(rootThread, loadRootsPatiently, lay, signal).then((load) => {
     signal.throwIfAborted();
     highland.open(layRootGround(load.skin), layTrunks(load.jungle.trunks));
     renderer.openRoots(load, highland.restOn);
+    if (!isFrozen) growWoodsAhead().catch(failed);
   }));
   const openRootsNear = (position: Vec3): void => {
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
@@ -568,10 +574,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const ways = createWays({
     home,
     footingAt,
-    plantAround: function* (direction, metres, land) {
-      if (land === 'terra') yield* forest.plantAround(direction, metres);
-      else for (const plot of volunaWoods.plotsNear(direction, metres)) yield* volunaWoods.growPatiently(plot, 'standing');
-    },
+    plantAround: (direction, metres, land) => (land === 'terra' ? forest.plantAround(direction, metres) : volunaWoods.growAhead(direction)),
     isLandOpen: (planet) => planet === 'terra' || areRootsOpen(),
     isFree: (direction, way) => (isLandmark(way) ? standsFree(direction) : FOUND_LANDS[way].planet === 'voluna' || isFreeOnTerra(direction, way)),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],
@@ -1163,6 +1166,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     trodden.step(giants.each, surface());
     shownGiants.look(eyesThrough(cameraPose().eye, pair), cameraPose().fieldOfView, seconds);
   };
+  const falls = voluna.recipe.rivers?.fallsOf(seed) ?? [];
   const riversHeard = voluna.recipe.rivers ? listenToRivers(voluna.recipe.rivers, seed) : () => [];
   const hear = (heard: typeof simulation, monsters: ReturnType<typeof wendigo.noises>, ears: CameraPose, seconds: number) => {
     const isOutside = heard === simulation;
@@ -1175,7 +1179,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const caveHeard = isOutside && caverns.isOpen() ? caveView.seenFrom(ears.eye, position) : undefined;
     const closeness = walls.step(head, [...whales.map(({ at }) => at), ...treading.map((tread) => tread.position)], seconds);
     const meeting = meetings.now();
-    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...heard.noises(), ...monsters], limbsInWater: heard.limbsInWater(), giants: treading, bats: isOutside ? batPlay.heard() : [], ship: adventure.heard(), water: heard.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), rivers: isOutside ? riversHeard(ears.eye) : [], cave: caveAirOf(caveHeard, climateAt), shrines, meeting, echo: caveHeard ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: isOutside ? kindUnder(position) : 'rock', snowfall: isOutside ? snowfallHeard(ears.eye, closeness.openness) : 0, windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
+    sound.update({ ears: { position: ears.eye, forward: normalize(sub(ears.target, ears.eye)), up: ears.up }, mouth: head, noises: [...heard.noises(), ...monsters], limbsInWater: heard.limbsInWater(), giants: treading, bats: isOutside ? batPlay.heard() : [], ship: adventure.heard(), water: heard.nearestWater(), pouring: sanctuaries.pouringAt(ears.eye), rivers: isOutside ? riversHeard(ears.eye) : [], falls: highland.holds(ears.eye) ? falls : [], cave: caveAirOf(caveHeard, climateAt), shrines, meeting, echo: caveHeard ? caveEchoOf(caveHeard, caveView.gallery) : null, whales, walls: closeness, ground: isOutside ? kindUnder(position) : 'rock', snowfall: isOutside ? snowfallHeard(ears.eye, closeness.openness) : 0, windAt: feltIn(simulation.wind.at), windOver: feltIn(simulation.wind.over) }, seconds);
     return { whales, treading, closeness, caveHeard, meeting };
   };
   const followJourney = (ears: CameraPose, { whales, treading, closeness, caveHeard, meeting }: ReturnType<typeof hear>, seconds: number): void => {
@@ -1330,6 +1334,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
       const wanted = steerIntent(controls.move, steerBy, simulation.walker(), alongTheWay);
       const steered = arrival ? arrival.intent(wanted, simulation.walker()) : wanted;
       openRootsNear(simulation.walker().position);
+      if (highland.isInside()) fallenOaks.step(simulation.walker().position, seconds);
       simulation.step(ending.intent(adventure.intent(simulation.walker(), { ...steered, oars, flyer }), seconds), seconds);
       wornBody.step(simulation, seconds);
       arrival?.step({ metresOut: metresPast(simulation.walker().position), isFollowing: travel.lag() !== null, isDoorGone: hostsDoor() === null }, seconds);

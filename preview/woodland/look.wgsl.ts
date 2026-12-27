@@ -2,6 +2,10 @@
 import { BROKEN_GROUND_WGSL } from '../../src/engine/world/broken-colour.ts';
 import { PALETTE_BLEND_WGSL } from '../../src/engine/world/palette-blend.ts';
 import { WORLD_WGSL } from '../../src/engine/world/world.wgsl.ts';
+import { surfWgsl } from '../../src/engine/gpu/shaders/surf.wgsl.ts';
+import { COAST } from './coast-land.ts';
+import { WOOD_BARK, BARK_WGSL } from '../../src/engine/gpu/shaders/bark.wgsl.ts';
+import { SPRIG_WGSL } from '../../src/engine/gpu/shaders/sprig.wgsl.ts';
 import { WATERFALL_WGSL } from '../../src/engine/gpu/shaders/waterfall.wgsl.ts';
 import { WOODLAND_WGSL } from '../../src/engine/gpu/shaders/woodland.wgsl.ts';
 
@@ -63,6 +67,7 @@ fn noise(p: vec3f) -> f32 {
 }
 
 ${WATERFALL_WGSL}
+${surfWgsl((at) => `noise(${at})`)}
 
 fn eddies(p: vec3f, seconds: f32) -> vec2f {
   let waves = array<vec4f, 4>(vec4f(0.35, 0.21, 0.5, 1.0), vec4f(-0.62, 0.71, 0.83, 0.6), vec4f(1.31, 0.94, -1.27, 0.4), vec4f(-1.9, 2.3, 1.9, 0.25));
@@ -187,6 +192,11 @@ fn lampsOn(world: vec3f, n: vec3f, wrap: f32) -> vec3f {
 }
 
 @fragment fn leafLight(in: LeafOut) -> @location(0) vec4f {
+  let isGap = isBetweenNeedles(in.part, fwidth(in.part));
+  if (isGap && u32(in.paint.a) == 4u) {
+    discard;
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
   let kind = u32(in.paint.a);
   let own = fract(in.paint.a);
   if (kind == 3u) {
@@ -223,18 +233,14 @@ struct SolidOut {
 }
 
 @vertex fn solid(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) paint: vec4f) -> SolidOut {
-  return SolidOut(scene.toClip * vec4f(at.xyz, 1.0), at.xyz, normal.xyz, paint.rgb, vec2f(normal.w, paint.w), u32(at.w));
+  let isSurf = u32(at.w) == 7u && normal.w > -${COAST.runsUp.toFixed(1)};
+  let lift = select(0.0, surfAt(normal.w, at.x, ${COAST.slope}, scene.eye.w).height, isSurf);
+  let world = at.xyz + vec3f(0.0, lift, 0.0);
+  return SolidOut(scene.toClip * vec4f(world, 1.0), world, normal.xyz, paint.rgb, vec2f(normal.w, paint.w), u32(at.w));
 }
 
-fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
-  let turn = grain.x * 6.2832;
-  let ring = vec3f(cos(turn), 0.0, sin(turn));
-  let twist = noise(vec3f(ring.xz * 1.5, grain.y * 0.3)) * 1.2;
-  let furrow = noise(vec3f(ring.x * 7.0 + twist, grain.y * 0.55, ring.z * 7.0 + twist));
-  let fine = noise(vec3f(ring.x * 19.0, grain.y * 2.2, ring.z * 19.0));
-  return abs(furrow - 0.5) * 1.5 + fine * 0.35;
-}
-
+${SPRIG_WGSL}
+${BARK_WGSL}
 @fragment fn solidLight(in: SolidOut) -> @location(0) vec4f {
   var n = normalize(in.normal);
   let toEye = normalize(scene.eye.xyz - in.world);
@@ -243,10 +249,10 @@ fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
   var rough = 0.0;
   var hollow = 1.0;
   if (in.matter == 0u) {
-    rough = barkHeight(in.grain, in.world);
-    hollow = 0.3 + 0.9 * smoothstep(0.05, 0.6, rough);
-    paint *= 0.55 + 1.1 * rough;
-    let moss = mossOver(in.world, in.normal.y, in.world.y, 0.12, smoothstep(14.0, 4.0, away), vec3f(0.1, 0.115, 0.016));
+    rough = barkHeight(in.grain, smoothstep(40.0, 12.0, away));
+    hollow = barkOpen(rough);
+    paint = barkPaint(paint, rough);
+    let moss = mossOver(in.world, in.normal.y, in.world.y, 0.12, smoothstep(14.0, 4.0, away), vec3f(0.135, 0.125, 0.016));
     paint = mix(paint, moss.paint, moss.share);
   } else {
     rough = noise(in.world * 3.1) * 0.55 + noise(in.world * 11.0) * 0.3 + noise(in.world * 34.0) * 0.15;
@@ -259,14 +265,14 @@ fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
   }
   let slopeX = dpdx(in.world);
   let slopeY = dpdy(in.world);
-  let bump = select(0.03, 0.075, in.matter == 0u) * smoothstep(40.0, 3.0, away);
+  let bump = select(0.03, ${WOOD_BARK.relief}, in.matter == 0u) * smoothstep(40.0, 3.0, away);
   let crossX = cross(slopeY, n);
   let crossY = cross(n, slopeX);
   let area = dot(slopeX, crossX);
   let uneven = n * abs(area) - sign(area) * bump * (dpdx(rough) * crossX + dpdy(rough) * crossY);
   n = normalize(select(n, uneven, in.matter < 3u && dot(uneven, uneven) > 0.0));
   if (in.matter == 1u) {
-    let moss = mossOver(in.world, in.normal.y, 1.0, 0.42, smoothstep(14.0, 4.0, away), vec3f(0.1, 0.115, 0.016));
+    let moss = mossOver(in.world, in.normal.y, 1.0, 0.42, smoothstep(14.0, 4.0, away), vec3f(0.135, 0.125, 0.016));
     paint = mix(paint, moss.paint, moss.share);
   }
   let reaches = sunReaches(in.world + n * 0.03, 1.8);
@@ -291,6 +297,27 @@ fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
     let shine = scene.sun.rgb * reaches * 0.26 + skyOn(up) * 1.5;
     return vec4f(mix(mix(vec3f(0.03, 0.09, 0.1) * shine * 2.0, mirrored, glance), vec3f(0.86, 0.88, 0.9) * shine, foam), 1.0);
   }
+  if (in.matter == 7u) {
+    let out = in.grain.x;
+    let surf = surfAt(out, in.world.x, ${COAST.slope}, scene.eye.w);
+    let steep = (surfAt(out + 0.25, in.world.x, ${COAST.slope}, scene.eye.w).height - surfAt(max(out - 0.25, 0.01), in.world.x, ${COAST.slope}, scene.eye.w).height) / 0.5 * smoothstep(0.0, 4.0, out);
+    let drift = eddies(in.world * 0.5, scene.eye.w * 0.6);
+    let ripple = vec3f(noise(vec3f(in.world.xz * 1.3 + drift, scene.eye.w * 0.5)) - 0.5, 0.0, noise(vec3f(in.world.zx * 1.3 - drift, scene.eye.w * 0.4)) - 0.5);
+    let up = normalize(vec3f(0.0, 1.0, steep) + ripple * mix(0.04, 0.22, clamp(out * 0.2, 0.0, 1.0)));
+    let bounced = reflect(-toEye, up);
+    let glance = 0.03 + 0.97 * pow(1.0 - max(dot(up, toEye), 0.0), 5.0);
+    let glint = pow(max(dot(bounced, scene.sunWay.xyz), 0.0), 160.0) * 3.0;
+    let mirrored = mix(scene.skyLow.rgb * 2.2 + scene.sun.rgb * 0.05, scene.skyHigh.rgb * 2.2, max(bounced.y, 0.0));
+    let soaked = max(surf.covers, surf.wet);
+    let tints = groundTints(in.world, away, 0.0);
+    let sandLight = scene.sun.rgb * tints.light * reaches * max(scene.sunWay.y, 0.0) + skyOn(vec3f(0.0, 1.0, 0.0)) * tints.shade * near * 0.62;
+    let sand = vec3f(0.25, 0.21, 0.16) * (0.55 + 0.9 * rough) * mix(1.0, 0.42, soaked) * sandLight;
+    let under = mix(sand, in.paint, smoothstep(0.0, 7.0, out));
+    let mirrors = clamp(glance + 0.12, 0.0, 1.0) * select(max(surf.covers, 0.7 * surf.wet), 1.0, out > 0.0);
+    let sea = mix(under, mirrored, mirrors) + scene.sun.rgb * glint * reaches * 0.6 * soaked;
+    let white = vec3f(0.84, 0.86, 0.88) * (scene.sun.rgb * reaches * 0.4 + skyOn(up) * 4.2);
+    return vec4f(mix(sea, white, surf.foam * max(surf.covers, step(0.0, out))), 1.0);
+  }
   if (in.matter == 4u) {
     let bounced = reflect(-toEye, n);
     let glance = 0.03 + 0.97 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
@@ -303,7 +330,8 @@ fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
     return vec4f(mix(deep, white, foam), 1.0);
   }
   let tints = groundTints(in.world, away, select(0.0, 1.0, in.matter == 2u));
-  let light = scene.sun.rgb * tints.light * reaches * (max(dot(n, scene.sunWay.xyz), 0.0) + bouncedLight(n.y, scene.sunWay.y)) * paint * hollow + skyOn(n) * tints.shade * paint * hollow * near * 0.62 + lampsOn(in.world, n, 0.15) * paint + scene.lamp.rgb * glow * 6.0;
+  let rim = select(vec3f(0.0), barkRim(n, toEye, scene.sunWay.xyz, rough), in.matter == 0u);
+  let light = scene.sun.rgb * tints.light * reaches * (max(dot(n, scene.sunWay.xyz), 0.0) + rim + bouncedLight(n.y, scene.sunWay.y)) * paint * hollow + skyOn(n) * tints.shade * paint * hollow * near * 0.62 + lampsOn(in.world, n, 0.15) * paint + scene.lamp.rgb * glow * 6.0;
   return vec4f(light, 1.0);
 }
 

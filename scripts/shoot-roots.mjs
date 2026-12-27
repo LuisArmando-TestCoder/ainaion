@@ -3,8 +3,8 @@ import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { FAR_PLAIN, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
+import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
@@ -27,6 +27,10 @@ const { up, across, inward, radius, foot } = await page.evaluate(async () => { c
 const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
 const localOf = (p) => { const wide = radius / dot(p, up); return [dot(p, across) * wide, Math.hypot(...p) - radius, dot(p, inward) * wide]; };
 const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+const highestFalls = (() => {
+  let falls;
+  return () => (falls ??= [...volunaAt({ up, across, inward, foot }).rivers.fallsOf(WORLD_SEED)].sort((one, other) => other.drop - one.drop));
+})();
 const { stone, plan: { way, rooms } } = shapeRoots();
 const isInStone = (eye) => { const spot = localOf(eye); return !roomHolding(rooms, spot, 0) && stone(...spot) > 0; };
 const ROOM_VIEWS = { footprints: [0, 1], evenings: [1, 1], fwords: [0, 0], ewords: [1, 0], fsteps: [0, 2], eabove: [1, 2], fdoor: [0, 3], edoor: [1, 3], echosen: [1, 4], fpair: [0, 5] };
@@ -127,6 +131,17 @@ const sceneOf = (name) => {
     ][Number(n)];
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
+  if (kind === 'edge') {
+    const [stand, eye, target] = [[[-560, 160], [-560, 16, 100], [-500, 0, 600]], [[-590, 260], [-540, 2.2, 200], [-640, 4, 330]]][Number(n)];
+    const over = ([x, high, z]) => inRoots([x, plainAt(x, z) + high, z]);
+    return { stand: [stand[0], plainAt(...stand) + 3, stand[1]], face: [-0.4, 0, 1], eye: over(eye), target: over(target) };
+  }
+  if (kind === 'fall') {
+    const { foot: pool, toward, drop } = highestFalls()[Number(n)];
+    const upHere = normalize(pool);
+    const over = (metres, aside, high) => add(pool, add(scale(toward, metres), add(scale(cross(upHere, toward), aside), scale(upHere, high))));
+    return { stand: over(9, 5, 3), eye: over(6 + drop * 0.9, 5 + drop * 0.2, 3 + drop * 0.1), target: over(0, 0, drop * 0.4), isWorld: true };
+  }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };
   throw new Error(name);
@@ -137,7 +152,7 @@ for (const name of chosen.split(',')) {
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
   while (wait < DAY_SECONDS && !(process.env.NIGHT ? h(now + wait) <= -0.5 : h(now + wait) >= 0.5)) wait += 1;
-  const placed = { stand: s.perch ?? (s.stand && inRoots(s.stand)), face: s.way ?? (s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
+  const placed = { stand: s.perch ?? (s.stand && (s.isWorld ? s.stand : inRoots(s.stand))), face: s.way ?? (s.isWorld ? normalize(sub(s.target, s.stand)) : s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);
     if (shot.stand) w.perchAt(shot.stand, shot.face); else w.standAt(shot.target);
@@ -153,6 +168,7 @@ for (const name of chosen.split(',')) {
     return w.capture(shot.width, shot.height);
   }, { ...placed, frames: Number(frames), width: Number(width), height: Number(height) });
   await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
+  if (process.env.QUICK) { console.log(name, 'taken'); continue; }
   const { gpuFrame } = await page.evaluate(() => window.ainaion.profile(1280, 720, 5));
   const { position, triangles } = await page.evaluate(() => window.ainaion.state());
   console.log(name, 'triangles', triangles, 'gpu ms', gpuFrame);

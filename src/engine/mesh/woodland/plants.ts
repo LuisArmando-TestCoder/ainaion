@@ -14,8 +14,8 @@ const varied = ([r, g, b]: Paint, dice: Dice, by = 0.3): Paint => {
 const each = (count: number, make: (index: number) => void): void => Array.from({ length: Math.round(count) }, (_, index) => index).forEach(make);
 
 export const PAINTS = {
-  fern: [0.07, 0.125, 0.022], shadeFern: [0.03, 0.105, 0.055], cover: [0.075, 0.105, 0.018], grass: [0.12, 0.17, 0.03],
-  broad: [0.045, 0.1, 0.035], moss: [0.13, 0.135, 0.012], ivy: [0.055, 0.085, 0.018], lupin: [0.3, 0.17, 0.52], rose: [0.55, 0.15, 0.24],
+  fern: [0.098, 0.13, 0.024], shadeFern: [0.056, 0.09, 0.027], cover: [0.092, 0.114, 0.02], grass: [0.155, 0.172, 0.03],
+  broad: [0.066, 0.1, 0.027], moss: [0.142, 0.138, 0.014], ivy: [0.068, 0.086, 0.02], lupin: [0.3, 0.17, 0.52], rose: [0.55, 0.15, 0.24],
   red: [0.5, 0.035, 0.035], white: [0.78, 0.71, 0.6], yellow: [0.85, 0.52, 0.02], heart: [0.04, 0.02, 0.01], amber: [0.5, 0.2, 0.035], gold: [0.36, 0.26, 0.03], litter: [0.17, 0.085, 0.03],
 } as const satisfies Record<string, Paint>;
 

@@ -32,6 +32,8 @@ interface Storey<Room extends PlantRoom> {
 
 const SMALLEST_CELL = 0.25;
 
+export const roomGrown = ({ stem, spread, from, to }: PlantRoom, tall: number, wide = tall): PlantRoom => ({ stem: stem * wide, spread: spread * wide, from: from * tall, to: to * tall });
+
 export const roomReach = ({ stem, spread }: PlantRoom): number => Math.max(stem, spread);
 
 const cellFor = (reach: number): number => SMALLEST_CELL * 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(reach, SMALLEST_CELL) / SMALLEST_CELL)));

@@ -16,6 +16,8 @@ import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-sur
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
+import { surfWgsl } from './surf.wgsl.ts';
+import { SURF } from '../../world/surf.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
@@ -235,8 +237,11 @@ const REFLECTION_STEPS = 12;
 const REFLECTION_REFINEMENTS = 4;
 const REFLECTION_FIRST_STEP = 0.25;
 const REFLECTION_GROWTH = 1.5;
-const FOAM_DEPTH = 0.16;
+const FOAM_DEPTH = 0.45;
+const BEACH_SLOPE = ${f(SURF.slope)};
+const SWASH_REACH = 3.0;
 
+${surfWgsl((at) => `(gradientNoise3(${at}, 87u) * 0.5 + 0.5)`)}
 struct Tangents {
   east: vec3f,
   north: vec3f,
@@ -430,12 +435,10 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
     let breakup = gradientNoise3(p * 0.9 + vec3f(frame.camera.w * 0.2), 91u) * 0.5 + 0.5;
     water = mix(water, daylight * 0.85, smoothstep(0.75, 1.5, rings.crest * (0.5 + breakup)) * 0.6);
   }
-  if (depthHere < FOAM_DEPTH * 2.0) {
-    let breakup = gradientNoise3(p * 3.1 + vec3f(frame.camera.w * 0.15), 87u) * 0.5 + 0.5;
-    let lapping = 0.5 + 0.5 * sin(frame.camera.w * 1.1 - depthHere * 55.0 + breakup * 4.0);
-    let edge = smoothstep(FOAM_DEPTH, 0.0, depthHere);
-    let foam = edge * smoothstep(0.55, 0.9, lapping * 0.6 + breakup * 0.6 + edge * 0.35) * bedFlatness(pixel, up);
-    water = mix(water, daylight * 0.85, foam * 0.8);
+  if (depthHere < FOAM_DEPTH) {
+    let surf = swashOver(depthHere / BEACH_SLOPE - SWASH_REACH, dot(p, vec3f(0.577)), BEACH_SLOPE, frame.camera.w);
+    let foam = surf.foam * surf.covers * smoothstep(FOAM_DEPTH, FOAM_DEPTH * 0.6, depthHere) * bedFlatness(pixel, up);
+    water = mix(water, daylight * 0.85, foam * 0.85);
   }
   return mix(straight, water, shore);
 }

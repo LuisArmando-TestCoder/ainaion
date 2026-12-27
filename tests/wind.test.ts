@@ -145,3 +145,12 @@ test('the simulation carries the wind with the being wherever it is sent', () =>
   assert.ok(dot(simulation.wind.anchor().centre, [0, 1, 0]) > 0.999);
   assert.ok(length(simulation.wind.at(simulation.walker().position)) > 0.5);
 });
+
+test('on a far larger ball the cells of the wind stay as small as here', () => {
+  const large = 4767;
+  const field = createWindField(() => large, normalize([0.2, 0.9, 0.3]), 3);
+  const anchor = field.anchor();
+  const [here, beside] = [0, 1].map((cell) => scale(directionOfCell(anchor, [WIND_MIDDLE + cell, WIND_MIDDLE]), large)) as [Vec3, Vec3];
+  assert.ok(Math.abs(length(sub(here, beside)) - WIND.cellMetres) < 0.01);
+  assert.equal(anchor.radius, large);
+});

@@ -31,6 +31,7 @@ export interface FinishShot {
   readonly ember: number;
   readonly noon: number;
   readonly meadow: MeadowFinish;
+  readonly haze: number;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
 }
@@ -178,6 +179,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
+    put('haze', [shot.haze, 0, 0, 0]);
     device.queue.writeBuffer(lens, 0, lensData);
   };
 

@@ -11,6 +11,7 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import { renderPipeline } from './late-pipeline.ts';
 
 export interface ShadeCaster {
+  readonly grown?: (around: Vec3) => number;
   readonly gather: (around: Vec3) => void;
   readonly draw: (pass: GPURenderPassEncoder, layer: number) => void;
 }

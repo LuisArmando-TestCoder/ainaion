@@ -4,3 +4,4 @@ export * from './line-index.ts';
 export * from './river-land.ts';
 export * from './river-net.ts';
 export * from './river-ears.ts';
+export * from './fall-banks.ts';

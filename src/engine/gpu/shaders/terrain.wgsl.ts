@@ -21,6 +21,7 @@ import { cliffRockWgsl } from '../../world/cliff-rock.ts';
 import { materialBordersWgsl } from '../../world/material-borders.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
+import { mossedRockWgsl } from './mossed-rock.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -416,7 +417,7 @@ ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
 ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     rockColor = cliffRock(p, up, dot(geometric, up), rockColor, metresPerPixel);
   }
-` : ''}  var grassColor = MEADOW;
+` : ''}${mossedRockWgsl(plan.recipe.cover)}  var grassColor = MEADOW;
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
   }

@@ -98,7 +98,9 @@ import { createFlowerPass } from './flower-pass.ts';
 import { createLandmarkPass } from './landmark-pass.ts';
 import { createForestPainter } from './forest-pass.ts';
 import { createForestShelf } from './forest-shelf.ts';
-import { createAirLayer } from './air-layer.ts';
+import { createAirLayer, FLAT_PIECE } from './air-layer.ts';
+import { fallMistWgsl } from './shaders/fall-mist.wgsl.ts';
+import { POLLEN, pollenWgsl } from './shaders/pollen.wgsl.ts';
 import { woodMistPassWgsl } from './shaders/wood-mist.wgsl.ts';
 import { createCoastSeen } from '../world/woodland/coast-seen.ts';
 import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wood-pass.ts';
@@ -111,6 +113,7 @@ import { createPortalPass } from './portal-pass.ts';
 import { createMouthPass } from './mouth-pass.ts';
 import { createFogPass } from './fog-pass.ts';
 import { createSandPass } from './sand-pass.ts';
+import { cellsPerRadius } from '../world/wind-params.ts';
 import { createWindTexture } from './wind-texture.ts';
 import { createViewPipelinePatiently, type Runs, type Veil } from './view-pipeline.ts';
 import { ARRIVE_LATER, type FrameView, type PassName, type RenderStats, worldSideOf } from './view.ts';
@@ -213,7 +216,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const woodShelf = createWoodShelf(device);
   const isWooded = ways.woods.names.length > 0;
   const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods));
+  const beyondPollen = part('woods', () => createAirLayer(device, onVoluna, 'pollen', pollenWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: POLLEN.grains }));
   const beyondMist = part('woods', () => createAirLayer(device, onVoluna, 'wood mist', woodMistPassWgsl(ways.beyondRoots)));
+  const beyondFalls = part('rivers', () => createAirLayer(device, onVoluna, 'fall mist', fallMistWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: ways.beyondRoots.recipe.rivers?.fallsOf(ways.beyondRoots.seed).length ?? 0 }));
   const seesCoast = createCoastSeen(ways.beyondRoots);
   const forest = part('trees', () => createForestPainter(device, world, planet));
   yield;
@@ -345,7 +350,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('moon', [...view.moon, view.moonRadius]);
     put('tree', [...treeSite.base, view.detail]);
     put('windCentre', [...view.windAnchor.centre, view.windAloft]);
-    put('windEast', [...view.windAnchor.east, 0]);
+    put('windEast', [...view.windAnchor.east, cellsPerRadius(view.windAnchor)]);
     put('clip', view.clip);
     put('dug', [...view.dug.origin, view.dug.windowCells]);
     put('mirror', [view.mirror?.isMirrored ? 1 : 0, view.mirror?.radius ?? SEA_RADIUS, view.mirror?.share ?? 0, 0]);
@@ -354,7 +359,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondPollen, beyondFalls, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -451,16 +456,18 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const isSunless = seen !== undefined || view.white !== undefined;
       const aboveGround = surface ? surface.metresUp : metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
       const sheltered = surface ? 1 - surface.open : shareInHall(shrines, view.camera);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(view.seconds);
+        if (surface && surface.open > 0 && runs('tree shade')) treeShade.renew(encoder, [], view.centre, view.sun);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
-        if (runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
+        if (!surface && runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
         shell?.renew(encoder, around);
         if (runs('cloud shade')) cloudShade(encoder, around);
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);

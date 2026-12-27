@@ -3,8 +3,8 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../..
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
-export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, cane: 7 } as const;
-export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3 } as const;
+export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6, surf: 7, cap: 8, cane: 9 } as const;
+export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3, sprig: 4 } as const;
 
 export type Paint = readonly [number, number, number];
 
@@ -21,14 +21,21 @@ export interface Leaf {
   readonly glow?: number;
 }
 
+export interface LatheRing {
+  readonly far: number;
+  readonly high: number;
+  readonly paint: Paint;
+}
+
 export interface Parts {
   readonly leaf: (leaf: Leaf) => void;
   readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
   readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
   readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
+  readonly lathe: (ways: readonly Vec3[], rings: readonly LatheRing[], root: Vec3, up: Vec3) => void;
   readonly leaves: () => Float32Array<ArrayBuffer>;
-  readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer>; readonly coarse: Uint32Array<ArrayBuffer> };
+  readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer>; readonly coarse: Uint32Array<ArrayBuffer>; readonly bare: number };
 }
 
 export const COARSE = { pieces: 4, sides: 5, fewestSides: 3 } as const;
@@ -42,6 +49,7 @@ export function createParts(): Parts {
   const corners: number[] = [];
   const triangles: number[] = [];
   const coarse: number[] = [];
+  let bare = 0;
   const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number): number => corners.push(...at, matter, ...normal, round, ...paint, along) / SOLID_FLOATS - 1;
   const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number): void => {
     const [first, second, third, fourth] = points.map((at) => corner(at, normal, paint, matter, glow, 0)) as [number, number, number, number];
@@ -72,6 +80,7 @@ export function createParts(): Parts {
         const [below, back] = [kept.pieces[before]!, kept.sides[beside]!];
         coarse.push(at(below, back), at(below, side), at(piece, back), at(piece, back), at(below, side), at(piece, side));
       }));
+      bare ||= coarse.length;
     },
     stone: (at, reach, turn, paint, lumps) => {
       const [rows, columns] = [14, 22];
@@ -109,7 +118,17 @@ export function createParts(): Parts {
         }
       }
     },
+    lathe: (ways, rings, root, up) => {
+      rings.forEach(({ far, high, paint }, ring) => {
+        const [before, after] = [rings[Math.max(0, ring - 1)]!, rings[Math.min(rings.length - 1, ring + 1)]!];
+        const [outward, upward] = [before.high - after.high, after.far - before.far];
+        ways.forEach((way, column) => {
+          const here = corner(add(add(root, scale(way, far)), scale(up, high)), normalize(add(scale(way, outward), scale(up, upward))), paint, MATTER.cap, column / (ways.length - 1), ring / (rings.length - 1));
+          if (ring && column) triangles.push(here - ways.length - 1, here - ways.length, here - 1, here - 1, here - ways.length, here);
+        });
+      });
+    },
     leaves: () => Float32Array.from(leaves),
-    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse) }),
+    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse), bare: bare || coarse.length }),
   };
 }

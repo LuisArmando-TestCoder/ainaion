@@ -10,6 +10,7 @@ const MOST_TRIANGLES = 2500000;
 const SIZE = [960, 420];
 const SIGHTS = {
   forest: { wood: 'storybook forest', metresIn: 40, metresUp: 1.7, turn: 0.4, pitch: 0.06 },
+  oak: { wood: 'storybook forest', metresIn: 40, metresUp: 1.7, turn: 0, pitch: -0.14, metresFromOak: 6 },
   frontier: { wood: 'storybook forest', metresIn: 4, metresUp: 1.7, turn: 2.4, pitch: 0.04 },
   valley: { wood: 'golden valley', metresIn: 30, metresUp: 7, turn: 1.2, pitch: -0.05 },
   thicket: { wood: 'golden valley', shows: 'thicket', metresIn: 20, metresUp: 1.7, turn: 0, pitch: 0.16 },

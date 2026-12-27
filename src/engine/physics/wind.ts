@@ -79,7 +79,12 @@ export function divergenceOf(u: Float32Array, v: Float32Array, x: number, y: num
 }
 
 export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, blast: Blast = NO_BLAST, shelter: Shelter = OPEN_AIR, radius: number = PLANET.radius): WindField {
-  let anchor = anchorAt(start);
+  const ballUnder = (position: Vec3): number => {
+    const ground = heightAt(normalize(position));
+    return ground > WIND.otherBall * radius ? ground : radius;
+  };
+  const landedAt = (position: Vec3): WindAnchor => anchorAt(position, PREVAILING, ballUnder(position));
+  let anchor = landedAt(start);
   let speed: number = WIND.breeze;
   let hard = false;
   let elapsed = 0;
@@ -139,7 +144,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
     moverLee += (leeFrom((each) => around[each]!) - moverLee) * (1 - Math.exp(-seconds / SHELTER.feelsSeconds));
   };
   const placesNear = (): readonly ShelteredPlace[] =>
-    shelter.places().filter(({ floor, middle, reach }) => floor !== undefined && dot(normalize(middle), anchor.centre) > Math.cos((reach + N * H) / radius));
+    shelter.places().filter(({ floor, middle, reach }) => floor !== undefined && dot(normalize(middle), anchor.centre) > Math.cos((reach + N * H) / anchor.radius));
   const shutRow = (y: number, near: readonly ShelteredPlace[]): void => {
     for (let x = 0; x < N; x++) {
       let most = 0;
@@ -158,7 +163,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
     const [east, north] = [anchor.east, northOf(anchor)];
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
-        const pushed = blast(scale(directionOfCell(anchor, [x, y]), radius));
+        const pushed = blast(scale(directionOfCell(anchor, [x, y]), anchor.radius));
         blasted[indexOf(x, y) * WIND_CELL_FLOATS] = dot(pushed, east);
         blasted[indexOf(x, y) * WIND_CELL_FLOATS + 1] = dot(pushed, north);
       }
@@ -198,12 +203,17 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
   };
 
   const follow = (position: Vec3): void => {
+    if (Math.abs(ballUnder(position) / anchor.radius - 1) > WIND.sameBall) {
+      anchor = landedAt(position);
+      settle();
+      return;
+    }
     const cell = windCellOf(anchor, normalize(position));
     const east = Math.trunc(cell[0] - WIND_MIDDLE);
     const north = Math.trunc(cell[1] - WIND_MIDDLE);
     if (east === 0 && north === 0) return;
     if (Math.abs(east) >= N / 2 || Math.abs(north) >= N / 2 || dot(normalize(position), anchor.centre) < 0.5) {
-      anchor = anchorAt(position);
+      anchor = landedAt(position);
       settle();
       return;
     }
@@ -219,7 +229,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
   };
 
   const gustAt = (x: number, y: number): number => {
-    const place = scale(directionOfCell(anchor, [x, y]), radius);
+    const place = scale(directionOfCell(anchor, [x, y]), anchor.radius);
     const carried = add(place, scale(PREVAILING, -speed * WIND.gustDrift * elapsed));
     const size = 1 / WIND.gustMetres;
     return gradientNoise3(carried[0] * size, carried[1] * size, carried[2] * size, seed) * WIND.gustSource * (speed / WIND.breeze);

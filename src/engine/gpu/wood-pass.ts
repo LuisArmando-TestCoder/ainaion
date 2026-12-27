@@ -63,8 +63,7 @@ const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: N
   pass.setPipeline(pipelines.solid);
   pass.setVertexBuffer(0, shelf.corners);
   pass.setIndexBuffer(shelf.triangles, 'uint32');
-  const solid = runs.reduce((triangles, { model, first, count, isCoarse }) => {
-    const [indices, firstIndex] = isCoarse ? [model.coarseIndices, model.firstIndex + model.indices] : [model.indices, model.firstIndex];
+  const solid = runs.reduce((triangles, { model, first, count, solid: { first: firstIndex, indices } }) => {
     if (indices > 0) pass.drawIndexed(indices, count, firstIndex, model.firstCorner, first);
     return triangles + (indices / 3) * count;
   }, 0);
@@ -96,7 +95,7 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
   const [near, far, solid] = [painted('leafVertex', 'leafLight', []), painted('leafVertex', 'leafLight', [], { LEAF_POINTS: LEAF_POINTS.far }), painted('solidVertex', 'solidLight', [CORNER_BUFFER])];
-  const lists = createWoodLists();
+  const lists = createWoodLists(woods.lyingOf);
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
   const counted = device.createBuffer({ label: 'wood count', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -149,7 +148,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
     const [near, far, solid] = [cast('leafVertex', []), cast('leafVertex', [], { LEAF_POINTS: LEAF_POINTS.far }), cast('solidVertex', [CORNER_BUFFER])];
-    const lists = createWoodLists();
+    const lists = createWoodLists(woods.lyingOf);
     const [plants, crowns] = [createGrowingBuffer(device, 'casting plants', usage), createGrowingBuffer(device, 'casting crowns', usage)];
     let runs: readonly WoodRun[] = [];
     let group: GPUBindGroup | undefined;
@@ -174,6 +173,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
     };
   });
   return {
+    grown: (around) => (['standing', 'low'] as const).reduce((sum, storey) => sum + plotsGrown(woods, storey, around, WOODS.reach[storey]).length, 0) + (shelf.held() ? 1 : 0),
     gather: (around) => layers.forEach(({ gather }) => gather(around)),
     draw: (pass, layer) => layers[layer]!.draw(pass),
   };

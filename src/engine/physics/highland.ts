@@ -213,7 +213,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   };
 }
 
-export function withHighland(caverns: Caverns, highland: Highland): Underground {
+export function withHighland(caverns: Caverns, highland: Highland, keptOutside: (walker: WalkerState) => WalkerState = (walker) => walker): Underground {
   return {
     ...caverns,
     attend: (position) => {
@@ -232,7 +232,10 @@ export function withHighland(caverns: Caverns, highland: Highland): Underground 
     holdsRock: highland.holdsRock,
     isBeneath: () => caverns.isBeneath() || highland.isInside(),
     withCaves: (land, standing) => caverns.withCaves(highland.withRoots(land, standing), standing),
-    kept: (walker) => highland.kept(caverns.kept?.(walker) ?? walker),
+    kept: (walker) => {
+      const kept = highland.kept(caverns.kept?.(walker) ?? walker);
+      return highland.isInside() ? keptOutside(kept) : kept;
+    },
     sight: (open) => highland.sight(caverns.sight(open)),
     landOf: (position) => (caverns.holds(position) ? highland.foot : highland.landOf(position)),
   };

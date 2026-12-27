@@ -31,7 +31,7 @@ export interface Ground {
   readonly siteAt: (x: number, z: number) => Site;
 }
 
-export const near = (what: 'toTrail' | 'toTrunk', full: number, none: number): Liking => (site) => 1 - smoothstep(full, none, site[what]);
+export const near = (what: 'toTrail' | 'toTrunk', full: number, none: number, elsewhere = 0): Liking => (site) => 1 - (1 - elsewhere) * smoothstep(full, none, site[what]);
 export const awayFrom = (what: 'toTrail' | 'toTrunk', none: number, full: number): Liking => (site) => smoothstep(none, full, site[what]);
 export const likes = (what: 'light' | 'wet', best: number, tolerates: number): Liking => (site) => Math.exp(-(((site[what] - best) / tolerates) ** 2));
 export const inDrifts = (metres: number, share: number, seed: number): Liking => ({ x, y = metres / 2, z }) => smoothstep(0.16 - share * 0.4, 0.3 - share * 0.4, gradientNoise3(x / metres, y / metres, z / metres, seed));

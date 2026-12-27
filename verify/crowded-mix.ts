@@ -39,7 +39,7 @@ function scapeAt(tick: number, crowd: Crowd): Soundscape {
     ears: { position: EARS, forward: [Math.sin(turn), 0, Math.cos(turn)], up: UP },
     mouth: EARS,
     noises: isStride ? [{ kind: 'footstep', position: near(0, 0, 0), strength: 1, wet: isCrowd, waterDepth: isCrowd ? 0.3 : 0, own: true, ground: 'gravel' }] : [],
-    rivers: [],
+    rivers: [], falls: [],
     limbsInWater: isCrowd ? WET_LIMBS.map((limb, index) => ({ limb, position: near(index * 0.3, 0, 0.2), under: 0.3, waterDepth: 0.5, speed: 6 + Math.sin(now * 9 + index), crossing: isStride ? 'in' : null })) : [],
     giants: isCrowd ? [near(30, 0, 25), near(-28, 0, 30)].map((position) => ({ position, steps: isGiantStride ? [{ kind: 'lands' as const, at: position, ground: 'sand' as const, waterDepth: 2 }] : [], wading: 12, shed: 1 })) : [],
     ship: isCrowd ? ship : NO_SHIP,

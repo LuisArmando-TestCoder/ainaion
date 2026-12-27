@@ -1,10 +1,10 @@
-/** @central The towering thickets: nine kinds of bush that grow into one another, after a garden wall in Costa Rica. One slow noise says where a thicket stands. Its heart belongs to the tall ones, a weeping bottlebrush, a feathery threadleaf and golden cane palms; crotons and jade stand between their feet; golden dewdrop and bougainvillea arch over them; and clipped gold and striped straps close the rim, so a thicket rises from its edge like a wave. A room here is only the heart of a bush, about a third as wide as its leaves, and so neighbours lace through each other while no stem stands in another. A thicket fills in what the other woods leave free and never takes the place of a tree. */
+/** @central The towering thickets: nine kinds of bush that grow into one another, after a garden wall in Costa Rica. One slow noise says where a thicket stands. Its heart belongs to the tall ones, a weeping bottlebrush, a feathery threadleaf and golden cane palms; crotons and jade stand between their feet; golden dewdrop and bougainvillea arch over them; and clipped gold and striped straps close the rim, so a thicket rises from its edge like a wave. A room here is only the heart of a bush, about a third as wide as its leaves, and so neighbours lace through each other while no stem stands in another. A thicket fills in what the other woods leave free and never takes the place of a tree; the crowds of small trees thin out of their own accord where one rises (`leavesThickets`). */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import type { BiomeRules, PlacedOn } from '../placement-rules.ts';
 import { awayFrom, type Liking, type Site, type Species } from './sowing.ts';
 
-export const THICKETS = { metres: 27, seed: 44, edge: 0.05, heart: 0.17, soft: 0.04 } as const;
+export const THICKETS = { metres: 27, seed: 44, edge: 0.05, heart: 0.17, soft: 0.04, thins: 0.9 } as const;
 
 const { metres, edge, heart, soft } = THICKETS;
 
@@ -16,6 +16,8 @@ const atRim: Liking = (site) => {
   const rises = risesAt(site);
   return smoothstep(edge - soft, edge, rises) * (1 - smoothstep(heart - soft, heart + soft, rises));
 };
+
+export const leavesThickets: Liking = (site) => 1 - THICKETS.thins * smoothstep(edge, heart, risesAt(site));
 
 const isDry = ({ wet }: PlacedOn): boolean => wet < 0.8;
 const isGentle = ({ slope }: PlacedOn): boolean => slope < 1;

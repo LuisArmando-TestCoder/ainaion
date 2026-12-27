@@ -117,7 +117,7 @@ async function open(): Promise<void> {
     composite.drawSky(encoder, scene);
     stopwatch.part('rest');
     composite.draw(encoder, scene, finish.pictureFor(output));
-    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, glass: [], ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, whiteness: 0 });
+    finish.draw(encoder, scene, output, { steady, camera: eye, sun, seconds, frameIndex, prism: undefined, glass: [], ember: 0, meadow: NO_MEADOW, noon: 0, tree: { base: [0, PLANET.radius, 0], rage: 0 }, haze: 0, whiteness: 0 });
     stopwatch.gather(encoder);
     device.queue.submit([encoder.finish()]);
     stopwatch.read();

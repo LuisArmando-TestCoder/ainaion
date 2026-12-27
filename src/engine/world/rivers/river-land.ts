@@ -8,7 +8,7 @@ import { type Country, countryWgsl, directionIn, flatIn } from './country.ts';
 import { type LineIndex, lineIndexOf, type LinePoint, type NearLine } from './line-index.ts';
 import { growRiversPatiently, type RiverNet } from './river-net.ts';
 
-export const RIVER_LAND = { reach: 46, bank: { rises: 0.35, over: 2.4, sharesOver: 0.6 }, blends: { from: 6, perMetre: 3.2, most: 44, byWalls: 0.5, fallsWithin: 26 }, round: 0.8, bare: { from: -1.6, to: 3.2, frays: 0.8, frayMetres: 7 }, fallSteps: 5, keepsOff: [0.6, 1.8], rim: { share: 0.75, deep: [1.5, 3.5] } } as const;
+export const RIVER_LAND = { reach: 46, bank: { rises: 0.35, over: 2.4, sharesOver: 0.6 }, blends: { from: 6, perMetre: 3.2, most: 44, byWalls: 0.5, fallsWithin: 26 }, round: 0.8, bare: { from: -1.6, to: 3.2, frays: 0.8, frayMetres: 7 }, mossed: { from: 3, to: 18 }, fallSteps: 5, keepsOff: [0.6, 1.8], rim: { share: 0.75, deep: [1.5, 3.5] } } as const;
 
 export interface AtRiver {
   readonly toBank: number;
@@ -22,6 +22,7 @@ export interface AtRiver {
 
 export interface RiverFalling {
   readonly lip: Vec3;
+  readonly foot: Vec3;
   readonly toward: Vec3;
   readonly half: number;
   readonly drop: number;
@@ -34,6 +35,7 @@ export interface RiverLand {
   readonly country: Country;
   readonly level: Reshape;
   readonly cover: Reading;
+  readonly mossed: Reading;
   readonly dry: Reading;
   readonly rowsOf: (seed: number) => Float32Array<ArrayBuffer>;
   readonly layPatiently: (seed: number) => Patient<unknown>;
@@ -147,6 +149,14 @@ fn baredByRivers(up: vec3f) -> f32 {
   return 1.0 - smoothstep(${f(L.bare.from)}, ${f(L.bare.to)}, near.metres + ${f(L.bare.frays)} * gradientNoise3(up * ${f(radius / L.bare.frayMetres)}, ${(seed + 540) >>> 0}u));
 }
 
+fn mossedByFalls(up: vec3f) -> f32 {
+  let near = riverNear(up);
+  if (near.metres >= ${f(L.mossed.to)}) {
+    return 0.0;
+  }
+  return near.second.w * (1.0 - smoothstep(${f(L.mossed.from)}, ${f(L.mossed.to)}, near.metres));
+}
+
 fn offRivers(up: vec3f) -> f32 {
   return smoothstep(${L.keepsOff.map(f).join(', ')}, riverNear(up).metres);
 }
@@ -161,6 +171,10 @@ fn offRivers(up: vec3f) -> f32 {
       return near ? shaped(height, near) : height;
     }, wgsl),
     cover: twin('baredByRivers', bareAt, wgsl),
+    mossed: twin('mossedByFalls', (up, seed) => {
+      const near = nearTo(up, seed);
+      return near ? near.at[FIELD.byFall] * (1 - smoothstep(L.mossed.from, L.mossed.to, near.metres)) : 0;
+    }, wgsl),
     dry: twin('offRivers', (up, seed) => {
       const near = nearTo(up, seed);
       return near ? smoothstep(...L.keepsOff, near.metres) : 1;
@@ -178,7 +192,7 @@ fn offRivers(up: vec3f) -> f32 {
         const [top, foot] = [lines[river]![lip]!, lines[river]![lip + 1]!];
         const pool = lines[river]!.slice(lip + 1, lip + 7).reduce((widest, point) => (point.half > widest.half ? point : widest));
         const up = directionIn(country, top.at);
-        return { lip: scale(up, radius + top.level), toward: wayOf(up, [foot.at[0] - top.at[0], foot.at[1] - top.at[1]]), half: top.half, drop, speed: top.speed, deep: top.deep, pool: { level: foot.level, half: pool.half, deep: pool.deep } };
+        return { lip: scale(up, radius + top.level), foot: scale(directionIn(country, foot.at), radius + foot.level), toward: wayOf(up, [foot.at[0] - top.at[0], foot.at[1] - top.at[1]]), half: top.half, drop, speed: top.speed, deep: top.deep, pool: { level: foot.level, half: pool.half, deep: pool.deep } };
       });
     },
   };

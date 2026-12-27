@@ -24,6 +24,8 @@ export const WIND = {
   wakeRate: 1.2,
   fastest: 45,
   flatteningSpeed: 14,
+  otherBall: 2,
+  sameBall: 0.2,
 } as const;
 
 export const WIND_WAVES = {
@@ -43,6 +45,7 @@ export const PREVAILING: Vec3 = normalize([TERRAIN.windX, TERRAIN.windY, TERRAIN
 export interface WindAnchor {
   readonly centre: Vec3;
   readonly east: Vec3;
+  readonly radius: number;
 }
 
 export type Cell = readonly [x: number, y: number];
@@ -51,27 +54,29 @@ export function northOf(anchor: WindAnchor): Vec3 {
   return cross(anchor.centre, anchor.east);
 }
 
-export function anchorAt(direction: Vec3, eastward: Vec3 = PREVAILING): WindAnchor {
+export const cellsPerRadius = ({ radius }: WindAnchor): number => radius / WIND.cellMetres;
+
+export function anchorAt(direction: Vec3, eastward: Vec3 = PREVAILING, radius: number = PLANET.radius): WindAnchor {
   const centre = normalize(direction);
   const flat = tangentPart(eastward, centre);
   const east = dot(flat, flat) > 1e-6 ? normalize(flat) : normalize(cross(centre, [centre[1], centre[2], centre[0]]));
-  return { centre, east };
+  return { centre, east, radius };
 }
 
 export function windCellOf(anchor: WindAnchor, position: Vec3): Cell {
-  const reach = PLANET.radius / WIND.cellMetres / Math.max(dot(position, anchor.centre), 1e-6);
+  const reach = cellsPerRadius(anchor) / Math.max(dot(position, anchor.centre), 1e-6);
   return [dot(position, anchor.east) * reach + WIND_MIDDLE, dot(position, northOf(anchor)) * reach + WIND_MIDDLE];
 }
 
 export function directionOfCell(anchor: WindAnchor, cell: Cell): Vec3 {
-  const metres = WIND.cellMetres / PLANET.radius;
+  const metres = 1 / cellsPerRadius(anchor);
   const east = scale(anchor.east, (cell[0] - WIND_MIDDLE) * metres);
   const north = scale(northOf(anchor), (cell[1] - WIND_MIDDLE) * metres);
   return normalize(add(anchor.centre, add(east, north)));
 }
 
 export function movedAnchor(anchor: WindAnchor, cellsEast: number, cellsNorth: number): WindAnchor {
-  return anchorAt(directionOfCell(anchor, [WIND_MIDDLE + cellsEast, WIND_MIDDLE + cellsNorth]), anchor.east);
+  return anchorAt(directionOfCell(anchor, [WIND_MIDDLE + cellsEast, WIND_MIDDLE + cellsNorth]), anchor.east, anchor.radius);
 }
 
 export function windBend(speed: number): number {

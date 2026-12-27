@@ -426,6 +426,16 @@ test('a place on a planet that is not there yet waits, and is made ready once it
   assert.deepEqual([...ways.ready().keys()], ['salt']);
 });
 
+test('a portal opens on Voluna only once the woods beyond it have grown', () => {
+  const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => ({ at: away(140), toward: forward }))])) as unknown as Parameters<typeof createWays>[0]['find'];
+  const readyWhenGrown: number[] = [];
+  const ways: ReturnType<typeof createWays> = createWays({ home: up, find, plantAround: () => atOnce(() => void readyWhenGrown.push(ways.ready().size)), footingAt: () => flat, isFree: open, others: () => [], ...LANDS_OPEN });
+  ways.resume([{ way: 'salt', from: up }]);
+  hurried(ways.workWanted(undefined, true)!);
+  assert.deepEqual(readyWhenGrown, [0]);
+  assert.deepEqual([...ways.ready().keys()], ['salt']);
+});
+
 test('the tile that comes to rest nearest the middle of the gallery is the one chosen', () => {
   assert.deepEqual([-50, 40, 160, 999].map((middle) => nearestTo(middle, [50, 150, 250])), [0, 0, 1, 2]);
 });

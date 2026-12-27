@@ -41,7 +41,7 @@ export async function recordShoreWalk(seconds: number): Promise<{ readonly chann
     const up = normalize(position);
     const eye = add(position, add(scale(forward, -3), scale(up, 1.6)));
     stretches.push({ seconds: context.currentTime, waterDepth: SEA - shore.under(up).radius, swimming: swim > 0.5 });
-    sound.update({ ears: { position: eye, forward: normalize(sub(simulation.body().head, eye)), up }, mouth: simulation.body().head, noises: simulation.noises(), bats: [], limbsInWater: simulation.limbsInWater(), giants: [], ship: NO_SHIP, pouring: null, rivers: [], shrines: [], meeting: null, snowfall: 0, cave: null, echo: null, water: null, whales: WHALES.map((whale) => ({ at: scale(up, -PLANET.radius), lengthMetres: whale.lengthMetres })), walls: { openness: 1, opening: up, behindWalls: WHALES.map(() => 0) }, ground: 'sand', windAt: () => [0, 0, 0], windOver: () => [0, 0, 0] }, STEP);
+    sound.update({ ears: { position: eye, forward: normalize(sub(simulation.body().head, eye)), up }, mouth: simulation.body().head, noises: simulation.noises(), bats: [], limbsInWater: simulation.limbsInWater(), giants: [], ship: NO_SHIP, pouring: null, rivers: [], falls: [], shrines: [], meeting: null, snowfall: 0, cave: null, echo: null, water: null, whales: WHALES.map((whale) => ({ at: scale(up, -PLANET.radius), lengthMetres: whale.lengthMetres })), walls: { openness: 1, opening: up, behindWalls: WHALES.map(() => 0) }, ground: 'sand', windAt: () => [0, 0, 0], windOver: () => [0, 0, 0] }, STEP);
   };
   const ticks = Math.floor(seconds / STEP) - 1;
   for (let tick = 0; tick < ticks; tick++) {

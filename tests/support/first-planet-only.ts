@@ -94,6 +94,5 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'world/tree-view.ts',
   'world/whale-herd.ts',
   'world/wind-params.ts',
-  'world/wind.wgsl.ts',
   'world/world.wgsl.ts',
 ];

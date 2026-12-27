@@ -46,6 +46,7 @@ export const FINISH = {
   softBetweenMetres: { day: [22, 110], night: [4, 40] },
   softestShare: 0.0021,
   softTaps: 10,
+  haze: { from: 9, thickens: 85, most: 0.36, sky: 0.08, light: 0.8, warm: [1.5, 1.0, 0.52], cool: [0.72, 0.9, 1.25], towardSun: 1.5, sunWide: 2.4 },
   vignette: 0.24,
   grain: 0.012,
   heartLight: [70, 66, 72],
@@ -59,6 +60,7 @@ export const FINISH_LENS = defineStruct('FinishLens', [
   { name: 'eye', type: 'vec4f' },
   { name: 'tree', type: 'vec4f' },
   { name: 'meadow', type: 'vec4f' },
+  { name: 'haze', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -369,6 +371,20 @@ fn softness(metres: f32) -> f32 {
   return smoothstep(lens.meadow.z, lens.meadow.w, metres);
 }
 
+fn hazed(pixel: vec2i, uv: vec2f, seen: vec3f, around: f32) -> vec3f {
+  if (lens.haze.x <= 0.0) {
+    return seen;
+  }
+  let depth = textureLoad(sceneDepth, pixel, 0);
+  var thick = ${f(FINISH.haze.sky)};
+  if (depth > 0.0) {
+    thick = ${f(FINISH.haze.most)} * (1.0 - exp(-max(metresTo(uv, depth) - ${f(FINISH.haze.from)}, 0.0) / ${f(FINISH.haze.thickens)}));
+  }
+  let sunward = lens.sun.z * exp(-${f(FINISH.haze.sunWide)} * distance(uv, lens.sun.xy)) * lens.meadow.y;
+  let light = around / ${f(FINISH.exposure)} * ${f(FINISH.haze.light)} * mix(${rgb(FINISH.haze.cool)}, ${rgb(FINISH.haze.warm)}, lens.meadow.y);
+  return mix(seen, light * (1.0 + ${f(FINISH.haze.towardSun)} * sunward), min(thick * (1.0 + sunward), 0.9) * lens.haze.x);
+}
+
 fn throughLens(pixel: vec2i, uv: vec2f, size: vec2f, centre: vec3f) -> vec3f {
   let crisp = sharpened(pixel, centre);
   let depth = textureLoad(sceneDepth, pixel, 0);
@@ -405,7 +421,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let adapted = textureLoad(eye, vec2i(0), 0).rg;
   let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
-  let light = throughLens(vec2i(clip.xy), uv, size, here.rgb) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
+  let light = hazed(vec2i(clip.xy), uv, throughLens(vec2i(clip.xy), uv, size, here.rgb), adapted.g) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);
