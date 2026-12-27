@@ -285,7 +285,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
   const gallery = planGallery();
-  const caverns = createCaverns(caveRoom, caveShape, gallery);
+  const caverns = createCaverns(caveRoom, caveShape, gallery, () => simulation.book.stage() === 'none');
   const beneath = withHighland(caverns, highland);
   const caveMiddle = normalize(caveRoom.mouthWorldOf(CAVE_MOUTH.centre));
   const riftMiddle = normalize(rootsRoom.riftWorldOf(RIFT.mound.centre));

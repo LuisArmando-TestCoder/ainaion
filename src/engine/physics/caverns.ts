@@ -1,5 +1,6 @@
-/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms; on the land the outcrop adds its rock and its throat to the ground that is there. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. */
+/** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms; on the land the outcrop adds its rock and its throat to the ground that is there. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { BOOK, bookHome, isInBook } from '../world/cave/cave-book.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
 import { CAVE_MOUTH, moundRock, mouthFloor, mouthRock } from '../world/cave/cave-mouth.ts';
 import type { Spot } from '../world/cave/cave-plan.ts';
@@ -44,12 +45,14 @@ export interface Caverns {
   readonly kept?: (walker: WalkerState) => WalkerState;
 }
 
-export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan): Caverns {
+export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan, isBookFloating: () => boolean = () => true): Caverns {
   const { plan } = shape;
   const { centre, reach } = CAVE_MOUTH;
   const outcropReach = Math.max(...reach) + Math.hypot(centre[0], centre[2]) + 3;
   let floor: CaveFloor | undefined;
   const pools = cavePools(plan);
+  const book = bookHome(shape);
+  const isBookAt = (x: number, z: number): boolean => isInBook([x, 0, z], book) && isBookFloating();
   let isBeneath = false;
   let waterLevel = -Infinity;
   let drips: CaveDrips | undefined;
@@ -61,7 +64,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     const wall = plan.gallery[1] + CAVERN.wallRises;
     if (room) return galleryClearance(gallery, room[0], room[2]) < CAVERN.shoulder ? wall : plan.gallery[1];
     const under = floor && caveFloorAt(floor, x, z);
-    if (under !== undefined) return under;
+    if (under !== undefined) return isBookAt(x, z) ? under + CAVERN.wallRises : under;
     return z < 1.5 ? 0 : (shape.column(x, z)?.floor ?? 0) + CAVERN.wallRises;
   };
 
@@ -132,7 +135,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     if (room) return y > plan.gallery[1] && y < plan.gallery[1] + ceilingOver(room[2]) && galleryClearance(gallery, room[0], room[2]) > 0;
     if (z < 0.6) return true;
     const low = floor && caveFloorAt(floor, x, z);
-    return low !== undefined && y >= low && y <= caveRoofAt(floor!, x, z)!;
+    return low !== undefined && y >= low && y <= caveRoofAt(floor!, x, z)! && !(y < low + BOOK.blocks.height && isBookAt(x, z));
   };
 
   return {

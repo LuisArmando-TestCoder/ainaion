@@ -11,7 +11,7 @@ import { riftMesh } from '../roots/rift-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { clearOfWriting, mossBesideWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
 import { writeOnDome } from '../../world/cave/dome-writing.ts';
-import { BOOK, bookHome, isClearOfBook, standAroundBook } from '../../world/cave/cave-book.ts';
+import { BOOK, bookHome, isClearOfBook } from '../../world/cave/cave-book.ts';
 import { mouthMesh } from './mouth-mesh.ts';
 import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
 
@@ -145,7 +145,6 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
-  standAroundBook(floor, home, CAVE_FLOOR.cell);
   yield;
   const dens = layDens(creatures, rock, floor);
   yield;

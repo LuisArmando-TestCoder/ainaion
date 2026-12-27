@@ -7,7 +7,7 @@ import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } f
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { bookHome, CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -358,4 +358,16 @@ test('nothing in the air is swept along by a step into another climate, however 
   assert.ok(Math.abs(stirredAfter(still, 0, 3600).fallen) < 2, 'a leap of the clock is no fall');
   assert.equal(stirredAfter(still, 0, -10).fallen, 0);
   for (const { climate, fall } of CHAMBERS.map(({ climate }, depth) => ({ climate, fall: climateAt(depth).fall }))) if (climate !== 'frost') assert.ok(Math.abs(fall) <= 0.12, `${climate} rushes`);
+});
+
+test('the floating book is walked around, and once it is taken its place is open floor', () => {
+  let isFloating = true;
+  const halls = createCaverns(space, shape, gallery, () => isFloating);
+  halls.open(floor);
+  const home = bookHome(shape);
+  const heightAt = (x: number): number => space.localOf(halls.placeAt([home[0] + x, home[2]])!)[1] - caveFloorAt(floor, home[0] + x, home[2])!;
+  assert.ok(heightAt(0) > 5, 'nobody walks through the book');
+  assert.ok(Math.abs(heightAt(1)) < 0.01, 'the floor beside it is free');
+  isFloating = false;
+  for (let x = -1.5; x <= 1.5; x += 0.1) assert.ok(Math.abs(heightAt(x)) < 0.01, `something unseen stands ${x.toFixed(1)} m from its place`);
 });

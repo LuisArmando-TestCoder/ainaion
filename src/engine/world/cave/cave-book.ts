@@ -2,7 +2,6 @@
 import { KNITTED, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
 import type { Chapter } from '../script/book-text.ts';
 import { brokenAt, typeset } from '../script/typeset.ts';
-import type { CaveFloor } from './cave-floor.ts';
 import type { Spot } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
 
@@ -13,7 +12,7 @@ export const BOOK = {
   overhang: 0.014,
   hovers: 1.32,
   clear: 3,
-  blocks: { radius: 0.5, height: 3 },
+  blocks: { radius: 0.6, height: 3 },
   shadow: 1.1,
   sheets: 12,
   text: { letter: 0.026, title: 1.2, side: 0.048, top: 0.062, bottom: 0.05 },
@@ -93,15 +92,4 @@ export function pagesOf(chapters: readonly Chapter[]): readonly Page[] {
 
 export const isClearOfBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) > BOOK.clear;
 
-export function standAroundBook(floor: CaveFloor, home: Spot, cell: number): void {
-  const { radius, height } = BOOK.blocks;
-  const reach = Math.ceil(radius / cell);
-  const [column, row] = [Math.round((home[0] - floor.left) / cell), Math.round((home[2] - floor.near) / cell)];
-  for (let down = row - reach; down <= row + reach; down++) {
-    for (let across = column - reach; across <= column + reach; across++) {
-      if (Math.hypot(across - column, down - row) * cell > radius) continue;
-      const slot = down * floor.across + across;
-      floor.floors[slot] = Math.max(floor.floors[slot]!, home[1] - BOOK.hovers + height);
-    }
-  }
-}
+export const isInBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) < BOOK.blocks.radius;
