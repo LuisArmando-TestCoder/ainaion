@@ -15,6 +15,8 @@ export const WORMHOLE = {
   bendsLessFrom: 1.5,
   facesFully: 0.5,
   mostTurnPerPixel: Math.PI / 2,
+  ringLine: [4, 4, 4],
+  ringGlow: [0.36, 0.36, 0.36],
 } as const;
 
 export const BENDING = { rows: 256, steps: 320, farthest: 400, finest: 1e-4 } as const;

@@ -2,6 +2,7 @@
 import { PORTAL } from '../../world/portal.ts';
 import { PORTAL_OPENING } from '../../world/portal-opening.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { WORMHOLE } from '../../world/wormhole.ts';
 import { FRAME } from '../frame-layout.ts';
 import { INK_WGSL } from './ink.wgsl.ts';
 import { WHITE_SIDE } from './white-side.wgsl.ts';
@@ -42,6 +43,8 @@ const HOLE_MARK = vec4f(-0.0009765625, 0.0, 0.0, 1.0);
 const JUST_BEHIND = 0.9999;
 const LINE_CORE = vec3f(0.7, 3.4, 11.0);
 const LINE_GLOW = vec3f(0.05, 0.32, 1.0);
+const RING_LINE = vec3f(${WORMHOLE.ringLine.map(f).join(', ')});
+const RING_GLOW = vec3f(${WORMHOLE.ringGlow.map(f).join(', ')});
 
 struct PortalOut {
   @builtin(position) clip: vec4f,
@@ -84,20 +87,21 @@ fn lightLine(away: f32, at: f32, width: f32, pixel: f32) -> f32 {
   return (1.0 - smoothstep(drawn * 0.5, drawn * 0.5 + pixel, abs(away - at))) * sqrt(width / drawn);
 }
 
-fn lightAt(local: vec2f, away: f32, room: f32, margin: f32) -> vec3f {
+fn lightAt(local: vec2f, away: f32, room: f32, margin: f32, isRound: bool) -> vec3f {
   let pixel = length(fwidth(local));
   let shimmer = 0.88 + 0.12 * sin(frame.camera.w * 2.3 + local.y * 5.0 + local.x * 3.0);
   let core = lightLine(away, 0.0, ${ofRoom(PORTAL.line)} * room, pixel) + 0.45 * lightLine(away, ${ofRoom(PORTAL.outerLineAt)} * room, ${ofRoom(PORTAL.outerLine)} * room, pixel);
   let faded = max(1.0 - abs(away) / room, 0.0);
-  return (LINE_CORE * core * smoothstep(0.0, 0.4, 1.0 - abs(away) / margin) + LINE_GLOW * faded * faded * faded * 0.55) * shimmer;
+  return (select(LINE_CORE, RING_LINE, isRound) * core * smoothstep(0.0, 0.4, 1.0 - abs(away) / margin) + select(LINE_GLOW, RING_GLOW, isRound) * faded * faded * faded * 0.55) * shimmer;
 }
 
 fn outlineOf(in: PortalOut) -> Outline {
   let portal = portals[in.which];
-  let away = select(archDistance(in.local, vec2f(portal.halfWidth, portal.halfHeight)), length(in.local) - portal.halfWidth, portal.isRound > 0.5);
+  let isRound = portal.isRound > 0.5;
+  let away = select(archDistance(in.local, vec2f(portal.halfWidth, portal.halfHeight)), length(in.local) - portal.halfWidth, isRound);
   let isInk = portal.isInk > 0.5;
   let isLit = portal.shows < 1.5 && !isInk;
-  let light = lightAt(in.local, away, portal.room, in.margin);
+  let light = lightAt(in.local, away, portal.room, in.margin, isRound);
   let out = inkReach(away, in.margin);
   var depth = 0.0;
   if (isInk) {
