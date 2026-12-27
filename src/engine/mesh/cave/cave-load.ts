@@ -10,10 +10,13 @@ import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { riftMesh } from '../roots/rift-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
-import { clearOfWriting, mossBesideWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
+import { clearOfWriting, mossBesideWriting, writeInHallway, writeOnWalls } from '../../world/cave/cave-writing.ts';
 import { writeOnDome } from '../../world/cave/dome-writing.ts';
 import { BOOK, bookHome, isClearOfBook } from '../../world/cave/cave-book.ts';
 import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
+import { joinedWriting, layFlat } from '../script/flat-ink.ts';
+import { planGallery } from '../../world/cave/gallery-plan.ts';
+import { writeInGallery } from '../../world/clues/clue-walls.ts';
 
 export const LIFE_ROW_FLOATS = { plants: 16, creatures: 12 } as const;
 export const TORCH_ROW_FLOATS = 8;
@@ -122,7 +125,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const floor = yield* layCaveFloorPatiently(shape);
   const { moss: spread, plants: grown, creatures } = growCaveLife(shape, floor);
   const home = bookHome(shape);
-  const written = [...writeOnWalls(shape), ...writeOnDome(shape)];
+  const written = [...writeOnWalls(shape), ...writeInHallway(shape), ...writeOnDome(shape)];
   const moss = mossBesideWriting(spread, written);
   const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfBook(at, home));
   yield;
@@ -149,7 +152,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   const dens = layDens(creatures, rock, floor);
   yield;
-  const writing = layWriting(written, rock);
+  const writing = joinedWriting([layWriting(written, rock), layFlat(writeInGallery(planGallery(), shape.plan.gallery))]);
   const bookShadow = layShadow([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow, rock);
   const signs = yield* bakeSignsPatiently();
   return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };

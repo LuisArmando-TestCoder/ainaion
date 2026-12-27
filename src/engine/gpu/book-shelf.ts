@@ -11,6 +11,7 @@ export interface BookShelf {
   readonly pages: { readonly vertices: GPUBuffer; readonly runs: readonly PageRun[]; readonly count: number };
   readonly laid: (values: Float32Array<ArrayBuffer>) => GPUBuffer;
   readonly shelve: (signs: GPUTextureView) => void;
+  readonly signs: () => GPUTextureView | undefined;
   readonly groupOf: (row: GPUBuffer) => GPUBindGroup | undefined;
 }
 
@@ -49,6 +50,7 @@ export function createBookShelf(device: GPUDevice, noise: Pick<CloudNoise, 'shap
     shelve: (signs) => {
       picture = signs;
     },
+    signs: () => picture,
     groupOf: (row) => picture && device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: picture }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: row } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: grain }] }),
   };
 }

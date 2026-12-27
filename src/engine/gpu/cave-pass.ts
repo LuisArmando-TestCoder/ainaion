@@ -208,6 +208,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
 
   const metresOff = (seen: CaveSeen, centre: Vec3, radius: number): number => distanceBetween(centre, seen.eye) - radius;
   const isShown = (seen: CaveSeen, centre: Vec3, radius: number, within: number): boolean => metresOff(seen, centre, radius) < within && sphereTouches(planes, space.worldOf(centre), radius);
+  const isInRooms = (centre: Vec3): boolean => centre[2] > gallery[2];
   const metresToGallery = ({ eye }: CaveSeen): number => Math.hypot(Math.max(0, Math.abs(eye[0] - gallery[0]) - GALLERY_METRES / 2), Math.max(0, gallery[2] - GALLERY.hallReaches - eye[2]), Math.max(0, eye[2] - gallery[2] - GALLERY_DEEP));
   const drawRuns = (pass: GPURenderPassEncoder, seen: CaveSeen, runs: readonly LifeRun[], within: (kind: number) => number, meshOf: (run: LifeRun) => { readonly first: number; readonly count: number }): number => {
     let triangles = 0;
@@ -338,7 +339,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
           triangles += count / 3;
         }
       }
-      if (!seesCaves(seen)) return triangles;
+      if (!seesCaves(seen)) return triangles + script.draw(pass, undefined, (centre, radius, within) => isInRooms(centre) && isShown(seen, centre, radius, within));
       const near = skin.tiles.filter(({ centre, radius }) => isShown(seen, centre, radius, CAVES_SEEN.rock)).sort((a, b) => metresOff(seen, a.centre, a.radius) - metresOff(seen, b.centre, b.radius));
       pass.setPipeline(rock.now);
       pass.setVertexBuffer(0, skin.vertices);

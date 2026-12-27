@@ -20,4 +20,6 @@ export { blade, GROWTH_FLOATS, newGrowth } from './cave/growth-shapes.ts';
 export * from './cave/writing-mesh.ts';
 export * from './cave/shared-corners.ts';
 export * from './script/sign-atlas.ts';
+export * from './script/flat-ink.ts';
+export * from './clue-stone-mesh.ts';
 export * from './cave/book-mesh.ts';

@@ -2,6 +2,7 @@
 import { KNITTED, SIGNS } from '../script/lettering.ts';
 import { brokenInto, textHeight, typeset, type SetText } from '../script/typeset.ts';
 import { TOWER_PHRASES, WALL_MESSAGES, WRITTEN_CHAMBER } from '../script/messages.ts';
+import { CLUE_CHAMBER, CLUE_MESSAGES } from '../script/clue-messages.ts';
 import { CHAMBERS } from './cave-look.ts';
 import type { CavePlant, MossTorch } from './cave-life.ts';
 import { type CavePlace, type Spot, spotIn } from './cave-plan.ts';
@@ -166,12 +167,12 @@ function setOn(stretch: Stretch, message: string, text: SetText, letter: number,
   });
 }
 
-function writeOnMessageWalls(shape: CaveShape): readonly WallSign[] {
-  const place = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === WRITTEN_CHAMBER)!;
+function writeInChamber(shape: CaveShape, name: string, texts: readonly string[]): readonly WallSign[] {
+  const place = shape.plan.places.find(({ chamber }) => chamber !== undefined && CHAMBERS[chamber]!.name === name)!;
   const stretches = [1, -1].flatMap((side) => wallStretches(shape, place, side));
   const { heights } = WALL_WRITING;
-  return [...sharedOut(WALL_MESSAGES, stretches)].flatMap(([stretch, shared]) => {
-    const walked = WALL_MESSAGES.filter((message) => shared.includes(message));
+  return [...sharedOut(texts, stretches)].flatMap(([stretch, shared]) => {
+    const walked = texts.filter((message) => shared.includes(message));
     const messages = stretch.isWalkedBackwards ? walked.reverse() : walked;
     return sharesOf(messages, stretch).flatMap((share, index) => writtenOn(stretch, share, heights[index % heights.length]!));
   });
@@ -239,7 +240,8 @@ function writeUpTower(shape: CaveShape): readonly WallSign[] {
   );
 }
 
-export const writeOnWalls = (shape: CaveShape): readonly WallSign[] => [...writeOnMessageWalls(shape), ...writeUpTower(shape)];
+export const writeOnWalls = (shape: CaveShape): readonly WallSign[] => [...writeInChamber(shape, WRITTEN_CHAMBER, WALL_MESSAGES), ...writeUpTower(shape)];
+export const writeInHallway = (shape: CaveShape): readonly WallSign[] => writeInChamber(shape, CLUE_CHAMBER, [CLUE_MESSAGES.notToForget]);
 
 const along = (way: Spot, x: number, y: number, z: number): number => way[0] * x + way[1] * y + way[2] * z;
 

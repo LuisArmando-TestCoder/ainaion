@@ -7,6 +7,7 @@ import type { Mat4, Vec3 } from '../math/mat4.ts';
 import type { Colour } from '../world/colour.ts';
 import type { Rush } from '../world/hyperdrive.ts';
 import type { Plot } from '../world/forest.ts';
+import type { ClueStone } from '../world/clues/clue-stones.ts';
 import type { MedusaPose } from '../world/medusa.ts';
 import type { LevelShown } from '../life/giant/levels.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
@@ -80,6 +81,7 @@ export interface FrameView {
   readonly treeRage: number;
   readonly whiteness: number;
   readonly rush: Rush;
+  readonly clues: readonly ClueStone[];
   readonly caves: CaveView | undefined;
   readonly roots: RootsView | undefined;
   readonly newts: Float32Array | undefined;
@@ -179,11 +181,11 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'held book', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces'] as const;
+export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'held book', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues'] as const;
 export type PassName = (typeof PASSES)[number];
 export type PartName = PassName | 'fog and choosing' | 'land, plants and beasts';
 
-export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'glider', 'held book', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces']);
+export const ARRIVE_LATER: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'tree shade', 'rocks', 'butterflies', 'creatures', 'wendigo', 'giants', 'ships', 'storm debris', 'brea', 'embers', 'sanctuaries', 'pits', 'portal', 'medusas', 'great ship', 'ship interior', 'plumes', 'boats', 'timber', 'glider', 'held book', 'nightwings', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues']);
 export const ON_THE_WHITE_SIDE: ReadonlySet<PassName> = new Set(['white side', 'wendigo', 'figure', 'brea', 'portal', 'finish']);
-export const OUT_OF_DOORS: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'rocks', 'terrain', 'sanctuaries', 'pits', 'boats', 'mountain works', 'cave mouth', 'timber', 'great ship', 'butterflies', 'storm debris', 'whales', 'ships', 'plumes']);
+export const OUT_OF_DOORS: ReadonlySet<PassName> = new Set(['grass scatter', 'grass blades', 'meadow shade', 'lamp light', 'trees', 'rocks', 'terrain', 'sanctuaries', 'pits', 'boats', 'mountain works', 'cave mouth', 'timber', 'great ship', 'butterflies', 'storm debris', 'whales', 'ships', 'plumes', 'clues']);
 export const FOUNDATION: readonly PassName[] = PASSES.filter((name) => !ARRIVE_LATER.has(name));

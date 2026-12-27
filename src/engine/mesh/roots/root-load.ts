@@ -6,7 +6,9 @@ import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
 import { writeInRoom } from '../../world/roots/rooms.ts';
 import { CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
 import type { RockSkin } from '../cave/cave-load.ts';
-import { layWriting, WRITING_VERTEX_FLOATS, type WritingMesh } from '../cave/writing-mesh.ts';
+import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
+import { joinedWriting } from '../script/flat-ink.ts';
+import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { withBenches } from './room-bench.ts';
 import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
@@ -99,7 +101,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const solid = withBenches(yield* skinRootsPatiently(shape), shape.plan.rooms.flatMap(({ bench }) => bench ?? []));
   const { corners, normals, triangles } = solid;
   const vertices = yield* dressedPatiently(shape, solid);
-  const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms };
+  const green: Lawn = { corners, triangles, levelAt: (corner) => normals[corner * 3 + 1]!, rooms: shape.plan.rooms, clue: clueOnRoot(shape.plan).at };
   const { sorted, tiles } = tiled(solid, (at) => lawnUnder(green, at));
   yield;
   const distant = yield* skinAfarPatiently(shape);
@@ -107,10 +109,8 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const afar: Strands = { vertices: yield* dressedPatiently(shape, distant), triangles: far.sorted, tiles: far.tiles };
   yield;
   const written = shape.plan.rooms.map((room) => layWriting(writeInRoom(room), wallsNear(room.hollow.heart, room.hollow.radius + 4, solid)));
-  const writing: WritingMesh = {
-    vertices: Float32Array.from(written.flatMap(({ vertices: own }) => [...own])),
-    runs: written.flatMap(({ runs }, which) => runs.map((run) => ({ ...run, first: run.first + written.slice(0, which).reduce((sum, { vertices: own }) => sum + own.length / WRITING_VERTEX_FLOATS, 0) }))),
-  };
+  const { at } = clueOnRoot(shape.plan);
+  const writing = joinedWriting([...written, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
   const strands = yield* growStrandsPatiently(shape, solid);
   const signs = yield* bakeSignsPatiently();
   return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) }, vertices, tiles, signs, writing, strands, afar };

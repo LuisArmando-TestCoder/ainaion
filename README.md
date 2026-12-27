@@ -120,6 +120,15 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `npm run shot:caves -- <folder> words0,book0,leaf5,shut3` takes pictures of them.
 - Tests: `tests/cave-script`, `tests/floating-book` and `tests/book-pages`.
 
+## Clues on the land
+
+- Short loose texts tell what happened before anyone woke here. `world/script/clue-messages.ts` holds them all, and `tests/clue-messages.txt` holds the same texts as they were approved; the test fails when the two differ.
+- Nothing in the world counts them, lists them, numbers them or says that the story is found. Keep it that way.
+- `app/clue-places.ts` says where each stone stands, as the way someone arrives at a place, and `world/clues/clue-stones.ts` finds the nearest dry, level and free ground beside that way. A stone is as large as its text and stops whoever walks into it.
+- `world/clues/clue-walls.ts` holds the clues that are not on a stone: on the broad stone root, on three white walls of the gallery and on the plates of the great ship. One of the ship's comes out only once the ship has risen. The one on the rock of the giant hallway is written by `world/cave/cave-writing.ts`.
+- To add a clue: its words in `clue-messages.ts` and `clue-messages.txt`, and its arrival in `clue-places.ts`. `tests/clues` fails while a clue has no place, or two.
+- `npm run shot:clues -- <folder> notAll,firstGrass` takes pictures of the stones from where a reader stands, and `all` takes every one.
+
 ## The magic book in the hands
 
 - Near the floating book, `R` takes it. It shuts, shrinks and comes to the right hand, and stays there while the being walks or runs with nothing held down. `R` opens and shuts it, the arrow keys turn its pages, and `K` hangs it at the hip or takes it back in the hand. On a gamepad the right arm of the cross takes, opens and shuts it. The sign on the screen can be clicked instead.

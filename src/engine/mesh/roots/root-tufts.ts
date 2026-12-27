@@ -1,6 +1,7 @@
 /** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a tile seen from afar can draw only its first ones. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
+import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
 export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000 } as const;
@@ -11,6 +12,7 @@ export interface Lawn {
   readonly triangles: Uint32Array;
   readonly levelAt: (corner: number) => number;
   readonly rooms: readonly Room[];
+  readonly clue: Spot;
 }
 
 export interface LawnTile {
@@ -18,11 +20,12 @@ export interface LawnTile {
   readonly count: number;
 }
 
-export function lawnUnder({ corners, triangles, levelAt, rooms }: Lawn, at: number): number {
+export function lawnUnder({ corners, triangles, levelAt, rooms, clue }: Lawn, at: number): number {
   const [a, b, c] = [triangles[at]!, triangles[at + 1]!, triangles[at + 2]!];
   const level = (levelAt(a) + levelAt(b) + levelAt(c)) / 3;
   if (level < ROOT_TUFTS.levelFrom) return 0;
   const spot: Spot = [corners[a * 3]!, corners[a * 3 + 1]!, corners[a * 3 + 2]!];
+  if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return 0;
   if (roomHolding(rooms, spot, ROOT_TUFTS.keepsFromRooms)) return 0;
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }

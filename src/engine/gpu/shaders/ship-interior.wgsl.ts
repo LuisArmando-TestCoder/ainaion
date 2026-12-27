@@ -13,12 +13,7 @@ const looks: readonly InteriorLook[] = Object.values(INTERIOR_PAINTS);
 const PATTERNS = ['plain', 'panel', 'tread', 'brushed', 'cloth', 'cable', 'circuit', 'foil', 'lamp', 'crate', 'jar', 'buttons', 'captions', 'horizon', 'engines', 'radar', 'systems', 'telemetry'] as const satisfies readonly InteriorLook['pattern'][];
 const LETTERS = [0x7b6f, 0x2c97, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf];
 
-export function shipInteriorWgsl(seed: number): string {
-  return `
-${commonWgsl(seed)}
-${WORLD_BINDINGS_WGSL}
-${PRISM_SHAPE_WGSL}
-struct Aboard {
+export const ABOARD_WGSL = `struct Aboard {
   clipFromShip: mat4x4f,
   worldFromShip: mat4x4f,
   eye: vec4f,
@@ -29,7 +24,14 @@ struct Aboard {
   passage: vec4f,
   movers: array<mat4x4f, ${INTERIOR_MOVERS.length}>,
 }
-@group(1) @binding(0) var<uniform> aboard: Aboard;
+`;
+
+export function shipInteriorWgsl(seed: number): string {
+  return `
+${commonWgsl(seed)}
+${WORLD_BINDINGS_WGSL}
+${PRISM_SHAPE_WGSL}
+${ABOARD_WGSL}@group(1) @binding(0) var<uniform> aboard: Aboard;
 @group(1) @binding(1) var<storage, read> prisms: array<Prism>;
 const COLORS = array<vec4f, ${looks.length}>(${looks.map(({ color, gloss }) => `vec4f(${color.map(f).join(', ')}, ${f(gloss)})`).join(', ')});
 const KINDS = array<vec2f, ${looks.length}>(${looks.map(({ pattern, glow = 0 }) => `vec2f(${f(PATTERNS.indexOf(pattern))}, ${f(glow)})`).join(', ')});

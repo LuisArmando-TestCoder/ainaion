@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
 import { loadRootsPatiently, ROOT_TUFT_FLOATS, ROOT_VERTEX_BYTES, sowTile, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
 import { LIMB } from '../src/engine/body/anatomy.ts';
-import { canWrite, EVENINGS, KNITTED, layRootGround, planRoots, ROOM_MESSAGES, ROOM_THINGS, roomHolding, ROOT_GROUND, type Spot, writeInRoom } from '../src/engine/world/index.ts';
+import { canWrite, clueOnRoot, EVENINGS, KNITTED, layRootGround, planRoots, ROOM_MESSAGES, ROOM_THINGS, roomHolding, ROOT_GROUND, type Spot, writeInRoom } from '../src/engine/world/index.ts';
 import { STEP_UP } from '../src/engine/physics/walker.ts';
 
-const { rooms } = planRoots();
+const plan = planRoots();
+const { rooms } = plan;
 const load = hurried(loadRootsPatiently());
 const ground = layRootGround(load.skin);
 const PACE = 0.4;
@@ -65,7 +66,7 @@ for (const room of rooms) {
 
   test(`${name}: no grass grows in it`, () => {
     const signed = new Int8Array(load.vertices);
-    const lawn = { ...load.skin, levelAt: (corner: number) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms };
+    const lawn = { ...load.skin, levelAt: (corner: number) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at };
     const near = load.tiles.filter(({ centre, radius: wide }) => Math.hypot(...centre.map((metres, axis) => metres - heart[axis]!)) < wide + radius + 4);
     const sown = near.map((tile) => sowTile(lawn, tile));
     assert.ok(sown.some(({ length }) => length > 0), 'grass grows round it');

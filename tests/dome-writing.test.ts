@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/index.ts';
 import { loadCavePatiently, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
-import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, shapeCave, SIGNS, type WallSign, WRITTEN_DOME, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
+import { CHAMBERS, clearOfWriting, DOME_PASSAGES, growCaveLife, layCaveFloorPatiently, planCave, planGallery, shapeCave, SIGNS, type WallSign, WRITTEN_DOME, writeInGallery, writeInHallway, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const signs = writeOnDome(shape);
@@ -53,7 +53,7 @@ test('the dome keeps most of its lianas after room is made for the passages', ()
 
 test('the paint of all the writing lies on the drawn rock, one piece to a passage, and stays cheap', () => {
   const { writing, bookShadow } = hurried(loadCavePatiently());
-  const written = [...writeOnWalls(shape), ...signs];
+  const written = [...writeOnWalls(shape), ...writeInHallway(shape), ...signs, ...writeInGallery(planGallery(), shape.plan.gallery)];
   assert.equal(writing.runs.length, new Set(written.map(({ message }) => message)).size);
   assert.ok(writing.vertices.length / WRITING_VERTEX_FLOATS / 3 < 30 * written.length);
   assert.ok(writing.vertices.every(Number.isFinite) && bookShadow.length > 0);

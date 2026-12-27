@@ -30,6 +30,7 @@ import { createRootsPass } from './roots-pass.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
+import { createCluePass } from './clue-pass.ts';
 import { castingTogether, createTimberPass, createTimberShade } from './timber-pass.ts';
 import { createTimberShelf } from './timber-shelf.ts';
 import type { Timberwork } from '../world/timberwork.ts';
@@ -215,6 +216,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const nightwings = part('nightwings', () => createNightwingPass(device, world, seed));
   yield;
   const boats = part('boats', () => createRowboatPass(device, world, seed));
+  const clues = part('clues', () => createCluePass(device, world, seed));
   const glider = part('glider', () => createGliderPass(device, world, seed));
   const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, seed));
   const timber = part('timber', () => createTimberPass(device, world, seed, timberShelf, ways.timber.sites));
@@ -302,7 +304,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -344,6 +346,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     whales.strike(view.struck);
     creatures.upload(view.creatureCapsules, view.creatureCapsuleCount);
     boats.upload(view.boats);
+    clues.upload(view.clues);
     timberShelf.upload(view.timber);
     if (view.dug.revision === dugShown) return;
     dugShown = view.dug.revision;
@@ -361,6 +364,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     openCaves: (load) => {
       riftShelf.fill(load.rift);
       caves.fill(load);
+      const signs = { picture: bookShelf.signs()!, sampler: bookShelf.sampler };
+      clues.ink(signs);
+      interior.ink(signs);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     openRoots: roots.fill,

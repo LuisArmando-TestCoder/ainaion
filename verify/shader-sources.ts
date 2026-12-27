@@ -1,10 +1,13 @@
+import { clueOnRoot } from '../src/engine/world/clues/clue-walls.ts';
+import { clueStoneWgsl } from '../src/engine/gpu/shaders/clue-stone.wgsl.ts';
+import { shipInkWgsl } from '../src/engine/gpu/shaders/ship-ink.wgsl.ts';
 import { FLOATING_BOOK_WGSL } from '../src/engine/gpu/shaders/book.wgsl.ts';
 import { heldBookWgsl } from '../src/engine/gpu/shaders/held-book.wgsl.ts';
 import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.ts';
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
-import { ROOM_CHISEL_WGSL, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
@@ -118,7 +121,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'cave air': CAVE_AIR_WGSL,
   'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED)),
   'room lamps': roomLampWgsl(ROOMS_PLANNED),
-  'room writing': ROOM_WRITING_WGSL,
+  'room writing': roomWritingWgsl(clueOnRoot(planRoots()).at),
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   'root mist': ROOTS_AIR_WGSL,
@@ -157,6 +160,8 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'ship drag': shipDragWgsl(),
   'great ship': greatShipWgsl(SEED),
   'ship interior': shipInteriorWgsl(SEED),
+  'ship interior writing': shipInkWgsl(SEED),
+  clues: clueStoneWgsl(SEED),
   'ship interior laid': INTERIOR_LAY_WGSL,
   plumes: plumeWgsl(SEED, 0.05),
   traces: traceWgsl(SEED),

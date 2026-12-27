@@ -655,6 +655,7 @@ pertine
 pesante
 peso
 petra
+petras
 phosphoro
 physica
 physics

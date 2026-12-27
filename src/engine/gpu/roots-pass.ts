@@ -16,7 +16,8 @@ import type { CloudNoise } from './cloud-noise.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ROOTS_AIR_WGSL, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
-import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from './shaders/rooms.wgsl.ts';
+import { clueOnRoot } from '../world/clues/clue-walls.ts';
+import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import type { FrameView } from './view.ts';
@@ -42,7 +43,8 @@ export interface RootsPass {
 
 export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space, carving }: RootsView): RootsPass {
   const label = 'stone roots';
-  const { rooms } = planRoots();
+  const plan = planRoots();
+  const { rooms } = plan;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const frame = device.createBuffer({ label, size: ROOTS_FRAME.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const frameData = new Float32Array(ROOTS_FRAME.floats);
@@ -103,7 +105,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   });
   const signLayout = device.createBindGroupLayout({ label: 'room writing', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const signSampler = device.createSampler({ label: 'room writing', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 });
-  const writingModule = device.createShaderModule({ label: 'room writing', code: ROOM_WRITING_WGSL });
+  const writingModule = device.createShaderModule({ label: 'room writing', code: roomWritingWgsl(clueOnRoot(plan).at) });
   const writing = renderPipeline(device, {
     label: 'room writing',
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, signLayout] }),
@@ -150,7 +152,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     forget: (scene) => screens.delete(scene),
     fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar }) => {
       const signed = new Int8Array(vertices);
-      const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms });
+      const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
         meadow,
         strands: keptIn(strands),

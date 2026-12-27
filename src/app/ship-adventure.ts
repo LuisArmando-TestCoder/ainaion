@@ -96,6 +96,7 @@ export interface ShipAdventure {
   readonly marks: () => Marked | null;
   readonly forceCollision: () => void;
   readonly wreckAt: () => Vec3 | null;
+  readonly fallenAt: () => Vec3 | null;
   readonly greatShipNear: (being: Vec3) => Vec3 | null;
   readonly greatShipPose: () => Pose | null;
   readonly raiseGreatShip: (metres: number) => void;
@@ -276,6 +277,7 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     return !hasBeenInside && cockpit.seatedFor() > ADVENTURE.tellsWayIn ? 'Preme V pro entrar in le cabina.' : null;
   };
 
+  const wreckAt = (): Vec3 | null => (journey.story().chapter === 'calm' || journey.story().chapter === 'meeting' ? null : (company.stage() === 'ground' ? cockpit.craft()?.at : null) ?? journey.wreckAt());
   return {
     record: () => {
       const told = journey.record();
@@ -410,7 +412,8 @@ export function createShipAdventure({ hold, flock, world, space, standOnDeck, st
     forceCollision: () => {
       [isForced, askedAt, calledAt] = [true, now, now];
     },
-    wreckAt: () => (journey.story().chapter === 'calm' || journey.story().chapter === 'meeting' ? null : (company.stage() === 'ground' ? cockpit.craft()?.at : null) ?? journey.wreckAt()),
+    wreckAt,
+    fallenAt: () => (journey.story().chapter === 'falling' ? null : wreckAt()),
     greatShipNear: (from) => {
       if (!cockpit.isOwned()) {
         const landing = nearestLanding(world.landing, from, GREAT_SHIP.room, ADVENTURE.greatShipFrom);

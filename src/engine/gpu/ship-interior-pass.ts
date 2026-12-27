@@ -9,6 +9,7 @@ import { ABOARD_FLOATS, INTERIOR_LAY_WGSL, INTERIOR_PAINTS_EACH, shipInteriorWgs
 import { PRISM_FLOATS, verticesOf } from './ship-pass.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { WorldResources } from './world-resources.ts';
+import { createShipInk, SHIP_SAMPLES, type SignsShown } from './ship-ink.ts';
 
 export interface InteriorBuilt {
   readonly name: string;
@@ -32,6 +33,7 @@ export interface InteriorShown {
 
 export interface ShipInteriorPass {
   readonly upload: (shown: InteriorShown | undefined) => void;
+  readonly ink: (signs: SignsShown) => void;
   readonly drawThroughHatch: (pass: GPURenderPassEncoder) => number;
   readonly drawAround: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => number;
   readonly forget: (scene: SceneTargets) => void;
@@ -40,7 +42,7 @@ export interface ShipInteriorPass {
 
 const FORMS = Object.keys(PRISM_SIDES) as PrismForm[];
 const PAINTS = Object.keys(INTERIOR_PAINTS) as InteriorPaint[];
-const SAMPLES = 4;
+const SAMPLES = SHIP_SAMPLES[1];
 const QUICKEST = 3;
 
 export function interiorFloats(shapes: readonly InteriorShape[]): InteriorBuilt['floats'] {
@@ -76,7 +78,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const module = device.createShaderModule({ label, code: shipInteriorWgsl(seed) });
   const aboard = device.createBuffer({ label, size: ABOARD_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const pipelines = ([1, SAMPLES] as const).map((count) => FORMS.map((form) => renderPipeline(device, {
+  const pipelines = SHIP_SAMPLES.map((count) => FORMS.map((form) => renderPipeline(device, {
     label: `${label} ${form}s, ${count === 1 ? 'through the hatch' : 'all around'}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
     vertex: { module, entryPoint: 'insideVertex', constants: { sides: PRISM_SIDES[form] } },
@@ -106,6 +108,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
   });
+  const writing = createShipInk(device, world, seed, aboard);
   const held = new Map<string, Held>();
   const targets = new Map<SceneTargets, Targets>();
   const floats = new Float32Array(ABOARD_FLOATS);
@@ -140,7 +143,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
     targets.set(scene, made);
     return made;
   };
-  const drawSections = (pass: GPURenderPassEncoder, forms: typeof throughHatch): number => {
+  const drawSections = (pass: GPURenderPassEncoder, forms: typeof throughHatch, samples: 1 | typeof SAMPLES): number => {
     pass.setBindGroup(0, world.group);
     let triangles = 0;
     FORMS.forEach((form, index) => {
@@ -155,10 +158,11 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
         }
       }
     });
-    return triangles;
+    return triangles + writing.draw(pass, samples);
   };
 
   return {
+    ink: writing.ink,
     upload: (next) => {
       shown = next;
       const wanted = new Map(next?.sections.map((section) => [section.name, section]));
@@ -170,7 +174,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
       device.queue.writeBuffer(aboard, 0, floats);
       device.queue.writeBuffer(veil, 0, new Float32Array([next.passage[1] > 0 ? next.passage[1] : 1, 0, 0, 0]));
     },
-    drawThroughHatch: (pass) => (shown && !shown.isInside ? drawSections(pass, throughHatch) : 0),
+    drawThroughHatch: (pass) => (shown && !shown.isInside ? drawSections(pass, throughHatch, 1) : 0),
     drawAround: (encoder, scene, output, region) => {
       if (!shown?.isInside) return 0;
       const { drawn, depth, smooth, group } = targetsFor(scene);
@@ -180,7 +184,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
         depthStencilAttachment: { view: depth, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' },
       });
       confine(pass, region, output);
-      const triangles = drawSections(pass, allAround);
+      const triangles = drawSections(pass, allAround, SAMPLES);
       pass.end();
       const laying = encoder.beginRenderPass({ label: 'interior laid', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }], depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } });
       confine(laying, region, output);
