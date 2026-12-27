@@ -7,8 +7,8 @@ import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { caveGrowths, GROWTH_FLOATS } from '../src/engine/mesh/index.ts';
-import { CAVERN, createCaverns, createSimulation, createWalker, type Ground, PACES, stepWalker } from '../src/engine/physics/index.ts';
-import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVERN, createCaverns, createHighland, createSimulation, createWalker, type Ground, PACES, stepWalker, withHighland } from '../src/engine/physics/index.ts';
+import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, rootSpace, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -393,4 +393,17 @@ test('the hold at the mouth lies behind the door, so whoever walks out while it 
     return crossingOf({ near: pass, far: space.door }, before, walked.walker().position) !== null;
   });
   assert.ok(isCarried);
+});
+
+test('the rift that stands on the land above never raises the floor of the caves, wherever the being lands in them', () => {
+  const highland = createHighland(rootSpace(site));
+  highland.raise();
+  const joined = withHighland(caverns, highland);
+  for (const [x, z] of way) {
+    const at = caverns.placeAt([x, z])!;
+    joined.attend(at);
+    for (const standing of [undefined, () => at]) {
+      assert.equal(joined.withCaves(land, standing).under(at).radius, caverns.withCaves(land, standing).under(at).radius, `the floor is raised at ${[x, z].map((metres) => metres.toFixed(1))}`);
+    }
+  }
 });
