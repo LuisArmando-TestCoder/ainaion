@@ -149,7 +149,7 @@ fn baredByRivers(up: vec3f) -> f32 {
   return 1.0 - smoothstep(${f(L.bare.from)}, ${f(L.bare.to)}, near.metres + ${f(L.bare.frays)} * gradientNoise3(up * ${f(radius / L.bare.frayMetres)}, ${(seed + 540) >>> 0}u));
 }
 
-fn mossedByFalls(up: vec3f) -> f32 {
+fn mossedByWater(up: vec3f) -> f32 {
   let near = riverNear(up);
   if (near.metres >= ${f(L.mossed.to)}) {
     return 0.0;
@@ -171,9 +171,9 @@ fn offRivers(up: vec3f) -> f32 {
       return near ? shaped(height, near) : height;
     }, wgsl),
     cover: twin('baredByRivers', bareAt, wgsl),
-    mossed: twin('mossedByFalls', (up, seed) => {
+    mossed: twin('mossedByWater', (up, seed) => {
       const near = nearTo(up, seed);
-      return near ? near.at[FIELD.byFall] * (1 - smoothstep(L.mossed.from, L.mossed.to, near.metres)) : 0;
+      return near ? near.at[FIELD.walled] * (1 - smoothstep(L.mossed.from, L.mossed.to, near.metres)) : 0;
     }, wgsl),
     dry: twin('offRivers', (up, seed) => {
       const near = nearTo(up, seed);

@@ -136,6 +136,16 @@ const sceneOf = (name) => {
     const over = ([x, high, z]) => inRoots([x, plainAt(x, z) + high, z]);
     return { stand: [stand[0], plainAt(...stand) + 3, stand[1]], face: [-0.4, 0, 1], eye: over(eye), target: over(target) };
   }
+  if (kind === 'oaks') {
+    const planet = buildPlanet(WORLD_SEED, volunaAt({ up, across, inward, foot }));
+    const { up: at, toward } = planet.recipe.places(WORLD_SEED)['giant-forest'];
+    const over = (metres, high) => {
+      const way = normalize(add(at, scale(toward, metres / planet.recipe.shape.radius)));
+      return scale(way, surfaceRadius(planet, way) + high);
+    };
+    const [from, high] = [[90, 0], [130, 0], [60, 14]][Number(n)];
+    return { stand: over(from, 0.6), eye: over(from - 4, 2.2 + high), target: over(from + 14, high ? 4 : 3), isWorld: true };
+  }
   if (kind === 'fall') {
     const { foot: pool, toward, drop } = highestFalls()[Number(n)];
     const upHere = normalize(pool);

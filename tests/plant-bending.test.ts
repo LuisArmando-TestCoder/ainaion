@@ -49,7 +49,7 @@ test('bushes and low plants bend for the being, trees and stones stand firm', ()
   const foot: Vec3 = [0, FIRST_PLANET.shape.radius, 0];
   const crownlessOf = (kind: string): number => {
     const lists = createWoodLists();
-    lists.sort([{ middle: foot, reach: 9, plants: [{ wood: 'flowering thicket', kind, up: [0, 1, 0], foot, size: 1, own: 0 }] }], [], { eye: [0, foot[1] + 2, 4], planes: [], detail: 1 }, models);
+    lists.sort([{ middle: foot, reach: 9, plants: [{ wood: 'flowering thicket', kind, up: [0, 1, 0], foot, size: 1, wide: 1, full: 1, own: 0 }] }], [], { eye: [0, foot[1] + 2, 4], planes: [], detail: 1 }, models);
     return lists.plants()[CROWN_SLOT]!;
   };
   [...Object.keys(BUSHES), 'fern', 'lupin'].forEach((kind) => assert.equal(crownlessOf(kind), CROWNLESS.yields, kind));
