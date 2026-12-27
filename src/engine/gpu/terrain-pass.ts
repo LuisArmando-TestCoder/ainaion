@@ -6,7 +6,7 @@ import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { GIANT_PRINT, giantPrintHeight, giantPrintPlace, giantPrintsIn } from '../world/giant-print.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import { isTiled } from '../world/ground-tiles.ts';
-import { isOpenAt, type PlanetPlan } from '../world/planet-recipe.ts';
+import { isClosedFrom, isOpenAt, type PlanetPlan } from '../world/planet-recipe.ts';
 import type { PlanetShape } from '../world/terrain-params.ts';
 import type { GroundPiece } from './ground-bake.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -130,8 +130,9 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       pass.setBindGroup(0, world.group);
       pass.setIndexBuffer(indices, 'uint32');
       const distance = Math.hypot(...camera);
+      const isShut = isClosedFrom(plan, camera);
       const nearestFirst = world.ground.pieces()
-        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes) && !isWhollyOpen(piece))
+        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes) && (isShut || !isWhollyOpen(piece)))
         .map((piece) => ({ index: piece.index, gap: distanceToChunk(shape, piece, camera) }))
         .sort((a, b) => a.gap - b.gap);
       let triangles = 0;

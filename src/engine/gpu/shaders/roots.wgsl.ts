@@ -11,7 +11,7 @@ import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
 import { ROOT_STONE } from '../../world/roots/root-shape.ts';
 import { LAND_REACHES_IN_WGSL } from '../../world/planets/voluna.ts';
-import { ALOFT } from '../../world/roots/surface-light.ts';
+import { ALOFT, SEEN_UNTIL } from '../../world/roots/surface-light.ts';
 import { FILM_WGSL, mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -725,7 +725,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let belt = beltOver(direction, metres, jitter);
   let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
   let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
-  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots)), mist.rgb, mist.a);
+  let shut = step(${f(SEEN_UNTIL)}, length(frame.camera.xyz) - FILM_RADIUS);
+  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * (1.0 - shut)), mist.rgb, mist.a * (1.0 - shut));
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
@@ -738,7 +739,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   }
   toPlain *= 1.0 - shines;
   let isOpened = step(landReachesIn(local.xz), -max(outOfStone.x, outOfStone.y));
-  toPlain *= isOpened;
+  toPlain *= isOpened * (1.0 - shut);
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);

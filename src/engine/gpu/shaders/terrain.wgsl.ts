@@ -323,7 +323,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)${isOpenWgsl(plan, 'normalize(p)')}) {
+  if (isPrintedOver || cutAway(p) || openedAt(p)${isOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

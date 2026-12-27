@@ -9,6 +9,7 @@ import { distanceBetween } from '../../math/vec3.ts';
 export const SURFACE_LIGHT = { opensFrom: 110, opensTo: 14, saltAsWater: 0.7 } as const;
 
 export const ALOFT = [500, 3000] as const;
+export const SEEN_UNTIL = 480;
 
 export interface SurfaceLight {
   readonly open: number;

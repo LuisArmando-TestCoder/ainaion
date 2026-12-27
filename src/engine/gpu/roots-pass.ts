@@ -18,7 +18,7 @@ import { GORGE } from '../world/roots/gorge.ts';
 import { RIFT_SALT, SALAR } from '../world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../world/world.wgsl.ts';
 import { createCoastPicture } from './coast-bake.ts';
-import { ALOFT, surfaceLight } from '../world/roots/surface-light.ts';
+import { SEEN_UNTIL, surfaceLight } from '../world/roots/surface-light.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
@@ -238,7 +238,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && !isPainted(tile) && distanceBetween(tile.centre, eye) < (isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
-      if (smoothstep(...ALOFT, eye[1] - SALAR.level) > ROOTS_LOOK.far.solidsUntil) return floating.draw(pass, eye, planes);
+      if (eye[1] - SALAR.level > SEEN_UNTIL) return 0;
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');

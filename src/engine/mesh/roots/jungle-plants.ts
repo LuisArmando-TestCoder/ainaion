@@ -4,7 +4,7 @@ import type { JungleKind } from '../../world/roots/jungle.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 
 export const JUNGLE_VERTEX_FLOATS = 8;
-export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4 } as const;
+export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, cane: 5 } as const;
 export const MATTER_STEP = 32;
 
 export const GIANTS = {
@@ -184,7 +184,7 @@ function fern(isNear: boolean): PlantBody {
     const share = piece / (isNear ? 6 : 2);
     return [0.35 * share * share, tall * share - (piece === 0 ? 0.3 : 0), 0.1 * share];
   });
-  body.tube(stem, stem.map((_, piece) => 0.2 - 0.06 * (piece / (stem.length - 1)) + (piece === 0 ? 0.08 : 0)), isNear ? 6 : 3, (share) => ({ matter: 'bark', shade: 0.5 + 0.4 * share }));
+  body.tube(stem, stem.map((_, piece) => 0.2 - 0.06 * (piece / (stem.length - 1)) + (piece === 0 ? 0.08 : 0)), isNear ? 6 : 3, (share) => ({ matter: 'cane', shade: 0.6 + 0.4 * share }));
   const { below, girths, rises } = TREE_FERN.crown;
   const crown = girths.map((_, piece): Vec3 => [top[0], tall - below + (rises + below) * (piece / (girths.length - 1)), top[2]]);
   body.tube(crown, girths, isNear ? 6 : 3, (share) => ({ matter: 'fern', shade: 0.55 + 0.35 * share }));

@@ -11,6 +11,7 @@ export const JUNGLE_LOOK = {
   leaf: { tipShare: [0.15, 0.7] },
   fern: { tipShare: 0.45 },
   greenGlow: 0.9,
+  cane: { rings: 30, tilts: 0.7, wanders: 1.7, relief: 1.6, scar: [0.035, 0.028, 0.018], old: [0.13, 0.1, 0.05], young: [0.1, 0.14, 0.04] },
   wet: { darkens: 0.8, sheen: 0.07, glint: 0.25, tight: 64, rim: 4, atMost: 0.1 },
   bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
   beard: [0.1, 0.11, 0.04],
@@ -25,7 +26,7 @@ export const JUNGLE_LOOK = {
   parts: { fullBy: 1.1, bows: 0.45, sightWide: 2.1, sightFrom: 0.06, sidesFrom: [0.1, 0.7], giantsSeenFrom: 200 },
 } as const;
 
-const { shines, folds, glows, leaf, petal, foliage, wet } = JUNGLE_LOOK;
+const { shines, folds, glows, leaf, petal, foliage, wet, cane } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -90,6 +91,11 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter);
 }
 
+fn caneSwell(ring: f32) -> f32 {
+  let within = fract(ring);
+  return smoothstep(0.0, 0.16, within) * (1.0 - smoothstep(0.82, 1.0, within));
+}
+
 @fragment
 fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   if (cutAway(in.world)) {
@@ -98,7 +104,7 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   }
   let away = distance(frame.camera.xyz, in.world);
   let close = 1.0 - smoothstep(15.0, 60.0, away);
-  let n = normalize(in.normal);
+  var n = normalize(in.normal);
   let speckle = mix(0.5, grainAt(in.local * 0.8) * 0.5 + grainAt(in.local.zxy * 2.9) * 0.5, close);
   let patches = grainAt(vec3f(in.local.x, 0.0, in.local.z) * ${f(foliage.patch)} + 0.3);
   let deep = ${vec3([...foliage.deep])} * (0.6 + 0.8 * patches);
@@ -110,6 +116,13 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   if (${isMatter('bark')}) {
     let mossy = smoothstep(0.25, 0.75, n.y * 0.55 + grainAt(in.local * vec3f(0.21, 0.09, 0.21)) + 0.12);
     paint = mix(${vec3([...JUNGLE_LOOK.bark])}, ${vec3([...JUNGLE_LOOK.moss])}, mossy) * (0.35 + 1.3 * speckle);
+    lets = 0.0;
+  } else if (${isMatter('cane')}) {
+    let ring = in.paint.z * ${f(cane.rings)} + (grainAt(in.local * ${f(cane.wanders)}) - 0.5) * ${f(cane.tilts)};
+    let swell = caneSwell(ring);
+    n = normalize(n + vec3f(0.0, 1.0, 0.0) * (caneSwell(ring - 0.04) - caneSwell(ring + 0.04)) * ${f(cane.relief)} * mix(0.35, 1.0, close));
+    let fibre = 0.8 + 0.4 * grainAt(in.local * vec3f(9.0, 0.6, 9.0));
+    paint = mix(${vec3([...cane.scar])}, mix(${vec3([...cane.old])}, ${vec3([...cane.young])}, smoothstep(0.55, 1.0, in.paint.z)), swell) * fibre * (0.7 + 0.5 * speckle);
     lets = 0.0;
   } else if (${isMatter('leaf')}) {
     let vein = close * (1.0 - smoothstep(0.0, 0.14, abs(fract(in.paint.z * 5.0) - 0.5)));

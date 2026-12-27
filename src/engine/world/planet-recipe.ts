@@ -62,6 +62,7 @@ export interface PlanetRecipe {
   readonly isUninhabited?: boolean;
   readonly stripes?: Stripes;
   readonly openings?: readonly Reading[];
+  readonly closedFrom?: number;
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
   readonly sunlight: Tint;
@@ -99,6 +100,8 @@ fn surfaceHeight(p: vec3f) -> f32 {
 }
 `;
 
-export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string): string => (openings.length > 0 ? ` || ${mostOfWgsl(openings, up)} > ${OPEN_FROM}` : '');
+export const isOpenWgsl = ({ recipe: { openings = [], closedFrom } }: PlanetPlan, up: string, eye?: string): string => (openings.length > 0 ? ` || (${mostOfWgsl(openings, up)} > ${OPEN_FROM}${closedFrom !== undefined && eye !== undefined ? ` && length(${eye}) < ${closedFrom.toFixed(1)}` : ''})` : '');
+
+export const isClosedFrom = ({ recipe: { closedFrom } }: PlanetPlan, eye: Vec3): boolean => closedFrom !== undefined && Math.hypot(...eye) >= closedFrom;
 
 export const isOpenAt = ({ recipe: { openings = [] }, seed }: PlanetPlan, up: Vec3): boolean => mostOf(openings, up, seed) > OPEN_FROM;

@@ -12,7 +12,8 @@ import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { planRoots } from '../roots/root-plan.ts';
-import { PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
+import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
+import { SEEN_UNTIL } from '../roots/surface-light.ts';
 import type { SaltLand } from '../salt-land.ts';
 import { SURFACE_VIEWS } from '../roots/surface-views.ts';
 import { ROOT_STONE } from '../roots/root-shape.ts';
@@ -293,6 +294,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     hasGardens: false,
     isUninhabited: true,
     openings: [opening],
+    closedFrom: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL,
     woodsOpen,
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
