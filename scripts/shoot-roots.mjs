@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { FAR_PLAIN, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -36,6 +37,18 @@ const chosenViews = (all, heart, wide, tall, inTo) => {
   const reach = ([x, y, z]) => add(heart, [x * wide, y * tall, z * wide]);
   return [[heart, add(heart, [0, 2, 0]), reach(chosen)], [add(heart, scale(inTo, 2)), add(heart, add(scale(inTo, 0.5), [0, 1.1, 0])), add(heart, scale(inTo, -0.1))]];
 };
+const BRIDGE_VIEWS = [
+  [[-226, 19, 20], [-176, 10, -1], [-200, 5, 0]],
+  [[-75, 6, 1.6], [-20, 8, -1], [-70, 6, 0]],
+  [[-34, -5, 72], [14, -12, 0], [-20, 6, 0]],
+  [[-40, 22, 46], [2, 20, 0], [-20, 6, 0]],
+  [[-3.4, 14.6, 9.2], [3.6, 16.6, 13], [0, 6, 10.7]],
+  [[1.4, 6.4, 12.6], [-1.6, 16, 8.4], [0, 6, 10.7]],
+  [[-45, 6, 2.6], [-39, 4.6, 5.8], [-46, 6, 0]],
+  [[-198, 7, 9], [-184, 1, 0], [-200, 5, 0]],
+  [[196, 4, 8], [176, 0.5, -1], [200, 3, 0]],
+  [[-1.2, 7.2, 8.1], [1.6, 10.9, 14.9], [0, 6, 10.7]],
+];
 const sceneOf = (name) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
   if (kind === 'entry') return { stand: [0, 0.5, 9], face: [0, 0, 1] };
@@ -93,6 +106,12 @@ const sceneOf = (name) => {
     const beyond = (metres, on, high) => [x + out[0] * metres + out[1] * on, plainAt(x, z) + high, z + out[1] * metres + out[0] * on];
     return { stand: beyond(12, 0, 0.6), face: [out[1], 0, out[0]], eye: inRoots(beyond(14, 0, 5)), target: inRoots(beyond(-4, 60, 1)) };
   }
+  if (kind === 'bridge') {
+    const { foot: middle, ahead, up: over, aside } = greatBridgeIn({ across, up, inward });
+    const on = ([front, high, side]) => add(middle, add(scale(ahead, front), add(scale(over, high), scale(aside, side))));
+    const [from, to, stands = [0, 6, 0]] = BRIDGE_VIEWS[Number(n)];
+    return { stand: undefined, perch: on(stands), way: ahead, eye: on(from), target: on(to), land: true };
+  }
   if (kind === 'great') {
     const spot = (z, high = 0, aside = 0) => { const x = passageAt(z).x + aside; return [x, greatFloor(x, z) + high, z]; };
     const winding = (share, high) => { const { points } = planRoots().descent; const i = Math.floor(share * (points.length - 2)); return [points[i], points[i + 1]].map(({ at, girth }) => add(at, [0, girth * 0.3 + high, 0])); };
@@ -118,7 +137,7 @@ for (const name of chosen.split(',')) {
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
   while (wait < DAY_SECONDS && !(process.env.NIGHT ? h(now + wait) <= -0.5 : h(now + wait) >= 0.5)) wait += 1;
-  const placed = { stand: s.stand && inRoots(s.stand), face: s.face && add(scale(across, s.face[0]), scale(inward, s.face[2])), eye: s.eye, target: s.target, cuts: s.cuts, wait };
+  const placed = { stand: s.perch ?? (s.stand && inRoots(s.stand)), face: s.way ?? (s.face && add(scale(across, s.face[0]), scale(inward, s.face[2]))), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);
     if (shot.stand) w.perchAt(shot.stand, shot.face); else w.standAt(shot.target);

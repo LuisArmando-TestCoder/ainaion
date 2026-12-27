@@ -6,7 +6,7 @@ import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
-import { add, dot, length as metres, normalize, scale } from '../math/vec3.ts';
+import { add, dot, length as metres, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
@@ -29,9 +29,10 @@ import type { RootsView } from '../world/roots/root-view.ts';
 import { overFilm, surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
-import { createBridgeShelf } from './bridge-works.ts';
+import { createBridgeShelf, createMasonryShelf } from './bridge-works.ts';
+import { createMasonryPass } from './masonry-pass.ts';
 import { createRiverPass } from './river-pass.ts';
-import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
+import { createMountainWorksPass, createWorksShade, createWorksShelf, drawnTogether } from './mountain-works-pass.ts';
 import { DAY_SECONDS } from '../world/sky.ts';
 import { bankOf, mistOn, type PlanetWoods } from '../world/woodland/index.ts';
 import type { Whale } from '../world/space-whale.ts';
@@ -134,7 +135,7 @@ export interface Renderer {
   readonly furnish: () => Patient<void>;
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
-  readonly openRoots: (load: RootLoad) => void;
+  readonly openRoots: (load: RootLoad, restOn: (point: Vec3) => Vec3) => void;
   readonly isRiftOpen: () => boolean;
   readonly areRootsOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
@@ -223,8 +224,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roads ?? [], seed);
   const beyondRivers = part('rivers', () => createRiverPass(device, onVoluna, ways.beyondRoots));
-  const beyondBridges = part('mountain works', () => createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf));
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
+  const masonryShelf = createMasonryShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], seed);
+  const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf)]));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createWorksShade(device, treeShadeMap, masonryShelf), createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, planet, worksShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
@@ -418,7 +420,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       interior.ink(signs);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
-    openRoots: roots.fill,
+    openRoots: (load, restOn) => {
+      roots.fill(load);
+      bridgeShelf.layRoads((ways.beyondRoots.recipe.trails?.roads ?? []).map((line) => line.map(restOn)));
+    },
     isRiftOpen: () => hasArrived('stone roots') && hasArrived('cave mouth'),
     areRootsOpen: () => hasArrived('stone roots') && roots.isFilled(),
     carry: finish.carry,

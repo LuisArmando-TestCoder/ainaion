@@ -478,11 +478,12 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     }
     return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
       const stone = roots.drawSolids(pass, seen);
-      if (!showsLand) return stone;
+      if (!hasLandBeyond) return stone;
+      const built = beyondBridges.draw(pass, looking);
+      if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
       if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
-      const built = beyondBridges.draw(pass, looking) + beyondRivers.draw(pass, looking);
-      return stone + land + built + (showsWoods ? beyondWoods.draw(pass) : 0);
+      return stone + land + built + beyondRivers.draw(pass, looking) + (showsWoods ? beyondWoods.draw(pass) : 0);
     }, roots.isInhabited)(shot);
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {

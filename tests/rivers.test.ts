@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, normalize, scale } from '../src/engine/math/vec3.ts';
-import { bridgeMesh } from '../src/engine/mesh/bridges/index.ts';
+import { masonryMesh, timberMesh } from '../src/engine/mesh/bridges/index.ts';
 import { riverBody, RIVER_MESH } from '../src/engine/mesh/river-mesh.ts';
-import { BRIDGE_LEVELS, bridgeBetween, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
+import { BRIDGE_LEVELS, bridgeBetween, isMasonry, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
 import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
 import { clearingsIn } from '../src/engine/world/clearings.ts';
 import { heightOf } from '../src/engine/world/planet-recipe.ts';
@@ -102,9 +102,10 @@ test('the world has a bridge of every level, and each level is built of far more
   assert.deepEqual([...standing].toSorted(), BRIDGE_LEVELS.map(({ name }) => name).toSorted());
   const triangles = [6, 13, 24, 55, 330].map((span) => {
     const bridge = bridgeBetween([-span / 2, 4600, 0], [span / 2, 4600, 0], 24);
-    const { whole, fine } = bridgeMesh(bridge, 1);
     assert.equal(bridge.level, levelFor(bridge.long));
-    return (whole.length + fine.length) / 30;
+    if (!isMasonry(bridge)) return timberMesh(bridge, 1).length / 30;
+    const { whole, detail, fine } = masonryMesh(bridge, 1);
+    return (whole.length + detail.length + fine.length) / 30;
   });
   triangles.slice(1).forEach((count, index) => assert.ok(count > triangles[index]! * 1.4, `${count} triangles after ${triangles[index]}`));
   assert.ok(triangles.at(-1)! > triangles[0]! * 50);

@@ -1,6 +1,6 @@
-/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; under a bridge there is no path; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to a river gets a bridge from rim to rim, and how great it is follows from the gap alone (bridges/bridge-levels.ts). `great` is the bridge over the great rift with the roads that lead to it. `topAt` says how high one stands on any of them. */
+/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; under a bridge there is no path; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to a river gets a bridge from rim to rim, and how great it is follows from the gap alone (bridges/bridge-levels.ts). `great` is the bridge over the great rift with the roads that lead to it. `groundOf` is what the feet find on any of them. */
 import { dot, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { type Bridge, bridgeBetween, deckTopAt, standsClear } from '../bridges/index.ts';
+import { type Bridge, bridgeBetween, type BridgeGround, bridgeGround, standsClear } from '../bridges/index.ts';
 import { heightOf, type PlanetRecipe, type Reading, twin } from '../planet-recipe.ts';
 import { countryWgsl, directionIn, flatIn } from '../rivers/country.ts';
 import { type LineIndex, lineIndexOf, type LinePoint } from '../rivers/line-index.ts';
@@ -17,7 +17,7 @@ export interface TrailLand {
   readonly bridgesOf: (seed: number) => readonly Bridge[];
   readonly roads: readonly (readonly Vec3[])[];
   readonly isClearOfBridges: (up: Vec3, metres: number, seed: number) => boolean;
-  readonly topAt: (up: Vec3, seed: number) => number;
+  readonly groundOf: (seed: number) => BridgeGround;
 }
 
 export interface TrailCountry {
@@ -98,6 +98,6 @@ fn trailMetresIn(up: vec3f) -> f32 {
 }
 `),
     isClearOfBridges: (up, metres, seed) => foundFor(seed).bridges.every((bridge) => standsClear(bridge, up, metres)),
-    topAt: (up, seed) => foundFor(seed).bridges.reduce((top, bridge) => Math.max(top, deckTopAt(bridge, up)), Number.NEGATIVE_INFINITY),
+    groundOf: (seed) => bridgeGround(foundFor(seed).bridges),
   };
 }

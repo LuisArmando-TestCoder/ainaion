@@ -108,6 +108,8 @@ import { templeWgsl } from '../src/engine/gpu/shaders/temple.wgsl.ts';
 import { sunShaftsWgsl } from '../src/engine/gpu/shaders/hall-shafts.wgsl.ts';
 import { hallDayWgsl } from '../src/engine/gpu/shaders/hall-day.wgsl.ts';
 import { STAINED_GLASS_WGSL } from '../src/engine/gpu/shaders/stained-glass.wgsl.ts';
+import { masonryWgsl } from '../src/engine/gpu/shaders/masonry.wgsl.ts';
+import { STONE_BAKE_WGSL } from '../src/engine/gpu/shaders/stone-bake.wgsl.ts';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
 import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
@@ -139,6 +141,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'hyperdrive sky': farSkyWgsl(plan),
   rocks: rockWgsl(plan),
   'mountain works': mountainWorksWgsl(plan),
+  masonry: masonryWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
+  'stone faces': STONE_BAKE_WGSL,
   rivers: riverWgsl(plan),
   temples: templeWgsl(plan),
   'hall shafts': sunShaftsWgsl(plan),

@@ -3,7 +3,7 @@ import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { block, finished, type Paint, type Place, WORK_PAINT, type Works } from '../work-shapes.ts';
 
-export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, buried: 0.45, frays: 0.14 } as const;
+export const ROAD = { stones: 3, wide: 2.5, half: [0.3, 0.52], stands: 0.05, buried: 0.45, frays: 0.14, shade: [0.28, 0.48] } as const;
 
 export interface RoadPiece {
   readonly mesh: Float32Array<ArrayBuffer>;
@@ -33,7 +33,7 @@ export function roadPiece(line: readonly Vec3[], seed: number): RoadPiece {
       const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
       const place: Place = (x, y, z) => localOf(add(add(at, scale(normalize(at), y)), add(scale(along, x * cos - z * sin), scale(beside, x * sin + z * cos))));
       const [least, most] = ROAD.half;
-      const shade = 0.7 + 0.4 * dice();
+      const shade = ROAD.shade[0] + (ROAD.shade[1] - ROAD.shade[0]) * dice();
       block(works, place, { at: [0, -ROAD.buried, 0], half: [least + (most - least) * dice(), least + (most - least) * dice()], tall: ROAD.buried + ROAD.stands * (0.5 + dice()), leans: 0.03 }, WORK_PAINT.paving.map((value) => value * shade) as unknown as Paint, 'stone');
     });
   });

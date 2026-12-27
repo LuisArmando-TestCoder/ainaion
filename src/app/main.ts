@@ -292,7 +292,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const rootsView = createRootsView(rootsRoom, carving);
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true, pathMetres: () => GROUND_MAP.reach });
-  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up)), (up) => voluna.recipe.trails?.topAt(up, seed) ?? -Infinity);
+  const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up)), voluna.recipe.trails?.groundOf(seed));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
   const caveView = createCaveView(caveRoom, caveShape);
@@ -342,8 +342,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   let rootsLoading: Promise<void> | undefined;
   const openRoots = (): Promise<void> => (rootsLoading ??= workedOutBeside(rootThread, loadRootsPatiently, lay, signal).then((load) => {
     signal.throwIfAborted();
-    renderer.openRoots(load);
     highland.open(layRootGround(load.skin), layTrunks(load.jungle.trunks));
+    renderer.openRoots(load, highland.restOn);
   }));
   const openRootsNear = (position: Vec3): void => {
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);

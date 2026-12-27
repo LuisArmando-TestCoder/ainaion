@@ -63,11 +63,11 @@ export function uprightBall(grown: readonly GrownPoints[]): UprightBall {
   return { height, reach };
 }
 
-export function slicedAlong(mesh: Float32Array<ArrayBuffer>, floats: number, metres: number): readonly Float32Array<ArrayBuffer>[] {
+export function slicedBy(mesh: Float32Array<ArrayBuffer>, floats: number, sliceOf: (triangleAt: number) => number): readonly Float32Array<ArrayBuffer>[] {
   const triangle = floats * CORNERS;
   const slices = new Map<number, number[]>();
   for (let at = 0; at < mesh.length; at += triangle) {
-    const slice = Math.floor((mesh[at]! + mesh[at + floats]!) / 2 / metres);
+    const slice = sliceOf(at);
     const held = slices.get(slice);
     if (held) held.push(at);
     else slices.set(slice, [at]);
@@ -78,3 +78,5 @@ export function slicedAlong(mesh: Float32Array<ArrayBuffer>, floats: number, met
     return part;
   });
 }
+
+export const slicedAlong = (mesh: Float32Array<ArrayBuffer>, floats: number, metres: number): readonly Float32Array<ArrayBuffer>[] => slicedBy(mesh, floats, (at) => Math.floor((mesh[at]! + mesh[at + floats]!) / 2 / metres));

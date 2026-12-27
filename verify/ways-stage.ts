@@ -1,10 +1,11 @@
 /** @central The rivers, falls, paths and bridges of Voluna on a graphics card, with the ground under them and without the rest of the world. Every sight is found in the river net and in the paths themselves, so it follows them when they change: the tallest fall, a reach of the longest river, its mouth, and the longest bridge of every level. */
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
-import { createBridgeShelf } from '../src/engine/gpu/bridge-works.ts';
+import { createBridgeShelf, createMasonryShelf } from '../src/engine/gpu/bridge-works.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
-import { createMountainWorksPass } from '../src/engine/gpu/mountain-works-pass.ts';
+import { createMasonryPass } from '../src/engine/gpu/masonry-pass.ts';
+import { createMountainWorksPass, drawnTogether } from '../src/engine/gpu/mountain-works-pass.ts';
 import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
 import { createRiverPass } from '../src/engine/gpu/river-pass.ts';
 import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
@@ -79,6 +80,12 @@ function onBridge(name: BridgeName, from: (long: number) => Along, to: Along): S
 
 const PEAKS = { across: 60, within: 1300, lower: 45 } as const;
 
+function onGreat([x, y, z]: Vec3, [tx, ty, tz]: Vec3): Sight {
+  const { foot, ahead, up, aside } = trails.bridgesOf(SEED).at(-1)!;
+  const placed = (front: number, high: number, side: number): Vec3 => add(foot, add(scale(ahead, front), add(scale(up, high), scale(aside, side))));
+  return { eye: placed(x, y, z), target: placed(tx, ty, tz) };
+}
+
 const besideBridge = (long: number): Along => [-0.62 * long, 0.4 * long, 2 + 0.08 * long];
 
 const SIGHTS: Readonly<Record<string, () => Sight>> = {
@@ -98,6 +105,14 @@ const SIGHTS: Readonly<Record<string, () => Sight>> = {
   arched: () => onBridge('arched', besideBridge, [0, 0, 0.6]),
   stone: () => onBridge('stone', besideBridge, [0, 0, 0.6]),
   fortress: () => onBridge('fortress', (long) => [-0.68 * long, 0.18 * long, 26], [0, 0, 12]),
+  span: () => onGreat([-30, -30, 95], [35, -18, 0]),
+  walk: () => onGreat([-75, 5.4, 1.2], [-20, 7.4, -1]),
+  merlons: () => onGreat([-45, 5.9, 3.2], [-39, 4.3, 5.6]),
+  pier: () => onGreat([-62, -22, 34], [-39, -14, 0]),
+  tower: () => onGreat([-24, 8, 27], [0, 24, 10.7]),
+  stairway: () => onGreat([-3.4, 14.4, 9.2], [3.6, 15.6, 12.8]),
+  well: () => onGreat([1.2, 6, 11.9], [-1.4, 22, 9.6]),
+  curtain: () => onGreat([-215, 9, -32], [-178, 4, -14]),
   gate: () => onBridge('fortress', (long) => [-0.5 * long - 42, 5, 2], [-150, 0, 11]),
 };
 
@@ -120,7 +135,7 @@ async function setTheStage() {
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
   const terrain = createTerrainPass(device, world, planet);
-  const works = createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED));
+  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED)), createMasonryPass(device, world, planet, createMasonryShelf(device, trails.bridgesOf(SEED), SEED))]);
   const water = createRiverPass(device, world, planet);
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);

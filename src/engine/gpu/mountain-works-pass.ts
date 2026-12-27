@@ -33,7 +33,7 @@ export interface MountainWorks {
 }
 
 export interface MountainWorksPass {
-  readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Looking) => number;
 }
 
 export interface StandingWork {
@@ -60,12 +60,15 @@ export interface WorksShelf {
   readonly works: readonly Work[];
   readonly vertices: GPUBuffer;
   readonly placed: GPUBuffer;
+  readonly relay: (from: number, standing: readonly StandingWork[]) => void;
 }
 
 export const workVertexBuffer: GPUVertexBufferLayout = {
   arrayStride: WORK_VERTEX_FLOATS * 4,
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
+
+const rowOf = ({ foot, ahead, own }: StandingWork): Float32Array<ArrayBuffer> => new Float32Array([...foot, 1, ...ahead, own]);
 
 export function shelveWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): WorksShelf {
   const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
@@ -79,10 +82,20 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
   }));
   const works = standing.map(({ mesh, middle, within, reach, onlyCasts = false }): Work => ({ middle, within, reach, onlyCasts, ...ranges.get(mesh)! }));
   const rows = new Float32Array(Math.max(1, standing.length) * ROCK_INSTANCE_FLOATS);
-  standing.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));
+  standing.forEach((work, index) => rows.set(rowOf(work), index * ROCK_INSTANCE_FLOATS));
   const placed = device.createBuffer({ label: `placed ${label}`, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(placed, 0, rows);
-  return { works, vertices, placed };
+  return {
+    works,
+    vertices,
+    placed,
+    relay: (from, moved) => moved.forEach((work, index) => {
+      const { first, count } = works[from + index]!;
+      if (work.mesh.length !== count * WORK_VERTEX_FLOATS) throw new Error(`${label} cannot be laid again with other pieces`);
+      device.queue.writeBuffer(vertices, first * WORK_VERTEX_FLOATS * 4, work.mesh);
+      device.queue.writeBuffer(placed, (from + index) * ROCK_INSTANCE_FLOATS * 4, rowOf(work));
+    }),
+  };
 }
 
 export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
@@ -98,6 +111,13 @@ export function createWorksShelf(device: GPUDevice, { temple, trails }: Mountain
   ]);
 }
 
+type Looking = Pick<FrameView, 'viewProjection' | 'camera'>;
+
+export function shownIn(looking: Looking): (work: Pick<Work, 'middle' | 'within' | 'reach'> & Partial<Work>) => boolean {
+  const sees = seenBy(looking);
+  return ({ middle, within, reach, onlyCasts }) => !onlyCasts && distanceBetween(middle, looking.camera) - reach < within && sees(middle, reach);
+}
+
 function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, isShown: (work: Work) => boolean): number {
   let triangles = 0;
   pass.setVertexBuffer(0, vertices);
@@ -109,23 +129,35 @@ function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, 
   return triangles;
 }
 
-export function createMountainWorksPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass {
-  const label = 'mountain works';
-  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: mountainWorksWgsl(plan) });
+export const drawnTogether = (passes: readonly MountainWorksPass[]): MountainWorksPass => ({ draw: (pass, view) => passes.reduce((sum, { draw }) => sum + draw(pass, view), 0) });
+
+export interface WorksBrush {
+  readonly label: string;
+  readonly code: string;
+  readonly vertex: string;
+  readonly fragment: string;
+  readonly layout?: readonly GPUBindGroupLayoutEntry[];
+  readonly entries?: readonly GPUBindGroupEntry[];
+}
+
+export const createMountainWorksPass = (device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass =>
+  createWorksPass(device, world, shelf, { label: 'mountain works', code: mountainWorksWgsl(plan), vertex: 'workVertex', fragment: 'workFragment' });
+
+export function createWorksPass(device: GPUDevice, world: WorldResources, shelf: WorksShelf, { label, code, vertex, fragment, layout: more = [], entries = [] }: WorksBrush): MountainWorksPass {
+  const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...more] });
+  const module = device.createShaderModule({ label, code });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    vertex: { module, entryPoint: 'workVertex', buffers: [workVertexBuffer] },
-    fragment: { module, entryPoint: 'workFragment', targets: [{ format: SCENE_FORMAT }] },
+    vertex: { module, entryPoint: vertex, buffers: [workVertexBuffer] },
+    fragment: { module, entryPoint: fragment, targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }, ...entries] });
   return {
     draw: (pass, view) => {
-      const sees = seenBy(view);
-      const isShown = ({ middle, within, reach, onlyCasts }: Work): boolean => !onlyCasts && distanceBetween(middle, view.camera) - reach < within && sees(middle, reach);
+      const isShown = shownIn(view);
       if (!shelf.works.some(isShown)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);

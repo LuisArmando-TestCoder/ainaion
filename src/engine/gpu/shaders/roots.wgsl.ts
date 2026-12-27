@@ -31,6 +31,7 @@ import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
+import { bridgeAirWgsl } from './bridge-light.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
@@ -777,6 +778,7 @@ fn raysThrough(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
 }
 
 ${beyond.recipe.isUninhabited === true ? NO_BELT_WGSL : BELT_WGSL}
+${bridgeAirWgsl(beyond)}
 fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
@@ -890,6 +892,9 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   if (veils.haze > 0.0) {
     seen = mix(seen, mistToward(way) * ${f(ROOTS_LOOK.groundHaze.light)}, groundHaze(local, metres) * veils.haze);
   }
+  let airMetres = select(metres, 4000.0, isSky && veils.film <= 0.0);
+  let drifting = spanHaze(direction, airMetres, jitter);
+  seen = mix(seen, drifting.rgb, drifting.a) + towerRays(direction, airMetres, jitter);
   seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken) + raysThrough(direction, metres, jitter) * (1.0 - veils.sunken);
   let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   let isOpenSky = isSky && veils.film <= 0.0 && max(veils.mist, veils.sunken) < 0.5;

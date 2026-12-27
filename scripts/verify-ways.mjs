@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 
-const MOST = { built: 90000, wet: 40000 };
+const MOST = { built: 130000, wet: 40000 };
 const OF_WATER = ['fall', 'lip', 'source', 'river', 'mouth', 'above'];
-const OF_BRIDGES = ['planks', 'railed', 'arched', 'stone', 'fortress', 'gate'];
+const OF_BRIDGES = ['planks', 'railed', 'arched', 'stone', 'fortress', 'gate', 'span', 'walk', 'merlons', 'pier', 'tower', 'stairway', 'well', 'curtain'];
 const SIZE = [960, 480];
 const [folder, asked] = process.argv.slice(2);
 

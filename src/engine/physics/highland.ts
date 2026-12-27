@@ -1,5 +1,6 @@
-/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. A bridge is one more storey: whoever stands under it stays under it. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
-import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. The bridges are more storeys of the same kind, with every pier, merlon and stair of theirs: whoever stands under one stays under it, and whoever falls on one lands. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
+import { add, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { type BridgeGround, NO_BRIDGES } from '../world/bridges/index.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { landReachesIn } from '../world/planets/voluna.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
@@ -11,7 +12,7 @@ import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
-export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, canopy: 215, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -27,6 +28,7 @@ export interface Highland {
   readonly foot: Vec3;
   readonly landOf: (position: Vec3) => Vec3;
   readonly holdsRock: (point: Vec3) => boolean;
+  readonly restOn: (point: Vec3) => Vec3;
   readonly raise: () => void;
 }
 
@@ -54,7 +56,7 @@ function riftTopAt(x: number, z: number): number {
   return -Infinity;
 }
 
-export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, deckAt: (up: Vec3) => number = () => -Infinity): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const { near, underfoot, tall, falls, lookStep, edge, wall } = HIGHLAND;
@@ -92,9 +94,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const isPast = (x: number, z: number): boolean => x < min[0] + edge || x > max[0] - edge || z > max[2] - edge || z < min[2] + edge;
   const under = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
     const land = landAt(direction, standing);
-    const deck = deckAt(normalize(direction));
-    return deck > land.radius && deck < length(standing) + ROOT_GROUND.headroom ? { radius: deck } : land;
+    const built = bridges.topUnder(direction, length(standing), reachFor(direction, standing));
+    return built > land.radius ? { radius: built } : land;
   };
+  const reachFor = (direction: Vec3, standing: Vec3): number => (dot(normalize(direction), normalize(standing)) > nearby ? underfoot : ROOT_GROUND.headroom);
   const landAt = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
     const up = normalize(direction);
     const level = length(standing) - radius;
@@ -102,8 +105,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     if (isPast(x, z)) return { radius: beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z) };
     const [fromX, , fromZ] = space.localOf(standing);
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
-    const isUnderfoot = dot(up, normalize(standing)) > nearby;
-    const top = ground?.topUnder(x, z, level, isUnderfoot ? underfoot : ROOT_GROUND.headroom);
+    const top = ground?.topUnder(x, z, level, reachFor(direction, standing));
     const isLandOverRoots = level > SALAR.level - ON_PLAIN && metresInside(x, z) < landReachesIn(x, z);
     const land = isLandOverRoots ? (beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z)) : -Infinity;
     return { radius: Math.max(land, radius + (top ?? (z < 1.5 ? 0 : min[1]))) };
@@ -160,9 +162,9 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     kept: (walker) => {
       if (!ground || !space.holds(walker.position) || walker.grounded || walker.ledge !== null) return walker;
       const [x, y, z] = space.localOf(walker.position);
-      const roof = ground.roofOver(x, z, y + underfoot);
+      const roof = Math.min(ground.roofOver(x, z, y + underfoot), bridges.roofOver(walker.position, underfoot) - radius);
       const isStopped = walker.fallSpeed < 0 && y + tall > roof;
-      const above = y - (ground.topUnder(x, z, y, underfoot) ?? min[1]);
+      const above = y - Math.max(ground.topUnder(x, z, y, underfoot) ?? min[1], bridges.topUnder(walker.position, radius + y, underfoot) - radius);
       const slowed = Math.max(falls.gentlest, falls.fastest * Math.min(1, above / falls.slowsOver));
       const fallSpeed = isStopped ? 0 : Math.min(walker.fallSpeed, slowed);
       if (!isStopped && fallSpeed === walker.fallSpeed) return walker;
@@ -176,6 +178,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;
+          if (bridges.holds(add(from, scale(sub(to, from), share)))) return (step - 1) / steps;
           if (y > HIGHLAND.canopy && b[1] >= y) return 1;
           const [x, z] = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
           if (isPast(x, z)) {
@@ -191,6 +194,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     },
     foot: space.riftFoot,
     landOf: (position) => (space.holds(position) ? space.riftFoot : position),
+    restOn: (point) => scale(normalize(point), landAt(point, scale(normalize(point), length(point) + HIGHLAND.restsWithin)).radius),
     raise: () => {
       isRaised = true;
     },

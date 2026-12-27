@@ -1,6 +1,6 @@
 /** @central The ways of Voluna: where the paths of its woods begin, and the great bridge that carries the road over the rift of the stone roots. The road comes out of the wood, swings over the lawn of the plateau to the western gate, and goes on from the eastern one. Places by the great rift are metres across and inward from its head, as in roots/gorge.ts. */
 import { scale, type Vec3 } from '../../math/vec3.ts';
-import { type Bridge, bridgeBetween } from '../bridges/index.ts';
+import { type Bridge, bridgeBetween, MASONRY } from '../bridges/index.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import type { Frame } from '../planet-sky.ts';
 import type { PlanetRecipe, Reading } from '../planet-recipe.ts';
@@ -11,7 +11,7 @@ import { type TrailLand, trailsIn } from '../trails/index.ts';
 
 export const VOLUNA_TRAILS = { offRoots: 14, overSea: 0.6 } as const;
 
-export const GREAT_BRIDGE = { inward: 600, across: [-196, 138], deep: 170 } as const;
+export const GREAT_BRIDGE = { inward: 600, across: [-214, 150], deep: 170 } as const;
 
 export const GREAT_ROAD = { every: 1.15, swings: 26, swingMetres: 120, salt: 590, west: [-534, 744], east: [470, 690] } as const;
 
@@ -38,7 +38,7 @@ function swingingTo(from: Spot, to: Spot, salt: number): readonly Spot[] {
 
 function greatRoadIn(rift: Frame): readonly (readonly Vec3[])[] {
   const { inward, across: [west, east] } = GREAT_BRIDGE;
-  return [swingingTo([west, inward], GREAT_ROAD.west, GREAT_ROAD.salt), swingingTo([east, inward], GREAT_ROAD.east, GREAT_ROAD.salt + 1)].map((spots) => spots.map((spot) => onLawn(rift, spot)));
+  return [swingingTo([west, inward], GREAT_ROAD.west, GREAT_ROAD.salt), swingingTo([east, inward], GREAT_ROAD.east, GREAT_ROAD.salt + 1)].map((spots) => spots.slice(Math.ceil(MASONRY.road.apron.long / GREAT_ROAD.every)).map((spot) => onLawn(rift, spot)));
 }
 
 export interface VolunaWays {
