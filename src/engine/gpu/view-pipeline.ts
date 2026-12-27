@@ -54,6 +54,9 @@ import type { SnowfallPass } from './snowfall-pass.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import { GORGE } from '../world/roots/gorge.ts';
+import { ROOT_STONE } from '../world/roots/root-shape.ts';
+import type { Spot } from '../world/roots/root-plan.ts';
+import { GRASS_LAYERS, layoutOf } from '../world/grass-field.ts';
 import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
@@ -67,6 +70,7 @@ export type Runs = (name: PassName) => boolean;
 export interface ScenePasses {
   readonly terrain: TerrainPass;
   readonly beyondRoots: TerrainPass;
+  readonly beyondBlades: readonly GrassPass[];
   readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
   readonly debris: StormDebrisPass;
@@ -157,9 +161,14 @@ const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 const NO_PRINTS = new Float32Array(0);
 const BEYOND_ROOTS = { seenFromUnder: 6 } as const;
+const BLADES_SEEN = Math.max(...GRASS_LAYERS.map((layer) => layoutOf(layer).reachMetres));
+const metresInsideRoots = ([x, , z]: Spot): number => {
+  const { min, max } = ROOT_STONE.bounds;
+  return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
+};
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -436,7 +445,24 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (beyond) roots.drawOpeningMist(encoder(), scene, output, region);
     return {};
   };
-  const rootsAhead = (seen: RootsSeen, hasLandBeyond = true): Stage => hollow('stone roots', (view) => roots.look(view, seen), (pass, view) => roots.drawSolids(pass, seen) + (hasLandBeyond && seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder ? beyondRoots.draw(pass, view.camera, view.viewProjection, NO_PRINTS).triangles : 0));
+  const rootsAhead = (seen: RootsSeen, hasLandBeyond = true): Stage => (shot) => {
+    const { view, runs, encoder } = shot;
+    const showsLand = hasLandBeyond && seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder;
+    const showsBlades = showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
+    if (showsBlades) {
+      beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
+      const choosing = encoder().beginComputePass({ label: 'sight beyond the roots' });
+      beyondBlades.forEach((layer) => layer.look(choosing, view.camera, view.centre));
+      choosing.end();
+    }
+    return hollow('stone roots', (looking) => roots.look(looking, seen), (pass, looking) => {
+      const stone = roots.drawSolids(pass, seen);
+      if (!showsLand) return stone;
+      const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
+      if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
+      return stone + land;
+    })(shot);
+  };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {
       roots.mirrorIn(undefined);
