@@ -80,6 +80,7 @@ export * from './noise.ts';
 export * from './places.ts';
 export * from './planet.ts';
 export * from './portal.ts';
+export * from './ways-in-play.ts';
 export * from './portal-opening.ts';
 export * from './portal-crossing.ts';
 export * from './wormhole.ts';
