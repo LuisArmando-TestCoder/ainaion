@@ -1,4 +1,4 @@
-/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. */
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. A tube is triangulated twice over the same corners: `triangles` uses them all, and `coarse` only every few of them, for a trunk seen from afar or by the sun. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export const LEAF_FLOATS = 16;
@@ -28,8 +28,12 @@ export interface Parts {
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
   readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
   readonly leaves: () => Float32Array<ArrayBuffer>;
-  readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
+  readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer>; readonly coarse: Uint32Array<ArrayBuffer> };
 }
+
+export const COARSE = { pieces: 4, sides: 5, fewestSides: 3 } as const;
+
+const spacedOver = (last: number, steps: number): readonly number[] => Array.from({ length: steps + 1 }, (_, step) => Math.round((step / steps) * last));
 
 const across = (way: Vec3): Vec3 => normalize(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
 
@@ -37,16 +41,18 @@ export function createParts(): Parts {
   const leaves: number[] = [];
   const corners: number[] = [];
   const triangles: number[] = [];
+  const coarse: number[] = [];
   const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number): number => corners.push(...at, matter, ...normal, round, ...paint, along) / SOLID_FLOATS - 1;
   const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number): void => {
     const [first, second, third, fourth] = points.map((at) => corner(at, normal, paint, matter, glow, 0)) as [number, number, number, number];
-    triangles.push(first, second, third, first, third, fourth);
+    [triangles, coarse].forEach((mesh) => mesh.push(first, second, third, first, third, fourth));
   };
   return {
     leaf: ({ at, along, normal, long, wide, paint, open = 1, sways = 0.3, shape = 'leaf', glow = 0 }) => leaves.push(...at, long, ...along, wide, ...normal, sways, ...paint, SHAPE[shape] + Math.min(0.99, glow > 0 ? glow : open * 0.99)),
     tube: (points, girthAt, sides, paint, matter = 'bark') => {
       let right = across(normalize(sub(points[1]!, points[0]!)));
       let far = 0;
+      const first = corners.length / SOLID_FLOATS;
       points.forEach((point, piece) => {
         const way = normalize(sub(points[Math.min(points.length - 1, piece + 1)]!, points[Math.max(0, piece - 1)]!));
         const flat = sub(right, scale(way, dot(right, way)));
@@ -60,6 +66,12 @@ export function createParts(): Parts {
           if (piece && side) triangles.push(here - sides - 2, here - sides - 1, here - 1, here - 1, here - sides - 1, here);
         }
       });
+      const kept = { pieces: spacedOver(points.length - 1, Math.ceil((points.length - 1) / COARSE.pieces)), sides: spacedOver(sides, Math.max(COARSE.fewestSides, Math.ceil(sides / COARSE.sides))) };
+      const at = (piece: number, side: number): number => first + piece * (sides + 1) + side;
+      kept.pieces.slice(1).forEach((piece, before) => kept.sides.slice(1).forEach((side, beside) => {
+        const [below, back] = [kept.pieces[before]!, kept.sides[beside]!];
+        coarse.push(at(below, back), at(below, side), at(piece, back), at(piece, back), at(below, side), at(piece, side));
+      }));
     },
     stone: (at, reach, turn, paint, lumps) => {
       const [rows, columns] = [14, 22];
@@ -93,11 +105,11 @@ export function createParts(): Parts {
         corner(here, normal, paint(here), water ? MATTER[water.matter ?? 'water'] : MATTER.soil, water?.foamAt(column, row) ?? 0, water?.farAt?.(column, row) ?? row);
         if (row && column) {
           const index = first + row * (columns + 1) + column;
-          triangles.push(index, index - 1, index - columns - 1, index - 1, index - columns - 2, index - columns - 1);
+          [triangles, coarse].forEach((mesh) => mesh.push(index, index - 1, index - columns - 1, index - 1, index - columns - 2, index - columns - 1));
         }
       }
     },
     leaves: () => Float32Array.from(leaves),
-    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles) }),
+    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles), coarse: Uint32Array.from(coarse) }),
   };
 }

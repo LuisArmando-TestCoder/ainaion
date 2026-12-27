@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 const HEIGHT_TOLERANCE = 2e-3;
 const NOISE_TOLERANCE = 1e-4;
 const BIOME_TOLERANCE = 1e-3;
+const TRAILS = { metresApart: 0.05, coastApart: 0.05, leastNear: 100 };
 const PRINT_TOLERANCE = 2e-3;
 const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
@@ -48,7 +49,7 @@ function keepFinishTextures() {
   };
 }
 
-const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
+const bundle = await build({ entryPoints: ['verify/height-agreement.ts', 'verify/biome-agreement.ts', 'verify/trail-agreement.ts', 'verify/garden-agreement.ts', 'verify/floating-lantern-agreement.ts', 'verify/mote-agreement.ts', 'verify/giant-print-agreement.ts', 'verify/saturn-agreement.ts', 'verify/relativity-agreement.ts', 'verify/shader-compilation.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const page = `<!doctype html>${bundle.outputFiles.map((file) => `<script type="module">${file.text}</script>`).join('')}`;
 const server = createServer(async ({ url }, response) => response.end(url.startsWith('/world') ? await readFile('dist/index.html') : page));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -62,7 +63,7 @@ const browser = await puppeteer.launch({
 });
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
-await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function');
+await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureTrailAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function');
 let failed = false;
 for (const planet of PLANETS) for (const { shader, errors } of await tab.evaluate((which) => window.compileShaders(which), planet)) {
   failed ||= errors.length > 0;
@@ -102,6 +103,12 @@ for (const [seed, planet] of SEEDS.flatMap((each) => PLANETS.map((planet) => [ea
   const gardensOk = gardens.inGardens > gardens.samples / 3 && gardens.disagreeing <= gardens.samples * GARDEN_EDGE_SHARE;
   failed ||= !gardensOk;
   console.log(`${gardensOk ? 'ok' : 'FAIL'} seed ${seed}: ${gardens.samples} garden points, ${gardens.inGardens} inside a garden, ${gardens.disagreeing} laid out differently on the GPU`);
+}
+for (const seed of SEEDS) {
+  const trails = await tab.evaluate((s) => window.measureTrailAgreement(s), seed);
+  const trailsOk = trails.near >= TRAILS.leastNear && trails.metresApart <= TRAILS.metresApart && trails.coastApart <= TRAILS.coastApart;
+  failed ||= !trailsOk;
+  console.log(`${trailsOk ? 'ok' : 'FAIL'} seed ${seed}: ${trails.near} places beside a trail of the woods, painted ${trails.metresApart.toExponential(2)} m from where the plants leave it free, and the mist's coast ${trails.coastApart.toExponential(2)} m from the coast itself`);
 }
 const world = await browser.newPage();
 await world.evaluateOnNewDocument(keepFinishTextures);

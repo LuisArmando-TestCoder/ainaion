@@ -60,6 +60,11 @@ const wood = (): Form => {
   const ground = meadow();
   return joined(ground.form, stood(tree('weeper', 3, { boughs: 5, clumps: 8 }), 1.5, ground, 0.3, -0.12), stood(tree('leaner', 14, { boughs: 4, clumps: 6 }), 1.05, ground, -0.5, 0.3, 1), grassOn(ground, 18, 4, 0.16));
 };
+const giantForest = (): Form => {
+  const ground = meadow();
+  const trunks = [[-0.72, -0.3, 1.5], [-0.3, -0.5, 1.6], [0.16, -0.36, 1.7], [0.6, -0.42, 1.55]] as const;
+  return joined(ground.form, ...trunks.map(([x, z, tall], index) => stood(tree('crown', 5 + index, { boughs: 4, clumps: 5 }), tall, ground, x, z)), stood(tree('leaner', 21, { boughs: 4, clumps: 5 }), 0.5, ground, -0.1, 0.35), grassOn(ground, 16, 6, 0.14));
+};
 const jungle = (): Form => {
   const ground = meadow();
   const globe = [-0.85, -0.6, -0.3, 0, 0.3, 0.6, 0.85].map((high) => circle([-0.34, 0.72 + 0.4 * high, -0.6], 0.4 * Math.sqrt(1 - high * high), 32, 'y'));
@@ -387,6 +392,7 @@ export const PICTURES = {
     stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
     rift: () => picture(stoneRoots(), { pitch: 0.2 }),
     jungle: () => picture(jungle(), land),
+    'giant-forest': () => picture(giantForest(), land),
     cave: () => picture(caveMouth(), { pitch: 0.14, sways: true }),
     gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),

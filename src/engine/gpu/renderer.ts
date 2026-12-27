@@ -93,6 +93,7 @@ import { createFlowerPass } from './flower-pass.ts';
 import { createLandmarkPass } from './landmark-pass.ts';
 import { createForestPainter } from './forest-pass.ts';
 import { createForestShelf } from './forest-shelf.ts';
+import { createWoodMistPass } from './wood-mist-pass.ts';
 import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wood-pass.ts';
 import { createCloudShadePass, createPassingShadeMaps, shadeLens } from './passing-shade.ts';
 import { createTreeShadeMap } from './tree-shade.ts';
@@ -201,6 +202,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const woodShelf = createWoodShelf(device);
   const isWooded = ways.woods.names.length > 0;
   const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods));
+  const beyondMist = part('woods', () => createWoodMistPass(device, onVoluna, ways.beyondRoots));
   const forest = part('trees', () => createForestPainter(device, world, planet));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
@@ -329,7 +331,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondMist, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,

@@ -16,7 +16,7 @@ import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
+import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { mossFlowers } from '../../mesh/temple-moss.ts';
@@ -99,7 +99,7 @@ ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
-${GROUND_MAP_WGSL}
+${groundMapWgsl(plan)}
 ${FLOWER_STRUCT}
 @group(1) @binding(0) var<uniform> params: FlowerParams;
 @group(1) @binding(1) var<storage, read_write> flowers: array<Flower, ${flowersEach(layout) * FLOWER_DETAILS}>;

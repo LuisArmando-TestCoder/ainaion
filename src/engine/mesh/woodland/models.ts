@@ -54,6 +54,7 @@ export interface WoodModel {
   readonly leaves: number;
   readonly firstIndex: number;
   readonly indices: number;
+  readonly coarseIndices: number;
   readonly firstCorner: number;
 }
 
@@ -94,15 +95,15 @@ export function* woodModelsPatiently(): Patient<WoodModels> {
     BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);
-  const models = grown.reduce<WoodModel[]>((laid, { leaves, triangles }) => {
+  const models = grown.reduce<WoodModel[]>((laid, { leaves, triangles, coarse }) => {
     const last = laid.at(-1);
     const cornersBefore = laid.length ? last!.firstCorner + grown[laid.length - 1]!.corners.length / SOLID_FLOATS : 0;
-    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices : 0, indices: triangles.length, firstCorner: cornersBefore }];
+    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices + last.coarseIndices : 0, indices: triangles.length, coarseIndices: coarse.length, firstCorner: cornersBefore }];
   }, []);
   return {
     leaves: joined(grown.map(({ leaves }) => leaves), new Float32Array(lengthOf(grown.map(({ leaves }) => leaves)))),
     corners: joined(grown.map(({ corners }) => corners), new Float32Array(lengthOf(grown.map(({ corners }) => corners)))),
-    triangles: joined(grown.map(({ triangles }) => triangles), new Uint32Array(lengthOf(grown.map(({ triangles }) => triangles)))),
+    triangles: joined(grown.flatMap(({ triangles, coarse }) => [triangles, coarse]), new Uint32Array(lengthOf(grown.flatMap(({ triangles, coarse }) => [triangles, coarse])))),
     models,
   };
 }

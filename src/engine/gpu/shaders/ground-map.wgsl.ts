@@ -1,5 +1,7 @@
-/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. TREAD says how wide a path is worn bare and where the grass is whole again. */
+/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. The trails of the woods are finer than that picture, so they are worked out here from the same field that keeps the plants off them. TREAD says how wide a path is worn bare and where the grass is whole again. */
 import { GROUND_MAP } from '../../world/ground-map.ts';
+import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
+import { hasWoods, WOODS } from '../../world/woodland/index.ts';
 import { f } from './wgsl-values.ts';
 
 export const TREAD = {
@@ -11,7 +13,17 @@ export const TREAD = {
   pillarsFrom: 2.2,
 } as const;
 
-export const GROUND_MAP_WGSL = `
+export const trailsWgsl = ({ recipe: { biomes = {}, openings = [], woodsOpen }, seed }: PlanetPlan): string => `
+${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : [])], seed)}
+fn trailMetresAt(direction: vec3f) -> f32 {
+${hasWoods(biomes) ? `  let field = gradientNoiseDerivative3(direction * PLANET_RADIUS / ${f(WOODS.trailMetres)}, SEED + ${WOODS.trailSalt}u);
+  let slope = length(field.yzw - direction * dot(field.yzw, direction)) / ${f(WOODS.trailMetres)};
+  return abs(field.x) / max(slope, ${f(WOODS.trailFlattest)})${woodsOpen ? ` + (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)}` : ''};` : `  return ${f(GROUND_MAP.reach)};`}
+}
+`;
+
+export const groundMapWgsl = (plan: PlanetPlan): string => `
+${trailsWgsl(plan)}
 const GROUND_SIDE = ${GROUND_MAP.side};
 
 fn groundTexel(face: u32, cell: vec2i) -> vec2f {
@@ -30,7 +42,8 @@ fn groundMapAt(direction: vec3f) -> vec2f {
   let share = fract(texels);
   let above = mix(groundTexel(face, cell), groundTexel(face, cell + vec2i(1, 0)), share.x);
   let below = mix(groundTexel(face, cell + vec2i(0, 1)), groundTexel(face, cell + vec2i(1, 1)), share.x);
-  return mix(above, below, share.y) * ${f(GROUND_MAP.reach)};
+  let mapped = mix(above, below, share.y) * ${f(GROUND_MAP.reach)};
+  return vec2f(min(mapped.x, trailMetresAt(direction)), mapped.y);
 }
 
 fn untrodden(direction: vec3f, pathMetres: f32) -> f32 {

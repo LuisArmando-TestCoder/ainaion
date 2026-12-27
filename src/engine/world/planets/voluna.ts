@@ -7,9 +7,11 @@ import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
 import { smoothstep } from '../noise.ts';
 import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
+import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { planRoots } from '../roots/root-plan.ts';
 import { PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
+import type { SaltLand } from '../salt-land.ts';
 import { SURFACE_VIEWS } from '../roots/surface-views.ts';
 import { ROOT_STONE } from '../roots/root-shape.ts';
 import type { BiomeTable, PlanetShape, TerrainTable } from '../terrain-params.ts';
@@ -116,7 +118,10 @@ interface Plateau {
   readonly level: Reshape;
   readonly opening: Reading;
   readonly overMist: (up: Vec3) => number;
+  readonly woodsOpen: Reading;
 }
+
+export const FOREST_VIEW = { edge: 42, deep: 80, step: 12, pitch: 0.06, overGround: 0.1 } as const;
 
 export const WOODS_BEYOND = { from: 12, full: 90 } as const;
 
@@ -127,11 +132,6 @@ function metresOutOf({ across, up, inward }: Frame): (direction: Vec3) => number
     const [x, z] = [across, inward].map((axis, index) => Math.abs((dot(direction, axis) / rise) * PLATEAU_BALL - MIDDLE[index]!) - HALF[index]!) as [number, number];
     return Math.max(x, z);
   };
-}
-
-export function woodsBeyond(rift: Frame): (up: Vec3) => number {
-  const metresOut = metresOutOf(rift);
-  return (up) => smoothstep(WOODS_BEYOND.from, WOODS_BEYOND.full, metresOut(up));
 }
 
 function plateauIn(rift: Frame): Plateau {
@@ -160,12 +160,16 @@ fn ontoPlateau(height: f32, direction: vec3f) -> f32 {
   return plain + (height - plain) * smoothstep(${f(wildFrom)}, ${f(wildAt)}, out);
 }
 
+fn woodsBeyond(direction: vec3f) -> f32 {
+  return smoothstep(${f(WOODS_BEYOND.from)}, ${f(WOODS_BEYOND.full)}, metresFromRoots(direction));
+}
+
 fn overTheRoots(direction: vec3f) -> f32 {
   return select(0.0, 1.0, metresFromRoots(direction) < ${f(-opensWithin)});
 }
 `;
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
-  return { overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl) };
+  return { overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl), woodsOpen: twin('woodsBeyond', (direction) => smoothstep(WOODS_BEYOND.from, WOODS_BEYOND.full, metresOut(direction)), () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -232,10 +236,20 @@ function placesIn(rift: Frame): NamedPlaces {
   return { ...Object.fromEntries(surface), cave: { up, toward: normalize(tangentPart(rift.inward, up)), pitch: CAVE_VIEW.pitch, above: y - SALAR.level } };
 }
 
+function forestEdgeIn(rift: Frame, { cover }: Pick<SaltLand, 'cover'>, level: Reshape, seed: number): NamedPlaces {
+  const { edge, deep, step, pitch, overGround } = FOREST_VIEW;
+  const [wide, long] = [HALF[0] + edge, HALF[1] + edge];
+  const around = Array.from({ length: Math.floor((2 * long) / step) }, (_, index) => [-1, 1].map((side) => ({ side, z: MIDDLE[1] - long + index * step }))).flat().filter(({ side, z }) => [wide, wide + deep].every((out) => cover.measure(wayTo(rift, MIDDLE[0] + side * out, z), seed) === 0));
+  const thickIn = ({ side, z }: (typeof around)[number]): number => countryAt(wayTo(rift, MIDDLE[0] + side * (wide + deep), z), VOLUNA_SHAPE.radius, seed).toForest;
+  const best = around.reduce((most, spot) => (thickIn(spot) > thickIn(most) ? spot : most));
+  const [up, ahead] = [wide, wide + deep].map((out) => wayTo(rift, MIDDLE[0] + best.side * out, best.z)) as [Vec3, Vec3];
+  return { 'giant-forest': { up, toward: normalize(tangentPart(sub(ahead, up), up)), pitch, above: level.measure(0, up, seed) + overGround } };
+}
+
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening, overMist } = plateauIn(rift);
+  const { level, opening, overMist, woodsOpen } = plateauIn(rift);
   return {
     name: 'Voluna',
     shape: VOLUNA_SHAPE,
@@ -248,9 +262,10 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     mechanics: { gravity: 9.8 },
     hasGardens: false,
     openings: [opening],
+    woodsOpen,
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
-    places: () => places,
+    places: (seed) => ({ ...places, ...forestEdgeIn(rift, salt, level, seed) }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

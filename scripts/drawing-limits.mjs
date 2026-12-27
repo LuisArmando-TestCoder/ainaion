@@ -17,6 +17,7 @@ export const DRAWING_LIMITS = {
   sierra: { points: 1.9e6, passes: 38 },
   cave: { points: 2e6, passes: 40, zoom: 1, opens: 'roots' },
   jungle: { points: 7e6, passes: 24, zoom: 1, opens: 'roots' },
+  'giant-forest': { points: 3e6, passes: 26, zoom: 1, opens: 'roots' },
   salt: { points: 2e6, passes: 24, zoom: 1, opens: 'roots' },
   gallery: { points: 0.3e6, passes: 30 },
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },

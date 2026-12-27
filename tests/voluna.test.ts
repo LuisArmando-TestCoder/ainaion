@@ -1,14 +1,15 @@
 /** @central Voluna is a planet of the common engine, and its salt is the salt of the first planet, only wider. These tests hold that its recipe meets the stone roots without a step, that both frames read one and the same coast, that the coast is as torn as a real one, that water lies on salt alone, that whoever walks there wades in a film of water and nowhere else, and that the rules of its biomes agree. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 import { farSkyWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
-import { buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { countryAt } from '../src/engine/world/woodland/habitats.ts';
 import { LARGE } from './support/large-planet.ts';
 import { STRANGE } from './support/strange-planet.ts';
 
@@ -126,4 +127,16 @@ test('no shader of the ground, the sea or the film declares a name twice, whiche
     const names = [...code.matchAll(/^(?:fn|const|struct) (\w+)/gm)].map(([, declared]) => declared);
     assert.deepEqual(names.filter((declared, index) => names.indexOf(declared) !== index), [], name);
   }
+});
+
+test('the way to the giant forest ends on open ground with the forest ahead', () => {
+  const recipe = volunaAt(RIFT_FRAME);
+  const { up, toward, above } = recipe.places(SEED)['giant-forest']!;
+  const { radius } = recipe.shape;
+  const ahead = (metres: number): Vec3 => normalize(add(scale(up, radius), scale(toward, metres)));
+  const overGround = recipe.shape.radius + above! - surfaceRadius(buildPlanet(SEED, recipe), up);
+  assert.ok(overGround > 0 && overGround < 0.3, `${overGround} m over the ground`);
+  assert.ok(recipe.woodsOpen!.measure(up, SEED) < 0.5);
+  [0, 45, 90, 135].forEach((metres) => assert.equal(mostOf(recipe.cover.salt, ahead(metres), SEED), 0, `salt ${metres} m ahead`));
+  assert.ok(countryAt(ahead(90), radius, SEED).toForest > 20, `${countryAt(ahead(90), radius, SEED).toForest} m inside the forest`);
 });

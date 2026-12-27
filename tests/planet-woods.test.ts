@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { anyPerpendicular, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
-import { createWoodLists, leavesShown } from '../src/engine/gpu/wood-lists.ts';
+import { createWoodLists, leavesShown, WOOD_SEEN } from '../src/engine/gpu/wood-lists.ts';
+import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
+import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
 import { apartBy } from '../src/engine/world/plant-spacing.ts';
-import { buildPlanet, createGroundMap, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { countryAt, HABITAT, type WoodName } from '../src/engine/world/woodland/habitats.ts';
 
 const FAR = 4;
@@ -82,12 +84,10 @@ test('a planet without biomes has no woods and does no work for them', () => {
   assert.equal(bare.thickness([0, 1, 0]), 0);
 });
 
-test('the ground shows the trails where the woods run them', () => {
-  const map = createGroundMap([], [], [], woods.trailSide);
-  const onTrail = spots.filter((up) => Math.abs(woods.trailSide(up)) < 0.2);
-  assert.ok(onTrail.length > 10);
-  assert.ok(onTrail.filter((up) => map.pathMetres(up) < 1).length / onTrail.length > 0.9);
-  assert.ok(spots.filter((up) => Math.abs(woods.trailSide(up)) > 7).every((up) => map.pathMetres(up) > 2));
+test('nothing that stands in the woods stands on a trail', () => {
+  const standing = wooded.flatMap(({ up }) => standingAround(up, 60)).filter(({ kind }) => kind !== 'wetStone');
+  assert.ok(standing.length > 60, `${standing.length} plants`);
+  standing.forEach(({ kind, up }) => assert.ok(woods.trailMetres(up) > 0.8, `${kind} stands ${woods.trailMetres(up).toFixed(2)} m from the middle of a trail`));
 });
 
 test('trunks are solid and the ground beside them is not', () => {
@@ -112,8 +112,28 @@ test('a lens draws every plant it may see once, with fewer leaves the farther it
   assert.ok(lists.count() <= plots.reduce((sum, { plants }) => sum + plants.length, 0));
   assert.ok(lists.count() > 20);
   runs.forEach(({ model, leaves }) => assert.ok(leaves <= model.leaves));
-  assert.ok(leavesShown(5, 1, 1) === 1 && leavesShown(40, 1, 1) < 0.2 && leavesShown(40, 1, 1) > leavesShown(80, 1, 1));
+  assert.ok(leavesShown(WOOD_SEEN.wholeWithin, 1, 1) === 1 && leavesShown(40, 1, 1) < 0.2 && leavesShown(40, 1, 1) > leavesShown(80, 1, 1));
   assert.ok(distanceBetween(eye, plots[0]!.middle) < WOODS.reach.standing);
+});
+
+test('a trunk seen from afar or by the sun is far lighter and keeps its height', () => {
+  const { models: bodies, corners, triangles } = hurried(woodModelsPatiently());
+  const { firstIndex, indices, coarseIndices, firstCorner } = bodies[WOOD_KINDS.indexOf('oldTree') * WOOD_MODELS.variants]!;
+  const top = (from: number, count: number): number => triangles.subarray(from, from + count).reduce((most, corner) => Math.max(most, corners[(firstCorner + corner) * SOLID_FLOATS + 1]!), 0);
+  assert.ok(coarseIndices * 8 < indices, `${coarseIndices / 3} of ${indices / 3} triangles`);
+  assert.ok(Math.abs(top(firstIndex, indices) - top(firstIndex + indices, coarseIndices)) < 0.2);
+});
+
+test('standing in the deepest forest asks for few enough triangles', () => {
+  const MOST = { seen: 1_100_000, closeShade: 420_000 };
+  const lists = createWoodLists();
+  const eye = scale(deepest, Math.hypot(...standingAround(deepest, 20)[0]!.foot) + 2);
+  const plots = (storey: 'standing' | 'low', metres: number) => woods.plotsNear(deepest, metres).map((plot) => woods.plotAt(plot, storey));
+  const asked = (lens: { readonly detail: number; readonly isCasting?: boolean }, standing: number, low: number): number =>
+    lists.sort(plots('standing', standing), plots('low', low), { eye, planes: [], ...lens }, models).reduce((sum, { model, count, leaves, isCoarse }) => sum + count * (leaves * (isCoarse ? 2 : 4) + (isCoarse ? model.coarseIndices : model.indices) / 3), 0);
+  const [seen, closeShade] = [asked({ detail: 1 }, 100, WOODS.reach.low), asked({ detail: WOOD_CAST.details[0], isCasting: true }, 68, WOOD_CAST.low)];
+  assert.ok(seen < MOST.seen, `${seen} triangles all around`);
+  assert.ok(closeShade < MOST.closeShade, `${closeShade} triangles in the close shade`);
 });
 
 test('the woods grow on only after the walker has gone some way, and give up work that is no longer wanted', () => {

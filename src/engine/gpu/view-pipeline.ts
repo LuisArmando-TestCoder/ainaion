@@ -23,6 +23,7 @@ import type { GiantPass } from './giant-pass.ts';
 import type { GiantWaterPass } from './giant-water-pass.ts';
 import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { ForestPass } from './forest-pass.ts';
+import type { WoodMistPass } from './wood-mist-pass.ts';
 import type { WoodPass } from './wood-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
@@ -74,6 +75,7 @@ export interface ScenePasses {
   readonly beyondRoots: TerrainPass;
   readonly beyondBlades: readonly GrassPass[];
   readonly beyondWoods: WoodPass;
+  readonly beyondMist: WoodMistPass;
   readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
   readonly debris: StormDebrisPass;
@@ -173,7 +175,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondMist, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -444,8 +446,9 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, onward, caveAir(seen), blackness, portals];
 
-  const mist: Stage = ({ scene, output, region, encoder }) => {
+  const mist: Stage = ({ scene, output, region, runs, encoder }) => {
     roots.drawAir(encoder(), scene, output, region);
+    if (runs('woods')) beyondMist.draw(encoder(), scene, output, region);
     return {};
   };
   const mistInOpening: Stage = ({ scene, output, region, beyond, encoder }) => {

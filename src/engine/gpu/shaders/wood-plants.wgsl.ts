@@ -21,7 +21,7 @@ export const WOOD_PAINT = {
 } as const;
 
 export const WOOD_INSTANCE_FLOATS = 12;
-export const WOOD_STATE_FLOATS = 8;
+export const WOOD_STATE_FLOATS = 12;
 export const WOOD_STATE_GROUP = 64;
 export const CROWN_FLOATS = CROWN_ROOM.sectors;
 
@@ -70,7 +70,13 @@ fn restOf(plant: WoodPlant, local: vec3f) -> vec3f {
   return plant.foot.xyz + woodTurned(plant, withinCrown(plant, local)) * plant.foot.w;
 }
 
+override LEAF_POINTS: u32 = 12u;
+
 fn leafCorner(corner: u32, shape: u32) -> vec2f {
+  if (LEAF_POINTS == 6u) {
+    let plain = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.5, 0.5), vec2f(0.5, -0.5), vec2f(0.5, 0.5), vec2f(1.0, 0.0), vec2f(0.5, -0.5));
+    return plain[corner];
+  }
   let order = array<u32, 12>(0u, 1u, 5u, 1u, 2u, 5u, 5u, 2u, 4u, 2u, 3u, 4u);
   var rim = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.3, 0.5), vec2f(0.68, 0.38), vec2f(1.0, 0.0), vec2f(0.68, -0.38), vec2f(0.3, -0.5));
   if (shape == ${SHAPE.blade}u) {
@@ -92,6 +98,7 @@ const BENDING_WGSL = `
 struct PlantState {
   wind: vec4f,
   light: vec4f,
+  sunLight: vec4f,
 }
 `;
 
@@ -121,7 +128,7 @@ fn stateOfPlants(@builtin(global_invocation_id) id: vec3u) {
   let toward = normalize(across + plants[id.x].ahead.xyz * exp(-speed) + up * 1e-4);
   let low = groundVisibility(foot + up * 0.4, frame.sun.xyz, SHADOW_STEPS_FAR);
   let high = groundVisibility(foot + up * ${f(P.tallest)}, frame.sun.xyz, SHADOW_STEPS_FAR);
-  states[id.x] = PlantState(vec4f(toward, max(windBend(speed), ${f(P.stillest)})), vec4f(low, high, 0.0, 0.0));
+  states[id.x] = PlantState(vec4f(toward, max(windBend(speed), ${f(P.stillest)})), vec4f(low, high, 0.0, 0.0), vec4f(sunLightAt(foot + up * ${f(P.tallest / 2)}, frame.sun.xyz, frame.sun.w) * frame.lightTint.rgb, 0.0));
 }
 `;
 }
@@ -168,31 +175,30 @@ fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
   return (state.wind.xyz * (1.0 + ${f(P.rocks)} * rock) + cross(up, state.wind.xyz) * 0.3 * rock) * lean;
 }
 
-fn lightOn(world: vec3f, state: PlantState, metresUp: f32) -> vec3f {
-  let open = mix(state.light.x, state.light.y, clamp(metresUp / ${f(P.tallest)}, 0.0, 1.0));
-  return sunLightAt(world, frame.sun.xyz, frame.sun.w) * open * frame.lightTint.rgb;
+fn lightOn(state: PlantState, metresUp: f32) -> vec3f {
+  return state.sunLight.rgb * mix(state.light.x, state.light.y, clamp(metresUp / ${f(P.tallest)}, 0.0, 1.0));
 }
 
 @vertex
 fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> LeafOut {
   let plant = plants[instance];
   let state = states[instance];
-  let leaf = leaves[index / 12u];
+  let leaf = leaves[index / LEAF_POINTS];
   let shape = u32(leaf.paint.a);
-  let part = leafCorner(index % 12u, shape);
+  let part = leafCorner(index % LEAF_POINTS, shape);
   let up = normalize(plant.foot.xyz);
   let metresUp = leaf.at.y * plant.foot.w;
   let along = woodTurned(plant, leaf.along.xyz);
   let normal = woodTurned(plant, leaf.normal.xyz);
   let side = normalize(cross(normal, along));
   let root = restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp);
-  let size = plant.foot.w * leafSize(plant, index / 12u) * roomLeftAt(root, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) * select(1.0, 0.0, cutAway(root));
+  let size = plant.foot.w * leafSize(plant, index / LEAF_POINTS) * roomLeftAt(root, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) * select(1.0, 0.0, cutAway(root));
   let reach = vec2f(leaf.at.w, leaf.along.w) * size;
   let beat = frame.camera.w * 4.6 + dot(leaf.at.xyz, vec3f(7.0, 9.0, 5.0)) + plant.ahead.w * 60.0;
   let blown = (state.wind.xyz * (0.6 + 0.4 * sin(beat * 0.5)) + normal * sin(beat)) * ${f(P.flutters)} * leaf.normal.w * state.wind.w * part.x * reach.x;
   let world = root + along * part.x * reach.x + side * part.y * reach.y + normal * abs(part.y) * reach.y * ${f(P.folds)} - up * ${f(P.droops)} * part.x * part.x * reach.x + blown;
   let paint = brokenInstance(leaf.paint.rgb, fract(plant.ahead.w * 7.31 + leaf.at.x * 3.7 + leaf.at.z * 5.3), 0.0);
-  return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(root, state, metresUp), vec4f(paint, leaf.paint.a));
+  return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(state, metresUp), vec4f(paint, leaf.paint.a));
 }
 
 @vertex
@@ -202,7 +208,7 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   let metresUp = max(at.y, 0.0) * plant.foot.w;
   let isStone = select(0u, 1u, at.w == 1.0);
   let world = restOf(plant, at.xyz) + select(bentBy(state, plant, metresUp), vec3f(0.0), isStone == 1u);
-  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, woodTurned(plant, normal.xyz), paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(world, state, metresUp), isStone);
+  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, woodTurned(plant, normal.xyz), paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(state, metresUp), isStone);
 }
 
 fn openSky(n: vec3f, up: vec3f) -> vec3f {
@@ -232,12 +238,23 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
   return vec4f(light + openSky(n, up) * paint * (${f(P.openSky[0])} + ${f(P.openSky[1])} * own * own), 1.0);
 }
 
+fn gritOf(world: vec3f, near: f32) -> f32 {
+  let broad = 0.5 + 0.55 * gradientNoise3(world * 3.1, 93u);
+  if (near <= 0.0) {
+    return broad;
+  }
+  return broad + (0.3 * gradientNoise3(world * 11.0, 94u) + 0.15 * gradientNoise3(world * 34.0, 95u)) * near;
+}
+
 fn barkHeight(grain: vec3f, near: f32) -> f32 {
   let turn = grain.x * ${f(2 * Math.PI)};
   let ring = vec2f(cos(turn), sin(turn));
   let twist = gradientNoise3(vec3f(ring * 1.5, grain.y * 0.3), 90u) * 1.2;
   let furrow = gradientNoise3(vec3f(ring.x * 7.0 + twist, grain.y * 0.55, ring.y * 7.0 + twist), 91u);
-  let fine = gradientNoise3(vec3f(ring.x * 19.0, grain.y * 2.2, ring.y * 19.0), 92u) * near;
+  var fine = 0.0;
+  if (near > 0.0) {
+    fine = gradientNoise3(vec3f(ring.x * 19.0, grain.y * 2.2, ring.y * 19.0), 92u) * near;
+  }
   return clamp(abs(furrow) * 1.5 + (0.5 + fine) * 0.35, 0.0, 1.2);
 }
 
@@ -253,8 +270,12 @@ fn solidLight(in: SolidOut) -> @location(0) vec4f {
   let near = 1.0 - smoothstep(${f(P.detailUntil * 0.3)}, ${f(P.detailUntil)}, distance(in.world, frame.camera.xyz));
   let smoothed = normalize(in.normal);
   let isStone = in.isStone == 1u;
-  let grit = 0.5 + 0.55 * gradientNoise3(in.world * 3.1, 93u) + (0.3 * gradientNoise3(in.world * 11.0, 94u) + 0.15 * gradientNoise3(in.world * 34.0, 95u)) * near;
-  let rough = select(barkHeight(in.grain, near), grit, isStone);
+  var rough = 0.0;
+  if (isStone) {
+    rough = gritOf(in.world, near);
+  } else {
+    rough = barkHeight(in.grain, near);
+  }
   let moss = mossOver(in.world, dot(smoothed, up), in.grain.z, select(${f(P.mossy.bark)}, ${f(P.mossy.stone)}, isStone), near, ${vec3(P.moss)});
   let paint = mix(in.paint * (${f(P.bark.furrow)} + ${f(P.bark.ridge)} * rough), moss.paint, moss.share);
   let across = dpdxFine(in.world);
@@ -289,11 +310,11 @@ fn seenBySun(world: vec3f) -> vec4f {
 @vertex
 fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
   let plant = plants[instance];
-  let leaf = leaves[index / 12u];
-  let part = leafCorner(index % 12u, u32(leaf.paint.a));
+  let leaf = leaves[index / LEAF_POINTS];
+  let part = leafCorner(index % LEAF_POINTS, u32(leaf.paint.a));
   let along = woodTurned(plant, leaf.along.xyz);
   let side = normalize(cross(woodTurned(plant, leaf.normal.xyz), along));
-  let reach = vec2f(leaf.at.w, leaf.along.w) * plant.foot.w * leafSize(plant, index / 12u);
+  let reach = vec2f(leaf.at.w, leaf.along.w) * plant.foot.w * leafSize(plant, index / LEAF_POINTS);
   return seenBySun(restOf(plant, leaf.at.xyz) + along * part.x * reach.x + side * part.y * reach.y);
 }
 

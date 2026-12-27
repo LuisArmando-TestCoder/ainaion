@@ -11,7 +11,7 @@ import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
+import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
@@ -44,7 +44,7 @@ ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
-${GROUND_MAP_WGSL}
+${groundMapWgsl(plan)}
 ${SAND_LAND_WGSL}
 ${LANDMARK_STRUCT}
 @group(1) @binding(0) var<uniform> params: LandmarkParams;

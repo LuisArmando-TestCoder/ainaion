@@ -5,7 +5,7 @@ import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
-import { declaredWgsl, mostOfWgsl, OPEN_FROM, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
+import { mostOfWgsl, OPEN_FROM, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -17,7 +17,7 @@ import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
-import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
+import { groundMapWgsl } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -58,10 +58,9 @@ ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${GROUND_PALETTE_WGSL}
-${GROUND_MAP_WGSL}
+${groundMapWgsl(plan)}
 ${SAND_GRASS_WGSL}
 
-${declaredWgsl(openings, plan.seed)}
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);

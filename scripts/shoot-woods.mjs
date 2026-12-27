@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import { paintTemplePlainly } from './plain-temple.mjs';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, anyPerpendicular, cross, normalize, scale } from '../src/engine/math/vec3.ts';
-import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, woodsBeyond, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 
 const NEAR = 1500;
@@ -27,8 +27,8 @@ const BEING_BEHIND = 9;
 function lookAround(rift) {
   const planet = buildPlanet(WORLD_SEED, volunaAt(rift));
   const { radius } = planet.recipe.shape;
-  const openTo = woodsBeyond(rift);
-  const woods = createWoods(planet, { isClear: () => true, pathMetres: () => 4, openTo });
+  const openTo = (up) => planet.recipe.woodsOpen.measure(up, WORLD_SEED);
+  const woods = createWoods(planet, { isClear: () => true, pathMetres: () => 4 });
   const groundAt = (up, metres) => scale(up, surfaceRadius(planet, up) + metres);
   const spots = Array.from({ length: SPOTS }, (_, index) => {
     const [reach, turn] = [(NEAR * Math.sqrt((index + 0.5) / SPOTS)) / radius, index * 2.399963];
@@ -37,12 +37,12 @@ function lookAround(rift) {
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp }) => {
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
     const isGrown = (up) => (atEdge ? openTo(up) > 0 && openTo(up) < 0.1 : woods.thickness(up) > 0.85);
-    const loss = (up) => (atEdge ? 0 : Math.abs(inside(up) - wanted)) + (isGrown(up) ? 0 : 1000) + (onTrail ? 20 * Math.min(4, Math.abs(woods.trailSide(up))) : 0) + (metresOverSea ? 12 * Math.abs(surfaceRadius(planet, up) - seaRadiusOf(planet) - metresOverSea) : 0);
+    const loss = (up) => (atEdge ? 0 : Math.abs(inside(up) - wanted)) + (isGrown(up) ? 0 : 1000) + (onTrail ? 20 * Math.min(4, woods.trailMetres(up)) : 0) + (metresOverSea ? 12 * Math.abs(surfaceRadius(planet, up) - seaRadiusOf(planet) - metresOverSea) : 0);
     const up = spots.reduce((best, spot) => (loss(spot) < loss(best) ? spot : best));
     const east = anyPerpendicular(up);
     const ways = Array.from({ length: 16 }, (_, turn) => add(scale(east, Math.cos(turn * 0.3927)), scale(cross(up, east), Math.sin(turn * 0.3927))));
     const ahead = (way, metres) => normalize(add(up, scale(way, metres / radius)));
-    const score = onTrail ? (way) => -[2, 4, 6].reduce((sum, metres) => sum + Math.abs(woods.trailSide(ahead(way, metres))), 0) : (way) => inside(ahead(way, 45));
+    const score = onTrail ? (way) => -[2, 4, 6].reduce((sum, metres) => sum + woods.trailMetres(ahead(way, metres)), 0) : (way) => inside(ahead(way, 45));
     const way = ways.reduce((best, next) => (score(next) > score(best) ? next : best));
     return { stand: groundAt(ahead(way, -BEING_BEHIND), 0.5), facing: way, eye: groundAt(up, high), target: groundAt(ahead(way, 12), looksUp) };
   };

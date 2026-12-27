@@ -62,6 +62,7 @@ export interface PlanetRecipe {
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
   readonly places: (seed: number) => NamedPlaces;
+  readonly woodsOpen?: Reading;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 
