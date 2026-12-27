@@ -1,6 +1,7 @@
 /** @central The temple around its great hall as triangles, in the manner of a Japanese shrine and on many levels: the long stone stairway under its torii, wooden platforms on posts with red rails, covered walks, two towers, the pagoda, the dance stage, viewing stages, small shrines and stone guardians. Points are given along the ground and bent with the planet by `bent`. `courtMasses` is what is seen from far off, `courtTrim` what only close eyes can tell: caps, brackets, lanterns, ropes, benches. All sizes come from world/temple.ts, which is also what stops and carries a walker. */
 import { add, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { bent, danceColumns, flightsOf, isOpenEdge, isRimOpen, type Level, levelsOf, seatsOf, smallShrinesOf, type SmallShrine, summitLevels, TEMPLE, type Temple, toriiOnStair, type Tread, walkColumns } from '../world/temple.ts';
+import { deepestUnderSummit, MOUNT, mountHeight } from '../world/mount.ts';
 import { blended, ellipsoid, limb, type SoftSolid, softSolid } from './blended-solid.ts';
 import { bracketRow, gabledRoof, roofOver, templeRoof, turned } from './temple-roofs.ts';
 import { hangingLamp } from './temple-shell.ts';
@@ -105,14 +106,60 @@ function railAlong(works: Works, run: Run): void {
 
 const cap = (works: Works, place: Place, size = 1): void => smoothTurned(works, place, [0, 0], ([[0, 0.11], [0.07, 0.11], [0.1, 0.075], [0.18, 0.115], [0.25, 0.08], [0.35, 0]] as const).map(([height, radius]) => [height * size, radius * size] as const), 8, P.ink, 'bronze');
 
+const PLATFORM = { thick: 0.3, bayMetres: 3, postInset: 0.35, sunk: 0.6, innerEvery: 3.4, braceUnder: 1.1, bracedFrom: 3 } as const;
+
+export interface Post {
+  readonly head: Vec3;
+  readonly foot: Vec3;
+}
+
+export interface Underframe {
+  readonly rim: readonly (readonly [Post, Post])[];
+  readonly inner: readonly Post[];
+}
+
+const isSolid = (level: Level): boolean => level === summitLevels.court || level === summitLevels.terrace;
+
+function postAt(x: number, z: number, top: number): Post {
+  const head = top - PLATFORM.thick;
+  return { head: onGround(x, head, z), foot: onGround(x, Math.min(head, -deepestUnderSummit(Math.hypot(x, z))) - PLATFORM.sunk, z) };
+}
+
+const edgesOf = ({ x, z }: Level) => [[x[0], z[0], x[1], z[0], 0, -1], [x[1], z[0], x[1], z[1], 1, 0], [x[1], z[1], x[0], z[1], 0, 1], [x[0], z[1], x[0], z[0], -1, 0]] as const;
+const baysAlong = (metres: number): number => Math.max(1, Math.round(metres / PLATFORM.bayMetres));
+
+export function underframeOf(level: Level): Underframe {
+  if (isSolid(level)) return { rim: [], inner: [] };
+  const { x, z, top } = level;
+  const rimPosts = edgesOf(level).flatMap(([fromX, fromZ, toX, toZ, outX, outZ]) => {
+    const parts = baysAlong(Math.hypot(toX - fromX, toZ - fromZ));
+    const post = (index: number): Post => postAt(fromX + ((toX - fromX) * index) / parts - outX * PLATFORM.postInset, fromZ + ((toZ - fromZ) * index) / parts - outZ * PLATFORM.postInset, top);
+    return Array.from({ length: parts }, (_, index) => [post(index), post(index + 1)] as const);
+  });
+  const inner: Post[] = [];
+  for (let a = x[0] + 3; a < x[1] - 1.5; a += PLATFORM.innerEvery) for (let b = z[0] + 3; b < z[1] - 1.5; b += PLATFORM.innerEvery) inner.push(postAt(a, b, top));
+  return { rim: rimPosts, inner };
+}
+
+function standOnPosts(works: Works, level: Level): void {
+  const { rim: around, inner } = underframeOf(level);
+  const farthest = Math.hypot(Math.max(...level.x.map(Math.abs)), Math.max(...level.z.map(Math.abs)));
+  const isBraced = level.top + MOUNT.low + MOUNT.tall - mountHeight(farthest) > PLATFORM.bracedFrom;
+  const braced: Vec3 = [0, -PLATFORM.braceUnder, 0];
+  for (const [{ head, foot }, next] of around) {
+    stick(works, head, foot, 0.15, P.vermilion, 'lacquer', 7);
+    if (isBraced) stick(works, add(head, braced), add(next.head, braced), 0.08, P.vermilion, 'lacquer', 4);
+  }
+  for (const { head, foot } of inner) stick(works, head, foot, 0.14, P.darkWood, 'wood', 6);
+}
+
 function platform(works: Works, level: Level): void {
   const { x, z, top } = level;
-  const isSolid = level === summitLevels.court || level === summitLevels.terrace;
-  slab(works, onGround, x, z, [isSolid ? -1.2 : top - 0.3, top], P.deck, 'planks', UNDER, 4, 'front');
-  const edges = [[x[0], z[0], x[1], z[0], 0, -1], [x[1], z[0], x[1], z[1], 1, 0], [x[1], z[1], x[0], z[1], 0, 1], [x[0], z[1], x[0], z[0], -1, 0]] as const;
-  for (const [fromX, fromZ, toX, toZ, outX, outZ] of edges) {
+  const isMassive = isSolid(level);
+  slab(works, onGround, x, z, [isMassive ? -1.2 : top - PLATFORM.thick, top], P.deck, 'planks', UNDER, 4, 'front');
+  for (const [fromX, fromZ, toX, toZ, outX, outZ] of edgesOf(level)) {
     const metres = Math.hypot(toX - fromX, toZ - fromZ);
-    const parts = Math.max(1, Math.round(metres / 3));
+    const parts = baysAlong(metres);
     const at = (index: number, out: number, height: number): Vec3 => onGround(fromX + ((toX - fromX) * index) / parts + outX * out, height, fromZ + ((toZ - fromZ) * index) / parts + outZ * out);
     for (let index = 0; index < parts; index++) {
       const band = (high: number, low: number, out: number, paint: Paint): void => {
@@ -120,18 +167,11 @@ function platform(works: Works, level: Level): void {
         quad(works, [at(index, out, high), at(index + 1, out, high), at(index + 1, 0, high), at(index, 0, high)], paint, 'lacquer', [0, 1, 0]);
       };
       band(top - 0.02, top - 0.34, 0.07, P.vermilion);
-      if (!isSolid) {
-        const [middle, next] = [at(index, -0.35, top - 0.3), at(index + 1, -0.35, top - 0.3)];
-        const deep = Math.max(1.4, top > 0 ? top + 1.2 : 4.4);
-        const down = (point: Vec3): Vec3 => add(point, [0, -deep, 0]);
-        stick(works, middle, down(middle), 0.15, P.vermilion, 'lacquer', 7);
-        if (deep > 4) stick(works, add(middle, [0, -1.1, 0]), add(next, [0, -1.1, 0]), 0.08, P.vermilion, 'lacquer', 4);
-        continue;
-      }
+      if (!isMassive) continue;
       block(works, onGround, { at: [fromX + ((toX - fromX) * (index + 0.5)) / parts + outX * 0.04, laid - 0.6, fromZ + ((toZ - fromZ) * (index + 0.5)) / parts + outZ * 0.04], half: [0.13, 0.13], tall: top + 0.4 - laid }, P.vermilion, 'lacquer');
     }
   }
-  if (!isSolid) for (let a = x[0] + 3; a < x[1] - 1.5; a += 3.4) for (let b = z[0] + 3; b < z[1] - 1.5; b += 3.4) stick(works, onGround(a, top - 0.3, b), onGround(a, top - 0.3 - (top > 0 ? top + 1.2 : 4.4), b), 0.14, P.darkWood, 'wood', 6);
+  standOnPosts(works, level);
   for (const run of railRuns(level)) railAlong(works, run);
 }
 

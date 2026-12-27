@@ -186,6 +186,30 @@ const PLANTS: Readonly<Record<PlantKind, (growth: Growth, roll: Roll) => void>> 
 
 export const NEWT_JOINTS = { from: 2, each: 4, spine: 11 } as const;
 
+export const MEDUSA_BODIES = [
+  { from: 0, sides: 36, lobes: 9, bell: [0, 1, 2, 3, 4, 5, 6, 7], hollow: [0, 1, 2, 3], thread: 6, arm: 9 },
+  { from: 5, sides: 18, lobes: 9, bell: [0, 2, 3, 5, 6, 7], hollow: [0, 1, 3], thread: 3, arm: 5 },
+  { from: 11.5, sides: 12, lobes: 0, bell: [0, 2, 4, 5, 7], hollow: [0, 1, 3], thread: 2, arm: 3 },
+] as const;
+
+function medusa(growth: Growth, { sides, lobes, bell, hollow, thread: joints, arm: folds }: (typeof MEDUSA_BODIES)[number]): void {
+  const scallop = (turn: number, index: number): number => 1 + (lobes > 0 && index < 2 ? 0.03 : 0) * Math.cos(lobes * turn);
+  const outside = [[0.34, -0.06, 1, 0.12], [0.375, -0.02, 0.8, 0.1], [0.385, 0.05, 0.42, 0.06], [0.36, 0.13, 0.26, 0.03], [0.3, 0.2, 0.2, 0], [0.2, 0.255, 0.2, 0], [0.09, 0.28, 0.3, 0], [0, 0.285, 0.36, 0]] as const;
+  const inside = [[0.34, -0.06, 0.8, 0.12], [0.31, 0.03, 0.22, 0.06], [0.2, 0.13, 0.3, 0], [0, 0.16, 0.6, 0]] as const;
+  for (const skin of [bell.map((ring) => outside[ring]), hollow.map((ring) => inside[ring])]) turned(growth, [0, 0, 0], skin.map(([radius, y, glow, loose]) => ({ radius, y, glow, loose })), sides, scallop);
+  for (let thread = 0; thread < 13; thread++) {
+    const turn = (thread / 13) * 2 * Math.PI;
+    const long = 0.6 + 0.6 * share(thread, 11);
+    tube(growth, Array.from({ length: joints + 1 }, (_, joint) => joint / joints).map((along) => ({ at: round(turn, 0.335 * (1 - 0.25 * along), -0.05 - long * along), radius: 0.0065 * (1 - 0.8 * along), glow: 0.4 + 0.5 * along, loose: 0.12 + 0.88 * along })), 3);
+  }
+  for (let arm = 0; arm < 5; arm++) {
+    const turn = (arm / 5) * 2 * Math.PI + 0.3;
+    const long = 0.5 + 0.3 * share(arm, 12);
+    const spine = Array.from({ length: folds + 1 }, (_, fold) => fold / folds).map((along): Vec3 => round(turn + 0.5 * Math.sin(along * 9.9), 0.09 * (1 - 0.3 * along), 0.08 - long * along));
+    leaf(growth, spine, (along) => 0.034 * (1 - along * 0.85) * (1 + 0.3 * Math.cos(along * 28)), round(turn + Math.PI / 2, 1, 0), (along) => 0.55 + 0.4 * along, (along) => 0.05 + 0.75 * along, 0.35);
+  }
+}
+
 const CREATURES: Readonly<Record<CreatureKind, (growth: Growth) => void>> = {
   newt: (growth) => {
     const thick = [0.012, 0.055, 0.07, 0.05, 0.062, 0.066, 0.05, 0.032, 0.022, 0.013, 0.004];
@@ -206,23 +230,7 @@ const CREATURES: Readonly<Record<CreatureKind, (growth: Growth) => void>> = {
       leaf(growth, [root, add(root, [hand * 0.09, 0.035 + row * 0.03, -0.04]), add(root, [hand * 0.15, 0.03 + row * 0.055, -0.1])], (along) => 0.022 * (1 - along * 0.9), [0, 0.4, 0.9], (along) => 0.5 + 0.5 * along, () => 0.12);
     }
   },
-  jelly: (growth) => {
-    const scallop = (turn: number, index: number): number => 1 + (index < 2 ? 0.03 : 0) * Math.cos(9 * turn);
-    const bell = [[0.34, -0.06, 1, 0.12], [0.375, -0.02, 0.8, 0.1], [0.385, 0.05, 0.42, 0.06], [0.36, 0.13, 0.26, 0.03], [0.3, 0.2, 0.2, 0], [0.2, 0.255, 0.2, 0], [0.09, 0.28, 0.3, 0], [0, 0.285, 0.36, 0]] as const;
-    const hollow = [[0.34, -0.06, 0.8, 0.12], [0.31, 0.03, 0.22, 0.06], [0.2, 0.13, 0.3, 0], [0, 0.16, 0.6, 0]] as const;
-    for (const skin of [bell, hollow]) turned(growth, [0, 0, 0], skin.map(([radius, y, glow, loose]) => ({ radius, y, glow, loose })), 36, scallop);
-    for (let thread = 0; thread < 13; thread++) {
-      const turn = (thread / 13) * 2 * Math.PI;
-      const long = 0.6 + 0.6 * share(thread, 11);
-      tube(growth, Array.from({ length: 7 }, (_, index) => ({ at: round(turn, 0.335 * (1 - 0.25 * (index / 6)), -0.05 - (long * index) / 6), radius: 0.0065 * (1 - 0.8 * (index / 6)), glow: 0.4 + 0.5 * (index / 6), loose: 0.12 + (0.88 * index) / 6 })), 3);
-    }
-    for (let arm = 0; arm < 5; arm++) {
-      const turn = (arm / 5) * 2 * Math.PI + 0.3;
-      const long = 0.5 + 0.3 * share(arm, 12);
-      const spine = Array.from({ length: 10 }, (_, index): Vec3 => round(turn + 0.5 * Math.sin(index * 1.1), 0.09 * (1 - 0.3 * (index / 9)), 0.08 - (long * index) / 9));
-      leaf(growth, spine, (along) => 0.034 * (1 - along * 0.85) * (1 + 0.3 * Math.cos(along * 28)), round(turn + Math.PI / 2, 1, 0), (along) => 0.55 + 0.4 * along, (along) => 0.05 + 0.75 * along, 0.35);
-    }
-  },
+  jelly: (growth) => medusa(growth, MEDUSA_BODIES[0]),
   moth: (growth) => {
     tube(growth, [{ at: [0, 0, 0.34], radius: 0.01, glow: 0.2, loose: 0 }, { at: [0, 0, 0.2], radius: 0.055, glow: 0.2, loose: 0 }, { at: [0, 0, -0.05], radius: 0.05, glow: 0.4, loose: 0 }, { at: [0, -0.02, -0.4], radius: 0.008, glow: 1, loose: 0 }], 6);
     for (const hand of [-1, 1]) {
@@ -253,7 +261,11 @@ export interface GrowthMeshes {
   readonly plants: readonly GrowthBody[];
   readonly afar: readonly (GrowthBody | undefined)[];
   readonly creatures: Readonly<Record<CreatureKind, GrowthBody>>;
+  readonly medusas: readonly GrowthBody[];
 }
+
+export const creatureBody = ({ creatures, medusas }: GrowthMeshes, kind: CreatureKind, metres: number): GrowthBody =>
+  kind === 'jelly' ? medusas[MEDUSA_BODIES.findLastIndex(({ from }) => from === 0 || metres > from)]! : creatures[kind];
 
 export function caveGrowths(): GrowthMeshes {
   const all = newGrowth();
@@ -270,5 +282,6 @@ export function caveGrowths(): GrowthMeshes {
   const plants = bodiesOf((kind) => PLANTS[kind]) as GrowthBody[];
   const afar = bodiesOf((kind) => SEEN_AFAR[kind]);
   const creatures = Object.fromEntries(CREATURE_KINDS.map((kind) => [kind, placed(() => CREATURES[kind](all))])) as Record<CreatureKind, GrowthBody>;
-  return { vertices: new Float32Array(all.data), plants, afar, creatures };
+  const medusas = [creatures.jelly, ...MEDUSA_BODIES.slice(1).map((body) => placed(() => medusa(all, body)))];
+  return { vertices: new Float32Array(all.data), plants, afar, creatures, medusas };
 }

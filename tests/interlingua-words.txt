@@ -16,6 +16,7 @@ ainaion
 al
 alba
 alicun
+alicuno
 alimenta
 alimentar
 alimento
@@ -36,11 +37,13 @@ ancora
 anellos
 anglese
 angulos
+anno
 annos
 ante
 antimonio
 aperi
 aperir
+aperiva
 aperte
 appellar
 apporta
@@ -125,6 +128,7 @@ calor
 cambia
 cambiate
 cambio
+camera
 cannas
 canyon
 capta
@@ -155,6 +159,7 @@ circa
 circuitos
 circulo
 circum
+citate
 classe
 claude
 clauder
@@ -230,6 +235,7 @@ descende
 descendite
 descension
 detectores
+detra
 detrito
 deveni
 dextre
@@ -288,6 +294,7 @@ exir
 explosiones
 explosive
 exterior
+extingueva
 extrahe
 extraher
 extremitate
@@ -349,6 +356,7 @@ guarda
 guida
 gusto
 ha
+habeva
 hafnium
 hassium
 helium
@@ -366,6 +374,7 @@ hyperspatio
 idea
 il
 illac
+illes
 illo
 illos
 illumina
@@ -456,6 +465,7 @@ magnetic
 mal
 manca
 manganese
+mangiava
 mano
 mantene
 mar
@@ -552,6 +562,7 @@ nunquam
 nutri
 obra
 obras
+obscurava
 obscuro
 observa
 obtener
@@ -592,6 +603,7 @@ passar
 passo
 pauco
 pecia
+pensava
 per
 percurrer
 perde
@@ -600,6 +612,7 @@ periodic
 permanente
 permitte
 persona
+personas
 pertine
 pesante
 peso
@@ -699,6 +712,7 @@ refresca
 reguardar
 regulas
 reimplacia
+remaneva
 remarca
 remo
 rende
@@ -785,6 +799,7 @@ spatio
 stabile
 stanno
 stellas
+strata
 strato
 strontium
 structura

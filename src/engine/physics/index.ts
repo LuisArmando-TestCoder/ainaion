@@ -1,5 +1,7 @@
 /** @central The public entry of engine/physics: the CPU simulation: walker, parkour, ragdoll, wind and portal passage. Code outside the engine imports this layer only through here. */
 export * from './awakening.ts';
+export * from './balancing.ts';
+export { GAZE } from './gazing.ts';
 export * from './boating.ts';
 export * from './body-lean.ts';
 export * from './cave-drips.ts';
@@ -16,6 +18,7 @@ export * from './book-carrying.ts';
 export * from './page-turning.ts';
 export * from './little-giant.ts';
 export * from './monster-door.ts';
+export * from './hanging.ts';
 export * from './leaping.ts';
 export * from './sliding.ts';
 export * from './limbs-in-water.ts';

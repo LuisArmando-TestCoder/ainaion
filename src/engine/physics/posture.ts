@@ -1,4 +1,5 @@
 import { acrobatic, type Acrobatics } from '../anim/acrobatics.ts';
+import { clinging, type HoldMotion } from '../anim/hanging.ts';
 import { leapt } from '../anim/leaping.ts';
 import { slidden, SLIDING, slidingYaw, type SlideMotion } from '../anim/sliding.ts';
 import { swimPose } from '../anim/swim.ts';
@@ -6,7 +7,8 @@ import { targetPose, UPRIGHT, type FootGround, type Lean } from '../anim/gait.ts
 import { JOINTS, LIMB, type BodyPose } from '../body/anatomy.ts';
 import { blendedPose } from '../body/pose-blend.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { add, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { HANG, lastsFor, type Hold } from './hanging.ts';
 import { centreOf, leapMotion } from './leaping.ts';
 import { SLIDE } from './sliding.ts';
 import { PARKOUR } from './parkour.ts';
@@ -47,13 +49,27 @@ export function acrobaticsOf(walker: WalkerState): Acrobatics {
   return { air, rising, feat: walker.feat, progress: walker.featProgress };
 }
 
+function holdMotion(walker: WalkerState, hold: Hold): HoldMotion {
+  const up = upOf(walker);
+  const right = cross(up, walker.forward);
+  const local = (point: Vec3): Vec3 => {
+    const apart = sub(point, walker.position);
+    return [dot(apart, right), dot(apart, up), dot(apart, walker.forward)];
+  };
+  return { stage: hold.stage, through: Math.min(1, hold.seconds / lastsFor(hold.stage)), held: hold.held, rim: local(hold.edge), grips: { L: local(hold.grips.L), R: local(hold.grips.R) }, lead: hold.lead, onTop: HANG.onTop };
+}
+
 export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UPRIGHT, seconds = 0): BodyPose {
   const around = footGround(walker, ground);
+  const toWorld = bodyToWorld(walker);
+  if (walker.hold !== null) {
+    const clung = clinging(targetPose(walker.phase, 0, undefined, lean, seconds), holdMotion(walker, walker.hold), around);
+    return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(clung[joint])])) as BodyPose;
+  }
   const underFeet = walker.leap.stage === 'flying' ? groundInFlight(around) : around;
   const walking = blendedPose(targetPose(walker.phase, walker.speed, underFeet, lean, seconds), swimPose(walker.phase), walker.swim);
   const upright = leapt(walking, leapMotion(walker.leap), underFeet);
   const low = walker.slide > 0 ? blendedPose(upright, slidden(slideMotion(walker), underFeet), smoothstep(0, 1, walker.slide)) : upright;
   const local = acrobatic(low, acrobaticsOf(walker));
-  const toWorld = bodyToWorld(walker);
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

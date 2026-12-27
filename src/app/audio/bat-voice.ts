@@ -3,6 +3,8 @@ import { type Vec3 } from '../../engine/math/index.ts';
 import { createRng } from '../../engine/rng/index.ts';
 import { echoGain, HALL_ECHO } from './enclosed-echo.ts';
 import { audible } from './falloff.ts';
+import { placedLiftAt } from './final-mix.ts';
+import { placedAt } from './placing.ts';
 
 export const BAT_VOICE = {
   hertz: 3300,
@@ -88,7 +90,7 @@ export function createBatVoice(context: BaseAudioContext, into: AudioNode): BatV
   const squeak = ({ at, pitch, loud }: HeardSqueak): void => {
     echo ??= callingBack(context, into);
     sounding += 1;
-    const place = new PannerNode(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: BAT_VOICE.fullMetres, rolloffFactor: BAT_VOICE.rolloff, positionX: at[0], positionY: at[1], positionZ: at[2] });
+    const place = placedAt(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: BAT_VOICE.fullMetres, rolloffFactor: BAT_VOICE.rolloff, positionX: at[0], positionY: at[1], positionZ: at[2] });
     place.connect(into);
     place.connect(echo);
     const chirps = Math.round(between(BAT_VOICE.chirps));
@@ -96,7 +98,7 @@ export function createBatVoice(context: BaseAudioContext, into: AudioNode): BatV
     let last: OscillatorNode | undefined;
     for (let index = 0; index < chirps; index++) {
       const seconds = between(BAT_VOICE.chirpSeconds);
-      last = chirp(start, BAT_VOICE.hertz * pitch * (1 + 0.14 * (random() - 0.5)), seconds, BAT_VOICE.level * loud * (1 - 0.2 * index), place);
+      last = chirp(start, BAT_VOICE.hertz * pitch * (1 + 0.14 * (random() - 0.5)), seconds, BAT_VOICE.level * loud * (1 - 0.2 * index) / placedLiftAt(context.sampleRate), place);
       start += seconds + between(BAT_VOICE.gapSeconds);
     }
     last!.onended = () => {

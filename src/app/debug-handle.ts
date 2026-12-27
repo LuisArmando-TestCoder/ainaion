@@ -1,3 +1,4 @@
+import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
 import type { FrameProfile } from './profiler.ts';
@@ -56,6 +57,7 @@ export interface DebugHandle {
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
   readonly caves: () => CaveLandmarks | undefined;
   readonly roots: () => RootLandmarks;
+  readonly sounds: () => FinalMix;
   readonly befriendLittleGiant: () => void;
   readonly rests: () => readonly RestingPlace[];
   readonly sit: () => boolean;
@@ -135,6 +137,7 @@ export interface DebugHooks {
   readonly watchFrom: DebugHandle['watchFrom'];
   readonly caves: DebugHandle['caves'];
   readonly roots: DebugHandle['roots'];
+  readonly sounds: DebugHandle['sounds'];
   readonly plantRevealingTree: DebugHandle['plantRevealingTree'];
   readonly givePortals: DebugHandle['givePortals'];
   readonly makePortal: DebugHandle['makePortal'];
@@ -167,6 +170,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     watchFrom: hooks.watchFrom,
     caves: hooks.caves,
     roots: hooks.roots,
+    sounds: hooks.sounds,
     plantRevealingTree: hooks.plantRevealingTree,
     givePortals: hooks.givePortals,
     makePortal: hooks.makePortal,

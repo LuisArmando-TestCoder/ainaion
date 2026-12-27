@@ -1,7 +1,8 @@
 /** @central Turns the whales' calls into sound. `whale-choir.ts` decides who sings, `whale-calls.ts` gives the pitch and swell, `whale-loudness.ts` says how loud and how far, and this file only connects audio nodes. */
 import { type Vec3 } from '../../engine/math/index.ts';
 import { createRng } from '../../engine/rng/index.ts';
-import { moveTo } from './placing.ts';
+import { noiseLevelAt } from './final-mix.ts';
+import { moveTo, placedAt } from './placing.ts';
 import { callCurves, type SungCall, WHALE_CALLS } from './whale-calls.ts';
 import { createChoir } from './whale-choir.ts';
 import { echoTail } from './whale-echo.ts';
@@ -50,7 +51,7 @@ function echoOf(context: BaseAudioContext, random: () => number): ConvolverNode 
 
 function breathOf(context: BaseAudioContext, random: () => number): AudioBuffer {
   const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-  buffer.copyToChannel(Float32Array.from({ length: buffer.length }, () => random() * 2 - 1), 0);
+  buffer.copyToChannel(Float32Array.from({ length: buffer.length }, () => noiseLevelAt(context.sampleRate) * (random() * 2 - 1)), 0);
   return buffer;
 }
 
@@ -116,7 +117,7 @@ export function createWhaleSound(context: BaseAudioContext, into: AudioNode, len
   echo.connect(new GainNode(context, { gain: WHALE_TIMBRE.echoLevel })).connect(ceiling);
 
   const singers = lengths.map((lengthMetres, whale) => {
-    const place = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0 });
+    const place = placedAt(context, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0 });
     const dry = new GainNode(context, { gain: 0 });
     const wet = new GainNode(context, { gain: 0 });
     const air = new BiquadFilterNode(context, { type: 'lowpass', Q: 0.5 });

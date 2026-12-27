@@ -161,6 +161,8 @@ export interface Awakenings {
   readonly shown: (index: number) => RuinShown;
   readonly joined: () => JoinedRuins | null;
   readonly standing: () => readonly Standing[];
+  readonly record: () => readonly Waking[];
+  readonly resume: (wakings: readonly Waking[]) => void;
 }
 
 export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: readonly number[]): Awakenings {
@@ -189,5 +191,11 @@ export function createAwakenings(sanctuaries: readonly Sanctuary[], farthest: re
     },
     joined: () => ruins.joined,
     standing: () => standing,
+    record: () => ruins.wakings,
+    resume: (wakings) => {
+      if (wakings.length !== sanctuaries.length) return;
+      ruins = { ...ruinsAsleep(sanctuaries.length), wakings };
+      standing = standingNow();
+    },
   };
 }

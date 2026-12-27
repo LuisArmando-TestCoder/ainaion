@@ -1,5 +1,5 @@
 /** @central How the being's weight is spread over its body: each segment's share of the whole, where along the bone it sits and how far it reaches round that point, after Winter's tables for a person. `massCentre` says where the body balances and `turningInertia` how hard it is to turn, so a jump can move the one along a parabola and a somersault can speed up by making the other small. */
-import { add, dot, length, mix, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { add, cross, dot, length, mix, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { SIDES, type BodyPose, type Joint } from './anatomy.ts';
 
 interface Segment {
@@ -42,4 +42,14 @@ export function turningInertia(pose: BodyPose, axis: Vec3): number {
     const spread = segment.spread * length(sub(pose[segment.to], pose[segment.from]));
     return sum + segment.share * (dot(arm, arm) - dot(arm, axis) ** 2 + spread ** 2);
   }, 0);
+}
+
+export function angularMomentum(before: BodyPose, after: BodyPose, seconds: number): Vec3 {
+  const [from, to] = [massCentre(before), massCentre(after)];
+  const travelled = sub(to, from);
+  return SEGMENTS.reduce<Vec3>((sum, segment) => {
+    const at = middleOf(after, segment);
+    const moved = sub(sub(at, middleOf(before, segment)), travelled);
+    return add(sum, scale(cross(sub(at, to), moved), segment.share / seconds));
+  }, [0, 0, 0]);
 }

@@ -33,6 +33,7 @@ export * from './garden-part.ts';
 export * from './loft.ts';
 export * from './torii.ts';
 export * from './street-lamp.ts';
+export * from './drowned-street.ts';
 export * from './snow-clear.ts';
 export * from './floating-lanterns.ts';
 export * from './solid-set.ts';

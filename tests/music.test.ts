@@ -12,10 +12,12 @@ import { mixFor, swellsFor, worldFor } from '../src/app/audio/music/mix.ts';
 
 const MOODS: readonly Mood[] = [RESTED_MOOD, { energy: 1, tiredness: 0, calm: 0 }, { energy: 0.6, tiredness: 0.8, calm: 0 }, { energy: 0, tiredness: 1, calm: 0 }];
 const BARS = Array.from({ length: 128 }, (_, bar) => bar);
+const isPhrased = (name: SongName): boolean => !SONGS[name].isLedByDrone;
 const everyBar = (check: (name: SongName, bar: number, mood: Mood) => void): void => SONG_NAMES.forEach((name) => MOODS.forEach((mood) => BARS.forEach((bar) => check(name, bar, mood))));
 
 test('every phrase sounds exactly four times, and only its loudness changes', () => {
   everyBar((name, bar, mood) => {
+    if (!isPhrased(name)) return;
     const { repeat } = placeOfBar(bar);
     const phrase = (at: number): string => JSON.stringify(scoreBar(SONGS[name], at, mood).filter(({ voice }) => voice === 'high' || voice === 'arpeggio').map(({ tick, pitches }) => [tick, pitches]));
     assert.equal(phrase(bar), phrase(bar - repeat), `${name}, bar ${bar}`);
@@ -114,7 +116,7 @@ test('the middle voice sings only between phrases, on notes of the song, while t
     }),
   );
   assert.ok(sung > 200);
-  LAND_SONGS.filter((name) => name !== 'white-room' && name !== 'sunrise').forEach((name) => assert.ok(BARS.some((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).some(({ voice }) => voice === 'middle')), name));
+  LAND_SONGS.filter((name) => name !== 'white-room' && name !== 'sunrise' && isPhrased(name)).forEach((name) => assert.ok(BARS.some((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).some(({ voice }) => voice === 'middle')), name));
 });
 
 test('the middle voice glides but rests on true notes, and enters and leaves in silence', () => {
@@ -286,7 +288,7 @@ test('every feeling is heard somewhere, and joy ranges wider than sadness', () =
 
 test('the shadow is the same melody four times slower and lower, once in every group, and never deep bass', () => {
   const sameNote = (one: number, other: number): boolean => classOf(one) === classOf(other);
-  SONG_NAMES.filter((name) => EMOTIONS[SONGS[name].feels].shadow > 0).forEach((name) =>
+  SONG_NAMES.filter((name) => isPhrased(name) && EMOTIONS[SONGS[name].feels].shadow > 0).forEach((name) =>
     BARS.filter((bar) => bar % FOUR === 0).forEach((bar) => {
       const melody = phraseFor(SONGS[name], bar, { energy: 0, tiredness: 1, calm: 0 });
       const shadow = Array.from({ length: FOUR }, (_, repeat) => scoreBar(SONGS[name], bar + repeat, { energy: 0, tiredness: 1, calm: 0 }).filter(({ voice }) => voice === 'shadow').map(({ tick, pitches }) => ({ tick: repeat * TICKS + tick, pitch: pitches[0] }))).flat();
@@ -365,7 +367,7 @@ test('vibrato opens or closes a phrase and never touches the notes between', () 
     const phrase = scoreBar(SONGS[name], bar, RESTED_MOOD).filter(({ voice }) => voice === 'high');
     phrase.slice(1, -1).forEach(({ vibrato }) => assert.equal(vibrato, undefined, name));
   }));
-  assert.ok(LAND_SONGS.every((name) => BARS.some((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).some(({ vibrato }) => vibrato === 'closing'))));
+  assert.ok(LAND_SONGS.filter(isPhrased).every((name) => BARS.some((bar) => scoreBar(SONGS[name], bar, RESTED_MOOD).some(({ vibrato }) => vibrato === 'closing'))));
 });
 
 test('a closing vibrato starts late, blooms and dies away; an opening one is there at once and calms down', () => {

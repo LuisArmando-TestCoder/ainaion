@@ -4,6 +4,7 @@ import { FOUR, placeOfBar, TICKS, ticksOf } from './meter.ts';
 import { EMOTIONS } from './emotions.ts';
 import type { Mood } from './mood.ts';
 import { arpeggioFor, comesHome, PHRASE, phraseFor, type PhraseNote, seedFrom } from './phrases.ts';
+import { ledVoices } from './led.ts';
 import { dronePlucks, entrancesOf, singsIn, type Sung } from './singer.ts';
 import type { Song } from './songs.ts';
 import { ladder, nearestAmong, type PitchClass, type Pitches, sharedNotes, sounding, TUNING, voicing } from './tuning.ts';
@@ -162,6 +163,7 @@ function singing(song: Song, bar: number, phrase: readonly Pick<PhraseNote, 'tic
 }
 
 export function scoreBar(song: Song, bar: number, mood: Mood, swells: Swells = NO_SWELLS, bridge?: readonly PitchClass[]): readonly Note[] {
+  if (song.isLedByDrone && song.sings) return [...brassBreath(song, bar, swells, bridge), ...choirBreath(song, bar, swells, bridge), ...ledVoices(song, song.sings, bar, bridge)];
   const { repeat, group } = placeOfBar(bar);
   const isSung = !bridge && singsIn(song, bar);
   const louder = SCORE.repeats[repeat]! * (isSung ? SCORE.singer.makesRoom : 1);

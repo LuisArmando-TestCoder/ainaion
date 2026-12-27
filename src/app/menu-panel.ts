@@ -24,6 +24,7 @@ export interface MenuPanel {
   readonly isOpen: () => boolean;
   readonly open: () => void;
   readonly press: (name: Switch, isOn: boolean) => void;
+  readonly pressed: () => Readonly<Record<Switch, boolean>>;
   readonly paint: LivePictures['paint'];
   readonly glass: GlassPanels['shown'];
 }
@@ -57,7 +58,9 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     part(`[data-cheat=${name}]`).setAttribute('aria-pressed', String(isOn));
     actions.turn[name](isOn);
   };
-  const flip = (name: Switch): void => press(name, part(`[data-cheat=${name}]`).getAttribute('aria-pressed') !== 'true');
+  const isPressed = (name: Switch): boolean => part(`[data-cheat=${name}]`).getAttribute('aria-pressed') === 'true';
+  const pressed = (): Readonly<Record<Switch, boolean>> => ({ sprint: isPressed('sprint'), wind: isPressed('wind'), rays: isPressed('rays'), eyes: isPressed('eyes'), sound: isPressed('sound'), speed: isPressed('speed') });
+  const flip = (name: Switch): void => press(name, !isPressed(name));
   const closeIf = (isFound: boolean): void => {
     if (isFound) show(false);
     else status.textContent = NOT_FOUND;
@@ -94,5 +97,5 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     { signal },
   );
   show(false);
-  return { isOpen, open: () => show(true), press, paint: pictures.paint, glass: glass.shown };
+  return { isOpen, open: () => show(true), press, pressed, paint: pictures.paint, glass: glass.shown };
 }

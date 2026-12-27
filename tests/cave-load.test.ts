@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, hurried } from '../src/engine/math/index.ts';
-import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, loadCavePatiently } from '../src/engine/mesh/index.ts';
+import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, creatureBody, GROWTH_FLOATS, loadCavePatiently, MEDUSA_BODIES, metresToRun, shareCorners } from '../src/engine/mesh/index.ts';
 import { CAVES_SEEN } from '../src/engine/gpu/index.ts';
 import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-common.wgsl.ts';
 import { CAVE_MESH } from '../src/engine/mesh/cave/cave-mesh.ts';
@@ -27,10 +27,43 @@ test('from anywhere on the way what stands near enough to be drawn stays small',
     const plants = load.plants.runs
       .filter(({ kind, centre, radius }) => near(centre, radius, growths.afar[kind] ? CAVES_SEEN.crowds : CAVES_SEEN.plants))
       .reduce((sum, { kind, centre, radius, count }) => sum + (count * ((!near(centre, radius, CAVES_SEEN.coarseFrom) && growths.afar[kind]) || growths.plants[kind]!).count) / 3, 0);
-    const creatures = load.creatures.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.creatures)).reduce((sum, { kind, count }) => sum + (count * growths.creatures[CREATURE_KINDS[kind]!].count) / 3, 0);
+    const creatures = load.creatures.runs.filter(({ centre, radius }) => near(centre, radius, CAVES_SEEN.creatures)).reduce((sum, run) => sum + (run.count * creatureBody(growths, CREATURE_KINDS[run.kind]!, metresToRun(run, eye)).count) / 3, 0);
     assert.ok(rock < BUDGET.nearRock, `${rock} triangles of rock around ${x.toFixed(0)}, ${z.toFixed(0)}`);
     assert.ok(plants + creatures < BUDGET.nearLife, `${plants + creatures} triangles of life around ${x.toFixed(0)}, ${z.toFixed(0)}`);
   }
+});
+
+test('looking up beside the book, the medusas of the tall cave are drawn in few triangles, before and after it is taken', () => {
+  const { at } = planCave().places.at(-1)!;
+  const tower = load.creatures.runs.filter(({ kind, centre }) => CREATURE_KINDS[kind] === 'jelly' && centre[0] === at[0] && centre[2] === at[2]);
+  assert.ok(tower.reduce((sum, { count }) => sum + count, 0) > 50);
+  for (const [x, z] of [[0, 0], [-5, -8], [6, 4], [0, 9]] as const) {
+    const eye = [at[0] + x, at[1] + 1.7, at[2] + z] as const;
+    const triangles = tower.reduce((sum, run) => sum + (run.count * creatureBody(growths, 'jelly', metresToRun(run, eye)).count) / 3, 0);
+    assert.ok(triangles < 32000, `${triangles} triangles of medusas from ${x}, ${z}`);
+  }
+});
+
+test('the simpler bodies of the medusas keep their outline within two pixels, and each is much lighter than the one before', () => {
+  const PIXELS_A_RADIAN = 1080 / (2 * Math.tan((50 / 2) * (Math.PI / 180)));
+  MEDUSA_BODIES.slice(1).forEach(({ from, sides }, index) => {
+    const gap = 0.385 * 1.6 * (1 - Math.cos(Math.PI / sides));
+    assert.ok((gap / from) * PIXELS_A_RADIAN < 2.2, `${((gap / from) * PIXELS_A_RADIAN).toFixed(1)} pixels are cut off at ${from} m`);
+    const { first, count } = growths.medusas[index + 1]!;
+    const inside = Array.from({ length: count }, (_, corner) => growths.vertices.subarray((first + corner) * GROWTH_FLOATS, (first + corner + 1) * GROWTH_FLOATS)).filter(([x, y, z]) => Math.abs(y! - 0.03) < 1e-6 && Math.abs(Math.hypot(x!, z!) - 0.31) < 0.02);
+    assert.ok(inside.length > 0 && inside.every((corner) => corner[6]! < 0.3), 'from below a medusa is a bright rim around a dark hollow');
+    assert.ok(growths.medusas[index + 1]!.count < growths.medusas[index]!.count * 0.65);
+  });
+});
+
+test('plants and creatures share their corners without changing one, and a medusa has far fewer corners than triangles have', () => {
+  const { vertices, indices } = shareCorners(growths.vertices, GROWTH_FLOATS);
+  assert.equal(indices.length, growths.vertices.length / GROWTH_FLOATS);
+  assert.ok(indices.every((own, corner) => {
+    for (let part = 0; part < GROWTH_FLOATS; part++) if (vertices[own * GROWTH_FLOATS + part] !== growths.vertices[corner * GROWTH_FLOATS + part]) return false;
+    return true;
+  }));
+  for (const { first, count } of growths.medusas) assert.ok(new Set(indices.subarray(first, first + count)).size < count * 0.4);
 });
 
 test('what lives in the caves is gathered in balls small enough to leave the picture when he looks away', () => {

@@ -1,4 +1,4 @@
-/** @central Every song of the world and its rules; change the music here. `feels` is its emotion, and emotions.ts says what that does to it. `sings` is the raga of its singer and the note he calls Sa. `scale` holds the notes a song may use, `harmonies` the two chords it swings between, `paces` its tempo and the one it takes when the song before it already has the first. `speaks` says how many of the 64 ticks of a bar the high phrase may take; what is left belongs to the voice in the middle. The four `sections` of a theme are written by `part`: the finest grid their notes may start on, how many ornaments use it, how the phrase turns, how often the middle voice answers and which end of the phrase is played with vibrato, by as many `players` as the song has. `choir` says how readily voices join. Only the ship and the white giant may have a `machine`: drums, arpeggios and saw basses; `ducks` is how far a kick pushes the bass down. Everywhere else the type forbids it. */
+/** @central Every song of the world and its rules; change the music here. `feels` is its emotion, and emotions.ts says what that does to it. `sings` is the raga of its singer and the note he calls Sa. `scale` holds the notes a song may use, `harmonies` the two chords it swings between, `paces` its tempo and the one it takes when the song before it already has the first. `speaks` says how many of the 64 ticks of a bar the high phrase may take; what is left belongs to the voice in the middle. The four `sections` of a theme are written by `part`: the finest grid their notes may start on, how many ornaments use it, how the phrase turns, how often the middle voice answers and which end of the phrase is played with vibrato, by as many `players` as the song has. `isLedByDrone` leaves the melody to one slow voice over the drone (led.ts); such a song calls A its Sa, where every ratio is pure. `choir` says how readily voices join. Only the ship and the white giant may have a `machine`: drums, arpeggios and saw basses; `ducks` is how far a kick pushes the bass down. Everywhere else the type forbids it. */
 import type { Emotion } from './emotions.ts';
 import type { Grid, Pace } from './meter.ts';
 import type { Singing } from './raga.ts';
@@ -47,6 +47,7 @@ interface AnySong {
   readonly echo: number;
   readonly arrivesInBars: number;
   readonly isUrgent?: boolean;
+  readonly isLedByDrone?: boolean;
 }
 
 export interface LandSong extends AnySong {
@@ -111,12 +112,12 @@ const LAND = {
     levels: { high: 0.9, middle: 0.7, brass: 1 },
   },
   garden: {
-    feels: 'wonder', sings: { raga: 'yaman', sa: 'D' }, seed: 606, scale: ['D', 'E', 'F#', 'G#', 'A', 'C#'], harmonies: [['D', 'A', 'F#'], ['C#', 'G#', 'E']], paces: [5, 6], players: 1, timbre: 'celesta', from: A4, notes: [4, 6], speaks: 44, echo: 0.4, arrivesInBars: 4, choir: 0.6,
+    isLedByDrone: true, feels: 'peace', sings: { raga: 'khamaj', sa: 'A' }, seed: 606, scale: ['A', 'B', 'C#', 'D', 'E', 'F#', 'G'], harmonies: [['A', 'E', 'A'], ['E', 'A', 'E']], paces: [3, 4], players: 1, timbre: 'celesta', from: A4, notes: [4, 6], speaks: 44, echo: 0.4, arrivesInBars: 4, choir: 0.6,
     sections: [part(8, 0, 'plain', 0.4), part(16, 2, 'answer', 0.5, 'end'), part(32, 3, 'lift', 0.4, 'start'), part(16, 2, 'backwards', 0.6, 'end')],
-    levels: { high: 0.85, middle: 0.6, brass: 0.5 },
+    levels: { high: 0.85, middle: 1, brass: 0.5 },
   },
   sanctuary: {
-    feels: 'longing', sings: { raga: 'bageshree', sa: 'F#' }, seed: 808, scale: ['F#', 'G#', 'A', 'B', 'C#', 'E'], harmonies: [['F#', 'C#', 'A'], ['E', 'B', 'G#']], paces: [3, 4], players: 5, timbre: 'choir', from: A4, notes: [3, 4], speaks: 40, echo: 0.75, arrivesInBars: 4, choir: 1,
+    feels: 'longing', sings: { raga: 'bhairavi', sa: 'F#' }, seed: 808, scale: ['F#', 'G', 'A', 'B', 'C#', 'D', 'E'], harmonies: [['F#', 'C#', 'A'], ['D', 'A', 'F#']], paces: [3, 4], players: 5, timbre: 'choir', from: A4, notes: [3, 4], speaks: 40, echo: 0.75, arrivesInBars: 4, choir: 1,
     sections: [part(4, 0, 'plain', 0.6, 'end'), part(8, 1, 'mirror', 0.6, 'start'), part(8, 1, 'answer', 0.8, 'end'), part(8, 0, 'plain', 0.6, 'both')],
     levels: { high: 0.8, middle: 0.85, brass: 0.8 },
   },
@@ -131,7 +132,7 @@ const LAND = {
     levels: { high: 0.75, middle: 0.8, brass: 0.8 },
   },
   'cave-lagoon': {
-    feels: 'wonder', sings: { raga: 'durga', sa: 'E' }, seed: 919, scale: ['E', 'F#', 'G#', 'A', 'B', 'C#'], harmonies: [['A', 'E', 'C#'], ['E', 'B', 'G#']], paces: [3, 4], players: 3, timbre: 'glass', from: A4, notes: [2, 3], speaks: 32, echo: 0.9, arrivesInBars: 3, choir: 0.5,
+    isLedByDrone: true, feels: 'longing', sings: { raga: 'charukeshi', sa: 'A' }, seed: 919, scale: ['A', 'B', 'C#', 'D', 'E', 'F', 'G'], harmonies: [['A', 'E', 'A'], ['E', 'A', 'E']], paces: [3, 4], players: 3, timbre: 'glass', from: A4, notes: [2, 3], speaks: 32, echo: 0.9, arrivesInBars: 3, choir: 0.5,
     sections: [part(8, 0, 'plain', 0.8, 'end'), part(16, 1, 'answer', 0.9, 'start'), part(8, 0, 'mirror', 0.8, 'end'), part(16, 0, 'lift', 0.9, 'both')],
     levels: { high: 0.7, middle: 1, brass: 0.8 },
   },

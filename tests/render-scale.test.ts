@@ -39,3 +39,21 @@ test('one slow frame does not change resolution', () => {
 test('the scale never exceeds what the display can show', () => {
   assert.equal(pixelRatioOf(run(startingScale(), 60, () => 1 / 120, highestLevel(1))), 1);
 });
+
+test('a browser that draws only thirty pictures a second keeps a sharp picture', () => {
+  const settled = run(startingScale(), 60, () => 1 / 30);
+  assert.equal(pixelRatioOf(settled), 2);
+});
+
+test('a GPU that is slow at every size but the smallest stays at the smallest', () => {
+  const settled = run(startingScale(), 60, (level) => 1 / 30 + level / 60);
+  assert.ok(settled.level <= 1, `level ${settled.level}`);
+});
+
+test('a GPU too slow even for the smallest picture never goes back to a large one', () => {
+  let current = run(startingScale(), 10, () => 1 / 10);
+  for (let frame = 0; frame < 300; frame++) {
+    current = nextScale(current, 1 / 10, RETINA);
+    assert.equal(current.level, 0);
+  }
+});

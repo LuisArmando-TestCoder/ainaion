@@ -4,7 +4,8 @@ import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type Duet, type SongName, type Told } from '../../engine/music/index.ts';
 import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
-import { type Ears, GLIDE_SECONDS, hear, moveTo } from './placing.ts';
+import { createFinalMix, createRoom, type FinalMix, noiseLevelAt, openEars } from './final-mix.ts';
+import { easeListening, type Ears, GLIDE_SECONDS, hear, moveTo, placedAt } from './placing.ts';
 import { createChimeVoice } from './chime-voice.ts';
 import { createDuetSound } from './duet-sound.ts';
 import { createSnowChimeVoice } from './snow-chime-voice.ts';
@@ -56,6 +57,7 @@ export interface Sound {
   readonly setMuted: (isMuted: boolean) => void;
   readonly slow: (openness: number) => void;
   readonly close: () => void;
+  readonly output: FinalMix;
 }
 
 const NOISE_SECONDS = 2;
@@ -63,21 +65,22 @@ const NOISE_SEED = 11;
 const GIANT_VOICES = 2;
 const WIND_CHANGE_SECONDS = 1.5;
 const GRAIN_SHARPNESS = 3;
+export const NOISES = { most: 24, lingersSeconds: 0.6 } as const;
 const STEEP_SLOPE = [0.54, 1.31].map((sharpness) => 20 * Math.log10(sharpness)) as [number, number];
 const MASTER_LEVEL = 0.6;
-export const SLOWED = { openHertz: 20000, softHertz: 420, slowestRate: 0.4, quietest: 0.7, followSeconds: 0.08 } as const;
+export const SLOWED = { openHertz: 15000, softHertz: 420, slowestRate: 0.4, quietest: 0.7, followSeconds: 0.08 } as const;
 const WORLD_FOLLOWS_SECONDS = 0.6;
 const WATER = { hertz: 700, sharpness: 0.5, level: 0.22, swellHertz: 0.23, swellDepth: 0.4, fadeSeconds: 0.6 } as const;
 
 function noiseBuffer(context: BaseAudioContext, random: Rng): AudioBuffer {
   const buffer = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
   const samples = buffer.getChannelData(0);
-  for (let index = 0; index < samples.length; index++) samples[index] = random() * 2 - 1;
+  for (let index = 0; index < samples.length; index++) samples[index] = noiseLevelAt(context.sampleRate) * (random() * 2 - 1);
   return buffer;
 }
 
 function placed(context: BaseAudioContext, fullMetres: number = SPATIAL.fullMetres): PannerNode {
-  return new PannerNode(context, {
+  return placedAt(context, {
     panningModel: 'HRTF',
     distanceModel: 'inverse',
     refDistance: fullMetres,
@@ -94,9 +97,11 @@ function startLoop(context: BaseAudioContext, noise: AudioBuffer, offset: number
   return source;
 }
 
-export function createSound(signal: AbortSignal, recordings: Recordings, context: BaseAudioContext = new AudioContext(), isHeard = (): boolean => context.state === 'running'): Sound {
+export function createSound(signal: AbortSignal, recordings: Recordings, context: BaseAudioContext = openEars(), isHeard = (): boolean => context.state === 'running'): Sound {
   const random = createRng(NOISE_SEED);
   const noise = noiseBuffer(context, random);
+  const output = createFinalMix(context);
+  easeListening(context);
   const master = context.createGain();
   master.gain.value = MASTER_LEVEL;
   const world = context.createGain();
@@ -111,7 +116,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   const sent = new GainNode(context, { gain: 0 });
   const ringing = context.createGain();
   const echo = createEnclosedEcho(context, ringing);
-  master.connect(dry).connect(softening).connect(slowing).connect(context.destination);
+  master.connect(dry).connect(softening).connect(slowing).connect(output.world);
   master.connect(sent).connect(echo.input);
   ringing.connect(softening);
   const ringOff = (mix: EchoMix | null, now: number): void => {
@@ -121,7 +126,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   };
   const scored = context.createGain();
   const musicSoftening = new BiquadFilterNode(context, { type: 'lowpass', frequency: SLOWED.openHertz, Q: 0.4 });
-  scored.connect(musicSoftening).connect(context.destination);
+  scored.connect(musicSoftening).connect(output.music);
   const workshop = createWorkshop(context);
   const music = createMusic(context, scored, noise, workshop);
   const oldPieces = createOldPieces(context, scored, recordings);
@@ -316,11 +321,13 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
     });
   };
 
+  const noisesSounding = createRoom(NOISES.most);
   const hearNoise = (heard: Noise, ears: Vec3): void => {
     const bursts = burstsFor(heard);
     const loudness = Math.max(splashesAround(heard) ? heard.strength : 0, ...bursts.map((burst) => burst.level));
     if (!audible(heard.position, ears, loudness)) return;
     const start = context.currentTime + travelSeconds(heard.position, ears);
+    if (!noisesSounding.admits(context.currentTime, start + NOISES.lingersSeconds)) return;
     const place = placed(context);
     place.positionX.value = heard.position[0];
     place.positionY.value = heard.position[1];
@@ -339,6 +346,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   let song: SongName = 'snow';
   let slowed = 0;
   return {
+    output,
     update: (scape, seconds) => {
       if (!isHeard()) return;
       const now = context.currentTime;

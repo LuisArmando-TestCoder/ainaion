@@ -31,6 +31,10 @@ const layer = (files, allowed, message) => ({
   },
 });
 
+const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' };
+const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], NewExpression[callee.name='AudioContext']", message: 'All sound leaves through one limited stereo mix. Use createFinalMix or openEars in src/app/audio/final-mix.ts.' };
+const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], CallExpression[callee.property.name='createPanner']", message: 'A panner that works out its place for every sample overloads the audio. Use placedAt in src/app/audio/placing.ts.' };
+
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
@@ -80,8 +84,13 @@ export default tseslint.config(
     files: ['src/app/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
-      'no-restricted-syntax': ['error', FULLY_OPEN, { selector: "CallExpression[callee.property.name='addEventListener'][arguments.length<3]", message: 'Pass the signal of this playthrough, { signal }, so a restart lets go of the listener.' }],
+      'no-restricted-syntax': ['error', FULLY_OPEN, EVERY_LISTENER_LETS_GO],
     },
+  },
+  {
+    files: ['src/app/audio/**'],
+    ignores: ['src/app/audio/final-mix.ts', 'src/app/audio/placing.ts'],
+    rules: { 'no-restricted-syntax': ['error', FULLY_OPEN, EVERY_LISTENER_LETS_GO, ONE_OUTPUT, CHEAP_PANNERS] },
   },
   {
     files: ['src/app/**'],

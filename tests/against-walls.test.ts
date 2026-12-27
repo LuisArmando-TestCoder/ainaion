@@ -26,7 +26,7 @@ const OBSTACLES: Readonly<Record<string, Shape>> = {
   'the same cliff met at a slant': facingBy(0.6, cliff(0.4, 6)),
   'the same cliff met at a gentler slant': facingBy(0.55, cliff(0.4, 6)),
   'a bare cliff met at a slant': facingBy(-0.8, cliff(0, 6)),
-  'a wall just too high to climb': cliff(0.3, 2.4),
+  'a wall just too high to climb': cliff(0.3, 3.2),
   'a ledge he can step onto': cliff(0, 0.7),
   'a tall rock with a steep foot': ({ east }) => (east < 3 ? 0 : east < 3.45 ? (east - 3) * 3.6 : 5),
   'a slender spire': ({ east, north }) => 9 * Math.max(0, 1 - Math.hypot(east - 4, north - 0.2)),

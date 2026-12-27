@@ -24,6 +24,11 @@ export interface CellBox {
   readonly size: CellOrigin;
 }
 
+export interface DugBrick {
+  readonly at: CellOrigin;
+  readonly cells: string;
+}
+
 export interface DugVolume {
   readonly dig: (centre: Vec3, radius: number) => number;
   readonly dugCell: (x: number, y: number, z: number) => boolean;
@@ -34,6 +39,8 @@ export interface DugVolume {
   readonly revision: () => number;
   readonly extent: () => CellBox | null;
   readonly bytes: () => Uint8Array;
+  readonly record: () => readonly DugBrick[];
+  readonly resume: (dug: readonly DugBrick[], walker: Vec3) => void;
 }
 
 const BRICK_CELLS = DIG.brick ** 3;
@@ -67,6 +74,22 @@ const inBrick = (cell: number): number => cell - brickOf(cell) * DIG.brick;
 const keyOf = (bx: number, by: number, bz: number): number => bx + KEY_SPAN + (by + KEY_SPAN) * 2 * KEY_SPAN + (bz + KEY_SPAN) * 4 * KEY_SPAN * KEY_SPAN;
 const slotOf = (x: number, y: number, z: number): number => inBrick(x) + inBrick(y) * DIG.brick + inBrick(z) * DIG.brick * DIG.brick;
 
+const HEX_CELLS = 4;
+const HEX_DIGITS = BRICK_CELLS / HEX_CELLS;
+
+export function packedCells(cells: Uint8Array): string {
+  return Array.from({ length: HEX_DIGITS }, (_, digit) => {
+    let bits = 0;
+    for (let cell = 0; cell < HEX_CELLS; cell++) if (cells[digit * HEX_CELLS + cell] === DUG) bits |= 1 << cell;
+    return bits.toString(16);
+  }).join('');
+}
+
+export function unpackedCells(packed: string): Uint8Array | undefined {
+  if (packed.length !== HEX_DIGITS || !/^[0-9a-f]*$/.test(packed)) return undefined;
+  return Uint8Array.from({ length: BRICK_CELLS }, (_, cell) => (parseInt(packed[Math.floor(cell / HEX_CELLS)]!, 16) & (1 << (cell % HEX_CELLS)) ? DUG : 0));
+}
+
 export function windowAround(walker: Vec3): CellOrigin {
   const first = (metres: number): number => (brickOf(cellAt(metres)) - DIG.bricksBehind) * DIG.brick;
   return [first(walker[0]), first(walker[1]), first(walker[2])];
@@ -77,6 +100,7 @@ export function createDugVolume(): DugVolume {
   let window: CellOrigin = [0, 0, 0];
   let revision = 0;
   let extent: CellBox | null = null;
+  let recorded: { readonly revision: number; readonly dug: readonly DugBrick[] } = { revision, dug: [] };
 
   const dugCell = (x: number, y: number, z: number): boolean => bricks.get(keyOf(brickOf(x), brickOf(y), brickOf(z)))?.cells[slotOf(x, y, z)] === DUG;
   const inWindow = (cell: CellOrigin): boolean => AXES.every((axis) => cell[axis] >= window[axis] && cell[axis] < window[axis] + DUG_WINDOW_CELLS);
@@ -99,7 +123,25 @@ export function createDugVolume(): DugVolume {
     return 1;
   };
 
+  const measure = (): void => {
+    extent = [...bricks.values()].reduce<CellBox | null>((box, brick) => grownAround(grownAround(box, cellsOf(brick.at, 0)), cellsOf(brick.at, DIG.brick - 1)), null);
+  };
+
   return {
+    record: () => {
+      if (recorded.revision !== revision) recorded = { revision, dug: [...bricks.values()].map(({ at, cells }) => ({ at, cells: packedCells(cells) })) };
+      return recorded.dug;
+    },
+    resume: (dug, walker) => {
+      window = windowAround(walker);
+      bricks.clear();
+      dug.forEach(({ at, cells: packed }) => {
+        const cells = unpackedCells(packed);
+        if (cells && inWindow(cellsOf(at, 0))) bricks.set(keyOf(...at), { at, cells });
+      });
+      measure();
+      revision++;
+    },
     dig: (centre, radius) => {
       let fresh = 0;
       const reach = DIG.scoopFloor + SLUMP_HEIGHT / DIG.reposeRise;
@@ -135,7 +177,7 @@ export function createDugVolume(): DugVolume {
       });
       if (before === 0) return;
       revision++;
-      extent = [...bricks.values()].reduce<CellBox | null>((box, brick) => grownAround(grownAround(box, cellsOf(brick.at, 0)), cellsOf(brick.at, DIG.brick - 1)), null);
+      measure();
     },
     window: () => window,
     revision: () => revision,

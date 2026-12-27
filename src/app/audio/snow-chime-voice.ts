@@ -1,9 +1,12 @@
 /** @central The faint chimes of falling snow. Where it snows, tiny bells ring all around the ears, each where a flake might be, so softly that together they are a shimmer and none stands out. They are small cousins of the temple's tubes (chime-voice.ts), higher and far quieter, heard almost only through the long echo that every enclosed place shares. They ring only notes that the snow's song and the song now playing have in common, on the music's own tuning, so they are never out of tune with it. The higher a chime, the softer it is, by the same rule as the music's highs. The more it snows and blows, the more of them ring. */
+import { heardShare, RUNG_OUT } from './falloff.ts';
 import { add, normalize, scale, type Vec3 } from '../../engine/math/index.ts';
 import { hertzOf, ladder, type PitchClass, sharedNotes, type SongName, SONGS } from '../../engine/music/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type EnclosedEcho, HALL_ECHO } from './enclosed-echo.ts';
 import { airiness } from './music/voices.ts';
+import { placedLiftAt } from './final-mix.ts';
+import { placedAt } from './placing.ts';
 
 export const SNOW_CHIMES = {
   lowestPitch: 57,
@@ -74,19 +77,21 @@ export function createSnowChimeVoice(context: BaseAudioContext, into: ChimesInto
   const ring = (pitch: number, at: Vec3, strength: number): void => {
     sounding += 1;
     const start = context.currentTime;
-    const place = new PannerNode(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: SNOW_CHIMES.farthest, positionX: at[0], positionY: at[1], positionZ: at[2] });
+    const place = placedAt(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: SNOW_CHIMES.farthest, positionX: at[0], positionY: at[1], positionZ: at[2] });
     place.connect(dry);
     place.connect(wet);
     SNOW_CHIMES.overtones.forEach(([ratio, share, fades], index) => {
       const hertz = hertzOf(pitch) * ratio;
+      const peak = SNOW_CHIMES.level * strength * share * softness(hertz) / placedLiftAt(context.sampleRate);
+      const rings = fades * heardShare(peak, 1e-6);
       const tone = new OscillatorNode(context, { frequency: hertz });
       const level = new GainNode(context, { gain: 0 });
       level.gain.setValueAtTime(0, start);
-      level.gain.linearRampToValueAtTime(SNOW_CHIMES.level * strength * share * softness(hertz), start + SNOW_CHIMES.strikeSeconds);
-      level.gain.exponentialRampToValueAtTime(1e-6, start + fades);
+      level.gain.linearRampToValueAtTime(peak, start + SNOW_CHIMES.strikeSeconds);
+      level.gain.exponentialRampToValueAtTime(peak * RUNG_OUT, start + rings);
       tone.connect(level).connect(place);
       tone.start(start);
-      tone.stop(start + fades);
+      tone.stop(start + rings);
       if (index > 0) return;
       tone.onended = () => {
         sounding -= 1;

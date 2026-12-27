@@ -1,4 +1,4 @@
-/** @central The singer, simulated as a voice: a wave from the vocal folds passes through three resonances of the mouth, which move between the vowels o, a and e as the water pushes, with a little breath and a cloud of voices around it. The pitch never steps. `melodyAt` slides from swara to swara (meend), touches the note above when the line climbs (kan), swings slowly on the notes that the raga lets sway (andolan), shakes strongly when he has much energy (gamak) and trembles at the very end. How long each of these lasts follows measured Indian singing. The drone is a plucked string whose overtones open and sink, like the strings of a tanpura. */
+/** @central The singer, simulated as a voice: a wave from the vocal folds passes through three resonances of the mouth, which move between the vowels o, a and e as the water pushes, with a little breath and a cloud of voices around it. The pitch never steps. `melodyAt` slides from swara to swara (meend), touches the note above when the line climbs (kan), swings slowly on the notes that the raga lets sway (andolan), shakes strongly when he has much energy (gamak) and trembles at the very end. How long each of these lasts follows measured Indian singing. A line that a hand has drawn keeps the hand's own rise, fall and pitch, and the voice adds nothing to them. The drone is a plucked string whose overtones open and sink, like the strings of a tanpura. */
 import { hertzOf, type Pitches, type Sung } from '../../../engine/music/index.ts';
 import { smoothstep } from '../../../engine/math/index.ts';
 import type { Workshop } from './blend.ts';
@@ -44,7 +44,7 @@ const between = (values: readonly number[], share: number): number => {
 
 const centsOf = (pitch: number): number => 1200 * Math.log2(hertzOf(pitch) / hertzOf(0));
 
-export function melodyAt({ swaras, bends }: Sung, seconds: number, energy: number, at: number): number {
+export function melodyAt({ swaras, bends, isDrawn = false }: Sung, seconds: number, energy: number, at: number): number {
   const { kan, andolan, gamak, tremble } = SINGING;
   const index = swaras.findLastIndex((swara) => swara.at * seconds <= at + 1e-9);
   const { at: from, pitch, sways, touches } = swaras[index]!;
@@ -58,7 +58,7 @@ export function melodyAt({ swaras, bends }: Sung, seconds: number, energy: numbe
   const touched = touches !== null && held >= kan.heldAtLeast && into < kan.seconds ? kan.reaches * (centsOf(touches) - centsOf(pitch)) * Math.sin((Math.PI * into) / kan.seconds) ** 2 : 0;
   const swings = sways && held >= andolan.heldAtLeast ? andolan.cents * smoothstep(0, andolan.arrives, into) * settled * Math.sin(2 * Math.PI * andolan.hertz * into) : 0;
   const shakes = held >= gamak.heldAtLeast ? gamak.cents * smoothstep(gamak.fromEnergy, 1, energy) * smoothstep(0, 0.2, into) * settled * Math.sin(2 * Math.PI * gamak.hertz * into) : 0;
-  const trembles = next ? 0 : tremble.cents * rockingAt('closing', into / held) * Math.sin(2 * Math.PI * tremble.hertz * into);
+  const trembles = next || isDrawn ? 0 : tremble.cents * rockingAt('closing', into / held) * Math.sin(2 * Math.PI * tremble.hertz * into);
   return centsOf(pitch) + slides + touched + swings + shakes + trembles + between(bends, at / seconds);
 }
 
@@ -68,7 +68,8 @@ export function mouthAt(push: number): Vowel {
   return closed.map((resonance, index) => resonance.map((value, part) => value + (open[index]![part]! - value) * share) as unknown as Vowel[number]);
 }
 
-export function breathAt({ breaths }: Sung, share: number): number {
+export function breathAt({ breaths, isDrawn = false }: Sung, share: number): number {
+  if (isDrawn) return between(breaths, share);
   const { rises, falls } = SINGING.breath;
   return between(breaths, share) * smoothstep(0, rises, share) * (1 - smoothstep(1 - falls, 1, share));
 }
