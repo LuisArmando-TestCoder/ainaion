@@ -22,6 +22,7 @@ import { archesNear, GARDEN_PORTALS, gardenDoors } from '../src/engine/world/gar
 import { type Footing, MADE_PORTAL, portalBefore, portalNear } from '../src/engine/world/made-portals.ts';
 import { crossingOf } from '../src/engine/world/portal-crossing.ts';
 import { footOf, passageThrough, type Portal, portalOn, standsBetween } from '../src/engine/world/portal.ts';
+import { mouthOn } from '../src/engine/world/wormhole.ts';
 import { frameOfTree, isTreeBelowHorizon, metresFromTree, onTreeFloor, type RevealingTree, trunkTopOf } from '../src/engine/world/revealing-tree.ts';
 import { sanctuariesOf, SEA_RADIUS } from '../src/engine/world/sanctuary-site.ts';
 import { SANCTUARY } from '../src/engine/world/sanctuary-plan.ts';
@@ -36,7 +37,7 @@ const away = (metres: number, bearing = 0): Vec3 => normalize(rotateAround(up, r
 const feet = scale(up, GROUND);
 const farPortal = (metres: number, bearing: number): Portal => {
   const place = scale(away(metres, bearing), GROUND);
-  return portalOn(place, add(place, forward));
+  return mouthOn(place, add(place, forward));
 };
 const READY = new Map<FoundWay, Portal>([['garden', farPortal(300, 1)], ['sand', farPortal(400, 2)], ['snow', farPortal(500, 3)]]);
 const STILL = { toggles: false, turns: 0, picks: undefined } as const;
@@ -197,7 +198,7 @@ test('near the tree no sanctuary wakes and no portal opens until the power is gi
   making.step(standing(beside.feet), STILL, STEP_SECONDS);
   const pair = making.pair();
   assert.ok(pair);
-  const fromPetal = distanceBetween(petalAt(), onTreeFloor(frame, pair.near.origin));
+  const fromPetal = distanceBetween(petalAt(), onTreeFloor(frame, pair.near.origin)) - pair.near.mouth!;
   assert.ok(highest > REVEALING.crownHigh - 0.5, 'it comes down from the crown');
   assert.ok(closest < 0.9, `it came within ${closest.toFixed(2)} m of the being`);
   assert.ok(fromPetal < 1.1, `the portal opened ${fromPetal.toFixed(2)} m from the petal`);
@@ -346,8 +347,8 @@ test('the last entrance is a way of its own, so any two spots can be joined', ()
   wait(making, 1, second);
   const { near, far } = making.pair()!;
   assert.equal(far.origin, first.origin);
-  const arrived = passageThrough(near, far).point(add(near.origin, scale(near.normal, -0.1)));
-  assert.ok(distanceBetween(arrived, first.origin) < 0.2);
+  const arrived = passageThrough(near, far).point(add(near.origin, scale(near.normal, near.mouth! - 0.1)));
+  assert.ok(Math.abs(distanceBetween(arrived, first.origin) - far.mouth! - 0.1) < 1e-6);
 
   const later = makingWith(keepOn(store));
   assert.ok(later.isOwned());
@@ -459,8 +460,8 @@ test('a portal shut or turned behind the camera never carries the camera back th
     let pair: typeof now = { near, far: garden };
     let carried = 0;
     const travel = createPortalTravel(() => pair, { being: [], camera: [() => carried++] });
-    const [before, beyond] = [0.5, -0.5].map((metres) => add(near.origin, scale(near.normal, metres))) as [Vec3, Vec3];
-    const past = add(near.origin, scale(near.normal, -1.5));
+    const [before, beyond] = [0.5, -0.5].map((metres) => add(near.origin, scale(near.normal, near.mouth! + metres))) as [Vec3, Vec3];
+    const past = add(near.origin, scale(near.normal, near.mouth! - 1.5));
     travel.beingMoved(before, beyond);
     travel.cameraMoved(past, past);
     assert.equal(carried, 1);
@@ -480,7 +481,7 @@ test('a camera left behind joins the being at once when asked, and stays there',
   const travel = createPortalTravel(() => ({ near, far }), { being: [], camera: [() => carried++] });
   travel.catchUp();
   assert.equal(carried, 0);
-  travel.beingMoved(add(near.origin, scale(near.normal, 0.5)), add(near.origin, scale(near.normal, -0.5)));
+  travel.beingMoved(add(near.origin, scale(near.normal, near.mouth! + 0.5)), add(near.origin, scale(near.normal, near.mouth! - 0.5)));
   assert.ok(travel.lag());
   travel.catchUp();
   travel.cameraMoved(add(far.origin, scale(far.normal, -3)), add(footOf(far), scale(far.normal, 2)));

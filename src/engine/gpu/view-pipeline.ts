@@ -24,6 +24,7 @@ import type { GlowTreePass } from './glow-tree-pass.ts';
 import type { ForestPass } from './forest-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
+import type { MouthPass } from './mouth-pass.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
 import type { SolidPass } from './solid-pass.ts';
 import type { ShipPass } from './ship-pass.ts';
@@ -52,7 +53,7 @@ import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
 import type { WhiteSidePass } from './white-side-pass.ts';
-import { type FigureShot, type FrameView, ON_THE_WHITE_SIDE, OUT_OF_DOORS, type PassName, type RenderStats, worldSideOf } from './view.ts';
+import { type FigureShot, type FrameView, type MouthShown, ON_THE_WHITE_SIDE, OUT_OF_DOORS, type PassName, type PortalWindow, type RenderStats, worldSideOf } from './view.ts';
 
 export const VIEW_PIPELINE = { deepestWindow: 1 } as const;
 
@@ -107,6 +108,7 @@ export interface LevelParts {
   readonly trees: () => ForestPass;
   readonly rocks: () => RockPass;
   readonly portal: () => PortalPass;
+  readonly wormhole: () => MouthPass;
 }
 
 export interface ViewPipeline {
@@ -136,6 +138,7 @@ interface Shot {
   readonly region: ScreenRegion | undefined;
   readonly outlook: ScreenRegion | null;
   readonly beyond: SceneTargets | undefined;
+  readonly isMouthOpen: boolean;
   readonly runs: Runs;
   readonly encoder: () => GPUCommandEncoder;
 }
@@ -170,6 +173,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...fireflies], solids, trees: part('trees', parts.trees), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
   const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
+  const wormhole = partLater(device, WINDOWS, parts.wormhole);
   const levelAt = (depth: number): Level => levels[depth]!;
   const deepest = (): number => (isReady(device, WINDOWS) ? levels.length - 1 : 0);
 
@@ -222,15 +226,20 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     shading.end();
   };
 
+  const cutHole = ({ level, beyond, isMouthOpen }: Shot, pass: GPURenderPassEncoder): void => {
+    if (beyond) level.portal.cutHole(pass);
+    if (isMouthOpen) wormhole.cutHole(pass);
+  };
+
   const ground: Stage = (shot) => {
     prepare(shot);
     castMeadow(shot);
-    const { view, level, scene, region, outlook, beyond, runs, encoder } = shot;
+    const { view, level, scene, region, outlook, runs, encoder } = shot;
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
     if (view.white && runs('white side')) whiteSide.drawFloor(pass);
-    if (beyond) level.portal.cutHole(pass);
+    cutHole(shot, pass);
     const isIndoors = outlook !== WHOLE_SCREEN;
     const drawTemples = (): number => (runs('temples') ? temples.draw(pass, view, outlook) : 0);
     const outside = <Drawn>(draw: () => Drawn): Drawn => {
@@ -278,7 +287,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const onward: Stage = ({ level, scene, beyond, encoder }) => {
+  const onward: Stage = ({ level, scene, beyond, isMouthOpen, encoder }) => {
+    if (isMouthOpen) wormhole.deepenHole(encoder(), scene);
     if (beyond) level.portal.deepenHole(encoder(), scene, beyond);
     return {};
   };
@@ -342,8 +352,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const portals: Stage = ({ level, scene, output, runs, encoder }) => {
-    if (runs('portal')) level.portal.draw(encoder(), scene, output);
+  const portals: Stage = ({ level, scene, output, isMouthOpen, runs, encoder }) => {
+    if (runs('portal')) level.portal.draw(encoder(), scene, output, isMouthOpen ? wormhole.drawer(encoder(), scene, output) : undefined);
     return {};
   };
 
@@ -352,12 +362,13 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const hollow = (seen: CaveSeen): Stage => ({ view, level, scene, region, beyond, runs, encoder }) => {
+  const hollow = (seen: CaveSeen): Stage => (shot) => {
+    const { view, scene, region, runs, encoder } = shot;
     stopwatch.part('caves');
     caves.look(view, seen);
     const pass = encoder().beginRenderPass(cleared(scene));
     confine(pass, region, scene.color);
-    if (beyond) level.portal.cutHole(pass);
+    cutHole(shot, pass);
     const triangles = caves.drawSolids(pass, view, seen);
     if (runs('glider')) glider.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
@@ -375,18 +386,27 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals, aboard];
 
-  const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runsAnywhere: Runs, depth: number): RenderStats => {
+  const drawMouthsTurn = (window: PortalWindow, shown: MouthShown, output: GPUTexture, runs: Runs, depth: number): void => {
+    const { side, view, target, done } = wormhole.turn(window, shown, output);
+    const level = side === 'near' ? { ...levelAt(0), targets: levelAt(depth).targets } : levelAt(depth);
+    drawAt(view, target, undefined, runs, depth, level);
+    done(encoder());
+  };
+
+  const drawAt = (view: FrameView, output: GPUTexture, region: ScreenRegion | undefined, runsAnywhere: Runs, depth: number, level: Level = levelAt(depth)): RenderStats => {
     const runsOutside: Runs = view.white ? (name) => ON_THE_WHITE_SIDE.has(name) && runsAnywhere(name) : runsAnywhere;
     const outlook = runsOutside('temples') ? temples.outlook(view) : WHOLE_SCREEN;
     const runs: Runs = outlook ? runsOutside : (name) => !OUT_OF_DOORS.has(name) && runsOutside(name);
-    const level = levelAt(depth);
     const window = depth < deepest() && runs('portal') ? view.window : undefined;
-    if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
+    const open = window?.mouth;
+    if (window && open) drawMouthsTurn(window, open, output, runsAnywhere, depth + 1);
+    else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
     const shown: FrameView = window === view.window ? view : { ...view, window };
     describe(shown, output);
-    if (runs('portal')) level.portal.place(shown.portals, window?.portal, shown.camera);
-    const beyond = window && levelAt(depth + 1).targets(output.width, output.height);
-    const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, outlook, beyond, runs, encoder };
+    if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);
+    if (open) wormhole.place(open, shown.seconds);
+    const beyond = window && !open ? levelAt(depth + 1).targets(output.width, output.height) : undefined;
+    const shot: Shot = { view: shown, level, scene: level.targets(output.width, output.height), output, region, outlook, beyond, isMouthOpen: open !== undefined, runs, encoder };
     const seen = runs('caves') ? shown.caves?.seenFrom(shown.camera, shown.walker) : undefined;
     const stages = seen ? [hollow(seen), traveller, onward, caveAir(seen), blackness, portals] : LAND;
     return stages.reduce<RenderStats>((stats, stage) => ({ ...stats, ...stage(shot) }), NOTHING_DRAWN);

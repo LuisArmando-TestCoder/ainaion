@@ -9,7 +9,7 @@ import { haloBearings, haloStrength, pixelsAt, VOID_FIGURE } from '../src/engine
 
 test('the being is drawn as pure black with its mark and never asks for light', () => {
   const shader = figureWgsl(7, 4);
-  assert.match(shader, /return vec4f\(0\.0, 0\.0, 0\.0, VOID_MARK\);/);
+  assert.match(shader, /return FigureOut\(vec4f\(0\.0, 0\.0, 0\.0, VOID_MARK\), /);
   assert.doesNotMatch(shader, /litSurface|frame\.sun|albedo/);
   assert.ok(VOID_FIGURE.mark < VOID_FIGURE.markBelow && VOID_FIGURE.markBelow < 1);
 });

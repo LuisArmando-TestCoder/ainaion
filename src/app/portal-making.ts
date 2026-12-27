@@ -1,10 +1,10 @@
-/** @central The power to make portals, once the pink tree has given it. One press opens an entrance in front of the being; while the being stands before it, the ways are turned through and the arch shows each one live; walking in crosses, and there is nothing to confirm. One pair stands at a time. A press beside it closes it, a press elsewhere moves the entrance, and it closes by itself once left far behind. Nothing changes while the being or the camera is passing through. */
+/** @central The power to make portals, once the pink tree has given it. One press opens an entrance in front of the being; while the being stands before it, the ways are turned through and the round mouth shows each one live; walking in crosses, and there is nothing to confirm. One pair stands at a time. A press beside it closes it, a press elsewhere moves the entrance, and it closes by itself once left far behind. Nothing changes while the being or the camera is passing through. */
 import { distanceBetween, type Vec3 } from '../engine/math/index.ts';
-import { type Footing, footOf, inDoorway, type Maker, type Portal, portalBefore, type PortalPair, PORTAL } from '../engine/world/index.ts';
+import { type Footing, footOf, inDoorway, type Maker, type Portal, portalBefore, type PortalPair, PORTAL, turnedToward } from '../engine/world/index.ts';
 import type { PortalKeep } from './portal-keep.ts';
 import { type FoundWay, type Way, WAYS } from './ways.ts';
 
-export const PORTAL_MAKING = { opensIn: 0.8, closesIn: 0.4, blinksTo: 0.25, blinksIn: 0.16, reach: 7, closesWithin: 4.5, leftBehind: 45, waysApart: 40, lastApart: 12, saysFor: 6, greetsFor: 14 } as const;
+export const PORTAL_MAKING = { opensIn: 0.8, closesIn: 0.4, blinksTo: 0.25, blinksIn: 0.16, reach: 9.5, closesWithin: 7.8, leftBehind: 45, waysApart: 40, lastApart: 12, saysFor: 6, greetsFor: 14 } as const;
 
 export type PortalHelp = 'none' | 'given' | 'choose' | 'no-room' | 'soon' | 'not-yet';
 
@@ -135,7 +135,7 @@ export function createPortalMaking({ footing, others, isClear, ready, keep }: Ma
       if (toggles && maker.mayAct) press(maker);
       const isLeft = opened && Math.min(metresTo(opened.near, maker.feet), metresTo(opened.far, maker.feet)) > PORTAL_MAKING.leftBehind;
       if (isLeft) next = 'nothing';
-      isChoosing = maker.mayAct && opened !== undefined && next !== 'nothing' && metresTo(opened.near, maker.feet) < PORTAL_MAKING.reach && !inDoorway(opened.near, waistOf(maker.feet));
+      isChoosing = maker.mayAct && opened !== undefined && next !== 'nothing' && metresTo(opened.near, maker.feet) < PORTAL_MAKING.reach && !isIn(opened.near, waistOf(maker.feet));
       if (isChoosing && opened) {
         if (picks) turnTo(picks);
         else if (turns !== 0) turnTo(turned(waysFrom(opened.near, opened.before), typeof next === 'object' ? next.way : opened.way, turns));
@@ -152,6 +152,8 @@ export function createPortalMaking({ footing, others, isClear, ready, keep }: Ma
     help: () => help,
   };
 }
+
+const isIn = (portal: Portal, waist: Vec3): boolean => inDoorway(turnedToward(portal, waist), waist);
 
 function waistOf(feet: Vec3): Vec3 {
   const share = 1 + PORTAL.walkerMiddle / Math.sqrt(feet[0] * feet[0] + feet[1] * feet[1] + feet[2] * feet[2]);

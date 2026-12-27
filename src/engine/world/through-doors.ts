@@ -4,7 +4,7 @@ import { doorwaysOf, inPortal, passageThrough, PORTAL, type PortalPair } from '.
 
 export function eyesThrough(eye: Vec3, pair: PortalPair | null): readonly Vec3[] {
   if (!pair || pair.near.openness === 0) return [eye];
-  const before = doorwaysOf(pair).filter(({ entry }) => inPortal(entry, eye)[2] > 0 && distanceBetween(entry.origin, eye) <= PORTAL.farthestSeen);
+  const before = doorwaysOf(pair, eye).filter(({ entry }) => inPortal(entry, eye)[2] > 0 && distanceBetween(entry.origin, eye) <= PORTAL.farthestSeen);
   return [eye, ...before.map(({ entry, exit }) => passageThrough(entry, exit).point(eye))];
 }
 

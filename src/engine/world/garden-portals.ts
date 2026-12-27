@@ -1,7 +1,8 @@
-/** @central The portals of gardens. Every garden on dry land holds one portal standing at its centre, facing the garden's north gate, and leads to another garden on dry land; a garden under the sea has a sanctuary instead, whose portals are in ruin-portals.ts. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
+/** @central The portals of gardens. Every garden on dry land holds one portal standing at its centre, the round mouth of a wormhole, facing the garden's north gate, and leads to another garden on dry land; a garden under the sea has a sanctuary instead, whose portals are in ruin-portals.ts. Only the pair in play shows the world beyond, and the other portals near the viewer are drawn as empty arches until the being comes close. Gardens are paired by their ids, so the pairing is a pure function of the world seed: stepping through leads to the partner garden and stepping back returns. With an odd number of gardens, the last one leads to the first. */
 import { distanceBetween, dot, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, type GardenSite, liesInWater } from './garden-sites.ts';
-import { portalOn, type Portal, type PortalPair } from './portal.ts';
+import type { Portal, PortalPair } from './portal.ts';
+import { mouthOn } from './wormhole.ts';
 import { surfaceHeight } from './ground.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 
@@ -20,7 +21,7 @@ function groundAt(direction: Vec3, seed: number): Vec3 {
 
 function portalIn(site: GardenSite, seed: number): Portal {
   const towardGate: Vec3 = [site.centre[0] + site.north[0] * GATE_AHEAD_METRES, site.centre[1] + site.north[1] * GATE_AHEAD_METRES, site.centre[2] + site.north[2] * GATE_AHEAD_METRES];
-  return portalOn(groundAt(site.centre, seed), groundAt(towardGate, seed));
+  return mouthOn(groundAt(site.centre, seed), groundAt(towardGate, seed));
 }
 
 function partnerOf(index: number, count: number): number {

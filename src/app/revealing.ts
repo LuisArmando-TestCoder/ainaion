@@ -53,7 +53,7 @@ export function createRevealing(first: RevealingTree | undefined, treeSeed: numb
     const angle = (company * 2 * Math.PI) / REVEALING.circlesSeconds;
     return [x + Math.cos(angle) * REVEALING.keepsAway, y + REVEALING.handHigh, z + Math.sin(angle) * REVEALING.keepsAway];
   };
-  const inFrontOf = ({ origin, normal, up }: Portal): Vec3 => add(origin, add(scale(up, PORTAL.sunk / 2), scale(normal, REVEALING.beforePortal)));
+  const inFrontOf = ({ origin, normal, up, mouth = 0 }: Portal): Vec3 => add(origin, add(scale(up, PORTAL.sunk / 2), scale(normal, mouth + REVEALING.beforePortal)));
   const towardOf = (place: RevealingTree, maker: Maker): Vec3 | undefined => {
     const heading = metres > REVEALING.shownWithin ? 'crown' : revelation.heading();
     if (heading === 'crown') return undefined;

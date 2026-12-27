@@ -1,6 +1,6 @@
 /** @central Keeps the power to make portals between visits, in this browser only, with the last entrance and the way chosen last. That anything is kept at all means the power was given. When the browser refuses, the power still lasts as long as the page. */
 import type { Vec3 } from '../engine/math/index.ts';
-import { PORTAL, type Portal } from '../engine/world/index.ts';
+import { mouthLike, type Portal } from '../engine/world/index.ts';
 import { isWay, type Way } from './ways.ts';
 
 export interface KeptPortals {
@@ -17,7 +17,7 @@ const isPoint = (value: unknown): value is Vec3 => Array.isArray(value) && value
 
 function portalFrom(kept: Partial<Portal> | null | undefined): Portal | undefined {
   const { origin, right, up, normal } = kept ?? {};
-  return isPoint(origin) && isPoint(right) && isPoint(up) && isPoint(normal) ? { origin, right, up, normal, width: PORTAL.width, height: PORTAL.height } : undefined;
+  return isPoint(origin) && isPoint(right) && isPoint(up) && isPoint(normal) ? mouthLike({ origin, right, up, normal }) : undefined;
 }
 
 export function openPortalKeep(seed: number, store: () => Storage = () => localStorage): PortalKeep {

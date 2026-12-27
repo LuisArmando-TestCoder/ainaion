@@ -128,7 +128,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   let past: Past | undefined;
 
   const build = (width: number, height: number): Bound => {
-    const picture = target('hdr picture', width, height);
+    const picture = target('hdr picture', width, height, GPUTextureUsage.COPY_SRC);
     const settledTextures = HISTORIES.map(() => target('settled picture', width, height, GPUTextureUsage.COPY_SRC));
     const bloom = Array.from({ length: FINISH.bloomLevels }, (_, level) => target(`bloom ${level}`, width / 2 ** (level + 1), height / 2 ** (level + 1)));
     const [shaft, pooled] = ['sun shafts', 'sun shafts pooled'].map((label) => target(label, width / FINISH.shaftDownscale, height / FINISH.shaftDownscale)) as [GPUTexture, GPUTexture];

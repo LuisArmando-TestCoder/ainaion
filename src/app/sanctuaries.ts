@@ -1,4 +1,4 @@
-/** @central The sanctuaries as the game runs them: which two are in play, how awake they are, where the passage between them stands, whether the being's eye rests on a growing tree, and what the picture, the ears and the water are told about it. */
+/** @central The sanctuaries as the game runs them: which two are in play (the ones on both sides of a portal nearby, so none vanishes while the camera still follows the being through), how awake they are, where the passage between them stands, whether the being's eye rests on a growing tree, and what the picture, the ears and the water are told about it. */
 import { type SanctuaryShown } from '../engine/gpu/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { AWAKENING, createAwakenings, opennessOf } from '../engine/physics/index.ts';
@@ -7,6 +7,7 @@ import type { Pouring } from './audio/pouring-voice.ts';
 
 export const SANCTUARY_PLAY = {
   buildsWithin: 240,
+  seenThroughWithin: 60,
   arrivesFrom: 17,
   ripplesPerSecond: 5,
   ripplesPast: 2.6,
@@ -32,7 +33,7 @@ export interface Sanctuaries {
   readonly crossed: (pair: PortalPair | null) => void;
   readonly standing: () => readonly Standing[];
   readonly pair: () => PortalPair | null;
-  readonly shown: () => readonly SanctuaryShown[];
+  readonly shown: (inPlay?: PortalPair | null) => readonly SanctuaryShown[];
   readonly growths: () => readonly number[];
   readonly risen: () => readonly number[];
   readonly treeSeed: number;
@@ -52,6 +53,11 @@ export function seesPlant(sanctuary: Sanctuary, growth: number, { viewProjection
   return distanceBetween(eye, probes[0]!) < SANCTUARY_PLAY.watchedWithin && probes.some((probe) => inFrustum(viewProjection, [probe]) && sight.clear(eye, probe));
 }
 
+export function beyondThePortal(being: Vec3, { near, far }: PortalPair): Vec3 | null {
+  const [here, there] = distanceBetween(being, near.origin) <= distanceBetween(being, far.origin) ? [near, far] : [far, near];
+  return distanceBetween(being, here.origin) < SANCTUARY_PLAY.seenThroughWithin ? there.origin : null;
+}
+
 export function createSanctuaries(seed: number): Sanctuaries {
   const all = sanctuariesOf(seed);
   const portals = all.map(ruinPortal);
@@ -59,9 +65,16 @@ export function createSanctuaries(seed: number): Sanctuaries {
   const awakenings = createAwakenings(all, farthest);
   const dice = diceOf(all.length, 170);
   let nearest = 0;
-  let metresAway = Infinity;
+  let stands: Vec3 | null = null;
   let owedRipples = 0;
   const wakingHere = () => awakenings.of(nearest);
+  const nearestTo = (at: Vec3): number => all.reduce((best, { up }, index) => (metresBetween(at, up) < metresBetween(at, all[best]!.up) ? index : best), 0);
+  const standsNear = (at: Vec3 | null): readonly number[] => (at === null || all.length === 0 ? [] : [nearestTo(at)].filter((index) => metresBetween(at, all[index]!.up) <= SANCTUARY_PLAY.buildsWithin));
+  const inReach = (inPlay: PortalPair | null): readonly number[] => {
+    const here = standsNear(stands);
+    const beyond = standsNear(stands && inPlay && beyondThePortal(stands, inPlay));
+    return [...new Set([...here, ...(beyond.length > 0 ? beyond : here.map((index) => farthest[index]!))])];
+  };
   return {
     treeSeed: all[0]?.plan.seed ?? seed,
     portals,
@@ -69,9 +82,8 @@ export function createSanctuaries(seed: number): Sanctuaries {
       if (all.length === 0) return;
       const watches = (index: number): boolean => seesPlant(all[index]!, awakenings.shown(index).growth, watcher);
       awakenings.step(being, watches, watcher.isCaughtUp, seconds);
-      const metres = all.map(({ up }) => metresBetween(being, up));
-      metresAway = Math.min(...metres);
-      nearest = metres.indexOf(metresAway);
+      stands = being;
+      nearest = nearestTo(being);
       owedRipples += wakingHere().pour * SANCTUARY_PLAY.ripplesPerSecond * seconds;
     },
     crossed: (pair) => {
@@ -85,10 +97,9 @@ export function createSanctuaries(seed: number): Sanctuaries {
       const isClosing = joined?.isShutting ?? false;
       return joined && { near: { ...portals[joined.from]!, openness, isClosing }, far: { ...portals[joined.to]!, openness, isClosing } };
     },
-    shown: () => {
-      if (metresAway > SANCTUARY_PLAY.buildsWithin) return [];
+    shown: (inPlay = null) => {
       const joined = awakenings.joined();
-      return (joined ? [joined.from, joined.to] : [nearest, farthest[nearest]!]).map((index) => ({ sanctuary: all[index]!, ...awakenings.shown(index), isStirring: awakenings.of(index).risen > 0 }));
+      return (joined && standsNear(stands).length > 0 ? [joined.from, joined.to] : inReach(inPlay)).map((index) => ({ sanctuary: all[index]!, ...awakenings.shown(index), isStirring: awakenings.of(index).risen > 0 }));
     },
     growths: () => all.map((_, index) => awakenings.shown(index).growth),
     risen: () => all.map((_, index) => awakenings.of(index).risen),

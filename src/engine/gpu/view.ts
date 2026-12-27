@@ -9,6 +9,7 @@ import type { Plot } from '../world/forest.ts';
 import type { MedusaPose } from '../world/medusa.ts';
 import type { LevelShown } from '../life/giant/levels.ts';
 import type { Plane, Portal, ScreenRegion } from '../world/portal.ts';
+import type { GlobeSide } from '../world/wormhole.ts';
 import type { SandBed } from '../world/sand-bed.ts';
 import type { WindAnchor } from '../world/wind-params.ts';
 import type { NightwingsShown } from './nightwing-pass.ts';
@@ -139,12 +140,30 @@ export interface FigureShot {
   readonly inverseViewProjection: Mat4;
   readonly camera: Vec3;
   readonly clip: Plane;
+  readonly ball?: Ball | undefined;
 }
+
+export type Ball = readonly [x: number, y: number, z: number, radius: number];
 
 export interface PortalWindow {
   readonly portal: number;
   readonly region: ScreenRegion;
   readonly beyond: FrameView;
+  readonly mouth?: MouthShown;
+}
+
+export interface MouthShown {
+  readonly entry: Portal;
+  readonly exit: Portal;
+  readonly radius: number;
+  readonly reach: number;
+  readonly bending: Float32Array<ArrayBuffer>;
+  readonly front: Mat4;
+  readonly fineness: number;
+  readonly turns: number;
+  readonly straight: { readonly share: number; readonly through: Mat4 };
+  readonly isUrgent: boolean;
+  readonly face: (side: GlobeSide, index: number) => FrameView;
 }
 
 export interface RenderStats {

@@ -7,21 +7,29 @@ export interface SceneTargets {
   readonly depth: GPUTexture;
 }
 
+const SIZES_KEPT = 2;
+
 export function createSceneTargetCache(device: GPUDevice, retire: (old: SceneTargets) => void = () => undefined): (width: number, height: number) => SceneTargets {
-  let current: SceneTargets | undefined;
+  const known: SceneTargets[] = [];
   return (width, height) => {
-    if (current && current.color.width === width && current.color.height === height) return current;
-    if (current) {
-      retire(current);
-      current.color.destroy();
-      current.depth.destroy();
+    const at = known.findIndex(({ color }) => color.width === width && color.height === height);
+    const [found] = at < 0 ? [] : known.splice(at, 1);
+    if (found) {
+      known.push(found);
+      return found;
+    }
+    for (const old of known.splice(0, known.length - SIZES_KEPT + 1)) {
+      retire(old);
+      old.color.destroy();
+      old.depth.destroy();
     }
     const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
-    current = {
+    const made = {
       color: device.createTexture({ label: 'scene color', size: [width, height], format: SCENE_FORMAT, usage }),
       depth: device.createTexture({ label: 'scene depth', size: [width, height], format: DEPTH_FORMAT, usage }),
     };
-    return current;
+    known.push(made);
+    return made;
   };
 }
 

@@ -122,7 +122,7 @@ test('every garden on dry land holds a portal standing on its centre and facing 
   for (const door of doors) {
     const up = normalize(door.site.centre);
     assert.ok(dot(normalize(door.portal.origin), up) > 1 - 1e-9, 'the portal stands on the centre of its garden');
-    const foot = length(door.portal.origin) - (PORTAL.height / 2 - PORTAL.sunk);
+    const foot = length(door.portal.origin) - (door.portal.height / 2 - PORTAL.sunk);
     assert.ok(Math.abs(foot - (R + surfaceHeight(up[0] * R, up[1] * R, up[2] * R, WORLD_SEED))) < 1e-6, 'its foot is on the ground');
     assert.ok(dot(door.portal.normal, door.site.north) > 0.99, 'it faces the north gate');
   }
@@ -248,7 +248,7 @@ test('a portal is a doorway from both sides: walking into its back brings you ou
 });
 
 test('all four faces of the pair are doorways, each paired with the same face of the other portal', () => {
-  const doorways = doorwaysOf({ near, far });
+  const doorways = doorwaysOf({ near, far }, [0, 0, 0]);
   assert.equal(doorways.length, 4);
   doorways.forEach((doorway) => assert.ok(dot(doorway.entry.normal, doorway.entry.normal) > 0.999 && doorway.entry.origin !== doorway.exit.origin));
   assert.ok(dot(doorways[2]!.entry.normal, near.normal) < -0.999 && dot(doorways[2]!.exit.normal, far.normal) < -0.999);

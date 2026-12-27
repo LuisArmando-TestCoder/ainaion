@@ -11,7 +11,7 @@ import { type Course, createGiantPair, createLittleFeet, createMeetings, GIANT, 
 import { DUET } from '../src/engine/music/index.ts';
 import { add, cross, distanceBetween, dot, hurried, length, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { createCaverns, createLittleGiant, type Ground, type LittleGiant } from '../src/engine/physics/index.ts';
-import { caveSiteNear, caveSpace, type Crossing, crossingOf, FAR_HALL, FIRST_HOME, GALLERY, GALLERY_LEFT, galleryClearance, isGalleryCell, isPassable, layCaveFloorPatiently, passageThrough, planCave, planGallery, PLANET, portalOn, type PortalPair, shapeCave } from '../src/engine/world/index.ts';
+import { caveSiteNear, caveSpace, type Crossing, crossingOf, FAR_HALL, FIRST_HOME, GALLERY, GALLERY_LEFT, galleryClearance, isGalleryCell, isPassable, layCaveFloorPatiently, mouthOn, passageThrough, planCave, planGallery, PLANET, portalOn, type PortalPair, shapeCave } from '../src/engine/world/index.ts';
 
 const STEP = 1 / 60;
 const LASTS = DUET.seconds;
@@ -164,6 +164,27 @@ test('it goes through after him at any pace, wherever it stood when he went, eve
       stay({ ...trip, each }, 8);
       const from = `at ${speed} m/s, from ${ahead} ${aside}`;
       assert.ok(waited < 5, `it stayed behind for ${waited.toFixed(1)} s ${from}`);
+      assert.ok(!wasHidden, `it was lost and found instead of crossing ${from}`);
+      assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5, `it was not beside him ${from}`);
+    }
+  }
+});
+
+test('it goes through the ball of a wormhole after him at any pace, wherever it stood when he went', () => {
+  const pair: PortalPair = { near: mouthOn(spot(flat, 8), spot(flat, 0)), far: mouthOn(spot(flat, 200, 90), spot(flat, 220, 90)) };
+  for (const speed of [1.3, 3, 6]) {
+    for (const [ahead, aside] of [[0, 1.4], [3, -1.4], [4.5, 1.6], [5, 0]] as const) {
+      const trip = { ...companionOn(flat, spot(flat, ahead, aside)), doors: () => pair };
+      trip.friend.at = spot(flat, 4);
+      let wasHidden = false;
+      const each: Trip['each'] = () => {
+        wasHidden ||= trip.pet.presence() === 0;
+      };
+      walkTo({ ...trip, each }, () => flat, spot(flat, 12), speed);
+      const from = `at ${speed} m/s, from ${ahead} ${aside}`;
+      assert.ok(distanceBetween(trip.friend.at, pair.far.origin) < 4, `he did not go through ${from}`);
+      walkTo({ ...trip, each }, () => flat, spot(flat, 209, 90), speed);
+      stay({ ...trip, each }, 8);
       assert.ok(!wasHidden, `it was lost and found instead of crossing ${from}`);
       assert.ok(distanceBetween(trip.pet.at()!, trip.friend.at) < 3.5, `it was not beside him ${from}`);
     }

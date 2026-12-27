@@ -24,6 +24,7 @@ import { BLOOM_SPREAD_WGSL, bloomGatherWgsl, EYE_WGSL, GRADE_WGSL, SETTLE_WGSL, 
 import { OCCLUSION_POOL_WGSL, OCCLUSION_WGSL } from '../src/engine/gpu/shaders/occlusion.wgsl.ts';
 import { COVER_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { PORTAL_WGSL } from '../src/engine/gpu/shaders/portal.wgsl.ts';
+import { MOUTH_WGSL } from '../src/engine/gpu/shaders/mouth.wgsl.ts';
 import { TIMBER_CAST_WGSL, timberWgsl } from '../src/engine/gpu/shaders/timber.wgsl.ts';
 import { gliderWgsl } from '../src/engine/gpu/shaders/glider.wgsl.ts';
 import { rowboatWgsl } from '../src/engine/gpu/shaders/rowboat.wgsl.ts';
@@ -158,6 +159,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'cloud shade': CLOUD_SHADE_MAP_WGSL,
   pits: pitWgsl(SEED),
   portal: PORTAL_WGSL,
+  mouth: MOUTH_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
   fog: fogWgsl(SEED),

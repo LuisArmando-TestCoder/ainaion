@@ -1,14 +1,16 @@
-/** @central Where a portal made by hand may stand. It needs a level floor as wide as its arch with room to step in and out, dry, clear of other portals, in open sight of whoever makes it, and never between the camera and its maker. The same rules find the spot in front of the maker and the spot where the portal leads. */
+/** @central Where a portal made by hand may stand. It needs a level floor as wide as its ball with room to step in and out, dry, clear of other portals, in open sight of whoever makes it, and never between the camera and its maker. The same rules find the spot in front of the maker and the spot where the portal leads. */
 import { add, distanceBetween, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { PORTAL, portalOn, standsBetween, type Portal } from './portal.ts';
+import { standsBetween, type Portal } from './portal.ts';
+import { mouthOn, WORMHOLE } from './wormhole.ts';
 import { ringAround } from './rings.ts';
 
 export const MADE_PORTAL = {
-  ahead: [3, 3.8, 2.6, 4.8],
+  ahead: [4.6, 5.4, 4.2, 6.2, 3.6, 7],
   aside: [0, 0.35, -0.35, 0.75, -0.75, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI],
-  stepRoom: 1.3,
-  mostUneven: 0.35,
-  mostAbove: 0.7,
+  stepRoom: WORMHOLE.radius + 0.2,
+  footHalf: Math.sqrt(WORMHOLE.radius ** 2 - WORMHOLE.middleAbove ** 2),
+  mostUneven: 0.5,
+  mostAbove: 0.9,
   dry: 0.2,
   apart: 10,
   waist: 1.2,
@@ -28,9 +30,8 @@ function levelRadius(footing: Footing, middle: Vec3, toward: Vec3): number | und
   const right = rotateAround(ahead, up, Math.PI / 2);
   const radius = footing.under(up).radius;
   if (radius < footing.waterRadius + MADE_PORTAL.dry) return undefined;
-  const half = PORTAL.width / 2;
   const isLevel = [-1, 0, 1].every((out) => [-1, 0, 1].every((across) => {
-    const spot = normalize(add(scale(up, radius), add(scale(ahead, out * MADE_PORTAL.stepRoom), scale(right, across * half))));
+    const spot = normalize(add(scale(up, radius), add(scale(ahead, out * MADE_PORTAL.stepRoom), scale(right, across * MADE_PORTAL.footHalf))));
     return Math.abs(footing.under(spot).radius - radius) <= MADE_PORTAL.mostUneven;
   }));
   return isLevel ? radius : undefined;
@@ -53,9 +54,9 @@ export function portalBefore({ feet, forward, eye }: Maker, footing: Footing, ot
     if (radius === undefined) continue;
     const ground = scale(spot, radius);
     if (Math.abs(radius - footing.under(up).radius) > MADE_PORTAL.mostAbove || !isApart(ground, others)) continue;
-    const portal = portalOn(ground, feet);
+    const portal = mouthOn(ground, feet);
     if (eye && standsBetween(portal, eye, feet)) continue;
-    if (isClear(waist, add(ground, scale(spot, MADE_PORTAL.waist))) && isClear(waist, add(portal.origin, scale(portal.up, PORTAL.height * 0.4)))) return portal;
+    if (isClear(waist, add(ground, scale(spot, MADE_PORTAL.waist))) && isClear(waist, add(portal.origin, scale(portal.up, WORMHOLE.radius * 0.7)))) return portal;
   }
   return undefined;
 }
@@ -68,7 +69,7 @@ export function portalNear(place: Vec3, toward: Vec3, footing: Footing, others: 
     const radius = levelRadius(footing, spot, toward);
     if (radius === undefined) continue;
     const ground = scale(spot, radius);
-    if (isApart(ground, others)) return portalOn(ground, add(ground, normalize(tangentPart(toward, spot))));
+    if (isApart(ground, others)) return mouthOn(ground, add(ground, normalize(tangentPart(toward, spot))));
   }
   return undefined;
 }

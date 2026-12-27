@@ -27,6 +27,7 @@ struct PortalFrame {
   normal: vec3f,
   room: f32,
   isInk: f32,
+  isRound: f32,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -93,7 +94,7 @@ fn lightAt(local: vec2f, away: f32, room: f32, margin: f32) -> vec3f {
 
 fn outlineOf(in: PortalOut) -> Outline {
   let portal = portals[in.which];
-  let away = archDistance(in.local, vec2f(portal.halfWidth, portal.halfHeight));
+  let away = select(archDistance(in.local, vec2f(portal.halfWidth, portal.halfHeight)), length(in.local) - portal.halfWidth, portal.isRound > 0.5);
   let isInk = portal.isInk > 0.5;
   let isLit = portal.shows < 1.5 && !isInk;
   let light = lightAt(in.local, away, portal.room, in.margin);

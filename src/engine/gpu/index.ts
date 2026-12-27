@@ -27,6 +27,7 @@ export * from './scattered-pass.ts';
 export * from './height-bake.ts';
 export * from './occlusion-pass.ts';
 export * from './portal-pass.ts';
+export * from './mouth-pass.ts';
 export * from './renderer.ts';
 export * from './sand-pass.ts';
 export * from './sanctuary-pass.ts';

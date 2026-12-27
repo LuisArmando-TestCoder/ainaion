@@ -142,7 +142,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     if (crossed && friendWas && isFollowed) {
       const { entry } = crossed;
       const across = clamped(inPortal(entry, friendWas)[0], 0.5 - entry.width / 2, entry.width / 2 - 0.5);
-      const sill = (metres: number): Vec3 => add(footOf(entry), add(scale(entry.right, across), scale(entry.normal, metres)));
+      const sill = (metres: number): Vec3 => add(footOf(entry), add(scale(entry.right, across), scale(entry.normal, metres + (entry.mouth ?? 0))));
       heel = withGate(heel, sill(HEEL.gateBefore), sill(-HEEL.gateBeyond));
       gates = [...gates, crossed];
     }
@@ -298,7 +298,7 @@ export function createLittleGiant(asset: GiantAsset, groundUnder: (standing: () 
     placed: body.placed,
     copies: (doors) => {
       const waist = waistOf(at);
-      const doorway = doors && isPassable(doors) ? doorwaysOf(doors).find(({ entry }) => {
+      const doorway = doors && isPassable(doors) ? doorwaysOf(doors, waist).find(({ entry }) => {
         const before = inPortal(entry, waist)[2];
         return before >= 0 && before < TOGETHER.straddles && inHole(entry, waist);
       }) : undefined;

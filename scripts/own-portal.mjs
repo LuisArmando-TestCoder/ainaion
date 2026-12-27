@@ -4,7 +4,7 @@ import { cross, distanceBetween, dot, normalize, rotateAround, scale, sub } from
 const OPENS_IN = 1.2;
 const PROBE = 0.6;
 const MOST_PRESSES = 3;
-const BEFORE_HIM = 5;
+const BEFORE_HIM = 7.5;
 
 const advance = (page, seconds) => page.evaluate((lasts) => window.ainaion.advance(lasts), seconds);
 const pairNow = (page) => page.evaluate(() => window.ainaion.state().portals.pair);

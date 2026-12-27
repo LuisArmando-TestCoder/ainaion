@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalize, type Vec3 } from '../src/engine/math/index.ts';
-import { buildPlanet, clearingsOf, gardenDoors, gardenSites, GARDENS, type GardenSite, inPortal, levelledBy, liesInWater, type Mesa, MESA, mesasOf, metresOverSea, passageThrough, PLANET, surfaceHeight, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, clearingsOf, doorwaysOf, gardenDoors, gardenSites, GARDENS, type GardenSite, inPortal, levelledBy, liesInWater, type Mesa, MESA, mesasOf, metresOverSea, passageThrough, PLANET, surfaceHeight, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 import { wildHeight } from '../src/engine/world/terrain.ts';
 
 const SEEDS = [WORLD_SEED, 11];
@@ -38,11 +38,12 @@ test('both sides of a garden portal meet on even ground', () => {
   const doors = gardenDoors(WORLD_SEED);
   for (const { site, portal, leadsTo } of doors) {
     const { portal: exit } = doors[leadsTo]!;
-    const { point } = passageThrough(portal, exit);
     for (const turn of BEARINGS) {
-      const up = from(site, turn, 3);
+      const up = from(site, turn, portal.mouth!);
       const radius = PLANET.radius + heightAt(up, WORLD_SEED);
-      const beyond = point([up[0] * radius, up[1] * radius, up[2] * radius]);
+      const spot: Vec3 = [up[0] * radius, up[1] * radius, up[2] * radius];
+      const [facing] = doorwaysOf({ near: portal, far: exit }, spot);
+      const beyond = passageThrough(facing!.entry, facing!.exit).point(spot);
       const step = Math.hypot(...beyond) - PLANET.radius - heightAt(normalize(beyond), WORLD_SEED);
       assert.ok(Math.abs(step) < 0.01, `the ground jumps ${step} m where the portal of ${site.id} leads, at ${inPortal(exit, beyond)}`);
     }

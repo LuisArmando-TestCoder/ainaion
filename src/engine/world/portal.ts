@@ -1,4 +1,4 @@
-/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. What lets a body through is decided by portal-crossing.ts. */
+/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. A portal is a flat door, or the round mouth of a wormhole (`mouth`, its radius): then its plane stands that far in front of its middle, and the pair is turned so that it always faces whoever asks, because a ball can be entered from every side. How light bends around a mouth is in wormhole.ts. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. What lets a body through is decided by portal-crossing.ts. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { solidAt, type Planet } from './planet.ts';
 import type { Sight } from './voxel-sight.ts';
@@ -27,6 +27,7 @@ export const PORTAL = {
   eyeSqueezeMetres: 1,
   eyeReleaseRate: 3,
   eyeSlack: 0.05,
+  eyeMouthRoom: 0.4,
 } as const;
 
 export interface PortalSize {
@@ -45,15 +46,20 @@ export interface Portal extends PortalSize {
   readonly isClosing?: boolean;
   readonly isPlain?: boolean;
   readonly outline?: PortalOutline;
+  readonly mouth?: number;
 }
 
 export type Plane = readonly [number, number, number, number];
 export type Projected = readonly [x: number, y: number, w: number];
 
+const clamped = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
+
 export interface Passage {
   readonly point: (world: Vec3) => Vec3;
   readonly direction: (world: Vec3) => Vec3;
 }
+
+const NEARLY_ABOVE = 1e-3;
 
 export const OPEN_SPACE: Plane = [0, 0, 0, 1];
 
@@ -64,23 +70,55 @@ export function portalOn(ground: Vec3, toward: Vec3, { width, height }: PortalSi
   return { origin, right: cross(up, normal), up, normal, width, height };
 }
 
+const aheadOf = ({ mouth = 0 }: Pick<Portal, 'mouth'>): number => mouth;
+
+export const reachesOut = ({ mouth }: Pick<Portal, 'mouth'>): number => (mouth === undefined ? PORTAL.thickness : 0);
+
 export function inPortal(portal: Portal, world: Vec3): Vec3 {
   const offset = sub(world, portal.origin);
-  return [dot(offset, portal.right), dot(offset, portal.up), dot(offset, portal.normal)];
+  return [dot(offset, portal.right), dot(offset, portal.up), dot(offset, portal.normal) - aheadOf(portal)];
 }
 
 function fromPortal(portal: Portal, local: Vec3): Vec3 {
   return add(scale(portal.right, local[0]), add(scale(portal.up, local[1]), scale(portal.normal, local[2])));
 }
 
+export function placeIn(portal: Portal, [across, above, ahead]: Vec3): Vec3 {
+  return add(portal.origin, fromPortal(portal, [across, above, ahead + aheadOf(portal)]));
+}
+
+export function turnedToward(portal: Portal, at: Vec3): Portal {
+  if (portal.mouth === undefined) return portal;
+  const aside = tangentPart(sub(at, portal.origin), portal.up);
+  if (dot(aside, aside) < NEARLY_ABOVE * NEARLY_ABOVE) return portal;
+  const normal = normalize(aside);
+  return { ...portal, normal, right: cross(portal.up, normal) };
+}
+
+function turnedAlike(entry: Portal, facing: Portal, exit: Portal): Portal {
+  const normal = normalize(add(scale(exit.normal, dot(facing.normal, entry.normal)), scale(exit.right, -dot(facing.normal, entry.right))));
+  return { ...exit, normal, right: cross(exit.up, normal) };
+}
+
+function mouthsFacing(entry: Portal, exit: Portal, at: Vec3): Crossing {
+  const facing = turnedToward(entry, at);
+  return { entry: facing, exit: turnedAlike(entry, facing, exit) };
+}
+
 export function passageThrough(entry: Portal, exit: Portal): Passage {
   const turned = (local: Vec3): Vec3 => [-local[0], local[1], -local[2]];
   const direction = (world: Vec3): Vec3 => fromPortal(exit, turned([dot(world, entry.right), dot(world, entry.up), dot(world, entry.normal)]));
-  return { point: (world) => add(exit.origin, fromPortal(exit, turned(inPortal(entry, world)))), direction };
+  return { point: (world) => placeIn(exit, turned(inPortal(entry, world))), direction };
 }
 
 export function footOf({ origin, up, height }: Portal): Vec3 {
   return add(origin, scale(up, PORTAL.sunk - height / 2));
+}
+
+function metresFromLine(point: Vec3, from: Vec3, to: Vec3): number {
+  const along = sub(to, from);
+  const share = clamped(dot(sub(point, from), along) / Math.max(dot(along, along), 1e-9), 0, 1);
+  return distanceBetween(point, add(from, scale(along, share)));
 }
 
 export function inOpening({ width, height }: PortalSize, local: Vec3): boolean {
@@ -96,6 +134,7 @@ export function steppedThrough(portal: Portal, before: Vec3, after: Vec3): boole
 }
 
 export function standsBetween(portal: Portal, eye: Vec3, feet: Vec3): boolean {
+  if (portal.mouth !== undefined) return metresFromLine(portal.origin, eye, add(feet, scale(normalize(feet), PORTAL.walkerMiddle))) < portal.mouth + PORTAL.hidesBeside;
   const from = inPortal(portal, eye);
   const to = inPortal(portal, add(feet, scale(normalize(feet), PORTAL.walkerMiddle)));
   if (from[2] * to[2] > 0) return false;
@@ -114,10 +153,31 @@ export function inDoorway(portal: Portal, point: Vec3): boolean {
 }
 
 export function eyeHasPassed(portal: Portal, eye: Vec3): boolean {
-  return inPortal(portal, eye)[2] <= PORTAL.thickness;
+  return inPortal(portal, eye)[2] <= reachesOut(portal);
 }
 
-const clamped = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
+interface EyeRoom {
+  readonly widest: number;
+  readonly lowest: number;
+  readonly highest: number;
+}
+
+function roomForEye({ width, height, mouth }: Portal, before: number): EyeRoom {
+  const round = PORTAL.eyeMouthRoom + before;
+  if (mouth !== undefined) return { widest: round, lowest: -round, highest: round };
+  return { widest: width / 2 - PORTAL.eyeMargin, lowest: -height / 2 + PORTAL.sunk + PORTAL.eyeMargin, highest: height / 2 - width / 2 + PORTAL.eyeArchRise };
+}
+
+export function metresAwayFrom(portal: Portal, eye: Vec3): number {
+  return distanceBetween(portal.origin, eye) - aheadOf(portal);
+}
+
+export function eyeKeptOutside(portal: Portal, eye: Vec3): Vec3 {
+  const radius = (portal.mouth ?? 0) + PORTAL.eyeSlack;
+  const offset = sub(eye, portal.origin);
+  const away = Math.sqrt(dot(offset, offset));
+  return portal.mouth === undefined || away >= radius || away === 0 ? eye : add(portal.origin, scale(offset, radius / away));
+}
 
 export function eyeThroughOpening(portal: Portal, target: Vec3, eye: Vec3): Vec3 {
   const near = inPortal(portal, target);
@@ -127,12 +187,10 @@ export function eyeThroughOpening(portal: Portal, target: Vec3, eye: Vec3): Vec3
   const across = near[0] + (far[0] - near[0]) * share;
   const above = near[1] + (far[1] - near[1]) * share;
   const squeeze = clamped(-near[2] / PORTAL.eyeSqueezeMetres, 0, 1);
-  const widest = portal.width / 2 - PORTAL.eyeMargin;
-  const lowest = -portal.height / 2 + PORTAL.sunk + PORTAL.eyeMargin;
-  const highest = portal.height / 2 - portal.width / 2 + PORTAL.eyeArchRise;
+  const { widest, lowest, highest } = roomForEye(portal, Math.max(0, far[2]));
   const through: Vec3 = [clamped(across, -widest, widest), clamped(above, lowest, highest), 0];
   const span = distanceBetween(target, eye);
-  const lined = add(target, scale(normalize(sub(add(portal.origin, fromPortal(portal, through)), target)), span));
+  const lined = add(target, scale(normalize(sub(placeIn(portal, through), target)), span));
   const eased: Vec3 = [eye[0] + (lined[0] - eye[0]) * squeeze, eye[1] + (lined[1] - eye[1]) * squeeze, eye[2] + (lined[2] - eye[2]) * squeeze];
   return add(target, scale(normalize(sub(eased, target)), span));
 }
@@ -141,13 +199,17 @@ export function facesViewer(portal: Portal, eye: Vec3): boolean {
   return inPortal(portal, eye)[2] > 0;
 }
 
+export function movedAhead([x, y, z, w]: Plane, metres: number): Plane {
+  return [x, y, z, w - metres];
+}
+
 export function clipPlaneOf(portal: Portal): Plane {
-  return [portal.normal[0], portal.normal[1], portal.normal[2], -dot(portal.normal, portal.origin)];
+  return [portal.normal[0], portal.normal[1], portal.normal[2], -dot(portal.normal, portal.origin) - aheadOf(portal)];
 }
 
 export function portalProbes(portal: Portal): Vec3[] {
   const reach = [-0.9, 0, 0.9];
-  return reach.flatMap((y) => reach.map((x) => add(portal.origin, fromPortal(portal, [(x * portal.width) / 2, (y * portal.height) / 2, 0]))));
+  return reach.flatMap((y) => reach.map((x) => placeIn(portal, [(x * portal.width) / 2, (y * portal.height) / 2, 0])));
 }
 
 export function projected(viewProjection: ArrayLike<number>, point: Vec3): Projected {
@@ -173,7 +235,7 @@ export const WHOLE_SCREEN: ScreenRegion = { left: 0, top: 0, right: 1, bottom: 1
 function portalCorners(portal: Portal): Vec3[] {
   const halfWidth = portal.width / 2 + PORTAL.rim;
   const halfHeight = portal.height / 2 + PORTAL.rim;
-  return [-1, 1].flatMap((y) => [-1, 1].map((x) => add(portal.origin, fromPortal(portal, [x * halfWidth, y * halfHeight, 0]))));
+  return [-1, 1].flatMap((y) => [-1, 1].map((x) => placeIn(portal, [x * halfWidth, y * halfHeight, 0])));
 }
 
 export function screenRegionOf(portal: Portal, viewProjection: ArrayLike<number>): ScreenRegion {
@@ -190,10 +252,23 @@ export function screenRegionOf(portal: Portal, viewProjection: ArrayLike<number>
   };
 }
 
+const MOUTH_FILLS_THE_VIEW = 2;
+const MOUTH_BENDS_WITHIN = 1.6;
+
+function mouthInFrustum({ origin, mouth = 0 }: Portal, eye: Vec3, viewProjection: ArrayLike<number>): boolean {
+  const row = (index: number): Vec3 => [viewProjection[index]!, viewProjection[4 + index]!, viewProjection[8 + index]!];
+  const ahead = row(3);
+  const offset = sub(origin, eye);
+  const reach = mouth * MOUTH_BENDS_WITHIN;
+  const edges = [row(0), row(1)].flatMap((side) => [add(ahead, side), sub(ahead, side)]);
+  return [ahead, ...edges].every((edge) => dot(edge, offset) > -reach * Math.sqrt(dot(edge, edge)));
+}
+
 export function portalSeen(portal: Portal, eye: Vec3, viewProjection: ArrayLike<number>, sight: Sight): boolean {
   if (!facesViewer(portal, eye) || distanceBetween(portal.origin, eye) > PORTAL.farthestSeen) return false;
   const probes = portalProbes(portal);
-  if (!inFrustum(viewProjection, probes)) return false;
+  if (!(portal.mouth === undefined ? inFrustum(viewProjection, probes) : mouthInFrustum(portal, eye, viewProjection))) return false;
+  if (portal.mouth !== undefined && distanceBetween(portal.origin, eye) < portal.mouth * MOUTH_FILLS_THE_VIEW) return true;
   return probes.some((probe) => projected(viewProjection, probe)[2] > 0 && sight.clear(eye, add(probe, scale(portal.normal, PORTAL.sightClearance))));
 }
 
@@ -202,7 +277,7 @@ export function eyeHasLeft(exit: Portal, eye: Vec3): boolean {
 }
 
 export function eyeHasReturned(exit: Portal, eye: Vec3): boolean {
-  return inPortal(exit, eye)[2] < -(PORTAL.thickness + PORTAL.eyeSlack);
+  return inPortal(exit, eye)[2] < -(reachesOut(exit) + PORTAL.eyeSlack);
 }
 
 export function solidGround(planet: Planet): Solid {
@@ -225,7 +300,8 @@ export function backOf(portal: Portal): Portal {
   return { ...portal, right: scale(portal.right, -1), normal: scale(portal.normal, -1) };
 }
 
-export function doorwaysOf(pair: PortalPair): readonly Crossing[] {
+export function doorwaysOf(pair: PortalPair, at: Vec3): readonly Crossing[] {
+  if (pair.near.mouth !== undefined && pair.far.mouth !== undefined) return [mouthsFacing(pair.near, pair.far, at), mouthsFacing(pair.far, pair.near, at)];
   const [nearBack, farBack] = [backOf(pair.near), backOf(pair.far)];
   return [
     { entry: pair.near, exit: pair.far },

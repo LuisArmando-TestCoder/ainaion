@@ -1,7 +1,7 @@
 /** @central Everything that passes through a portal is listed here. The being and the camera are separate travellers: each has a list of carriers, one per piece of state that holds world positions or directions. To make something new survive a crossing, add a carrier to the right list where the travel is created. The eye changes sides a little before it reaches the surface, because its near plane would cut the surface first; until it has come out of the exit, the arch around it shows no window. An eye that swings past the exit beside its arch has gone round it and stays in its world. Through a door without return the eye goes once: wherever it swings afterwards, it stays on the far side. */
 import { add, mix, scale, sub, type Vec3 } from '../engine/math/index.ts';
 import { carriedWalker, type WalkerState } from '../engine/physics/index.ts';
-import { type Crossing, crossingOf, eyeHasLeft, eyeHasPassed, eyeHasReturned, eyeLeading, eyeThroughOpening, inHole, inPortal, isPassable, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, reversed, type Sight } from '../engine/world/index.ts';
+import { type Crossing, crossingOf, doorwaysOf, eyeHasLeft, eyeHasPassed, eyeHasReturned, eyeKeptOutside, eyeLeading, eyeThroughOpening, inDoorway, inHole, inPortal, isPassable, opened, type Passage, passageThrough, PORTAL, type Portal, type PortalPair, reversed, type Sight } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
 
 export type Carrier = (passage: Passage) => void;
@@ -63,6 +63,12 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
     const pair = pairNow();
     return pair !== null && isPassable(pair) && [pair.near, pair.far].every(({ origin }) => origin === entry.origin || origin === exit.origin);
   };
+  const besideMouths = (eye: Vec3, target: Vec3): Vec3 => {
+    const pair = pairNow();
+    if (!pair || hasNoReturn()) return eye;
+    const mouths = doorwaysOf(pair, eye).map(({ entry }) => opened(entry)).filter((entry) => entry.mouth !== undefined && !inDoorway(entry, target));
+    return mouths.reduce((kept, entry) => eyeKeptOutside(entry, kept), eye);
+  };
   const doorwayAt = (eye: Vec3, being: Vec3): Crossing | null => {
     if (!lag && hasNoReturn()) return null;
     if (emerging) return isStillOpen(emerging) && eyeHasReturned(emerging.exit, eye) && inHole(emerging.exit, eye) ? reversed(emerging) : null;
@@ -85,7 +91,8 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
     },
     beingMoved: (before, after) => {
       const pair = pairNow();
-      const crossing = pair && crossingOf(pair, before, after);
+      const crossed = pair && crossingOf(pair, before, after);
+      const crossing = crossed && lag?.exit.mouth !== undefined && lag.exit.origin === crossed.entry.origin ? reversed(lag) : crossed;
       if (!crossing) return;
       send(travellers.being, passageThrough(crossing.entry, crossing.exit));
       lag = lag ? null : crossing;
@@ -97,6 +104,7 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
     },
     squeezedEye: (pose, seconds) => {
       squeeze = lag ? sub(eyeThroughOpening(lag.entry, pose.target, pose.eye), pose.eye) : scale(squeeze, Math.exp(-PORTAL.eyeReleaseRate * seconds));
+      if (!lag && !emerging) squeeze = sub(besideMouths(add(pose.eye, squeeze), pose.target), pose.eye);
       return add(pose.eye, squeeze);
     },
     cameraMoved: (eye, being) => {

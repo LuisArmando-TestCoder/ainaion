@@ -1,7 +1,7 @@
-/** @central Draws every portal's outline, of light or of ink, and the view beyond in the one that is open. Portals are drawn farthest first, so an open portal's window hides the outlines of the portals standing behind it. A window has exactly the pixels of the picture it hangs in: a portal far away is small and so costs little, and one that fills the screen is as sharp as the land around it. That is paid for by cutting its hole first, so the land hidden behind it is never painted. */
-import { add, distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+/** @central Draws every portal's outline, of light or of ink, and the view beyond in the one that is open. A round mouth nobody looks into is a ring of light here, turned to the eye; mouth-pass.ts draws the one that is looked into. Portals are drawn farthest first, so an open portal's window hides the outlines of the portals standing behind it. A window has exactly the pixels of the picture it hangs in: a portal far away is small and so costs little, and one that fills the screen is as sharp as the land around it. That is paid for by cutting its hole first, so the land hidden behind it is never painted. */
+import { add, cross, distanceBetween, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { Portal } from '../world/portal.ts';
-import { holeOf, outlineRoomOf } from '../world/portal-opening.ts';
+import { holeOf, openShare, outlineRoomOf } from '../world/portal-opening.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
 import { PORTAL_FLOATS, PORTAL_SLOTS, PORTAL_WGSL } from './shaders/portal.wgsl.ts';
@@ -11,7 +11,7 @@ export interface PortalPass {
   readonly place: (portals: readonly Portal[], open: number | undefined, eye: Vec3) => void;
   readonly cutHole: (pass: GPURenderPassEncoder) => void;
   readonly deepenHole: (encoder: GPUCommandEncoder, scene: SceneTargets, beyond: SceneTargets) => void;
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture) => void;
+  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, andThen?: (pass: GPURenderPassEncoder) => void) => void;
 }
 
 const QUAD_VERTICES = 6;
@@ -25,17 +25,24 @@ function shownIn(portal: Portal, isOpened: boolean): number {
   return isOpened ? LIT_WINDOW : 0;
 }
 
-function packed(portal: Portal, isOpened: boolean): readonly number[] {
+function ringFacing(portal: Portal, radius: number, eye: Vec3): readonly number[] {
+  const toward = normalize(sub(eye, portal.origin));
+  const right = normalize(cross(portal.up, toward));
+  return [...portal.origin, 0, ...right, radius, ...cross(toward, right), radius, ...toward, outlineRoomOf(portal), 0, 1];
+}
+
+function packed(portal: Portal, isOpened: boolean, eye: Vec3): readonly number[] {
+  if (portal.mouth !== undefined) return ringFacing(portal, portal.mouth * openShare(portal), eye);
   const { middle, width, height } = holeOf(portal);
   const centre = add(portal.origin, scale(portal.up, middle));
-  return [...centre, shownIn(portal, isOpened), ...portal.right, width / 2, ...portal.up, height / 2, ...portal.normal, outlineRoomOf(portal), portal.outline === 'ink' ? 1 : 0];
+  return [...centre, shownIn(portal, isOpened), ...portal.right, width / 2, ...portal.up, height / 2, ...portal.normal, outlineRoomOf(portal), portal.outline === 'ink' ? 1 : 0, 0];
 }
 
 export function packPortals(portals: readonly Portal[], open: number | undefined, eye: Vec3, out: Float32Array): Float32Array {
   const opened = open === undefined ? undefined : portals[open];
   const farthestFirst = [...portals].sort((a, b) => distanceBetween(b.origin, eye) - distanceBetween(a.origin, eye));
   farthestFirst.slice(-PORTAL_SLOTS).forEach((portal, index) => {
-    out.set(packed(portal, portal === opened), index * PORTAL_FLOATS);
+    out.set(packed(portal, portal === opened, eye), index * PORTAL_FLOATS);
   });
   return out;
 }
@@ -116,8 +123,8 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
       fillHoles(pass, depthBeyond);
       pass.end();
     },
-    draw: (encoder, scene, output) => {
-      if (placed === 0) return;
+    draw: (encoder, scene, output, andThen) => {
+      if (placed === 0 && !andThen) return;
       const pass = encoder.beginRenderPass({
         label: 'portal',
         colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }],
@@ -131,6 +138,7 @@ export function createPortalPass(device: GPUDevice, frame: GPUBuffer): PortalPas
           pass.draw(QUAD_VERTICES, 1, 0, slot);
         }
       }
+      andThen?.(pass);
       pass.end();
     },
   };
