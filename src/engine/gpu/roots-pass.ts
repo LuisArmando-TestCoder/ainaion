@@ -14,8 +14,8 @@ import { SKY_FRAME } from '../world/sky.ts';
 import { sunThroughAir } from '../world/sky-light.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
-import { SALAR } from '../world/roots/gorge.ts';
-import { ALOFT } from '../world/roots/surface-light.ts';
+import { GORGE, SALAR } from '../world/roots/gorge.ts';
+import { ALOFT, surfaceLight } from '../world/roots/surface-light.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
@@ -32,7 +32,7 @@ import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: 125, wholeOutside: 280, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 interface Pieces {
   readonly vertices: GPUBuffer;
@@ -160,7 +160,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   const { min, max } = ROOT_STONE.core;
-  const isOutside = ({ centre }: RootTile): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
+  const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
 
   return {
     isFilled: () => shown !== undefined,
@@ -190,7 +190,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const { night } = ROOTS_LOOK.mist;
       const day = night + (1 - night) * smoothstep(ROOTS_SEEN.dayFrom, ROOTS_SEEN.dayTo, dot(space.up, view.sun));
       put('across', [...space.across, day]);
-      put('inward', [...space.inward, 0]);
+      put('inward', [...space.inward, surfaceLight(seen.eye).open]);
       put('eye', [...seen.eye, 0]);
       put('being', [...seen.being, 0]);
       const sun = view.sun;
@@ -217,8 +217,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     },
     drawSolids: (pass, { eye, being }) => {
       if (!shown) return 0;
-      const metresTo = ({ centre, radius }: RootTile): number => distanceBetween(centre, eye) - radius;
-      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && (isOutside(tile) || distanceBetween(tile.centre, eye) < ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
+      const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
+      const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom;
+      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && !isPainted(tile) && distanceBetween(tile.centre, eye) < (isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
       if (smoothstep(...ALOFT, eye[1] - SALAR.level) > ROOTS_LOOK.far.solidsUntil) return floating.draw(pass, eye, planes);
@@ -238,7 +239,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
           triangles += tile.count / 3;
         }
       };
-      drawPieces(shown.afar, ({ centre }) => distanceBetween(centre, eye) >= ROOTS_SEEN.whole);
+      drawPieces(shown.afar, (tile) => distanceBetween(tile.centre, eye) >= (isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole) && !isPainted(tile));
       drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes);
       triangles += floating.draw(pass, eye, planes);

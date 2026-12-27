@@ -49,7 +49,7 @@ export const ROOTS_LOOK = {
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
-  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 380, landTo: 760 },
+  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: {
     hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
@@ -134,7 +134,7 @@ fn grainAt(p: vec3f) -> f32 {
 fn mistToward(way: vec3f) -> vec3f {
   let low = (1.0 - smoothstep(-0.55, 0.75, way.y));
   let ahead = 0.5 + 0.5 * dot(way, ${vec3([...ROOTS_LOOK.light])});
-  return mix(${vec3([...mist.high])}, ${vec3([...mist.deep])}, low) * (0.72 + 0.42 * ahead) * roots.across.w * mix(${vec3([...mist.moonlit])}, vec3f(1.0), smoothstep(0.1, 0.4, roots.across.w));
+  return mix(${vec3([...mist.high])}, ${vec3([...mist.deep])}, low) * (0.72 + 0.42 * ahead) * roots.across.w * mix(vec3f(1.0), mix(${vec3([...mist.moonlit])}, vec3f(1.0), smoothstep(0.1, 0.4, roots.across.w)), roots.inward.w);
 }
 
 fn litByMist(n: vec3f, open: f32) -> vec3f {

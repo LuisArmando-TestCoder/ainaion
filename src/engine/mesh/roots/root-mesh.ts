@@ -5,7 +5,7 @@ import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 7, afar: { voxel: 3.5, crumb: 500 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 1.25, crumb: 7000 } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 1.25, crumb: 7000 } as const;
 
 const EVERYWHERE = { min: [-Infinity, -Infinity, -Infinity], max: [Infinity, Infinity, Infinity] } as const;
 
@@ -107,8 +107,9 @@ function joined(one: RootSolid, other: RootSolid): RootSolid {
 const columnsIn = ({ min, max }: RootShape['bounds'], inset: number): NonNullable<SkinPart['within']> => ({ min: [min[0] + inset, -Infinity, min[2] + inset], max: [max[0] - inset, Infinity, max[2] - inset] });
 
 export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
-  const { voxel, crumb } = ROOT_MESH.afar;
-  return withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), crumb);
+  const { voxel, crumb, outside } = ROOT_MESH.afar;
+  const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), crumb);
+  return joined(core, onlyOutside(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb), ROOT_STONE.core, ROOT_MESH.laps));
 }
 
 export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {

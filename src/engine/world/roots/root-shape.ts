@@ -11,6 +11,7 @@ export const ROOT_STONE = {
   cell: 8,
   holes: 0.7,
   joins: 4.2,
+  fuses: 9,
   levels: 1.1,
   clears: { wide: 0.85, most: 6, middle: 3.6, soft: 1.8 },
   rough: { metres: 11, by: 1.5, fineMetres: 3.6, fineBy: 0.45 },
@@ -70,7 +71,7 @@ function pieced(roots: readonly Root[]): Pieces {
 }
 
 export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
-  const { cell, joins, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
+  const { cell, joins, fuses, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding');
@@ -106,7 +107,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
       if (isBroad[root]) {
         broad = smoothMin(broad, best, joins);
         open = Math.min(open, over);
-      } else other = smoothMin(other, best, joins);
+      } else other = smoothMin(other, best, fuses);
     }
     return smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins);
   };

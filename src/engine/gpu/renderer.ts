@@ -252,7 +252,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     frameData.set(values, FRAME.offsets[name]);
   };
 
-  const rootsMidnight = ({ lands, outdoors }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, MIDNIGHT_LOOK.strength * midnightReign(normalize(camera), sun) * outdoors, towardJove);
+  const rootsMidnight = ({ lands, outdoors, open }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, MIDNIGHT_LOOK.strength * midnightReign(normalize(camera), sun) * outdoors * open, towardJove);
 
   const describe = (view: FrameView, output: GPUTexture): void => {
     const lens = offsetLens(view, offset);

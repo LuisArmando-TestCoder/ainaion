@@ -14,6 +14,7 @@ export const ROOT_FOAM = {
   bare: 1.6,
   girth: { thin: 1.25, thick: 8, metres: 95, ragged: 2.2 },
   blend: 2.2,
+  fuses: { by: 5, from: -95, to: -55 },
   joins: 7,
   sway: { by: 7, metres: 74 },
   turns: { from: 104, over: 269 },
@@ -43,7 +44,7 @@ const levelled = (y: number): number => {
 };
 
 export function foamOf(holes: number): (x: number, y: number, z: number, rugged?: number) => number {
-  const { heart, bubble, drawn, twist, strays, wall, shut, bare, girth, blend, joins, sway, turns, top, anchored, seed } = ROOT_FOAM;
+  const { heart, bubble, drawn, twist, strays, wall, shut, bare, girth, blend, fuses, joins, sway, turns, top, anchored, seed } = ROOT_FOAM;
   const reach = shut * (bare / shut) ** holes;
   const sites = new Map<number, Float64Array>();
   const siteAt = (i: number, j: number, k: number): Float64Array => {
@@ -100,7 +101,7 @@ export function foamOf(holes: number): (x: number, y: number, z: number, rugged?
     const roots = 1 + anchored.by * Math.exp(Math.min(0, bare) / anchored.metres);
     const thick = (girth.thin + (girth.thick - girth.thin) * swell ** girth.ragged) * frays * roots - 3 * (1 - frays);
     const web = Math.min(wall * (1 - toFilament / reach), wall) - toWall;
-    const woven = smoothMax(thick - toFilament, web - 8 * (1 - frays), blend) * 0.75;
+    const woven = smoothMax(thick - toFilament, web - 8 * (1 - frays), blend + (fuses.by - blend) * smoothstep(fuses.from, fuses.to, y)) * 0.75;
     const gives = Math.max(0.12, Math.min(1, thick / 4.5));
     last.x = x;
     last.y = y;
