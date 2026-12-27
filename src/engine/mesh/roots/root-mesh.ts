@@ -4,9 +4,10 @@ import { metresInside, ROOT_STONE, type RootShape } from '../../world/roots/root
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
+import { GORGE } from '../../world/roots/gorge.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 2, crumb: 7000, skirt: 2.4 } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 2, crumb: 7000, skirt: 2.4, lip: { under: 26, rounds: 3 } } as const;
 
 const NOWHERE = { min: [0, 0, 0], max: [0, 0, 0] } as const;
 const EVERYWHERE = { min: [-Infinity, -Infinity, -Infinity], max: [Infinity, Infinity, Infinity] } as const;
@@ -123,6 +124,27 @@ function joined(one: RootSolid, other: RootSolid): RootSolid {
   return { corners, normals, triangles };
 }
 
+function evenedAtLip({ corners, normals, triangles }: RootSolid): RootSolid {
+  const { under, rounds } = ROOT_MESH.lip;
+  const isLip = (corner: number): boolean => corners[corner * 3 + 1]! > GORGE.rim - under;
+  let facing = normals;
+  for (let round = 0; round < rounds; round++) {
+    const pooled = Float32Array.from(facing);
+    for (let at = 0; at < triangles.length; at += 3) for (let side = 0; side < 3; side++) {
+      const [from, to] = [triangles[at + side]!, triangles[at + (side + 1) % 3]!];
+      if (!isLip(from)) continue;
+      for (let axis = 0; axis < 3; axis++) pooled[from * 3 + axis]! += facing[to * 3 + axis]!;
+    }
+    for (let corner = 0; corner < pooled.length / 3; corner++) {
+      if (!isLip(corner)) continue;
+      const long = Math.hypot(pooled[corner * 3]!, pooled[corner * 3 + 1]!, pooled[corner * 3 + 2]!) || 1;
+      for (let axis = 0; axis < 3; axis++) pooled[corner * 3 + axis]! /= long;
+    }
+    facing = pooled;
+  }
+  return { corners, normals: facing, triangles };
+}
+
 export function looseEdges(triangles: ArrayLike<number>, count: number): [number, number][] {
   const met = new Map<number, number>();
   for (let at = 0; at < triangles.length; at += 3) for (let side = 0; side < 3; side++) {
@@ -183,5 +205,5 @@ export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.
   parts.push({ first: whole.corners.length / 3, rank: 0, within: EVERYWHERE });
   const bare = joined(whole, onlyOutside(far, ROOT_STONE.core, ROOT_MESH.laps));
   parts.push({ first: bare.corners.length / 3, rank: -1, within: NOWHERE });
-  return { ...skirted(bare), parts };
+  return { ...skirted(evenedAtLip(bare)), parts };
 }
