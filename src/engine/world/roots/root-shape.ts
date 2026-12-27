@@ -1,5 +1,5 @@
-/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
-import { GORGE } from './gorge.ts';
+/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. */
+import { GORGE, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
@@ -24,6 +24,7 @@ export const ROOT_STONE = {
   roughWithin: 4,
   bounds: { min: [-520, -172, -560], max: [520, 192, 860] },
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
+  meetsLand: [4, 48],
   dam: 74,
   approach: { half: 7, long: 50 },
 } as const;
@@ -133,7 +134,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
   const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
   const bumps = { rugged: 0, lawn: 0 };
   const bumpy = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, bumps.rugged, bumps.lawn));
-  const stone = (x: number, y: number, z: number): number => {
+  const roughStone = (x: number, y: number, z: number): number => {
     const plain = smooth(x, y, z);
     if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;
     const { metres, by, fineMetres, fineBy } = rough;
@@ -142,6 +143,14 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
     bumps.rugged = uneven * (by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7));
     bumps.lawn = uneven * lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
     return -bumpy(x, y, z);
+  };
+  const { min, max } = bounds;
+  const stone = (x: number, y: number, z: number): number => {
+    const inside = Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
+    if (inside >= ROOT_STONE.meetsLand[1]) return roughStone(x, y, z);
+    const level = plainAt(x, z) - y;
+    const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
+    return wild === 0 ? level : level + (roughStone(x, y, z) - level) * wild;
   };
   return { plan, bounds, stone };
 }

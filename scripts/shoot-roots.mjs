@@ -84,6 +84,12 @@ const sceneOf = (name) => {
     const stand = [x, plainAt(x, z) + 0.6, z];
     return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12 + 2 * Math.max(0, high - 20) * 4), [0, high ? -2 : 3.2, 0]))) };
   }
+  if (kind === 'rim') {
+    const [x, z] = [[-520, 40], [520, 40], [-60, -560], [60, 860]][Number(n)];
+    const out = [Math.sign(x) * (Math.abs(x) === 520), Math.sign(z) * (Math.abs(x) !== 520)];
+    const beyond = (metres, on, high) => [x + out[0] * metres + out[1] * on, plainAt(x, z) + high, z + out[1] * metres + out[0] * on];
+    return { stand: beyond(12, 0, 0.6), face: [out[1], 0, out[0]], eye: inRoots(beyond(14, 0, 5)), target: inRoots(beyond(-4, 60, 1)) };
+  }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };
   throw new Error(name);

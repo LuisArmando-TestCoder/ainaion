@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
+import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
@@ -88,6 +90,17 @@ test('whoever falls into the deep can walk and jump to the pass', () => {
 
 test('there is ground under every place, so nobody falls out of the land', () => {
   for (let x = -110; x <= 110; x += 1.7) for (let z = 6; z <= 330; z += 1.9) assert.ok(ground.storeys(x, z).length > 0, `nothing under ${x}, ${z}`);
+});
+
+test('on all four sides the drawn skin ends level with the land beyond it, so there is no step to see or climb', () => {
+  const { min, max } = shape.bounds;
+  const between = (from: number, to: number): number[] => Array.from({ length: Math.floor((to - from) / 9) }, (_, index) => from + index * 9);
+  const rim = [PLATEAU.opensWithin, 3, 5].flatMap((inside) => [
+    ...between(min[2] + inside, max[2] - inside).flatMap((z) => [[min[0] + inside, z], [max[0] - inside, z]] as const),
+    ...between(min[0] + inside, max[0] - inside).flatMap((x) => [[x, min[2] + inside], [x, max[2] - inside]] as const),
+  ]);
+  const steps = rim.map(([x, z]) => Math.abs((ground.storeys(x, z)[0]?.top ?? -Infinity) - plainAt(x, z)));
+  assert.ok(Math.max(...steps) < 0.1, `a step of ${Math.max(...steps)} m`);
 });
 
 test('the ground is the drawn skin, and the drawn skin is the stone', () => {

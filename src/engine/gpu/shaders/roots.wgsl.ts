@@ -697,12 +697,13 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
   }
   toPlain *= 1.0 - shines;
-  toPlain *= step(max(outOfStone.x, outOfStone.y), ${f(-PLATEAU.opensWithin)});
+  let isOpened = step(max(outOfStone.x, outOfStone.y), ${f(-PLATEAU.opensWithin)});
+  toPlain *= isOpened;
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);
   }
-  finished = mix(finished, finished * ${vec3([...EDGE.meadowTone])}, nearsEdge * step(max(outOfStone.x, outOfStone.y), 0.0) * (1.0 - shines));
+  finished = mix(finished, finished * ${vec3([...EDGE.meadowTone])}, nearsEdge * isOpened * (1.0 - saltAt(local.xz)) * (1.0 - shines));
   return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
