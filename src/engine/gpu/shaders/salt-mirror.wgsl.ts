@@ -137,12 +137,14 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let surface = seaLimit(origin, direction, limit);
   if (isUnderSea(origin + direction * lensMetres(origin, direction)) || surface >= limit || (depth > 0.0 && textureLoad(sceneColor, pixel, 0).a > DRY_MARK_ABOVE)) {
     discard;
+    return vec4f(0.0);
   }
   let p = origin + direction * surface;
   let up = normalize(p);
   let salt = saltOn(up);
   if (salt <= 0.0) {
     discard;
+    return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
   let rings = rippleWave(p, up);
