@@ -20,6 +20,9 @@ import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
+import { shadedWgsl } from './biome.wgsl.ts';
+import { standaloneWgsl } from './standalone.wgsl.ts';
+import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
@@ -224,10 +227,20 @@ fn underBeing(local: vec3f) -> f32 {
 
 export const ROOTS_COMMON_WGSL = rootsCommonWgsl(BY_THE_SALT_WGSL);
 
+const meadowShadeWgsl = ({ recipe: { meadow }, seed }: PlanetPlan): string => standaloneWgsl('meadowShade', ['meadowShade'], `
+${GRADIENT_NOISE_WGSL}
+const SEED: u32 = ${seed >>> 0}u;
+
+fn meadowShade(p: vec3f) -> vec3f {
+  return vec3f(1.0)${meadow.shades ? shadedWgsl(meadow.shades) : ''};
+}
+`);
+
 export const rootsStoneWgsl = (rooms: string, beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 ${rooms}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
+${meadowShadeWgsl(beyond)}
 struct StoneOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -308,7 +321,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
     let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * green * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
     let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
-    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), turf, sunAt(in.local) * in.open * in.open, metresPerPixel);
+    let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), turf * meadowShade(in.world), sunAt(in.local) * in.open * in.open, metresPerPixel);
     return vec4f(mix(outside, meadow, asMeadow) + paint * flame * lampOn(in.local, n), 1.0);
   }
   let own = roomPainted(room, in.local, smoothed);

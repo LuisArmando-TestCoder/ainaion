@@ -7,7 +7,7 @@ const f = (value: number): string => value.toFixed(6);
 const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(lush, mix(${vec3(shade)}, ${vec3(sunny)}, patches), ${where.called}(normalize(p)));
 `;
 
-const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
+export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
 
 export function biomeWgsl({ recipe: { terrain, biome: B, cover, meadow, grounds = [] }, seed }: PlanetPlan): string {
   return `
