@@ -17,7 +17,7 @@ export const JUNGLE_LOOK = {
   folds: { from: 1.1, to: 3.2, least: 0.16 },
   sways: 3.2,
   stirs: 0.1,
-  room: { clearsBeing: 0.9, clearedBy: 2.4, goneByLens: 0.9, clearOfLens: 3.2, looksFor: 30 },
+  room: { clearsBeing: 0.9, clearedBy: 2.4, goneByLens: 0.9, clearOfLens: 3.2, looksFor: 30, behindBeing: 1.6 },
 } as const;
 
 const { shines, folds, glows, leaf, petal } = JUNGLE_LOOK;
@@ -63,7 +63,8 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
   let aside = partFrom(roots.being.xyz + vec3f(0.0, 0.9, 0.0), in.place.xyz + spun, vec3f(0.0, 1.0, 0.0));
   let gust = (stir + blown) * in.normal.w * min(size, 1.0) + aside * min(in.normal.w * 3.0, 1.0);
-  let room = roomLeftAt(in.place.xyz, roots.eye.xyz, roots.being.xyz + vec3f(0.0, 0.9, 0.0));
+  let chest = roots.being.xyz + vec3f(0.0, 0.9, 0.0);
+  let room = roomLeftAt(in.place.xyz, roots.eye.xyz, chest + normalize(chest - roots.eye.xyz) * ${f(JUNGLE_LOOK.room.behindBeing)});
   let local = in.place.xyz + (spun + gust) * vec3f(room, mix(0.12, 1.0, room), room);
   let world = rootsWorld(local);
   let normal = vec3f(in.normal.x * turned.x - in.normal.z * turned.y, in.normal.y, in.normal.x * turned.y + in.normal.z * turned.x);
