@@ -4,6 +4,7 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
+import type { Spot } from '../src/engine/world/roots/root-plan.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
@@ -57,6 +58,17 @@ test('one can walk from the rift to the pass into the caves without ever falling
   const reached = [...walkedFrom(rift, 1.2).values()];
   assert.ok(Math.abs(rift.level) < 0.3, `the rift opens onto level ground, not ${rift.level}`);
   assert.ok(reached.some(isAtPass), `${reached.length} places reached, the lowest at ${reached.reduce((lowest, { level }) => Math.min(lowest, level), 0)}`);
+});
+
+test('the giant filaments are paths: most of them can be walked onto from the rift, far out along the strand', () => {
+  const reached = new Set([...walkedFrom(rift, 1.2).values()].map(({ i, k, level }) => `${i},${k},${Math.round(level / 3)}`));
+  const isWalked = ([x, y, z]: Spot, girth: number): boolean => [-1, 0, 1].some((storey) => [-1, 0, 1].some((di) => [-1, 0, 1].some((dk) => reached.has(`${Math.round(x / PACE) + di},${Math.round(z / PACE) + dk},${Math.round((y + girth * 0.34) / 3) + storey}`))));
+  const strands = shape.plan.roots.filter(({ kind }) => kind === 'strand');
+  const walked = strands.filter(({ points }) => {
+    const { at, girth } = points[Math.floor(points.length * 0.6)]!;
+    return isWalked(at, girth);
+  });
+  assert.ok(walked.length / strands.length > 0.6, `${walked.length} of ${strands.length} strands`);
 });
 
 test('whoever falls into the deep can walk and jump to the pass', () => {

@@ -1,4 +1,4 @@
-/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
+/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
 import { GORGE } from './gorge.ts';
 import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
@@ -13,6 +13,8 @@ export const ROOT_STONE = {
   holes: 0.7,
   joins: 4.2,
   fuses: 9,
+  weaves: 1.6,
+  stoutAt: 4.5,
   levels: 1.1,
   clears: { wide: 0.85, most: 6, middle: 3.6, soft: 1.8 },
   rough: { metres: 11, by: 1.5, fineMetres: 3.6, fineBy: 0.45 },
@@ -72,10 +74,11 @@ function pieced(roots: readonly Root[]): Pieces {
 }
 
 export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
-  const { cell, joins, fuses, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
+  const { cell, joins, fuses, weaves, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
-  const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding');
+  const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand');
+  const isWoven = plan.roots.map(({ kind }) => kind === 'hypha');
   const foam = foamOf(holes);
   const { approach } = ROOT_STONE;
   const endAt = ROOTS.heart[1] + ROOTS.end;
@@ -84,11 +87,11 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
     const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)));
     const foamed = -foam(x, y, z, rugged);
     if (!near) return Math.min(far, foamed);
-    let [broad, other, open]: [number, number, number] = [far, Math.min(far, foamed), far];
+    let [broad, other, open, net]: [number, number, number, number] = [far, Math.min(far, foamed), far, far];
     let index = 0;
     while (index < near.length) {
       const root = rootOf[near[index]!]!;
-      let [best, cut, over] = [Infinity, -Infinity, Infinity];
+      let [best, cut, over, stout] = [Infinity, -Infinity, Infinity, 1];
       for (; index < near.length && rootOf[near[index]!] === root; index++) {
         const at = near[index]! * FLOATS;
         const [px, py, pz] = [x - numbers[at]!, y - numbers[at + 1]!, z - numbers[at + 2]!];
@@ -98,18 +101,20 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
         const girth = numbers[at + 7]! + numbers[at + 8]! * share;
         const metres = Math.sqrt(ox * ox + oy * oy + oz * oz) - girth;
         const lawn = girth * numbers[at + 9]!;
-        if (metres < best) [best, cut] = [metres, oy - lawn];
+        if (metres < best) [best, cut, stout] = [metres, oy - lawn, Math.min(1, girth / stoutAt)];
         if (!isBroad[root]) continue;
         const above = oy - lawn - clears.middle;
         over = Math.min(over, Math.sqrt(ox * ox + oz * oz + above * above * (above > 0 ? 1 : 1.2)) - Math.min(girth * clears.wide, clears.most));
       }
-      if (hasLawn[root]) best = smoothMax(best + rugged * smoothstep(0.4, -1.4, cut), cut + lawnRugged, levels);
-      else best += rugged;
+      if (hasLawn[root]) best = smoothMax(best + rugged * stout * smoothstep(0.4, -1.4, cut), cut + lawnRugged, levels);
+      else best += rugged * stout;
       if (isBroad[root]) {
         broad = smoothMin(broad, best, joins);
         open = Math.min(open, over);
-      } else other = smoothMin(other, best, fuses);
+      } else if (isWoven[root]) net = smoothMin(net, best, weaves);
+      else other = smoothMin(other, best, fuses);
     }
+    if (net < far) other = smoothMin(other, net, joins);
     return smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins);
   };
 

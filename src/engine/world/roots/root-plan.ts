@@ -1,6 +1,7 @@
-/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. The trunk hangs in the mist above, the steep roots come down from it, the broad ones wind round it slowly enough to walk on, arches leave one root and join another, and all of them end in the floor of the deep, where two rows of ribs make the hall that leads to the caves. Plan metres run x across, y up and z inward, and the way in is the origin. */
+/** @central The plan of the land of stone roots, before any stone is shaped: the roots of an ancient tree of stone, left bare. Every root is one line of points with a girth. The trunk hangs in the mist above, the steep roots come down from it, the broad ones wind round it slowly enough to walk on, arches leave one root and join another, and all of them end in the floor of the deep, where two rows of ribs make the hall that leads to the caves. The net of the mycelium grows from the paths last, and only when someone asks for the roots, since the page itself needs just the ways. Plan metres run x across, y up and z inward, and the way in is the origin. */
 import { diceOf } from '../sanctuary-plan.ts';
 import type { Hollow } from './hollow.ts';
+import { growMycelium } from './mycelium.ts';
 import { planRooms, type Room } from './rooms.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 
@@ -31,7 +32,7 @@ export interface RootPoint {
   readonly girth: number;
 }
 
-export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib';
+export type RootKind = 'buttress' | 'way' | 'winding' | 'steep' | 'arch' | 'rib' | 'strand' | 'hypha';
 
 export interface Root {
   readonly kind: RootKind;
@@ -284,5 +285,17 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
   const [x, middle] = ROOTS.heart;
   const end = middle + ROOTS.end;
   const rooms = planRooms(way);
-  return { way, climb, roots: [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)], pass: [x, floorUnder(x, end), end], rooms, hollows: rooms.map(({ hollow }) => hollow) };
+  const pass: Spot = [x, floorUnder(x, end), end];
+  const old = [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)];
+  let whole: readonly Root[] | undefined;
+  return {
+    way,
+    climb,
+    pass,
+    rooms,
+    hollows: rooms.map(({ hollow }) => hollow),
+    get roots() {
+      return (whole ??= [...old, ...growMycelium([way, climb, ...winding], floorUnder, pass)]);
+    },
+  };
 }

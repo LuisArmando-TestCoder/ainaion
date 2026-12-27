@@ -198,4 +198,5 @@ export * from './clues/flat-writing.ts';
 export * from './clues/clue-stones.ts';
 export * from './clues/clue-walls.ts';
 export { planRoots, type Root, type RootPlan, ROOTS } from './roots/root-plan.ts';
+export { growMycelium, MYCELIUM } from './roots/mycelium.ts';
 export { HOLLOW, type Hollow, hollowBeside, type HollowWish } from './roots/hollow.ts';
