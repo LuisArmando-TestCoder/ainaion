@@ -4,7 +4,7 @@ import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
-import { isOpenWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
+import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -19,6 +19,7 @@ import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { GROUND_FINISHED_WGSL, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
+import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -50,7 +51,7 @@ export function terrainWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${SAND_WGSL}
-${WORLD_BINDINGS_WGSL}
+${WORLD_BINDINGS_WGSL}${plan.recipe.closing ? INTERLEAVED_WGSL : ''}
 ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${biomeWgsl(plan)}
@@ -323,7 +324,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)${isOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz')}) {
+  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz', 'interleaved(in.clip.xy, frame.screen.z % 64.0)')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

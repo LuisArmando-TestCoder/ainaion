@@ -196,9 +196,13 @@ fn sunUnder(local: vec3f, crowns: f32) -> f32 {
   return walls * mix(arches, canopy, covered * onTop);
 }
 
+fn metresInBox(spot: vec2f) -> f32 {
+  let out = abs(spot - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
+  return -max(out.x, out.y);
+}
+
 fn sunAt(local: vec3f) -> f32 {
-  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
-  return sunUnder(local, smoothstep(0.0, ${f(ROOTS_LOOK.edge.shadeFades)}, -max(outOfStone.x, outOfStone.y)));
+  return sunUnder(local, smoothstep(0.0, ${f(ROOTS_LOOK.edge.shadeFades)}, metresInBox(local.xz)));
 }
 
 fn skyOver(local: vec3f) -> f32 {
@@ -241,6 +245,10 @@ ${ROOTS_COMMON_WGSL}
 ${rooms}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
+${GRADIENT_NOISE_WGSL}
+${LAND_REACHES_IN_WGSL}
+${INTERLEAVED_WGSL}
+const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 struct StoneOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -293,6 +301,11 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
+  let aloft = length(frame.camera.xyz) - FILM_RADIUS;
+  if (landCloses(aloft) > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), aloft, interleaved(in.clip.xy, frame.screen.z % 64.0))) {
+    discard;
+    return vec4f(0.0);
+  }
   let away = distance(frame.camera.xyz, in.world);
   let close = 1.0 - smoothstep(12.0, 55.0, away);
   let smoothed = normalize(in.normal);
@@ -317,8 +330,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
-    let outOfStone = abs(in.local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
-    let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
+    let intoRoots = metresInBox(in.local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(in.local.x, 0.0, in.local.z) / ${f(EDGE.patch)}) - 0.5);
     let asMeadow = (1.0 - smoothstep(0.0, ${f(EDGE.over)}, intoRoots)) * green * smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, in.local.y);
     let turf = ${vec3([...ROOTS_LOOK.lawn])} * mix(${f(EDGE.turfShade[0])}, ${f(EDGE.turfShade[1])}, smoothstep(${f(EDGE.turfBareFrom[0])}, ${f(EDGE.turfBareFrom[1])}, away));
     let meadow = groundLit(in.world, normalize(mix(n, normalize(in.world), 0.6)), turf * meadowShade(in.world), sunAt(in.local) * in.open * in.open, metresPerPixel);
@@ -723,23 +735,24 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let shell = max(belowShell(direction), 0.0);
   let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));
   let belt = beltOver(direction, metres, jitter);
-  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
-  let intoRoots = -max(outOfStone.x, outOfStone.y) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
-  let shut = step(${f(SEEN_UNTIL)}, length(frame.camera.xyz) - FILM_RADIUS);
-  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * (1.0 - shut)), mist.rgb, mist.a * (1.0 - shut));
+  let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
+  let toLand = metresToBall(direction, FILM_RADIUS);
+  let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, toLand > 0.0 && toLand < metres);
+  let height = length(frame.camera.xyz) - FILM_RADIUS;
+  let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), height, jitter));
+  let overLand = mix(1.0, isOpened, min(landCloses(height) * 8.0, 1.0));
+  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand), mist.rgb, mist.a * overLand);
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   var finished = overSalt(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines), world, local, direction);
   let isLevel = local.y > ${f(GORGE.rim - 12)} && local.y < ${f(GORGE.rim + 9)};
   var toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(${f(ROOTS_LOOK.far.landFrom)}, ${f(ROOTS_LOOK.far.landTo)}, metres) * select(0.0, 1.0, isLevel));
-  let toLand = metresToBall(direction, FILM_RADIUS);
   if (toLand > 0.0 && toLand < metres - 0.4) {
-    toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
+    toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
   }
   toPlain *= 1.0 - shines;
-  let isOpened = step(landReachesIn(local.xz), -max(outOfStone.x, outOfStone.y));
-  toPlain *= isOpened * (1.0 - shut);
+  toPlain *= isOpened;
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);

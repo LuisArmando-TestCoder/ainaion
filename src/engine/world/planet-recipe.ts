@@ -21,6 +21,12 @@ export type Reading = Twin<(up: Vec3, seed: number) => number>;
 
 export const twin = <Measure>(called: string, measure: Measure, wgsl: (seed: number) => string): Twin<Measure> => ({ called, measure, wgsl });
 
+export interface Closing {
+  readonly from: number;
+  readonly shut: number;
+  readonly called: string;
+}
+
 export interface GroundCover {
   readonly bare: readonly Reading[];
   readonly dryness: readonly Reshape[];
@@ -62,7 +68,7 @@ export interface PlanetRecipe {
   readonly isUninhabited?: boolean;
   readonly stripes?: Stripes;
   readonly openings?: readonly Reading[];
-  readonly closedFrom?: number;
+  readonly closing?: Closing;
   readonly clouds?: Cloudscape;
   readonly sky?: PlanetSky;
   readonly sunlight: Tint;
@@ -100,8 +106,13 @@ fn surfaceHeight(p: vec3f) -> f32 {
 }
 `;
 
-export const isOpenWgsl = ({ recipe: { openings = [], closedFrom } }: PlanetPlan, up: string, eye?: string): string => (openings.length > 0 ? ` || (${mostOfWgsl(openings, up)} > ${OPEN_FROM}${closedFrom !== undefined && eye !== undefined ? ` && length(${eye}) < ${closedFrom.toFixed(1)}` : ''})` : '');
+export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string): string => (openings.length > 0 ? ` || ${mostOfWgsl(openings, up)} > ${OPEN_FROM}` : '');
 
-export const isClosedFrom = ({ recipe: { closedFrom } }: PlanetPlan, eye: Vec3): boolean => closedFrom !== undefined && Math.hypot(...eye) >= closedFrom;
+export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string, dither: string): string => {
+  const { closing } = plan.recipe;
+  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, length(${eye}), ${dither}))` : isOpenWgsl(plan, up);
+};
+
+export const isClosingFrom = ({ recipe: { closing } }: PlanetPlan, eye: Vec3): boolean => closing !== undefined && Math.hypot(...eye) > closing.from;
 
 export const isOpenAt = ({ recipe: { openings = [] }, seed }: PlanetPlan, up: Vec3): boolean => mostOf(openings, up, seed) > OPEN_FROM;

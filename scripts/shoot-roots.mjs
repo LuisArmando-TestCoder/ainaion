@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { carvingWallIn, createCarving, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { FAR_PLAIN, carvingWallIn, createCarving, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -86,6 +86,7 @@ const sceneOf = (name) => {
     const stand = [x, plainAt(x, z) + 0.6, z];
     return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12 + 2 * Math.max(0, high - 20) * 4), [0, high ? -2 : 3.2, 0]))) };
   }
+  if (kind === 'above') return { stand: [0, 0.5, 9], face: [0, 0, 1], eye: inRoots([420, FAR_PLAIN + Number(n), -480]), target: inRoots([-40, FAR_PLAIN, 160]) };
   if (kind === 'rim') {
     const [x, z] = [[-520, 40], [520, 40], [-60, -560], [60, 860]][Number(n)];
     const out = [Math.sign(x) * (Math.abs(x) === 520), Math.sign(z) * (Math.abs(x) !== 520)];

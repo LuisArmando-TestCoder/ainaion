@@ -8,7 +8,7 @@ import { rootsAirWgsl, ROOTS_LOOK, rootsStoneWgsl } from '../src/engine/gpu/shad
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
-import { buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { isClosingFrom, LAND_CLOSES, PLATEAU, SEEN_UNTIL, buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { WOOD_MIST } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
@@ -35,6 +35,17 @@ test('the ground of the recipe meets the stone roots at the edge of the opening,
   }
   for (const [x, z] of [[0, 0], [478, 100], [-478, 818]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), true);
   for (const [x, z] of [[502, 100], [-502, 842], [0, -542]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
+});
+
+test('the land of the planet closes over the roots little by little as the eyes rise, and is whole before the roots stop being drawn', () => {
+  const { closing } = recipe;
+  assert.ok(closing && closing.from < closing.shut);
+  assert.equal(closing.shut, ROOT_SPACE.radius + FAR_PLAIN + SEEN_UNTIL);
+  assert.ok(PLATEAU.opensWithin.least + LAND_CLOSES.past > LAND_CLOSES.ragged + LAND_CLOSES.dissolvesOver / 2);
+  const eye = (metres: number): Vec3 => scale(up, closing.from + metres);
+  assert.deepEqual([isClosingFrom(plan, eye(-1)), isClosingFrom(plan, eye(1))], [false, true]);
+  for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan)]) assert.match(shader, /landCovers\(/);
+  assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC|interleaved/);
 });
 
 test('no dry ground lies so low that the planet itself takes sunlight from it', () => {

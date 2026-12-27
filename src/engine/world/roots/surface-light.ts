@@ -10,6 +10,7 @@ export const SURFACE_LIGHT = { opensFrom: 110, opensTo: 14, saltAsWater: 0.7 } a
 
 export const ALOFT = [500, 3000] as const;
 export const SEEN_UNTIL = 480;
+export const LAND_CLOSES = { from: 90, past: 90, ragged: 70, patch: 110, noise: 1307, dissolvesOver: 70 } as const;
 
 export interface SurfaceLight {
   readonly open: number;
