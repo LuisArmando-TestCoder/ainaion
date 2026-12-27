@@ -2,6 +2,7 @@
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Portal, PortalPair } from '../portal.ts';
 import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
+import { mouthOn } from '../wormhole.ts';
 import { RIFT } from './rift.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
@@ -32,14 +33,15 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
   const inward = normalize(tangentPart(toward, up));
   const across = cross(up, inward);
   const { radius, room } = ROOT_SPACE;
-  const middle = RIFT.arch.height / 2 - 0.9;
-  const near: Portal = { origin: add(foot, scale(up, middle)), right: cross(up, scale(inward, -1)), up, normal: scale(inward, -1), ...RIFT.arch, isPlain: true };
-  const far: Portal = { origin: scale(up, radius + middle), right: cross(up, inward), up, normal: inward, ...RIFT.arch, isPlain: true };
   const worldOf = ([x, y, z]: Spot): Vec3 => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
   const localOf = (world: Vec3): Spot => {
     const spread = radius / dot(world, up);
     return [dot(world, across) * spread, length(world) - radius, dot(world, inward) * spread];
   };
+  const riftWorldOf = ([x, y, z]: Spot): Vec3 => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+  const { onLand, inRoots } = RIFT.ball;
+  const near = { ...mouthOn(riftWorldOf([0, 0, onLand]), riftWorldOf([0, 0, onLand - 1])), isBacked: true };
+  const far = { ...mouthOn(worldOf([0, 0, inRoots]), worldOf([0, 0, inRoots + 1])), isBacked: true };
   const { min, max } = ROOT_STONE.bounds;
   return {
     up,
@@ -53,7 +55,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
       const apart = sub(world, foot);
       return [dot(apart, across), dot(apart, up), dot(apart, inward)];
     },
-    riftWorldOf: ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z)))),
+    riftWorldOf,
     passInto: (beyond, pass) => {
       const foothold = worldOf(pass);
       const upThere = normalize(foothold);

@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
+import { RIFT } from '../src/engine/world/roots/rift.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
+import { WORMHOLE } from '../src/engine/world/wormhole.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
 import { GRAVITY, STEP_UP } from '../src/engine/physics/walker.ts';
 
@@ -46,7 +48,8 @@ const walkedFrom = (start: Stand, mostDrop: number): Map<string, Stand> =>
 const leadingTo = (end: Stand): Map<string, Stand> =>
   spread(end, (stand, i, k) => ground.storeys(i * PACE, k * PACE).map(({ top }) => ({ i, k, level: top })).filter((from) => from.level < -100 && stepTo(from, stand.i, stand.k, JUMP_UP)?.level === stand.level));
 
-const rift: Stand = { i: 0, k: 2, level: ground.topUnder(0, 1, 0, STEP_UP)! };
+const comesOut = Math.ceil((RIFT.ball.inRoots + WORMHOLE.radius) / PACE);
+const rift: Stand = { i: 0, k: comesOut, level: ground.topUnder(0, comesOut * PACE, 0, STEP_UP)! };
 const [passX, passY, passZ] = shape.plan.pass;
 const isAtPass = ({ i, k, level }: Stand): boolean => Math.abs(i * PACE - passX) <= 1 && Math.abs(k * PACE - passZ) <= 2 && Math.abs(level - passY) < 1.5;
 

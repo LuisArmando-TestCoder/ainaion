@@ -491,7 +491,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const here = simulation.walker().position;
     return nearestPair(here, [gardenPairNear(doors, here), sanctuaries.pair(), wendigosDoor(), making.pair(), cavesDoor(), riftDoor()]);
   };
-  const archesInPlay = (): readonly Portal[] => (isInRoom || arrival) ? (pair ? [pair.near, pair.far] : []) : archesNear(doors, simulation.walker().position, pair, sanctuaries.pair(), making.pair());
+  const archesInPlay = (): readonly Portal[] => (isInRoom || arrival) ? (pair ? [pair.near, pair.far] : []) : archesNear(doors, simulation.walker().position, pair, sanctuaries.pair(), making.pair(), riftDoor());
   const footing = { under: ground.under, waterRadius: SEA_RADIUS };
   const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footing) : undefined);
   const seenFrom = (view: { readonly at: Vec3; readonly toward: Vec3 } | undefined): Viewpoint | undefined => view && { at: view.at, toward: sub(view.toward, view.at) };

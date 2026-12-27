@@ -92,7 +92,7 @@ test('a leap under low stone never lifts the head into it', () => {
   assert.ok(tried > 3, `${tried} low places tried`);
 });
 
-test('the cleft lets the being walk from the land to the threshold and its stone does not', () => {
+test('the cleft lets the being walk from the land into the portal and its stone does not', () => {
   const { sill, before } = CAVE_SITE;
   const isInCliff = (direction: Vec3): boolean => space.riftLocalOf(scale(normalize(direction), PLANET.radius))[2] > before;
   const ways: readonly (readonly [number, boolean])[] = [[0, true], [RIFT.wide + 2.6, false], [-RIFT.wide - 2.6, false]];
@@ -103,7 +103,7 @@ test('the cleft lets the being walk from the land to the threshold and its stone
     const [, , z] = space.riftLocalOf(simulation.walker().position);
     const [, y] = space.riftLocalOf(simulation.walker().position);
     if (opens) assert.ok(Math.abs(y) < 0.12, `he stands ${y.toFixed(2)} m off the threshold`);
-    assert.equal(z > 0, opens, `starting ${across} m aside he reaches ${z.toFixed(1)}`);
+    assert.equal(z > RIFT.ball.onLand, opens, `starting ${across} m aside he reaches ${z.toFixed(1)}`);
   }
 });
 

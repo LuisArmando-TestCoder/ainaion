@@ -4,17 +4,18 @@ import { CAVE_MOUTH, mouthAir } from '../cave/cave-mouth.ts';
 import { fbm3 } from '../noise.ts';
 
 export const RIFT = {
-  wide: 1.85,
+  wide: 2.75,
   tall: 9.4,
-  leans: 0.75,
-  jagged: 0.42,
+  leans: 0.3,
+  jagged: 0.36,
   opensTo: 12,
-  sill: { from: -2.6, to: -6.2, drops: 1 },
+  sill: { from: -5.7, to: -9.3, drops: 1 },
   noise: 733,
-  arch: { width: 5.2, height: 10.4 },
-  mound: { centre: [0.2, 1.4, 2.8], reach: [6.4, 11.6, 5], rough: 1.5, metres: 4.2 },
+  ball: { onLand: -3.4, inRoots: 3.6 },
+  backInRoots: 0.9,
+  mound: { centre: [0.2, 1.4, 0.2], reach: [7.4, 11.6, 6.1], rough: 1.5, metres: 4.2 },
   doorway: 0.6,
-  closes: { from: 0.7, to: 2.2 },
+  closes: { from: -1.3, to: -0.2 },
   buried: 2.6,
   clears: 17,
   awakens: 160,
@@ -39,6 +40,8 @@ export function riftAir(x: number, y: number, z: number): number {
   const opens = Math.max(0, z - 2) * 0.32;
   return -Math.max(airUnder(x - lean, y, wide + opens, tall + opens * 2, riftSill(z)) + torn, z - RIFT.opensTo);
 }
+
+export const riftIntoRoots = (x: number, y: number, z: number, open: number): number => Math.min(open, z - RIFT.backInRoots + (x * x + y * y) * 0.02);
 
 export function passAir(x: number, y: number, z: number): number {
   const opens = 0.22 + Math.max(0, -z) * 0.42 + 0.9 * smoothstep(1.5, 0.3, y);

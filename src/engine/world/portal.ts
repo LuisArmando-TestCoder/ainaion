@@ -47,6 +47,7 @@ export interface Portal extends PortalSize {
   readonly isPlain?: boolean;
   readonly outline?: PortalOutline;
   readonly mouth?: number;
+  readonly isBacked?: boolean;
 }
 
 export type Plane = readonly [number, number, number, number];

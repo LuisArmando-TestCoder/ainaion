@@ -82,7 +82,7 @@ export function windowIntoMouth({ view, there, seen, passing, door, camera, aspe
   const spare = blended(MOUTH_VIEW.spare, MOUTH_VIEW.spareStraight + (MOUTH_VIEW.spareOpen - MOUTH_VIEW.spareStraight) * opening, share);
   const halfHeight = Math.min(blended(widestFor(look.turns, beingAway - radius), Infinity, share), screenHalf * look.turns * spare);
   const front = lensAt(look.eye, look.forward, mix(exit.up, onward.direction(camera.up), share), halfHeight, aspect);
-  const clip = share === 0 ? OPEN_SPACE : movedAhead(clipPlaneOf(door.exit), -2 * radius * (1 - share) - nearOpened(opening) * (distanceBetween(entry.origin, eye) + radius));
+  const clip = door.exit.isBacked ? movedAhead(clipPlaneOf(door.exit), -radius) : share === 0 ? OPEN_SPACE : movedAhead(clipPlaneOf(door.exit), -2 * radius * (1 - share) - nearOpened(opening) * (distanceBetween(entry.origin, eye) + radius));
   const beyond = { ...there, portals: [], window: undefined, clip: OPEN_SPACE, centre: isBeingBeyond ? being : footOf(exit) };
   const passage = passing && passageThrough(passing.entry, passing.exit);
   const passingLens = (): Lens => {

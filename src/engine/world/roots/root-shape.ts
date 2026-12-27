@@ -1,7 +1,7 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
-import { passAir, RIFT, riftAir } from './rift.ts';
+import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';
 import { foamOf } from './root-foam.ts';
 import { hollowed } from './hollow.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
@@ -113,7 +113,7 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
     const ground = (y - floor) * 0.86 + lawnRugged * 2 + 0.5 * rugged * smoothstep(floor + 6, floor + 20, y);
     const wall = z > endAt - 24 ? endAt + 2 - z + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
     const whole = smoothMin(roots, smoothMin(ground, wall, 6), 5.5);
-    if (openAt(x, z)) return smoothMax(whole, riftAir(x, y, z), 0.5);
+    if (openAt(x, z)) return riftIntoRoots(x, y, z, smoothMax(whole, riftAir(x, y, z), 0.5));
     return z > endAt - 12 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
   };
   const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
