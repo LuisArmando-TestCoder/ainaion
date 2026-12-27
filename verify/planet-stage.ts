@@ -5,6 +5,9 @@ import { commonWgsl } from '../src/engine/gpu/shaders/common.wgsl.ts';
 import { GRAIN_BINDINGS, heavensWgsl, LUT_BINDINGS_WGSL } from '../src/engine/gpu/shaders/heavens.wgsl.ts';
 import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { EVENING_SKY_WGSL } from '../src/engine/world/evening-sky.ts';
+import { createCloudShellPatiently } from '../src/engine/gpu/cloudscape.ts';
+import { cloudscapeFarWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
+import { hurried } from '../src/engine/math/patience.ts';
 import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
@@ -169,27 +172,44 @@ const THINGS_ALOFT = {
   hole: ({ hole }: PlanetSky): Vec3 => hole.toward,
 } as const;
 
-export async function photographHeavens(on: Stood, thing: keyof typeof THINGS_ALOFT, narrowed: number, width: number, height: number): Promise<{ readonly png: string; readonly brightest: number; readonly errors: readonly string[] }> {
+interface SkyPhoto {
+  readonly png: string;
+  readonly brightest: number;
+  readonly errors: readonly string[];
+}
+
+interface InFront {
+  readonly wgsl: string;
+  readonly over: string;
+  readonly entries: readonly GPUBindGroupEntry[];
+}
+
+const NOTHING_IN_FRONT: InFront = { wgsl: '', over: 'behind', entries: [] };
+
+async function photographSky(on: Stood, forward: Vec3, narrowed: number, [width, height]: readonly [number, number], inFrontOn: (device: GPUDevice, sun: Vec3) => Promise<InFront>): Promise<SkyPhoto> {
   const planet = PLANETS[on];
-  const { sky } = planet.recipe;
-  if (!sky) throw new Error(`${on} has no sky of its own`);
   const { device, errors } = await standOn(on);
   const up = RIFT_FRAME.up;
   const camera = scale(up, surfaceRadius(planet, up) + 2);
-  const { frame } = bareSight({ camera, forward: normalize(THINGS_ALOFT[thing](sky)), up, aspect: width / height, size: [width, height], seed: SEED });
+  const { frame } = bareSight({ camera, forward, up, aspect: width / height, size: [width, height], seed: SEED });
   const buffer = device.createBuffer({ size: frame.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(buffer, 0, frame);
+  const sunAt = FRAME.offsets.sun;
+  const { wgsl, over, entries } = await inFrontOn(device, [frame[sunAt]!, frame[sunAt + 1]!, frame[sunAt + 2]!]);
   const module = device.createShaderModule({ code: `${commonWgsl(planet)}
 ${LUT_BINDINGS_WGSL}
 ${EVENING_SKY_WGSL}
 ${SCREEN_WGSL}
 ${heavensWgsl(planet)}
+${wgsl}
 @fragment
 fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let ndc = vec2f(clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - clip.y / frame.screen.y * 2.0) / ${narrowed.toFixed(3)};
   let origin = frame.camera.xyz;
-  let seen = farthestLight(origin, normalize(unproject(ndc, 0.0001) - origin), frame.sun.xyz, pixelSpread(origin), 1.0, clip.xy);
-  return vec4f(seen.light + seen.faint, 1.0);
+  let direction = normalize(unproject(ndc, 0.0001) - origin);
+  let seen = farthestLight(origin, direction, frame.sun.xyz, pixelSpread(origin), 1.0, clip.xy);
+  let behind = seen.light + seen.faint;
+  return vec4f(${over}, 1.0);
 }` });
   const pipeline = await device.createRenderPipelineAsync({ layout: 'auto', vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'heavensFragment', targets: [{ format: SCENE_FORMAT }] } });
   const luts = createAtmosphereLuts(device);
@@ -201,6 +221,7 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
       { binding: 4, resource: luts.sampler },
       { binding: GRAIN_BINDINGS.grain, resource: createCloudNoise(device, SEED).shape.createView() },
       { binding: GRAIN_BINDINGS.sampler, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) },
+      ...entries,
     ],
   });
   const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
@@ -214,6 +235,37 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));
   return { png: pictureOf(halves, bytesPerRow, width, height), brightest: brightestOf(halves), errors };
+}
+
+export function photographHeavens(on: Stood, thing: keyof typeof THINGS_ALOFT, narrowed: number, width: number, height: number): Promise<SkyPhoto> {
+  const { sky } = PLANETS[on].recipe;
+  if (!sky) throw new Error(`${on} has no sky of its own`);
+  return photographSky(on, normalize(THINGS_ALOFT[thing](sky)), narrowed, [width, height], async () => NOTHING_IN_FRONT);
+}
+
+const FAR_CLOUDS = { group: 0, shell: 20, sampler: 21 } as const;
+
+export function photographFarClouds(on: Stood, toward: Vec3, width: number, height: number): Promise<SkyPhoto> {
+  const planet = PLANETS[on];
+  const { clouds } = planet.recipe;
+  if (!clouds) throw new Error(`${on} has no towering clouds`);
+  return photographSky(on, normalize(toward), 1, [width, height], async (device, sun) => {
+    const shell = hurried(createCloudShellPatiently(device, planet))!;
+    await compiled(device);
+    const encoder = device.createCommandEncoder();
+    shell.renew(encoder, { sun, cloudDrift: [0, 0, 0] });
+    device.queue.submit([encoder.finish()]);
+    return {
+      wgsl: `${cloudscapeFarWgsl(clouds, planet, FAR_CLOUDS)}
+fn withClouds(origin: vec3f, direction: vec3f, behind: vec3f) -> vec3f {
+  let sun = frame.sun.xyz;
+  let clouds = cloudsFar(origin, direction, sun, behind, sunLightAt(origin, sun, frame.sun.w), skyAmbient(normalize(origin), sun));
+  return behind * clouds.a + clouds.rgb;
+}`,
+      over: 'withClouds(origin, direction, behind)',
+      entries: [{ binding: FAR_CLOUDS.shell, resource: shell.view }, { binding: FAR_CLOUDS.sampler, resource: shell.sampler }],
+    };
+  });
 }
 
 const LEAP = { metresUp: 3000, beta: 0.4, stretch: 0.12, shown: 0.15 } as const;
@@ -246,8 +298,8 @@ export async function photographLeap(on: Stood, width: number, height: number): 
 
 declare global {
   interface Window {
-    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph; readonly photographHeavens: typeof photographHeavens; readonly photographLeap: typeof photographLeap };
+    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph; readonly photographHeavens: typeof photographHeavens; readonly photographFarClouds: typeof photographFarClouds; readonly photographLeap: typeof photographLeap };
   }
 }
 
-window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph, photographHeavens, photographLeap };
+window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph, photographHeavens, photographFarClouds, photographLeap };

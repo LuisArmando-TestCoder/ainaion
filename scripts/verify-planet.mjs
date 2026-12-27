@@ -10,6 +10,7 @@ const LIMITS = { closeMetres: 5e-3, farMetres: 25, triangles: 900000 };
 const SIZE = [640, 360];
 const folder = process.argv[2];
 const ALOFT = [{ on: 'voluna', thing: 'giant', narrowed: 1 }, { on: 'voluna', thing: 'hole', narrowed: 12 }];
+const FAR_CLOUDS = { ahead: [0.3, 0.25, 1], beside: [1, 0.2, -0.2] };
 const LEAST_LIGHT = 0.2;
 
 const bundle = await build({ entryPoints: ['verify/planet-stage.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
@@ -38,6 +39,11 @@ for (const { on, thing, narrowed } of ALOFT) {
   const { png, brightest, errors } = await page.evaluate((...asked) => window.planetStage.photographHeavens(...asked), on, thing, narrowed, ...SIZE);
   report(errors.length === 0 && brightest > LEAST_LIGHT, `the ${thing} over ${on} shines ${brightest.toFixed(2)} at its brightest${errors.map((error) => `\n  ${error}`).join('')}`);
   if (folder) await writeFile(join(folder, `the-${thing}-over-${on}.png`), Buffer.from(png.split(',')[1], 'base64'));
+}
+for (const [side, toward] of Object.entries(FAR_CLOUDS)) {
+  const { png, brightest, errors } = await page.evaluate((...asked) => window.planetStage.photographFarClouds(...asked), 'voluna', toward, ...SIZE);
+  report(errors.length === 0 && brightest > LEAST_LIGHT, `the far clouds of voluna ${side} shine ${brightest.toFixed(2)} at their brightest${errors.map((error) => `\n  ${error}`).join('')}`);
+  if (folder) await writeFile(join(folder, `the-far-clouds-${side}.png`), Buffer.from(png.split(',')[1], 'base64'));
 }
 for (const on of ['voluna', 'large']) {
   const { png, brightest, errors } = await page.evaluate((...asked) => window.planetStage.photographLeap(...asked), on, ...SIZE);

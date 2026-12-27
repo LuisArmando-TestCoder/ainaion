@@ -1,4 +1,4 @@
-/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). The colours of the shaded sides are not worked out: they are taken from the sky across from the sun, over it and beside it. CLOUDSCAPE_LOOK holds every knob. */
+/** @central How the towering clouds of a cloudscape look. `cloudscapeLightWgsl` walks from every spot of the cloud shell towards the sun and towards the open sky, and keeps how much of each arrives beside how deep the spot lies in a cloud. `cloudscapeWgsl` then walks along the view: it steps over clear air by its measured width, curls the edge with noise, and lights each step from one reading of the shell. Light that was scattered many times is told by a few octaves, each dimmer, less aimed and further reaching than the last (Wrenninge 2013); each step is added up exactly, whatever its length (Hillaire 2016). The colours of the shaded sides are not worked out: they are taken from the sky across from the sun, over it and beside it. CLOUDSCAPE_LOOK holds every knob. `cloudscapeFarWgsl` is the cheap walk for the lands that see the same clouds from far off: a few long steps, coloured by the lights handed in, asking nothing of the rest of the shader but the frame. */
 import { CLOUD_SHELL, type Cloudscape } from '../../world/cloudscape.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -41,6 +41,8 @@ export const CLOUDSCAPE_LOOK = {
   besideShare: 0.35,
   sunColourFrom: 0.85,
   airMetres: 1100,
+  farSteps: 16,
+  farSoftens: 0.5,
 } as const;
 
 const L = CLOUDSCAPE_LOOK;
@@ -287,4 +289,77 @@ fn marchCloudscape(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, behi
   return layer;
 }
 `;
+}
+
+export interface CloudShellPlaces {
+  readonly group: number;
+  readonly shell: number;
+  readonly sampler: number;
+}
+
+const SHELL_NAMES = /\b(CLOUD_BOTTOM|CLOUD_TOP|shellPlace|depthKept|Drift|driftOf|amongClouds|cloudShell|shellSampler)\b/g;
+
+const octaves = Array.from({ length: L.octaves }, (_, octave) => ({ aim: L.octaveAim ** octave, strength: L.octaveLight ** octave, power: L.octaveReach ** octave / L.keptThickness }));
+
+const farPhaseWgsl = octaves
+  .map(({ aim, strength }) => `${f(strength)} * mix(farCloudPhase(cosine, ${f(L.forward * aim)}), farCloudPhase(cosine, ${f(L.back * aim)}), ${f(L.backShare)})`)
+  .join(',\n    ');
+
+export function cloudscapeFarWgsl(clouds: Cloudscape, { recipe: { shape } }: PlanetPlan, { group, shell, sampler }: CloudShellPlaces): string {
+  return `
+@group(${group}) @binding(${shell}) var cloudShell: texture_3d<f32>;
+@group(${group}) @binding(${sampler}) var shellSampler: sampler;
+${shellWgsl(clouds, shape.radius)}
+${DRIFT_WGSL}
+fn farCloudBall(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
+  let nearest = dot(origin, direction);
+  let within = nearest * nearest - dot(origin, origin) + radius * radius;
+  if (within < 0.0) {
+    return vec2f(-1.0);
+  }
+  return vec2f(-nearest - sqrt(within), -nearest + sqrt(within));
+}
+
+fn farCloudPhase(cosine: f32, g: f32) -> f32 {
+  return (1.0 - g * g) / (${f(4 * Math.PI)} * pow(max(1.0 + g * g - 2.0 * g * cosine, 1e-4), 1.5));
+}
+
+fn farCloudSpan(origin: vec3f, direction: vec3f) -> vec2f {
+  let outer = farCloudBall(origin, direction, CLOUD_TOP);
+  let inner = farCloudBall(origin, direction, CLOUD_BOTTOM);
+  let ground = farCloudBall(origin, direction, ${f(shape.radius)});
+  if (length(origin) < CLOUD_BOTTOM) {
+    return select(vec2f(inner.y, outer.y), vec2f(0.0), ground.x > 0.0);
+  }
+  return vec2f(max(outer.x, 0.0), select(outer.y, inner.x, inner.x > 0.0));
+}
+
+fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f) -> vec4f {
+  let span = farCloudSpan(origin, direction);
+  let stride = (span.y - span.x) * ${f(1 / L.farSteps)};
+  if (stride <= 0.0) {
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  let drift = driftOf(frame.clouds.xyz);
+  let start = amongClouds(origin, drift);
+  let along = amongClouds(direction, drift);
+  let cosine = dot(direction, sun);
+  let phases = vec3f(
+    ${farPhaseWgsl});
+  let softens = min(stride * ${f(L.farSoftens)}, ${f(CLOUD_SHELL.clearMetres)});
+  let fills = 1.0 - exp(-stride * ${f(clouds.thickness)});
+  var light = vec3f(0.0);
+  var passes = 1.0;
+  for (var i = 0; i < ${L.farSteps} && passes > 0.015; i++) {
+    let t = span.x + stride * (f32(i) + 0.5);
+    let seen = textureSampleLevel(cloudShell, shellSampler, shellPlace(start + along * t), 0.0);
+    let covered = fills * smoothstep(-softens, min(softens, ${f(CLOUD_SHELL.insideMetres)}), depthKept(seen.r));
+    let scattered = dot(phases, pow(seen.ggg, vec3f(${octaves.map(({ power }) => f(power)).join(', ')})));
+    let source = sunlight * scattered * ${f(L.sunGain)} + skylight * (0.3 + 0.7 * seen.b) * ${f(L.skyGain)};
+    light += mix(behind, source, exp(-t * ${f(1 / L.airMetres)})) * passes * covered;
+    passes *= 1.0 - covered;
+  }
+  return vec4f(light, passes);
+}
+`.replace(SHELL_NAMES, 'farCloud_$1');
 }
