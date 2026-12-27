@@ -57,7 +57,7 @@ export function* layCaveFloorPatiently(shape: CaveShape): Patient<CaveFloor> {
       const floor = crossing(isRock, low + step, low);
       const roof = crossing(isRock, high - step, high);
       if (roof - floor < headroom) continue;
-      floors[slot] = floor;
+      floors[slot] = Math.max(floor, here.floor);
       roofs[slot] = roof;
     }
     if (row % 8 === 0) yield;

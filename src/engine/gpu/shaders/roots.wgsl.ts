@@ -24,11 +24,13 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [1.0, 1.42, 1.66], high: [0.3, 0.64, 0.98], night: 0.1, metres: 78, thickens: 90, clearNear: 18, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
+  caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 9 },
 } as const;
 
 const { mist, grass } = ROOTS_LOOK;
-const PASS_AHEAD = planRoots().pass[2];
+const PASS = planRoots().pass;
+const PASS_AHEAD = PASS[2];
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
@@ -65,6 +67,12 @@ fn mistToward(way: vec3f) -> vec3f {
 fn litByMist(n: vec3f, open: f32) -> vec3f {
   let behind = max(0.25 + 0.75 * dot(n, ${vec3([...ROOTS_LOOK.light])}), 0.0);
   return (mistToward(n) * 0.62 + ${vec3([...mist.deep])} * behind * 0.55 * roots.across.w) * mix(0.22, 1.0, open * open);
+}
+
+fn caveGlow(local: vec3f) -> vec3f {
+  let apart = local - ${vec3([PASS[0], PASS[1] + 1.3, PASS[2] + 1.5])};
+  let square = dot(apart, apart);
+  return ${vec3([...ROOTS_LOOK.caveGlow.colour])} / (1.0 + square / ${f(ROOTS_LOOK.caveGlow.softens)}) * (1.0 - smoothstep(${f(ROOTS_LOOK.caveGlow.until * 0.4)}, ${f(ROOTS_LOOK.caveGlow.until)}, sqrt(square)));
 }
 
 fn underBeing(local: vec3f) -> f32 {
@@ -122,7 +130,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
   let paint = mix(stone * (0.75 + 0.5 * speckle), plants, green);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.3, 0.36, 0.38) * max(n.y, 0.0) * in.open * roots.across.w;
-  let outside = paint * lit * underBeing(in.local) * 1.15;
+  let outside = paint * (lit + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
@@ -150,6 +158,7 @@ struct BladeOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) tone: vec2f,
+  @location(2) glow: vec3f,
 }
 
 @vertex
@@ -164,7 +173,8 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let away = distance(tuft.at.xyz, roots.eye.xyz);
   let kept = grassKept(away);
   let shown = (1.0 - smoothstep(kept * 0.75, kept, tuft.own.w)) * (1.0 - smoothstep(${f(grass.seen * 0.7)}, ${f(grass.seen)}, away));
-  let tall = ${f(grass.tall)} * tuft.own.x * (0.6 + 0.7 * own) * shown;
+  let trodden = smoothstep(0.0, 1.0, length((tuft.at.xyz - ${vec3([PASS[0], PASS[1], PASS[2]])}) * vec3f(1.4, 0.6, 1.0)) / 7.0);
+  let tall = mix(0.18, 1.0, trodden) * ${f(grass.tall)} * tuft.own.x * (0.6 + 0.7 * own) * shown;
   let sway = sin(frame.camera.w * 0.8 + tuft.at.x * 0.35 + tuft.at.z * 0.3) * 0.1 + 0.05 * sin(frame.camera.w * 2.1 + own * 30.0);
   let apart = tuft.at.xz - roots.being.xz;
   let pressed = (1.0 - smoothstep(0.1, 0.5, length(apart))) * (1.0 - smoothstep(0.1, 0.6, abs(tuft.at.y - roots.being.y)));
@@ -173,7 +183,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
   let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own));
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), caveGlow(tuft.at.xyz));
 }
 
 @fragment
@@ -183,7 +193,7 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let paint = mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y);
-  return vec4f(paint * mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15, 1.0);
+  return vec4f(paint * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 + in.glow), 1.0);
 }
 `;
 

@@ -22,7 +22,7 @@ export const CAVE_MESH = {
   dayHalves: 9,
   dayBounces: 8,
   daySource: [0, 2.4, -6],
-  trimmedFront: -0.8,
+  trimmedFront: -0.4,
   trimmedBack: 0.1,
 } as const;
 

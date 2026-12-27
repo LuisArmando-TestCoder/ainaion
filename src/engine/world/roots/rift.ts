@@ -1,7 +1,6 @@
 /** @central The openings of the land of stone roots: the rift that tears a cliff on the land from its foot upward, and the way from the end of the deep hall into the caves. The rift is one formula on both of its sides, so the torn stone runs on unbroken where the land ends and the roots begin. riftAir and passAir are above zero in the open air of a way through. */
 import { smoothstep } from '../../math/smoothstep.ts';
-import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
-import { CAVE } from '../cave/cave-plan.ts';
+import { CAVE_MOUTH, mouthAir } from '../cave/cave-mouth.ts';
 import { fbm3 } from '../noise.ts';
 
 export const RIFT = {
@@ -42,12 +41,8 @@ export function riftAir(x: number, y: number, z: number): number {
 }
 
 export function passAir(x: number, y: number, z: number): number {
-  const { mouthWidth, mouthHeight } = CAVE;
-  const opens = Math.max(0, -z - 1.2) * 0.42;
-  const across = Math.abs(x) / (mouthWidth + opens);
-  const up = (y - mouthHeight * 0.42) / (mouthHeight * 0.62 + opens);
-  const round = (1 - Math.hypot(across, Math.max(0, up))) * (mouthWidth + opens);
-  return Math.min(round, y + 0.02, z < CAVE_MOUTH.closesTo ? 9 : -1);
+  const opens = 0.22 + Math.max(0, -z) * 0.42 + 0.9 * smoothstep(1.5, 0.3, y);
+  return Math.min(mouthAir(x, y, opens), y + 0.02, z < CAVE_MOUTH.closesTo ? 9 : -1);
 }
 
 export function riftMound(x: number, y: number, z: number): number {

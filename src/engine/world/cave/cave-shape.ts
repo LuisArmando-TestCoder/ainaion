@@ -1,6 +1,7 @@
 /** @central The rock of the caves as a formula. A column of the plan gathers the tunnels and chambers near it and blends their floors and depths; a height on that column then gives metres to the rock, below zero in open air. Each cave hollows the rock around its axis in its own way, listed in HOLLOWS, and the last hall squares itself and loses its roughness until it is a white hallway. The mesh, the walkable floor and the light all read this one shape. */
 import type { CaveShapeName } from './cave-look.ts';
 import { type CavePlan, type CaveTunnel, lookOf, metresToAxis, restLook, type Spot, spotIn } from './cave-plan.ts';
+import { CAVE_MOUTH, mouthAir } from './cave-mouth.ts';
 import { fbm3, gradientNoise3, smoothstep } from '../noise.ts';
 
 export const CAVE_ROCK = {
@@ -14,7 +15,6 @@ export const CAVE_ROCK = {
   roughness: { tunnel: 0.6, floor: 0.11, filmed: 0.012 },
   roughMetres: 3.6,
   floorMetres: 1.7,
-  mouth: { flares: 0.55, from: 2.6, whole: 0.6 },
   noise: 77,
   poolDepth: { least: 0.8, perMetre: 0.16, most: 2.3 },
   waterBelowFloor: 0.14,
@@ -223,7 +223,7 @@ export function shapeCave(plan: CavePlan): CaveShape {
     const [across, deep] = [Math.abs(chamber.along[0]) * chamber.long + wide, Math.abs(chamber.along[1]) * chamber.long + wide];
     spread(chamber.at[0] - across, chamber.at[2] - deep, chamber.at[0] + across, chamber.at[2] + deep, (bucket) => bucket.chambers.push(chamber));
   }
-  const flareAt = (z: number): number => CAVE_ROCK.mouth.flares * smoothstep(CAVE_ROCK.mouth.from, CAVE_ROCK.mouth.whole, z);
+  const caveShare = (z: number): number => smoothstep(CAVE_MOUTH.becomesCave.from, CAVE_MOUTH.becomesCave.to, z);
   const hallStarts = plan.hall.points[0]![2] + plan.places.at(-1)!.radius;
 
   const column = (x: number, z: number): CaveColumn | undefined => {
@@ -268,18 +268,18 @@ export function shapeCave(plan: CavePlan): CaveShape {
       const floor = from[1] + (to[1] - from[1]) * along;
       const hall = isHall ? smoothstep(hallStarts, plan.gallery[2], z) : 0;
       square = Math.max(square, hall);
-      const outside = hall * CAVE_ROCK.hallOutside + flareAt(z);
+      const outside = hall * CAVE_ROCK.hallOutside;
       sections.push({ aside, floor, width: width + outside, height: height + outside, waist: CAVE_ROCK.waist, around: 0, forth: 0, power: hall > CAVE_ROCK.squareFrom ? 2 + 22 * smoothstep(CAVE_ROCK.squareFrom, 1, hall) : 2 });
       if (isAloft && inRoom > 0) continue;
       weigh(aside / width, floor, fromDepth + (toDepth - fromDepth) * along, CAVE_ROCK.roughness.tunnel);
     }
     if (sections.length === 0) return undefined;
     const calm = 1 - square;
-    const bumps = (uneven / weights) * calm * 2 * gradientNoise3(x / CAVE_ROCK.floorMetres, 0.5, z / CAVE_ROCK.floorMetres, CAVE_ROCK.noise);
+    const bumps = (uneven / weights) * calm * 2 * gradientNoise3(x / CAVE_ROCK.floorMetres, 0.5, z / CAVE_ROCK.floorMetres, CAVE_ROCK.noise) * caveShare(z);
     return { x, z, floor: Math.max(floors / weights, sill) + bumps - square * CAVE_ROCK.hallFloorUnder, depth: depths / weights, roughness: rough / weights, square, inside, sections };
   };
 
-  const wall = (here: CaveColumn, y: number): number => {
+  const deepWall = (here: CaveColumn, y: number): number => {
     let metres = Infinity;
     for (const section of here.sections) metres = metres === Infinity ? sectionWall(section, y) : smoothMin(metres, sectionWall(section, y), CAVE_ROCK.melts);
     if (metres > 3 || metres < -3) return metres;
@@ -290,5 +290,18 @@ export function shapeCave(plan: CavePlan): CaveShape {
     return metres + bumps * here.roughness * 1.6 * calm + poking;
   };
 
-  return { plan, bounds, column, wall, rock: (here, y) => smoothMax(wall(here, y), here.floor - y, CAVE_ROCK.floorMelts) };
+  const wall = (here: CaveColumn, y: number): number => {
+    const share = caveShare(here.z);
+    if (share >= 1) return deepWall(here, y);
+    const mouth = -mouthAir(here.x, y);
+    return mouth + (deepWall(here, y) - mouth) * share;
+  };
+
+  const rock = (here: CaveColumn, y: number): number => {
+    const melts = CAVE_MOUTH.cornerMelts + (CAVE_ROCK.floorMelts - CAVE_MOUTH.cornerMelts) * caveShare(here.z);
+    const hollow = smoothMax(wall(here, y), here.floor - y, melts);
+    return here.z > CAVE_MOUTH.becomesCave.to ? hollow : Math.min(hollow, Math.max(here.z - CAVE_MOUTH.lipAt, here.floor - CAVE_MOUTH.lipReachesDown - y, y - CAVE_MOUTH.openUntil));
+  };
+
+  return { plan, bounds, column, wall, rock };
 }
