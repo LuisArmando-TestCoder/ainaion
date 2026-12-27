@@ -1,5 +1,6 @@
 import tseslint from 'typescript-eslint';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
+import { namesInAColumn } from './lint/names-in-a-column.js';
 import { noComments } from './lint/no-comments.js';
 import { wholeView } from './lint/whole-view.js';
 
@@ -43,7 +44,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView, 'names-in-a-column': namesInAColumn } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -68,6 +69,10 @@ export default tseslint.config(
   {
     files: ['src/app/**', 'src/engine/gpu/**', 'src/engine/world/**', 'src/engine/physics/**', 'src/engine/mesh/**'],
     rules: { 'ainaion/whole-view': 'error' },
+  },
+  {
+    files: ['src/config/settings.ts'],
+    rules: { 'ainaion/names-in-a-column': 'error' },
   },
   {
     files: ['src/engine/clock/**'],
