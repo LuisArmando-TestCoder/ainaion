@@ -13,22 +13,12 @@ export async function listenToPage(failures) {
   const page = await browser.newPage();
   page.on('pageerror', ({ message }) => failures.push(`page error: ${message}`));
   await page.setViewport({ width: 240, height: 135 });
-  await page.evaluateOnNewDocument(() => {
-    window.outputs = [];
-    const connect = AudioNode.prototype.connect;
-    AudioNode.prototype.connect = function (to, ...rest) {
-      if (to === this.context.destination && this.context instanceof AudioContext) {
-        const meter = new AnalyserNode(this.context, { fftSize: 32768 });
-        connect.call(this, meter);
-        window.outputs.push(meter);
-      }
-      return connect.call(this, to, ...rest);
-    };
-  });
   await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await page.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading' && window.ainaion.caves(), { timeout: LOADING_MILLISECONDS });
   await page.evaluate(() => {
     const DRAWS_EVERY = 0.12;
+    const { world, music } = window.ainaion.sounds();
+    window.outputs = [world, music].map((node) => node.connect(new AnalyserNode(node.context, { fftSize: 32768 })));
     const samples = new Float32Array(32768);
     const decibels = (meter) => {
       meter.getFloatTimeDomainData(samples);

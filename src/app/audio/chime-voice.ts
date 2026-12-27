@@ -1,10 +1,11 @@
 /** @central The tubular chimes of the temple. A struck tube rings in the uneven overtones of a free metal pipe, each fading in its own time. Strikes come in small flurries, now and then, a little more often when wind reaches the door. What hangs near is heard dry; the hall answers through the one echo of enclosed places (enclosed-echo.ts). The deeper one walks into the temple, the less of the tube and the more of the hall one hears. */
+import { placedLiftAt } from './final-mix.ts';
 import { distanceBetween, smoothstep, type Vec3 } from '../../engine/math/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { chimesOf, inShrine, type Shrine, tubeLength } from '../../engine/world/index.ts';
 import { depthMix, type EchoMix, type EnclosedEcho, HALL_ECHO } from './enclosed-echo.ts';
-import { GLIDE_SECONDS, moveTo } from './placing.ts';
-import { SPATIAL } from './falloff.ts';
+import { GLIDE_SECONDS, moveTo, placedAt } from './placing.ts';
+import { heardShare, RUNG_OUT, SPATIAL } from './falloff.ts';
 
 export const CHIME_VOICE = {
   lowestHertz: 622,
@@ -65,7 +66,7 @@ export function createChimeVoice(context: BaseAudioContext, into: AudioNode, ech
     sounding += 1;
     const start = now + delay;
     const longest = CHIME_VOICE.overtones[0][2] * (tubeLength(tube) / tubeLength(0));
-    const place = new PannerNode(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: CHIME_VOICE.fullMetres, rolloffFactor: SPATIAL.rolloff, maxDistance: SPATIAL.farthestMetres });
+    const place = placedAt(context, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: CHIME_VOICE.fullMetres, rolloffFactor: SPATIAL.rolloff, maxDistance: SPATIAL.farthestMetres });
     moveTo(place, at, now);
     [place.positionX, place.positionY, place.positionZ].forEach((axis, index) => axis.setValueAtTime(at[index]!, now));
     const reaches = new GainNode(context, { gain: Math.min(1, CHIME_VOICE.fullMetres / Math.max(away, 0.1)) ** 0.5 });
@@ -74,12 +75,13 @@ export function createChimeVoice(context: BaseAudioContext, into: AudioNode, ech
     CHIME_VOICE.overtones.forEach(([ratio, share, fades], index) => {
       const hertz = tubeHertz(tube) * ratio;
       if (hertz > context.sampleRate * 0.45) return;
-      const tone = new OscillatorNode(context, { frequency: hertz });
       const level = new GainNode(context, { gain: 0 });
-      const lasts = longest * (fades / CHIME_VOICE.overtones[0][2]);
+      const peak = CHIME_VOICE.level * strength * share / placedLiftAt(context.sampleRate);
+      const lasts = longest * (fades / CHIME_VOICE.overtones[0][2]) * heardShare(peak, 1e-5);
+      const tone = new OscillatorNode(context, { frequency: hertz });
       level.gain.setValueAtTime(0, start);
-      level.gain.linearRampToValueAtTime(CHIME_VOICE.level * strength * share, start + CHIME_VOICE.hardSeconds);
-      level.gain.exponentialRampToValueAtTime(1e-5, start + lasts);
+      level.gain.linearRampToValueAtTime(peak, start + CHIME_VOICE.hardSeconds);
+      level.gain.exponentialRampToValueAtTime(peak * RUNG_OUT, start + lasts);
       level.gain.linearRampToValueAtTime(0, start + lasts + 0.02);
       tone.connect(level);
       level.connect(place);

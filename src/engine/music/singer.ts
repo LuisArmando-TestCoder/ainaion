@@ -5,7 +5,7 @@ import { FOUR, placeOfBar } from './meter.ts';
 import { comesHome, motifNumber, type PhraseNote, seedFrom } from './phrases.ts';
 import { droneOf, noteOf, OCTAVE, octavesOf, pitchesOf, type Raga, RAGAS, type Singing } from './raga.ts';
 import type { Song } from './songs.ts';
-import { classOf } from './tuning.ts';
+import { classOf, nearestOf } from './tuning.ts';
 
 export type Way = 'after' | 'over' | 'canon' | 'emerging' | 'alone';
 
@@ -14,6 +14,7 @@ export interface Sung {
   readonly bends: readonly number[];
   readonly mouths: readonly number[];
   readonly breaths: readonly number[];
+  readonly isDrawn?: boolean;
 }
 
 export interface SungSwara {
@@ -45,7 +46,6 @@ export const SINGER = {
   drone: { from: 12, low: 8, plucks: [0, 16, 32, 48], strengths: [0.8, 1, 0.9, 0.85] },
 } as const;
 
-const nearest = (wanted: number, pitches: readonly number[]): number => pitches.reduce((best, pitch) => (Math.abs(pitch - wanted) < Math.abs(best - wanted) ? pitch : best));
 const clamped = (value: number, most: number): number => Math.max(-most, Math.min(most, value));
 
 export function singLine({ heights, pushes, speeds }: Line, { raga, sa }: Singing, span: number, lowFor: (opens: number) => number, isHome: boolean): Sung {
@@ -61,13 +61,13 @@ export function singLine({ heights, pushes, speeds }: Line, { raga, sa }: Singin
   const rests = Math.round(last * (1 - SINGER.restsFor));
   const homes = isHome ? (['S'] as const) : strong.filter((swara) => swara !== 'S');
   const homely = homes.flatMap((swara) => octavesOf(noteOf(sa, swara), from, to));
-  const sung = [{ at: 0, pitch: nearest(wanted[0]!, rising) }];
+  const sung = [{ at: 0, pitch: nearestOf(wanted[0]!, rising) }];
   for (let moment = 1; moment < rests; moment++) {
     const { pitch: current } = sung.at(-1)!;
-    const next = nearest(wanted[moment]!, reachable(current));
+    const next = nearestOf(wanted[moment]!, reachable(current));
     if (Math.abs(wanted[moment]! - next) + SINGER.leavesBy < Math.abs(wanted[moment]! - current)) sung.push({ at: moment, pitch: next });
   }
-  const home = nearest(wanted[rests]!, reachable(sung.at(-1)!.pitch).filter((pitch) => homely.includes(pitch)));
+  const home = nearestOf(wanted[rests]!, reachable(sung.at(-1)!.pitch).filter((pitch) => homely.includes(pitch)));
   if (home !== sung.at(-1)!.pitch) sung.push({ at: rests, pitch: home });
   const swaying = sways.map((swara) => noteOf(sa, swara));
   const heldAt = (moment: number): number => sung.findLast(({ at }) => at <= moment)!.pitch;
@@ -85,14 +85,15 @@ export function singLine({ heights, pushes, speeds }: Line, { raga, sa }: Singin
   };
 }
 
-export const singsIn = (song: Song, bar: number): boolean => song.sings !== null && placeOfBar(bar).group % 2 === 0;
+export const singsIn = (song: Song, bar: number): boolean => song.sings !== null && (song.isLedByDrone === true || placeOfBar(bar).group % 2 === 0);
 
 export function wayOf(song: Song, bar: number): Way {
+  if (song.isLedByDrone) return 'over';
   const { enters } = EMOTIONS[song.feels];
   return enters[Math.floor(placeOfBar(bar).groupsPlayed / 2) % enters.length]!;
 }
 
-const waterSeed = (song: Song, theme: number): number => seedFrom(song.seed, motifNumber(theme), 53);
+export const waterSeed = (song: Song, theme: number): number => seedFrom(song.seed, motifNumber(theme), 53);
 
 export function rehearseNext(coming: readonly { readonly song: Song; readonly theme: number }[]): void {
   coming.find(({ song, theme }) => song.sings && rehearse(waterSeed(song, theme), EMOTIONS[song.feels].water) === 'rehearsing');

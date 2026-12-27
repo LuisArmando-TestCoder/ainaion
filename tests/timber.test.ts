@@ -192,7 +192,7 @@ for (const [pace, standsAtLeast] of [[1, 0.79], [3.3, 0.765]] as const) {
     BRIDGES_TRIED.flatMap((which) => [byLength[which]!, reversed(byLength[which]!)]).forEach((deck, index) => {
       const { hasArrived, deepest, lowest } = crossedFromRock(deck, pace, 16);
       assert.ok(hasArrived);
-      assert.ok(deepest < 0.035, `bridge ${BRIDGES_TRIED[index >> 1]}: a foot ${deepest.toFixed(2)} m inside a board`);
+      assert.ok(deepest < 0.015, `bridge ${BRIDGES_TRIED[index >> 1]}: a foot ${deepest.toFixed(2)} m inside a board`);
       assert.ok(lowest > standsAtLeast, `bridge ${BRIDGES_TRIED[index >> 1]}: hips only ${lowest.toFixed(2)} m over the way`);
     });
   });

@@ -29,5 +29,5 @@ export const warmed = (value: number, drive: number): number => Math.tanh(drive 
 
 export function warm(context: BaseAudioContext, drive: number): WaveShaperNode {
   const curve = Float32Array.from({ length: WARM_POINTS }, (_, index) => warmed((2 * index) / (WARM_POINTS - 1) - 1, drive));
-  return new WaveShaperNode(context, { curve, oversample: '2x' });
+  return new WaveShaperNode(context, { curve });
 }

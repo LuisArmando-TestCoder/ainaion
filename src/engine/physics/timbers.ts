@@ -1,5 +1,6 @@
 /** @central The stairs and bridges as the being meets them: which floor it stands on where several lie over one another, the rails that hold it in, how a bridge gives under its weight, and the loose boards that crack, fall, come to rest and can be kicked about. `withDecks` lays the floors over the land for the being alone; animals, the wind and the giants keep the bare land. Boards that lie still cost nothing, and TIMBER_PLAY.mostAwake limits how many may move at once. */
 import type { BodyPose } from '../body/anatomy.ts';
+import type { Quaternion } from '../math/dual-quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
@@ -62,6 +63,14 @@ export interface Timbers {
   readonly boards: () => BoardsShown;
   readonly awake: () => number;
   readonly fallen: () => readonly Vec3[];
+  readonly record: () => readonly FallenBoard[];
+  readonly resume: (fallen: readonly FallenBoard[]) => void;
+}
+
+export interface FallenBoard {
+  readonly index: number;
+  readonly at: Vec3;
+  readonly turn: Quaternion;
 }
 
 export interface BoardsShown {
@@ -154,7 +163,7 @@ export function createTimbers(work: Timberwork): Timbers {
     return rail === undefined ? undefined : { radius: rail, isRail: true };
   };
   const settled = (walker: WalkerState): WalkerState => {
-    const isDropping = isOnDeck && !walker.grounded && walker.ledge === null && walker.feat === 'none' && walker.fallSpeed >= 0 && walker.fallSpeed < TIMBER_PLAY.followsDown.slowerThan;
+    const isDropping = isOnDeck && !walker.grounded && walker.ledge === null && walker.hold === null && walker.feat === 'none' && walker.fallSpeed >= 0 && walker.fallSpeed < TIMBER_PLAY.followsDown.slowerThan;
     if (!isDropping) return walker;
     const [radius, direction] = [length(walker.position), normalize(walker.position)];
     const floor = standingOn(direction, radius, TIMBER_PLAY.followsDown.within);
@@ -164,7 +173,7 @@ export function createTimbers(work: Timberwork): Timbers {
   const attend = (walker: WalkerState | null): void => {
     level = walker ? length(walker.position) : -Infinity;
     here = walker ? normalize(walker.position) : [0, 0, 0];
-    isGrounded = walker?.grounded === true && walker.ledge === null;
+    isGrounded = walker?.grounded === true && walker.ledge === null && walker.hold === null;
     isNear = walker !== null && isNearTimber(walker.position);
     isOnDeck = isNear && isGrounded && standingOn(here, level, TIMBER_PLAY.onIt) !== undefined;
   };
@@ -286,7 +295,7 @@ export function createTimbers(work: Timberwork): Timbers {
     }),
     kept: (stepped, land) => {
       const walker = settled(stepped);
-      if (!isNear || !walker.grounded || walker.ledge !== null) return walker;
+      if (!isNear || !walker.grounded || walker.ledge !== null || walker.hold !== null) return walker;
       const radius = length(walker.position);
       const direction = scale(walker.position, 1 / radius);
       const around = floors.at(direction, liftOf).filter((floor) => Math.abs(floor.radius - radius) < TIMBER_PLAY.onIt);
@@ -342,5 +351,15 @@ export function createTimbers(work: Timberwork): Timbers {
     boards: () => ({ rows, count: boards.length, revision }),
     awake: () => moving.size,
     fallen: () => boards.filter(({ stage }) => stage === 'resting').map(({ motion }) => motion.at),
+    record: () => boards.flatMap(({ stage, piece, motion: { at, turn } }, index) => (stage === 'resting' && at !== piece.at ? [{ index, at, turn }] : [])),
+    resume: (fallen) => {
+      fallen.filter(({ index }) => index in boards).forEach(({ index, at, turn }) => {
+        const board = boards[index]!;
+        laidOn.delete(board.deck * 4096 + board.station);
+        [board.stage, board.motion] = ['resting', { ...STILL, at, turn }];
+        show(index);
+      });
+      revision += 1;
+    },
   };
 }

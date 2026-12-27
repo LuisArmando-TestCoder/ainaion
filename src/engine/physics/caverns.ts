@@ -10,7 +10,7 @@ import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/g
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
 import type { Halls } from '../life/monster.ts';
-import type { Ground } from './walker.ts';
+import type { Ground, WalkerState } from './walker.ts';
 
 export const CAVERN = {
   wallRises: 9,
@@ -41,6 +41,7 @@ export interface Caverns {
   readonly sight: (open: Sight) => Sight;
   readonly placeAt: (at: readonly [x: number, z: number]) => Vec3 | undefined;
   readonly landOf: (position: Vec3) => Vec3;
+  readonly kept?: (walker: WalkerState) => WalkerState;
 }
 
 export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan): Caverns {

@@ -38,6 +38,7 @@ export interface ShipCompany {
   readonly landingNear: (being: Vec3, forward: Vec3) => { readonly landing: Landing; readonly normal: Vec3 } | null;
   readonly step: (craft: Craft, hands: CompanyHands, seconds: number) => Craft;
   readonly rest: () => void;
+  readonly resume: (stage: CompanyStage) => void;
 }
 
 const LIFTING = { ...HANDS_OFF, lifts: true };
@@ -125,6 +126,9 @@ export function createShipCompany(land: LandingWorld, space: FlightSpace): ShipC
       loudness += ((stage === 'above' ? 0 : 1) - loudness) * (1 - Math.exp(-SHIP_COMPANY.hushes * seconds));
       if (hands.calls) answer(craft, hands);
       return flown(craft, hands, seconds);
+    },
+    resume: (kept) => {
+      if (kept !== 'ground') turnTo('rising');
     },
     rest: () => {
       turnTo('ground');

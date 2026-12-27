@@ -30,6 +30,9 @@ export const RAGAS = {
   kafi: { up: KAFI, down: KAFI, strong: ['P', 'S'], sways: [] },
   darbari: { up: ['S', 'R', 'g', 'm', 'P', 'd', 'n'], down: ['S', 'R', 'g', 'm', 'P', 'd', 'n'], strong: ['R', 'P'], sways: ['g', 'd'] },
   bhairav: { up: ['S', 'r', 'G', 'm', 'P', 'd', 'N'], down: ['S', 'r', 'G', 'm', 'P', 'd', 'N'], strong: ['d', 'r'], sways: ['r', 'd'] },
+  khamaj: { up: ['S', 'G', 'm', 'P', 'D', 'N'], down: ['S', 'R', 'G', 'm', 'P', 'D', 'n'], strong: ['G', 'P'], sways: [] },
+  charukeshi: { up: ['S', 'R', 'G', 'm', 'P', 'd', 'n'], down: ['S', 'R', 'G', 'm', 'P', 'd', 'n'], strong: ['P', 'S'], sways: [] },
+  bhairavi: { up: ['S', 'r', 'g', 'm', 'P', 'd', 'n'], down: ['S', 'r', 'g', 'm', 'P', 'd', 'n'], strong: ['m', 'S'], sways: ['g'] },
   vibhas: { up: ['S', 'r', 'G', 'P', 'd'], down: ['S', 'r', 'G', 'P', 'd'], strong: ['d', 'r'], sways: ['r', 'd'] },
 } as const satisfies Record<string, Raga>;
 

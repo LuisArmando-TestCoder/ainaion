@@ -31,7 +31,7 @@ export const JOURNEY = {
   legsFold: 2.6,
 } as const;
 
-type PieceState =
+export type PieceState =
   | { readonly kind: 'gone' }
   | { readonly kind: 'fallen'; readonly fall: Fall; readonly landing: Landing }
   | { readonly kind: 'carried'; readonly from: Pose; readonly starts: number; readonly seconds: number; readonly lift: number; readonly burnt: Blaze | null }
@@ -61,7 +61,19 @@ export interface Hands {
   readonly wind: Vec3;
 }
 
+type Carried = Extract<PieceState, { readonly kind: 'carried' }>;
+export type PieceRecord = Exclude<PieceState, Carried> | (Carried & { readonly burnt: null });
+
+export interface JourneyRecord {
+  readonly story: Story;
+  readonly landings: readonly Landing[];
+  readonly pieces: readonly PieceRecord[];
+  readonly site: Pose;
+}
+
 export interface ShipJourney {
+  readonly record: () => JourneyRecord | null;
+  readonly resume: (record: JourneyRecord) => void;
   readonly story: () => Story;
   readonly step: (hands: Hands, now: number, seconds: number) => void;
   readonly collide: (ships: readonly ShownShip[], viewer: Vec3, now: number) => boolean;
@@ -295,6 +307,12 @@ export function createShipJourney(world: JourneyWorld): ShipJourney {
 
   return {
     story: () => story,
+    record: () => (story.chapter === 'calm' || story.chapter === 'meeting' ? null : { story, landings, pieces: pieces.map((state): PieceRecord => (state.kind === 'carried' ? { ...state, burnt: null } : state)), site }),
+    resume: (record) => {
+      if (record.pieces.length !== GREAT_PIECES.length || record.landings.length > BROKEN_PIECES) return;
+      ({ story, landings, pieces, site } = record);
+      [collision, blast, near] = [null, null, undefined];
+    },
     collide: (ships, viewer, now) => {
       if (story.chapter !== 'calm') return false;
       const found = scattered(viewer);

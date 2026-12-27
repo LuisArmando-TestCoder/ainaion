@@ -81,6 +81,7 @@ export interface Alighting {
 }
 
 export const isStoppedLanding = (before: Alighting, after: Alighting): boolean => !before.blocked && after.blocked && after.grounded && after.leap.stage === 'landing';
+export const isStoppedToSpring = (before: Alighting, after: Alighting): boolean => !before.blocked && before.grounded && after.blocked && !after.grounded;
 export const takesTheFall = (leap: Leaping): boolean => leap.stage === 'landing' && leap.seconds < fallTakenIn(leap);
 
 function legsAt(phase: number, speed: number): { readonly lead: Side; readonly left: number } {

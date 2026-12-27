@@ -70,7 +70,8 @@ export function turned(growth: Growth, centre: Vec3, bowls: readonly Bowl[], sid
   for (let index = 1; index < bowls.length; index++) {
     for (let side = 0; side < sides; side++) {
       const quad = [[index - 1, side], [index - 1, side + 1], [index, side + 1], [index - 1, side], [index, side + 1], [index, side]] as const;
-      for (const [ring, spoke] of quad) corner(growth, at(bowls[ring]!, ring, spoke), normalAt(ring, spoke), bowls[ring]!.glow, bowls[ring]!.loose ?? 0);
+      const from = bowls[index - 1]!.radius === 0 ? 3 : 0;
+      for (const [ring, spoke] of quad.slice(from, bowls[index]!.radius === 0 ? 3 : 6)) corner(growth, at(bowls[ring]!, ring, spoke), normalAt(ring, spoke), bowls[ring]!.glow, bowls[ring]!.loose ?? 0);
     }
   }
 }

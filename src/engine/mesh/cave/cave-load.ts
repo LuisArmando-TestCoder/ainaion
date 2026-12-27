@@ -7,6 +7,7 @@ import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
+import { riftMesh } from '../roots/rift-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { clearOfWriting, mossBesideWriting, writeOnWalls } from '../../world/cave/cave-writing.ts';
 import { writeOnDome } from '../../world/cave/dome-writing.ts';
@@ -29,9 +30,16 @@ export interface LifeRun {
   readonly kind: number;
   readonly centre: Spot;
   readonly radius: number;
+  readonly tall: number;
   readonly first: number;
   readonly count: number;
 }
+
+export const metresToRun = ({ centre, radius, tall }: LifeRun, eye: Spot): number => {
+  const across = Math.hypot(eye[0] - centre[0], eye[2] - centre[2]);
+  const above = Math.abs(eye[1] - centre[1]);
+  return Math.max(Math.hypot(across, above) - radius, Math.hypot(Math.max(0, across - radius), Math.max(0, above - tall)));
+};
 
 export interface LifeRows {
   readonly rows: Float32Array<ArrayBuffer>;
@@ -48,6 +56,7 @@ export interface CaveLoad {
   readonly floor: CaveFloor;
   readonly rock: RockSkin;
   readonly mouth: RockSkin;
+  readonly rift: RockSkin;
   readonly plants: LifeRows;
   readonly creatures: LifeRows;
   readonly torches: Float32Array<ArrayBuffer>;
@@ -73,17 +82,20 @@ function joined(tiles: readonly CaveTile[]): RockSkin {
   return { vertices: vertices.buffer, triangles, tiles: placed };
 }
 
+const MEDUSA_LAYER_METRES = 3;
+
 interface Living {
   readonly kind: number;
   readonly at: Spot;
   readonly reach: number;
+  readonly layer?: { readonly index: number; readonly tall: number };
   readonly row: readonly number[];
 }
 
 function rowsOf(all: readonly Living[], floats: number): LifeRows {
   const groups = new Map<string, Living[]>();
   for (const each of all) {
-    const key = [each.kind, ...each.at.map((metres) => Math.floor(metres / CAVE_TILE_METRES))].join('|');
+    const key = [each.kind, each.layer?.index, ...each.at.map((metres) => Math.floor(metres / CAVE_TILE_METRES))].join('|');
     const group = groups.get(key);
     if (group) group.push(each);
     else groups.set(key, [each]);
@@ -95,7 +107,8 @@ function rowsOf(all: readonly Living[], floats: number): LifeRows {
     const [low, high] = [0, 1, 2].map((axis) => group.map(({ at }) => at[axis]!)).reduce<[number[], number[]]>(([lows, highs], places) => [[...lows, Math.min(...places)], [...highs, Math.max(...places)]], [[], []]);
     const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Spot;
     const radius = Math.max(...group.map(({ at, reach }) => Math.hypot(at[0] - centre[0], at[1] - centre[1], at[2] - centre[2]) + reach));
-    const run = { kind: group[0]!.kind, centre, radius, first, count: group.length };
+    const tall = Math.max(...group.map(({ at, reach, layer }) => Math.abs(at[1] - centre[1]) + (layer?.tall ?? reach)));
+    const run = { kind: group[0]!.kind, centre, radius, tall, first, count: group.length };
     first += group.length;
     return run;
   });
@@ -125,8 +138,9 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   let newts = 0;
   const middle = shape.plan.places.at(-1)!.at;
-  const roaming = creatures.map(({ kind, home, out, roams, size, pace, phase, depth, swirls }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: swirls ? [middle[0], home[1], middle[2]] : home, reach: roams * 1.4 + size + 1.6 + (swirls?.orbit ?? 0), row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, swirls?.pace ?? 0, 0] }));
+  const roaming = creatures.map(({ kind, home, out, roams, size, pace, phase, depth, swirls }): Living => ({ kind: CREATURE_KINDS.indexOf(kind), at: swirls ? [middle[0], home[1], middle[2]] : home, reach: roams * 1.4 + size + 1.6 + (swirls?.orbit ?? 0), ...(swirls && { layer: { index: Math.floor(home[1] / MEDUSA_LAYER_METRES), tall: 1 + size * 1.25 } }), row: [...(kind === 'newt' ? out : home), size, roams, pace, phase, depth, CREATURE_KINDS.indexOf(kind), kind === 'newt' ? newts++ : 0, swirls?.pace ?? 0, 0] }));
   const mouth = joined([mouthMesh(shape, floor, moss)]);
+  const rift = joined([riftMesh()]);
   yield;
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
@@ -138,8 +152,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const writing = layWriting(written, rock);
   const bookShadow = layShadow([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow, rock);
   const signs = yield* bakeSignsPatiently();
-  return { floor, rock, mouth, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
+  return { floor, rock, mouth, rift, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }
 
-export const buffersOf = ({ floor, rock, mouth, plants, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
-  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];
+export const buffersOf = ({ floor, rock, mouth, rift, plants, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
+  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, mouth.vertices, mouth.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];

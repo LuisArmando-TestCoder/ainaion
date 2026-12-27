@@ -17,6 +17,7 @@ export interface Arrangement {
   readonly lean: number;
   readonly arms: (pose: BodyPose, side: Side) => ArmBones;
   readonly centre: Vec3;
+  readonly knees?: (side: Side) => Vec3;
 }
 
 const ARRANGING = { passes: 7, legsFollow: 0.72, pelvisLeans: 0.4, headLeans: 0.35, foldsTo: 0.3 } as const;
@@ -69,10 +70,10 @@ function noNearerThan(hip: Vec3, ankle: Vec3, nearest: number): Vec3 {
   return far >= nearest ? ankle : add(hip, scale(reach, nearest / Math.max(1e-6, far)));
 }
 
-function withLegs(pose: MutablePose, feet: Arrangement['feet']): void {
+function withLegs(pose: MutablePose, feet: Arrangement['feet'], knees: (side: Side) => Vec3): void {
   SIDES.forEach((side) => {
     const { ankle, foot } = feet[side];
-    const leg = solveTwoBone(pose[`hip${side}`], noNearerThan(pose[`hip${side}`], ankle, ARRANGING.foldsTo), LIMB.thigh, LIMB.shin, KNEES_AHEAD);
+    const leg = solveTwoBone(pose[`hip${side}`], noNearerThan(pose[`hip${side}`], ankle, ARRANGING.foldsTo), LIMB.thigh, LIMB.shin, knees(side));
     pose[`knee${side}`] = leg.middle;
     pose[`ankle${side}`] = leg.end;
     pose[`toe${side}`] = add(leg.end, foot);
@@ -81,14 +82,14 @@ function withLegs(pose: MutablePose, feet: Arrangement['feet']): void {
 
 const UPPER: readonly Joint[] = ['pelvis', 'belly', 'chest', 'neck', 'head', 'hipL', 'hipR', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR'];
 
-export function arranged(base: BodyPose, { feet, lean, arms, centre }: Arrangement): BodyPose {
+export function arranged(base: BodyPose, { feet, lean, arms, centre, knees = () => KNEES_AHEAD }: Arrangement): BodyPose {
   const pose = leant(base, lean);
-  withLegs(pose, feet);
+  withLegs(pose, feet, knees);
   for (let pass = 0; pass < ARRANGING.passes; pass++) {
     withArms(pose, arms);
     const missing = scale(sub(centre, massCentre(pose)), 1 / ARRANGING.legsFollow);
     UPPER.forEach((joint) => (pose[joint] = add(pose[joint], missing)));
-    withLegs(pose, feet);
+    withLegs(pose, feet, knees);
   }
   enforceLimits(pose);
   return pose;

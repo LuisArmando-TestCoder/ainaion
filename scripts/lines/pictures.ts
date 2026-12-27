@@ -318,6 +318,26 @@ const caveMouth = (): Form => {
   const lights = [[-0.62, -0.38, 0.45], [0.5, -0.36, 0.1], [-0.36, -0.32, -0.3], [0.2, -0.28, -0.6]].map(([x, y, z], index) => star([x!, y!, z!], 0.12 - 0.02 * index, index / 4));
   return joined(...ribs, ...spikes, ...lights);
 };
+const stoneRoots = (): Form => {
+  const root = (which: number): Form => {
+    const from = (TURN * which) / 7;
+    const turns = 0.45 + 0.35 * scattered(which, 5);
+    const wide = 0.62 + 0.36 * scattered(which, 6);
+    return strand(listed(22, (_, step): Vec3 => {
+      const share = step / 21;
+      const [turn, out] = [from + TURN * turns * share, 0.1 + wide * share ** 1.3];
+      return [out * Math.cos(turn), 1.05 - 1.85 * share ** 0.85, out * Math.sin(turn)];
+    }));
+  };
+  const joins = listed(8, (_, which) => {
+    const [from, high, out] = [(TURN * which) / 8 + 0.3, 0.45 - 1.05 * scattered(which, 7), 0.32 + 0.3 * scattered(which, 8)];
+    return strand(listed(9, (__, step): Vec3 => {
+      const share = step / 8;
+      return [out * Math.cos(from + share * 1.1), high + 0.17 * Math.sin(Math.PI * share), out * Math.sin(from + share * 1.1)];
+    }));
+  });
+  return joined(...listed(7, (_, which) => root(which)), ...joins, circle([0, -0.8, 0], 0.98, 28));
+};
 const whiteRooms = (): Form => {
   const frame = (size: number, z: number): Form => strand([[-size, -0.7 * size, z], [size, -0.7 * size, z], [size, 0.7 * size, z], [-size, 0.7 * size, z], [-size, -0.7 * size, z]]);
   const depths = [[1, 0.9], [0.72, 0.1], [0.52, -0.6], [0.38, -1.2]] as const;
@@ -348,6 +368,7 @@ export const PICTURES = {
     temple: () => picture(temple(), land),
     sierra: () => picture(sierra(), land),
     stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
+    rift: () => picture(stoneRoots(), { pitch: 0.2 }),
     cave: () => picture(caveMouth(), { pitch: 0.14, sways: true }),
     gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),

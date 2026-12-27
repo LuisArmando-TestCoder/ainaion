@@ -1,7 +1,7 @@
 /** @central The sanctuaries as the game runs them: which two are in play (the ones on both sides of a portal nearby, so none vanishes while the camera still follows the being through), how awake they are, where the passage between them stands, whether the being's eye rests on a growing tree, and what the picture, the ears and the water are told about it. */
 import { type SanctuaryShown } from '../engine/gpu/index.ts';
 import { add, distanceBetween, dot, normalize, scale, type Vec3 } from '../engine/math/index.ts';
-import { AWAKENING, createAwakenings, opennessOf } from '../engine/physics/index.ts';
+import { AWAKENING, type Awakenings, createAwakenings, opennessOf } from '../engine/physics/index.ts';
 import { diceOf, farthestRuins, FULL_TURN, fromSanctuary, inFrustum, outermostOf, type Portal, type PortalPair, ruinPortal, rampartOf, type Sanctuary, sanctuariesOf, SEA_RADIUS, type Sight, type Standing, thresholdHeight, toSanctuary } from '../engine/world/index.ts';
 import type { Pouring } from './audio/pouring-voice.ts';
 
@@ -28,7 +28,7 @@ export interface Watcher {
   readonly isCaughtUp: boolean;
 }
 
-export interface Sanctuaries {
+export interface Sanctuaries extends Pick<Awakenings, 'record' | 'resume'> {
   readonly step: (being: Vec3, watcher: Watcher, seconds: number) => void;
   readonly crossed: (pair: PortalPair | null) => void;
   readonly standing: () => readonly Standing[];
@@ -91,6 +91,8 @@ export function createSanctuaries(seed: number): Sanctuaries {
       if (joined && pair?.near.origin === portals[joined.from]!.origin) awakenings.crossed();
     },
     standing: awakenings.standing,
+    record: awakenings.record,
+    resume: awakenings.resume,
     pair: () => {
       const joined = awakenings.joined();
       const openness = opennessOf(joined);

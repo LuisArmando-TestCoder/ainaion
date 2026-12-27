@@ -5,6 +5,7 @@ export * from './emotions.ts';
 export * from './flow.ts';
 export * from './raga.ts';
 export * from './singer.ts';
+export * from './led.ts';
 export * from './songs.ts';
 export * from './mood.ts';
 export * from './phrases.ts';

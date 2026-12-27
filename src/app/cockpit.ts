@@ -25,7 +25,16 @@ export const COCKPIT = {
   launch: { height: 900, climbs: 0.7 },
 } as const;
 
+export interface CockpitRecord {
+  readonly craft: Craft;
+  readonly parked: Craft;
+  readonly isSeated: boolean;
+  readonly hasFlown: boolean;
+}
+
 export interface Cockpit {
+  readonly record: () => CockpitRecord | null;
+  readonly resume: (record: CockpitRecord) => void;
   readonly own: (pose: Pose) => void;
   readonly isOwned: () => boolean;
   readonly isSeated: () => boolean;
@@ -109,6 +118,11 @@ export function createCockpit(space: FlightSpace, landingUnder: (from: Vec3) => 
   };
 
   return {
+    record: () => craft && parked && { craft, parked, isSeated, hasFlown },
+    resume: (record) => {
+      ({ craft, parked, isSeated, hasFlown } = record);
+      [before, seatedFor, wantedOut, swung, from, blended] = [craft, 0, true, null, null, 1];
+    },
     own: (pose) => {
       craft = standingCraft(pose);
       [before, parked, isSeated] = [craft, craft, false];

@@ -1,0 +1,79 @@
+/** @central Which parts of the world are kept between visits, and the order in which they are put back: the land first, then the being on it, then what carries the being. The little giant waits in the caves, so it comes back once they are open. */
+import type { Vec3 } from '../../engine/math/index.ts';
+import type { Boating, Giants, LittleGiant, Simulation, Timbers } from '../../engine/physics/index.ts';
+import type { DugVolume, PlanetTurn } from '../../engine/world/index.ts';
+import type { Input } from '../input.ts';
+import type { MenuPanel, Switch } from '../menu-panel.ts';
+import type { Sanctuaries } from '../sanctuaries.ts';
+import type { ShipAdventure } from '../ship-adventure.ts';
+import type { Life } from './life.ts';
+
+export interface LifeParts {
+  readonly simulation: Pick<Simulation, 'walker' | 'seconds' | 'gliding' | 'book'>;
+  readonly planetTurn: Pick<PlanetTurn, 'sunSeconds'>;
+  readonly giants: Pick<Giants, 'skip' | 'each'>;
+  readonly littleGiant: Pick<LittleGiant, 'befriend' | 'call' | 'goHome' | 'isFriend' | 'isHome'>;
+  readonly parent: { readonly get: () => number | null; readonly set: (parent: number) => void };
+  readonly sanctuaries: Pick<Sanctuaries, 'record' | 'resume'>;
+  readonly boating: Pick<Boating, 'record' | 'resume'>;
+  readonly timbers: Pick<Timbers, 'record' | 'resume'>;
+  readonly dug: Pick<DugVolume, 'record' | 'resume'>;
+  readonly adventure: Pick<ShipAdventure, 'record' | 'resume'>;
+  readonly input: Pick<Input, 'looks' | 'lookTo' | 'setZoom'>;
+  readonly menu: Pick<MenuPanel, 'press' | 'pressed'>;
+  readonly heading: () => Vec3;
+  readonly stand: (at: Vec3, forward: Vec3, heading: Vec3) => void;
+}
+
+export interface LifeRecorder {
+  readonly record: () => Life;
+  readonly resume: (life: Life) => void;
+  readonly resumeLittleGiant: (life: Life) => void;
+}
+
+export function createLifeRecorder(parts: LifeParts): LifeRecorder {
+  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu } = parts;
+  const hasBook = (): boolean => simulation.book.stage() !== 'none' && simulation.book.stage() !== 'taking';
+  const hasGlider = (): boolean => !['none', 'waiting', 'taking'].includes(simulation.gliding.stage());
+  return {
+    record: () => {
+      const { position: at, forward } = simulation.walker();
+      const seconds = simulation.seconds();
+      const ship = adventure.record();
+      return {
+        being: { at, forward, heading: parts.heading(), ...input.looks(), seconds, sunSeconds: planetTurn.sunSeconds(seconds) },
+        belongings: { hasGlider: hasGlider(), bookSheet: hasBook() ? simulation.book.sheet() : null },
+        giants: { travelled: giants.each[0]!.travelled(), little: littleGiant.isHome() ? 'home' : littleGiant.isFriend() ? 'friend' : 'elsewhere', parent: parent.get() },
+        sanctuaries: sanctuaries.record(),
+        boats: boating.record(),
+        boards: timbers.record(),
+        dug: dug.record(),
+        ...(ship && { ship }),
+        switches: menu.pressed(),
+      };
+    },
+    resume: (life) => {
+      const { at, forward, heading, orbit, pitch, zoom } = life.being;
+      if (life.sanctuaries) sanctuaries.resume(life.sanctuaries);
+      if (life.boards) timbers.resume(life.boards);
+      if (life.dug) dug.resume(life.dug, at);
+      if (life.giants) giants.skip(life.giants.travelled - giants.each[0]!.travelled());
+      if (life.belongings?.hasGlider) simulation.gliding.give();
+      if (life.belongings && life.belongings.bookSheet !== null) simulation.book.give(life.belongings.bookSheet);
+      if (life.switches) Object.entries(life.switches).forEach(([name, isOn]) => menu.press(name as Switch, isOn));
+      parts.stand(at, forward, heading);
+      input.lookTo(orbit, -pitch);
+      input.setZoom(zoom);
+      if (life.boats) boating.resume(life.boats);
+      if (life.ship) adventure.resume(life.ship);
+    },
+    resumeLittleGiant: ({ giants: kept }) => {
+      if (!kept || kept.little === 'elsewhere') return;
+      littleGiant.befriend();
+      if (kept.little === 'friend') littleGiant.call();
+      if (kept.little !== 'home' || kept.parent === null || !(kept.parent in giants.each)) return;
+      littleGiant.goHome();
+      parent.set(kept.parent);
+    },
+  };
+}

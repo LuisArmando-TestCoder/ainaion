@@ -405,7 +405,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
         return withArmsHolding(body, grasped);
       }
       if (!isOwned) return body;
-      const isBusy = swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.feat === 'roll';
+      const isBusy = swimming(walker) || walker.slide > 0.2 || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll';
       if (isBusy && wish !== CARRIED.back) goFor(CARRIED.back, true);
       if (!walker.grounded && wish === CARRIED.open) isHurried = true;
       if (hasFlown && walker.grounded && carried === CARRIED.open && wish === CARRIED.open) {
@@ -431,7 +431,7 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       return withArmsHolding(body, grasped);
     },
     leavesGround: (walker, land) => {
-      if (state || !isOwned || wish !== CARRIED.open || carried - 1 < GLIDING.fliesFrom || walker.grounded || walker.ledge !== null || walker.feat === 'roll' || swimming(walker)) return false;
+      if (state || !isOwned || wish !== CARRIED.open || carried - 1 < GLIDING.fliesFrom || walker.grounded || walker.ledge !== null || walker.hold !== null || walker.feat === 'roll' || swimming(walker)) return false;
       if (feetAboveAt(placed.at, land) < GLIDING.fliesAbove) return false;
       const up = normalize(placed.at);
       const nose = add(scale(walker.forward, Math.cos(GLIDING.launchNose)), scale(up, Math.sin(GLIDING.launchNose)));

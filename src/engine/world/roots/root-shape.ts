@@ -1,0 +1,129 @@
+/** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
+import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
+import { passAir, RIFT, riftAir } from './rift.ts';
+import { foamOf } from './root-foam.ts';
+import { hollowed } from './hollow.ts';
+import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
+
+export const ROOT_STONE = {
+  cell: 8,
+  holes: 0.7,
+  joins: 4.2,
+  levels: 1.1,
+  clears: { wide: 0.85, most: 6, middle: 3.6, soft: 1.8 },
+  rough: { metres: 11, by: 1.5, fineMetres: 3.6, fineBy: 0.45 },
+  lawnRough: { metres: 7, by: 0.3 },
+  noise: 511,
+  far: 7,
+  roughWithin: 4,
+  bounds: { min: [-150, -172, -44], max: [150, 120, 352] },
+} as const;
+
+const FLOATS = 11;
+
+export interface RootShape {
+  readonly plan: RootPlan;
+  readonly bounds: { readonly min: Spot; readonly max: Spot };
+  readonly stone: (x: number, y: number, z: number) => number;
+}
+
+interface Pieces {
+  readonly numbers: Float64Array;
+  readonly rootOf: Int32Array;
+  readonly cells: Map<number, Int32Array>;
+}
+
+const keyOf = (x: number, y: number, z: number): number => (x + 64) + (y + 64) * 256 + (z + 64) * 65536;
+
+function pieced(roots: readonly Root[]): Pieces {
+  const { cell, far } = ROOT_STONE;
+  const count = roots.reduce((sum, { points }) => sum + points.length - 1, 0);
+  const numbers = new Float64Array(count * FLOATS);
+  const rootOf = new Int32Array(count);
+  const cells = new Map<number, number[]>();
+  let piece = 0;
+  roots.forEach(({ points, lawn }, root) => {
+    for (let index = 1; index < points.length; index++, piece++) {
+      const [from, to] = [points[index - 1]!, points[index]!];
+      const along = [0, 1, 2].map((axis) => to.at[axis]! - from.at[axis]!);
+      const square = along.reduce((sum, metres) => sum + metres * metres, 0);
+      numbers.set([...from.at, ...along, 1 / Math.max(1e-6, square), from.girth, to.girth - from.girth, lawn ?? 9, 0], piece * FLOATS);
+      rootOf[piece] = root;
+      const reach = Math.max(from.girth, to.girth) + far;
+      const over = lawn === undefined ? reach : Math.max(reach, ROOT_STONE.clears.middle + ROOT_STONE.clears.most + reach);
+      const low = [0, 1, 2].map((axis) => Math.floor((Math.min(from.at[axis]!, to.at[axis]!) - reach) / cell));
+      const high = [0, 1, 2].map((axis) => Math.floor((Math.max(from.at[axis]!, to.at[axis]!) + (axis === 1 ? over : reach)) / cell));
+      for (let k = low[2]!; k <= high[2]!; k++) for (let j = low[1]!; j <= high[1]!; j++) for (let i = low[0]!; i <= high[0]!; i++) {
+        const key = keyOf(i, j, k);
+        const kept = cells.get(key);
+        if (kept) kept.push(piece);
+        else cells.set(key, [piece]);
+      }
+    }
+  });
+  return { numbers, rootOf, cells: new Map([...cells].map(([key, list]) => [key, Int32Array.from(list)])) };
+}
+
+export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
+  const { cell, joins, levels, clears, rough, lawnRough, noise, far, bounds } = ROOT_STONE;
+  const { numbers, rootOf, cells } = pieced(plan.roots);
+  const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
+  const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding');
+  const foam = foamOf(holes);
+  const endAt = ROOTS.heart[1] + ROOTS.end;
+
+  const metresFrom = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
+    const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)));
+    const foamed = -foam(x, y, z, rugged);
+    if (!near) return Math.min(far, foamed);
+    let [broad, other, open]: [number, number, number] = [far, Math.min(far, foamed), far];
+    let index = 0;
+    while (index < near.length) {
+      const root = rootOf[near[index]!]!;
+      let [best, cut, over] = [Infinity, -Infinity, Infinity];
+      for (; index < near.length && rootOf[near[index]!] === root; index++) {
+        const at = near[index]! * FLOATS;
+        const [px, py, pz] = [x - numbers[at]!, y - numbers[at + 1]!, z - numbers[at + 2]!];
+        const [dx, dy, dz] = [numbers[at + 3]!, numbers[at + 4]!, numbers[at + 5]!];
+        const share = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) * numbers[at + 6]!));
+        const [ox, oy, oz] = [px - dx * share, py - dy * share, pz - dz * share];
+        const girth = numbers[at + 7]! + numbers[at + 8]! * share;
+        const metres = Math.sqrt(ox * ox + oy * oy + oz * oz) - girth;
+        const lawn = girth * numbers[at + 9]!;
+        if (metres < best) [best, cut] = [metres, oy - lawn];
+        if (!isBroad[root]) continue;
+        const above = oy - lawn - clears.middle;
+        over = Math.min(over, Math.sqrt(ox * ox + oz * oz + above * above * (above > 0 ? 1 : 1.2)) - Math.min(girth * clears.wide, clears.most));
+      }
+      if (hasLawn[root]) best = smoothMax(best + rugged * smoothstep(0.4, -1.4, cut), cut + lawnRugged, levels);
+      else best += rugged;
+      if (isBroad[root]) {
+        broad = smoothMin(broad, best, joins);
+        open = Math.min(open, over);
+      } else other = smoothMin(other, best, joins);
+    }
+    return smoothMin(broad, open < far ? smoothMax(other, -open, clears.soft) : other, joins);
+  };
+
+  const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
+  const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
+    const floor = floorUnder(x, z);
+    const roots = metresFrom(x, y, z, rugged, lawnRugged);
+    const ground = (y - floor) * 0.86 + lawnRugged * 2 + 0.5 * rugged * smoothstep(floor + 6, floor + 20, y);
+    const wall = z > endAt - 24 ? endAt + 2 - z + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
+    const whole = smoothMin(roots, smoothMin(ground, wall, 6), 5.5);
+    if (openAt(x, z)) return smoothMax(whole, riftAir(x, y, z), 0.5);
+    return z > endAt - 12 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
+  };
+  const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
+  const stone = (x: number, y: number, z: number): number => {
+    const plain = smooth(x, y, z);
+    if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;
+    const { metres, by, fineMetres, fineBy } = rough;
+    const rugged = by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7);
+    const lawnRugged = lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
+    return -hollowed(plan.hollows, (...at) => outlineOf(...at, rugged, lawnRugged))(x, y, z);
+  };
+  return { plan, bounds, stone };
+}

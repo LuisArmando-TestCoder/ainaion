@@ -4,7 +4,7 @@ import { STILL, steerIntent, type MoveCommand } from '../src/app/steering.ts';
 import { dot, sub, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { BANK, bankFor } from '../src/engine/physics/body-lean.ts';
 import { createSimulation, type Simulation } from '../src/engine/physics/simulation.ts';
-import { upOf, type Ground } from '../src/engine/physics/walker.ts';
+import { rightOf, upOf, type Ground } from '../src/engine/physics/walker.ts';
 
 const STEP = 1 / 60;
 const DEGREE = Math.PI / 180;
@@ -23,7 +23,8 @@ function bankOf(simulation: Simulation): number {
   const body = simulation.body();
   const up = upOf(simulation.walker());
   const shoulders = sub(body.shoulderR, body.shoulderL);
-  return -Math.atan2(dot(shoulders, up), Math.hypot(...tangentPart(shoulders, up))) / DEGREE;
+  const side = Math.sign(dot(shoulders, rightOf(simulation.walker())));
+  return (-side * Math.atan2(dot(shoulders, up), Math.hypot(...tangentPart(shoulders, up)))) / DEGREE;
 }
 
 interface Banking {

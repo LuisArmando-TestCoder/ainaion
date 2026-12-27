@@ -24,6 +24,9 @@ import { createCaveMouthPass, createMouthShade, createMouthShelf } from './cave-
 import type { GalleryWork } from './gallery-works.ts';
 import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
+import type { RootLoad } from '../mesh/roots/root-load.ts';
+import type { RootsView } from '../world/roots/root-view.ts';
+import { createRootsPass } from './roots-pass.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
@@ -113,6 +116,8 @@ export interface Renderer {
   readonly furnish: () => Patient<void>;
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
+  readonly openRoots: (load: RootLoad) => void;
+  readonly areRootsOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
   readonly settleGas: (seconds: number) => void;
   readonly showRays: (isShown: boolean) => void;
@@ -125,6 +130,7 @@ export interface Ways {
   readonly groundMap: Pick<GroundMap, 'texels'>;
   readonly butterflies: Float32Array<ArrayBuffer>;
   readonly timber: Timberwork;
+  readonly roots: RootsView;
   readonly caves: { readonly view: CaveView; readonly works: readonly GalleryWork[] };
 }
 
@@ -180,14 +186,16 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
   const mouthShelf = createMouthShelf(device, ways.caves.view.space);
+  const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, mouthFoot: ways.roots.space.riftFoot });
   const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
   const worksShelf = createWorksShelf(device, { temple: masses, trails });
   yield;
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, mouthShelf)])));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, [mouthShelf, riftShelf])])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
-  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, mouthShelf));
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, ways.roots));
+  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, [mouthShelf, riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
@@ -293,7 +301,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     stopwatch,
@@ -305,6 +313,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     if (name === 'tree shade') return shelf.isFull() && rockShelf.isFull();
     if (name === 'trees') return shelf.isFull();
     if (name === 'caves') return caves.isFilled();
+    if (name === 'stone roots') return roots.isFilled();
     return name !== 'rocks' || rockShelf.isFull();
   };
 
@@ -349,9 +358,12 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     },
     openCaves: (load) => {
       mouthShelf.fill(load.mouth);
+      riftShelf.fill(load.rift);
       caves.fill(load);
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
+    openRoots: roots.fill,
+    areRootsOpen: () => hasArrived('stone roots'),
     carry: finish.carry,
     settleGas: whales.settle,
     showRays: whales.showRays,
@@ -363,7 +375,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     render: (asked, output, skipped = new Set(), veil) => {
       const view = hasArrived('hyperdrive') ? asked : { ...asked, rush: AT_REST };
       const seen = hasArrived('caves') ? view.caves?.seenFrom(view.camera, view.walker) : undefined;
-      const isLandShown = !seen || view.window !== undefined;
+      const isAmongRoots = hasArrived('stone roots') && view.roots?.seenFrom(view.camera, view.walker) !== undefined;
+      const isLandShown = !(seen || isAmongRoots) || view.window !== undefined;
       const runs: Runs = (name) => {
         stopwatch.part(name);
         return !skipped.has(name) && hasArrived(name);
@@ -371,7 +384,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const isSunless = seen !== undefined || view.white !== undefined;
+      const isSunless = seen !== undefined || isAmongRoots || view.white !== undefined;
       const aboveGround = metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
       const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, shareInHall(shrines, view.camera)), meadow: isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);

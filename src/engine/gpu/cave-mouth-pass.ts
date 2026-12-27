@@ -1,4 +1,4 @@
-/** @central Draws the outcrop the caves open in, and lets it cast into the shade pictures beside the trees and rocks. It holds nothing until the caves have been worked out. */
+/** @central Draws the outcrops the caves and the rift open in, and lets them cast into the shade pictures beside the trees and rocks. They hold nothing until the caves have been worked out. */
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { CAVE_VERTEX_BYTES } from '../mesh/cave/cave-mesh.ts';
@@ -66,7 +66,7 @@ export interface CaveMouthPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function createCaveMouthPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, shelf: MouthShelf): CaveMouthPass {
+export function createCaveMouthPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, shelves: readonly MouthShelf[]): CaveMouthPass {
   const label = 'cave mouth';
   const layout = device.createBindGroupLayout({ label, entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
@@ -82,19 +82,19 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) }] });
+  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) }] }));
   return {
-    draw: (pass, view) => shelf.draw(pass, (middle, reach) => {
+    draw: (pass, view) => shelves.reduce((triangles, shelf, which) => triangles + shelf.draw(pass, (middle, reach) => {
       if (distanceBetween(middle, view.camera) - reach > MOUTH_SEEN.within || !isOverHorizon(view.camera, middle, reach) || !sphereTouches(sidePlanes(view.viewProjection), middle, reach)) return false;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
-      pass.setBindGroup(1, group);
+      pass.setBindGroup(1, groups[which]!);
       return true;
-    }),
+    }), 0),
   };
 }
 
-export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelf: MouthShelf): ShadeCaster {
+export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelves: readonly MouthShelf[]): ShadeCaster {
   const label = 'cave mouth cast';
   const layout = device.createBindGroupLayout({
     label,
@@ -111,19 +111,19 @@ export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelf: Mo
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   }));
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: shelf.placed } }] });
+  const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: map.lens } }, { binding: 1, resource: { buffer: placed } }] }));
   let around: Vec3 = [0, 0, 0];
   return {
     gather: (at) => {
       around = at;
     },
     draw: (pass, layer) => {
-      shelf.draw(pass, (middle, reach) => {
+      shelves.forEach((shelf, which) => shelf.draw(pass, (middle, reach) => {
         if (distanceBetween(middle, around) - reach > MOUTH_SEEN.castsWithin) return false;
         pass.setPipeline(pipelines[layer]!.now);
-        pass.setBindGroup(0, group);
+        pass.setBindGroup(0, groups[which]!);
         return true;
-      });
+      }));
     },
   };
 }
