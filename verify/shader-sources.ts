@@ -57,6 +57,7 @@ import { flameWgsl, shipDragWgsl, shipWgsl } from '../src/engine/gpu/shaders/shi
 import { SKIN_BAKE_WGSL, SKIN_SHRINK_WGSL } from '../src/engine/gpu/shaders/ship-skin.wgsl.ts';
 import { greatShipWgsl } from '../src/engine/gpu/shaders/great-ship.wgsl.ts';
 import { INTERIOR_LAY_WGSL, shipInteriorWgsl } from '../src/engine/gpu/shaders/ship-interior.wgsl.ts';
+import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { farSkyWgsl, hyperdriveWgsl } from '../src/engine/gpu/shaders/hyperdrive.wgsl.ts';
 import { plumeWgsl } from '../src/engine/gpu/shaders/plume.wgsl.ts';
 import { traceWgsl } from '../src/engine/gpu/shaders/trace.wgsl.ts';
@@ -171,6 +172,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   mouth: MOUTH_WGSL,
   composite: compositeWgsl(SEED),
   sky: skyWgsl(SEED),
+  'salt film': saltFilmWgsl(SEED),
   fog: fogWgsl(SEED),
   'screen cover': COVER_WGSL,
   occlusion: OCCLUSION_WGSL,
