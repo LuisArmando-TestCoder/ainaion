@@ -1,3 +1,4 @@
+export * from './biomes.ts';
 export * from './crown-room.ts';
 export * from './dress.ts';
 export * from './ecology.ts';

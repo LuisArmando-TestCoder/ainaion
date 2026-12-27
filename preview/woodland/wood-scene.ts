@@ -4,7 +4,7 @@ import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { sowBiome } from '../../src/engine/world/placement-rules.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
-import { awayFrom, crownsThatKeepApart, type Flat, inDrifts, likes, meandering, near, parted, proposedBy, rulesOf, type Site, type Species, trailFrom } from '../../src/engine/world/woodland/index.ts';
+import { crownsThatKeepApart, type Flat, meandering, parted, proposedBy, rulesOf, type Site, trailFrom, UNDERGROWTH } from '../../src/engine/world/woodland/index.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
@@ -15,24 +15,6 @@ const WIDE = 21;
 const FROM = -9;
 const UNTIL = 44;
 const CANOPY: Paint = [0.085, 0.115, 0.018];
-
-const low = (stem: number, spread: number, to: number) => ({ stem, spread, from: 0, to });
-const OPEN = [awayFrom('toTrail', 0.75, 1.15)] as const;
-
-export const UNDERGROWTH = {
-  amber: { room: { stem: 0.25, spread: 0.75, from: 0.3, to: 1.4 }, suits: [], sizes: [1.6, 2.9], perSquare: 0.6, likes: [awayFrom('toTrail', 3, 4.6), awayFrom('toTrunk', 0.8, 1.6), inDrifts(9, 0.6, 20)] },
-  bush: { room: { stem: 0.15, spread: 0.6, from: 0.1, to: 0.9 }, suits: [], sizes: [0.9, 1.9], perSquare: 1.6, likes: [awayFrom('toTrail', 1.9, 3.2), inDrifts(5, 0.8, 21)] },
-  fern: { room: low(0.05, 0.42, 0.6), suits: [], sizes: [0.6, 1.15], perSquare: 2.4, likes: [...OPEN, awayFrom('toTrail', 1, 1.9), likes('light', 0.55, 0.5), inDrifts(4.5, 0.75, 22)] },
-  shadeFern: { room: low(0.05, 0.42, 0.6), suits: [], sizes: [0.6, 1.2], perSquare: 2.4, likes: [...OPEN, awayFrom('toTrail', 1, 1.9), likes('light', 0.1, 0.35)] },
-  lupin: { room: low(0.04, 0.11, 0.4), suits: [], sizes: [0.7, 1.25], perSquare: 6, likes: [...OPEN, near('toTrail', 3.4, 5.5), inDrifts(2.6, 0.32, 23)] },
-  rosy: { room: low(0.04, 0.11, 0.4), suits: [], sizes: [0.6, 1.1], perSquare: 5, likes: [...OPEN, near('toTrail', 3.4, 6), inDrifts(2.4, 0.22, 24)] },
-  redbell: { room: low(0.05, 0.16, 0.5), suits: [], sizes: [0.45, 0.75], perSquare: 8, likes: [...OPEN, near('toTrail', 2.4, 4), inDrifts(3, 0.42, 25)] },
-  trillium: { room: low(0.05, 0.2, 0.5), suits: [], sizes: [0.36, 0.55], perSquare: 7, likes: [...OPEN, near('toTrail', 2.2, 3.4), inDrifts(2.2, 0.42, 26)] },
-  susan: { room: low(0.05, 0.2, 0.6), suits: [], sizes: [0.45, 0.65], perSquare: 6, likes: [...OPEN, near('toTrail', 2.2, 3.2), inDrifts(2, 0.3, 27)] },
-  broadleaf: { room: low(0.05, 0.26, 0.4), suits: [], sizes: [0.4, 0.75], perSquare: 6, likes: [...OPEN, near('toTrail', 4, 7)] },
-  grass: { room: low(0.03, 0.09, 0.5), suits: [], sizes: [0.35, 0.85], perSquare: 16, likes: [awayFrom('toTrail', 0.6, 1.3), likes('light', 0.8, 0.5), inDrifts(3, 0.5, 28)] },
-  cover: { room: low(0.02, 0.09, 0.12), suits: [], sizes: [0.24, 0.5], perSquare: 34, likes: [awayFrom('toTrail', 0.35, 1.1)] },
-} as const satisfies Record<PlantName, Species>;
 
 const GIANTS: readonly { readonly at: Flat; readonly girth: number; readonly tall: number; readonly lean: number; readonly leanWay: number; readonly bends: number }[] = [
   { at: [2.9, -4.6], girth: 0.72, tall: 19, lean: 0.02, leanWay: 0, bends: 0.2 },

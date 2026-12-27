@@ -3,12 +3,11 @@ import { add, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts'
 import { gradientNoise3 } from '../../src/engine/world/noise.ts';
 import type { Dice } from '../../src/engine/world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
+import { PINE_REACH } from '../../src/engine/world/woodland/index.ts';
 import { GROW } from './plants.ts';
 import { BARK } from './trees.ts';
 
 export const TINTS: Readonly<Record<'autumn' | 'conifer' | 'red' | 'green' | 'pink', readonly Paint[]>> = { autumn: [[0.3, 0.19, 0.035], [0.46, 0.21, 0.035], [0.48, 0.13, 0.025], [0.4, 0.075, 0.025], [0.27, 0.025, 0.035]], conifer: [[0.032, 0.066, 0.03], [0.048, 0.08, 0.034], [0.085, 0.105, 0.028]], red: [[0.5, 0.03, 0.05], [0.42, 0.05, 0.04]], green: [[0.09, 0.13, 0.025], [0.13, 0.14, 0.02]], pink: [[0.62, 0.16, 0.25], [0.55, 0.22, 0.24]] };
-
-export const PINE_REACH = 1.9;
 
 export const picked = <T>(from: readonly T[], share: number): T => from[Math.max(0, Math.min(from.length - 1, Math.floor(share * from.length)))]!;
 export const toned = ([r, g, b]: Paint, by: number): Paint => [r * by, g * by, b * by];

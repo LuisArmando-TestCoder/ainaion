@@ -11,9 +11,8 @@ import { MEADOW_GRASS_LOOK } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { WOODLAND_LOOK } from '../src/engine/gpu/shaders/woodland.wgsl.ts';
 import { planCity } from '../preview/woodland/city-scene.ts';
 import { type GuildName, GUILDS, toWater } from '../preview/woodland/valley-land.ts';
-import { planValley, VALLEY_RULES } from '../preview/woodland/valley-plan.ts';
-import { UNDERGROWTH } from '../preview/woodland/wood-scene.ts';
-import { awayFrom, conditionsOf, createEcology, crownsThatKeepApart, curlOf, FOREST_DENSITY, FOREST_DRESS, type Land, perSquareMetre, type Flat, gapBetween, inDrifts, joined, meandering, near, parted, type Port, proposedBy, rulesOf, type Site, type Species, STREAM, trailFrom } from '../src/engine/world/woodland/index.ts';
+import { planValley } from '../preview/woodland/valley-plan.ts';
+import { awayFrom, conditionsOf, createEcology, crownsThatKeepApart, curlOf, FOREST_DENSITY, FOREST_DRESS, type Land, perSquareMetre, type Flat, gapBetween, inDrifts, joined, meandering, near, parted, type Port, proposedBy, rulesOf, type Site, type Species, STORYBOOK_BIOMES, STREAM, trailFrom, VALLEY_RULES } from '../src/engine/world/woodland/index.ts';
 
 const dice = diceOf(3, 7);
 const stems = Array.from({ length: 400 }, (): Flat => [dice() * 70, dice() * 70]).reduce<Flat[]>((kept, at) => (kept.every((other) => Math.hypot(at[0] - other[0], at[1] - other[1]) > 6) ? [...kept, at] : kept), []);
@@ -116,7 +115,7 @@ test('a grove struck by a storm breathes out more than it catches, then grows ba
 });
 
 test('every kind of the golden valley can stand, and nothing planted there touches anything it must not', () => {
-  assert.deepEqual(problemsOf({ valley: VALLEY_RULES, wood: rulesOf(UNDERGROWTH) }), []);
+  assert.deepEqual(problemsOf(STORYBOOK_BIOMES), []);
   const { placed, isOpen, lived: valley } = planValley();
   assert.deepEqual(collisionsIn(VALLEY_RULES, placed), []);
   assert.deepEqual([...new Set(placed.map(({ kind }) => kind))].sort(), Object.keys(VALLEY_RULES.elements).sort());

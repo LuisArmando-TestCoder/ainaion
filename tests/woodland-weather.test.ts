@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { roarLevel, roarPitch } from '../src/app/audio/waterfall-voice.ts';
 import { collisionsIn, problemsOf } from '../src/engine/world/placement-rules.ts';
-import { airLight, bankOf, frontierAt, hourShares, isAboveMist, landingOf, mistOn, oneBiome, toSegment, tubePoint, type Waterfall, watersideAt } from '../src/engine/world/woodland/index.ts';
-import { COAST_FRONTIER, COAST_RULES, MEADOW_RULES, planCoast } from '../preview/woodland/coast-land.ts';
+import { airLight, bankOf, COAST_RULES, frontierAt, hourShares, isAboveMist, landingOf, MEADOW_RULES, mistOn, oneBiome, toSegment, tubePoint, type Waterfall, watersideAt } from '../src/engine/world/woodland/index.ts';
+import { COAST_FRONTIER, planCoast } from '../preview/woodland/coast-land.ts';
 
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 const warmth = ({ sun, skyLow }: ReturnType<typeof airLight>): number => (sun[0] + skyLow[0]) / (sun[2] + skyLow[2]);

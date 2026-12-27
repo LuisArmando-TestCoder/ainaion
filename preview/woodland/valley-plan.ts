@@ -1,29 +1,10 @@
 /** @central Where everything in the valley stands. The years of valley-land.ts say how much of each kind lives in a cell; this file turns that into spots, keeps trees off the ground that the river floods, and lets placement-rules.ts keep all of it apart. */
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { gradientNoise3 } from '../../src/engine/world/noise.ts';
-import { type BiomeRules, type Candidate, type Placed, sowBiome } from '../../src/engine/world/placement-rules.ts';
+import { type Candidate, type Placed, sowBiome } from '../../src/engine/world/placement-rules.ts';
 import { diceOf } from '../../src/engine/world/sanctuary-plan.ts';
-import { type Flat, meandering, type Trail, trailFrom } from '../../src/engine/world/woodland/index.ts';
-import { PINE_REACH } from './valley-plants.ts';
+import { type Flat, meandering, type Trail, trailFrom, VALLEY_RULES } from '../../src/engine/world/woodland/index.ts';
 import { cellAt, type GuildName, GUILDS, isUnderFalls, type LivedValley, liveValley, spotOf, toRiver, toWater, VALLEY, watersideOf } from './valley-land.ts';
-
-const isDry = ({ wet }: { readonly wet: number }): boolean => wet < 0.97;
-
-export const VALLEY_RULES: BiomeRules = {
-  borders: [],
-  elements: {
-    golden: { room: { stem: 2.2, spread: 9, from: 4, to: 17 }, suits: [isDry] },
-    stone: { room: { stem: 1, spread: 1, from: 0, to: 0.8 }, suits: [({ slope }) => slope > 0.3] },
-    autumn: { room: { stem: 0.4, spread: 2.5, from: 2.4, to: 9.5 }, suits: [isDry, ({ slope }) => slope < 1.1], keepsFrom: { golden: 1 } },
-    conifer: { room: { stem: 0.4, spread: PINE_REACH, from: 1, to: 14 }, suits: [isDry, ({ slope }) => slope < 1.4], keepsFrom: { golden: 1 } },
-    red: { room: { stem: 0.9, spread: 1.1, from: 0, to: 1.6 }, suits: [isDry] },
-    green: { room: { stem: 0.9, spread: 1.1, from: 0, to: 1.5 }, suits: [isDry] },
-    pink: { room: { stem: 0.6, spread: 0.8, from: 0, to: 1.1 }, suits: [isDry] },
-    wetStone: { room: { stem: 0.75, spread: 0.75, from: 0, to: 0.6 }, suits: [({ slope }) => slope < 1.4] },
-    fern: { room: { stem: 0.2, spread: 0.55, from: 0, to: 0.6 }, suits: [({ slope }) => slope < 1.2], touches: ['wetStone', 'stone'] },
-    ivy: { room: { stem: 0.1, spread: 0.6, from: 0, to: 0.8 }, suits: [], touches: ['stone'], needs: { kind: 'stone', within: 1.5 } },
-  },
-};
 
 const DENSITY: Readonly<Partial<Record<GuildName, readonly [perSquare: number, full: number]>>> = { conifer: [0.3, 1.6], autumn: [0.2, 1.1], red: [0.1, 1.1], green: [0.12, 1.1], pink: [0.14, 1.2] };
 export const GOLDEN: Flat = [50, -62];

@@ -1,10 +1,9 @@
 /** @central The misty coast: a sea, a beach, forested ridges that climb out of the mist, a river that cuts a gorge to the sea, and snowy volcanoes far behind. The land is one height function; pines are offered everywhere and placement-rules.ts keeps them apart, dry and off the sand. */
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { fbm3, gradientNoise3 } from '../../src/engine/world/noise.ts';
-import { type BiomeRules, type Candidate, type Placed } from '../../src/engine/world/placement-rules.ts';
+import { type Candidate, type Placed } from '../../src/engine/world/placement-rules.ts';
 import { diceOf } from '../../src/engine/world/sanctuary-plan.ts';
-import { type Flat, frontierAt, sowFrontier } from '../../src/engine/world/woodland/index.ts';
-import { PINE_REACH } from './valley-plants.ts';
+import { COAST_RULES, type Flat, frontierAt, MEADOW_RULES, sowFrontier } from '../../src/engine/world/woodland/index.ts';
 
 export const COAST = { seed: 77, half: 420, inland: 620, beach: 26, tide: 0.5, ridge: 84, perSquare: 0.2 } as const;
 export const BEACH_STAND: Flat = [-60, 14];
@@ -34,23 +33,6 @@ export function coastHeight(x: number, z: number): number {
   return -2.5 + (wild + 2.5) * banks;
 }
 
-export const COAST_RULES: BiomeRules = {
-  borders: [],
-  elements: {
-    stack: { room: { stem: 9, spread: 9, from: 0, to: 22 }, suits: [({ wet }) => wet >= 1] },
-    stone: { room: { stem: 1.2, spread: 1.2, from: 0, to: 0.9 }, suits: [({ slope }) => slope < 1.2] },
-    autumn: { room: { stem: 0.4, spread: 2.5, from: 2.4, to: 9.5 }, suits: [({ wet }) => wet < 0.5, ({ slope }) => slope < 1.2] },
-    conifer: { room: { stem: 0.4, spread: PINE_REACH, from: 1, to: 15 }, suits: [({ wet }) => wet < 0.5, ({ slope }) => slope < 1.8] },
-  },
-};
-
-export const MEADOW_RULES: BiomeRules = {
-  borders: [],
-  elements: {
-    boulder: { room: { stem: 0.9, spread: 0.9, from: 0, to: 0.7 }, suits: [({ slope }) => slope < 1] },
-    bloom: { room: { stem: 0.16, spread: 0.3, from: 0.2, to: 0.7 }, suits: [({ slope }) => slope < 1] },
-  },
-};
 export const MEADOW = { half: 78, reach: 34 } as const;
 
 export const insideForest = (x: number, z: number): number => Math.hypot(x - MEADOW_STAND[0], (z - MEADOW_STAND[1]) * 1.15) - MEADOW.reach;
