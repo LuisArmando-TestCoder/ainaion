@@ -59,7 +59,7 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70 },
+  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70, mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
@@ -641,10 +641,12 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   }
   let p = up * FILM_RADIUS;
   let rings = rippleWave(p, up);
-  let n = normalize(up - rings.slope * ${f(SALT_MIRROR.ringStrength)});
+  let onFilm = vec3f(local.x, frame.camera.w * ${f(ROOTS_LOOK.salt.swell.drifts)}, local.z) / ${f(ROOTS_LOOK.salt.swell.metres)};
+  let swell = vec2f(grainAt(onFilm + vec3f(0.31, 0.0, 0.0)) - grainAt(onFilm - vec3f(0.31, 0.0, 0.0)), grainAt(onFilm + vec3f(0.0, 0.0, 0.31)) - grainAt(onFilm - vec3f(0.0, 0.0, 0.31))) * ${f(ROOTS_LOOK.salt.swell.slope)} / (1.0 + far / ${f(ROOTS_LOOK.salt.swell.calmsBy)});
+  let n = normalize(up - rings.slope * ${f(ROOTS_LOOK.salt.rings)} - roots.across.xyz * swell.x - roots.inward.xyz * swell.y);
   let mirrored = reflect(direction, n);
   let toward = normalize(mirrored + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(mirrored, up), 0.0));
-  let share = wet * filmShare(max(-dot(direction, n), 0.0)) * (1.0 - aloftShare());
+  let share = wet * mix(${f(ROOTS_LOOK.salt.mirrors)}, 1.0, filmShare(max(-dot(direction, n), 0.0))) * (1.0 - aloftShare());
   var shown = vec3f(0.0);
   if (frame.mirror.z < 1.0) {
     shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - frame.mirror.z);
