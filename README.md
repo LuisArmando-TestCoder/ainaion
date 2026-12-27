@@ -108,6 +108,15 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `gpu/roots-pass.ts` and `shaders/roots.wgsl.ts` draw it in place of the land, never beside it. `ROOTS_LOOK` holds the colours, the mist and the grass.
 - `npm run verify:roots -- folder` walks through the rift and the pass both ways; `npm run shot:roots -- folder entry,way30,hall` takes pictures. Tests: `tests/roots`, `tests/highland`, `tests/hollow`.
 
+## Rivers, rifts, paths and bridges
+
+- A river springs from the highest free ground of its country, and ants look for its way to the sea or into another river (`world/rivers/ants.ts`). The way is found once per seed and kept. `river-net.ts` lets it swing, gives it width, depth and speed from the water it carries, and turns every steep drop into a leap: a waterfall with a pool under it is a result, never a thing somebody places. The drawing follows Peytavie and others (2019), Leopold and Maddock (1953) and Vlachos (2010).
+- `world/slopes-land.ts` holds the mountains and the faults. A fault is an ordinary slope where it lifts little and a cliff where it lifts much; `world/rifts-land.ts` pulls the same kind of break open.
+- Paths do not use the ants. A walker chases one point after another, each a little further round, until it meets its own trail and bites its tail (`world/trails/trail-loops.ts`). Where the wood opens near a point, the point moves into that clearing (`world/clearings.ts`), so a path leads from one clearing to the next.
+- Where a path meets water or a rift it goes straight across, and a bridge is laid. `BRIDGE_LEVELS` picks it by the width of the gap: planks, rails, a timber arch, stone with towers, and a fortress over the great rift. `mesh/bridges/` builds them out of the same pieces as the works of the first planet.
+- All of it is found on whatever relief the recipe has before it, so another relief gives other rivers. `tests/rivers.test.ts` says whether they still hold, and `npm run verify:ways -- <folder>` photographs them.
+- `world/material-borders.ts` is the one table for the thin edge of another colour between two materials, for every planet.
+
 ## Hyperdrive
 
 - `world/relativity.ts` is the physics: where light comes from at speed (aberration), how its waves shift (Doppler) and Planck's law for its colour and brightness. `EYES` squeezes that range into a screen and is the place to change how bright, dim or red it gets. `verify:gpu` holds the shader to it.

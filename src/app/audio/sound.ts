@@ -2,7 +2,7 @@ import { length, type Vec3 } from '../../engine/math/index.ts';
 import { type GiantHeard, type LimbInWater, type Noise, WET_LIMBS } from '../../engine/physics/index.ts';
 import { createRng, type Rng } from '../../engine/rng/index.ts';
 import { type Duet, type SongName, type Told } from '../../engine/music/index.ts';
-import { type GroundKind, type Shrine, WHALES } from '../../engine/world/index.ts';
+import { type GroundKind, type RiverHeard, type Shrine, WHALES } from '../../engine/world/index.ts';
 import { audible, SPATIAL } from './falloff.ts';
 import { createFinalMix, createRoom, type FinalMix, noiseLevelAt, openEars } from './final-mix.ts';
 import { easeListening, type Ears, GLIDE_SECONDS, hear, moveTo, placedAt } from './placing.ts';
@@ -15,6 +15,7 @@ import { renderWater } from './bubbles.ts';
 import { createBatVoice, type HeardSqueak } from './bat-voice.ts';
 import { type CaveAir, CAVE_VOICE } from './cave-voice.ts';
 import { createEnclosedEcho, type EchoMix, HALL_ECHO } from './enclosed-echo.ts';
+import { createRiverVoice } from './river-voice.ts';
 import { type Pouring, POURING, pouringLevels } from './pouring-voice.ts';
 import { type Burst, burstsFor, grainsOf, isStep, type Softness, splashesAround, WIND_OVER } from './voices.ts';
 import { DRY_LIMB, limbSound, DEEP_TONE, dropLanding, splash, toneAt, WATER_STEPS, type WaterSound } from './water-voice.ts';
@@ -37,6 +38,7 @@ export interface Soundscape {
   readonly ship: ShipHeard;
   readonly water: Vec3 | null;
   readonly pouring: Pouring | null;
+  readonly rivers: readonly RiverHeard[];
   readonly cave: CaveAir | null;
   readonly echo: EchoMix | null;
   readonly whales: readonly HeardWhale[];
@@ -343,6 +345,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
   const chimeVoice = createChimeVoice(context, world, { ...echo, input: worldRinging });
   const snowChimes = createSnowChimeVoice(context, { dry: world, wet: worldRinging }, echo);
   const batVoice = createBatVoice(context, world);
+  const riverVoice = createRiverVoice(context, noise, random, world);
   let song: SongName = 'snow';
   let slowed = 0;
   return {
@@ -359,6 +362,7 @@ export function createSound(signal: AbortSignal, recordings: Recordings, context
       hearWhales(scape, seconds, now);
       blow(scape, now);
       spill(scape.pouring, now);
+      riverVoice.hear(scape.rivers, scape.ears.position, now);
       hearCave(scape.cave, now);
       ringOff(scape.echo, now);
       wade(scape.limbsInWater, scape.ears.position, scape.pouring !== null, seconds, now);

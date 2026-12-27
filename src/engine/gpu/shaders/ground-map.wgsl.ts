@@ -14,9 +14,13 @@ export const TREAD = {
   trailsSeen: [120, 220],
 } as const;
 
-export const trailsWgsl = ({ recipe: { biomes = {}, openings = [], woodsOpen }, seed }: PlanetPlan): string => `
-${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : [])], seed)}
+export const trailsWgsl = ({ recipe: { biomes = {}, openings = [], woodsOpen, trails }, seed }: PlanetPlan): string => `
+${declaredWgsl([...openings, ...(woodsOpen ? [woodsOpen] : []), ...(trails ? [trails.metres] : [])], seed)}
 fn trailMetresAt(direction: vec3f) -> f32 {
+${trails ? `  let walked = ${trails.metres.called}(direction);
+  if (walked >= 0.0) {
+    return walked${woodsOpen ? ` + (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)}` : ''};
+  }` : ''}
 ${hasWoods(biomes) ? `  let field = gradientNoiseDerivative3(direction * PLANET_RADIUS / ${f(WOODS.trailMetres)}, SEED + ${WOODS.trailSalt}u);
   let slope = length(field.yzw - direction * dot(field.yzw, direction)) / ${f(WOODS.trailMetres)};
   return abs(field.x) / max(slope, ${f(WOODS.trailFlattest)})${woodsOpen ? ` + (1.0 - ${woodsOpen.called}(direction)) * ${f(GROUND_MAP.reach)}` : ''};` : `  return ${f(GROUND_MAP.reach)};`}

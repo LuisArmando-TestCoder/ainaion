@@ -1,5 +1,6 @@
 /** @central The bare ground of any planet, on a real graphics card, without the rest of the world: `standOn` bakes it round the eyes, `measureTiles` compares what the shaders read there with what the being walks on, and `photograph` draws it. */
 import { bareSight } from './planet-sight.ts';
+import { brightestOf, pictureOf, readBack, wide } from './read-back.ts';
 import { cubeSphereWgsl, terrainFieldWgsl } from '../src/engine/gpu/shaders/terrain-field.wgsl.ts';
 import { commonWgsl } from '../src/engine/gpu/shaders/common.wgsl.ts';
 import { GRAIN_BINDINGS, heavensWgsl, LUT_BINDINGS_WGSL } from '../src/engine/gpu/shaders/heavens.wgsl.ts';
@@ -35,7 +36,6 @@ import { COMPARED } from './compared-planets.ts';
 const SEED = 7;
 const SAMPLES = 4096;
 const CLOSE_METRES = 45;
-const EXPOSURE = 0.2;
 
 const PLANETS = { large: buildPlanet(SEED, COMPARED.large), voluna: buildPlanet(SEED, COMPARED.voluna) } as const;
 type Stood = keyof typeof PLANETS;
@@ -83,15 +83,6 @@ const standOn = (on: Stood): Promise<Stage> => {
   return stage;
 };
 
-async function readBack(device: GPUDevice, size: number, copy: (encoder: GPUCommandEncoder, into: GPUBuffer) => void): Promise<ArrayBuffer> {
-  const into = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-  const encoder = device.createCommandEncoder();
-  copy(encoder, into);
-  device.queue.submit([encoder.finish()]);
-  await into.mapAsync(GPUMapMode.READ);
-  return into.getMappedRange().slice(0);
-}
-
 export async function measureTiles(name: string): Promise<{ readonly close: number; readonly farthest: number; readonly tiles: number }> {
   const sight = SIGHTS[name]!;
   const planet = PLANETS[sight.on];
@@ -130,9 +121,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   return { close: most(0), farthest: most(1), tiles: world.ground.pieces().length };
 }
 
-const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
-const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
-
 export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly drawn: number; readonly errors: readonly string[] }> {
   const sight = SIGHTS[name]!;
   const { device, world, terrain, errors } = await standOn(sight.on);
@@ -153,8 +141,6 @@ export async function photograph(name: string, width: number, height: number): P
   return { png: pictureOf(halves, bytesPerRow, width, height), triangles: drawn.triangles, drawn: drawn.chunks, errors };
 }
 
-const brightestOf = (halves: Uint16Array): number => halves.reduce((most, half, index) => (index % 4 === 3 ? most : Math.max(most, wide(half))), 0);
-
 function edgeRowsOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): number {
   const brightest = brightestOf(halves);
   const widths = Array.from({ length: width }, (_, column) => {
@@ -165,18 +151,6 @@ function edgeRowsOf(halves: Uint16Array, bytesPerRow: number, width: number, hei
     return most > brightest / 4 ? inside - outside : 0;
   }).filter((rows) => rows > 0).sort((one, other) => one - other);
   return widths[Math.floor(widths.length / 2)] ?? Infinity;
-}
-
-function pictureOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): string {
-  const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  const pen = canvas.getContext('2d')!;
-  const picture = pen.createImageData(width, height);
-  for (let at = 0; at < width * height; at++) {
-    const from = (Math.floor(at / width) * bytesPerRow) / 2 + (at % width) * 4;
-    picture.data.set([shown(wide(halves[from]!)), shown(wide(halves[from + 1]!)), shown(wide(halves[from + 2]!)), 255], at * 4);
-  }
-  pen.putImageData(picture, 0, 0);
-  return canvas.toDataURL('image/png');
 }
 
 const THINGS_ALOFT = {

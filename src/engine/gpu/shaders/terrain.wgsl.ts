@@ -17,6 +17,7 @@ import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { GROUND_FINISHED_WGSL, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
+import { materialBordersWgsl } from '../../world/material-borders.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
@@ -59,6 +60,7 @@ ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${GROUND_PALETTE_WGSL}
 ${groundMapWgsl(plan)}
+${materialBordersWgsl(plan.recipe.borders)}
 ${SAND_GRASS_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
@@ -217,7 +219,7 @@ const RIPPLE_BEND_FREQUENCY = ${R.bendFrequency.toFixed(3)};
 const RIPPLE_FINE_BEND = ${R.fineBendAmplitude.toFixed(3)};
 const RIPPLE_FINE_BEND_FREQUENCY = ${R.fineBendFrequency.toFixed(3)};
 const RIPPLE_STEEP_BEND = ${R.steepBendShare.toFixed(3)};
-const FACETS_SINK_BEYOND: f32 = 40.0;
+const FACETS_SINK_BEYOND: f32 = ${isTiled(plan.recipe.shape) ? '0.0' : '40.0'};
 const RIPPLE_STEEP_START = ${R.steepStart.toFixed(3)};
 const RIPPLE_STEEP_END = ${R.steepEnd.toFixed(3)};
 const RIPPLE_STEEP_DOWNHILL = ${R.steepDownhillShare.toFixed(3)};
@@ -431,7 +433,9 @@ ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   let crust = saltCrust(up, salt, metresPerPixel, tone);
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);
-  let albedo = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, salt);
+  let blended = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, salt);
+  let bare = (1.0 - salt) * (1.0 - tended.a);
+  let albedo = bordered(blended, sand * bare, rock * bare, meadow * bare, snow * bare, salt, (1.0 - grown) * meadow * bare);
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
 ${GROUND_FINISHED_WGSL}

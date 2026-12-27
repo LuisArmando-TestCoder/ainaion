@@ -3,6 +3,7 @@ import type { Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { createTileBook, GROUND_TILES, isTiled, tileBounds, TILE_HEADER } from '../world/ground-tiles.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { riverRowsIfAny } from './line-rows.ts';
 import { BAKE_WORKGROUP, bakeWgsl } from './height-bake.ts';
 import { SURFACE_WORDS, surfaceBakeWgsl } from './surface-bake.ts';
 
@@ -27,7 +28,7 @@ interface Bake {
   readonly buffers: readonly GPUBuffer[];
 }
 
-function createBaker(device: GPUDevice, bakes: readonly Bake[]): (points: number, todo?: GPUBufferBinding) => void {
+function createBaker(device: GPUDevice, bakes: readonly Bake[], lines: readonly GPUBindGroupEntry[]): (points: number, todo?: GPUBufferBinding) => void {
   const ready = bakes.map(({ label, code, buffers }) => ({ buffers, pipeline: device.createComputePipeline({ label, layout: 'auto', compute: { module: device.createShaderModule({ label, code }), entryPoint: 'main' } }) }));
   return (points, todo) => {
     const encoder = device.createCommandEncoder();
@@ -35,7 +36,7 @@ function createBaker(device: GPUDevice, bakes: readonly Bake[]): (points: number
       const resources: readonly GPUBufferBinding[] = [...buffers.map((buffer) => ({ buffer })), ...(todo ? [todo] : [])];
       const pass = encoder.beginComputePass();
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: resources.map((resource, binding) => ({ binding, resource })) }));
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [...resources.map((resource, binding) => ({ binding, resource })), ...lines] }));
       pass.dispatchWorkgroups(Math.ceil(points / BAKE_WORKGROUP));
       pass.end();
     }
@@ -53,7 +54,7 @@ export function createGroundStore(device: GPUDevice, plan: PlanetPlan): GroundSt
   const bake = createBaker(device, [
     { label: 'height bake', code: bakeWgsl(plan), buffers: [heights] },
     { label: 'surface bake', code: surfaceBakeWgsl(plan), buffers: [heights, surface] },
-  ]);
+  ], riverRowsIfAny(device, plan));
   if (!tiled) {
     bake(points);
     const pieces = Array.from({ length: chunkCount }, (_, index) => ({ index, center: chunkCenter(index), angularRadius: chunkAngularRadius(index) }));

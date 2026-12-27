@@ -1,5 +1,6 @@
 /** @central Bakes, once per planet, the height up to which evening mist may fill every place: the average of the land around it. VALLEY_MIST holds the measures; VALLEY_LID_WGSL reads the result, and shares its layout with the bake so that the edges of the six faces meet. */
 import { heightWgsl, type PlanetPlan } from '../world/planet-recipe.ts';
+import { riverRowsIfAny } from './line-rows.ts';
 import { computePipeline } from './late-pipeline.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { worldWgsl } from '../world/world.wgsl.ts';
@@ -62,7 +63,7 @@ export function createValleyLids(device: GPUDevice, plan: PlanetPlan): ValleyLid
       if (isBaked) return;
       isBaked = true;
       pass.setPipeline(pipeline.now);
-      pass.setBindGroup(0, device.createBindGroup({ label, layout: pipeline.now.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }] }));
+      pass.setBindGroup(0, device.createBindGroup({ label, layout: pipeline.now.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }, ...riverRowsIfAny(device, plan)] }));
       pass.dispatchWorkgroups(Math.ceil(size / WORKGROUP), Math.ceil(size / WORKGROUP), FACES);
     },
   };

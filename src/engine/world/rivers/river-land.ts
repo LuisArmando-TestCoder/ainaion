@@ -1,0 +1,164 @@
+/** @central How rivers lie in the land. `riversIn` finds them on the ground the other landforms leave, once for each seed, and gives a recipe what it needs: `level` digs the bed, lays a low bank beside the water and lets it rise gently until it is the land again, the farther the higher that land stands, but quickly beside a fall, so its cliff stays as narrow as the fall needs; `cover` bares the bed and a frayed edge of it, and `dry` is 0 in and close to the water, for whatever must not grow there; `far` is 0 near it, for what must not break the ground there. `riverAt` answers for one place: how far the water is, how deep, and where it runs. */
+import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
+import { gradientNoise3 } from '../noise.ts';
+import { heightOf, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
+import { type Country, countryWgsl, directionIn, flatIn } from './country.ts';
+import { type LineIndex, lineIndexOf, type LinePoint, type NearLine } from './line-index.ts';
+import { growRivers, type RiverNet } from './river-net.ts';
+
+export const RIVER_LAND = { reach: 46, bank: { rises: 0.35, over: 2.4 }, blends: { from: 6, perMetre: 3.2, most: 44, byFalls: 0.5, fallsWithin: 26 }, round: 0.8, bare: { from: -1.6, to: 1.5, frays: 1.1, frayMetres: 7 }, keepsOff: [0.6, 1.8], farFrom: [12, 44] } as const;
+
+export interface AtRiver {
+  readonly toBank: number;
+  readonly half: number;
+  readonly deep: number;
+  readonly level: number;
+  readonly speed: number;
+  readonly toward: Vec3;
+}
+
+export interface RiverFalling {
+  readonly lip: Vec3;
+  readonly toward: Vec3;
+  readonly half: number;
+  readonly drop: number;
+  readonly speed: number;
+  readonly deep: number;
+  readonly pool: { readonly level: number; readonly half: number; readonly deep: number };
+}
+
+export interface RiverLand {
+  readonly country: Country;
+  readonly level: Reshape;
+  readonly cover: Reading;
+  readonly dry: Reading;
+  readonly far: Reading;
+  readonly rowsOf: (seed: number) => Float32Array<ArrayBuffer>;
+  readonly netOf: (seed: number) => RiverNet;
+  readonly riverAt: (up: Vec3, seed: number) => AtRiver | undefined;
+  readonly fallsOf: (seed: number) => readonly RiverFalling[];
+}
+
+export interface RiverCountry {
+  readonly country: Country;
+  readonly isOpen: (up: Vec3) => boolean;
+}
+
+const L = RIVER_LAND;
+const f = (value: number): string => value.toFixed(7);
+const FIELD = { level: 2, half: 3, deep: 4, speed: 5, byFall: 7 } as const;
+
+function pointsOf(line: RiverNet['lines'][number]): readonly LinePoint[] {
+  const falls = line.filter(({ level }, index) => Math.max(level - (line[index + 1]?.level ?? level), (line[index - 1]?.level ?? level) - level) > 1);
+  return line.map(({ at: [x, z], level, half, deep, speed, white }): LinePoint => {
+    const toFall = falls.reduce((nearest, { at }) => Math.min(nearest, Math.hypot(at[0] - x, at[1] - z)), Infinity);
+    return [x, z, level, half, deep, speed, white, 1 - smoothstep(0, L.blends.fallsWithin, toFall)];
+  });
+}
+
+function shaped(height: number, { metres, at }: NearLine): number {
+  const [level, half, deep] = [at[FIELD.level], at[FIELD.half], at[FIELD.deep]];
+  if (metres < 0) return level - deep * Math.max(0, 1 - ((metres + half) / half) ** 2) ** L.round;
+  const bank = level + L.bank.rises * smoothstep(0, L.bank.over, metres);
+  const over = Math.min(L.blends.most, L.blends.from + L.blends.perMetre * Math.abs(height - level)) * (1 - (1 - L.blends.byFalls) * at[FIELD.byFall]);
+  return bank + (height - bank) * smoothstep(0, over, metres);
+}
+
+export function riversIn({ country, isOpen }: RiverCountry, before: Pick<PlanetRecipe, 'terrain' | 'landforms'>): RiverLand {
+  const wild = heightOf(before);
+  const { radius } = country;
+  const kept = new Map<number, { readonly net: RiverNet; readonly index: LineIndex }>();
+  const foundFor = (seed: number) => {
+    const known = kept.get(seed);
+    if (known) return known;
+    const net = growRivers({ country, seed, seaLevel: before.terrain.seaLevel, isOpen: (at) => isOpen(directionIn(country, at)), heightAt: (at) => wild(...scale(directionIn(country, at), radius), seed) });
+    const made = { net, index: lineIndexOf('River', net.lines.map((line) => pointsOf(line)), L.reach, (point) => point[FIELD.half], { field: FIELD.half }) };
+    kept.set(seed, made);
+    return made;
+  };
+  const nearTo = (up: Vec3, seed: number): NearLine | undefined => {
+    const flat = flatIn(country, up);
+    return flat && Math.max(Math.abs(flat[0]), Math.abs(flat[1])) < country.half + L.reach ? foundFor(seed).index.near(...flat) : undefined;
+  };
+  const wayOf = (up: Vec3, [x, z]: readonly [number, number]): Vec3 => normalize(cross(cross(up, add(scale(country.ahead, x), scale(country.aside, z))), up));
+  const bareAt = (up: Vec3, seed: number): number => {
+    const near = nearTo(up, seed);
+    if (!near || near.metres > L.bare.to + L.bare.frays) return 0;
+    const [x, y, z] = scale(up, radius / L.bare.frayMetres);
+    return 1 - smoothstep(L.bare.from, L.bare.to, near.metres + L.bare.frays * gradientNoise3(x, y, z, seed + 540));
+  };
+  const wgsl = (seed: number): string => `
+${countryWgsl(country)}
+${foundFor(seed).index.wgsl}
+fn riverNear(up: vec3f) -> NearRiver {
+  let place = flatInCountry(up);
+  if (max(abs(place.x), abs(place.y)) >= ${f(country.half + L.reach)}) {
+    return NearRiver(1e6, vec4f(0.0), vec4f(0.0));
+  }
+  return nearRiver(place);
+}
+
+fn alongRivers(height: f32, up: vec3f) -> f32 {
+  let near = riverNear(up);
+  if (near.metres >= ${f(L.reach)}) {
+    return height;
+  }
+  let level = near.first.z;
+  if (near.metres < 0.0) {
+    let across = (near.metres + near.first.w) / near.first.w;
+    return level - near.second.x * pow(max(1.0 - across * across, 0.0), ${f(L.round)});
+  }
+  let bank = level + ${f(L.bank.rises)} * smoothstep(0.0, ${f(L.bank.over)}, near.metres);
+  let over = min(${f(L.blends.most)}, ${f(L.blends.from)} + ${f(L.blends.perMetre)} * abs(height - level)) * (1.0 - ${f(1 - L.blends.byFalls)} * near.second.w);
+  return mix(bank, height, smoothstep(0.0, over, near.metres));
+}
+
+fn baredByRivers(up: vec3f) -> f32 {
+  let near = riverNear(up);
+  if (near.metres > ${f(L.bare.to + L.bare.frays)}) {
+    return 0.0;
+  }
+  return 1.0 - smoothstep(${f(L.bare.from)}, ${f(L.bare.to)}, near.metres + ${f(L.bare.frays)} * gradientNoise3(up * ${f(radius / L.bare.frayMetres)}, ${(seed + 540) >>> 0}u));
+}
+
+fn offRivers(up: vec3f) -> f32 {
+  return smoothstep(${L.keepsOff.map(f).join(', ')}, riverNear(up).metres);
+}
+
+fn farFromRivers(up: vec3f) -> f32 {
+  return smoothstep(${L.farFrom.map(f).join(', ')}, riverNear(up).metres);
+}
+`;
+  return {
+    country,
+    rowsOf: (seed) => foundFor(seed).index.rows,
+    netOf: (seed) => foundFor(seed).net,
+    level: twin('alongRivers', (height, up, seed) => {
+      const near = nearTo(up, seed);
+      return near ? shaped(height, near) : height;
+    }, wgsl),
+    cover: twin('baredByRivers', bareAt, wgsl),
+    dry: twin('offRivers', (up, seed) => {
+      const near = nearTo(up, seed);
+      return near ? smoothstep(...L.keepsOff, near.metres) : 1;
+    }, wgsl),
+    far: twin('farFromRivers', (up, seed) => {
+      const near = nearTo(up, seed);
+      return near ? smoothstep(...L.farFrom, near.metres) : 1;
+    }, wgsl),
+    riverAt: (up, seed) => {
+      const near = nearTo(up, seed);
+      return near && { toBank: near.metres, half: near.at[FIELD.half], deep: near.at[FIELD.deep], level: near.at[FIELD.level], speed: near.at[FIELD.speed], toward: wayOf(up, near.along) };
+    },
+    fallsOf: (seed) => {
+      const { lines, falls } = foundFor(seed).net;
+      return falls.map(({ river, lip, drop }) => {
+        const [top, foot] = [lines[river]![lip]!, lines[river]![lip + 1]!];
+        const pool = lines[river]!.slice(lip + 1, lip + 7).reduce((widest, point) => (point.half > widest.half ? point : widest));
+        const up = directionIn(country, top.at);
+        return { lip: scale(up, radius + top.level), toward: wayOf(up, [foot.at[0] - top.at[0], foot.at[1] - top.at[1]]), half: top.half, drop, speed: top.speed, deep: top.deep, pool: { level: foot.level, half: pool.half, deep: pool.deep } };
+      });
+    },
+  };
+}

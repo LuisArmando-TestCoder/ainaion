@@ -1,9 +1,12 @@
-/** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written. `openings` lists where the ground is not drawn, because something else is shown through it. `sky` holds what hangs over the planet, `sunlight` the colour of its sun above the air, and `places` names the spots where a menu may set one down: on the ground, or `above` metres over the height that counts as zero when there are storeys to choose from. The recipes themselves stand in planets/, one file to a planet. */
+/** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written, and a twin that calls others on the card names them in `uses`, so each is declared once. `openings` lists where the ground is not drawn, because something else is shown through it. `sky` holds what hangs over the planet, `sunlight` the colour of its sun above the air, and `places` names the spots where a menu may set one down: on the ground, or `above` metres over the height that counts as zero when there are storeys to choose from. The recipes themselves stand in planets/, one file to a planet. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
+import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
 import type { Cloudscape } from './cloudscape.ts';
 import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
 import type { VegetationLayers } from './vegetation-layers.ts';
+import type { RiverLand } from './rivers/river-land.ts';
+import type { TrailLand } from './trails/trail-land.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import type { BiomeTable, PlanetShape, TerrainTable } from './terrain-params.ts';
 import { type Field, terrainOf } from './terrain.ts';
@@ -14,12 +17,19 @@ interface Twin<Measure> {
   readonly measure: Measure;
   readonly called: string;
   readonly wgsl: (seed: number) => string;
+  readonly uses: readonly Twin<unknown>[];
 }
 
 export type Reshape = Twin<(value: number, up: Vec3, seed: number) => number>;
 export type Reading = Twin<(up: Vec3, seed: number) => number>;
 
-export const twin = <Measure>(called: string, measure: Measure, wgsl: (seed: number) => string): Twin<Measure> => ({ called, measure, wgsl });
+export const twin = <Measure>(called: string, measure: Measure, wgsl: (seed: number) => string, uses: readonly Twin<unknown>[] = []): Twin<Measure> => ({ called, measure, wgsl, uses });
+
+export const shareOfBoth = (called: string, one: Reading, other: Reading): Reading => twin(called, (up, seed) => one.measure(up, seed) * other.measure(up, seed), () => `
+fn ${called}(up: vec3f) -> f32 {
+  return ${one.called}(up) * ${other.called}(up);
+}
+`, [one, other]);
 
 export interface Closing {
   readonly from: number;
@@ -62,6 +72,7 @@ export interface PlanetRecipe {
   readonly cover: GroundCover;
   readonly meadow: MeadowPaint;
   readonly grounds?: readonly GroundTone[];
+  readonly borders?: Partial<Readonly<Record<BorderedMaterial, MaterialBorder>>>;
   readonly growsOverSea: number;
   readonly mechanics: Mechanics;
   readonly hasGardens: boolean;
@@ -75,6 +86,9 @@ export interface PlanetRecipe {
   readonly places: (seed: number) => NamedPlaces;
   readonly woodsOpen?: Reading;
   readonly layers?: VegetationLayers;
+  readonly clearings?: Reading;
+  readonly rivers?: RiverLand;
+  readonly trails?: TrailLand;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 
@@ -91,7 +105,9 @@ export const reshapedWgsl = (steps: readonly Reshape[], value: string, up: strin
 
 export const mostOfWgsl = (readings: readonly Reading[], up: string): string => readings.reduce((most, { called }) => (most === '0.0' ? `${called}(${up})` : `max(${most}, ${called}(${up}))`), '0.0');
 
-export const declaredWgsl = (twins: readonly Twin<unknown>[], seed: number): string => [...new Set(twins.map(({ wgsl }) => wgsl(seed)))].join('\n');
+const everyTwin = (twins: readonly Twin<unknown>[]): readonly Twin<unknown>[] => twins.flatMap((one) => [...everyTwin(one.uses), one]);
+
+export const declaredWgsl = (twins: readonly Twin<unknown>[], seed: number): string => [...new Set(everyTwin(twins).map(({ wgsl }) => wgsl(seed)))].join('\n');
 
 export function heightOf({ terrain, landforms }: Pick<PlanetRecipe, 'terrain' | 'landforms'>): Field {
   const { wildHeight } = terrainOf(terrain);

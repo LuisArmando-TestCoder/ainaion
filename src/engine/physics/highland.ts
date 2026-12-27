@@ -1,4 +1,4 @@
-/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
+/** @central The land of stone roots as the being meets it. Storeys of stone hang over one another there, so the being is attended to before each step and the ground is asked for at its own height. A bridge is one more storey: whoever stands under it stays under it. Low stone overhead stops a leap, and the mist bears whoever falls: no fall is faster than HIGHLAND.falls allows, and over the floor of the deep it slows until the feet come down gently. */
 import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { landReachesIn } from '../world/planets/voluna.ts';
@@ -54,7 +54,7 @@ function riftTopAt(x: number, z: number): number {
   return -Infinity;
 }
 
-export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, deckAt: (up: Vec3) => number = () => -Infinity): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const { near, underfoot, tall, falls, lookStep, edge, wall } = HIGHLAND;
@@ -90,6 +90,11 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number):
 
   const isPast = (x: number, z: number): boolean => x < min[0] + edge || x > max[0] - edge || z > max[2] - edge || z < min[2] + edge;
   const under = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
+    const land = landAt(direction, standing);
+    const deck = deckAt(normalize(direction));
+    return deck > land.radius && deck < length(standing) + ROOT_GROUND.headroom ? { radius: deck } : land;
+  };
+  const landAt = (direction: Vec3, standing: Vec3): { readonly radius: number } => {
     const up = normalize(direction);
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));

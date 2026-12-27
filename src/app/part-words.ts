@@ -45,6 +45,7 @@ const WORDS = {
   'held book': 'libro in le mano',
   'hyperdrive': 'hypersalto',
   'mountain works': 'obras del montania',
+  rivers: 'aqua currente',
   'temples': 'templos',
   'caves': 'cavernas',
   'stone roots': 'radices de petra',

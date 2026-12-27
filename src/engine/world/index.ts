@@ -11,6 +11,8 @@ export * from './flora.ts';
 export * from './vegetation-layers.ts';
 export { createWoods, type PlanetWoods, STORYBOOK_BIOMES, STORYBOOK_LAYERS, WOODS } from './woodland/index.ts';
 export * from './forest.ts';
+export { type AtRiver, directionIn, listenToRivers, type RiverHeard, type RiverFalling, type RiverLand, type RiverNet, RIVER_LAND, RIVERS } from './rivers/index.ts';
+export * from './slopes-land.ts';
 export * from './rock-shapes.ts';
 export * from './rocks.ts';
 export * from './mount.ts';

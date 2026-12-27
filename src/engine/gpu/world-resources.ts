@@ -8,6 +8,8 @@ import type { WindTexture } from './wind-texture.ts';
 import { SHADE_VOLUME } from '../mesh/sanctuary/model.ts';
 import { CASTER_FLOATS } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
+import { riverRows, trailRows } from './line-rows.ts';
+import { LINE_ROWS } from '../world/rivers/line-index.ts';
 import { createGroundStore, type GroundStore } from './ground-bake.ts';
 import { GIANT_PRINT_FLOATS } from '../world/giant-print.ts';
 import { RIPPLE_SLOTS } from '../world/ripple-params.ts';
@@ -65,11 +67,13 @@ export function createWorldResources(device: GPUDevice, planet: PlanetPlan, fram
       { binding: 16, visibility, texture: { sampleType: 'depth' } },
       { binding: 17, visibility, texture: { sampleType: 'float' } },
       { binding: 18, visibility, buffer: { type: 'read-only-storage' } },
+      ...Object.values(LINE_ROWS).map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } })),
     ],
   });
   const standingOn = (plan: PlanetPlan, texels: GroundMap['texels']): WorldResources => {
     const ground = createGroundStore(device, plan);
     const map = groundPicture(device, texels);
+    const lines = [riverRows(device, plan), trailRows(device, plan)];
     const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
       layout,
       entries: [
@@ -92,6 +96,7 @@ export function createWorldResources(device: GPUDevice, planet: PlanetPlan, fram
         { binding: 16, resource: meadow },
         { binding: 17, resource: passing.clouds },
         { binding: 18, resource: { buffer: map } },
+        ...lines,
       ],
     });
     const groups = sands.map((sand) => groupWith(sand, passing.meadow));

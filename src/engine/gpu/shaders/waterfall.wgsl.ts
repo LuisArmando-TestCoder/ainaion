@@ -29,7 +29,7 @@ fn veilGlow(againstSun: f32) -> f32 {
 fn poolWaves(toLine: f32, seconds: f32, at: vec2f) -> f32 {
   let warp = noise(vec3f(at * 0.45, seconds * 0.5)) * 5.0;
   let wave = 0.5 + 0.5 * sin(toLine * ${f(L.waves)} * 2.0 - seconds * ${f(L.travels)} + warp);
-  return pow(wave, 2.0) * exp(-toLine * 0.11);
+  return wave * wave * exp(-toLine * 0.11);
 }
 
 fn poolWhite(toLine: f32, toRim: f32, seconds: f32, at: vec2f) -> f32 {

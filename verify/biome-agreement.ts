@@ -1,3 +1,4 @@
+import { riverRowsIfAny } from '../src/engine/gpu/line-rows.ts';
 import { biomeWgsl } from '../src/engine/gpu/shaders/biome.wgsl.ts';
 import { biomesOf, type Point } from '../src/engine/world/biome.ts';
 import type { PlanetPlan } from '../src/engine/world/planet-recipe.ts';
@@ -20,7 +21,7 @@ export async function measureBiomeAgreement(seed: number, planet: Compared = 'fi
   const plan = { recipe: COMPARED[planet], seed };
   const { biomeAt } = biomesOf(plan.recipe);
   const points = groundPoints(plan);
-  const gpu = await answeredOnCard(device, points, asRead(plan), 'weightsAt(p)');
+  const gpu = await answeredOnCard(device, points, asRead(plan), 'weightsAt(p)', riverRowsIfAny(device, plan));
   let weightError = 0;
   for (let i = 0; i < SAMPLES; i++) {
     const p: Point = [points[i * 4]!, points[i * 4 + 1]!, points[i * 4 + 2]!];

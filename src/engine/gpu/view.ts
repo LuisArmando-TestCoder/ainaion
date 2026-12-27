@@ -182,7 +182,7 @@ export interface RenderStats {
   readonly triangles: number;
 }
 
-export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'held book', 'hyperdrive', 'mountain works', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues'] as const;
+export const PASSES = ['sand', 'white side', 'grass scatter', 'terrain', 'sanctuaries', 'pits', 'figure', 'creatures', 'wendigo', 'giants', 'brea', 'embers', 'whales', 'grass blades', 'storm debris', 'occlusion', 'sky', 'glow tree', 'composite', 'portal', 'finish', 'ships', 'nightwings', 'great ship', 'ship interior', 'plumes', 'tree shade', 'trees', 'woods', 'rocks', 'butterflies', 'cloud shade', 'meadow shade', 'fog', 'lamp light', 'medusas', 'boats', 'timber', 'glider', 'held book', 'hyperdrive', 'mountain works', 'rivers', 'temples', 'caves', 'cave mouth', 'stone roots', 'snowfall', 'traces', 'clues'] as const;
 export type PassName = (typeof PASSES)[number];
 export type PartName = PassName | 'fog and choosing' | 'land, plants and beasts';
 

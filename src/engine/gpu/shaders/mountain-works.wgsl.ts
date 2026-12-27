@@ -20,6 +20,9 @@ export const WORK_LOOK = {
   clothGlow: 0.45,
   streaks: 0.28,
   grit: 0.2,
+  block: [0.95, 0.46],
+  slab: [1.05, 0.72],
+  joint: 0.022,
 } as const;
 
 const matter = (name: (typeof WORK_MATTERS)[number]): string => `${WORK_MATTERS.indexOf(name)}u`;
@@ -44,6 +47,20 @@ struct WorkOut {
   @location(4) @interpolate(flat) matter: u32,
   @location(5) @interpolate(flat) along: vec3f,
   @location(6) facing: vec3f,
+}
+
+fn masonryAt(p: vec3f, n: vec3f, paint: vec3f, pixel: f32, block: vec2f) -> vec3f {
+  let aside = normalize(vec3f(-n.z, 0.0, n.x) + vec3f(1e-4, 0.0, 0.0));
+  let isLevel = abs(n.y) > 0.8;
+  let wall = select(vec2f(dot(p, aside), p.y), p.xz, isLevel) / block;
+  let course = floor(wall.y);
+  let shifted = wall.x + 0.5 * course + 0.2 * f32(hash3(vec3i(i32(course), 3, 1), 580u) & 255u) / 255.0;
+  let own = f32(hash3(vec3i(i32(floor(shifted)), i32(course), 7), 581u) & 1023u) / 1023.0;
+  let inside = vec2f(0.5 - abs(fract(shifted) - 0.5), 0.5 - abs(fract(wall.y) - 0.5)) * block;
+  let ragged = 0.012 * gradientNoise3(p * 9.0, 582u);
+  let joint = 1.0 - smoothstep(${f(WORK_LOOK.joint * 0.4)}, ${f(WORK_LOOK.joint * 1.6)}, min(inside.x, inside.y) + ragged);
+  let stone = stoneAt(p + own * 11.0, n, paint, pixel) * mix(1.0, 0.76 + 0.48 * own, keptAt(block.y, pixel));
+  return stone * mix(1.0 - 1.2 * ${f(WORK_LOOK.joint)} / block.y, 1.0 - 0.62 * joint, keptAt(0.09, pixel));
 }
 
 @vertex
@@ -80,6 +97,11 @@ fn workFragment(in: WorkOut) -> @location(0) vec4f {
   } else if (in.matter == ${matter('plaster')}) {
     let streak = smoothstep(0.0, 0.6, gradientNoise3(in.local * vec3f(3.4, 0.35, 3.4), 323u));
     albedo *= 1.0 - ${f(WORK_LOOK.streaks)} * streak + 0.06 * gradientNoise3(in.local * 6.0, 324u) * near;
+  } else if (in.matter == ${matter('brick')}) {
+    let wall = masonryAt(in.local, normalize(in.facing), albedo, max(length(pixel.right), length(pixel.down)), vec2f(${f(WORK_LOOK.block[0])}, ${f(WORK_LOOK.block[1])}));
+    return vec4f(litSurface(in.world, n, wall, 1.0), 1.0);
+  } else if (in.matter == ${matter('paving')}) {
+    albedo = masonryAt(in.local.yxz, vec3f(1.0, 0.0, 0.0), albedo, max(length(pixel.right), length(pixel.down)), vec2f(${f(WORK_LOOK.slab[0])}, ${f(WORK_LOOK.slab[1])}));
   } else if (in.matter == ${matter('wood')}) {
     let aged = agedWood(in.local, normalize(in.facing), in.along, albedo, 0.85, 0.0, pixel);
     return vec4f(drySurface(in.world, n, aged.colour, 1.0), 1.0);

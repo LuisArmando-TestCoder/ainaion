@@ -21,7 +21,7 @@ export function groundPoints({ recipe, seed }: PlanetPlan): Float32Array {
   return points;
 }
 
-export async function answeredOnCard(device: GPUDevice, points: Float32Array, declarations: string, answer: string): Promise<Float32Array> {
+export async function answeredOnCard(device: GPUDevice, points: Float32Array, declarations: string, answer: string, lines: readonly GPUBindGroupEntry[] = []): Promise<Float32Array> {
   const module = device.createShaderModule({
     code: `${declarations}
 @group(0) @binding(0) var<storage, read> points: array<vec4f>;
@@ -42,7 +42,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);
-  pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } }] }));
+  pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } }, ...lines] }));
   pass.dispatchWorkgroups(Math.ceil(SAMPLES / 64));
   pass.end();
   encoder.copyBufferToBuffer(output, 0, readback, 0, points.byteLength);

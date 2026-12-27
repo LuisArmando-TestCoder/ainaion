@@ -1,0 +1,133 @@
+/** @central The rivers, falls, paths and bridges of Voluna on a graphics card, with the ground under them and without the rest of the world. Every sight is found in the river net and in the paths themselves, so it follows them when they change: the tallest fall, a reach of the longest river, its mouth, and the longest bridge of every level. */
+import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
+import { createBridgeShelf } from '../src/engine/gpu/bridge-works.ts';
+import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
+import { FRAME } from '../src/engine/gpu/frame-layout.ts';
+import { compiled } from '../src/engine/gpu/late-pipeline.ts';
+import { createMountainWorksPass } from '../src/engine/gpu/mountain-works-pass.ts';
+import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
+import { createRiverPass } from '../src/engine/gpu/river-pass.ts';
+import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
+import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
+import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
+import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
+import { add, cross, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import type { BridgeName } from '../src/engine/world/bridges/index.ts';
+import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
+import { createGroundMap } from '../src/engine/world/ground-map.ts';
+import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { directionIn } from '../src/engine/world/rivers/index.ts';
+import { VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
+import { bareSight } from './planet-sight.ts';
+import { pictureOf, readBack } from './read-back.ts';
+
+const SEED = WORLD_SEED;
+const SECONDS = 3.7;
+const planet = buildPlanet(SEED, VOLUNA_OF_THE_WORLD);
+const rivers = planet.recipe.rivers!;
+const trails = planet.recipe.trails!;
+
+type Along = readonly [ahead: number, aside: number, high: number];
+
+interface Sight {
+  readonly eye: Vec3;
+  readonly target: Vec3;
+}
+
+const level = (way: Vec3, at: Vec3): Vec3 => normalize(cross(cross(normalize(at), way), normalize(at)));
+
+function sightFrom(at: Vec3, toward: Vec3, from: Along, to: Along): Sight {
+  const way = level(toward, at);
+  const aside = cross(way, normalize(at));
+  const placed = ([front, side, high]: Along): Vec3 => {
+    const up = normalize(add(at, add(scale(way, front), scale(aside, side))));
+    return scale(up, surfaceRadius(planet, up) + high);
+  };
+  return { eye: placed(from), target: placed(to) };
+}
+
+function onRiver(share: number, from: Along, to: Along): Sight {
+  const line = rivers.netOf(SEED).lines.reduce((longest, next) => (next.length > longest.length ? next : longest));
+  const index = Math.floor(share * (line.length - 3));
+  const [at, next] = [line[index]!, line[index + 2]!].map((point) => scale(directionIn(rivers.country, point.at), planet.recipe.shape.radius)) as [Vec3, Vec3];
+  return sightFrom(at, sub(next, at), from, to);
+}
+
+function onFall(from: (drop: number) => Along, to: (drop: number) => Along): Sight {
+  const { lip, toward, drop } = rivers.fallsOf(SEED).reduce((tallest, next) => (next.drop > tallest.drop ? next : tallest));
+  return sightFrom(lip, toward, from(drop), to(drop));
+}
+
+function onBridge(name: BridgeName, from: (long: number) => Along, to: Along): Sight {
+  const { foot, ahead, long } = trails.bridgesOf(SEED).filter(({ level: { name: called } }) => called === name).reduce((longest, next) => (next.long > longest.long ? next : longest));
+  const { eye } = sightFrom(foot, ahead, from(long), to);
+  return { eye, target: add(foot, add(scale(ahead, to[0]), scale(normalize(foot), to[2]))) };
+}
+
+const besideBridge = (long: number): Along => [-0.62 * long, 0.4 * long, 2 + 0.08 * long];
+
+const SIGHTS: Readonly<Record<string, () => Sight>> = {
+  fall: () => onFall((drop) => [1.5 * drop + 9, 9, 2.2], (drop) => [0, 0, -0.45 * drop]),
+  lip: () => onFall(() => [-15, 5, 2.6], () => [10, 0, 0]),
+  source: () => onRiver(0.01, [-6, 5, 1.7], [10, 0, 0]),
+  river: () => onRiver(0.7, [-10, 7, 1.8], [12, -1, 0]),
+  mouth: () => onRiver(0.98, [-16, 10, 6], [22, 0, 0]),
+  above: () => onRiver(0.5, [-150, 40, 130], [40, 0, 0]),
+  mountains: () => onRiver(0.6, [0, 60, 14], [-220, 0, 12]),
+  planks: () => onBridge('planks', besideBridge, [0, 0, 0.6]),
+  railed: () => onBridge('railed', besideBridge, [0, 0, 0.6]),
+  arched: () => onBridge('arched', besideBridge, [0, 0, 0.6]),
+  stone: () => onBridge('stone', besideBridge, [0, 0, 0.6]),
+  fortress: () => onBridge('fortress', (long) => [-0.68 * long, 0.18 * long, 26], [0, 0, 12]),
+  gate: () => onBridge('fortress', (long) => [-0.5 * long - 42, 5, 2], [-150, 0, 11]),
+};
+
+async function setTheStage() {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter.');
+  const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize } });
+  const errors: string[] = [];
+  device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
+  const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
+  const terrain = createTerrainPass(device, world, planet);
+  const works = createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED));
+  const water = createRiverPass(device, world, planet);
+  device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
+  await compiled(device);
+  return { device, world, terrain, works, water, errors };
+}
+
+let stage: ReturnType<typeof setTheStage> | undefined;
+
+export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly built: number; readonly wet: number; readonly errors: readonly string[] }> {
+  const { device, world, terrain, works, water, errors } = await (stage ??= setTheStage());
+  const { eye: camera, target } = SIGHTS[name]!();
+  const { frame, viewProjection } = bareSight({ camera, forward: normalize(sub(target, camera)), up: normalize(camera), aspect: width / height, size: [width, height], seed: SEED });
+  frame[FRAME.offsets.camera! + 3] = SECONDS;
+  device.queue.writeBuffer(world.frame, 0, frame);
+  world.ground.attend(camera);
+  const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  let [built, wet] = [0, 0];
+  const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.6, 2.1, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+    terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+    built = works.draw(pass, { camera, viewProjection });
+    wet = water.draw(pass, { camera, viewProjection });
+    pass.end();
+    encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
+  }));
+  return { png: pictureOf(halves, bytesPerRow, width, height), built, wet, errors };
+}
+
+declare global {
+  interface Window {
+    waysStage?: { readonly sights: readonly string[]; readonly photograph: typeof photograph };
+  }
+}
+
+window.waysStage = { sights: Object.keys(SIGHTS), photograph };

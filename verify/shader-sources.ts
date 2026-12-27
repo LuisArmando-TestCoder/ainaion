@@ -101,6 +101,7 @@ import { woodMistPassWgsl } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
 import { WOOD_CAST_WGSL, woodDrawWgsl, woodStateWgsl } from '../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
 import { rockWgsl } from '../src/engine/gpu/shaders/rock.wgsl.ts';
+import { riverWgsl } from '../src/engine/gpu/shaders/river.wgsl.ts';
 import { templeWgsl } from '../src/engine/gpu/shaders/temple.wgsl.ts';
 import { sunShaftsWgsl } from '../src/engine/gpu/shaders/hall-shafts.wgsl.ts';
 import { hallDayWgsl } from '../src/engine/gpu/shaders/hall-day.wgsl.ts';
@@ -136,6 +137,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'hyperdrive sky': farSkyWgsl(plan),
   rocks: rockWgsl(plan),
   'mountain works': mountainWorksWgsl(plan),
+  rivers: riverWgsl(plan),
   temples: templeWgsl(plan),
   'hall shafts': sunShaftsWgsl(plan),
   'hall veils': HALL_VEILS_WGSL,

@@ -33,7 +33,18 @@ export interface MountainWorks {
 }
 
 export interface MountainWorksPass {
-  readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
+  readonly draw: (pass: GPURenderPassEncoder, view: Pick<FrameView, 'viewProjection' | 'camera'>) => number;
+}
+
+export interface StandingWork {
+  readonly mesh: Float32Array<ArrayBuffer>;
+  readonly foot: Vec3;
+  readonly ahead: Vec3;
+  readonly own: number;
+  readonly middle: Vec3;
+  readonly within: number;
+  readonly reach: number;
+  readonly onlyCasts?: boolean;
 }
 
 interface Work {
@@ -56,27 +67,30 @@ export const workVertexBuffer: GPUVertexBufferLayout = {
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x4' }],
 };
 
-export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
-  const meshes = [...(temple ? [temple.shell, temple.courts, temple.statue] : []), ...trails.map(trailWorks)];
-  const firstTrail = temple ? 3 : 0;
-  const label = 'mountain works';
-  const vertices = device.createBuffer({ label, size: meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+export function shelveWorks(device: GPUDevice, label: string, standing: readonly StandingWork[]): WorksShelf {
+  const meshes = [...new Set(standing.map(({ mesh }) => mesh))];
+  const vertices = device.createBuffer({ label, size: Math.max(WORK_VERTEX_FLOATS * 4, meshes.reduce((sum, mesh) => sum + mesh.byteLength, 0)), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   let offset = 0;
-  const ranges = meshes.map((mesh) => {
+  const ranges = new Map(meshes.map((mesh) => {
     device.queue.writeBuffer(vertices, offset, mesh);
     const range = { first: offset / (WORK_VERTEX_FLOATS * 4), count: mesh.length / WORK_VERTEX_FLOATS };
     offset += mesh.byteLength;
-    return range;
-  });
-  const placedWorks = [
-    ...(temple ? [{ foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, middle: temple.shrine.floor, within: 0, reach: 20, ...ranges[0]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[1]!, onlyCasts: true }, { foot: temple.foot, ahead: temple.ahead, own: 1, middle: temple.foot, within: 0, reach: 60, ...ranges[2]!, onlyCasts: true }] : []),
-    ...trails.map(({ sierra: { up, ahead } }, index) => ({ foot: scale(up, PLANET.radius), ahead, own: 0, middle: scale(up, PLANET.radius + 12), ...WORKS_SEEN.trail, ...ranges[index + firstTrail]!, onlyCasts: false })),
-  ];
-  const rows = new Float32Array(Math.max(1, placedWorks.length) * ROCK_INSTANCE_FLOATS);
-  placedWorks.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));
-  const placed = device.createBuffer({ label: 'placed mountain works', size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    return [mesh, range] as const;
+  }));
+  const works = standing.map(({ mesh, middle, within, reach, onlyCasts = false }): Work => ({ middle, within, reach, onlyCasts, ...ranges.get(mesh)! }));
+  const rows = new Float32Array(Math.max(1, standing.length) * ROCK_INSTANCE_FLOATS);
+  standing.forEach(({ foot, ahead, own }, index) => rows.set([...foot, 1, ...ahead, own], index * ROCK_INSTANCE_FLOATS));
+  const placed = device.createBuffer({ label: `placed ${label}`, size: rows.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(placed, 0, rows);
-  return { works: placedWorks, vertices, placed };
+  return { works, vertices, placed };
+}
+
+export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
+  const casting = (mesh: TempleMasses['shell'], { foot, ahead, own, reach }: Pick<StandingWork, 'foot' | 'ahead' | 'own' | 'reach'>): StandingWork => ({ mesh, foot, ahead, own, middle: foot, within: 0, reach, onlyCasts: true });
+  return shelveWorks(device, 'mountain works', [
+    ...(temple ? [casting(temple.shell, { foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, reach: 20 }), ...[temple.courts, temple.statue].map((mesh) => casting(mesh, { foot: temple.foot, ahead: temple.ahead, own: 1, reach: 60 }))] : []),
+    ...trails.map((trail): StandingWork => ({ mesh: trailWorks(trail), foot: scale(trail.sierra.up, PLANET.radius), ahead: trail.sierra.ahead, own: 0, middle: scale(trail.sierra.up, PLANET.radius + 12), ...WORKS_SEEN.trail })),
+  ]);
 }
 
 function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, isShown: (work: Work) => boolean): number {

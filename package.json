@@ -15,6 +15,7 @@
     "verify:gpu": "node scripts/verify-gpu.mjs",
     "verify:planet": "node scripts/verify-planet.mjs",
     "verify:woods": "node scripts/verify-woods.mjs",
+    "verify:ways": "node scripts/verify-ways.mjs",
     "verify:menu": "node scripts/verify-menu.mjs",
     "verify:classroom": "node scripts/verify-classroom.mjs",
     "verify:laboratory": "node scripts/build-laboratory.mjs && node scripts/verify-laboratory-layout.mjs && node scripts/verify-laboratory.mjs",

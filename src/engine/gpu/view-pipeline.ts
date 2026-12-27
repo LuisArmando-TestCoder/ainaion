@@ -27,6 +27,7 @@ import type { createCoastSeen } from '../world/woodland/coast-seen.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import type { AirLayer } from './air-layer.ts';
 import type { WoodPass } from './wood-pass.ts';
+import type { RiverPass } from './river-pass.ts';
 import type { GrassPass } from './grass-pass.ts';
 import type { PortalPass } from './portal-pass.ts';
 import type { MouthPass } from './mouth-pass.ts';
@@ -77,6 +78,8 @@ export interface ScenePasses {
   readonly beyondRoots: TerrainPass;
   readonly beyondBlades: readonly GrassPass[];
   readonly beyondWoods: WoodPass;
+  readonly beyondBridges: MountainWorksPass;
+  readonly beyondRivers: RiverPass;
   readonly beyondMist: AirLayer;
   readonly seesCoast: ReturnType<typeof createCoastSeen>;
   readonly sanctuaries: SanctuaryPass;
@@ -178,7 +181,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondMist, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -478,7 +481,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (!showsLand) return stone;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
       if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
-      return stone + land + (showsWoods ? beyondWoods.draw(pass) : 0);
+      const built = beyondBridges.draw(pass, looking) + beyondRivers.draw(pass, looking);
+      return stone + land + built + (showsWoods ? beyondWoods.draw(pass) : 0);
     }, roots.isInhabited)(shot);
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {

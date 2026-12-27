@@ -1,0 +1,158 @@
+/** @central The rivers, falls, paths and bridges of Voluna as a visitor finds them, and as they come out where the rift stands elsewhere. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { distanceBetween, normalize, scale } from '../src/engine/math/vec3.ts';
+import { bridgeMesh } from '../src/engine/mesh/bridges/index.ts';
+import { riverBody, RIVER_MESH } from '../src/engine/mesh/river-mesh.ts';
+import { BRIDGE_LEVELS, bridgeBetween, levelFor } from '../src/engine/world/bridges/index.ts';
+import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
+import { heightOf } from '../src/engine/world/planet-recipe.ts';
+import { volunaAt } from '../src/engine/world/planets/voluna.ts';
+import { RIFT_FRAME } from '../src/engine/world/roots/salar.ts';
+import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { crossingsOf, TRAIL_LOOPS } from '../src/engine/world/trails/index.ts';
+import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
+
+const MOST_LETTERS = 6000;
+const DEEPEST_CUT = 16;
+const LANDS = { 'the world': VOLUNA_OF_THE_WORLD, 'another rift': volunaAt(RIFT_FRAME) };
+const apart = ([ax, az]: readonly number[], [bx, bz]: readonly number[]): number => Math.hypot(ax! - bx!, az! - bz!);
+
+for (const [name, recipe] of Object.entries(LANDS)) {
+  const rivers = recipe.rivers!;
+  const trails = recipe.trails!;
+  const { lines, falls } = rivers.netOf(WORLD_SEED);
+  const web = trails.webOf(WORLD_SEED);
+  const bridges = trails.bridgesOf(WORLD_SEED);
+  const heightAt = heightOf(recipe);
+  const groundAt = (up: readonly [number, number, number]): number => heightAt(...scale(up, recipe.shape.radius), WORLD_SEED);
+
+  test(`${name}: the water never rises and the longest river meets the sea`, () => {
+    lines.forEach((line) => line.forEach(({ level }, index) => assert.ok(index === 0 || level <= line[index - 1]!.level + 1e-9, `${level} after ${line[index - 1]?.level}`)));
+    const longest = lines.reduce((most, line) => (line.length > most.length ? line : most));
+    assert.ok(longest.at(-1)!.level <= recipe.terrain.seaLevel + 0.05);
+  });
+
+  test(`${name}: every river springs higher than the next, and each ends in the sea or in another river`, () => {
+    lines.slice(1).forEach((line) => {
+      const end = line.at(-1)!;
+      const meets = lines.some((other) => other !== line && other.some(({ at, half }) => apart(at, end.at) < half + 12));
+      assert.ok(meets || end.level <= recipe.terrain.seaLevel + 0.05, `a river ends at ${end.level.toFixed(2)} m`);
+    });
+    assert.ok(lines.every((line) => line[0]!.level > 35), 'a river springs from low ground');
+  });
+
+  test(`${name}: every fall is a leap with a pool that is wider and deeper than the river over it`, () => {
+    assert.ok(falls.length >= 3);
+    rivers.fallsOf(WORLD_SEED).forEach(({ drop, half, deep, pool }) => {
+      assert.ok(drop >= 3);
+      assert.ok(pool.half > half && pool.deep > deep, `a fall of ${drop.toFixed(1)} m has no pool`);
+    });
+  });
+
+  test(`${name}: the bed lies under the water, the banks over it, and no bed is dug like a mine`, () => {
+    lines.forEach((line) => line.filter((_, index) => index % 9 === 4 && Math.abs((line[index + 1]?.level ?? 0) - line[index]!.level) < 0.5).forEach(({ at, level, deep }) => {
+      const bed = groundAt(directionIn(rivers.country, at));
+      assert.ok(bed < level && bed > level - deep - DEEPEST_CUT, `the bed lies at ${bed.toFixed(2)} under water at ${level.toFixed(2)}`);
+    }));
+  });
+
+  test(`${name}: every path bites its own tail or runs back into itself`, () => {
+    assert.ok(web.loops.length >= 5);
+    web.loops.forEach(({ line, bitesAt }) => assert.deepEqual(line.at(-1), line[bitesAt]));
+  });
+
+  test(`${name}: wherever a path meets water or a rift, a bridge carries it over`, () => {
+    const gapAt = (at: readonly [number, number]) => {
+      const up = directionIn(rivers.country, at);
+      return (rivers.riverAt(up, WORLD_SEED)?.toBank ?? Infinity) < TRAIL_LOOPS.bridge.stands ? up : undefined;
+    };
+    web.loops.forEach(({ line }) => line.forEach((at) => {
+      const up = gapAt(at);
+      if (up) assert.ok(bridges.some(({ foot, long }) => distanceBetween(foot, scale(up, Math.hypot(...foot))) < long), `a path wades at ${at.map(Math.round).join(', ')}`);
+    }));
+    assert.equal(bridges.length, web.crossings.length + 1);
+    assert.equal(bridges.at(-1)!.level.name, 'fortress');
+  });
+
+  test(`${name}: both ends of a bridge rest on the ground`, () => {
+    bridges.slice(0, -1).forEach(({ foot, ahead, long, level }) => [-1, 1].forEach((side) => {
+      const end = foot.map((value, axis) => value + ahead[axis]! * side * long * 0.5) as [number, number, number];
+      const ground = recipe.shape.radius + groundAt(normalize(end));
+      assert.ok(Math.abs(Math.hypot(...end) - ground) < long * TRAIL_LOOPS.bridge.leans + 0.5, `a ${level.name} bridge hangs ${(Math.hypot(...end) - ground).toFixed(2)} m off the ground`);
+    }));
+  });
+
+  test(`${name}: no shader carries the points of a net, each reads them from their buffer`, () => {
+    const written = [rivers.level, trails.metres].map((twin) => twin.wgsl(WORLD_SEED));
+    written.forEach((wgsl) => assert.ok(wgsl.length < MOST_LETTERS, `${wgsl.length} letters`));
+    assert.ok(rivers.rowsOf(WORLD_SEED).length > lines.flat().length * 8);
+    assert.ok(trails.rowsOf(WORLD_SEED).every(Number.isFinite));
+  });
+}
+
+test('the ants find the same rivers every time', () => {
+  const again = volunaAt(RIFT_OF_THE_WORLD);
+  assert.deepEqual(again.rivers!.netOf(WORLD_SEED).lines, VOLUNA_OF_THE_WORLD.rivers!.netOf(WORLD_SEED).lines);
+});
+
+test('the world has a bridge of every level, and each level is built of far more than the one before', () => {
+  const standing = new Set(VOLUNA_OF_THE_WORLD.trails!.bridgesOf(WORLD_SEED).map(({ level: { name } }) => name));
+  assert.deepEqual([...standing].toSorted(), BRIDGE_LEVELS.map(({ name }) => name).toSorted());
+  const triangles = [6, 13, 24, 55, 330].map((span) => {
+    const bridge = bridgeBetween([-span / 2, 4600, 0], [span / 2, 4600, 0], 24);
+    const { whole, fine } = bridgeMesh(bridge, 1);
+    assert.equal(bridge.level, levelFor(bridge.long));
+    return (whole.length + fine.length) / 30;
+  });
+  triangles.slice(1).forEach((count, index) => assert.ok(count > triangles[index]! * 1.4, `${count} triangles after ${triangles[index]}`));
+  assert.ok(triangles.at(-1)! > triangles[0]! * 50);
+});
+
+test('the paths lead from clearing to clearing, far more than a path that knew of none would', () => {
+  const { clearings, rivers, trails } = VOLUNA_OF_THE_WORLD;
+  const { half } = rivers!.country;
+  const openShare = (places: readonly (readonly [number, number])[]): number => places.filter((at) => clearings!.measure(directionIn(rivers!.country, at), WORLD_SEED) > 0.5).length / places.length;
+  const country = Array.from({ length: 10000 }, (_, index) => [(((index % 100) + 0.5) / 50 - 1) * half, ((Math.floor(index / 100) + 0.5) / 50 - 1) * half] as const);
+  const [everywhere, walked] = [country, trails!.webOf(WORLD_SEED).loops.flatMap(({ line }) => line)].map(openShare) as [number, number];
+  assert.ok(everywhere > 0.08 && everywhere < 0.3, `clearings open ${(everywhere * 100).toFixed(0)}% of the country`);
+  assert.ok(walked > everywhere * 1.5, `${(walked * 100).toFixed(0)}% of the paths against ${(everywhere * 100).toFixed(0)}% of the country`);
+});
+
+test('nothing grows into a bridge, and beside it the wood goes on', () => {
+  const { trails } = VOLUNA_OF_THE_WORLD;
+  trails!.bridgesOf(WORLD_SEED).forEach(({ foot, aside, level }) => {
+    const beside = (metres: number) => normalize([foot[0] + aside[0] * metres, foot[1] + aside[1] * metres, foot[2] + aside[2] * metres]);
+    assert.ok(!trails!.isClearOfBridges(beside(level.half + level.beside), 0.5, WORLD_SEED));
+    assert.ok(trails!.isClearOfBridges(beside(level.half + level.beside + 2), 0.5, WORLD_SEED));
+  });
+});
+
+test('a crossing begins on the last dry step and ends on the first dry one', () => {
+  const line = Array.from({ length: 12 }, (_, index) => [index * 2, 0] as const);
+  const crossings = crossingsOf(line, ([x]) => ({ toEdge: Math.abs(x - 11) - 4, along: [0, 1] }));
+  assert.deepEqual(crossings, [{ from: [4, 0], to: [18, 0] }]);
+});
+
+test('the water of a river is drawn as whole pieces, and falling water has fallen as far as its fall', () => {
+  const { corners, triangles, pieces } = riverBody(VOLUNA_OF_THE_WORLD.rivers!, WORLD_SEED);
+  assert.ok(corners.every(Number.isFinite));
+  assert.equal(pieces.reduce((sum, { count }) => sum + count, 0), triangles.length);
+  assert.ok(triangles.every((corner) => corner < corners.length / RIVER_MESH.floats));
+  const fallen = corners.reduce((most, value, index) => (index % RIVER_MESH.floats === 10 ? Math.min(most, value) : most), 0);
+  const tallest = Math.max(...VOLUNA_OF_THE_WORLD.rivers!.fallsOf(WORLD_SEED).map(({ drop }) => drop));
+  assert.ok(Math.abs(fallen + tallest) < 1e-3);
+});
+
+test('a river is heard from the nearest water and from both sides of it, and not from far away', () => {
+  const { rivers, shape } = VOLUNA_OF_THE_WORLD;
+  const ears = listenToRivers(rivers!, WORLD_SEED);
+  const point = rivers!.netOf(WORLD_SEED).lines[0]![40]!;
+  const beside = scale(directionIn(rivers!.country, point.at), shape.radius + point.level + 2);
+  const heard = ears(beside);
+  assert.equal(heard.length, 3);
+  assert.ok(distanceBetween(heard[0]!.at, beside) < 4);
+  assert.ok(distanceBetween(heard[1]!.at, heard[2]!.at) > RIVER_EARS.besides);
+  assert.deepEqual(ears(scale(beside, 1.05)), []);
+  assert.ok(flatIn(rivers!.country, normalize(beside)));
+});

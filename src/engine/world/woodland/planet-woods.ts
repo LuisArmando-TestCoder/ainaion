@@ -7,6 +7,7 @@ import { gradientNoiseDerivative3 } from '../noise.ts';
 import { apartIn, type BiomeRules, type ElementRule, type Grown, sowingOrder } from '../placement-rules.ts';
 import { apartBy, type PlantRoom, roomBetween, roomReach } from '../plant-spacing.ts';
 import { type Planet, seaRadiusOf, surfaceRadius } from '../planet.ts';
+import type { PlanetPlan } from '../planet-recipe.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { FULL_TURN } from '../turns.ts';
 import { layerAt, shareBeside } from '../vegetation-layers.ts';
@@ -81,9 +82,11 @@ const isWoodName = (name: string): name is WoodName => name in HABITAT;
 export const hasWoods = (biomes: Readonly<Record<string, BiomeRules>>): boolean => Object.keys(biomes).some(isWoodName);
 const sized = ({ stem, spread, from, to }: PlantRoom, size: number): PlantRoom => ({ stem: stem * size, spread: spread * size, from: from * size, to: to * size });
 
-export function trailMetresOf(radius: number, seed: number): (up: Vec3) => number {
+export function trailMetresOf({ seed, recipe: { shape: { radius }, trails } }: PlanetPlan): (up: Vec3) => number {
   const across = radius / WOODS.trailMetres;
   return (up) => {
+    const walked = trails?.metres.measure(up, seed) ?? -1;
+    if (walked >= 0) return walked;
     const [here, ...steep] = gradientNoiseDerivative3(up[0] * across, up[1] * across, up[2] * across, seed + WOODS.trailSalt);
     return Math.abs(here) / Math.max(length(tangentPart(steep, up)) / WOODS.trailMetres, WOODS.trailFlattest);
   };
@@ -144,7 +147,7 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
 }
 
 export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
-  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen } } = planet;
+  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
   const pairs = Object.values(layers);
@@ -152,7 +155,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   const wooded = names.filter((name) => HABITAT[name].inside);
   const apart = Object.fromEntries(names.map((name) => [name, apartIn(biomes[name]!)])) as Readonly<Record<WoodName, ReturnType<typeof apartIn>>>;
   const seaRadius = seaRadiusOf(planet);
-  const toTrail = trailMetresOf(radius, seed);
+  const toTrail = trailMetresOf(planet);
   const trailMetres = (up: Vec3): number => Math.min(toTrail(up), pathMetres(up));
   const cells = new Map<number, Cell>();
   const shelves = () => ({ hopeful: new Map<number, readonly Hopeful[]>(), plots: new Map<number, WoodPlot>() });
@@ -201,7 +204,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
 
   const greenAt = (up: Vec3): number => {
     const { meadow } = planet.biomeAt(scale(up, surfaceRadius(planet, up)), up);
-    return smoothstep(WOODS.greenFrom, WOODS.greenTo, meadow) * (woodsOpen?.measure(up, seed) ?? 1);
+    return smoothstep(WOODS.greenFrom, WOODS.greenTo, meadow) * (woodsOpen?.measure(up, seed) ?? 1) * (rivers?.dry.measure(up, seed) ?? 1);
   };
 
   const thickness = (up: Vec3): number => (wooded.length === 0 ? 0 : wooded.reduce((most, wood) => Math.max(most, shareOf(wood, up).share), 0) * greenAt(up));
