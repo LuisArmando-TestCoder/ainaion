@@ -5,7 +5,9 @@ import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { SunRays } from './sun-rays-pass.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
-import { compositeWgsl, SKY_DOWNSCALE, skyWgsl } from './shaders/composite.wgsl.ts';
+import { compositeWgsl, skyWgsl } from './shaders/composite.wgsl.ts';
+import { SKY_DOWNSCALE } from './shaders/sea-surface.wgsl.ts';
+import { saltFilmWgsl } from './shaders/salt-mirror.wgsl.ts';
 import { GLOW_DOWNSCALE } from './shaders/glow-tree.wgsl.ts';
 
 export interface CompositePass {
@@ -13,7 +15,13 @@ export interface CompositePass {
   readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
   readonly glowFor: (scene: SceneTargets) => GPUTexture;
   readonly spaceFor: (scene: SceneTargets) => GPUTexture;
+  readonly drawFilm: (encoder: GPUCommandEncoder, scene: SceneTargets, mirror: MirrorPicture, output: GPUTexture, region?: ScreenRegion) => void;
   readonly forget: (scene: SceneTargets) => void;
+}
+
+export interface MirrorPicture {
+  readonly picture: GPUTexture;
+  readonly depth: GPUTexture;
 }
 
 interface SkyTargets {
@@ -28,7 +36,10 @@ interface Bound {
   readonly space: GPUTexture;
   readonly skyGroup: GPUBindGroup;
   readonly compositeGroup: GPUBindGroup;
+  readonly filmGroupWith: (mirror: MirrorPicture) => GPUBindGroup;
 }
+
+const LAID_OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
 export function glowSize(sceneSide: number): number {
   return Math.ceil(sceneSide / GLOW_DOWNSCALE);
@@ -50,14 +61,24 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }, texture(8, '3d')] });
   const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11)] });
+  const filmLayout = device.createBindGroupLayout({ label: 'salt film', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), { binding: 10, visibility, texture: { sampleType: 'depth' } }] });
   const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): Late<GPURenderPipeline> => {
     const module = device.createShaderModule({ label, code });
     return renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
   const skyPipeline = fullscreen('sky', skyWgsl(seed), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
   const compositePipeline = fullscreen('composite', compositeWgsl(seed), [compositeLayout], [{ format: SCENE_FORMAT }]);
+  const filmPipeline = fullscreen('salt film', saltFilmWgsl(seed), [filmLayout], [{ format: SCENE_FORMAT, blend: LAID_OVER }]);
   const cloudSampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const bounds = new Map<SceneTargets, Bound>();
+  const films = new Map<SceneTargets, { readonly mirror: MirrorPicture; readonly group: GPUBindGroup }>();
+  const filmGroup = (scene: SceneTargets, mirror: MirrorPicture): GPUBindGroup => {
+    const kept = films.get(scene);
+    if (kept && kept.mirror.picture === mirror.picture && kept.mirror.depth === mirror.depth) return kept.group;
+    const group = bind(scene).filmGroupWith(mirror);
+    films.set(scene, { mirror, group });
+    return group;
+  };
 
   const shared = (scene: SceneTargets): GPUBindGroupEntry[] => [
     { binding: 0, resource: { buffer: frame } },
@@ -87,6 +108,10 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
         layout: compositeLayout,
         entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }, { binding: 11, resource: space.createView() }],
       }),
+      filmGroupWith: ({ picture, depth }) => device.createBindGroup({
+        layout: filmLayout,
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: picture.createView() }, { binding: 10, resource: depth.createView() }],
+      }),
     };
     bounds.set(scene, bound);
     return bound;
@@ -108,8 +133,17 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
     },
     glowFor: (scene) => bind(scene).glow,
     spaceFor: (scene) => bind(scene).space,
+    drawFilm: (encoder, scene, mirror, output, region) => {
+      const pass = encoder.beginRenderPass({ label: 'salt film', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
+      confine(pass, region, output);
+      pass.setPipeline(filmPipeline.now);
+      pass.setBindGroup(0, filmGroup(scene, mirror));
+      pass.draw(3);
+      pass.end();
+    },
     forget: (scene) => {
       occlusion.forget(scene);
+      films.delete(scene);
       const bound = bounds.get(scene);
       if (!bound) return;
       bound.sky.light.destroy();

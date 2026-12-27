@@ -80,7 +80,7 @@ fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
   let lens = frame.camera.xyz;
   let direction = normalize(unproject(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0001) - lens);
   let entered = entryMetres(lens, direction);
-  let origin = lens + direction * entered;
+  let origin = entryPoint(lens, direction);
   let sun = frame.sun.xyz;
   let up = normalize(origin);
   let elevation = dot(up, sun);

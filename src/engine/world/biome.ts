@@ -1,5 +1,6 @@
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { greenedByMount, mountBareAt, warmedByMount } from './mount.ts';
+import { saltAt } from './salt-flat.ts';
 import { bareAt } from './sierra.ts';
 import { dryness } from './terrain.ts';
 import { BIOME as B, PLANET, TERRAIN } from './terrain-params.ts';
@@ -35,13 +36,14 @@ export function biomeAt(p: Point, normal: Point, seed: number, hasMount = true):
   const edge = B.edgeNoise * (noiseAt(p, B.edgeNoiseFrequency, seed + 17) + B.edgeDetail * noiseAt(p, B.edgeDetailFrequency, seed + 18));
   const green = 1 - smoothstep(B.meadowDryStart, B.meadowDryEnd, dry + edge);
   const tundra = smoothstep(TERRAIN.snowLatitude - B.tundraBand, TERRAIN.snowLatitude - B.tundraGap, snowLine);
+  const salt = hasMount ? saltAt(up, seed) : 0;
   const bare = (1 - rocky) * (1 - snowy);
   const open = bare * (1 - tundra);
   return {
-    rock: rocky + bare * tundra,
-    snow: (1 - rocky) * snowy,
-    meadow: open * green,
-    sand: open * (1 - green),
+    rock: salt + (1 - salt) * (rocky + bare * tundra),
+    snow: (1 - salt) * (1 - rocky) * snowy,
+    meadow: (1 - salt) * open * green,
+    sand: (1 - salt) * open * (1 - green),
     dry,
     scree: smoothstep(TERRAIN.snowLatitude - B.screeBand, TERRAIN.snowLatitude + B.snowBand * 0.5, snowLine),
     straw: 4 * green * (1 - green),

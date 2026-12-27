@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_STEPS_PER_FRAME, STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
-import { SKY, SKY_DOWNSCALE } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { SKY, SKY_DOWNSCALE } from '../src/engine/gpu/shaders/sea-surface.wgsl.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/simulation.ts';
 import { buildPlanet } from '../src/engine/world/planet.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';

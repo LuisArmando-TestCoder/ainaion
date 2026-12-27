@@ -90,6 +90,12 @@ export interface FrameView {
   readonly isUnderRoof: boolean;
   readonly interior: InteriorShown | undefined;
   readonly white: WhiteSide | undefined;
+  readonly mirror?: MirrorSeen;
+}
+
+export interface MirrorSeen {
+  readonly isMirrored: boolean;
+  readonly share: number;
 }
 
 export interface WhiteSide {

@@ -56,6 +56,7 @@ import { createPitPass } from './pit-pass.ts';
 import { createSanctuaryPass } from './sanctuary-pass.ts';
 import { auroraOver } from '../world/aurora.ts';
 import { createEmberDusk } from '../world/ember-dusk.ts';
+import { SEA_RADIUS } from '../world/sanctuary-site.ts';
 import { shareInHall } from '../world/shrine.ts';
 import { midnightOver } from '../world/midnight-look.ts';
 import { skyLightOver } from '../world/sky-light.ts';
@@ -296,6 +297,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('windEast', [...view.windAnchor.east, 0]);
     put('clip', view.clip);
     put('dug', [...view.dug.origin, view.dug.windowCells]);
+    put('mirror', [view.mirror?.isMirrored ? 1 : 0, SEA_RADIUS, view.mirror?.share ?? 0, 0]);
     device.queue.writeBuffer(world.frame, 0, frameData);
   };
 
@@ -304,6 +306,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
+    planet.seed,
     stopwatch,
     describe,
   );

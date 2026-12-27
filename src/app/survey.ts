@@ -2,7 +2,7 @@
 import { keepsOffTrail, type Route } from '../engine/life/index.ts';
 import { dot, normalize, type Patient, type Vec3 } from '../engine/math/index.ts';
 import { giantRoutePatiently, planetGround } from '../engine/physics/index.ts';
-import { type Clearance, besideMount, clearOfGrounds, createPathsPatiently, FIRST_HOME, gardenSites, isOffApproach, isOffMount, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type RevealingTree, revealingTreeOf, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimberPatiently, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, templeOn, type TimberPlan, type TreeSite, treeSiteOn } from '../engine/world/index.ts';
+import { type Clearance, besideMount, besideSalt, clearOfGrounds, createPathsPatiently, FIRST_HOME, gardenSites, isOffApproach, isOffMount, isOffSalt, meadowHomeNear, type Mooring, mooringsPatiently, pastureOf, type Path, type Planet, PLANET, type RevealingTree, revealingTreeOf, type Rock, ROCK_NAMES, type RockModel, type Rocks, rocksFrom, planTimberPatiently, type StairSeat, type StrewnRocks, strewRocksPatiently, surfaceRadius, templeOn, type TimberPlan, type TreeSite, treeSiteOn } from '../engine/world/index.ts';
 
 export const TOWERS_KEEP_OFF = { home: 290, gardens: 50 } as const;
 const GLADES = { home: 7, glowTree: 24 } as const;
@@ -31,7 +31,8 @@ export function freeGroundOn(planet: Planet, { home, tree }: Sites, route: Route
   const offGlades = clearOfGrounds(planet, [{ up: home, metres: GLADES.home }, { up: tree.up, metres: GLADES.glowTree }]);
   const offMount = isOffMount(planet.seed);
   const offApproach = isOffApproach(planet.seed);
-  return (direction, metres) => offMount(direction, metres) && offApproach(direction, metres) && offGlades(direction, metres) && offTrail(direction, metres);
+  const offSalt = isOffSalt(planet.seed);
+  return (direction, metres) => offMount(direction, metres) && offSalt(direction, metres) && offApproach(direction, metres) && offGlades(direction, metres) && offTrail(direction, metres);
 }
 
 export const landRadius = (planet: Planet, rocks: Rocks) => (direction: Vec3): number => Math.max(surfaceRadius(planet, direction), rocks.topAt(direction));
@@ -50,8 +51,9 @@ export function* surveyPatiently(planet: Planet, sites: Sites, models: readonly 
   const rocks = rocksFrom(planet, models, strewn, isFree);
   const offRocks = besideRocks(rocks);
   const offMount = isOffMount(planet.seed);
+  const offSalt = isOffSalt(planet.seed);
   const offTree = clearOfGrounds(planet, [{ up: sites.tree.up, metres: GLADES.glowTree }]);
-  const paths = yield* createPathsPatiently(planet, { isClear: (direction, metres) => offMount(direction, metres) && offTree(direction, metres) && offRocks(direction, metres), aside: (direction, metres) => rocks.clearOf(besideMount(planet.seed, direction, metres), metres) });
+  const paths = yield* createPathsPatiently(planet, { isClear: (direction, metres) => offMount(direction, metres) && offSalt(direction, metres) && offTree(direction, metres) && offRocks(direction, metres), aside: (direction, metres) => rocks.clearOf(besideSalt(planet.seed, besideMount(planet.seed, direction, metres), metres), metres) });
   const moorings = yield* mooringsPatiently(planet, offRocks);
   yield;
   const timber = yield* planTimberPatiently(rocks.all, models, landRadius(planet, rocks), isFree, sites.home);

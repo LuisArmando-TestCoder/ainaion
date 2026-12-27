@@ -12,6 +12,7 @@ export * from './forest.ts';
 export * from './rock-shapes.ts';
 export * from './rocks.ts';
 export * from './mount.ts';
+export * from './salt-flat.ts';
 export * from './sierra.ts';
 export * from './sierra-trails.ts';
 export * from './resting-places.ts';

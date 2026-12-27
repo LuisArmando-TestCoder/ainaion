@@ -2,44 +2,19 @@ import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
-import { HULL_WAVES, RIPPLE, RIPPLE_SLOTS } from '../../world/ripple-params.ts';
 import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
-import { CUT_WGSL } from './cut.wgsl.ts';
 import { HEAVENS_WGSL, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
+import { saltFlatWgsl } from '../../world/salt-flat.ts';
+import { SALT_BED_WGSL } from './salt-mirror.wgsl.ts';
+import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { DRY_MARK } from './rowboat.wgsl.ts';
-import { UNDERWATER, UNDERWATER_WGSL } from './underwater.wgsl.ts';
+import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
-
-export const SKY_DOWNSCALE = 2;
-export const SKY = { atmosphereSteps: 16, nearAtmosphereSteps: 4, nearAtmosphereReach: 400, cloudSteps: 24, cloudLightSteps: 5, farthest: 60000 };
-
-const SEA_WGSL = `
-${CUT_WGSL}
-const LENS_METRES = 0.12;
-const WATER_TO_AIR = ${f(UNDERWATER.waterToAir)};
-const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
-
-fn seaCeiling(lens: vec3f, direction: vec3f) -> vec3f {
-  return lens + direction * max(raySphere(lens, direction, SEA_RADIUS).y, 0.01);
-}
-
-fn lensMetres(origin: vec3f, direction: vec3f) -> f32 {
-  return max(entryMetres(origin, direction), LENS_METRES);
-}
-
-fn seaLimit(origin: vec3f, direction: vec3f, limit: f32) -> f32 {
-  let start = lensMetres(origin, direction);
-  let entry = origin + direction * start;
-  let sea = raySphere(entry, direction, SEA_RADIUS);
-  return select(limit, start + sea.x, length(entry) > SEA_RADIUS && sea.x > 0.0 && start + sea.x < min(limit, 1e8));
-}
-`;
 
 export function skyWgsl(seed: number): string {
   return `
@@ -184,10 +159,10 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
   var fogMetres = 0.0;
   var start = entryMetres(origin, direction);
-  var entry = origin + direction * start;
+  var entry = entryPoint(origin, direction);
   var toward = direction;
   let lens = origin + direction * lensMetres(origin, direction);
-  if (length(lens) < SEA_RADIUS) {
+  if (isUnderSea(lens)) {
     entry = seaCeiling(lens, direction);
     toward = refract(direction, -normalize(entry), WATER_TO_AIR);
     if (dot(toward, toward) < 0.5) {
@@ -199,7 +174,16 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
     limit = seaLimit(origin, direction, limit);
     fogMetres = max(limit - start, 0.0);
   }
-  let reach = max(limit - start, 0.0);
+  var reach = max(limit - start, 0.0);
+  if (isMirrored() && depth > 0.0) {
+    let thing = origin + direction * limit;
+    for (var step = 0; step < 3; step++) {
+      toward = normalize(thing - entry);
+      entry = filmPoint(origin, toward);
+    }
+    reach = distance(thing, entry);
+    fogMetres = reach;
+  }
   var air = marchAtmosphere(entry, toward, reach, sun, 0.5);
   let aired = select(1.0 - exp(-reach / ${f(EVENING_SKY.airMetres)}), 1.0, depth <= 0.0);
   air.light = mix(air.light, eveningSky(toward, normalize(origin), sun) * aired, eveningShare(origin, sun));
@@ -221,43 +205,15 @@ ${EVENING_SKY_WGSL}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
 @group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
-struct Ripple {
-  place: vec4f,
-  force: vec4f,
-}
 @group(0) @binding(9) var glow: texture_2d<f32>;
 @group(0) @binding(10) var occlusion: texture_2d<f32>;
 @group(0) @binding(11) var spaceLayer: texture_2d<f32>;
-@group(0) @binding(8) var<uniform> ripples: array<Ripple, ${RIPPLE_SLOTS}>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${HEAVENS_WGSL}
-struct Sky {
-  light: vec3f,
-  transmittance: vec3f,
-}
-
-fn skyAt(pixel: vec2i, limit: f32) -> Sky {
-  let extent = vec2i(textureDimensions(skyLight)) - vec2i(1);
-  let position = (vec2f(pixel) + vec2f(0.5)) / ${SKY_DOWNSCALE}.0 - vec2f(0.5);
-  let base = vec2i(floor(position));
-  let blend = position - floor(position);
-  var sky = Sky(vec3f(0.0), vec3f(0.0));
-  var total = 0.0;
-  for (var k = 0; k < 4; k++) {
-    let corner = vec2i(k & 1, k >> 1);
-    let texel = clamp(base + corner, vec2i(0), extent);
-    let light = textureLoad(skyLight, texel, 0);
-    let across = mix(1.0 - blend.x, blend.x, f32(corner.x));
-    let down = mix(1.0 - blend.y, blend.y, f32(corner.y));
-    let weight = (across * down + 1e-3) / (0.02 + abs(light.a - limit) / max(limit, 1e-3));
-    sky.light += light.rgb * weight;
-    sky.transmittance += textureLoad(skyTransmittance, texel, 0).rgb * weight;
-    total += weight;
-  }
-  return Sky(sky.light / total, sky.transmittance / total);
-}
-
+${saltFlatWgsl(seed)}
+${SKY_AT_WGSL}
+${RINGS_WGSL}
 fn openness(pixel: vec2i, limit: f32) -> f32 {
   let extent = vec2i(textureDimensions(occlusion)) - vec2i(1);
   let position = (vec2f(pixel) + vec2f(0.5)) / ${OCCLUSION.downscale}.0 - vec2f(0.5);
@@ -280,6 +236,9 @@ fn openness(pixel: vec2i, limit: f32) -> f32 {
 const SUNLIT_KEEPS = 0.45;
 
 fn shadedByNeighbours(color: vec3f, pixel: vec2i, limit: f32) -> vec3f {
+  if (isMirrored()) {
+    return color;
+  }
   let brightness = dot(color, vec3f(0.2126, 0.7152, 0.0722));
   let kept = SUNLIT_KEEPS * brightness / (brightness + 0.6);
   return color * mix(openness(pixel, limit), 1.0, kept);
@@ -330,63 +289,6 @@ fn waveSlope(p: vec3f, up: vec3f, seconds: f32, footprint: f32) -> vec3f {
     height *= 0.6;
   }
   return slope;
-}
-
-const RIPPLE_SPEED = ${RIPPLE.metresPerSecond.toFixed(3)};
-const DRY_MARK_ABOVE = ${f((1 + DRY_MARK) / 2)};
-const RIPPLE_HEIGHT = 0.0035;
-const CREST_FROM_SIZE = 2.0;
-const CREST_FULL_SIZE = 6.0;
-const CREST_FOCUS = 0.45;
-const HULL_CREST = 4.0;
-
-struct RippleWave { slope: vec3f, crest: f32 }
-
-fn hullWave(ripple: Ripple, distance: f32) -> vec2f {
-  let age = ripple.place.w;
-  let near = 1.0 / sqrt(1.0 + distance);
-  if (ripple.force.z > 1.5) {
-    let width = ${f(HULL_WAVES.swell.wide)} + ${f(HULL_WAVES.swell.widens)} * age;
-    let off = (distance - ${f(HULL_WAVES.swell.metresPerSecond)} * age) / width;
-    let rise = ripple.force.x * near * exp(-off * off - age * ${f(HULL_WAVES.swell.fades)}) * ${f(HULL_WAVES.swell.height)};
-    return vec2f(-2.0 * off / width * rise, rise);
-  }
-  let k = 9.8 * age * age / (4.0 * distance * distance);
-  let share = k / ${f(HULL_WAVES.push.busiest)};
-  let rise = ripple.force.x * near * share * share * exp(1.0 - share * share - age * ${f(HULL_WAVES.push.fades)}) * ${f(HULL_WAVES.push.height)};
-  let phase = k * distance;
-  return vec2f(k * sin(phase), cos(phase)) * rise;
-}
-
-fn rippleWave(p: vec3f, up: vec3f) -> RippleWave {
-  var wave = RippleWave(vec3f(0.0), 0.0);
-  let count = i32(frame.screen.w);
-  for (var i = 0; i < count; i++) {
-    let ripple = ripples[i];
-    let size = ripple.force.y;
-    let age = ripple.place.w / sqrt(size);
-    let outward = (p - ripple.place.xyz) / size;
-    let across = outward - up * dot(outward, up);
-    let distance = max(length(across), 1e-3);
-    if (ripple.force.z > 0.5) {
-      if (distance < 1.0 + age * ${f(HULL_WAVES.swell.metresPerSecond)}) {
-        let hull = hullWave(ripple, distance);
-        wave.slope += (across / distance) * hull.x;
-        wave.crest += hull.y * HULL_CREST;
-      }
-      continue;
-    }
-    let front = RIPPLE_SPEED * age;
-    let behind = front - distance;
-    let spacing = 0.28 + 0.16 * distance;
-    let width = 0.25 + 0.5 * front;
-    let ring = exp(-(behind * behind) / (width * width)) * step(-0.5 * spacing, behind);
-    let fade = ripple.force.x * exp(-age * 0.7) / (1.0 + distance * 0.9);
-    let k = 6.2831853 / spacing;
-    wave.slope += (across / distance) * RIPPLE_HEIGHT * fade * ring * k * cos(behind * k);
-    wave.crest += smoothstep(CREST_FROM_SIZE, CREST_FULL_SIZE, size) * fade * ring * sin(behind * k);
-  }
-  return wave;
 }
 
 fn caustics(p: vec3f, up: vec3f, seconds: f32) -> f32 {
@@ -559,6 +461,7 @@ fn shadeWater(pixel: vec2i, p: vec3f, direction: vec3f, straight: vec3f, limit: 
   return mix(straight, water, shore);
 }
 
+${SALT_BED_WGSL}
 fn isVoid(pixel: vec2i) -> bool {
   let inside = clamp(pixel, vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
   return textureLoad(sceneColor, inside, 0).a < VOID_MARK_BELOW && textureLoad(sceneDepth, inside, 0) > 0.0;
@@ -581,7 +484,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let depth = textureLoad(sceneDepth, pixel, 0);
   let sun = frame.sun.xyz;
   let lens = origin + direction * lensMetres(origin, direction);
-  let inWater = length(lens) < SEA_RADIUS;
+  let inWater = isUnderSea(lens);
 
   var color = vec3f(0.0);
   var faint = vec3f(0.0);
@@ -610,8 +513,17 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let surface = select(seaLimit(origin, direction, limit), ${SKY.farthest.toFixed(1)}, isDry);
   let submerged = surface < limit;
   let surfaceSeen = color;
+  var surfaceWater = color;
   if (submerged) {
-    color = shadeWater(pixel, origin + direction * surface, direction, color, limit, surface, sun);
+    let afloat = origin + direction * surface;
+    let salt = saltOn(normalize(afloat));
+    if (salt < 1.0) {
+      surfaceWater = shadeWater(pixel, afloat, direction, color, limit, surface, sun);
+    }
+    if (salt > 0.0) {
+      surfaceWater = mix(surfaceWater, saltUnderFilm(afloat, direction, color, limit - surface, sun), salt);
+    }
+    color = surfaceWater;
     limit = surface;
   }
   if (!submerged && isVoid(pixel)) {
@@ -633,7 +545,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
   color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged, submerged);
   color = atEmberDusk(color, surfaceSeen, direction, limit, depth <= 0.0 && !submerged, submerged);
-  return vec4f(color * waterline(lens), select(1.0, 0.0, isVoid(pixel)));
+  return vec4f(color * select(waterline(lens), 1.0, isMirrored()), select(1.0, 0.0, isVoid(pixel)));
 }
 `;
 }

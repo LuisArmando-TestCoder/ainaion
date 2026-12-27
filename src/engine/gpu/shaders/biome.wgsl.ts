@@ -1,4 +1,5 @@
 import { mountWgsl } from '../../world/mount.ts';
+import { saltFlatWgsl } from '../../world/salt-flat.ts';
 import { sierraWgsl } from '../../world/sierra.ts';
 import { BIOME as B, TERRAIN } from '../../world/terrain-params.ts';
 
@@ -7,6 +8,7 @@ const f = (value: number): string => value.toFixed(6);
 export const biomeWgsl = (seed: number): string => `
 ${sierraWgsl(seed)}
 ${mountWgsl(seed)}
+${saltFlatWgsl(seed)}
 const MEADOW = vec3f(0.12, 0.185, 0.04);
 const MEADOW_SUN = vec3f(0.27, 0.275, 0.06);
 const STRAW = vec3f(0.47, 0.41, 0.17);
@@ -42,11 +44,13 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let tundra = smoothstep(SNOW_LATITUDE - ${f(B.tundraBand)}, SNOW_LATITUDE - ${f(B.tundraGap)}, snowLine);
   let bare = (1.0 - rocky) * (1.0 - snowy);
   let open = bare * (1.0 - tundra);
+  let salt = saltOn(up);
+  let others = 1.0 - salt;
   return Biome(
-    rocky + bare * tundra,
-    (1.0 - rocky) * snowy,
-    open * green,
-    open * (1.0 - green),
+    salt + others * (rocky + bare * tundra),
+    others * (1.0 - rocky) * snowy,
+    others * open * green,
+    others * open * (1.0 - green),
     dry,
     smoothstep(SNOW_LATITUDE - ${f(B.screeBand)}, SNOW_LATITUDE + ${f(B.snowBand * 0.5)}, snowLine),
     4.0 * green * (1.0 - green),

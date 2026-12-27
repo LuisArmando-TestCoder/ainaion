@@ -183,7 +183,7 @@ function crossedFromRock({ at }: Deck, pace: number, stations: number) {
   return { hasArrived: next >= way.length, deepest, lowest };
 }
 
-const BRIDGES_TRIED = [0, 24, 36, 54, 72] as const;
+const BRIDGES_TRIED = [0, 24, 36, 50, 72] as const;
 const byLength = [...decksOf('bridge')].sort((a, b) => a.at.length - b.at.length);
 const reversed = (deck: Deck): Deck => ({ ...deck, at: [...deck.at].reverse() });
 

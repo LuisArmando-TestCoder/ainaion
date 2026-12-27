@@ -17,6 +17,7 @@ import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
+import { SALT_CRUST_WGSL } from './salt-crust.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -292,6 +293,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
 }
 
 ${STRIPED_EARTH_WGSL}
+${SALT_CRUST_WGSL}
 ${GROUND_GRAIN_WGSL}
 ${BROKEN_GROUND_WGSL}
 const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
@@ -419,12 +421,14 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
+  let salt = saltOn(up);
+  let crust = saltCrust(up, salt, metresPerPixel, tone);
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);
-  let albedo = mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a);
+  let albedo = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, salt);
   let states = dayStateShares(sun, up);
-  let shaded = ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + mix(ruledShadow(grassColor, ${biomeIndex('meadow')}u, states), grassColor, TURF_KEEPS_WARM) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow;
-  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a));
+  let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + mix(ruledShadow(grassColor, ${biomeIndex('meadow')}u, states), grassColor, TURF_KEEPS_WARM) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
+  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt));
   let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow * tints.shade;
   let lit = albedo * sunLight * tints.light;
   var color = mix(ambient, lit + ambient, contrast);

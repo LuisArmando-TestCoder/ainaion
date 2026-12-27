@@ -1,10 +1,11 @@
-/** @central The ground as the world has it: the wild terrain, with room made for what is built on it. Around a structure the land is cut under a wide shallow cone that starts just past its last step, a little below the sea, so a hill gives way in a slope with no cliff or seam, and ground that was already lower stays as it was. After that every garden on dry land gets its mesa (mesas.ts), so a garden and the portal in it always stand on level ground. How wide each sanctuary may be is decided here too, from its own dice and from how near its neighbours stand. The great mountain (mount.ts) is laid over the wild ground first; only the giants' road is still planned on the land as it was without it, and led round its foot. Everything that asks how high the ground is, on the CPU or the GPU, asks surfaceHeight. */
+/** @central The ground as the world has it: the wild terrain, with room made for what is built on it. Around a structure the land is cut under a wide shallow cone that starts just past its last step, a little below the sea, so a hill gives way in a slope with no cliff or seam, and ground that was already lower stays as it was. After that every garden on dry land gets its mesa (mesas.ts), so a garden and the portal in it always stand on level ground. How wide each sanctuary may be is decided here too, from its own dice and from how near its neighbours stand. The great mountain (mount.ts) is laid over the wild ground first; only the giants' road is still planned on the land as it was without it, and led round its foot. The salt flat (salt-flat.ts) is levelled into the same ground, and the giants' road may cross it. Everything that asks how high the ground is, on the CPU or the GPU, asks surfaceHeight. */
 import { hurried, type Patient } from '../math/patience.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import { GARDENS, gardenSites, liesInWater, type GardenSite } from './garden-sites.ts';
 import { levelledBy, type Mesas, mesasWgsl, metresOverSea, planMesasPatiently } from './mesas.ts';
 import { hash3, smoothMin } from './noise.ts';
 import { mountWgsl, raisedByMount } from './mount.ts';
+import { flattenedToSalt, saltFlatWgsl } from './salt-flat.ts';
 import { sierraLift, sierraWgsl } from './sierra.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
 import { wildHeight } from './terrain.ts';
@@ -68,7 +69,7 @@ function clearedHeight(x: number, y: number, z: number, direction: Vec3, seed: n
   return clearingsOf(seed).reduce((height, { up, radius }) => {
     const past = metresOverSea(direction, up) - radius;
     return past > FARTHEST_CUT ? height : smoothMin(height, SHORE + SANCTUARY_ROOM.slope * Math.max(0, past), SANCTUARY_ROOM.eases);
-  }, hasMount ? raisedByMount(wild, direction, seed) : wild);
+  }, hasMount ? flattenedToSalt(raisedByMount(wild, direction, seed), direction, seed) : wild);
 }
 
 const settled = new Map<number, Mesas>();
@@ -96,6 +97,7 @@ export function groundWgsl(seed: number): string {
   return `
 ${sierraWgsl(seed)}
 ${mountWgsl(seed)}
+${saltFlatWgsl(seed)}
 fn clearedFor(height: f32, direction: vec3f, clearing: vec4f) -> f32 {
   let past = 2.0 * asin(min(1.0, 0.5 * distance(direction, clearing.xyz))) * SEA_RADIUS - clearing.w;
   if (past > ${f(FARTHEST_CUT)}) {
@@ -106,7 +108,7 @@ fn clearedFor(height: f32, direction: vec3f, clearing: vec4f) -> f32 {
 ${mesasWgsl(mesasOf(seed))}
 fn surfaceHeight(p: vec3f) -> f32 {
   let direction = normalize(p);
-  var height = raisedByMount(raisedBySierras(wildHeight(p, ${seed >>> 0}u), direction), direction);
+  var height = flattenedToSalt(raisedByMount(raisedBySierras(wildHeight(p, ${seed >>> 0}u), direction), direction), direction);
 ${cuts.join('\n')}
   return levelledByMesas(height, direction);
 }

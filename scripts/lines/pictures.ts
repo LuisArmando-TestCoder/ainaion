@@ -214,6 +214,11 @@ const dawn = (): Form => overHead(sun([0, 0.12, -0.5], 0.36, { rays: 16, from: 1
 const noon = (): Form => overHead(sun([0, 0.98, 0], 0.3, { rays: 12, from: 1.35, to: 2 }), stood(tree('sapling', 8, { boughs: 4, clumps: 5 }), 0.46, horizon(), 0, 0));
 const dusk = (): Form => overHead(sun([0, 0.22, -0.5], 0.4, { rays: 0 }), bar(0.32, -0.8, 0.5), bar(0.46, -0.45, 0.85), bar(0.62, -0.7, 0.3), bar(0.78, -0.2, 0.62));
 const midnight = (): Form => overHead(moon([0.05, 0.85, 0], 0.36), star([-0.62, 0.95, 0], 0.09), star([0.66, 1.12, 0], 0.07, 0.3), star([-0.42, 0.5, 0.1], 0.05, 0.6), star([0.62, 0.55, -0.2], 0.06, 0.8));
+const saltFlat = (): Form => {
+  const above = joined(standing(standingStill(360), 0.8), placed(sun([0.5, 0.5, -0.5], 0.17, { rays: 10, from: 1.4, to: 1.9 }), { size: 1, at: [0, 0, 0] }));
+  const plates = [[0, 0], ...listed(6, (_, index) => [0.5 * Math.cos((TURN * index) / 6), 0.5 * Math.sin((TURN * index) / 6)])];
+  return joined(above, moving(above, () => ([x, y, z]) => [x, -y, z]), circle([0, 0, 0], 0.98, 64, 'y'), ...plates.map(([x, z]) => strand(listed(7, (_, corner): Vec3 => [x! + 0.289 * Math.cos((TURN * (corner + 0.5)) / 6), 0, z! + 0.289 * Math.sin((TURN * (corner + 0.5)) / 6)]))));
+};
 const valley = (): Form => {
   const ground = shapedGround((x, z) => 0.62 * Math.min(1, Math.abs(x) * 1.25) ** 1.7 * (0.8 + 0.2 * Math.cos(3 * z + x)) - 0.22, 6);
   const mist = (level: number, z: number, phase: number): Form => strandMoving((share) => listed(12, (along): Vec3 => {
@@ -377,6 +382,7 @@ export const PICTURES = {
     water: () => picture(water(), land),
     boat: () => picture(boatOut(), { ...land, pitch: 0.62 }),
     glider: () => picture(gliding(), { seconds: 6, pitch: -0.95, sways: true }),
+    salt: () => picture(saltFlat(), { pitch: 0.2, sways: true }),
     evening: () => picture(valley(), { pitch: 0.3, sways: true }),
     garden: () => picture(garden(), land),
     ruins: () => picture(sanctuary(), { pitch: 0.5 }),

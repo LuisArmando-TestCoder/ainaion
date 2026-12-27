@@ -12,6 +12,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
+import { createSaltMirror, MIRRORED, mirroredView, mirrorShare } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -150,7 +151,7 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
-export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
+export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
   const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
@@ -212,7 +213,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (runs('rocks')) level.rocks.sort(view);
     const looksForBlades = runs('grass blades');
     const stirsTrees = runs('trees');
-    const fillsFog = runs('fog');
+    const fillsFog = runs('fog') && !view.mirror?.share;
     const lightsHall = runs('temples');
     stopwatch.part('fog and choosing');
     const choosing = encoder().beginComputePass({ label: 'sight and fog' });
@@ -238,6 +239,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const ground: Stage = (shot) => {
     prepare(shot);
     castMeadow(shot);
+    return solids(shot);
+  };
+
+  const solids: Stage = (shot) => {
     const { view, level, scene, region, outlook, runs, encoder } = shot;
     stopwatch.part('land, plants and beasts');
     const pass = encoder().beginRenderPass(cleared(scene));
@@ -310,6 +315,32 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const bends = isRushing(view.rush);
     if (runs('composite')) composite.draw(encoder(), scene, bends ? hyperdrive.pictureFor(output) : output, region);
     if (bends && runs('hyperdrive')) hyperdrive.draw(encoder(), scene, composite.spaceFor(scene), output);
+    return {};
+  };
+
+  const mirror = createSaltMirror(device, forget);
+  const fillFog = ({ runs, encoder }: Pick<Shot, 'runs' | 'encoder'>): void => {
+    if (!runs('fog')) return;
+    const filling = encoder().beginComputePass({ label: 'mirror fog' });
+    fog.fill(filling);
+    filling.end();
+  };
+  const mirroring: Stage = ({ view, level, output, runs, encoder }) => {
+    if (!view.mirror || view.mirror.share === 0) return {};
+    const held = mirror.heldFor(output);
+    const mirrored = mirroredView(view);
+    describe(mirrored, held.picture);
+    const shot: Shot = { view: mirrored, level: { ...level, blades: [], solids: [] }, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs: (name) => MIRRORED.has(name) && runs(name), encoder };
+    fillFog(shot);
+    [solids, atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
+    describe(view, output);
+    fillFog({ runs, encoder });
+    return {};
+  };
+  const film: Stage = ({ view, scene, output, region, runs, encoder }) => {
+    if (!view.mirror || view.mirror.share === 0 || !runs('composite')) return {};
+    const held = mirror.heldFor(output);
+    composite.drawFilm(encoder(), scene, { picture: held.picture, depth: held.scene.depth }, output, region);
     return {};
   };
 
@@ -396,7 +427,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   };
   const inRoots = (seen: RootsSeen): readonly Stage[] => [hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen)), traveller, onward, mist, blackness, portals];
 
-  const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, atmosphere, lampGlow, blackness, burning, drifting, portals, aboard];
+  const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 
   const drawMouthsTurn = (window: PortalWindow, shown: MouthShown, output: GPUTexture, runs: Runs, depth: number): void => {
     const { side, view, target, done } = wormhole.turn(window, shown, output);
@@ -413,7 +444,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const open = window?.mouth;
     if (window && open) drawMouthsTurn(window, open, output, runsAnywhere, depth + 1);
     else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
-    const shown: FrameView = window === view.window ? view : { ...view, window };
+    const share = runsOutside('sky') && !isRushing(view.rush) ? mirrorShare(view, seed) : 0;
+    const shown: FrameView = { ...view, window, mirror: { isMirrored: false, share } };
     describe(shown, output);
     if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);
     if (open) wormhole.place(open, shown.seconds);
@@ -431,6 +463,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     },
     draw: (view, output, runs, finishShot, oncePerFrame, veil) => {
       described = undefined;
+      mirror.rest();
       const picture = finish.pictureFor(output);
       describe(worldSideOf(view), picture);
       oncePerFrame(encoder());
