@@ -8,7 +8,7 @@ import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { apartIn } from '../src/engine/world/placement-rules.ts';
 import { apartBy } from '../src/engine/world/plant-spacing.ts';
-import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, twin, WOODS, WORLD_SEED } from '../src/engine/world/index.ts';
 import { countryAt, HABITAT, type WoodName } from '../src/engine/world/woodland/habitats.ts';
 
 const FAR = 4;
@@ -75,6 +75,16 @@ test('no crown reaches into the crown beside it', () => {
     const apart = apartBy(onBall(tree), onBall(other));
     assert.ok(towards(tree, other) + towards(other, tree) <= apart, `${towards(tree, other)} + ${towards(other, tree)} over ${apart}`);
   }));
+});
+
+test('a clearing keeps every plant out, from its middle to where the wood begins, and costs less to sow', () => {
+  const reach = 30 / radius;
+  const clearings = twin('inClearing', (up: Vec3) => Number(distanceBetween(up, deepest) < reach), () => '');
+  const opened = createWoods(buildPlanet(WORLD_SEED, { ...planet.recipe, clearings }), { isClear: () => true, pathMetres: () => FAR });
+  const near = (from: typeof woods) => (['standing', 'low'] as const).flatMap((storey) => from.plotsNear(deepest, 20).flatMap((plot) => from.plotAt(plot, storey).plants)).filter(({ up }) => distanceBetween(up, deepest) < reach * 0.8);
+  assert.ok(near(woods).length > 20);
+  assert.equal(near(opened).length, 0);
+  assert.equal(opened.thickness(deepest), 0);
 });
 
 test('a planet without biomes has no woods and does no work for them', () => {

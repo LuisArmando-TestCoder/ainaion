@@ -17,7 +17,7 @@ import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { planRoots } from '../roots/root-plan.ts';
 import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
-import { LAND_CLOSES, SEEN_UNTIL } from '../roots/surface-light.ts';
+import { LAND_CLOSES, LAND_CLOSES_FROM, SEEN_UNTIL } from '../roots/surface-light.ts';
 import type { SaltLand } from '../salt-land.ts';
 import { SURFACE_VIEWS } from '../roots/surface-views.ts';
 import { ROOT_STONE } from '../roots/root-shape.ts';
@@ -164,12 +164,11 @@ fn landReachesIn(spot: vec2f) -> f32 {
   return ${f(least)} + ${f(most - least)} * clamp(0.5 + gradientNoise3(vec3f(spot.x / ${f(patch)}, 0.5, spot.y / ${f(patch)}), ${noise}u), 0.0, 1.0);
 }
 
-fn landCloses(aloft: f32) -> f32 {
-  return smoothstep(${f(LAND_CLOSES.from)}, ${f(SEEN_UNTIL)}, aloft);
+fn landCloses(aloft: f32, away: f32) -> f32 {
+  return smoothstep(${f(LAND_CLOSES.from)}, ${f(SEEN_UNTIL)}, aloft * (1.0 + max(away - ${f(LAND_CLOSES.sooner.beyond)}, 0.0) / ${f(LAND_CLOSES.sooner.every)}));
 }
 
-fn landCovers(spot: vec2f, inside: f32, aloft: f32, dither: f32) -> bool {
-  let closes = landCloses(aloft);
+fn landCovers(spot: vec2f, inside: f32, closes: f32, dither: f32) -> bool {
   let ragged = ${f(LAND_CLOSES.ragged)} * gradientNoise3(vec3f(spot.x / ${f(LAND_CLOSES.patch)}, 1.5, spot.y / ${f(LAND_CLOSES.patch)}), ${LAND_CLOSES.noise}u) + ${f(LAND_CLOSES.dissolvesOver)} * (dither - 0.5);
   return inside < landReachesIn(spot) + closes * ${f(Math.min(...HALF) + LAND_CLOSES.past)} + min(closes * 8.0, 1.0) * ragged;
 }
@@ -230,8 +229,9 @@ fn overTheRoots(direction: vec3f) -> f32 {
   return select(0.0, 1.0, inside > landReachesIn(plateauSpot(direction)));
 }
 
-fn landClosesOver(direction: vec3f, eyeRadius: f32, dither: f32) -> bool {
-  return landCovers(plateauSpot(direction), -metresFromRoots(direction), eyeRadius - ${f(PLATEAU_BALL + FAR_PLAIN)}, dither);
+fn landClosesOver(direction: vec3f, eye: vec3f, dither: f32) -> bool {
+  let closes = landCloses(length(eye) - ${f(PLATEAU_BALL + FAR_PLAIN)}, distance(eye, direction * ${f(PLATEAU_BALL + FAR_PLAIN)}));
+  return landCovers(plateauSpot(direction), -metresFromRoots(direction), closes, dither);
 }
 `;
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
@@ -360,7 +360,7 @@ fn offSalt(up: vec3f) -> f32 {
     hasGardens: false,
     isUninhabited: true,
     openings: [opening],
-    closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES.from, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
+    closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),

@@ -206,7 +206,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   }
   let rulers = rulingBiomes(biomeAt(root, broadNormal(root)));
   let biomeIndex = rulers.first;
-  if (chance > select(drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, rulers.firstShare), bedShare, bedded)) {
+  if (chance > select(drift * BIOME_DENSITY[biomeIndex] * detail * smoothstep(0.3, 0.75, rulers.firstShare)${plan.recipe.clearings ? ` * (1.0 - ${plan.recipe.clearings.called}(direction))` : ''}, bedShare, bedded)) {
     return;
   }
   let basis = tangentBasis(direction);

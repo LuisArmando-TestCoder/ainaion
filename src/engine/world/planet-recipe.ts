@@ -126,7 +126,7 @@ export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string
 
 export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string, dither: string): string => {
   const { closing } = plan.recipe;
-  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, length(${eye}), ${dither}))` : isOpenWgsl(plan, up);
+  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}, ${dither}))` : isOpenWgsl(plan, up);
 };
 
 export const isClosingFrom = ({ recipe: { closing } }: PlanetPlan, eye: Vec3): boolean => closing !== undefined && Math.hypot(...eye) > closing.from;

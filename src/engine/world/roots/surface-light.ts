@@ -10,7 +10,11 @@ export const SURFACE_LIGHT = { opensFrom: 110, opensTo: 14, saltAsWater: 0.7 } a
 
 export const ALOFT = [500, 3000] as const;
 export const SEEN_UNTIL = 480;
-export const LAND_CLOSES = { from: 90, past: 90, ragged: 70, patch: 110, noise: 1307, dissolvesOver: 70 } as const;
+export const LAND_CLOSES = { from: 90, sooner: { beyond: 300, every: 350, farthest: 1700 }, past: 90, ragged: 70, patch: 110, noise: 1307, dissolvesOver: 70 } as const;
+
+export const closesAsFrom = (aloft: number, away: number): number => aloft * (1 + Math.max(0, away - LAND_CLOSES.sooner.beyond) / LAND_CLOSES.sooner.every);
+
+export const LAND_CLOSES_FROM = LAND_CLOSES.from / closesAsFrom(1, LAND_CLOSES.sooner.farthest);
 
 export interface SurfaceLight {
   readonly open: number;

@@ -1,5 +1,5 @@
 import { type BladePaint, SUNNY_MEADOW } from '../../world/meadow-paint.ts';
-import { isOpenWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
+import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
@@ -46,6 +46,7 @@ export const MEADOW_GRASS_LOOK = {
   glowTightness: 3,
   glowAlways: 0.2,
   waveShine: 0.22,
+  heavyInClearings: 1.6,
 } as const;
 
 export const DUNE_GRASS_LOOK = {
@@ -83,11 +84,11 @@ interface Dress {
 const PROBED_GROUND = `probedGround(root, direction)`;
 const M = MEADOW_GRASS_LOOK;
 const L = DUNE_GRASS_LOOK;
-const dressesIn = (paint: BladePaint): Readonly<Record<GrassDress, Dress>> => ({
+const dressesIn = (paint: BladePaint, clearings: Reading | undefined): Readonly<Record<GrassDress, Dress>> => ({
   meadow: {
     skips: 'false',
     share: 'smoothstep(0.05, 0.75, biome.meadow)',
-    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))`,
+    height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))${clearings ? ` * mix(1.0, ${f(M.heavyInClearings)}, ${clearings.called}(direction))` : ''}`,
     colour: `meadowColor(root, biome) * mix(${vec3(paint.deepClump)}, ${vec3(paint.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
     droop: 'lean',
     width: '(1.0 - level * level * 0.9)',
@@ -124,7 +125,7 @@ fn thickness(away: f32) -> f32 {
 `;
 }
 
-const dressOf = ({ recipe: { meadow } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades)[layer.dress ?? 'meadow'];
+const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings)[layer.dress ?? 'meadow'];
 
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;

@@ -147,7 +147,7 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
 }
 
 export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
-  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers } } = planet;
+  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
   const pairs = Object.values(layers);
@@ -204,7 +204,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
 
   const greenAt = (up: Vec3): number => {
     const { meadow } = planet.biomeAt(scale(up, surfaceRadius(planet, up)), up);
-    return smoothstep(WOODS.greenFrom, WOODS.greenTo, meadow) * (woodsOpen?.measure(up, seed) ?? 1) * (rivers?.dry.measure(up, seed) ?? 1);
+    return (1 - (clearings?.measure(up, seed) ?? 0)) * smoothstep(WOODS.greenFrom, WOODS.greenTo, meadow) * (woodsOpen?.measure(up, seed) ?? 1) * (rivers?.dry.measure(up, seed) ?? 1);
   };
 
   const thickness = (up: Vec3): number => (wooded.length === 0 ? 0 : wooded.reduce((most, wood) => Math.max(most, shareOf(wood, up).share), 0) * greenAt(up));
@@ -233,7 +233,11 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     const firstPair = SURVEY.first + 2 * present.length;
     const pairedShare = (kind: string, risenOf: (field: number) => number): number => pairs.reduce((share, pair, index) => (share > 0 ? share * shareBeside(pair, kind, risenOf(firstPair + index)) : 0), 1);
     return {
-      mostOf: (kind: string): number => spots.reduce((most, spot) => (most < 1 ? Math.max(most, pairedShare(kind, (field) => spot[field]!)) : 1), 0),
+      mostOf: (wood: WoodName, kind: string): number => {
+        const own = SURVEY.first + 2 * present.indexOf(wood);
+        const widest = spots.reduce((most, spot) => Math.max(most, spot[own]!), 0);
+        return widest * spots.reduce((most, spot) => (most < 1 ? Math.max(most, pairedShare(kind, (field) => spot[field]!)) : 1), 0);
+      },
       pairedAt: (kind: string, aside: number, down: number): number => pairedShare(kind, (field) => read(field, aside, down)),
       shareAt: (wood: WoodName, aside: number, down: number): number => read(SURVEY.first + 2 * present.indexOf(wood), aside, down),
       youngAt: (wood: WoodName, aside: number, down: number): number => read(SURVEY.first + 2 * present.indexOf(wood) + 1, aside, down),
@@ -251,7 +255,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     const { mostOf, pairedAt, shareAt, youngAt, siteAt } = yield* surveyed(plot, present, storey === 'low' ? yield* gathered(around(plot), standingIn) : []);
     const sownParts = yield* mappedPatiently(parts[storey].filter(({ wood }) => present.includes(wood)), ({ wood, kind, rule, sown: { sizes: [least, most], perSquare, likes }, rank, salt }) => {
       const dice = diceOf(seed + salt, plot);
-      const thickest = mostOf(kind);
+      const thickest = mostOf(wood, kind);
       return Array.from({ length: Math.floor(perSquare * thickest * WOODS.plotMetres ** 2 + dice()) }).flatMap((): Hopeful[] => {
         const [aside, down, keeps, grows, own] = [dice(), dice(), dice() * thickest, dice(), dice()] as const;
         const share = shareAt(wood, aside, down) * pairedAt(kind, aside, down);

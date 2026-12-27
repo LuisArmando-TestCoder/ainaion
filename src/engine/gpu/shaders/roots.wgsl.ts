@@ -301,12 +301,12 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
-  let aloft = length(frame.camera.xyz) - FILM_RADIUS;
-  if (landCloses(aloft) > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), aloft, interleaved(in.clip.xy, frame.screen.z % 64.0))) {
+  let away = distance(frame.camera.xyz, in.world);
+  let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, away);
+  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes, interleaved(in.clip.xy, frame.screen.z % 64.0))) {
     discard;
     return vec4f(0.0);
   }
-  let away = distance(frame.camera.xyz, in.world);
   let close = 1.0 - smoothstep(12.0, 55.0, away);
   let smoothed = normalize(in.normal);
   var n = smoothed;
@@ -738,16 +738,21 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let mist = mistOver(direction, metres);
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
-  let shell = max(belowShell(direction), 0.0);
-  let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));
   let belt = beltOver(direction, metres, jitter);
   let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
   let toLand = metresToBall(direction, FILM_RADIUS);
   let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, toLand > 0.0 && toLand < metres);
   let height = length(frame.camera.xyz) - FILM_RADIUS;
-  let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), height, jitter));
-  let overLand = mix(1.0, isOpened, min(landCloses(height) * 8.0, 1.0));
-  let misted = mix(mix(scene.rgb, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand), mist.rgb, mist.a * overLand);
+  let closes = landCloses(height, select(metres, toLand, toLand > 0.0 && toLand < metres));
+  let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), closes, jitter));
+  let overLand = mix(1.0, isOpened, min(closes * 8.0, 1.0));
+  var misted = scene.rgb;
+  if (intoRoots > 0.0 && overLand > 0.0) {
+    let shell = max(belowShell(direction), 0.0);
+    let bank = bankOver(roots.eye.xyz + way * shell, local, max(metres - shell, 0.0));
+    misted = mix(misted, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand);
+  }
+  misted = mix(misted, mist.rgb, mist.a * overLand);
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;

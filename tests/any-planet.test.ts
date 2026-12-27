@@ -11,7 +11,7 @@ import { FLOWERS } from '../src/engine/world/flora.ts';
 import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { buildPlanet, FACES, FIRST_PLANET, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius } from '../src/engine/world/index.ts';
+import { buildPlanet, FACES, FIRST_PLANET, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius, twin } from '../src/engine/world/index.ts';
 import { groundsUnder } from '../src/engine/world/woodland/grounds.ts';
 import { FIRST_PLANET_ONLY } from './support/first-planet-only.ts';
 import { LARGE } from './support/large-planet.ts';
@@ -116,6 +116,16 @@ test('grass and flowers keep as far above the sea as the recipe says', () => {
     const [, metres] = /SEA_LEVEL \+ ([\d.]+)\)/.exec(scatter(plan, layoutOf(layer, STRANGE.shape.radius))) ?? [];
     assert.equal(Number(metres), STRANGE.growsOverSea, scatter.name);
   }
+});
+
+test('in a clearing no flower grows and the grass stands taller, and a planet without clearings knows of none', () => {
+  const clearings = twin('inClearing', () => 1, () => 'fn inClearing(up: vec3f) -> f32 { return 1.0; }');
+  const cleared = { recipe: { ...STRANGE, clearings }, seed: 3 };
+  const [flowers, blades] = [layoutOf(FLOWERS, STRANGE.shape.radius), layoutOf(BLADES, STRANGE.shape.radius)];
+  assert.match(flowerScatterWgsl(cleared, flowers), /\* \(1\.0 - inClearing\(direction\)\)/);
+  assert.match(grassScatterWgsl(cleared, blades), /mix\(1\.0, 1\.6\d*, inClearing\(direction\)\)/);
+  const plain = { recipe: FIRST_PLANET, seed: 3 };
+  assert.doesNotMatch(flowerScatterWgsl(plain, flowers) + grassScatterWgsl(plain, blades), /inClearing/);
 });
 
 test('a meadow has shades and grounds of its own only where its recipe names them', () => {
