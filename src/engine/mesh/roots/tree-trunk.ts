@@ -3,9 +3,11 @@ import { add, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { buttressAt, buttressTurnAt, type TreePlan } from '../../world/roots/jungle-trees.ts';
-import { between, type Body, type Paint, roundAt } from './plant-body.ts';
+import { roundedLine, softenedLine } from '../curve.ts';
+import { between, type Body, type Paint, ROUND, roundAt } from './plant-body.ts';
 
-export type TreeDetail = 'whole' | 'spare' | 'far';
+export type TreeDetail = 'whole' | 'spare' | 'far' | 'distant' | 'speck';
+export const isSeenClose = (detail: TreeDetail): boolean => detail === 'whole' || detail === 'spare';
 
 interface Column {
   readonly out: number;
@@ -17,14 +19,16 @@ const VALLEY: Column = { out: 0, aside: 0, even: 0 };
 const TRUNK_DETAIL: Readonly<Record<TreeDetail, { readonly columns: readonly Column[]; readonly heights: readonly number[]; readonly above: number }>> = {
   whole: {
     columns: [VALLEY, { out: 0.05, aside: -3.4, even: 0.125 }, { out: 0.34, aside: -1.7, even: 0.25 }, { out: 0.95, aside: -1, even: 0.375 }, { out: 1, aside: 0, even: 0.5 }, { out: 0.95, aside: 1, even: 0.625 }, { out: 0.34, aside: 1.7, even: 0.75 }, { out: 0.05, aside: 3.4, even: 0.875 }],
-    heights: [-4, -1.6, -0.5, 0.1, 0.7, 1.5, 2.6, 4, 5.7, 7.7, 10, 12.8],
-    above: 30,
+    heights: [-4, -1.6, -0.5, 0.1, 0.7, 1.4, 2.2, 3.1, 4.1, 5.2, 6.4, 7.7, 9.1, 10.6, 12.2, 14],
+    above: 46,
   },
-  spare: { columns: [VALLEY, { out: 0.4, aside: -1.8, even: 0.25 }, { out: 1, aside: 0, even: 0.5 }, { out: 0.4, aside: 1.8, even: 0.75 }], heights: [-4, 0, 1.2, 3, 6, 10], above: 10 },
-  far: { columns: [VALLEY, { out: 1, aside: 0, even: 0.5 }], heights: [-4, 0, 3, 8], above: 4 },
+  spare: { columns: [VALLEY, { out: 0.34, aside: -1.7, even: 0.25 }, { out: 0.95, aside: -1, even: 0.4 }, { out: 0.95, aside: 1, even: 0.6 }, { out: 0.34, aside: 1.7, even: 0.75 }], heights: [-4, 0, 0.8, 1.8, 3, 4.4, 6, 7.8, 10, 12.5], above: 24 },
+  far: { columns: [VALLEY, { out: 1, aside: 0, even: 0.5 }], heights: [-9, 0, 2, 4.5, 8], above: 10 },
+  distant: { columns: [VALLEY, { out: 1, aside: 0, even: 0.5 }], heights: [-9, 0, 3, 8], above: 3 },
+  speck: { columns: [{ out: 0.55, aside: 0, even: 0.5 }], heights: [-9, 0, 5], above: 2 },
 };
 
-export const TRUNK_LOOK = { thins: 0.4, flutes: 0.1, hollows: 0.1, lumps: [[2, 0.11, 0.13], [3, -0.17, 0.11], [5, 0.26, 0.07], [9, 0.12, 0.05]], roots: { long: [8, 16], girth: 0.42, dives: 0.5, forks: 0.85 }, stranglers: { count: { whole: 11, spare: 6, far: 0 }, steps: { whole: 38, spare: 14, far: 0 }, from: [0.35, 0.97], girth: [0.05, 0.15] } } as const;
+export const TRUNK_LOOK = { thins: 0.4, flutes: 0.1, hollows: 0.1, lumps: [[2, 0.11, 0.13], [3, -0.17, 0.11], [5, 0.26, 0.07], [9, 0.12, 0.05]], roots: { long: [8, 16], girth: 0.42, dives: 0.5, forks: 0.85 }, stranglers: { count: { whole: 11, spare: 6, far: 0, distant: 0, speck: 0 }, steps: 64, from: [0.35, 0.97], girth: [0.05, 0.15] } } as const;
 
 export interface Trunk {
   readonly spineAt: (y: number) => Vec3;
@@ -38,7 +42,7 @@ export function trunkOf({ recipe: { forks, girth, leans, wanders, chaos }, leanT
     const share = Math.max(0, y) / forks;
     const lean = leans * Math.sin(Math.min(share, 1.4) * Math.PI * 0.62) * Math.min(share, 1);
     const comes = wanders * smoothstep(0.08, 0.5, share);
-    const kinks = [[5.1, 1], [11.3, 0.42], [23, 0.15]] as const;
+    const kinks = [[4.6, 1], [8.7, 0.3], [15, 0.05]] as const;
     const wanderAt = (first: number): number => comes * kinks.reduce((sum, [bends, far], index) => sum + far * Math.sin(share * bends + phases[first + index]!), 0);
     return add(roundAt(leanTurn, lean, y), [wanderAt(0), 0, wanderAt(3)]);
   };
@@ -102,12 +106,14 @@ function growTrunk(body: Body, plan: TreePlan, detail: TreeDetail): void {
   body.skin(levels.map((y) => plan.buttresses.flatMap((_, index) => columns.map((column) => columnAt(index, column, y)))), spineAt(forks + 1.4), shadeAt);
 }
 
+const ROUGHER: Readonly<Record<TreeDetail, number>> = { whole: ROUND, spare: ROUND * 1.8, far: ROUND * 3, distant: ROUND * 3, speck: ROUND * 3 };
+
 function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void {
-  if (detail === 'far') return;
+  if (detail === 'distant' || detail === 'speck') return;
   const { long, girth: thick, dives, forks } = TRUNK_LOOK.roots;
   const { girthAt } = trunkOf(plan);
   const dice = diceOf(plan.seed, 5);
-  const steps = detail === 'whole' ? 22 : 8;
+  const steps = 22;
   const root = (from: Vec3, turn: number, metres: number, girth: number, forksLeft: number): void => {
     let [at, way] = [from, turn];
     const [bends, phase] = [(dice() - 0.5) * 1.1, dice() * 6];
@@ -119,7 +125,8 @@ function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void 
       way += (bends / steps) * 1.6 + (0.5 * Math.sin(share * 11 + phase * 2)) / steps * 3;
       at = add(at, roundAt(way, metres / steps, 0));
     }
-    body.tube(points, points.map((_, step) => girth * (1 - 0.86 * (step / steps) ** 0.8)), detail === 'whole' ? 8 : 4, (share) => ({ matter: 'bark', shade: 0.72 + 0.2 * share }));
+    const round = roundedLine({ points, girths: points.map((_, step) => girth * (1 - 0.86 * (step / steps) ** 0.8)) }, 3);
+    body.tube(round.points, round.girths, detail === 'whole' ? 8 : isSeenClose(detail) ? 4 : 3, (share) => ({ matter: 'bark', shade: 0.72 + 0.2 * share }), ROUGHER[detail]);
     const parting = Math.round(steps * 0.4);
     for (let fork = 0; fork < forksLeft; fork++) if (dice() < forks) root(points[parting + fork * 2]!, turn + (fork % 2 ? -1 : 1) * (0.4 + 0.6 * dice()), metres * 0.55, girth * 0.6, forksLeft - 1);
   };
@@ -127,25 +134,24 @@ function growSurfaceRoots(body: Body, plan: TreePlan, detail: TreeDetail): void 
     const out = buttress.reach * 0.72;
     const turn = buttressTurnAt(buttress, out);
     const outer = buttressTurnAt(buttress, buttress.reach);
-    root(roundAt(turn, girthAt(0) + out, 0.02), outer + (outer - turn) * 2, between(long, dice()), thick * (0.75 + 0.5 * dice()) + buttress.thick * 0.35, 2);
+    root(roundAt(turn, girthAt(0) + out, 0.02), outer + (outer - turn) * 2, between(long, dice()), thick * (0.75 + 0.5 * dice()) + buttress.thick * 0.35, isSeenClose(detail) ? 2 : 0);
   }
 }
 
 function growStranglers(body: Body, plan: TreePlan, detail: TreeDetail): void {
-  const { count, steps: stepsOf, from, girth: thick } = TRUNK_LOOK.stranglers;
+  const { count, steps, from, girth: thick } = TRUNK_LOOK.stranglers;
   const { recipe: { forks, girth, chaos }, seed } = plan;
   const { skinAt } = trunkOf(plan);
   const dice = diceOf(seed, 6);
-  const steps = stepsOf[detail];
   for (let index = 0; index < Math.round(count[detail] * chaos); index++) {
     const [first, high, phase, own] = [dice(), forks * between(from, dice()), dice() * 6, girth * between(thick, dice() ** 1.6)];
-    const points = Array.from({ length: steps + 1 }, (_, step): Vec3 => {
+    const points = softenedLine(Array.from({ length: steps + 1 }, (_, step): Vec3 => {
       const y = high + (-1.5 - high) * (step / steps);
       const loose = smoothstep(0, 12, y);
       const { at, out } = skinAt(first + loose * (0.13 * Math.sin(y * 0.16 + phase) + 0.045 * Math.sin(y * 0.47 + phase * 3)), y);
       return add(at, scale(out, own * 0.35));
-    });
-    body.tube(points, points.map((_, step) => own * (0.3 + 0.7 * Math.min(1, (step / steps) * 1.8))), detail === 'whole' ? 7 : 4, () => ({ matter: 'bark', shade: 0.86 }));
+    }), 5);
+    body.tube(points, points.map((_, step) => own * (0.3 + 0.7 * Math.min(1, (step / steps) * 1.8))), detail === 'whole' ? 7 : 4, () => ({ matter: 'bark', shade: 0.86 }), ROUGHER[detail]);
   }
 }
 

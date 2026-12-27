@@ -1,10 +1,11 @@
-/** @central Everything that lives on a jungle giant. Its own leaves stand in whorls round the twigs, darker the deeper they sit in the crown. On its limbs grow bromeliads, bird's nest ferns, drooping ferns and orchids, moss hangs from them in a fringe, climbers wind up the trunk close against its bark, and lianas come down to the ground. */
+/** @central Everything that lives on a jungle giant. Its own leaves stand in whorls round the twigs, darker the deeper they sit in the crown. On its limbs grow bromeliads, bird's nest ferns, drooping ferns and orchids, moss hangs from them in a fringe, and climbers wind up the trunk. */
 import { add, anyPerpendicular, cross, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { TreePlan } from '../../world/roots/jungle-trees.ts';
-import { between, type Body, type Dice, type Paint, roundAt } from './plant-body.ts';
+import { softenedLine } from '../curve.ts';
+import { between, type Body, type Dice, type Paint, ROUND, roundAt } from './plant-body.ts';
 import { isTwig, type Limb } from './tree-limbs.ts';
-import type { TreeDetail, Trunk } from './tree-trunk.ts';
+import { isSeenClose, type TreeDetail, type Trunk } from './tree-trunk.ts';
 
 interface Dress {
   readonly whorls: number;
@@ -15,11 +16,14 @@ interface Dress {
 
 export const CROWN_LEAVES: Readonly<Record<TreeDetail, Dress>> = {
   whole: { whorls: 3300, leaflets: 3, larger: 1.3, isPointed: true },
-  spare: { whorls: 2500, leaflets: 3, larger: 1.7, isPointed: false },
+  spare: { whorls: 1700, leaflets: 3, larger: 2.05, isPointed: false },
   far: { whorls: 1300, leaflets: 1, larger: 3.2, isPointed: false },
+  distant: { whorls: 250, leaflets: 1, larger: 6.9, isPointed: false },
+  speck: { whorls: 110, leaflets: 1, larger: 10.5, isPointed: false },
 };
-export const EPIPHYTES = { bromeliads: [46, 22], nests: [18, 10], ferns: [34, 6], orchids: [16, 0], climbers: [6, 5], lianas: [10, 6], fringe: [1200, 380], tufts: [11000, 0] } as const;
+export const EPIPHYTES = { bromeliads: [46, 22], nests: [18, 10], ferns: [34, 6], orchids: [16, 0], climbers: [6, 5], fringe: [1200, 260], tufts: [11000, 0] } as const;
 
+const MOSS_PIECES = 3;
 const MOSSY = { upTo: 11, long: [0.08, 0.24] } as const;
 const UP: Vec3 = [0, 1, 0];
 const twigsOf = (limbs: readonly Limb[]): readonly Limb[] => limbs.filter(isTwig);
@@ -55,7 +59,7 @@ export function growCrown(body: Body, plan: TreePlan, limbs: readonly Limb[], de
     const heart = add(at, scale(normalize(add(add(scale(right, dice() - 0.5), scale(over, dice() - 0.5)), scale(UP, 0.7))), stalk * larger ** 0.5));
     const first = dice() * 2 * Math.PI;
     const size = long * larger * (0.75 + 0.5 * dice());
-    const sways = 0.03 + 0.04 * dice();
+    const sways = 0.12 + 0.16 * dice();
     const paint: Paint = { matter: 'leaf', shade: (0.3 + 0.7 * deep) * (0.86 + 0.14 * dice()), sways, glow: 0.02 };
     for (let leaflet = 0; leaflet < leaflets; leaflet++) {
       const turn = first + (leaflet / leaflets) * 2 * Math.PI;
@@ -122,7 +126,7 @@ function orchid(body: Body, dice: Dice, perch: Perch, size: number): void {
   for (let leaf = 0; leaf < 4; leaf++) strap(body, perch, leaf * 1.57 + dice(), { long: size * 0.5, wide: size * 0.13, lifts: 0.5, droops: 0.3, pieces: 2 }, (share) => ({ matter: 'fern', shade: 0.5 + 0.4 * share }));
   const way = normalize(add(roundAt(dice() * 2 * Math.PI, 1, 0.2), perch.out));
   const place = (share: number): Vec3 => add(perch.at, add(scale(way, size * 1.1 * share), [0, size * (0.75 * share - 1.25 * share * share), 0]));
-  body.tube([0, 0.33, 0.66, 1].map(place), [0.011, 0.009, 0.007, 0.004], 3, () => ({ matter: 'fern', shade: 0.7, sways: 0.15 }));
+  body.tube(Array.from({ length: 41 }, (_, piece) => place(piece / 40)), Array.from({ length: 41 }, (_, piece) => 0.011 - 0.00018 * piece), 3, () => ({ matter: 'fern', shade: 0.7, sways: 0.15 }));
   for (let flower = 0; flower < 8; flower++) {
     const at = place(0.36 + (0.64 * flower) / 7);
     const face = normalize(add(roundAt(dice() * 6.3, 0.7, 0.1), way));
@@ -141,10 +145,10 @@ function climber(body: Body, dice: Dice, { skinAt }: Trunk, { recipe: { forks },
   const steps = Math.round(tall * (isWhole ? 6 : 1.8));
   const perch = (share: number): Perch => {
     const { at, out } = skinAt(first + winds * share ** 1.6 + 0.02 * Math.sin(share * 23), 0.05 + tall * share);
-    return { at: add(at, scale(out, 0.03)), out };
+    return { at: add(at, scale(out, 0.05)), out };
   };
-  const stem = Array.from({ length: (isWhole ? 60 : 16) + 1 }, (_, piece) => perch(piece / (isWhole ? 60 : 16)).at);
-  body.tube(stem, stem.map((_, piece) => 0.07 * (1 - 0.7 * (piece / stem.length))), 4, () => ({ matter: 'bark', shade: 0.75 }));
+  const stem = softenedLine(Array.from({ length: 81 }, (_, piece) => perch(piece / 80).at), 24);
+  body.tube(stem, stem.map((_, piece) => 0.07 * (1 - 0.7 * (piece / stem.length))), 4, () => ({ matter: 'bark', shade: 0.75 }), isWhole ? ROUND : ROUND * 1.5);
   for (let step = 0; step < steps; step++) {
     const share = (step + dice() * 0.6) / steps;
     const { at, out } = perch(share);
@@ -169,37 +173,16 @@ function hangingMoss(body: Body, dice: Dice, limbs: readonly Limb[], count: numb
     const limb = bearing[Math.floor(dice() * bearing.length)]!;
     const { at, way, piece } = along(limb, 0.06 + 0.9 * dice());
     const girth = limb.girths[piece]!;
-    const isLong = index % 9 === 0;
-    const long = isLong ? 2 + 6 * dice() ** 2 : 0.3 + 1.3 * dice() ** 1.5;
+    const long = 0.3 + 1.3 * dice() ** 1.5;
     const side = normalize([way[0] + 0.5 * (dice() - 0.5), 0, way[2] + 0.5 * (dice() - 0.5)]);
     const from = add(at, add(scale(normalize(cross(way, UP)), (dice() - 0.5) * girth * 1.5), [0, -girth * 0.72, 0]));
-    const pieces = isLong && isWhole ? 4 : 2;
     const bow = 0.06 * long;
-    body.ribbon(Array.from({ length: pieces + 1 }, (_, step): Vec3 => add(from, [bow * Math.sin(step * 1.7 + index), (-long * step) / pieces, bow * Math.cos(step * 1.3 + index)])), () => side, (share) => (isWhole ? 0.13 : 0.24) * (1 - 0.9 * share), (share) => ({ matter: 'beard', shade: 0.55 + 0.45 * share, sways: share * 0.12 }));
-  }
-}
-
-function liana(body: Body, dice: Dice, limbs: readonly Limb[], isWhole: boolean): void {
-  const stout = limbs.filter(({ order }) => order === 0);
-  const { at: top } = along(stout[1 + Math.floor(dice() * (stout.length - 1))]!, 0.35 + 0.5 * dice());
-  const out = normalize([top[0], 0, top[2]]);
-  const foot = add(scale(out, Math.hypot(top[0], top[2]) + (dice() - 0.6) * 7), [(dice() - 0.5) * 5, -1.2, (dice() - 0.5) * 5]);
-  const steps = isWhole ? 44 : 16;
-  const [girth, phase, bow] = [0.05 + 0.08 * dice(), dice() * 6, 1.5 + 2.5 * dice()];
-  const strands = isWhole && girth > 0.085 ? [0, Math.PI] : [0];
-  for (const turn of strands) {
-    const points = Array.from({ length: steps + 1 }, (_, step): Vec3 => {
-      const share = step / steps;
-      const slack = Math.sin(share * Math.PI);
-      const wound = strands.length > 1 ? roundAt(turn + share * 40, girth * 0.85, 0) : [0, 0, 0] as const;
-      return add(add(add(top, scale(sub(foot, top), share)), scale(out, bow * slack * Math.sin(phase + share * 3))), add([0.5 * slack * Math.sin(share * 7 + phase), 0, 0.5 * slack * Math.cos(share * 6)], wound));
-    });
-    body.tube(points, points.map(() => girth), isWhole ? 5 : 3, (share) => ({ matter: 'bark', shade: 0.7, sways: 0.04 * Math.sin(share * Math.PI) }));
+    body.ribbon(Array.from({ length: MOSS_PIECES + 1 }, (_, step): Vec3 => add(from, [bow * Math.sin(step * 1.7 + index), (-long * step) / MOSS_PIECES, bow * Math.cos(step * 1.3 + index)])), () => side, (share) => (isWhole ? 0.13 : 0.24) * (1 - 0.9 * share), (share) => ({ matter: 'beard', shade: 0.55 + 0.45 * share, sways: share * 0.48 }));
   }
 }
 
 export function dressTree(body: Body, plan: TreePlan, trunk: Trunk, limbs: readonly Limb[], detail: TreeDetail): void {
-  if (detail === 'far') return;
+  if (!isSeenClose(detail)) return;
   const dice = diceOf(plan.seed, 4);
   const isWhole = detail === 'whole';
   const { forks } = plan.recipe;
@@ -223,6 +206,5 @@ export function dressTree(body: Body, plan: TreePlan, trunk: Trunk, limbs: reado
   for (const index of many('orchids')) orchid(body, dice, index % 2 === 0 ? onTrunk(low * 0.5, 0.25) : onLimb(), 0.7 + 0.5 * dice());
   many('tufts').forEach(() => mossTuft(body, dice, trunk));
   many('climbers').forEach(() => climber(body, dice, trunk, plan, isWhole));
-  many('lianas').forEach(() => liana(body, dice, limbs, isWhole));
   hangingMoss(body, dice, limbs, many('fringe').length, isWhole);
 }

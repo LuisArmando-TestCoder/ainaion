@@ -39,7 +39,7 @@ test('the jungle is thick, keeps to the land, and leaves the way up and the salt
     assert.ok(saltShare(x, z) < 0.45);
   }
   for (let at = 0; at < jungle.trunks.length; at += 4) {
-    const [x, , z, girth] = jungle.trunks.subarray(at, at + 4) as unknown as [number, number, number, number];
+    const [x, , z, girth] = jungle.trunks.subarray(at, at + 4) as unknown as [number, number, number, number, number];
     assert.ok(path.every(([px, py, pz]) => py < JUNGLE_LAND.above || Math.hypot(px - x, pz - z) > girth + 1));
   }
 });
@@ -68,8 +68,8 @@ test('every plant has a whole body near by and a sparer one far off', () => {
     assert.ok(far.triangles.length < near.triangles.length && far.triangles.length > 0, kind);
   }
   for (const [kind, form] of GIANT_FORMS) {
-    const [whole, spare, far] = (['whole', 'spare', 'far'] as const).map((detail) => growJungleTree(kind, form, detail).triangles.length / 3) as [number, number, number];
-    assert.ok(whole < 200000 && spare < 40000 && far < 6000, `${kind} ${form}: ${whole}, ${spare}, ${far}`);
+    const [whole, spare, far, distant, speck] = (['whole', 'spare', 'far', 'distant', 'speck'] as const).map((detail) => growJungleTree(kind, form, detail).triangles.length / 3) as [number, number, number, number, number];
+    assert.ok(whole < 200000 && spare < 45000 && far < 10000 && distant < 1600 && speck < 600, `${kind} ${form}: ${whole}, ${spare}, ${far}, ${distant}, ${speck}`);
   }
 });
 

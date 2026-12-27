@@ -3,9 +3,10 @@ import type { Patient } from '../../math/patience.ts';
 import { type Candidate, clumpAt, sowBiomePatiently } from '../../world/placement-rules.ts';
 import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { GROUND_SAMPLES, groundRound, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
+import { GROUND_SAMPLES, groundRound, holdsGiant, JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
 import { isGiant, JUNGLE_TREES, planTree, type Post, postsOf, type GiantKind } from '../../world/roots/jungle-trees.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
+import { groundBelowPatiently } from './ground-below.ts';
 import type { RootSolid } from './root-mesh.ts';
 
 export const JUNGLE_SOWN = { square: 48, fits: 0.7 } as const;
@@ -28,7 +29,9 @@ export interface Jungle {
 
 const LEVEL: readonly number[] = new Array<number>(GROUND_SAMPLES.turns * GROUND_SAMPLES.rings.length).fill(0);
 
-export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, path: readonly Spot[]): Patient<Jungle> {
+export function* sowJunglePatiently(solid: RootSolid, path: readonly Spot[]): Patient<Jungle> {
+  const { corners, normals, triangles } = solid;
+  const groundAt = yield* groundBelowPatiently(solid);
   const { seed, above, level, keepsFromPath, thinsToEdge: { flora, youngest } } = JUNGLE_LAND;
   const dice = diceOf(seed, 9);
   const trodden = path.filter(([, y]) => y > above - 20);
@@ -56,6 +59,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
         if (clumps && !clump) continue;
         const inward = clump && inClump ? 1 + (inClump.tallest - 1) * (1 - clump.outward) ** 2 : 1;
         const size = (sizes[0] + (sizes[1] - sizes[0]) * dice()) * (trunk === undefined ? 0.8 + 0.2 * dwarfed : dwarfed * (youngest + (1 - youngest) * grows)) * inward;
+        if (isGiant(name as JungleKind) && !holdsGiant(groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt))) continue;
         yield { spot: [x, y, z], ground: { slope: 1 - flat, wet: 0, light: 1 }, size };
       }
     }
@@ -79,7 +83,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
     const clump = clumps && inClump ? clumpAt(clumps, x, z) : undefined;
     const bouquet = clump && inClump ? [clump.away[0], clump.away[1], inClump.leans * clump.outward * (0.7 + 0.6 * dice()), 1 + (inClump.swaysMore - 1) * clump.outward] : [0, 0, 0, 1];
     const turn = dice() * 2 * Math.PI;
-    const lies = isGiant(kind) ? groundRound(x, z, JUNGLE_LAND.rootsReach * size) : LEVEL;
+    const lies = isGiant(kind) ? groundRound([x, y, z], JUNGLE_LAND.rootsReach * size, groundAt) : LEVEL;
     const row = [x, y, z, turn, size, dice(), dice(), seen, bouquet[0]!, bouquet[1]!, bouquet[2]!, yields ? bouquet[3]! : -bouquet[3]!, ...lies];
     const group = sown.get(key);
     if (group) group.push(row);

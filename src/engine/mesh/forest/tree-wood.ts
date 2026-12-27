@@ -1,12 +1,13 @@
 /** @central The wood of a forest tree: limbs as tubes with a gnarled skin. `tubeOf` carries one frame along a limb without twisting it, `skinAt` is the one place that says where the skin of a tube lies, so bark, moss, creepers and ferns all sit on the same surface. */
 import type { Vec3 } from '../../math/vec3.ts';
+import { neededPoints, roundedLine, softenedLine } from '../curve.ts';
 import { FULL_TURN } from '../../world/turns.ts';
 import { crossOf, unitOf } from '../sanctuary/brush.ts';
 import type { Node } from '../sanctuary/growth-rules.ts';
 import { mixed, plus } from '../sanctuary/polar.ts';
 import { paintOfBark, TREE_VERTEX, type TreeBrush, type TreePoint } from './tree-brush.ts';
 
-export const TREE_GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02, closesWiderThan: 0.03, tipLong: 1.2 } as const;
+export const TREE_GNARL = { folds: 3, foldDeep: 0.11, ridges: 7, ridgeDeep: 0.05, twistsPerMetre: 0.55, slopeProbe: 0.02, closesWiderThan: 0.03, tipLong: 1.2, softens: 2, rounds: 3 } as const;
 
 interface TubeRing {
   readonly at: Vec3;
@@ -34,7 +35,9 @@ export interface Skin {
 const between = (a: Vec3, b: Vec3): Vec3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 const sized = (v: Vec3): number => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 
-export function tubeOf(nodes: readonly Node[], gnarl: number, turn: number): Tube {
+export function tubeOf(grown: readonly Node[], gnarl: number, turn: number): Tube {
+  const line = roundedLine({ points: softenedLine(grown.map(({ at }) => at), TREE_GNARL.softens), girths: grown.map(({ wide }) => wide) }, TREE_GNARL.rounds);
+  const nodes = line.points.map((at, index) => ({ at, wide: line.girths[index]! }));
   const rings: TubeRing[] = [];
   let across: Vec3 = [1, 0, 0];
   let metres = 0;
@@ -71,10 +74,10 @@ export function skinAt(tube: Tube, share: number, angle: number): Skin {
   return { at: plus(heart, outward(angle), reachAt(angle)), normal, grain: heading, heart, wide };
 }
 
-export function layTube(brush: TreeBrush, tube: Tube, sides: number, stride: number, own: number, mossy: number, openAt: (at: Vec3) => number): void {
+export function layTube(brush: TreeBrush, tube: Tube, sides: number, mostTurn: number, own: number, mossy: number, openAt: (at: Vec3) => number): void {
   const last = tube.rings.length - 1;
   const coat = { matter: 'wood', paint: paintOfBark(0, 0), own, mossy, open: 1 } as const;
-  const kept = tube.rings.map((_, index) => index).filter((index) => index % stride === 0 || index === last);
+  const kept = neededPoints({ points: tube.rings.map(({ at }) => at), girths: tube.rings.map(({ wide }) => wide) }, mostTurn);
   kept.slice(1).forEach((to, step) => {
     const from = kept[step]!;
     const points = [from, to].flatMap((ring) =>

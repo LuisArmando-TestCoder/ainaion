@@ -9,7 +9,9 @@ export const FOLIAGE = {
   ownGain: 1.35,
 } as const;
 
-export const JUNGLE_LAWN = { ofGround: 0.85, greens: [0.08, 0.95], tip: 0.72, shade: [0.42, 1], leansUp: 0.75, lets: 0.7, hues: [0.8, 0.4] } as const;
+export const JUNGLE_LAWN = { ofGround: 0.85, greens: [0.08, 0.95], tip: 0.72, shade: [0.42, 1], leansUp: 0.75, lets: 0.7, hues: [0.8, 0.4], sunnyOlive: 0.9 } as const;
+
+const LUMA = 'vec3f(0.2126, 0.7152, 0.0722)';
 
 export const FOLIAGE_WGSL = `
 struct Foliage {
@@ -35,10 +37,13 @@ fn foliageLight(n: vec3f, local: vec3f, lets: f32, sun: f32) -> vec3f {
 export const LAWN_PAINT_WGSL = `
 fn lawnPaint(local: vec3f, side: vec3f, up: f32, own: f32) -> vec3f {
   let greens = foliageAt(local);
-  let ground = turfAt(local, 1.0, 0.5) * ${f(JUNGLE_LAWN.ofGround)};
+  let sun = sunAt(local);
+  let turf = turfAt(local, 1.0, 0.5) * ${f(JUNGLE_LAWN.ofGround)};
+  let olive = greens.lit * dot(turf, ${LUMA}) / dot(greens.lit, ${LUMA});
+  let ground = mix(turf, olive, ${f(JUNGLE_LAWN.sunnyOlive)} * sun * sqrt(max(up, 0.0)));
   let blade = mix(greens.deep * 1.4, greens.lit, ${f(JUNGLE_LAWN.tip)} * up) * (${f(JUNGLE_LAWN.hues[0])} + ${f(JUNGLE_LAWN.hues[1])} * own);
   let paint = mix(ground, blade, smoothstep(${f(JUNGLE_LAWN.greens[0])}, ${f(JUNGLE_LAWN.greens[1])}, up));
   let n = normalize(mix(side, vec3f(0.0, 1.0, 0.0), ${f(JUNGLE_LAWN.leansUp)}));
-  return paint * foliageLight(n, local, ${f(JUNGLE_LAWN.lets)} * up, sunAt(local)) * mix(${f(JUNGLE_LAWN.shade[0])}, ${f(JUNGLE_LAWN.shade[1])}, up);
+  return paint * foliageLight(n, local, ${f(JUNGLE_LAWN.lets)} * up, sun) * mix(${f(JUNGLE_LAWN.shade[0])}, ${f(JUNGLE_LAWN.shade[1])}, up);
 }
 `;

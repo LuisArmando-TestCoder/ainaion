@@ -12,13 +12,14 @@ import { fern, GREEN_SHAPES, leaf, mossBlade, ribbon, rosette } from './greenery
 import { createTreeBrush, paintOfColour, type TreeBrush, type TreeCoat, type TreeMesh } from './tree-brush.ts';
 import { GREENERY, rolled, type GreeneryRecipe, type Rolled } from './tree-recipes.ts';
 import { skeletonOf, type Clump } from './tree-skeleton.ts';
+import { degrees } from '../curve.ts';
 import { layTube, skinAt, tubeOf, type Skin, type Tube } from './tree-wood.ts';
 
 export interface BandDetail {
   readonly sprigs: number;
   readonly leavesEach: number;
   readonly leafScale: number;
-  readonly sides: readonly (readonly [thickerThan: number, sides: number, stride: number])[];
+  readonly sides: readonly (readonly [thickerThan: number, sides: number, mostTurn: number])[];
   readonly hanging: number;
   readonly ribbonsEach: number;
   readonly ribbonLevels: number;
@@ -33,10 +34,10 @@ export interface BandDetail {
 }
 
 export const TREE_DETAIL = {
-  near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 1], [0.12, 9, 1], [0.04, 5, 2], [0.018, 3, 3]], hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
-  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 2], [0.12, 5, 3], [0.05, 3, 5]], hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
-  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 5], [0.09, 3, 8]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
-  speck: { sprigs: 0.035, leavesEach: 1, leafScale: 10, sides: [[0.26, 3, 20]], hanging: 0, ribbonsEach: 0, ribbonLevels: 0, ribbonScale: 0, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
+  near: { sprigs: 1, leavesEach: 6, leafScale: 1, sides: [[0.28, 14, 9], [0.12, 9, 10], [0.04, 5, 14], [0.018, 3, 20]], hanging: 1, ribbonsEach: 5, ribbonLevels: 6, ribbonScale: 1, streamerLeafMetres: 0.13, tufts: 1, plants: 1, fernFronds: 9, fernStations: 6, creepers: 1, creeperScale: 1 },
+  middle: { sprigs: 0.46, leavesEach: 3, leafScale: 2, sides: [[0.28, 8, 18], [0.12, 5, 26], [0.05, 3, 45]], hanging: 0.8, ribbonsEach: 2, ribbonLevels: 3, ribbonScale: 2.6, streamerLeafMetres: 0, tufts: 0, plants: 1, fernFronds: 5, fernStations: 2, creepers: 0.4, creeperScale: 1.7 },
+  far: { sprigs: 0.34, leavesEach: 1, leafScale: 3.7, sides: [[0.2, 5, 45], [0.09, 3, 75]], hanging: 0.45, ribbonsEach: 1, ribbonLevels: 2, ribbonScale: 6, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
+  speck: { sprigs: 0.035, leavesEach: 1, leafScale: 10, sides: [[0.26, 3, 180]], hanging: 0, ribbonsEach: 0, ribbonLevels: 0, ribbonScale: 0, streamerLeafMetres: 0, tufts: 0, plants: 0, fernFronds: 0, fernStations: 0, creepers: 0, creeperScale: 0 },
 } as const satisfies Record<Band, BandDetail>;
 
 export const TREE_GREEN = {
@@ -235,7 +236,7 @@ export function treeMesh(tree: GrownTree, band: Band): TreeMesh {
   const dice = diceOf(tree.seed, 250);
   tree.tubes.forEach((tube, index) => {
     const laid = detail.sides.find(([thickerThan]) => tube.rings[0]!.wide > thickerThan);
-    if (laid) layTube(brush, tube, laid[1], laid[2], (index * 0.618) % 1, tree.greenery.mossy, tree.openAt);
+    if (laid) layTube(brush, tube, laid[1], degrees(laid[2]), (index * 0.618) % 1, tree.greenery.mossy, tree.openAt);
   });
   for (const sprig of firstOf(tree.sprigs, detail.sprigs)) laySprig(brush, sprig, tree, detail);
   for (const strand of firstOf(tree.strands, detail.hanging)) layRibbons(brush, strand, 'strand', TREE_GREEN.strandWide, detail, tree.openAt);

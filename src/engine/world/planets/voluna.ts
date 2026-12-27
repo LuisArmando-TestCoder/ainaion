@@ -311,7 +311,7 @@ export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
   grassland: { borders: [], elements: {} },
 };
 
-export const PLATEAU_LAWN = { ground: [0.054, 0.108, 0.032], tips: [0.17, 0.235, 0.062] } as const;
+export const PLATEAU_LAWN = { ground: [0.078, 0.101, 0.028], tips: [0.17, 0.235, 0.062] } as const;
 
 export const VOLUNA_MEADOW = {
   shade: PLATEAU_LAWN.ground,

@@ -70,7 +70,7 @@ const lineUp = (kind: JungleKind, forms: number): Jungle => {
   const [x0, z0] = [200, 90];
   const rows = Array.from({ length: forms }, (_, form) => {
     const [x, z] = [x0 + form * 70, z0];
-    return [x, plainAt(x, z), z, 0.4, 1, 0.35, 0.2, JUNGLE[kind].seen, 0, 0, 0, 1, ...groundRound(x, z, JUNGLE_LAND.rootsReach)];
+    return [x, plainAt(x, z), z, 0.4, 1, 0.35, 0.2, JUNGLE[kind].seen, 0, 0, 0, 1, ...groundRound([x, plainAt(x, z), z], JUNGLE_LAND.rootsReach, (east, _, north) => plainAt(east, north))];
   });
   return { rows: Float32Array.from(rows.flat()), trunks: new Float32Array(0), runs: rows.map((row, form) => ({ kind, form, centre: [row[0]!, row[1]!, row[2]!], radius: 130, first: form, count: 1 })) };
 };

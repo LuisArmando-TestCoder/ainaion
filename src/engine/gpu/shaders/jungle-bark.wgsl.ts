@@ -10,7 +10,7 @@ export const BARK_LOOK = {
   plates: { across: 5.2, along: 0.75 },
   fibres: { across: 17, along: 0.9 },
   relief: { reach: 60, fineReach: 22, deep: 0.2 },
-  moss: { paint: [0.07, 0.108, 0.018], everywhere: 0.34, atFoot: 0.3, climbs: 16, stretches: 0.16, cushions: 0.55, relief: 0.19 },
+  moss: { paint: [0.062, 0.076, 0.018], everywhere: 0.34, atFoot: 0.3, climbs: 16, stretches: 0.16, cushions: 0.8, relief: 0.05 },
 } as const;
 
 const { wood, ridges, plates, fibres, relief, moss } = BARK_LOOK;

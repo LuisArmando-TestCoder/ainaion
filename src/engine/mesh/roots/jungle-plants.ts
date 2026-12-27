@@ -3,7 +3,7 @@ import { add, cross, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts
 import type { JungleKind } from '../../world/roots/jungle.ts';
 import type { GiantKind } from '../../world/roots/jungle-trees.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { createBody, type PlantBody, roundAt } from './plant-body.ts';
+import { createBody, type PlantBody, ROUND, roundAt } from './plant-body.ts';
 
 export const TREE_FERN = { tall: 4.6, fronds: 13, long: 3.3, pairs: 13, curls: 3, crown: { below: 0.7, rises: 0.75, girths: [0.14, 0.135, 0.115, 0.085, 0.045, 0.01], sheath: 0.1 } } as const;
 
@@ -12,11 +12,11 @@ function fern(isNear: boolean): PlantBody {
   const dice = diceOf(131, 3);
   const body = createBody();
   const top: Vec3 = [0.35, tall, 0.1];
-  const stem = Array.from({ length: isNear ? 7 : 3 }, (_, piece, ): Vec3 => {
-    const share = piece / (isNear ? 6 : 2);
+  const stem = Array.from({ length: 17 }, (_, piece): Vec3 => {
+    const share = piece / 16;
     return [0.35 * share * share, tall * share - (piece === 0 ? 0.3 : 0), 0.1 * share];
   });
-  body.tube(stem, stem.map((_, piece) => 0.2 - 0.06 * (piece / (stem.length - 1)) + (piece === 0 ? 0.08 : 0)), isNear ? 6 : 3, (share) => ({ matter: 'cane', shade: 0.6 + 0.4 * share }));
+  body.tube(stem, stem.map((_, piece) => 0.2 - 0.06 * (piece / (stem.length - 1)) + (piece === 0 ? 0.08 : 0)), isNear ? 9 : 4, (share) => ({ matter: 'cane', shade: 0.6 + 0.4 * share }), isNear ? ROUND / 2 : ROUND * 1.5);
   const { below, girths, rises } = TREE_FERN.crown;
   const crown = girths.map((_, piece): Vec3 => [top[0], tall - below + (rises + below) * (piece / (girths.length - 1)), top[2]]);
   body.tube(crown, girths, isNear ? 6 : 3, (share) => ({ matter: 'fern', shade: 0.85 + 0.15 * share }));
@@ -25,7 +25,7 @@ function fern(isNear: boolean): PlantBody {
     const [reach, lift] = [long * (0.8 + 0.35 * dice()), 0.9 + 0.8 * dice()];
     const along = (share: number): Vec3 => add(top, roundAt(angle, reach * share * (1 - 0.12 * share), lift * Math.sin(share * 2.1) - 1.55 * share * share));
     const side: Vec3 = [-Math.sin(angle), 0, Math.cos(angle)];
-    const steps = isNear ? 6 : 2;
+    const steps = isNear ? 10 : 4;
     body.ribbon(Array.from({ length: steps + 1 }, (_, step) => along(step / steps)), () => side, (share) => 0.06 * (1 - 0.7 * share) + 0.01 + TREE_FERN.crown.sheath * Math.max(0, 1 - share * 5), (share) => ({ matter: 'fern', glow: 0.25, sways: share * 0.8 }));
     const each = isNear ? pairs : 4;
     for (let pair = 0; pair < each; pair++) {

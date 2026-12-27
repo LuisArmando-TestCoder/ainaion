@@ -60,7 +60,7 @@ export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: numb
     const wanted = crown.reachTo(angle) * (1.02 - 0.75 * Math.max(0, height - 0.72) / 0.28);
     const tip: Vec3 = [crown.at[0] + Math.cos(angle) * wanted, from[1] + 0.8 + wanted * 0.22 + dice(), crown.at[1] + Math.sin(angle) * wanted];
     const bow = (share: number): Vec3 => add(add(scale(from, 1 - share), scale(tip, share)), [0.35 * Math.sin(share * 7 + limb) * share, -0.6 * Math.sin(share * Math.PI), 0.35 * Math.cos(share * 6 + limb) * share]);
-    parts.tube([0, 0.25, 0.5, 0.75, 1].map(bow), (share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2, 5, BARK);
+    parts.tube(Array.from({ length: 13 }, (_, piece) => bow(piece / 12)), (share) => 0.02 + trunk.girth * 0.2 * (1 - share) ** 1.2, 5, BARK);
     for (let index = 0; index < leaves / limbs; index++) {
       const share = 0.22 + 0.82 * dice() ** 0.6;
       const cloud = (0.35 + 0.75 * Math.sin(Math.min(1, share) * Math.PI)) * Math.sqrt(dice());

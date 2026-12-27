@@ -1,6 +1,8 @@
 /** @central The workshop in which every plant of the jungle is built: tubes that close at both ends, closed skins over a grid of points, leaves with a fold along the rib, ribbons and fans, all packed into the same small vertex. On bark, whose skin hangs from no root, the second place of a vertex says where it lies in the grain of its own wood: two metres across the limb and one along it. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
+import { degrees, neededPoints, sharpestTurn } from '../curve.ts';
 
+export const ROUND = degrees(8);
 export const JUNGLE_VERTEX_FLOATS = 8;
 export const JUNGLE_MATTER = { bark: 0, leaf: 1, fern: 2, petal: 3, beard: 4, cane: 5, moss: 6 } as const;
 export const MATTER_STEP = 32;
@@ -45,7 +47,11 @@ export function createBody() {
     const end = put(tip, rows[first]!.out, way, paint, along);
     for (let side = 0; side < sides; side++) triangles.push(first + side, first + ((side + 1) % sides), end);
   };
-  const tube = (points: readonly Vec3[], girths: readonly number[], sides: number, paintAt: (share: number) => Paint): void => {
+  const bends: number[] = [];
+  const tube = (line: readonly Vec3[], thick: readonly number[], sides: number, paintAt: (share: number) => Paint, mostTurn = ROUND): void => {
+    const needed = neededPoints({ points: line, girths: thick }, mostTurn);
+    const [points, girths] = [needed.map((index) => line[index]!), needed.map((index) => thick[index]!)];
+    bends.push(sharpestTurn(points));
     let right: Vec3 = [1, 0, 0];
     const start = rows.length;
     const long = [0];
@@ -56,7 +62,7 @@ export function createBody() {
       const flat = sub(right, scale(way, dot(right, way)));
       right = normalize(length(flat) > 0.05 ? flat : cross(way, [0, 0, 1]));
       const over = cross(way, right);
-      const share = piece / (points.length - 1);
+      const share = needed[piece]! / (line.length - 1);
       const first = rows.length;
       const paint = paintAt(share);
       const grainAt = (turn: number): Vec3 => (paint.matter === 'bark' ? [Math.cos(turn) * girths[piece]!, Math.sin(turn) * girths[piece]!, grainFrom + long[piece]!] : [0, 0, 0]);
@@ -136,7 +142,7 @@ export function createBody() {
     });
     return { vertices, triangles: Uint32Array.from(triangles) };
   };
-  return { tube, skin, leaf, ribbon, fan, packed };
+  return { tube, skin, leaf, ribbon, fan, packed, bends };
 }
 
 export type Body = ReturnType<typeof createBody>;

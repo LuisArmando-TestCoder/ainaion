@@ -17,7 +17,7 @@ import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
 
-export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 115 }, sunk: 40, fromBelow: 300 } as const;
+export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 80, far: 170, distant: 260 }, sunk: 40, fromBelow: 300 } as const;
 
 type Bodies<Shape> = Readonly<Record<TreeDetail, Shape>>;
 
@@ -70,14 +70,15 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
   };
   const stored = ({ vertices, triangles }: PlantBody): Body => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), triangles: filled(triangles, GPUBufferUsage.INDEX), count: triangles.length });
   const grownAs = (kind: JungleKind, form: number): Bodies<PlantBody> => {
-    if (isGiant(kind)) return { whole: growJungleTree(kind, form, 'whole'), spare: growJungleTree(kind, form, 'spare'), far: growJungleTree(kind, form, 'far') };
+    if (isGiant(kind)) return { whole: growJungleTree(kind, form, 'whole'), spare: growJungleTree(kind, form, 'spare'), far: growJungleTree(kind, form, 'far'), distant: growJungleTree(kind, form, 'distant'), speck: growJungleTree(kind, form, 'speck') };
     const far = growSmallPlant(kind, false);
-    return { whole: growSmallPlant(kind, true), spare: far, far };
+    return { whole: growSmallPlant(kind, true), spare: far, far, distant: far, speck: far };
   };
   const formOf = (kind: JungleKind, form: number): Form => {
-    const { whole, spare, far } = grownAs(kind, form);
-    const plain = stored(far);
-    return { bodies: { whole: stored(whole), spare: spare === far ? plain : stored(spare), far: plain }, ball: bodyBall([whole, spare, far]) };
+    const grown = grownAs(kind, form);
+    const kept = new Map([...new Set(Object.values(grown))].map((body) => [body, stored(body)]));
+    const bodyOf = (detail: TreeDetail): Body => kept.get(grown[detail])!;
+    return { bodies: { whole: bodyOf('whole'), spare: bodyOf('spare'), far: bodyOf('far'), distant: bodyOf('distant'), speck: bodyOf('speck') }, ball: bodyBall([...kept.keys()]) };
   };
   const forms = new Map(JUNGLE_KINDS.map((kind) => [kind, Array.from({ length: isGiant(kind) ? JUNGLE_TREES[kind].forms : 1 }, (_, form) => formOf(kind, form))]));
   const formFor = ({ kind, form }: JungleRun): Form => forms.get(kind)![form]!;
@@ -102,17 +103,18 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
       };
       const putEach = (run: JungleRun): void => {
         const { bodies, ball } = formFor(run);
-        const { whole: near, spare } = JUNGLE_SEEN.tree;
+        const { whole: near, spare, far } = JUNGLE_SEEN.tree;
         for (let index = run.first; index < run.first + run.count; index++) {
           const { middle, reach } = plantReach(rows, index, ball);
           const at = index * JUNGLE_ROW_FLOATS;
-          const metres = distanceBetween([rows[at]!, rows[at + 1]!, rows[at + 2]!], eye);
-          if (sphereTouches(planes, space.worldOf(middle), reach)) put(bodies[metres < near ? 'whole' : metres < spare ? 'spare' : 'far'], index, 1);
+          const [x, y, z, , size] = rows.subarray(at, at + 5) as unknown as readonly [number, number, number, number, number];
+          const metres = distanceBetween([x, Math.max(y, Math.min(y + 2 * ball.height * size, eye[1])), z], eye) / size;
+          if (sphereTouches(planes, space.worldOf(middle), reach)) put(bodies[metres < near ? 'whole' : metres < spare ? 'spare' : metres < far ? 'far' : 'distant'], index, 1);
         }
       };
       const draws = (isTree: boolean): void => wanted.filter(({ run }) => isGiant(run.kind) === isTree).forEach(({ run, metres }) => {
-        if (isTree && metres < JUNGLE_SEEN.tree.spare) putEach(run);
-        else put(formFor(run).bodies[metres < whole ? 'whole' : 'far'], run.first, run.count);
+        if (isTree && metres < JUNGLE_SEEN.tree.far) putEach(run);
+        else put(formFor(run).bodies[metres < whole ? 'whole' : metres < JUNGLE_SEEN.tree.distant ? 'distant' : 'speck'], run.first, run.count);
       });
       pass.setPipeline(pipelines.trees.now);
       draws(true);

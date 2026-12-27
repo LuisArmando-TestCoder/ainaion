@@ -1,4 +1,4 @@
-/** @central The engine that grows the giants of the jungle: a plan, a trunk on buttress roots, limbs down to the twigs, a crown of whorled leaves, and the moss, epiphytes, climbers and lianas that live on it. The same plan is grown in three details, so a tree keeps its shape as one walks up to it. */
+/** @central The engine that grows the giants of the jungle: a plan, a trunk on buttress roots, limbs down to the twigs, a crown of whorled leaves, and the moss, epiphytes and climbers that live on it. The same plan is grown in five details, so a tree keeps its shape as one walks up to it. */
 import { planTree, type GiantKind } from '../../world/roots/jungle-trees.ts';
 import { createBody, type PlantBody } from './plant-body.ts';
 import { dressTree, growCrown } from './tree-dress.ts';

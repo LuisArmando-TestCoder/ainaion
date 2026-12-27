@@ -23,6 +23,7 @@ export const JUNGLE_LOOK = {
   shines: { day: 0.32, night: 1.15, touched: 1.5, reach: 2.6 },
   folds: { from: 1.1, to: 3.2, least: 0.16 },
   sways: 3.2,
+  treesSway: 0.25,
   stirs: 0.1,
   room: { clearsBeing: 0, clearedBy: 0.05, goneByLens: 0.7, clearOfLens: 2.4, looksFor: 30, behindBeing: 1.6 },
   parts: { fullBy: 1.1, bendsUpTo: 1.3, bows: 0.45, sightWide: 2.1, sightFrom: 0.06, sidesFrom: [0.1, 0.7], giantsSeenFrom: 200 },
@@ -105,6 +106,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let aside = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, vec3f(0.0, 1.0, 0.0));
   let rise = clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, ${f(JUNGLE_LOOK.parts.bendsUpTo)});
   let yields = rise * rise * select(0.0, 1.0, in.bouquet.w > 0.0);
+  let loose = in.normal.w * select(1.0, ${f(JUNGLE_LOOK.treesSway)}, isTree);
   let sightTo = roots.being.xyz + vec3f(0.0, 0.9, 0.0) - roots.eye.xyz;
   let along = dot(in.place.xz - roots.eye.xz, sightTo.xz) / max(dot(sightTo.xz, sightTo.xz), 1e-3);
   let onSight = roots.eye.xyz + sightTo * clamp(along, 0.0, 1.0);
@@ -114,7 +116,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let bowsBy = clamp(upright.y / max(onSight.y - in.place.y, 0.6), 0.0, 1.5);
   let inTheWay = smoothstep(${f(JUNGLE_LOOK.parts.sightFrom)}, ${f(JUNGLE_LOOK.parts.sightFrom + 0.1)}, along) * (1.0 - smoothstep(0.86, 0.97, along)) * select(0.0, 1.0, in.own.w < ${f(JUNGLE_LOOK.parts.giantsSeenFrom)});
   let clearsSight = vec3f(across.x, 0.0, across.y) * toSide * max(${f(JUNGLE_LOOK.parts.sightWide)} - abs(beside), 0.0) * bowsBy * bowsBy * inTheWay;
-  let gust = (stir + blown) * abs(in.bouquet.w) * in.normal.w * min(size, 1.0) + (aside - vec3f(0.0, length(aside) * ${f(JUNGLE_LOOK.parts.bows)}, 0.0)) * yields + clearsSight;
+  let gust = (stir + blown) * abs(in.bouquet.w) * loose * min(size, 1.0) + (aside - vec3f(0.0, length(aside) * ${f(JUNGLE_LOOK.parts.bows)}, 0.0)) * yields + clearsSight;
   let chest = roots.being.xyz + vec3f(0.0, 0.9, 0.0);
   let room = select(roomLeftAt(in.place.xyz, roots.eye.xyz, chest + normalize(chest - roots.eye.xyz) * ${f(JUNGLE_LOOK.room.behindBeing)}), 1.0, isTree);
   let local = in.place.xyz + (spun + vec3f(0.0, sunk, 0.0) + gust) * vec3f(room, mix(0.12, 1.0, room), room);
