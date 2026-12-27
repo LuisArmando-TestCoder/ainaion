@@ -5,24 +5,31 @@ import { ROOM_MESSAGES } from '../script/room-messages.ts';
 import { brokenInto, textHeight, typeset } from '../script/typeset.ts';
 import type { WallSign } from '../cave/cave-writing.ts';
 import { FOOTPRINT } from '../terrain-params.ts';
-import { type Hollow, hollowBeside } from './hollow.ts';
+import { type Hollow, hollowBeside, type HollowWish } from './hollow.ts';
 import type { Root, Spot } from './root-plan.ts';
+import type { RootSpace } from './root-space.ts';
+import type { RestingPlace } from '../resting-places.ts';
+import { normalize, sub, tangentPart } from '../../math/vec3.ts';
 
 export const ROOMS = {
   footprints: { from: 0.1, to: 0.15, side: -1, radius: 4.2, tall: 3.8 },
   evenings: { from: 0.27, to: 0.325, side: -1, radius: 6.2, tall: 6.6 },
-} as const;
+  window: { from: 0.02, to: 0.06, side: -1, radius: 5, tall: 4.4, opening: { toward: 0.24, half: 2.4, tall: 3.5, sill: 0.42 } },
+} as const satisfies Record<string, HollowWish>;
 
 export const ROOM_THINGS = {
-  lamp: { turned: 1.05, out: 0.54 },
+  lamp: { turned: { footprints: 1.05, evenings: 1.05, window: 0.55 }, out: 0.54 },
   stain: { turned: -1.2, out: 0.58, wide: 0.55 },
-  writing: { handHeight: 1.45, letter: 0.27, lines: { footprints: 2, evenings: 3 }, proud: 1.02 },
+  writing: { handHeight: 1.45, letter: 0.27, lines: { footprints: 2, evenings: 3, window: 4 }, proud: 1.02 },
+  bench: { out: 0.26, half: 0.8, deep: 0.24, tall: 0.44 },
   prints: { step: 0.62, apart: 0.1, starts: 0.92, long: 2 * FOOTPRINT.length * 0.9 },
 } as const;
 
 export const EVENINGS = { count: 30, lowest: 1.06, wide: 0.14, mark: [1.52, -0.55], seed: 9, chosen: 11, unfinished: 22 } as const;
 
 export type RoomName = keyof typeof ROOMS;
+
+type Way = readonly [x: number, z: number];
 
 export interface FootMark {
   readonly at: readonly [x: number, z: number];
@@ -38,6 +45,14 @@ export interface EveningPatch {
   readonly isUnfinished: boolean;
 }
 
+export interface Bench {
+  readonly at: Spot;
+  readonly faces: Way;
+  readonly half: number;
+  readonly deep: number;
+  readonly tall: number;
+}
+
 export interface Room {
   readonly name: RoomName;
   readonly hollow: Hollow;
@@ -46,9 +61,8 @@ export interface Room {
   readonly stain: Spot;
   readonly prints: readonly FootMark[];
   readonly evenings: readonly EveningPatch[];
+  readonly bench: Bench | undefined;
 }
-
-type Way = readonly [x: number, z: number];
 
 const wayTo = (from: Spot, to: Spot): Way => {
   const [x, z] = [to[0] - from[0], to[2] - from[2]];
@@ -83,6 +97,13 @@ function eveningsOf(): readonly EveningPatch[] {
   });
 }
 
+function benchIn({ opening, heart, radius }: Hollow): Bench | undefined {
+  if (!opening) return undefined;
+  const { out, half, deep, tall } = ROOM_THINGS.bench;
+  const faces: Way = [Math.sin(opening.toward), Math.cos(opening.toward)];
+  return { at: [heart[0] + faces[0] * out * radius, heart[1], heart[2] + faces[1] * out * radius], faces, half, deep, tall };
+}
+
 export function planRooms(root: Root): readonly Room[] {
   return (Object.keys(ROOMS) as RoomName[]).map((name): Room => {
     const hollow = hollowBeside(root, ROOMS[name]);
@@ -94,9 +115,16 @@ export function planRooms(root: Root): readonly Room[] {
       const [x, z] = turned(away, angle);
       return [heart[0] + x * out * radius, heart[1], heart[2] + z * out * radius];
     };
-    return { name, hollow, away, lamp: spotAt(ROOM_THINGS.lamp), stain: spotAt(ROOM_THINGS.stain), prints: name === 'footprints' ? printsTo(hollow) : [], evenings: name === 'evenings' ? eveningsOf() : [] };
+    return { name, hollow, away, lamp: spotAt({ turned: ROOM_THINGS.lamp.turned[name], out: ROOM_THINGS.lamp.out }), stain: spotAt(ROOM_THINGS.stain), prints: name === 'footprints' ? printsTo(hollow) : [], evenings: name === 'evenings' ? eveningsOf() : [], bench: benchIn(hollow) };
   });
 }
+
+export const restsInRooms = (space: RootSpace, rooms: readonly Room[]): readonly RestingPlace[] => rooms.flatMap(({ bench }) => {
+  if (!bench) return [];
+  const { at, faces: [x, z], tall, half, deep } = bench;
+  const place = space.worldOf(at);
+  return [{ at: place, faces: normalize(tangentPart(sub(space.worldOf([at[0] + x, at[1], at[2] + z]), place), normalize(place))), tall, half, deep, isOpenBehind: true }];
+});
 
 export function writeInRoom({ name, hollow: { heart, radius, tall }, away }: Room): readonly WallSign[] {
   const { handHeight, letter, lines, proud } = ROOM_THINGS.writing;

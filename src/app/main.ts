@@ -12,8 +12,8 @@ import { elapsedMilliseconds, startFixedStepLoop, STEP_SECONDS, createWorkbench,
 import { createGpuContext, type FrameView, type PassName, type RenderStats, compiled, createFigureShape, createRendererPatiently, createWhiteRoomPass, FOUNDATION } from '../engine/gpu/index.ts';
 import { BAT, BAT_ROW_FLOATS, placeOf, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
-import { carriedPose, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
-import { bookHome, createRootsView, layRootGround, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, saltView, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid } from '../engine/world/index.ts';
+import { type Noise, carriedPose, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
+import { bookHome, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, saltView, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -40,6 +40,7 @@ import { createInBetween, type InBetween } from './in-between.ts';
 import { type AtDoor, exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
 import { type CameraPose, carriedCamera, createFollowCamera } from './follow-camera.ts';
+import { createCarvingPlay, eyesOver, openCarvingKeep, wayBetween } from './carving-play.ts';
 import { createDigging } from './digging.ts';
 import { createSanctuaries, SANCTUARY_PLAY } from './sanctuaries.ts';
 import { createSkyFlock } from './sky-flock.ts';
@@ -280,7 +281,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const caveSite = await built('cave site', caveSiteNearPatiently(home, caveLand));
   const riftSite = await built('rift site', caveSiteNearPatiently(home, { ...caveLand, mountains: caveLand.mountains.filter(({ up, reach }) => distanceBetween(up, normalize(caveSite.foot)) * PLANET.radius > reach + RIFT.keepsFromCaves) }));
   const rootsRoom = rootSpace(riftSite);
-  const rootsView = createRootsView(rootsRoom);
+  const carving = createCarving(carvingWallIn(planRoots().rooms.find(({ name }) => name === 'window')!));
+  const rootsView = createRootsView(rootsRoom, carving);
   const highland = createHighland(rootsRoom);
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
   const caveRoom = caveSpace(caveSite, caveShape.bounds);
@@ -357,7 +359,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const boating = createBoating(moorings, land, [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
   const timbers = createTimbers(withGalleries(timberwork, temple));
   const dodging = createDodging();
-  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), beneath, createSeating(restingPlacesOf(temple)), planetTurn, dodging);
+  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), beneath, createSeating([...restingPlacesOf(temple), ...restsInRooms(rootsRoom, planRoots().rooms)]), planetTurn, dodging);
   const surface = (): Vec3 => beneath.landOf(simulation.walker().position);
   if (opensAtStairs) simulation.skip(secondsToLight(start, simulation.seconds()));
   if (life) {
@@ -446,6 +448,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const batsGlide = createInBetween(BAT.most * BAT_ROW_FLOATS, { stride: BAT_ROW_FLOATS, farthestMove: 0.5 });
   const walls = createWalls(sight);
   const listener = createListener({ seed, temple, tree: treeSite.base, standing: sanctuaries.standing, plots: forest.plots, butterflies, sight });
+  const carvingPlay = createCarvingPlay(carving, openCarvingKeep(planet.seed));
+  let carved: readonly Noise[] = [];
   const digging = createDigging(planet, dug, volume, kindUnder);
   const pointOfView = createPointOfView();
   const sand = new Float32Array(SAND_FLOATS);
@@ -1262,12 +1266,19 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     picked = undefined;
     pair = travel.lag() ? widened(pair, pairInPlay()) : pairInPlay();
     arches = travel.lag() ? arches.map((arch) => [pair?.near, pair?.far].find((door) => door?.origin === arch.origin) ?? arch) : archesInPlay();
+    carved = [];
+    if (highland.isInside()) {
+      const at = rootsRoom.localOf(feet);
+      const look = wayBetween(rootsRoom.localOf(seen.eye), rootsRoom.localOf(seen.target));
+      const knock = carvingPlay.step({ eye: eyesOver(at), look, works: isFreeOnFoot && grounded && !isSeated && controls.fires }, seconds);
+      if (knock > 0) carved = [{ kind: 'knock', position: rootsRoom.worldOf(carving.chisel().tip), strength: knock, wet: false, waterDepth: 0, own: true, ground: 'rock' }];
+    } else carvingPlay.step(undefined, seconds);
     digging.step(simulation.walker(), !isCarried && !isFlying && !isSeated && !adventure.isLed() && controls.move.digging && ending.phase() === 'free', seconds);
     adventure.step({ rises: controls.boards, calls: controls.calls, mayCall: !isInRoom && !beneath.holds(simulation.walker().position), overLand: surface(), isInFirstPerson: pointOfView.isFirstPerson(), fires: controls.fires, worldSeconds: simulation.seconds(), isUsing: controls.isUsing, helm: { ...controls.helm, leaps: controls.helm.leaps || leapsAlone > 0 }, scooped: digging.scooped() === 'sand', mayAct: ending.phase() === 'free' && !arrival && !isRowing && !isFlying && !isSeated, being: simulation.walker().position, forward: simulation.walker().forward, wind: simulation.wind.aloft(), camera: camera.pose() }, seconds);
     words.show(adventure.words());
     const walker = simulation.walker();
     const ears = travel.inBeingSpace(camera.pose());
-    followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises()], ears, seconds), seconds);
+    followJourney(ears, hear(simulation, [...wendigo.noises(), ...littleGiant.noises(), ...carved], ears, seconds), seconds);
     const quake = sanctuaries.quakeAt(walker.position) + stormQuake(stormHere().share) + adventure.quake();
     if (quake > 0) camera.quake(quake);
     followWithCamera(controls, seconds);

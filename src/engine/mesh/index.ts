@@ -9,6 +9,8 @@ export * from './cave/bat-mesh.ts';
 export * from './roots/rift-mesh.ts';
 export * from './roots/root-load.ts';
 export * from './roots/root-mesh.ts';
+export * from './roots/root-strands.ts';
+export * from './roots/root-tufts.ts';
 export * from './cave/cave-dens.ts';
 export * from './cave/cave-load.ts';
 export * from './cave/cave-mesh.ts';

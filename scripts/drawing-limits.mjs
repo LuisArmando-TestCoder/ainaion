@@ -21,8 +21,8 @@ export const DRAWING_LIMITS = {
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },
   'medusas-in-temple': { points: 5.7e6, passes: 41, hall: { hour: 15.6, being: [8, 0, 6], eye: [7.6, 1.7, 0.4], target: [-1, 1.35, 0] } },
   tree: { points: 1.2e6, passes: 37 },
-  rift: { points: 3.3e6, passes: 43, zoom: 1, opens: 'roots' },
-  'stone-roots': { points: 1.7e6, passes: 24, zoom: 1, opens: 'roots', along: 0.3 },
+  rift: { points: 3.7e6, passes: 43, zoom: 1, opens: 'roots' },
+  'stone-roots': { points: 2.4e6, passes: 24, zoom: 1, opens: 'roots', along: 0.3 },
 };
 
 export const WIDEST_BOUNDS = {

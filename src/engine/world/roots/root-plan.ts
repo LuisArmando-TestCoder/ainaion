@@ -15,13 +15,14 @@ export const ROOTS = {
   step: 3.5,
   buttress: { girth: 15, behind: 13, foot: 24 },
   way: { turns: 1.15, girth: [6.4, 8.2], reach: [88, 56], lawn: 0.28 },
-  winding: { count: 3, turns: [0.55, 1.05], girth: [4.2, 7.6], from: [-12, 34], reach: [42, 112], lawn: 0.3 },
+  climb: { turns: -0.75, girth: [6.2, 8.6], reach: [112, 128, 200], ends: 168, lawn: 0.3 },
+  winding: { count: 2, turns: [0.55, 1.05], girth: [4.2, 7.6], from: [-12, 34], reach: [42, 112], lawn: 0.3 },
   steep: { count: 0, turns: [0.3, 0.85], girth: [1.5, 6], reach: [30, 128] },
   arches: { count: 0, girth: [1.4, 3.6], within: [16, 46], rises: 0.34, lawn: 0.22 },
   terrace: { rise: 2.6, soft: 0.42 },
   sway: { across: 8, along: 0.0085, down: 3 },
   hall: { from: 26, to: 214, half: 17, tall: 46, every: 17, girth: [2.6, 4.4], sinks: 7 },
-  bowl: { from: 54, to: 150, rises: 52, steep: 1.7 },
+  bowl: { along: 70, from: 54, to: 150, rises: 52, steep: 1.7 },
   end: 219,
 } as const;
 
@@ -41,6 +42,7 @@ export interface Root {
 export interface RootPlan {
   readonly roots: readonly Root[];
   readonly way: Root;
+  readonly climb: Root;
   readonly pass: Spot;
   readonly rooms: readonly Room[];
   readonly hollows: readonly Hollow[];
@@ -59,7 +61,7 @@ export function floorUnder(x: number, z: number): number {
   const ahead = z - heart[1];
   const inHall = smoothstep(hall.from - 20, hall.from + 24, ahead);
   const aside = Math.abs(x);
-  const round = Math.hypot(x, ahead);
+  const round = Math.hypot(x, Math.max(-bowl.along, Math.min(bowl.along, ahead)));
   const rim = Math.max(0, (round - bowl.from) / (bowl.to - bowl.from));
   const wall = smoothstep(hall.half + 2, hall.half + 40, aside);
   return floor + bowl.rises * (Math.min(1.3, rim ** bowl.steep) * (1 - inHall) + 0.7 * wall * inHall) - hall.sinks * smoothstep(hall.from, hall.to, ahead);
@@ -140,6 +142,21 @@ function wayDown(dice: Dice): Root {
     held: (share) => 0.8 * smoothstep(0.03, 0.14, share),
   }, dice);
   return { kind: 'way', points: [...lead, ...stepped(footed(round), 1)], lawn };
+}
+
+function climbOut(dice: Dice): Root {
+  const { turns, girth, reach, ends, lawn } = ROOTS.climb;
+  const start = -ROOTS.way.girth[0] * ROOTS.way.lawn;
+  const points = wound({
+    angle: 0,
+    turns,
+    reach: (share) => between([reach[0], reach[1]], smoothstep(0, 0.3, share)) + (reach[2] - reach[1]) * smoothstep(0.72, 1, share),
+    fall: (share) => start + (ends - girth[0] * lawn - start) * share - 2.4 * (1 - smoothstep(0.01, 0.06, share)),
+    girth,
+    swells: 2.2,
+    held: (share) => 0.7 * smoothstep(0.03, 0.14, share) * (1 - smoothstep(0.86, 0.97, share)),
+  }, dice);
+  return { kind: 'way', points: stepped(points, 1), lawn };
 }
 
 function nearestOn(roots: readonly Root[], at: Spot): Spot {
@@ -254,17 +271,18 @@ export function planRoots(seed: number = ROOTS.seed): RootPlan {
     kind: 'buttress',
     lawn: undefined,
     points: Array.from({ length: 40 }, (_, index): RootPoint => {
-      const y = 60 - index * 6.2;
+      const y = 30 - index * 5.6;
       const swells = Math.max(0, (-y - 20) / 120);
-      return { at: [6 * Math.sin(y * 0.03), y, -behind - foot * 0.2 * swells + 7 * Math.sin(y * 0.021) ** 2], girth: girth * (0.85 + 0.35 * swells) * (1 - 0.8 * smoothstep(10, 60, y)) };
+      return { at: [6 * Math.sin(y * 0.03), y, -behind - foot * 0.2 * swells + 7 * Math.sin(y * 0.021) ** 2], girth: girth * (0.85 + 0.35 * swells) * (1 - 0.9 * smoothstep(-24, 30, y)) };
     }).filter(({ at }) => at[1] > floorUnder(at[0], at[2]) - 14),
   };
   const way = wayDown(dice);
   const steep = steepRoots(dice);
   const winding = windingRoots(dice, steep);
+  const climb = climbOut(diceOf(seed, 72));
   const joined = [way, ...steep, ...winding];
   const [x, middle] = ROOTS.heart;
   const end = middle + ROOTS.end;
   const rooms = planRooms(way);
-  return { way, roots: [buttress, way, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)], pass: [x, floorUnder(x, end), end], rooms, hollows: rooms.map(({ hollow }) => hollow) };
+  return { way, climb, roots: [buttress, way, climb, ...winding, ...steep, ...arches(dice, joined), ...ribs(dice)], pass: [x, floorUnder(x, end), end], rooms, hollows: rooms.map(({ hollow }) => hollow) };
 }

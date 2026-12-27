@@ -17,7 +17,10 @@ export const ROOT_STONE = {
   noise: 511,
   far: 7,
   roughWithin: 4,
-  bounds: { min: [-150, -172, -44], max: [150, 120, 352] },
+  bounds: { min: [-520, -172, -560], max: [520, 192, 860] },
+  core: { min: [-212, -172, -62], max: [212, 188, 352] },
+  dam: 74,
+  approach: { half: 7, long: 50 },
 } as const;
 
 const FLOATS = 11;
@@ -66,11 +69,12 @@ function pieced(roots: readonly Root[]): Pieces {
 }
 
 export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
-  const { cell, joins, levels, clears, rough, lawnRough, noise, far, bounds } = ROOT_STONE;
+  const { cell, joins, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding');
   const foam = foamOf(holes);
+  const { approach } = ROOT_STONE;
   const endAt = ROOTS.heart[1] + ROOTS.end;
 
   const metresFrom = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
@@ -109,21 +113,25 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
   const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
   const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
     const floor = floorUnder(x, z);
-    const roots = metresFrom(x, y, z, rugged, lawnRugged);
+    const met = metresFrom(x, y, z, rugged, lawnRugged);
+    const clear = z > endAt - approach.long ? Math.min(approach.half - Math.hypot(x - plan.pass[0], Math.max(0, y - floor - approach.half / 2)), z - endAt + approach.long) : -far;
+    const roots = clear > -4 ? smoothMax(met, clear, 2) : met;
     const ground = (y - floor) * 0.86 + lawnRugged * 2 + 0.5 * rugged * smoothstep(floor + 6, floor + 20, y);
-    const wall = z > endAt - 24 ? endAt + 2 - z + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
+    const wall = z > endAt - 24 ? Math.max(endAt + 2 - z, z - endAt - dam) + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
     const whole = smoothMin(roots, smoothMin(ground, wall, 6), 5.5);
     if (openAt(x, z)) return riftIntoRoots(x, y, z, smoothMax(whole, riftAir(x, y, z), 0.5));
-    return z > endAt - 12 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
+    return z > endAt - 12 && z < endAt + 20 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
   };
   const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
+  const bumps = { rugged: 0, lawn: 0 };
+  const bumpy = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, bumps.rugged, bumps.lawn));
   const stone = (x: number, y: number, z: number): number => {
     const plain = smooth(x, y, z);
     if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;
     const { metres, by, fineMetres, fineBy } = rough;
-    const rugged = by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7);
-    const lawnRugged = lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
-    return -hollowed(plan.hollows, (...at) => outlineOf(...at, rugged, lawnRugged))(x, y, z);
+    bumps.rugged = by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7);
+    bumps.lawn = lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
+    return -bumpy(x, y, z);
   };
   return { plan, bounds, stone };
 }

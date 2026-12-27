@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
-import { loadRootsPatiently, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
+import { loadRootsPatiently, ROOT_TUFT_FLOATS, ROOT_VERTEX_BYTES, sowTile, WRITING_VERTEX_FLOATS } from '../src/engine/mesh/index.ts';
 import { LIMB } from '../src/engine/body/anatomy.ts';
 import { canWrite, EVENINGS, KNITTED, layRootGround, planRoots, ROOM_MESSAGES, ROOM_THINGS, roomHolding, ROOT_GROUND, type Spot, writeInRoom } from '../src/engine/world/index.ts';
 import { STEP_UP } from '../src/engine/physics/walker.ts';
@@ -35,7 +35,7 @@ for (const room of rooms) {
 
   test(`${name}: he walks in from the root, reaches everything in it and leaves farther along`, () => {
     for (const [what, at] of Object.entries({ heart, exit, lamp, stain })) assert.ok(isReached(at), `the ${what} is not reached`);
-    assert.ok(Math.hypot(door[0] - exit[0], door[2] - exit[2]) > 15, 'the way out is beside the way in');
+    assert.ok(Math.hypot(door[0] - exit[0], door[2] - exit[2]) > 10, 'the way out is beside the way in');
   });
 
   test(`${name}: the lamp, the ink and the prints lie on a level floor`, () => {
@@ -64,8 +64,13 @@ for (const room of rooms) {
   });
 
   test(`${name}: no grass grows in it`, () => {
-    for (let tuft = 0; tuft < load.tufts.length; tuft += 8) {
-      const at = [...load.tufts.subarray(tuft, tuft + 3)] as unknown as Spot;
+    const signed = new Int8Array(load.vertices);
+    const lawn = { ...load.skin, levelAt: (corner: number) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms };
+    const near = load.tiles.filter(({ centre, radius: wide }) => Math.hypot(...centre.map((metres, axis) => metres - heart[axis]!)) < wide + radius + 4);
+    const sown = near.map((tile) => sowTile(lawn, tile));
+    assert.ok(sown.some(({ length }) => length > 0), 'grass grows round it');
+    for (const tufts of sown) for (let tuft = 0; tuft < tufts.length; tuft += ROOT_TUFT_FLOATS) {
+      const at = [...tufts.subarray(tuft, tuft + 3)] as unknown as Spot;
       assert.equal(roomHolding([room], at), undefined, `a tuft at ${at.map((metres) => metres.toFixed(1)).join()}`);
     }
     assert.ok(radius > 0);

@@ -1,5 +1,6 @@
 /** @central How the rooms in the thin roots look: pale clay that dried, one lamp for all their light, bare footprints pressed into the floor, a dry stain of ink, and a ceiling painted with evenings. The chosen evening is painted by the same formula that colours the sky of the world, so it stays the world's own. ROOM_LOOK holds the colours. */
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { CARVING, carvingWallIn } from '../../world/roots/carving.ts';
 import { EVENINGS, type Room, ROOM_THINGS } from '../../world/roots/rooms.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -14,6 +15,8 @@ export const ROOM_LOOK = {
   skin: 0.9,
   evening: { gain: 0.24, fades: 0.3, sunHigh: 0.1, looksUp: 0.5, looksAside: 0.55 },
   print: { shade: 0.3, slope: 0.016 },
+  cut: { fresh: [0.6, 0.51, 0.39], shade: 0.78, slope: 1.35 },
+  chisel: { iron: [0.13, 0.13, 0.14], wood: [0.27, 0.14, 0.06], wide: 1.5 },
 } as const;
 
 export const ROOM_LAMP = { sides: 10, rings: 10 } as const;
@@ -26,6 +29,9 @@ const vec4 = (values: readonly number[]): string => `vec4f(${values.map(f).join(
 export function roomsWgsl(rooms: readonly Room[]): string {
   const prints = rooms.flatMap((room) => room.prints);
   const evenings = rooms.flatMap((room) => room.evenings);
+  const carvedIn = rooms.findIndex(({ bench }) => bench !== undefined);
+  const { size, low, cells, deepest } = CARVING;
+  const wall = carvingWallIn(rooms[Math.max(0, carvedIn)]!);
   return `
 ${EVENING_SKY_WGSL}
 ${list('vec4f', 'ROOM_HEARTS', rooms.map(({ hollow: { heart, radius } }) => vec4([...heart, radius])))}
@@ -172,6 +178,25 @@ fn inkedAt(which: i32, p: vec3f) -> f32 {
   return max(pool, max(drop, speck)) * (0.8 + 0.2 * grainAt(p * 2.0));
 }
 
+fn carvedAt(p: vec3f) -> f32 {
+  let off = p - ROOM_HEARTS[${Math.max(0, carvedIn)}].xyz;
+  let ahead = vec2f(${f(wall.ahead[0])}, ${f(wall.ahead[1])});
+  let across = atan2(dot(off.xz, vec2f(-ahead.y, ahead.x)), dot(off.xz, ahead)) * ${f(wall.radius)};
+  let place = vec2f(across / ${f(size[0])} + 0.5, (off.y - ${f(low)}) / ${f(size[1])});
+  if (any(place < vec2f(0.0)) || any(place > vec2f(1.0))) {
+    return 0.0;
+  }
+  let at = place * vec2f(${f(cells[0])}, ${f(cells[1])}) - 0.5;
+  let cell = floor(at);
+  let part = at - cell;
+  let last = vec2i(${cells[0] - 1}, ${cells[1] - 1});
+  let a = textureLoad(carved, clamp(vec2i(cell), vec2i(0), last), 0).r;
+  let b = textureLoad(carved, clamp(vec2i(cell) + vec2i(1, 0), vec2i(0), last), 0).r;
+  let c = textureLoad(carved, clamp(vec2i(cell) + vec2i(0, 1), vec2i(0), last), 0).r;
+  let d = textureLoad(carved, clamp(vec2i(cell) + vec2i(1, 1), vec2i(0), last), 0).r;
+  return mix(mix(a, b, part.x), mix(c, d, part.x), part.y);
+}
+
 fn roomPainted(room: RoomPlace, p: vec3f, smoothed: vec3f) -> Painted {
   let mottle = 0.5 + 0.38 * handOn(p * 0.55) + 0.12 * handOn(p * 3.1) + 0.12 * (grainAt(p * 5.0) - 0.5);
   var color = mix(${vec3([...L.worn])}, ${vec3([...L.clay])}, mottle);
@@ -187,6 +212,13 @@ fn roomPainted(room: RoomPlace, p: vec3f, smoothed: vec3f) -> Painted {
       color *= 1.0 - ${f(L.print.shade)} * pressed * floorShare;
     }
     color = mix(color, ${vec3([...L.ink])}, inkedAt(room.which, p) * floorShare);
+  }
+  if (room.which == ${carvedIn} && floorShare < 0.5) {
+    let cut = carvedAt(p);
+    let e = 0.013;
+    let slope = vec3f(carvedAt(p + vec3f(e, 0.0, 0.0)), carvedAt(p + vec3f(0.0, e, 0.0)), carvedAt(p + vec3f(0.0, 0.0, e))) - cut;
+    normal = normalize(smoothed + (slope - smoothed * dot(slope, smoothed)) * ${f((L.cut.slope * deepest) / 0.013)});
+    color = mix(color, ${vec3([...L.cut.fresh])} * (0.8 + 0.4 * grainAt(p * 4.0)), smoothstep(0.02, 0.12, cut) * (1.0 - smoothstep(0.12, 0.5, cut))) * (1.0 - ${f(L.cut.shade)} * smoothstep(0.0, 0.8, cut));
   }
   if (ROOM_STAINS[room.which].w == 1.0 && room.within.y > 0.2) {
     let evening = eveningOn(room.within, p);
@@ -231,6 +263,44 @@ fn lampFragment(in: LampOut) -> @location(0) vec4f {
   let flame = ${vec3([...L.flame])} * ${f(L.lamp.glows)} * (1.0 - 0.55 * smoothstep(0.18, 0.34, in.high));
   let bowl = ${vec3([...L.bowl])} * (0.25 + 3.0 * smoothstep(0.08, 0.13, in.high));
   return vec4f(select(bowl, flame, in.kind > 0.5), 1.0);
+}
+`;
+
+export const ROOM_CHISEL_VERTICES = 8 * 7 * 6;
+
+export const ROOM_CHISEL_WGSL = `
+${ROOTS_COMMON_WGSL}
+const CHISEL = array<vec3f, 8>(vec3f(0.013, 0.0, 0.0), vec3f(0.009, 0.05, 0.0), vec3f(0.008, 0.16, 0.0), vec3f(0.014, 0.165, 0.0), vec3f(0.014, 0.17, 1.0), vec3f(0.02, 0.21, 1.0), vec3f(0.018, ${f(CARVING.chisel.long - 0.01)}, 1.0), vec3f(0.0, ${f(CARVING.chisel.long)}, 1.0));
+
+struct ChiselOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) wood: f32,
+}
+
+@vertex
+fn chiselVertex(@builtin(vertex_index) vertex: u32) -> ChiselOut {
+  let corner = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(0u, 1u), vec2u(0u, 1u), vec2u(1u, 0u), vec2u(1u, 1u))[vertex % 6u];
+  let ring = CHISEL[vertex / 6u / 8u + corner.y];
+  let angle = f32(vertex / 6u % 8u + corner.x) * ${f(Math.PI / 4)};
+  let along = roots.chiselWay.xyz;
+  let aside = normalize(cross(along, vec3f(0.31, 0.17, 0.93)));
+  let flat_ = select(1.0, 0.35, ring.y < 0.04);
+  let out = aside * cos(angle) + cross(along, aside) * sin(angle) * flat_;
+  let world = rootsWorld(roots.chiselTip.xyz + along * ring.y + out * ring.x * ${f(L.chisel.wide)});
+  return ChiselOut(frame.viewProjection * vec4f(world, 1.0), world, out, ring.z);
+}
+
+@fragment
+fn chiselFragment(in: ChiselOut) -> @location(0) vec4f {
+  if (cutAway(in.world)) {
+    discard;
+    return vec4f(0.0);
+  }
+  let n = normalize(in.normal);
+  let color = mix(${vec3([...L.chisel.iron])}, ${vec3([...L.chisel.wood])}, smoothstep(0.4, 0.6, in.wood));
+  return vec4f(color * (0.35 + 0.5 * max(n.y, 0.0) + 0.3 * abs(n.x)), 1.0);
 }
 `;
 

@@ -1,6 +1,7 @@
 /** @central What a pair of eyes among the stone roots needs to know: where it is there, and where the being stands. */
 import type { Vec3 } from '../../math/vec3.ts';
 import type { ShelteredPlace } from '../shelter.ts';
+import type { Carving } from './carving.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from './root-space.ts';
 import type { Spot } from './root-plan.ts';
@@ -12,11 +13,13 @@ export interface RootsSeen {
 
 export interface RootsView {
   readonly space: RootSpace;
+  readonly carving: Carving;
   readonly seenFrom: (eye: Vec3, being: Vec3) => RootsSeen | undefined;
 }
 
-export const createRootsView = (space: RootSpace): RootsView => ({
+export const createRootsView = (space: RootSpace, carving: Carving): RootsView => ({
   space,
+  carving,
   seenFrom: (eye, being) => (space.holds(eye) ? { eye: space.localOf(eye), being: space.localOf(being) } : undefined),
 });
 

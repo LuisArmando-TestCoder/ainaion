@@ -2,4 +2,5 @@
 export const ROOM_MESSAGES = {
   footprints: 'Alicuno ha passate hic ante te.',
   evenings: 'Non iste. Non iste. Quasi.',
+  window: 'Si tu recognosce iste mano, illo es le tue. Face lo que manca.',
 } as const;

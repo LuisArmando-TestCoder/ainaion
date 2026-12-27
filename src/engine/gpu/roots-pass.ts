@@ -2,23 +2,33 @@
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot } from '../math/vec3.ts';
+import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
+import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
 import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
+import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ROOTS_AIR_WGSL, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
-import { ROOM_LAMP_VERTICES, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from './shaders/rooms.wgsl.ts';
+import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from './shaders/rooms.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 235, rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
+export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[30, 2], [12, 4]], rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
+
+interface Pieces {
+  readonly vertices: GPUBuffer;
+  readonly indices: GPUBuffer;
+  readonly tiles: readonly StrandTile[];
+}
 
 export interface RootsPass {
   readonly fill: (load: RootLoad) => void;
@@ -30,7 +40,7 @@ export interface RootsPass {
   readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space }: RootsView): RootsPass {
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space, carving }: RootsView): RootsPass {
   const label = 'stone roots';
   const { rooms } = planRoots();
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -46,9 +56,13 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       { binding: 1, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 3, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'float' } },
     ],
   });
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }] });
+  const [columns, rows] = CARVING.cells;
+  const carved = device.createTexture({ label: 'room carving', size: [columns, rows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  let carvedRevision = -1;
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
   const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms))], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
@@ -75,6 +89,15 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
     vertex: { module: lampModule, entryPoint: 'lampVertex' },
     fragment: { module: lampModule, entryPoint: 'lampFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil,
+  });
+  const chiselModule = device.createShaderModule({ label: 'room chisel', code: ROOM_CHISEL_WGSL });
+  const chisel = renderPipeline(device, {
+    label: 'room chisel',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout] }),
+    vertex: { module: chiselModule, entryPoint: 'chiselVertex' },
+    fragment: { module: chiselModule, entryPoint: 'chiselFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
@@ -116,17 +139,25 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  let shown: { readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
+  let shown: { readonly meadow: RootMeadow; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
+  const { min, max } = ROOT_STONE.core;
+  const isOutside = ({ centre }: RootTile): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
 
   return {
     isFilled: () => shown !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tufts, tiles, signs, writing: laid }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar }) => {
+      const signed = new Int8Array(vertices);
+      const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms });
       shown = {
+        meadow,
+        strands: keptIn(strands),
+        afar: keptIn(afar),
         vertices: filled(vertices, GPUBufferUsage.VERTEX),
         indices: filled(skin.triangles, GPUBufferUsage.INDEX),
-        tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: filled(tufts, GPUBufferUsage.STORAGE) } }] }),
+        tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] }),
         tiles,
         signs: device.createBindGroup({ label: 'room writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
         written: filled(laid.vertices, GPUBufferUsage.VERTEX),
@@ -141,12 +172,19 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       put('inward', [...space.inward, 0]);
       put('eye', [...seen.eye, 0]);
       put('being', [...seen.being, 0]);
+      const { tip, along } = carving.chisel();
+      put('chiselTip', [...tip, 0]);
+      put('chiselWay', [...along, 0]);
+      if (carvedRevision !== carving.revision()) {
+        carvedRevision = carving.revision();
+        device.queue.writeTexture({ texture: carved }, carving.cells, { bytesPerRow: columns }, [columns, rows]);
+      }
       device.queue.writeBuffer(frame, 0, frameData);
     },
     drawSolids: (pass, { eye }) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: RootTile): number => distanceBetween(centre, eye) - radius;
-      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
+      const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && (isOutside(tile) || distanceBetween(tile.centre, eye) < ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
       pass.setPipeline(stone.now);
@@ -156,14 +194,30 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         pass.drawIndexed(count, 1, first);
         triangles += count / 3;
       }
+      const drawPieces = ({ vertices, indices, tiles }: Pieces, isWanted: (tile: StrandTile) => boolean): void => {
+        pass.setVertexBuffer(0, vertices);
+        pass.setIndexBuffer(indices, 'uint32');
+        for (const tile of tiles) {
+          if (!isWanted(tile) || !sphereTouches(planes, space.worldOf(tile.centre), tile.radius)) continue;
+          pass.drawIndexed(tile.count, 1, tile.first);
+          triangles += tile.count / 3;
+        }
+      };
+      drawPieces(shown.afar, ({ centre }) => distanceBetween(centre, eye) >= ROOTS_SEEN.whole);
+      drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       const { blades, seen, whole } = ROOTS_LOOK.grass;
+      const { meadow } = shown;
+      const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < seen);
+      meadow.tend(lawns);
       pass.setPipeline(grass.now);
       pass.setBindGroup(1, shown.tufts);
-      for (const tile of near) {
-        if (tile.tufts === 0 || metresTo(tile) > seen) continue;
-        const kept = Math.ceil(tile.tufts * Math.min(1, (whole / Math.max(metresTo(tile), 0.1) + 0.06) * 1.35));
-        pass.draw(blades * 6, kept, 0, tile.firstTuft);
-        triangles += blades * 2 * kept;
+      for (const { tile, metres } of lawns) {
+        const bed = meadow.bedOf(tile);
+        if (!bed) continue;
+        const kept = Math.ceil(bed.tufts * Math.min(1, (whole / Math.max(metres, 0.1) + 0.06) * 1.35));
+        const drawn = ROOTS_SEEN.fewerBlades.find(([from]) => metres > from)?.[1] ?? blades;
+        pass.draw(drawn * 6, kept, 0, bed.first);
+        triangles += drawn * 2 * kept;
       }
       rooms.forEach(({ hollow: { heart, radius } }, which) => {
         if (distanceBetween(heart, eye) > ROOTS_SEEN.rooms + radius || !sphereTouches(planes, space.worldOf(heart), radius)) return;
@@ -171,6 +225,11 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         pass.draw(ROOM_LAMP_VERTICES, 1, 0, which);
         triangles += ROOM_LAMP_VERTICES / 3;
       });
+      if (distanceBetween(carving.wall.heart, eye) < ROOTS_SEEN.rooms) {
+        pass.setPipeline(chisel.now);
+        pass.draw(ROOM_CHISEL_VERTICES);
+        triangles += ROOM_CHISEL_VERTICES / 3;
+      }
       for (const { centre, radius, first, count } of shown.runs) {
         if (distanceBetween(centre, eye) > ROOTS_SEEN.rooms || !sphereTouches(planes, space.worldOf(centre), radius)) continue;
         pass.setPipeline(writing.now);

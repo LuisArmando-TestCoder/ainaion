@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
-import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { skinPatchPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { STEP_UP } from '../src/engine/physics/walker.ts';
 import { hollowBeside, layRootGround, planRoots, ROOT_GROUND, shapeRoots, type Spot } from '../src/engine/world/index.ts';
 
@@ -18,7 +18,7 @@ for (const [name, wish] of Object.entries({
     const whole = shapeRoots({ ...plan, hollows: [hollow] });
     const reach = Math.max(...[door, exit].map((end) => Math.hypot(...end.map((metres, axis) => metres - heart[axis]!)))) + 9;
     const bounds = { min: heart.map((metres) => metres - reach) as unknown as Spot, max: heart.map((metres) => metres + reach) as unknown as Spot };
-    const ground = layRootGround(hurried(skinRootsPatiently({ ...whole, bounds })));
+    const ground = layRootGround(hurried(skinPatchPatiently({ ...whole, bounds })));
     const levelAt = ([x, y, z]: Spot): number => ground.topUnder(x, z, y, 1)!;
     const reached = new Map([[`${Math.round(door[0] / PACE)},${Math.round(door[2] / PACE)}`, levelAt(door)]]);
     const queue = [...reached.keys()];

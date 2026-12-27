@@ -4,7 +4,7 @@ import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.t
 import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
-import { ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { ROOM_CHISEL_WGSL, ROOM_WRITING_WGSL, roomLampWgsl, roomsWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
@@ -119,6 +119,7 @@ export const SHADERS: Readonly<Record<string, string>> = {
   'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED)),
   'room lamps': roomLampWgsl(ROOMS_PLANNED),
   'room writing': ROOM_WRITING_WGSL,
+  'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
   'root mist': ROOTS_AIR_WGSL,
   'cave bats': BAT_WGSL,

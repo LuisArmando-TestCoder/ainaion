@@ -1,7 +1,10 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
+import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
+import { GORGE } from '../../world/roots/gorge.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -12,24 +15,36 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'inward', type: 'vec4f' },
   { name: 'eye', type: 'vec4f' },
   { name: 'being', type: 'vec4f' },
+  { name: 'chiselTip', type: 'vec4f' },
+  { name: 'chiselWay', type: 'vec4f' },
 ]);
 
 export const ROOTS_LOOK = {
-  stone: [0.052, 0.094, 0.118],
-  seam: [0.1, 0.15, 0.165],
+  stone: [0.082, 0.07, 0.07],
+  seam: [0.15, 0.125, 0.11],
   moss: [0.036, 0.074, 0.03],
   lawn: [0.066, 0.138, 0.034],
   tips: [0.17, 0.27, 0.075],
   mossFrom: 0.38,
   mossTo: 0.72,
-  mist: { deep: [1.0, 1.42, 1.66], high: [0.3, 0.64, 0.98], night: 0.1, metres: 78, thickens: 90, clearNear: 18, wisps: 0.75, wispMetres: 46 },
+  mist: { deep: [1.02, 0.7, 0.47], high: [0.4, 0.235, 0.2], night: 0.1, metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
+  jove: {
+    hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
+    globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95 },
+    spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
+    haze: { gain: 0.34, tall: 0.09 },
+    cream: [1.5, 1.22, 0.9],
+    ochre: [0.86, 0.5, 0.25],
+    salmon: [0.98, 0.55, 0.4],
+    umber: [0.42, 0.22, 0.13],
+  },
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
   underground: { dim: 0.32, lit: 3.4, day: 1.5 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 9 },
 } as const;
 
-const { mist, grass } = ROOTS_LOOK;
+const { mist, grass, jove } = ROOTS_LOOK;
 const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
 
@@ -42,6 +57,7 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(1) var<uniform> roots: RootsFrame;
 @group(0) @binding(2) var grain: texture_3d<f32>;
 @group(0) @binding(3) var grainSampler: sampler;
+@group(0) @binding(4) var carved: texture_2d<f32>;
 ${CUT_WGSL}
 fn rootsWorld(local: vec3f) -> vec3f {
   return normalize(roots.up.xyz * roots.up.w + roots.across.xyz * local.x + roots.inward.xyz * local.z) * (roots.up.w + local.y);
@@ -99,12 +115,20 @@ fn stoneVertex(@location(0) at: vec3f, @location(1) normal: vec4f) -> StoneOut {
   return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, at, normal.xyz, normal.w * 0.5 + 0.5);
 }
 
+fn fibresAt(p: vec3f, close: f32) -> f32 {
+  let twist = (grainAt(p * vec3f(0.021, 0.034, 0.021)) - 0.5) * 7.0;
+  let q = vec3f(p.x + twist, p.y, p.z - twist);
+  let cords = 1.0 - abs(2.0 * grainAt(q * vec3f(0.062, 0.0085, 0.062)) - 1.0);
+  let threads = 1.0 - abs(2.0 * grainAt(q * vec3f(0.19, 0.021, 0.19) + 0.3) - 1.0);
+  return cords * cords * 1.1 + threads * threads * 0.5 * close;
+}
+
 fn reliefAt(p: vec3f, close: f32) -> f32 {
   let bent = p + (grainAt(p * 0.013) - 0.5) * vec3f(5.0, 2.0, 5.0);
   let beds = grainAt(bent * vec3f(0.018, 0.075, 0.018));
   let bowed = p.zxy + (grainAt(p * 0.05) - 0.5) * vec3f(3.0, 4.0, 2.0);
   let runs = grainAt(bowed * vec3f(0.12, 0.09, 0.016));
-  return beds * 1.4 + grainAt(p * 0.031 + 0.4) * 0.6 + (runs * 0.34 + grainAt(bowed * vec3f(0.23, 0.31, 0.17)) * 0.16) * close;
+  return beds * 0.5 + fibresAt(p, close) + grainAt(p * 0.031 + 0.4) * 0.4 + (runs * 0.34 + grainAt(bowed * vec3f(0.23, 0.31, 0.17)) * 0.16) * close;
 }
 
 @fragment
@@ -130,7 +154,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let stone = mix(${vec3([...ROOTS_LOOK.stone])}, ${vec3([...ROOTS_LOOK.seam])}, smoothstep(0.9, 1.5, relief));
   let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
   let paint = mix(stone * (0.75 + 0.5 * speckle), plants, green);
-  let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.3, 0.36, 0.38) * max(n.y, 0.0) * in.open * roots.across.w;
+  let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
   let outside = paint * (lit + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
@@ -208,6 +232,88 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
+${WORLD_WGSL}
+${BLACK_HOLE_WGSL}
+
+fn billows(p: vec3f) -> f32 {
+  let warp = vec3f(grainAt(p * 0.31), grainAt(p.zxy * 0.31 + 0.4), grainAt(p.yzx * 0.31 + 0.7)) - 0.5;
+  let q = p + warp * 0.9;
+  return grainAt(q) * 0.55 + grainAt(q * 2.3 + 0.2) * 0.28 + grainAt(q * 5.1 + 0.6) * 0.17;
+}
+
+fn bandAt(across: f32) -> vec3f {
+  let wide = 0.5 + 0.5 * sin(across * 6.283);
+  let thin = 0.5 + 0.5 * sin(across * 17.9 + 1.3);
+  let warm = mix(${vec3([...jove.ochre])}, ${vec3([...jove.salmon])}, thin);
+  return mix(mix(warm, ${vec3([...jove.cream])}, smoothstep(0.32, 0.68, wide)), ${vec3([...jove.umber])}, 0.55 * smoothstep(0.75, 0.98, 1.0 - wide) * thin);
+}
+
+fn starsToward(way: vec3f) -> f32 {
+  let cell = floor(way * 190.0);
+  let own = hash3(vec3i(cell), 71u);
+  let near = 1.0 - smoothstep(0.1, 0.42, length(fract(way * 190.0) - 0.5));
+  return select(0.0, near * (0.2 + f32((own >> 8u) & 0xffu) / 255.0), (own & 0xffu) < 3u);
+}
+
+fn plainToward(way: vec3f, height: f32, sky: vec3f) -> vec4f {
+  let bends = height / 5200.0;
+  let drop = -way.y - sqrt(2.0 * max(bends, 0.0)) * 0.25;
+  if (height <= 0.0 || drop <= 0.0) {
+    return vec4f(0.0);
+  }
+  let metres = height / max(drop, 0.0008);
+  let spot = roots.eye.xz + way.xz * metres;
+  let onPlain = smoothstep(${f(GORGE.half)}, ${f(GORGE.half + 40)}, abs(spot.x));
+  let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
+  let paint = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, smoothstep(0.3, 0.7, tone));
+  let lit = paint * mistToward(vec3f(0.0, 1.0, 0.0)) * 1.6;
+  return vec4f(mix(lit, sky, 1.0 - exp(-metres / 2600.0)), smoothstep(0.0, 0.004, drop) * onPlain);
+}
+
+fn joveGlobe(way: vec3f, seconds: f32) -> vec4f {
+  let middle = normalize(${vec3([...jove.globe.toward])});
+  let ahead = dot(way, middle);
+  let aside = way - middle * ahead;
+  let out = length(aside) / ${f(jove.globe.reach)};
+  if (ahead <= 0.0 || out >= 1.0) {
+    return vec4f(0.0);
+  }
+  let normal = aside / ${f(jove.globe.reach)} - middle * sqrt(1.0 - out * out);
+  let axis = normalize(${vec3([...jove.globe.axis])});
+  let east = normalize(cross(axis, middle));
+  let up = dot(normal, axis);
+  let around = atan2(dot(normal, east), -dot(normal, cross(east, axis)));
+  let turned = around + seconds * ${f(jove.globe.turns)};
+  let swirl = billows(vec3f(turned * 1.6, up * 7.0, 0.3)) - 0.5;
+  let fine = billows(vec3f(turned * 5.0 + swirl * 2.0, up * 24.0, 0.8)) - 0.5;
+  let off = vec2f(around - ${f(jove.spot.across)}, up - ${f(jove.spot.up)}) / vec2f(${f(jove.spot.wide)}, ${f(jove.spot.tall)});
+  let eye = length(off) + fine * 0.35;
+  let bends = 0.05 * exp(-dot(off, off) * 0.35) * sign(off.y);
+  let belt = up + swirl * 0.075 + fine * 0.03 + bends;
+  let bands = bandAt(belt * 2.7 + 0.12) * (0.82 + 0.75 * fine + 0.3 * swirl);
+  let poles = mix(bands, ${vec3([...jove.umber])} * 1.3, smoothstep(0.62, 0.95, abs(up)));
+  let ringed = mix(poles, ${vec3([...jove.cream])}, 0.7 * smoothstep(1.45, 1.1, eye));
+  let spotted = mix(ringed, vec3f(0.72, 0.22, 0.1) * (1.0 + fine), smoothstep(1.02, 0.8, eye));
+  let sun = dot(normal, normalize(${vec3([...jove.globe.sun])}));
+  let lit = smoothstep(-0.08, 0.75, sun) + 0.012;
+  let limb = pow(max(1.0 - out * out, 0.0), 0.22);
+  return vec4f(max(spotted, vec3f(0.0)) * lit * limb * ${f(jove.globe.gain)}, smoothstep(1.0, 0.996, out));
+}
+
+fn holeToward(way: vec3f, seconds: f32) -> HoleSky {
+  let middle = normalize(${vec3([...jove.hole.toward])});
+  let ahead = dot(way, middle);
+  if (ahead < 0.3) {
+    return HoleSky(vec3f(0.0), 1.0, way);
+  }
+  let aside = normalize(cross(vec3f(0.0, 1.0, 0.0), middle));
+  let over = cross(middle, aside);
+  let spread = vec2f(dot(way, aside), dot(way, over)) / ahead / ${f(jove.hole.grows)};
+  let across = normalize(cross(DISK_NORMAL, TO_BLACK_HOLE));
+  let rising = cross(TO_BLACK_HOLE, across);
+  return holeSky(normalize(TO_BLACK_HOLE + across * spread.x + rising * spread.y), seconds);
+}
+
 fn directionAt(ndc: vec2f) -> vec3f {
   return normalize(unproject(ndc, 0.5) - frame.camera.xyz);
 }
@@ -224,7 +330,7 @@ fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   let eye = roots.eye.xyz + way * start;
   let rise = way.y / ${f(mist.thickens)};
   let over = select((1.0 - exp(-clamp(rise * gone, -8.0, 40.0))) / rise, gone, abs(rise) < 1e-5);
-  let thick = exp(clamp(-(eye.y + 40.0) / ${f(mist.thickens)}, -0.9, 0.5));
+  let thick = exp(clamp(-(eye.y + 62.0) / ${f(mist.thickens)}, -3.0, 0.5));
   var wisps = 0.0;
   for (var step = 0; step < 4; step++) {
     let share = (f32(step) + 0.6) / 4.0;
@@ -250,6 +356,17 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
   }
   let mist = mistOver(direction, metres);
+  let way = rootsWay(direction);
+  if (depth <= 0.0) {
+    let hole = holeToward(way, frame.camera.w);
+    let globe = joveGlobe(way, frame.camera.w);
+    let beyond = starsToward(way) * hole.passes + hole.light * ${f(jove.hole.gain)};
+    let haze = ${vec3([...jove.salmon])} * ${f(jove.haze.gain)} * exp(-abs(way.y) / ${f(jove.haze.tall)}) * roots.across.w;
+    let sky = mix(beyond, globe.rgb, globe.a) + haze;
+    let plain = plainToward(way, roots.eye.y - ${f(GORGE.rim)}, haze);
+    let sunk = mist.a * smoothstep(0.05, -0.12, way.y);
+    return vec4f(mix(mix(sky, mist.rgb, sunk), plain.rgb, plain.a), scene.a);
+  }
   return vec4f(mix(scene.rgb, mist.rgb, mist.a), scene.a);
 }
 
