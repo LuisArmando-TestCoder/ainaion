@@ -222,7 +222,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const cloudsBeyond = yield* createCloudShellPatiently(device, ways.beyondRoots);
   if (!cloudsBeyond) throw new Error('the planet beyond the roots has no clouds');
   let picturesAmongRoots = 0;
-  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, ways.roots));
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, ways.beyondRoots, ways.roots));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
