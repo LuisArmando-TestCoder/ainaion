@@ -8,27 +8,14 @@ import { ballsAndEdges, type Movement } from '../../src/app/pictures/line-form.t
 import { bounds, centred, type Form, joined, listed, moved, moving, placed, standing, strand, strandMoving } from './form.ts';
 import { circle, coasts, falling, globe, groundAt, type Ground, meadowUp, moon, placeUp, sea, shapedGround, spreading, star, streak, sun } from './lands.ts';
 import { ball, blade, boat, butterfly, drum, flower, furniture, gliderForm, greatShip, medusa, oars, pillar, portal, rock, sanctuary, ship, shipPart, tailward, tree, treeOfLight } from './things.ts';
+import { grassOn, on, scattered, stood, strewn, TURN, wave } from './setting.ts';
+import { beneathRoots, bridgeOf, coastInMist, fall, fortress, goldenValley, meeting, peak, plank, spring, stream, tangle } from './voluna-lands.ts';
 
 export interface LinePicture extends Movement {
   readonly form: Form;
 }
 
-const TURN = 2 * Math.PI;
 const picture = (form: Form, { seconds = 6, sways = false, beat = 'time', pitch = 0.3 }: Partial<Movement> = {}): LinePicture => ({ form, seconds, sways, beat, pitch });
-const wave = (share: number): number => Math.sin(TURN * share);
-const scattered = (index: number, salt = 0): number => (((Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453) % 1) + 1) % 1;
-
-function strewn(count: number, salt: number, from = 0.12, to = 0.9): readonly (readonly [x: number, z: number])[] {
-  return listed(count, (_, index) => {
-    const [out, turn] = [from + (to - from) * Math.sqrt((index + 0.5) / count), index * 2.39996 + salt];
-    return [out * Math.cos(turn), out * Math.sin(turn)] as const;
-  });
-}
-
-const on = (ground: Ground, x: number, z: number, sunk = 0): Vec3 => [x, ground.heightAt(x, z) - sunk, z];
-const stood = (form: Form, tall: number, ground: Ground, x: number, z: number, turn = 0): Form => placed(standing(form, tall), { at: on(ground, x, z, 0.01), turn });
-const grassOn = (ground: Ground, count: number, salt: number, tall: number, bend = 0.16, from = 0.1): Form =>
-  joined(...strewn(count, salt, from).map(([x, z], index) => blade(on(ground, x, z), tall * (0.7 + 0.6 * scattered(index, salt)), 0.35 * scattered(index, salt + 1), TURN * scattered(index, salt + 2), scattered(index, salt + 3), bend)));
 const nightSky = (high: number, size = 0.2): Form => joined(moon([0.42, high, -0.1], size), star([-0.55, high + 0.08, 0.1], 0.07), star([-0.1, high + 0.22, -0.3], 0.05, 0.4), star([-0.8, high - 0.2, -0.2], 0.05, 0.7));
 
 const waterMolecule = (): Form => ballsAndEdges([{ at: [0, 0.16, 0], size: 0.4 }, { at: [0.76, -0.42, 0], size: 0.26 }, { at: [-0.76, -0.42, 0], size: 0.26 }], [[0, 1], [0, 2]], 1);
@@ -378,6 +365,7 @@ const whiteRooms = (): Form => {
 
 const inNight = (form: Form, high: number): Form => joined(form, nightSky(high));
 const land = { pitch: 0.36, seconds: 5 } as const;
+const overWater = { pitch: 0.24, seconds: 5, sways: true } as const;
 const sky = { pitch: 0.14, sways: true } as const;
 const alive = { pitch: 0.12 } as const;
 
@@ -394,6 +382,20 @@ export const PICTURES = {
     mountain: () => picture(mountain(), land),
     temple: () => picture(temple(), land),
     sierra: () => picture(sierra(), land),
+    roots: () => picture(beneathRoots(stoneRoots()), { pitch: 0.1, sways: true }),
+    fortress: () => picture(fortress(), { pitch: 0.24, sways: true }),
+    'stone-bridge': () => picture(bridgeOf('stone'), overWater),
+    'arched-bridge': () => picture(bridgeOf('arched'), overWater),
+    'railed-bridge': () => picture(bridgeOf('railed'), overWater),
+    'plank-bridge': () => picture(plank(), { ...land, sways: true }),
+    waterfall: () => picture(fall(), { ...land, pitch: 0.2, sways: true }),
+    spring: () => picture(spring(), land),
+    river: () => picture(stream(), { ...land, pitch: 0.5 }),
+    estuary: () => picture(meeting(), { ...land, pitch: 0.6 }),
+    'golden-valley': () => picture(goldenValley(), { ...land, sways: true }),
+    'misty-coast': () => picture(coastInMist(), { ...land, sways: true }),
+    thicket: () => picture(tangle(), land),
+    peak: () => picture(peak(), land),
     stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
     rift: () => picture(stoneRoots(), { pitch: 0.2 }),
     jungle: () => picture(jungle(), land),

@@ -15,6 +15,7 @@ const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sou
 const NOT_FOUND = 'Nulle in le vicinitate';
 
 export interface MenuActions {
+  readonly isMissing: (place: string | undefined) => boolean;
   readonly planetHere: () => PlanetName;
   readonly goTo: (place: CheatPlace) => boolean;
   readonly setHour: (hour: CheatHour) => void;
@@ -46,6 +47,7 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   const menu = part('#menu');
   const status = part('[data-status]');
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const tile of menu.querySelectorAll<HTMLElement>('[data-place]')) if (actions.isMissing(tile.dataset.place)) tile.remove();
   const pictures = bindPictures(page, pictured, isCalm, signal);
   const grids = bindGrids(menu, signal);
   const glass = bindGlass(page);

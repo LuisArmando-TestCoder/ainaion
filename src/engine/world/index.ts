@@ -63,6 +63,7 @@ export * from './plant-spacing.ts';
 export * from './placement-rules.ts';
 export * from './planets/first-planet.ts';
 export * from './planets/voluna.ts';
+export * from './planets/voluna-landmarks.ts';
 export * from './planet-sky.ts';
 export * from './sanctuary-ground.ts';
 export * from './mesas.ts';

@@ -15,6 +15,7 @@ import { LINE_LOOK, middleOf, packLineModels, seenAt, unpackLineModels } from '.
 import { pictureOf } from '../src/app/pictures/live-pictures.ts';
 import { bestGrid, nudgeOf } from '../src/app/pictures/picture-grid.ts';
 import { PLANET_NAMES } from '../src/app/planets.ts';
+import { FOUND_LANDS, FOUND_WAYS } from '../src/app/ways.ts';
 import { createWheelTurn, indexOfLeaf, slideAt, SLIDES } from '../src/app/slides.ts';
 import { GLASS_FLOATS, packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
@@ -214,7 +215,9 @@ test('every slide has its name in the row that turns to it, in the same order', 
 test('the menu shows the places of one planet at a time, and Terra is written as the one shown', () => {
   const placesOf = (planet: string): readonly (string | undefined)[] => [...page.matchAll(new RegExp(`<button data-planet="${planet}"( hidden)? data-place="([^"]+)"`, 'g'))].map(([, hidden, place]) => `${place}${hidden ?? ''}`);
   assert.ok(placesOf('terra').includes('sand') && placesOf('terra').every((place) => !place!.endsWith('hidden')));
-  assert.deepEqual(placesOf('voluna'), ['jungle hidden', 'giant-forest hidden', 'prairie hidden', 'salt hidden', 'cave hidden', 'gallery hidden']);
+  assert.deepEqual(placesOf('voluna'), ['jungle', 'giant-forest', 'prairie', 'salt', 'roots', 'cave', 'gallery'].map((place) => `${place} hidden`));
+  const everyPlace = new Set([...page.matchAll(/data-place="([^"]+)"/g)].map(([, place]) => place));
+  assert.deepEqual(FOUND_WAYS.filter((way) => FOUND_LANDS[way].planet === 'voluna' && !everyPlace.has(way)), [], 'every way on Voluna is a place of the menu too');
   for (const planet of PLANET_NAMES) assert.match(page, new RegExp(`<button data-world="${planet}"`));
   const [names, hidden] = [3, [1, 0, 1]];
   assert.equal(indexOfLeaf(names - 1, 0, hidden), 1);

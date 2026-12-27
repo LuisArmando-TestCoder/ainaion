@@ -1,5 +1,5 @@
 import type { Vec3 } from '../engine/math/index.ts';
-import { DAY_SECONDS, hoursFromNoonAtSun, type LocalClock, type Place, PLACES } from '../engine/world/index.ts';
+import { DAY_SECONDS, hoursFromNoonAtSun, type LocalClock, type Landmark, type Place, PLACES, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 
 const HOURS = 24;
 const QUARTER_DAY = HOURS / 4;
@@ -7,8 +7,8 @@ const QUARTER_DAY = HOURS / 4;
 export const CHEAT_SUN = { dawn: -0.06, dusk: 0.1 } as const;
 export const CHEAT_HOURS = ['dawn', 'noon', 'dusk', 'midnight'] as const;
 export type CheatHour = (typeof CHEAT_HOURS)[number];
-export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'monster' | 'giant' | 'little-giant' | 'whale-rays' | 'ships' | 'ship-formation' | 'ship-stunt' | 'nightwings' | 'nightwing-giant' | 'ship-crash' | 'great-ship' | 'medusas' | 'boat' | 'evening' | 'stairs' | 'glider' | 'rift' | 'jungle' | 'giant-forest' | 'prairie' | 'cave' | 'gallery' | 'salt';
-export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars', 'ruins', 'wood', 'canyon', 'mountain', 'temple', 'sierra', 'sand-grass', 'path', 'monster', 'giant', 'little-giant', 'whale-rays', 'ships', 'ship-formation', 'ship-stunt', 'nightwings', 'nightwing-giant', 'ship-crash', 'great-ship', 'medusas', 'boat', 'evening', 'stairs', 'glider', 'rift', 'jungle', 'giant-forest', 'prairie', 'cave', 'gallery', 'salt'];
+export type CheatPlace = Place | 'tree' | 'portal' | 'far-portal' | 'garden' | 'pillars' | 'ruins' | 'wood' | 'canyon' | 'mountain' | 'temple' | 'sierra' | 'sand-grass' | 'path' | 'monster' | 'giant' | 'little-giant' | 'whale-rays' | 'ships' | 'ship-formation' | 'ship-stunt' | 'nightwings' | 'nightwing-giant' | 'ship-crash' | 'great-ship' | 'medusas' | 'boat' | 'evening' | 'stairs' | 'glider' | 'rift' | 'jungle' | 'giant-forest' | 'prairie' | 'cave' | 'gallery' | 'salt' | 'roots' | Landmark;
+export const CHEAT_PLACES: readonly CheatPlace[] = [...PLACES, 'tree', 'portal', 'far-portal', 'garden', 'pillars', 'ruins', 'wood', 'canyon', 'mountain', 'temple', 'sierra', 'sand-grass', 'path', 'monster', 'giant', 'little-giant', 'whale-rays', 'ships', 'ship-formation', 'ship-stunt', 'nightwings', 'nightwing-giant', 'ship-crash', 'great-ship', 'medusas', 'boat', 'evening', 'stairs', 'glider', 'rift', 'jungle', 'giant-forest', 'prairie', 'cave', 'gallery', 'salt', 'roots', ...VOLUNA_LANDMARKS];
 
 export function hourOf(name: CheatHour, position: Vec3): number {
   if (name === 'noon') return HOURS / 2;

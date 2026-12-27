@@ -91,6 +91,7 @@ export interface PlanetRecipe {
   readonly sky?: PlanetSky;
   readonly sunlight: Tint;
   readonly places: (seed: number) => NamedPlaces;
+  readonly landmarks?: (seed: number) => Readonly<Record<string, readonly NamedPlace[]>>;
   readonly woodsOpen?: Reading;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;

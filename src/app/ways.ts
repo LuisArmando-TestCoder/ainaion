@@ -1,9 +1,9 @@
 /** @central Where portals made by hand can lead: to the places the being has visited, on either planet, and to nothing it has not seen. `reach` in FOUND_LANDS says how near the being must have come to the outlook of a place for it to count. What is remembered of a visit is where the being stood, and the portal opens at the outlook nearest to there. Each way is made ready a little at a time, with its trees planted and a level spot found to step out on; a place without room is simply not offered. A place that was far when it was last looked for is not looked for again until the being could have come near it. `last` is no place of its own: it is wherever the entrance before stood, which joins any two spots one has walked to. */
 import { distanceBetween, normalize, type Patient, sub, type Vec3 } from '../engine/math/index.ts';
-import { type Footing, PLANET, type Portal, portalNear, ringAround } from '../engine/world/index.ts';
+import { type Footing, PLANET, type Portal, portalNear, ringAround, VOLUNA_LANDMARKS } from '../engine/world/index.ts';
 import type { PlanetName } from './planets.ts';
 
-export const FOUND_WAYS = ['grass', 'garden', 'wood', 'sand', 'snow', 'canyon', 'mountain', 'temple', 'sierra', 'water', 'tree', 'ruins', 'pillars', 'jungle', 'giant-forest', 'prairie', 'salt', 'cave'] as const;
+export const FOUND_WAYS = ['grass', 'garden', 'wood', 'sand', 'snow', 'canyon', 'mountain', 'temple', 'sierra', 'water', 'tree', 'ruins', 'pillars', 'jungle', 'giant-forest', 'prairie', 'salt', 'cave', 'roots', ...VOLUNA_LANDMARKS] as const;
 export type FoundWay = (typeof FOUND_WAYS)[number];
 export const WAYS = ['last', ...FOUND_WAYS] as const;
 export type Way = (typeof WAYS)[number];
@@ -29,6 +29,20 @@ export const FOUND_LANDS = {
   prairie: { planet: 'voluna', reach: 400 },
   salt: { planet: 'voluna', reach: 400 },
   cave: { planet: 'voluna', reach: 40 },
+  roots: { planet: 'voluna', reach: 40 },
+  fortress: { planet: 'voluna', reach: 260 },
+  'stone-bridge': { planet: 'voluna', reach: 80 },
+  'arched-bridge': { planet: 'voluna', reach: 45 },
+  'railed-bridge': { planet: 'voluna', reach: 30 },
+  'plank-bridge': { planet: 'voluna', reach: 20 },
+  waterfall: { planet: 'voluna', reach: 40 },
+  spring: { planet: 'voluna', reach: 30 },
+  river: { planet: 'voluna', reach: 50 },
+  estuary: { planet: 'voluna', reach: 60 },
+  'golden-valley': { planet: 'voluna', reach: 100 },
+  'misty-coast': { planet: 'voluna', reach: 100 },
+  thicket: { planet: 'voluna', reach: 25 },
+  peak: { planet: 'voluna', reach: 60 },
 } as const satisfies Readonly<Record<FoundWay, { readonly planet: PlanetName; readonly reach: number }>>;
 export type VolunaWay = { [Name in FoundWay]: (typeof FOUND_LANDS)[Name]['planet'] extends 'voluna' ? Name : never }[FoundWay];
 
@@ -45,7 +59,7 @@ export interface Visit {
 export interface WayFinders {
   readonly home: Vec3;
   readonly find: Readonly<Record<FoundWay, (from: Vec3) => Patient<Viewpoint | undefined>>>;
-  readonly plantAround: (direction: Vec3, metres: number) => Patient<void>;
+  readonly plantAround: (direction: Vec3, metres: number, planet: PlanetName) => Patient<void>;
   readonly footingAt: (place: Vec3) => Footing;
   readonly isFree: (direction: Vec3, way: FoundWay) => boolean;
   readonly isLandOpen: (planet: PlanetName) => boolean;
@@ -54,7 +68,7 @@ export interface WayFinders {
 
 export type Outlooks = WayFinders['find'];
 
-const PLANTED_METRES = 60;
+const PLANTED_METRES: Readonly<Record<PlanetName, number>> = { terra: 60, voluna: 16 };
 const NOTICES_EVERY = 20;
 const OUTLOOK = { metres: 14, bearings: 12, rises: 3 } as const;
 
@@ -106,7 +120,8 @@ export function createWays({ home, find, plantAround, footingAt, isFree, isLandO
     tried.add(way);
     const view = yield* find[way](from);
     if (!view) return;
-    if (FOUND_LANDS[way].planet === 'terra') yield* plantAround(normalize(view.at), PLANTED_METRES);
+    const { planet } = FOUND_LANDS[way];
+    yield* plantAround(normalize(view.at), PLANTED_METRES[planet], planet);
     yield;
     const portal = portalNear(view.at, view.toward, footingAt(view.at), [...others(), ...ready.values()], (direction) => isFree(direction, way));
     if (portal) ready.set(way, portal);

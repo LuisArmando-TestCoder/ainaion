@@ -97,6 +97,7 @@ The menu has one page of places. Its switch turns it between the planets in `src
 - T opens one gallery with the places the being has visited on every planet, and its latest portals at the end. `src/app/ways.ts` notices a visit; `FOUND_LANDS` holds the planet of each kind of place and how near counts as a visit. Visits are kept with the life.
 - The gallery sways sideways by finger, mouse, wheel and arrow keys, and what rests in the middle is chosen. `bindSway` in `src/app/sway.ts` does it for any row of tiles.
 - A new way on Voluna needs its outlook in `src/app/voluna-outlooks.ts`; without one the types refuse it, and a name the recipe has lost is an error. `npm run verify:ways-lead` asks the real page for the outlook of every way on both planets, and visits those of Voluna.
+- The landmarks of Voluna (its bridges, falls, springs, rivers, estuary, woods, thickets and peaks) are written down nowhere: `voluna-landmarks.ts` finds them in the world itself. A new bridge or river joins its tile on its own, and choosing a tile again leads to the next of its kind. A kind the world no longer holds loses its tile. A new kind needs its name in `VOLUNA_LANDMARKS`, and the types then ask for its finder, its picture, its reach and its tile's name.
 - `tests/portal-making.test.ts` and `tests/menu.test.ts` hold these rules, and `npm run verify:menu` measures both planets at every size.
 
 ## Staff glider

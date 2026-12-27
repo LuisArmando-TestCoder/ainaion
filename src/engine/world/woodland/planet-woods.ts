@@ -54,6 +54,7 @@ export interface PlanetWoods {
   readonly growthWanted: (up: Vec3) => Patient<void> | undefined;
   readonly thickness: (up: Vec3) => number;
   readonly trunkAt: (up: Vec3) => WoodPlant | undefined;
+  readonly trunkWithin: (up: Vec3, metres: number) => WoodPlant | undefined;
   readonly topAt: (up: Vec3) => number;
 }
 
@@ -319,14 +320,15 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     return { middle: scale(middleOf(plot), (bottom + top) / 2), reach: WOODS.plotMetres + (top - bottom) / 2, plants };
   });
 
-  const trunkAt = (up: Vec3): WoodPlant | undefined => {
+  const trunkWithin = (up: Vec3, metres: number): WoodPlant | undefined => {
     if (wooded.length === 0) return undefined;
     for (const plot of around(indexOf(grid.cellOf(up)))) {
-      const trunk = known.standing.plots.get(plot)?.plants.find((plant) => apartBy(plant.up, up) * radius < biomes[plant.wood]!.elements[plant.kind]!.room.stem * plant.size);
+      const trunk = known.standing.plots.get(plot)?.plants.find((plant) => apartBy(plant.up, up) * radius < biomes[plant.wood]!.elements[plant.kind]!.room.stem * plant.size + metres);
       if (trunk) return trunk;
     }
     return undefined;
   };
+  const trunkAt = (up: Vec3): WoodPlant | undefined => trunkWithin(up, 0);
 
   const plotsNear = (up: Vec3, metres: number): readonly number[] => {
     const nearest = indexOf(grid.cellOf(up));
@@ -361,6 +363,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     trailMetres,
     thickness,
     trunkAt,
+    trunkWithin,
     topAt: (up) => {
       const trunk = trunkAt(up);
       return trunk ? Math.hypot(...trunk.foot) + (STONES.has(trunk.kind) ? WOODS.stoneTop * trunk.size : WOODS.trunkTop) : Number.NEGATIVE_INFINITY;

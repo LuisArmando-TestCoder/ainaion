@@ -13,6 +13,7 @@ import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder } from '../woodland/grounds.ts';
 import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
+import { landmarksIn } from './voluna-landmarks.ts';
 import { volunaRifts, volunaTrails } from './voluna-ways.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
@@ -415,6 +416,7 @@ fn offSalt(up: vec3f) -> f32 {
   const forestEdge = (seed: number): NamedPlaces => forestEdgeIn(rift, salt, level, seed);
   const glades = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
   const trails = volunaTrails({ rift, clearings: glades, metresOut, rivers, rifts, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
+  const settled = heightOf({ terrain: VOLUNA_TERRAIN, landforms });
   return {
     name: 'Voluna',
     shape: VOLUNA_SHAPE,
@@ -441,6 +443,7 @@ fn offSalt(up: vec3f) -> f32 {
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed) }),
+    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: (up, seed) => settled(...scale(up, VOLUNA_SHAPE.radius), seed), isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

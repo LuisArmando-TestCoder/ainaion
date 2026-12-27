@@ -15,22 +15,23 @@ const browser = await puppeteer.launch({ executablePath: browserPath(), headless
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
+const isHere = await page.evaluate((places) => places.filter((name) => document.querySelector(`#menu [data-place="${name}"]`)), onVoluna);
 const toNowhere = await page.evaluate(() => window.ainaion.waysToNowhere());
 await page.evaluate(async () => {
   window.ainaion.givePortals();
   await window.ainaion.roots().open();
 });
 await page.waitForFunction(() => window.ainaion.caves(), { timeout: LOADING_MILLISECONDS });
-for (const place of onVoluna) {
+for (const place of isHere) {
   await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
   await page.evaluate((seconds) => window.ainaion.advance(seconds), STANDS_SECONDS);
 }
 const ready = await page.evaluate(() => [...window.ainaion.state().portals.ready]);
 const problems = [
   ...toNowhere.map((way) => `"${way}" has no outlook on its planet`),
-  ...onVoluna.filter((way) => !ready.includes(way)).map((way) => `"${way}" was visited and is not offered`),
+  ...isHere.filter((way) => !ready.includes(way)).map((way) => `"${way}" was visited and is not offered`),
 ];
-console.log(problems.length ? `FAIL\n  ${problems.join('\n  ')}` : `ok ${FOUND_WAYS.length} ways lead somewhere, and all of ${onVoluna.join(', ')} are offered once visited`);
+console.log(problems.length ? `FAIL\n  ${problems.join('\n  ')}` : `ok ${FOUND_WAYS.length} ways lead somewhere, and all of ${isHere.join(', ')} are offered once visited; absent from this world: ${onVoluna.filter((way) => !isHere.includes(way)).join(', ') || 'none'}`);
 await browser.close();
 server.closeAllConnections();
 server.close();

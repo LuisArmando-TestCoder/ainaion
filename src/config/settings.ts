@@ -65,6 +65,7 @@ import { PLANKS } from '../engine/mesh/bridges/timber-bridges.ts';
 import { RIVER_MESH } from '../engine/mesh/river-mesh.ts';
 import { BRIDGE_DECK } from '../engine/world/bridges/bridge-levels.ts';
 import { MATERIAL_BORDERS } from '../engine/world/material-borders.ts';
+import { LANDMARK_VIEW } from '../engine/world/planets/voluna-landmarks.ts';
 import { VOLUNA_RIFTS, VOLUNA_TRAILS, GREAT_BRIDGE, GREAT_ROAD } from '../engine/world/planets/voluna-ways.ts';
 import { ANTS } from '../engine/world/rivers/ants.ts';
 import { LINE_INDEX, LINE_ROWS } from '../engine/world/rivers/line-index.ts';
@@ -446,6 +447,7 @@ import { ENDING } from '../app/ending.ts';
 import { MENU_MOTION } from '../app/menu-motion.ts';
 import { SLIDES } from '../app/slides.ts';
 import { GALLERY_SWAY } from '../app/sway.ts';
+import { FREE_SPOT } from '../app/voluna-outlooks.ts';
 import { FOUND_LANDS } from '../app/ways.ts';
 import { LIVE_PICTURES } from '../app/pictures/live-pictures.ts';
 import { PICTURE_GRID } from '../app/pictures/picture-grid.ts';
@@ -581,7 +583,7 @@ export const SETTINGS = {
   music: { SONGS, EMOTIONS, COLOURS, RAGAS, SINGER, LED, FLOW, SINGING, VOWELS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, WAVE_SHAPES, GRAINS, BLEND, VOICES, VIBRATO, DUET, DUET_SOUND, OLD_PIECES, PRESSED, PROGRAMME },
   laboratory: { ASSEMBLY, SHAPE, TRAIT_LIMITS, ROCK_MAKEUP, STONE_PARTS, BENCH, CHEMIST, CHEMISTRY, MOLECULE_PICTURE, MOLECULE_VIEW, LEAVES, ATOM_PICKER, INKS, WIRE_FORMS },
   classroom: { CLASSROOM, FIRST_LESSON, LESSON_PLACE, STONE, THROWING, STONE_CAMERA, STONE_TRACES, TRACE_LOOK },
-  controls: { WORN_BODY, SANCTUARY_PLAY, STEERING, WAY_KEEPING, LIFE_KEEP, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, GALLERY_SWAY, FOUND_LANDS, ENDING },
+  controls: { WORN_BODY, SANCTUARY_PLAY, STEERING, WAY_KEEPING, LIFE_KEEP, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, GALLERY_SWAY, FOUND_LANDS, FREE_SPOT, LANDMARK_VIEW, ENDING },
   menuPictures: { LIVE_PICTURES, PICTURE_GRID, LINE_LOOK, GLASS_PANELS, GLASS },
 } as const;
 
