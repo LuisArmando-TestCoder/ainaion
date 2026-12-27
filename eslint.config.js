@@ -35,12 +35,16 @@ const EVERY_LISTENER_LETS_GO = { selector: "CallExpression[callee.property.name=
 const ONE_OUTPUT = { selector: "MemberExpression[property.name='destination'], NewExpression[callee.name='AudioContext']", message: 'All sound leaves through one limited stereo mix. Use createFinalMix or openEars in src/app/audio/final-mix.ts.' };
 const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], CallExpression[callee.property.name='createPanner']", message: 'A panner that works out its place for every sample overloads the audio. Use placedAt in src/app/audio/placing.ts.' };
 
+const WHOLE_PLANS = { selector: "TSAsExpression[typeAnnotation.typeName.name='PlanetPlan']", message: 'A cast hides what the plan is missing until a shader reads it. Build the whole plan, { recipe, seed }.' };
+const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, ...selectors] });
+
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
     plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing } } },
     rules: {
+      ...neverWritten(),
       'ainaion/no-comments': 'error',
       'ainaion/frame-rate-smoothing': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
@@ -84,13 +88,13 @@ export default tseslint.config(
     files: ['src/app/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
-      'no-restricted-syntax': ['error', FULLY_OPEN, EVERY_LISTENER_LETS_GO],
+      ...neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO),
     },
   },
   {
     files: ['src/app/audio/**'],
     ignores: ['src/app/audio/final-mix.ts', 'src/app/audio/placing.ts'],
-    rules: { 'no-restricted-syntax': ['error', FULLY_OPEN, EVERY_LISTENER_LETS_GO, ONE_OUTPUT, CHEAP_PANNERS] },
+    rules: neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO, ONE_OUTPUT, CHEAP_PANNERS),
   },
   {
     files: ['src/app/**'],
@@ -102,14 +106,12 @@ export default tseslint.config(
   {
     files: ['src/engine/gpu/**'],
     ignores: ['src/engine/gpu/late-pipeline.ts', 'src/engine/gpu/*-bake.ts', 'src/engine/gpu/cloud-noise.ts', 'src/engine/gpu/atmosphere-luts.ts'],
-    rules: {
-      'no-restricted-syntax': ['error', { selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }],
-    },
+    rules: neverWritten({ selector: 'MemberExpression[property.name=/^create(Render|Compute)Pipeline$/]', message: 'This stops every picture until it has compiled. Ask late-pipeline.ts for renderPipeline or computePipeline.' }),
   },
   {
     files: ['src/engine/world/**', 'src/engine/physics/**', 'src/engine/life/**'],
     ignores: ['src/engine/world/portal-crossing.ts'],
-    rules: { 'no-restricted-syntax': ['error', FULLY_OPEN] },
+    rules: neverWritten(FULLY_OPEN),
   },
   layer(['src/engine/world/**'], ['clock', 'rng', 'anim', 'physics', 'mesh', 'camera', 'gpu', 'app'], 'engine/world is the pure source of shape: it imports only math.'),
   layer(['src/engine/mesh/**'], ['clock', 'rng', 'anim', 'physics', 'camera', 'gpu', 'app'], 'Meshing turns world data into vertex bytes: it imports only world and math.'),
