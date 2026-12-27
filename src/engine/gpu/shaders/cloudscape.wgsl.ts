@@ -354,7 +354,7 @@ fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunligh
     let t = span.x + stride * (f32(i) + 0.5);
     let seen = textureSampleLevel(cloudShell, shellSampler, shellPlace(start + along * t), 0.0);
     let covered = fills * smoothstep(-softens, min(softens, ${f(CLOUD_SHELL.insideMetres)}), depthKept(seen.r));
-    let scattered = dot(phases, pow(seen.ggg, vec3f(${octaves.map(({ power }) => f(power)).join(', ')})));
+    let scattered = dot(phases, pow(max(seen.ggg, vec3f(0.0)), vec3f(${octaves.map(({ power }) => f(power)).join(', ')})));
     let source = sunlight * scattered * ${f(L.sunGain)} + skylight * (0.3 + 0.7 * seen.b) * ${f(L.skyGain)};
     light += mix(behind, source, exp(-t * ${f(1 / L.airMetres)})) * passes * covered;
     passes *= 1.0 - covered;

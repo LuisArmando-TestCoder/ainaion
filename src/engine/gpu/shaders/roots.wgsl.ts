@@ -17,7 +17,9 @@ import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
-import { MIST, PLATEAU_LAWN, VOLUNA_SKY } from '../../world/planets/voluna.ts';
+import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SHAPE, VOLUNA_SKY } from '../../world/planets/voluna.ts';
+import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -366,6 +368,8 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
 export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL);
 export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL);
 
+const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };
+
 export const ROOTS_AIR_WGSL = `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
@@ -379,6 +383,7 @@ ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(4) var lutSampler: sampler;
 @group(1) @binding(5) var mirrorPicture: texture_2d<f32>;
 @group(1) @binding(6) var mirrorDepth: texture_depth_2d;
+${cloudscapeFarWgsl(VOLUNA_CLOUDS, { recipe: { shape: VOLUNA_SHAPE } } as PlanetPlan, ROOTS_AIR_CLOUDS)}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${AIR_MARCH_WGSL}
 ${EVENING_SKY_WGSL}
@@ -658,7 +663,9 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let jitter = interleaved(at.xy, frame.screen.z % 64.0);
   let aloft = aloftShare();
   if (depth <= 0.0) {
-    let sky = heavenToward(direction);
+    let clear = heavenToward(direction);
+    let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
+    let sky = clear * clouds.a + clouds.rgb;
     let toLand = metresToBall(direction, FILM_RADIUS);
     let metres = select(900.0, toLand, toLand > 0.0);
     let mist = mistOver(direction, metres);

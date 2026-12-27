@@ -117,6 +117,8 @@ import { createWorldResources } from './world-resources.ts';
 
 const evenly = (light: number): readonly [number, number, number] => [light, light, light];
 
+const CLOUDS_BEYOND = { renewedEvery: 4 } as const;
+
 export type { FigureShot, FrameView, PassName, PortalWindow, RenderStats } from './view.ts';
 export { FOUNDATION, PASSES } from './view.ts';
 
@@ -217,7 +219,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const { across, up: overRoots, inward } = ways.roots.space;
   const [jovesX, jovesY, jovesZ] = ROOTS_LOOK.jove.globe.toward;
   const towardJove = normalize(add(scale(across, jovesX), add(scale(overRoots, jovesY), scale(inward, jovesZ))));
-  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, ways.roots));
+  const cloudsBeyond = yield* createCloudShellPatiently(device, ways.beyondRoots);
+  if (!cloudsBeyond) throw new Error('the planet beyond the roots has no clouds');
+  let picturesAmongRoots = 0;
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, ways.roots));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
@@ -430,6 +435,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
+        if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);
