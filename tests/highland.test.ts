@@ -4,7 +4,7 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
-import { CAVE_SITE, greatFloor, layRootGround, passageAt, PLANET, RIFT, rootSpace, shapeRoots, WORMHOLE } from '../src/engine/world/index.ts';
+import { CAVE_SITE, greatFloor, layRootGround, passageAt, PLANET, RIFT, buildPlanet, isBehindLand, rootSpace, shapeRoots, solidAt, surfaceRadius, turnedToward, volunaAt, WORLD_SEED, WORMHOLE } from '../src/engine/world/index.ts';
 
 const shape = shapeRoots();
 const ground = layRootGround(hurried(skinRootsPatiently(shape)));
@@ -129,4 +129,30 @@ test('the pass joins the end of the hall to the way into the caves', () => {
   const { near } = space.passInto(far, shape.plan.pass);
   assert.ok(distanceBetween(near.origin, space.worldOf(shape.plan.pass)) < 2);
   assert.ok(dot(near.normal, space.inward) < -0.99, 'it faces whoever comes down the hall');
+});
+
+test('the plain and the stone of Voluna hide the rift, and never while any of it shows', () => {
+  const voluna = buildPlanet(WORLD_SEED, volunaAt(space));
+  const isLand = highland.landWith((point) => solidAt(voluna, point));
+  const { far } = space.pair;
+  const eyes = Array.from({ length: 120 }, (_, index): Vec3 => {
+    const [turn, away] = [index * 2.399963, 10 + ((index * 37) % 250)];
+    const up = normalize(space.worldOf([Math.cos(turn) * away, 0, Math.sin(turn) * away]));
+    return scale(up, surfaceRadius(voluna, up) + 2 + (index % 4) * 3);
+  }).filter((eye) => !isLand(eye));
+  const hidden = eyes.filter((eye) => isBehindLand(turnedToward(far, eye), eye, isLand));
+  assert.ok(hidden.length > eyes.length * 0.3, `${hidden.length} of ${eyes.length} eyes`);
+  hidden.forEach((eye) => {
+    const ahead = normalize(add(far.origin, scale(eye, -1)));
+    const aside = normalize(tangentPart([ahead[1], ahead[2], ahead[0]], ahead));
+    const above = normalize(tangentPart(tangentPart([ahead[2], ahead[0], ahead[1]], ahead), aside));
+    const isBlocked = (to: Vec3): boolean => {
+      const steps = Math.floor((distanceBetween(eye, to) - far.mouth!) / 0.5);
+      return Array.from({ length: steps }, (_, step) => (step + 1) / (steps + 1)).some((share) => isLand(add(scale(eye, 1 - share), scale(to, share))));
+    };
+    for (let ray = 0; ray < 40; ray++) {
+      const [turn, out] = [ray * 2.399963, far.mouth! * Math.sqrt((ray + 0.5) / 40)];
+      assert.ok(isBlocked(add(far.origin, add(scale(aside, out * Math.cos(turn)), scale(above, out * Math.sin(turn))))), `the rift shows from ${space.localOf(eye).map((metres) => metres.toFixed(0)).join()}`);
+    }
+  });
 });

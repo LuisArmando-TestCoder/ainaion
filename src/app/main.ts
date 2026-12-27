@@ -450,7 +450,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const gliderGlide = createInBetween(gliderRow.length, { stride: gliderRow.length, turnsAt: 0, farthestMove: 2 });
   let heading = simulation.walker().forward;
   const standing = solidGround(planet);
-  const volume = createVolume((point) => (standing(point) && !dug.dugAt(point)) || rocks.holds(point) || beneath.holdsRock(point));
+  const isFirm = (point: Vec3): boolean => standing(point) && !dug.dugAt(point);
+  const isVolunaLand = highland.landWith(solidGround(voluna));
+  const isLand = (point: Vec3): boolean => isFirm(point) || isVolunaLand(point);
+  const volume = createVolume((point) => isFirm(point) || rocks.holds(point) || beneath.holdsRock(point));
   const sight = beneath.sight(sightInShrines(sightInTemple(sightAmong(createSight(volume), sanctuaries.standing), temple), shrines));
   const cavePlay = createCavePlay(caveShape, caverns);
   const batPlay = createBatPlay(caveRoom, sight, (place) => {
@@ -610,7 +613,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   let arches = archesInPlay();
   const roomSeen = (): RoomSeen | undefined => (isInRoom || arrival ? { floor: room.floor(), seconds: room.simulation.seconds(), holdsCamera: holdsCamera() } : undefined);
   const isPastDoor = (): boolean => arrival !== undefined && !travel.lag() && metresPast(camera.pose().eye) < 0;
-  const gateways = (): Gateways => ({ ...(isPastDoor() ? { pair: null, arches: [] } : { pair, arches }), sight: holdsCamera() ? OPEN_SIGHT : sight, room: roomSeen() });
+  const gateways = (): Gateways => ({ ...(isPastDoor() ? { pair: null, arches: [] } : { pair, arches }), sight: holdsCamera() ? OPEN_SIGHT : sight, isLand, room: roomSeen() });
   let passages = 0;
   const travel = createPortalTravel(() => pair, {
     being: [

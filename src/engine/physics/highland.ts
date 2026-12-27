@@ -8,6 +8,7 @@ import { metresInside, ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
+import type { Solid } from '../world/voxel-volume.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
@@ -30,6 +31,7 @@ export interface Highland {
   readonly holdsRock: (point: Vec3) => boolean;
   readonly restOn: (point: Vec3) => Vec3;
   readonly raise: () => void;
+  readonly landWith: (plain: Solid) => Solid;
 }
 
 const ON_PLAIN = 1;
@@ -197,6 +199,11 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     restOn: (point) => scale(normalize(point), landAt(point, scale(normalize(point), length(point) + HIGHLAND.restsWithin)).radius),
     raise: () => {
       isRaised = true;
+    },
+    landWith: (plain) => (point) => {
+      if (!ground || !space.holds(point)) return false;
+      const [x, y, z] = space.localOf(point);
+      return isPast(x, z) ? plain(point) : ground.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top);
     },
     holdsRock: (point) => {
       if (!isRaised) return false;

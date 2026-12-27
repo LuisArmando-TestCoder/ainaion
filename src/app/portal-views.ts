@@ -2,7 +2,7 @@
 import { type BodyPose, type HandsPose } from '../engine/body/index.ts';
 import { type Ball, type FrameView, type PortalWindow, type WhiteSide } from '../engine/gpu/index.ts';
 import { add, anyPerpendicular, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clearLinesTo, clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isPassable, movedAhead, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight, turnedToward, type ViewingLens } from '../engine/world/index.ts';
+import { clearLinesTo, clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isBehindLand, isPassable, movedAhead, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight, type Solid, turnedToward, type ViewingLens } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
 import { windowIntoMouth } from './mouth-views.ts';
 
@@ -20,6 +20,7 @@ export interface Gateways {
   readonly pair: PortalPair | null;
   readonly arches: readonly Portal[];
   readonly sight: Pick<Sight, 'clear'>;
+  readonly isLand: Solid;
   readonly room?: RoomSeen | undefined;
 }
 
@@ -73,10 +74,11 @@ function leastHidden(doorways: readonly Crossing[], eye: Vec3, sight: Gateways['
   return doorways[lines.indexOf(Math.max(...lines))]!;
 }
 
-function seenPortal(view: FrameView, { camera: { eye }, emergingFrom }: Shot, { sight }: Gateways): Crossing | null {
+function seenPortal(view: FrameView, { camera: { eye }, emergingFrom }: Shot, { sight, isLand }: Gateways): Crossing | null {
   const [near, far] = view.portals;
   if (!near || !far || near.openness === 0) return null;
-  const seen = doorwaysOf({ near, far }, eye).filter((doorway) => (doorway.entry.mouth !== undefined || doorway.entry.origin !== emergingFrom?.origin) && portalSeen(doorway.entry, { ...view, camera: eye }));
+  const isHidden = ({ entry }: Crossing): boolean => clearLinesTo(entry, eye, sight) === 0 && isBehindLand(entry, eye, isLand);
+  const seen = doorwaysOf({ near, far }, eye).filter((doorway) => (doorway.entry.mouth !== undefined || doorway.entry.origin !== emergingFrom?.origin) && portalSeen(doorway.entry, { ...view, camera: eye }) && !isHidden(doorway));
   return seen.length > 1 ? leastHidden(seen, eye, sight) : (seen[0] ?? null);
 }
 

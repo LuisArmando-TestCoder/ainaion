@@ -72,7 +72,7 @@ function walked(pace: number, aside: number, look: number): readonly (readonly [
     travel.cameraMoved(camera.pose().eye, followed.walker.position);
     const pose = camera.pose();
     const plain = { ...lensOf(pose, 1.6), portals: [near, far], walker: position, centre: position } as unknown as FrameView;
-    const view = withPortals(plain, { camera: pose, body: {} as BodyPose, aspect: 1.6, blend: 1, span: STEP, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 0 }, { pair, arches: [near, far], sight: openAir });
+    const view = withPortals(plain, { camera: pose, body: {} as BodyPose, aspect: 1.6, blend: 1, span: STEP, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 0 }, { pair, arches: [near, far], sight: openAir, isLand: () => false });
     const seen = { eye: pose.eye, look: normalize(sub(pose.target, pose.eye)), opening: view.window?.mouth?.straight.opening ?? 0, worlds: worldsAround(view.camera, normalize(sub(pose.target, pose.eye))) };
     if (last && at > LOOKS_AT + 1) steps.push([{ ...last, eye: carried.point(last.eye), look: carried.direction(last.look) }, seen]);
     last = seen;

@@ -73,7 +73,7 @@ function filmed({ pace, aside, way = 'walks' }: Walk): readonly Shot[] {
     if (walked < pace) continue;
     const pose = camera.pose();
     const plain = { ...lensOf(pose, 1.6), portals: [near, far], walker: position, centre: position } as unknown as FrameView;
-    const view = withPortals(plain, { camera: pose, body: {} as BodyPose, aspect: 1.6, blend: 1, span: STEP, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 1 }, { pair, arches: [near, far], sight: openAir });
+    const view = withPortals(plain, { camera: pose, body: {} as BodyPose, aspect: 1.6, blend: 1, span: STEP, detail: 1, lag: travel.lag(), emergingFrom: travel.emergingFrom(), ownBodyShown: 1 }, { pair, arches: [near, far], sight: openAir, isLand: () => false });
     shots.push({ view, parts: bodyAt(position, heading, way), isBeyond: travel.lag() !== null, metres: Math.min(distanceBetween(position, footOf(near)), distanceBetween(position, footOf(far))) });
   }
   return shots;

@@ -266,7 +266,7 @@ test('a portal shows its window from behind as well as from the front', () => {
     const eye = eyeFrom(near, 0, 0.2, ahead);
     const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
     const view = { ...lensOf(camera, 1.6), portals: [near, far], walker: eyeFrom(near, 0, 0, ahead) } as unknown as FrameView;
-    const shown = withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair, arches: [near, far], sight: { clear: () => true } });
+    const shown = withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair, arches: [near, far], sight: { clear: () => true }, isLand: () => false });
     assert.equal(shown.window?.portal, 0, `no window seen from ${ahead} m`);
   }
 });

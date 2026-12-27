@@ -23,7 +23,7 @@ const standing = add(add(near.origin, scale(near.normal, 9)), scale(near.right, 
 function seenWith(eye: Vec3, walker: Vec3 = standing): FrameView {
   const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
   const view = { ...lensOf(camera, 1.6), portals: [near, far], walker, centre: walker } as unknown as FrameView;
-  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair: { near, far }, arches: [near, far], sight });
+  return withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair: { near, far }, arches: [near, far], sight, isLand: () => false });
 }
 
 const eyeAt = (turn: number, metres: number): Vec3 => add(add(near.origin, scale(near.up, 1)), add(scale(near.normal, Math.cos(turn) * metres), scale(near.right, Math.sin(turn) * metres)));
@@ -81,7 +81,7 @@ test('a being that has faded from its own sight is as it was for everyone else: 
   const eye = eyeAt(0.3, 12);
   const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
   const [figureBones, casting] = [new Float32Array(8).fill(3), []];
-  const seenBy = (ownBodyShown: number): FrameView => withPortals({ ...lensOf(camera, 1.6), portals: [near, far], walker: standing, centre: standing, figureBones, casting, ownBodyShown } as unknown as FrameView, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown }, { pair: { near, far }, arches: [near, far], sight });
+  const seenBy = (ownBodyShown: number): FrameView => withPortals({ ...lensOf(camera, 1.6), portals: [near, far], walker: standing, centre: standing, figureBones, casting, ownBodyShown } as unknown as FrameView, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown }, { pair: { near, far }, arches: [near, far], sight, isLand: () => false });
   const [own, others] = [seenBy(0), seenBy(1)];
   const { window: ownWindow, ...ownRest } = own;
   const { window: othersWindow, ...othersRest } = others;
