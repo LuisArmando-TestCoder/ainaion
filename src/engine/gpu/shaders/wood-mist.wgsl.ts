@@ -76,8 +76,11 @@ fn openCoast(p: vec3f) -> f32 {
   if (coast <= 0.0) {
     return 0.0;
   }
-  let up = normalize(p);
-  return coast * (1.0 - saltOn(up))${woodsOpen ? ` * ${woodsOpen.called}(up)` : ''};
+  return coast * (1.0 - saltOn(normalize(p)));
+}
+
+fn openTo(p: vec3f) -> f32 {
+  return ${woodsOpen ? `${woodsOpen.called}(normalize(p))` : '1.0'};
 }
 
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
@@ -104,8 +107,9 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var coasts: array<f32, ${WOOD_MIST.knots}>;
   var most = 0.0;
   for (var knot = 0; knot < ${WOOD_MIST.knots}; knot++) {
-    coasts[knot] = openCoast(lens + direction * (start + gone * f32(knot) / ${f(WOOD_MIST.knots - 1)}));
-    most = max(most, coasts[knot]);
+    let p = lens + direction * (start + gone * f32(knot) / ${f(WOOD_MIST.knots - 1)});
+    coasts[knot] = openCoast(p);
+    most = max(most, coasts[knot] * openTo(p));
   }
   if (most <= 0.0) {
     return vec4f(0.0);
@@ -127,7 +131,7 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let p = lens + direction * metres;
     let place = (metres - start) / gone * ${f(WOOD_MIST.knots - 1)};
     let knot = min(i32(place), ${WOOD_MIST.knots - 2});
-    let density = mistLying(p, metres, mix(coasts[knot], coasts[knot + 1], place - f32(knot)));
+    let density = mistLying(p, metres, openTo(p) * mix(coasts[knot], coasts[knot + 1], place - f32(knot)));
     let kept = exp(-density * (after - before));
     if (kept < 0.9999) {
       light += (sky + sunLight * treeShade(p) * cloudShade(p)) * passed * (1.0 - kept);
