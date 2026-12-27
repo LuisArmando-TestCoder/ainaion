@@ -5,7 +5,7 @@ import { type BiomeRules, type Candidate, type Placed, sowBiome } from '../../sr
 import { diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { type Flat, meandering, type Trail, trailFrom } from '../../src/engine/world/woodland/index.ts';
 import { PINE_REACH } from './valley-plants.ts';
-import { cellAt, type GuildName, GUILDS, isUnderFalls, type LivedValley, liveValley, spotOf, toRiver, VALLEY } from './valley-land.ts';
+import { cellAt, type GuildName, GUILDS, isUnderFalls, type LivedValley, liveValley, spotOf, toRiver, toWater, VALLEY, watersideOf } from './valley-land.ts';
 
 const isDry = ({ wet }: { readonly wet: number }): boolean => wet < 0.97;
 
@@ -19,6 +19,8 @@ export const VALLEY_RULES: BiomeRules = {
     red: { room: { stem: 0.9, spread: 1.1, from: 0, to: 1.6 }, suits: [isDry] },
     green: { room: { stem: 0.9, spread: 1.1, from: 0, to: 1.5 }, suits: [isDry] },
     pink: { room: { stem: 0.6, spread: 0.8, from: 0, to: 1.1 }, suits: [isDry] },
+    wetStone: { room: { stem: 0.75, spread: 0.75, from: 0, to: 0.6 }, suits: [({ slope }) => slope < 1.4] },
+    fern: { room: { stem: 0.2, spread: 0.55, from: 0, to: 0.6 }, suits: [({ slope }) => slope < 1.2], touches: ['wetStone', 'stone'] },
     ivy: { room: { stem: 0.1, spread: 0.6, from: 0, to: 0.8 }, suits: [], touches: ['stone'], needs: { kind: 'stone', within: 1.5 } },
   },
 };
@@ -59,6 +61,12 @@ export function planValley(): ValleyPlan {
   const fields = Object.fromEntries((Object.keys(GUILDS) as GuildName[]).map((guild) => [guild, lived.ecology.livingAt(guild)])) as Record<GuildName, Float32Array>;
   const offered = (kind: string): readonly Candidate[] => {
     if (kind === 'golden') return [{ spot: [GOLDEN[0], 0, GOLDEN[1]], ground: ground(...GOLDEN) }];
+    if (kind === 'wetStone' || kind === 'fern') return Array.from({ length: kind === 'fern' ? 60000 : 24000 }, () => 0).flatMap((): Candidate[] => {
+      const [x, z] = [VALLEY.bluff[0] - 5 + dice() * 90, VALLEY.bluff[1] - 60 + dice() * 110];
+      const { stones, ferns } = watersideOf(x, z);
+      const isClear = trail.metresTo(x, z) > 1.8 && toLog(x, z) > 1.8 && (kind === 'wetStone' ? toWater(x, z) > -0.8 : toWater(x, z) > 0.6 && isOpen(x, z, 0.1));
+      return isClear && dice() < (kind === 'fern' ? ferns * 0.5 : stones * 0.4) && Math.hypot(x - SHORE[0], z - SHORE[1]) > 5 ? [{ spot: [x, 0, z], ground: ground(x, z), size: kind === 'fern' ? 0.7 + 0.8 * dice() : 0.35 + 1.1 * dice() ** 2.5 }] : [];
+    });
     const cells = Array.from({ length: VALLEY.side ** 2 }, (_, cell) => cell);
     if (kind === 'stone' || kind === 'ivy') return cells.flatMap((cell): Candidate[] => {
       const [x, z] = [spotOf(cell)[0] + dice() * 2, spotOf(cell)[1] + dice() * 2];
@@ -72,7 +80,7 @@ export function planValley(): ValleyPlan {
       const share = Math.min(1, own / full) * (own / Math.max(own + rival, 1e-6)) ** (rival > 0 ? 1.5 : 0);
       const [x, z] = [spotOf(cell)[0] + (dice() - 0.5) * VALLEY.metres, spotOf(cell)[1] + (dice() - 0.5) * VALLEY.metres];
       const isTree = kind === 'conifer' || kind === 'autumn';
-      return dice() < share && isOpen(x, z, 0.8) && (!isTree || isHighGround(x, z)) ? [{ spot: [x, 0, z], ground: ground(x, z), size: least + (most - least) * dice() * (0.5 + 0.5 * share) }] : [];
+      return dice() < share && isOpen(x, z, 0.8) && (!isTree || (isHighGround(x, z) && dice() < watersideOf(x, z).trees)) ? [{ spot: [x, 0, z], ground: ground(x, z), size: least + (most - least) * dice() * (0.5 + 0.5 * share) }] : [];
     }));
   };
   const placed = sowBiome(VALLEY_RULES, offered);

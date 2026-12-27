@@ -5,6 +5,7 @@ import { invert, lookAt, type Mat4, multiply, orthographic, perspectiveReversedI
 import { add, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
 import type { StateShares } from '../../src/engine/world/day-state.ts';
 import { impressionOf } from '../../src/engine/world/impressionism.ts';
+import type { Flat, MistBank } from '../../src/engine/world/woodland/index.ts';
 import { AIR_WGSL, GATHER_WGSL, GLOW_WGSL, GRADE_WGSL, LAMPS, SUN_VIEW_WGSL, SURFACE_WGSL } from './look.wgsl.ts';
 import { type Gathered, gatherLeaves, type Run, runsSeen } from './seen.ts';
 import { LEAF_FLOATS, type Paint, type Parts, SOLID_FLOATS } from './parts.ts';
@@ -19,8 +20,9 @@ export interface Look {
   readonly skyShows: number;
   readonly clouds?: number;
   readonly hours: StateShares;
-  readonly spray?: { readonly at: Vec3; readonly reach: number; readonly thick: number; readonly bow: number; readonly flat: number };
+  readonly spray?: { readonly at: Vec3; readonly reach: number; readonly thick: number; readonly bow: number; readonly drop: number; readonly landing: readonly [Flat, Flat] };
   readonly mist: { readonly thick: number; readonly tall: number; readonly reach: number; readonly aloft: number; readonly grain: number };
+  readonly bank?: MistBank;
   readonly lamp: Paint;
   readonly lampInAir: number;
   readonly tones: { readonly shade: Paint; readonly middle: Paint; readonly light: Paint };
@@ -52,7 +54,7 @@ export interface Wood {
 const SUN_PIXELS = 3072;
 const NEAR = 0.05;
 const HDR: GPUTextureFormat = 'rgba16float';
-const SCENE_FLOATS = 16 * 3 + 4 * 17 + LAMPS * 4;
+const SCENE_FLOATS = 16 * 3 + 4 * 19 + LAMPS * 4;
 const GLOWS = 6;
 
 export interface Drawing {
@@ -79,11 +81,11 @@ export async function createDrawing(canvas: HTMLCanvasElement): Promise<Drawing>
   const seen = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
   const lit = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: seen, buffer: {} }, { binding: 1, visibility: seen, texture: { sampleType: 'depth' } }, { binding: 2, visibility: seen, sampler: { type: 'comparison' } }] });
   const litLayout = device.createPipelineLayout({ bindGroupLayouts: [lit] });
-  const surfacePipe = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], writes = true) => device.createRenderPipeline({ layout: litLayout, vertex: { module: surface, entryPoint: vertex, buffers }, fragment: { module: surface, entryPoint: fragment, targets: [{ format: HDR }] }, multisample: { count: 4 }, depthStencil: { format: 'depth32float', depthWriteEnabled: writes, depthCompare: writes ? 'greater' : 'equal' } });
+  const surfacePipe = (vertex: string, fragment: string, buffers: GPUVertexBufferLayout[], writes = true, frays = false) => device.createRenderPipeline({ layout: litLayout, vertex: { module: surface, entryPoint: vertex, buffers }, fragment: { module: surface, entryPoint: fragment, targets: [{ format: HDR }] }, multisample: { count: 4, alphaToCoverageEnabled: frays }, depthStencil: { format: 'depth32float', depthWriteEnabled: writes, depthCompare: writes ? 'greater' : 'equal' } });
   const flat = (code: GPUShaderModule, entryPoint: string, target: GPUTextureFormat, adds = false) => device.createRenderPipeline({ layout: 'auto', vertex: { module: code, entryPoint: 'cover' }, fragment: { module: code, entryPoint, targets: [{ format: target, ...(adds ? { blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } } as GPUBlendState } : {}) }] } });
   const pipes = {
     sunLeaf: sunPipe('leaf', leafSlots), sunSolid: sunPipe('solid', solidSlots),
-    leaf: surfacePipe('leaf', 'leafLight', [leafSlots]), solid: surfacePipe('solid', 'solidLight', [solidSlots]), sky: surfacePipe('far', 'skyLight', [], false),
+    leaf: surfacePipe('leaf', 'leafLight', [leafSlots]), solid: surfacePipe('solid', 'solidLight', [solidSlots], true, true), sky: surfacePipe('far', 'skyLight', [], false),
     air: flat(air, 'air', HDR), gather: flat(gather, 'gather', HDR), bright: flat(glow, 'bright', HDR), down: flat(glow, 'down', HDR), up: flat(glow, 'up', HDR, true), grade: flat(grade, 'grade', format),
   };
   const bind = (pipe: GPURenderPipeline, group: number, ...resources: GPUBindingResource[]): GPUBindGroup => device.createBindGroup({ layout: pipe.getBindGroupLayout(group), entries: resources.map((resource, binding) => ({ binding, resource })) });
@@ -106,7 +108,7 @@ export async function createDrawing(canvas: HTMLCanvasElement): Promise<Drawing>
       bright: [bind(pipes.bright, 0, focused, smoothly)],
       downs: glows.slice(1).map((_, level) => [bind(pipes.down, 0, glows[level]!, smoothly)]),
       ups: glows.slice(1).map((below) => [bind(pipes.up, 0, below, smoothly)]),
-      grade: [bind(pipes.grade, 0, frame), bind(pipes.grade, 1, focused, glows[0]!, smoothly)],
+      grade: [bind(pipes.grade, 0, frame), bind(pipes.grade, 1, focused, glows[0]!, smoothly, airs)],
     };
   };
   let targets: ReturnType<typeof sized> | undefined;
@@ -118,14 +120,14 @@ export async function createDrawing(canvas: HTMLCanvasElement): Promise<Drawing>
     if (targets?.width !== width || targets.height !== height) targets = sized(width, height);
     const now = targets;
     const toClip = multiply(perspectiveReversedInfinite(wide, width / height, NEAR), lookAt(from, to, up));
-    const { mist, tones, spray } = look;
+    const { mist, tones, spray, bank } = look;
     const { light, shade: shadeTint } = impressionOf(look.hours, 0);
     const tinted = (paint: Paint, tint: Paint): Paint => [paint[0] * tint[0], paint[1] * tint[1], paint[2] * tint[2]];
     const near = [...lamps].sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1], a[2] - from[2]) - Math.hypot(b[0] - from[0], b[1] - from[1], b[2] - from[2])).slice(0, LAMPS);
     device.queue.writeBuffer(uniform, 0, new Float32Array([
       ...toClip, ...invert(toClip), ...sunView(look), ...from, seconds, ...look.sunWay, look.sunShows, ...tinted(look.sun, light), look.sunInAir, ...tinted(look.skyHigh, shadeTint), look.clouds ?? 0, ...tinted(look.skyLow, shadeTint), look.skyShows,
       mist.thick, mist.tall, mist.reach, mist.aloft, focus, blur, width / height, mist.grain, ...tones.shade, 0, ...tones.middle, 0, ...tones.light, 0,
-      look.exposure, look.glow, look.rich, look.vignette, look.wind, near.length, 0, 0, ...look.lamp, look.lampInAir, ...light, 0, ...shadeTint, 0, ...(spray?.at ?? [0, 0, 0]), spray?.reach ?? 1, spray?.thick ?? 0, spray?.bow ?? 0, spray?.flat ?? 1, 0, ...near.flat(),
+      look.exposure, look.glow, look.rich, look.vignette, look.wind, near.length, 0, 0, ...look.lamp, look.lampInAir, ...light, 0, ...shadeTint, 0, ...(spray?.at ?? [0, 0, 0]), spray?.reach ?? 1, spray?.thick ?? 0, spray?.bow ?? 0, spray?.drop ?? 1, bank?.soft ?? 1, bank?.thick ?? 0, bank?.top ?? 0, bank?.rolls ?? 0, bank?.across ?? 1, ...(spray?.landing.flat() ?? [0, 0, 0, 0]), ...near.flat(),
     ]));
     const work = device.createCommandEncoder();
     const bodies = (pass: GPURenderPassEncoder, leaf: GPURenderPipeline, solid: GPURenderPipeline, leafBind: GPUBindGroup, solidBind: GPUBindGroup, runs: readonly Run[]): void => {

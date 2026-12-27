@@ -1,0 +1,77 @@
+/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1. */
+import { FALLING } from '../../world/woodland/waterfall.ts';
+import { f } from './wgsl-values.ts';
+
+export const WATERFALL_LOOK = { strands: 1.5, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.5, backlight: 1.5 } as const;
+
+const L = WATERFALL_LOOK;
+
+export const WATERFALL_WGSL = `
+struct Falling { white: f32, covers: f32 }
+
+fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32) -> Falling {
+  let since = sqrt(2.0 * max(fallen, 0.0) / ${f(FALLING.gravity)}) - seconds;
+  let sway = noise(vec3f(across * 0.4, since * 1.1, 4.0)) * 1.2;
+  let fold = noise(vec3f((across + sway * 1.6) * 0.55, since * 0.8, 2.0));
+  let strand = noise(vec3f((across + sway) * ${f(L.strands)}, since * ${f(L.pulses)}, 0.0));
+  let thread = noise(vec3f((across + sway * 0.5) * ${f(L.threads)}, since * ${f(L.pulses * 1.7)}, 9.0));
+  let body = fold * 0.45 + strand * 0.35 + thread * 0.2;
+  let age = smoothstep(1.0, 14.0, fallen);
+  let frays = ${f(L.edgeFrays)} * (0.25 + age) * (0.4 + strand);
+  let edge = smoothstep(0.0, frays, half - abs(across));
+  return Falling(smoothstep(0.24, 0.62, body), edge * mix(1.0, smoothstep(${f(L.tears * 0.62)}, ${f(L.tears * 1.35)}, body), 0.25 + 0.6 * age));
+}
+
+fn veilGlow(againstSun: f32) -> f32 {
+  return pow(max(againstSun, 0.0), 3.0) * ${f(L.backlight)};
+}
+
+fn poolWaves(toLine: f32, seconds: f32, at: vec2f) -> f32 {
+  let warp = noise(vec3f(at * 0.45, seconds * 0.5)) * 5.0;
+  let wave = 0.5 + 0.5 * sin(toLine * ${f(L.waves)} * 2.0 - seconds * ${f(L.travels)} + warp);
+  return pow(wave, 2.0) * exp(-toLine * 0.11);
+}
+
+fn poolWhite(toLine: f32, toRim: f32, seconds: f32, at: vec2f) -> f32 {
+  let churn = noise(vec3f(at * 1.3 + vec2f(sin(seconds * 0.7), cos(seconds * 0.6)) * 0.4, seconds * 1.4)) * 0.6 + noise(vec3f(at * 3.7, seconds * 2.2)) * 0.4;
+  let landing = exp(-toLine * toLine / ${f(L.whiteFor ** 2)});
+  let rim = 1.0 - smoothstep(0.0, ${f(L.rimFor)}, toRim);
+  return clamp(landing * (0.62 + 0.75 * churn) + poolWaves(toLine, seconds, at) * (0.25 + 0.7 * churn) + rim * smoothstep(0.32, 0.6, churn) * 0.8, 0.0, 1.0);
+}
+
+fn curled(p: vec3f, seconds: f32) -> vec3f {
+  var at = p;
+  for (var turn = 1; turn <= 3; turn++) {
+    let k = ${f(L.curls)} * exp2(f32(turn));
+    at += vec3f(sin(at.y * k + seconds * 0.7) + cos(at.z * k), cos(at.x * k) * 0.8, sin(at.x * k - seconds * 0.5) - cos(at.y * k)) * 0.55 / k * 0.5;
+  }
+  return at;
+}
+
+fn toLanding(p: vec3f, landing: vec4f) -> f32 {
+  let line = landing.zw - landing.xy;
+  let share = clamp(dot(p.xz - landing.xy, line) / max(dot(line, line), 1e-6), 0.0, 1.0);
+  return length(p.xz - landing.xy - line * share);
+}
+
+fn thrownSpray(p: vec3f, landing: vec4f, reach: f32, seconds: f32) -> f32 {
+  let away = toLanding(p, landing) / reach;
+  let puffs = noise(curled(p - vec3f(0.0, seconds * 1.3, 0.0), seconds) * 0.42) * 0.65 + noise(curled(p * 1.7 - vec3f(0.0, seconds * 2.4, 0.0), seconds) * 0.8) * 0.35;
+  let height = max(p.y, 0.0) / ${f(L.risesFor)};
+  return exp(-away * away * 2.2 - height * height) * smoothstep(0.34, 0.72, puffs);
+}
+
+fn veilMist(p: vec3f, landing: vec4f, drop: f32, seconds: f32) -> f32 {
+  let away = toLanding(p, landing) / ${f(L.veilWide)};
+  let fallen = clamp(1.0 - p.y / drop, 0.0, 1.0);
+  let torn = noise(curled(p * 0.8 + vec3f(0.0, seconds * 4.0, 0.0), seconds) * vec3f(0.7, 0.25, 0.7));
+  return exp(-away * away) * fallen * smoothstep(drop * 1.02, drop * 0.9, p.y) * smoothstep(0.3, 0.75, torn) * ${f(L.veilFrom)};
+}
+
+fn heavyMist(p: vec3f, landing: vec4f, reach: f32, seconds: f32) -> f32 {
+  let away = toLanding(p, landing) / reach;
+  let lumps = noise(vec3f(p.x * 0.35, p.y * 0.5, p.z * 0.35) + vec3f(0.0, -seconds * 0.25, 0.0));
+  let top = ${f(L.heavyTall)} * exp(-away * away * 0.7) * (0.45 + 1.1 * lumps);
+  return smoothstep(0.0, 1.0, top - p.y) * exp(-away * away * 0.5);
+}
+`;

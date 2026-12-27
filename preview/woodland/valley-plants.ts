@@ -39,6 +39,25 @@ function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: 
   }
 }
 
+export function farPine(parts: Parts, at: Vec3, size: number, dice: Dice): void {
+  const [tall, paint, tiers] = [size * 13, picked(TINTS.conifer, dice()), 14];
+  for (let index = 0; index < tiers * 3; index++) {
+    const share = 0.1 + 0.88 * (Math.floor(index / 3) / tiers);
+    const [turn, reach] = [index * 2.399963, PINE_REACH * size * (1 - share) ** 0.9 * (0.8 + 0.3 * dice())];
+    parts.leaf({ at: add(at, [0, share * tall, 0]), along: normalize([Math.cos(turn), -0.45, Math.sin(turn)]), normal: normalize([Math.cos(turn) * 0.4, 1, Math.sin(turn) * 0.4]), long: reach * 1.1, wide: reach * 0.95, paint: toned(paint, 0.7 + 0.5 * dice()), open: 0.6, sways: 0.1 });
+  }
+}
+
+export function farCrown(parts: Parts, at: Vec3, size: number, dice: Dice): void {
+  const paint = picked(TINTS.autumn, dice());
+  for (let index = 0; index < 34; index++) {
+    const [turn, lift] = [index * 2.399963, 1 - (index / 34) * 1.7];
+    const flat = Math.sqrt(1 - lift * lift);
+    const out: Vec3 = [Math.cos(turn) * flat, lift, Math.sin(turn) * flat];
+    parts.leaf({ at: add(at, [out[0] * size * 1.1, size * (5.8 + 2.6 * lift), out[2] * size * 1.1]), along: normalize([out[0], -0.4, out[2]]), normal: normalize(add(out, [0, 0.5, 0])), long: size * 1.9, wide: size * 1.5, paint: toned(paint, 0.65 + 0.6 * dice()), open: 0.5 + 0.4 * dice(), sways: 0.1 });
+  }
+}
+
 export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: number, isClose: boolean, dice: Dice) => void>> = {
   conifer: (parts, at, size, isClose, dice) => {
     const [tall, paint] = [size * 13, picked(TINTS.conifer, dice())];
@@ -55,7 +74,7 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
       if (!isClose) [-1, 0, 1].forEach((hand) => {
         const from = Math.abs(hand) * 0.22;
         const lean = add(add(bough(from + 0.5), scale(bough(from), -1)), scale(side, hand * reach * 0.34));
-        parts.leaf({ at: bough(from), along: normalize(lean), normal: normalize(add([0, 1, 0], scale(side, dice() - 0.5))), long: reach * (hand ? 0.62 : 0.95), wide: reach * 0.17, paint: toned(paint, tone * (0.8 + 0.4 * dice())), open: hand ? 0.75 : 0.5, shape: 'blade', sways: 0.3 });
+        parts.leaf({ at: bough(from), along: normalize(lean), normal: normalize(add([0, 1, 0], scale(side, dice() - 0.5))), long: reach * (hand ? 0.62 : 0.95), wide: reach * 0.3, paint: toned(paint, tone * (0.8 + 0.4 * dice())), open: hand ? 0.75 : 0.5, shape: 'blade', sways: 0.3 });
       });
       else for (let twig = 0; twig < 16; twig++) {
         const along = 0.12 + 0.88 * (twig / 16);

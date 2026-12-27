@@ -10,7 +10,7 @@ import { WIND_WAVES } from '../src/engine/world/wind-params.ts';
 import { MEADOW_GRASS_LOOK } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { WOODLAND_LOOK } from '../src/engine/gpu/shaders/woodland.wgsl.ts';
 import { planCity } from '../preview/woodland/city-scene.ts';
-import { type GuildName, GUILDS } from '../preview/woodland/valley-land.ts';
+import { type GuildName, GUILDS, toWater } from '../preview/woodland/valley-land.ts';
 import { planValley, VALLEY_RULES } from '../preview/woodland/valley-plan.ts';
 import { UNDERGROWTH } from '../preview/woodland/wood-scene.ts';
 import { awayFrom, conditionsOf, createEcology, crownsThatKeepApart, curlOf, FOREST_DENSITY, FOREST_DRESS, type Land, perSquareMetre, type Flat, gapBetween, inDrifts, joined, meandering, near, parted, type Port, proposedBy, rulesOf, type Site, type Species, STREAM, trailFrom } from '../src/engine/world/woodland/index.ts';
@@ -120,7 +120,7 @@ test('every kind of the golden valley can stand, and nothing planted there touch
   const { placed, isOpen, lived: valley } = planValley();
   assert.deepEqual(collisionsIn(VALLEY_RULES, placed), []);
   assert.deepEqual([...new Set(placed.map(({ kind }) => kind))].sort(), Object.keys(VALLEY_RULES.elements).sort());
-  assert.ok(placed.every(({ kind, spot: [x, , z] }) => kind === 'golden' || isOpen(x, z, 0)), 'the trail, the river, the falls and the log stay free');
+  assert.ok(placed.every(({ kind, spot: [x, , z] }) => kind === 'golden' || (kind === 'wetStone' ? toWater(x, z) > -0.8 : isOpen(x, z, 0))), 'the trail, the river, the falls and the log stay free');
   for (const guild of Object.keys(GUILDS) as GuildName[]) assert.ok(valley.ecology.livingAt(guild).reduce((sum, value) => sum + value, 0) > 100, `${guild} lives on`);
 });
 

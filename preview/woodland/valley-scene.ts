@@ -1,16 +1,16 @@
 /** @central The picture of the lived valley: ground, water and hills are laid, the planned plants are given their bodies, and the meadow near each place to look from is grown in the forest's dress. */
-import { normalize, type Vec3 } from '../../src/engine/math/vec3.ts';
+import { mix, normalize, type Vec3 } from '../../src/engine/math/vec3.ts';
 import { smoothstep } from '../../src/engine/math/smoothstep.ts';
 import { fbm3, gradientNoise3 } from '../../src/engine/world/noise.ts';
 import { MEADOW_GRASS_LOOK } from '../../src/engine/gpu/shaders/grass.wgsl.ts';
 import { GRASS } from '../../src/engine/world/grass-field.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
-import { clumpsOf, crownsThatKeepApart, type Flat, FOREST_DENSITY, FOREST_DRESS, perSquareMetre } from '../../src/engine/world/woodland/index.ts';
+import { clumpsOf, crownsThatKeepApart, type Flat, FOREST_DENSITY, FOREST_DRESS, landingOf, perSquareMetre, toSegment, tubePoint } from '../../src/engine/world/woodland/index.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint, type Parts } from './parts.ts';
 import { GROW, PAINTS } from './plants.ts';
 import { growCrown, layLog, layStone, raiseTrunk, type Trunk } from './trees.ts';
-import { cellAt, FALLS, fallsRunAt, HALF, riverPoints, toRiver, VALLEY, valleyHeight } from './valley-land.ts';
+import { cellAt, FALLS, HALF, POOL, riverPoints, toPool, toRiver, VALLEY, valleyHeight, watersideOf } from './valley-land.ts';
 import { GLADE, GOLDEN, LEDGE, LOG, OVERLOOK, planValley, SHORE, type ValleyPlan } from './valley-plan.ts';
 import { GROWN, picked, TINTS, toned } from './valley-plants.ts';
 
@@ -20,23 +20,23 @@ const FAR_PETALS: Readonly<Record<(typeof FLORETS)[number], Paint>> = { rosy: PA
 export const VALLEY_LOOK: Look = {
   sunWay: normalize([-0.42, 0.27, 0.78]), sun: [8.4, 5.5, 3.3], sunInAir: 0.24, sunShows: 1,
   skyHigh: [0.16, 0.25, 0.46], skyLow: [0.3, 0.22, 0.17], skyShows: 0.85, clouds: 1,
-  mist: { thick: 0.0042, tall: 13, reach: 700, aloft: 0.16, grain: 0.035 },
+  mist: { thick: 0.0032, tall: 13, reach: 700, aloft: 0.16, grain: 0.035 },
   lamp: [0, 0, 0], lampInAir: 0, hours: [0, 0.3, 0.7, 0],
   tones: { shade: [1.06, 0.97, 0.93], middle: [1.08, 0.98, 0.84], light: [1.06, 0.98, 0.88] },
-  exposure: 0.5, glow: 0.05, rich: 0.74, vignette: 0.36, wind: 1, shadeHalf: 150, shadeMiddle: [10, 15, 10],
+  exposure: 0.26, glow: 0.05, rich: 0.76, vignette: 0.36, wind: 1, shadeHalf: 150, shadeMiddle: [10, 15, 10],
 };
 
 export const DAY_LOOK: Partial<Look> = {
   sunWay: normalize([0.62, 0.5, 0.62]), sun: [9, 6.7, 3.9], sunInAir: 0.075, hours: [0, 1, 0, 0],
   skyHigh: [0.2, 0.36, 0.72], skyLow: [0.33, 0.36, 0.38], skyShows: 1.7,
   mist: { thick: 0.0016, tall: 14, reach: 700, aloft: 0.16, grain: 0.03 },
-  tones: { shade: [1, 1, 0.96], middle: [1.03, 1, 0.88], light: [1.02, 1, 0.94] }, exposure: 0.27, rich: 0.95,
+  tones: { shade: [1, 1, 0.96], middle: [1.03, 1, 0.88], light: [1.02, 1, 0.94] }, exposure: 0.17, rich: 0.95,
 };
 
 export const CLIFF_LOOK: Partial<Look> = {
   sunWay: normalize([-0.8, 0.34, 0.1]), sun: [7.4, 4.8, 2.8], sunInAir: 0.05, hours: [0, 0.7, 0.3, 0],
   skyHigh: [0.3, 0.34, 0.32], skyLow: [0.17, 0.16, 0.13], mist: { thick: 0.0012, tall: 14, reach: 700, aloft: 0.1, grain: 0.03 },
-  exposure: 0.4, rich: 0.8, vignette: 0.55,
+  exposure: 0.26, rich: 0.8, vignette: 0.55,
 };
 
 function lay(parts: Parts, points: readonly Flat[], half: number, lift: number, paint: Paint, foam?: (point: Flat) => number, columns = 5): void {
@@ -52,7 +52,7 @@ function lay(parts: Parts, points: readonly Flat[], half: number, lift: number, 
 const above = ([x, z]: Flat, metres: number): Vec3 => [x, valleyHeight(x, z) + metres, z];
 const stand = above(OVERLOOK, 11);
 const glade = above(GLADE, 1.7);
-const shore = above(SHORE, 1.9);
+const shore = above(SHORE, 4.2);
 const [bx, bz] = VALLEY.bluff;
 
 function layGround(parts: Parts, { lived, fields, toFalls }: ValleyPlan): void {
@@ -63,7 +63,10 @@ function layGround(parts: Parts, { lived, fields, toFalls }: ValleyPlan): void {
     const bank = 1 - smoothstep(VALLEY.river + 0.5, VALLEY.river + 4, toRiver(x, z) + 1.5 * gradientNoise3(x / 3, 0.5, z / 3, 52));
     const lush = Math.min(1, fields.grass[cellAt(x, z)]! / 1.6);
     const soil: Paint = [0.085 + 0.045 * lush, 0.058 + 0.085 * lush, 0.022];
-    return [0, 1, 2].map((tone) => (soil[tone]! * (1 - rock) + [0.115, 0.105, 0.088][tone]! * rock) * (1 - bank) + [0.26, 0.21, 0.15][tone]! * bank) as unknown as Paint;
+    const { stones, moss, ferns } = watersideOf(x, z);
+    const dry = mix(mix(soil, [0.115, 0.105, 0.088], rock), [0.2, 0.165, 0.12], bank * 0.6);
+    const wet = mix(dry, [0.05, 0.047, 0.042], 0.8 * Math.max(stones, rock * moss));
+    return mix(wet, [0.055, 0.085, 0.018], Math.min(1, moss * 0.85 + ferns * 0.4) * smoothstep(-0.25, 0.25, gradientNoise3(x / 1.8, 0.5, z / 1.8, 63) + 0.12));
   };
   parts.sheet(230, 230, (column, row) => {
     const [x, z] = [(column / 115 - 1) * HALF, (row / 115 - 1) * HALF];
@@ -96,11 +99,15 @@ function layHills(parts: Parts, dice: Dice): void {
 function layWaters(parts: Parts, { trail }: ValleyPlan, dice: Dice): void {
   lay(parts, riverPoints.filter(([, z]) => Math.abs(z) < 260), VALLEY.river + 2.5, 0, [0.05, 0.06, 0.045], () => 0.06, 12);
   lay(parts, trail.points, 0.95, 0.09, [0.27, 0.19, 0.11]);
-  parts.sheet(130, 120, (column, row) => {
-    const [x, z] = [bx + FALLS.from + (row / 120) * FALLS.deep, bz + (column / 65 - 1) * FALLS.half];
-    const runs = fallsRunAt(x, z);
-    return [x, valleyHeight(x, z) + (runs > 0 ? 0.22 + 0.5 * Math.min(runs, 0.5) : -0.9), z];
-  }, () => [0.09, 0.1, 0.09], { foamAt: (column, row) => 0.66 + 0.4 * gradientNoise3(column / 1.6, row / 30, 0.5, 83) });
+  FALLS.forEach((fall) => {
+    parts.sheet(40, 70, (column, row) => tubePoint(fall, row / 70, column / 40), () => [1, 1, 1], { matter: 'fall', foamAt: (column) => fall.half * Math.cos((column / 40) * 2 * Math.PI) + 100 + 1000 * Math.round(fall.half * 10), farAt: (_, row) => fall.drop * (row / 70) ** 2 });
+  });
+  const landing = landingOf(FALLS[0]!);
+  const spot = (column: number, row: number): Flat => [bx + POOL.sheer - 1 + (row / 70) * 28, bz + (column / 45 - 1) * 20];
+  parts.sheet(90, 70, (column, row) => {
+    const [x, z] = spot(column, row);
+    return [x, VALLEY.level + 0.03 - 0.1 * (row / 70) ** 4, z];
+  }, () => [1, 1, 1], { matter: 'pool', foamAt: (column, row) => toSegment(landing, ...spot(column, row)), farAt: (column, row) => Math.max(0, -toPool(...spot(column, row))) });
   const [logFrom, logTo] = LOG;
   layLog(parts, [logFrom[0], valleyHeight(...logFrom) + 0.65, logFrom[1]], [logTo[0], valleyHeight(...logTo) + 0.75, logTo[1]], 0.85, dice);
 }
@@ -111,7 +118,8 @@ function standTrees(parts: Parts, { placed }: ValleyPlan, dice: Dice): void {
   raiseTrunk(parts, golden);
   growCrown(parts, golden, crownsThatKeepApart([{ at: GOLDEN, tall: 17, core: 2, reach: (angle) => 8.4 + 0.9 * Math.sin(angle * 5) }])[0]!, 26000, [0.6, 0.31, 0.03], dice);
   placed.forEach(({ kind, spot: [x, , z], size }) => {
-    if (kind === 'stone') layStone(parts, [x, valleyHeight(x, z) + 0.1, z], size, dice() * 6, dice());
+    if (kind === 'fern') GROW.fern(parts, [x, valleyHeight(x, z) - 0.05, z], size, dice() * 6.283, dice);
+    else if (kind === 'stone' || kind === 'wetStone') layStone(parts, [x, valleyHeight(x, z) + 0.1, z], size, dice() * 6, dice());
     else GROWN[kind]?.(parts, [x, valleyHeight(x, z) - 0.1, z], size, nearness(x, z) < 19, dice);
   });
 }
@@ -148,14 +156,16 @@ function growMeadow(parts: Parts, { fields, isOpen }: ValleyPlan, dice: Dice): v
   }));
 }
 
-const SPRAY = { at: [bx + 28, 1, bz] as Vec3, reach: 13, thick: 0.15, bow: 0.38, flat: 1.7 };
+const SPRAY = { at: [bx + 19, 1, bz] as Vec3, reach: 9, thick: 0.45, bow: 0.12, drop: FALLS[0]!.drop, landing: landingOf(FALLS[0]!) };
+
+const FALL_LOOK: Partial<Look> = { ...DAY_LOOK, sunWay: normalize([0.34, 0.3, -0.9]), sun: [9.4, 5.7, 3], hours: [0, 0.6, 0.4, 0], skyHigh: [0.2, 0.23, 0.42], skyLow: [0.36, 0.29, 0.28], exposure: 0.24, tones: { shade: [1, 0.98, 0.98], middle: [1.04, 0.99, 0.93], light: [1.02, 0.99, 0.95] }, spray: SPRAY };
 
 const VIEWS: Readonly<Record<string, Eye>> = {
   valley: { from: stand, to: [-6, 6, 10], wide: 0.8, focus: 60, blur: 0.25 },
   meadow: { from: glade, to: [bx + 10, valleyHeight(bx, bz) * 0.42, bz], wide: 0.78, focus: 26, blur: 0.3, look: { ...DAY_LOOK, spray: SPRAY } },
-  fall: { from: shore, to: [bx + 4, 11, bz], wide: 0.72, focus: 34, blur: 0.15, look: { ...DAY_LOOK, sunWay: normalize([0.62, 0.42, -0.66]), spray: SPRAY } },
+  fall: { from: shore, to: [bx + 6, 9.5, bz + 1], wide: 0.76, focus: 34, blur: 0.15, look: FALL_LOOK },
   cliff: { from: [LEDGE[0], valleyHeight(...LEDGE) + 11, LEDGE[1]], to: [bx - 26, 5, bz + 14], wide: 0.85, focus: 60, blur: 0.12, look: CLIFF_LOOK },
-  air: { from: [2, 150, -34], to: [4, 0, 2], up: [0, 0, 1], wide: 0.7, focus: 140, blur: 0, look: { ...DAY_LOOK, clouds: 0, sunWay: normalize([0.55, 0.9, 0.4]), exposure: 0.36 } },
+  air: { from: [2, 150, -34], to: [4, 0, 2], up: [0, 0, 1], wide: 0.7, focus: 140, blur: 0, look: { ...DAY_LOOK, clouds: 0, sunWay: normalize([0.55, 0.9, 0.4]), exposure: 0.22 } },
 };
 
 export function growValley(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>> } {

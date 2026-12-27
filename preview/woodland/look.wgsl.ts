@@ -2,6 +2,7 @@
 import { BROKEN_GROUND_WGSL } from '../../src/engine/world/broken-colour.ts';
 import { PALETTE_BLEND_WGSL } from '../../src/engine/world/palette-blend.ts';
 import { WORLD_WGSL } from '../../src/engine/world/world.wgsl.ts';
+import { WATERFALL_WGSL } from '../../src/engine/gpu/shaders/waterfall.wgsl.ts';
 import { WOODLAND_WGSL } from '../../src/engine/gpu/shaders/woodland.wgsl.ts';
 
 export const LAMPS = 40;
@@ -35,9 +36,18 @@ struct Scene {
   shadeTint: vec4f,
   spray: vec4f,
   sprayLook: vec4f,
+  bank: vec4f,
+  landing: vec4f,
   lamps: array<vec4f, ${LAMPS}>,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
+
+fn airPaint(toward: f32, open: f32) -> vec3f {
+  let away = mix(scene.skyHigh.rgb, scene.skyLow.rgb, 0.45);
+  let beside = scene.skyLow.rgb + scene.sun.rgb * vec3f(0.03, 0.022, 0.028);
+  let lit = scene.sun.rgb * (0.045 + 0.075 * pow(max(toward, 0.0), 3.0));
+  return mix(away, beside, 0.35 + 0.65 * open) + lit * open;
+}
 
 fn hash(p: vec3f) -> f32 {
   let q = fract(p * vec3f(0.1031, 0.11369, 0.13787));
@@ -51,6 +61,8 @@ fn noise(p: vec3f) -> f32 {
   let u = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3f(1, 0, 0)), u.x), mix(hash(i + vec3f(0, 1, 0)), hash(i + vec3f(1, 1, 0)), u.x), u.y), mix(mix(hash(i + vec3f(0, 0, 1)), hash(i + vec3f(1, 0, 1)), u.x), mix(hash(i + vec3f(0, 1, 1)), hash(i + vec3f(1, 1, 1)), u.x), u.y), u.z);
 }
+
+${WATERFALL_WGSL}
 
 fn eddies(p: vec3f, seconds: f32) -> vec2f {
   let waves = array<vec4f, 4>(vec4f(0.35, 0.21, 0.5, 1.0), vec4f(-0.62, 0.71, 0.83, 0.6), vec4f(1.31, 0.94, -1.27, 0.4), vec4f(-1.9, 2.3, 1.9, 0.25));
@@ -260,18 +272,33 @@ fn barkHeight(grain: vec2f, world: vec3f) -> f32 {
   let reaches = sunReaches(in.world + n * 0.03, 1.8);
   let glow = select(0.0, in.grain.x, in.matter == 3u);
   let near = 0.35 + 0.65 * smoothstep(0.0, 1.6, in.world.y + 2.0);
+  if (in.matter == 5u) {
+    let mirroredAt = fract(in.grain.x / 1000.0) * 1000.0 - 100.0;
+    let flow = fallFlow(mirroredAt, floor(in.grain.x / 1000.0) / 10.0, in.grain.y, scene.eye.w);
+    let glows = veilGlow(dot(-toEye, scene.sunWay.xyz));
+    let shine = scene.sun.rgb * (reaches * (0.12 + 0.3 * wrapped(dot(n, scene.sunWay.xyz))) + glows * (0.35 + 0.65 * flow.white)) * 0.42 + skyOn(n) * 1.5;
+    return vec4f(mix(vec3f(0.34, 0.38, 0.42), vec3f(0.86, 0.87, 0.9), flow.white) * shine, clamp(flow.covers + (hash(vec3f(in.clip.xy, 1.0)) - 0.5) * 0.24, 0.0, 1.0));
+  }
+  if (in.matter == 6u) {
+    let waves = poolWaves(in.grain.x, scene.eye.w, in.world.xz);
+    let outward = normalize(in.world.xz - (scene.landing.xy + scene.landing.zw) * 0.5);
+    let tilt = outward * (poolWaves(in.grain.x + 0.3, scene.eye.w, in.world.xz + outward * 0.3) - waves) * 1.6;
+    let up = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
+    let foam = poolWhite(in.grain.x, in.grain.y, scene.eye.w, in.world.xz);
+    let bounced = reflect(-toEye, up);
+    let glance = 0.04 + 0.96 * pow(1.0 - max(dot(up, toEye), 0.0), 5.0);
+    let mirrored = mix(scene.skyLow.rgb * 2.0, scene.skyHigh.rgb * 2.2, max(bounced.y, 0.0));
+    let shine = scene.sun.rgb * reaches * 0.26 + skyOn(up) * 1.5;
+    return vec4f(mix(mix(vec3f(0.03, 0.09, 0.1) * shine * 2.0, mirrored, glance), vec3f(0.86, 0.88, 0.9) * shine, foam), 1.0);
+  }
   if (in.matter == 4u) {
     let bounced = reflect(-toEye, n);
     let glance = 0.03 + 0.97 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
     let glint = pow(max(dot(bounced, scene.sunWay.xyz), 0.0), 160.0) * 3.0;
-    let steep = select(0.0, 1.0 - smoothstep(0.35, 0.85, abs(in.normal.y)), in.grain.x > 0.3);
-    let strand = 0.6 * noise(vec3f(in.world.xz * 4.0, in.world.y * 0.3 + scene.eye.w * 2.6)) + 0.4 * noise(vec3f(in.world.xz * 11.0, in.world.y * 0.6 + scene.eye.w * 4.2));
-    if (strand < 0.4 * steep) {
-      discard;
-    }
-    let foam = clamp(in.grain.x * mix(0.35 + 1.1 * strand, 1.7 * smoothstep(0.38, 0.72, strand), steep), 0.0, 1.0);
+    let falls = noise(vec3f(in.world.xz * 3.0, in.world.y * 0.8 + scene.eye.w * 3.0));
+    let foam = clamp(in.grain.x * (0.45 + 0.9 * falls), 0.0, 1.0);
     let mirrored = mix(scene.skyLow.rgb * 2.2 + scene.sun.rgb * 0.05, scene.skyHigh.rgb * 2.2, max(bounced.y, 0.0));
-    let deep = mix(in.paint, mirrored, clamp(glance + 0.12, 0.0, 1.0)) * (1.0 - 0.55 * steep) + scene.sun.rgb * glint * reaches * 0.6;
+    let deep = mix(in.paint, mirrored, clamp(glance + 0.12, 0.0, 1.0)) + scene.sun.rgb * glint * reaches * 0.6;
     let white = vec3f(0.62, 0.6, 0.56) * (scene.sun.rgb * reaches * 0.32 + skyOn(n) * 1.9);
     return vec4f(mix(deep, white, foam), 1.0);
   }
@@ -295,8 +322,11 @@ struct Far { @builtin(position) clip: vec4f, @location(0) at: vec2f }
   let flat = way.xz / max(way.y + 0.12, 0.05);
   let puffs = noise(vec3f(flat * 1.1, 1.0)) * 0.5 + noise(vec3f(flat * 2.6 + 7.0, 3.0)) * 0.3 + noise(vec3f(flat * 6.1, 5.0)) * 0.2;
   let cloud = smoothstep(0.5, 0.72, puffs) * smoothstep(0.0, 0.12, way.y) * scene.skyHigh.w;
-  let lining = (scene.skyLow.rgb * 1.6 + scene.sun.rgb * (0.045 + 0.05 * pow(toward, 2.0))) * (0.55 + 0.75 * smoothstep(0.78, 0.52, puffs));
-  let disc = smoothstep(0.99955, 0.9998, toward) * 60.0;
+  let sunFlat = scene.sunWay.xz / max(scene.sunWay.y + 0.12, 0.05);
+  let towardSun = normalize(sunFlat - flat + 1e-4) * 0.35;
+  let behind = noise(vec3f((flat + towardSun) * 1.1, 1.0)) * 0.6 + noise(vec3f((flat + towardSun) * 2.6 + 7.0, 3.0)) * 0.4;
+  let lining = airPaint(toward, clamp(0.5 + (puffs - behind) * 3.2, 0.0, 1.0)) * 1.15;
+  let disc = smoothstep(0.9996, 0.99997, toward) * 60.0;
   return vec4f(mix(dome, lining * 1.4, cloud * 0.85) * scene.skyLow.w + scene.sun.rgb * (pow(toward, 10.0) * 0.09 + pow(toward, 90.0) * 0.35 + disc) * scene.sunWay.w, 1.0);
 }
 `;
@@ -311,12 +341,25 @@ fn dither(at: vec2f) -> f32 {
 `;
 
 export const AIR_STEPS = 26;
+export const BANK_STEPS = 72;
 
 export const AIR_WGSL = `
 ${SCENE}
 ${SHADED}
 ${COVER}
 @group(1) @binding(0) var depths: texture_depth_multisampled_2d;
+
+fn bankTop(p: vec3f) -> f32 {
+  let at = vec3f(p.x + scene.eye.w * 0.6, 0.0, p.z) / scene.bank.w;
+  let rolls = noise(at) * 0.55 + noise(at * 2.7 + 9.0) * 0.28 + noise(vec3f(at.x * 7.1, p.y / 14.0, at.z * 7.1)) * 0.17;
+  return scene.bank.y + (rolls * 2.0 - 1.0) * scene.bank.z * 1.6;
+}
+
+fn bankAt(p: vec3f, top: f32, billow: f32) -> f32 {
+  let under = top - p.y;
+  let rags = smoothstep(0.12, 0.62, billow + 0.3 * clamp(under / scene.bank.y, 0.0, 1.0));
+  return scene.bank.x * smoothstep(-scene.sprayLook.w, scene.sprayLook.w, under) * rags;
+}
 
 @fragment fn air(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(depths));
@@ -330,21 +373,30 @@ ${COVER}
   let toward = dot(way, scene.sunWay.xyz);
   let g = 0.72;
   let phase = 0.35 + (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toward, 1.5) * 0.28;
-  let stride = reach / ${AIR_STEPS}.0;
+  let hasBank = scene.bank.x > 0.0;
+  let steps = select(${AIR_STEPS}, ${BANK_STEPS}, hasBank || scene.sprayLook.x > 0.0);
+  let bend = select(1.0, 2.0, hasBank || scene.sprayLook.x > 0.0);
   var light = vec3f(0.0);
   var clear = 1.0;
   let fromBow = (degrees(acos(clamp(-toward, -1.0, 1.0))) - 40.4) / 2.0;
   let bow = max(vec3f(0.0), 1.0 - abs(vec3f(fromBow) - vec3f(0.9, 0.5, 0.1)) * vec3f(2.2, 2.4, 2.2)) * scene.sprayLook.y;
   let start = dither(clip.xy);
-  for (var i = 0; i < ${AIR_STEPS}; i++) {
-    let p = scene.eye.xyz + way * stride * (f32(i) + start);
+  for (var i = 0; i < steps; i++) {
+    let share = (f32(i) + start) / f32(steps);
+    let stride = reach * bend * pow(share, bend - 1.0) / f32(steps);
+    let p = scene.eye.xyz + way * reach * pow(share, bend);
     let drift = eddies(p * 0.25, scene.eye.w * 0.3) * 0.9;
     let billow = noise(vec3f(p.x + drift.x, p.y * 1.6 - scene.eye.w * 0.05, p.z + drift.y) * scene.lens.w);
-    let fromSpray = (p - scene.spray.xyz) * vec3f(1.0, scene.sprayLook.z, 1.0);
-    let sprayed = scene.sprayLook.x * exp(-dot(fromSpray, fromSpray) / (scene.spray.w * scene.spray.w)) * smoothstep(0.25, 0.75, billow);
-    let thick = sprayed + scene.mist.x * (exp(-max(p.y, 0.0) / scene.mist.y) + scene.mist.w) * (0.35 + 1.3 * billow);
+    var sprayed = 0.0;
+    if (scene.sprayLook.x > 0.0 && toLanding(p, scene.landing) < scene.spray.w * 3.0 && p.y < scene.sprayLook.z * 1.1) {
+      sprayed = scene.sprayLook.x * (thrownSpray(p, scene.landing, scene.spray.w, scene.eye.w) + 2.4 * heavyMist(p, scene.landing, scene.spray.w, scene.eye.w) + veilMist(p, scene.landing, scene.sprayLook.z, scene.eye.w));
+    }
+    let top = select(-1e4, bankTop(p), hasBank);
+    let bank = select(0.0, bankAt(p, top, billow), hasBank);
+    let buried = exp(-max(top - p.y, 0.0) / max(scene.sunWay.y, 0.12) * scene.bank.x * 0.35);
+    let thick = bank + sprayed + scene.mist.x * (exp(-max(p.y, 0.0) / scene.mist.y) + scene.mist.w) * (0.35 + 1.3 * billow);
     let loses = exp(-thick * stride);
-    light += clear * (1.0 - loses) * (scene.sun.rgb * phase * sunReaches(p, 1.0) * scene.sun.w + scene.sun.rgb * sunReaches(p, 1.0) * bow * sprayed / max(thick, 1e-5) + scene.skyLow.rgb * 0.55 + scene.skyHigh.rgb * 0.35);
+    light += clear * (1.0 - loses) * (scene.sun.rgb * phase * sunReaches(p, 1.0) * scene.sun.w * buried + scene.sun.rgb * sunReaches(p, 1.0) * bow * sprayed / max(thick, 1e-5) + select(scene.skyLow.rgb * 0.55 + scene.skyHigh.rgb * 0.35, airPaint(toward, buried), hasBank) * (1.0 + 1.1 * sprayed / max(thick, 1e-5)));
     clear *= loses;
   }
   var halo = 0.0;
@@ -436,12 +488,15 @@ fn ringed(uv: vec2f, wide: f32) -> vec3f {
 }
 `;
 
+export const MIST_SCATTERS = 0.9;
+
 export const GRADE_WGSL = `
 ${SCENE}
 ${COVER}
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var glow: texture_2d<f32>;
 @group(1) @binding(2) var smoothly: sampler;
+@group(1) @binding(3) var airs: texture_2d<f32>;
 
 fn filmic(x: vec3f) -> vec3f {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
@@ -450,7 +505,8 @@ fn filmic(x: vec3f) -> vec3f {
 @fragment fn grade(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy / size;
-  let light = textureLoad(picture, vec2i(clip.xy), 0).rgb + textureSampleLevel(glow, smoothly, uv, 0.0).rgb * scene.finish.y;
+  let mistier = 1.0 + ${MIST_SCATTERS.toFixed(1)} * (1.0 - textureSampleLevel(airs, smoothly, uv, 0.0).a);
+  let light = textureLoad(picture, vec2i(clip.xy), 0).rgb + textureSampleLevel(glow, smoothly, uv, 0.0).rgb * scene.finish.y * mistier;
   let mapped = filmic(light * scene.finish.x);
   let level = dot(mapped, vec3f(0.2126, 0.7152, 0.0722));
   let tone = mix(mix(scene.shadeTone.rgb, scene.midTone.rgb, smoothstep(0.0, 0.12, level)), scene.lightTone.rgb, smoothstep(0.12, 0.7, level));

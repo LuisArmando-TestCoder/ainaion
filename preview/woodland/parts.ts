@@ -3,7 +3,7 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../..
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;
-export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4 } as const;
+export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4, fall: 5, pool: 6 } as const;
 export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3 } as const;
 
 export type Paint = readonly [number, number, number];
@@ -26,7 +26,7 @@ export interface Parts {
   readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
   readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
   readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
-  readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number }) => void;
+  readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number; readonly farAt?: (column: number, row: number) => number; readonly matter?: keyof typeof MATTER }) => void;
   readonly leaves: () => Float32Array<ArrayBuffer>;
   readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
 }
@@ -90,7 +90,7 @@ export function createParts(): Parts {
       for (let row = 0; row <= rows; row++) for (let column = 0; column <= columns; column++) {
         const here = at(column, row);
         const normal = normalize(cross(sub(at(column, row + 1), at(column, row - 1)), sub(at(column + 1, row), at(column - 1, row))));
-        corner(here, normal, paint(here), water ? MATTER.water : MATTER.soil, water?.foamAt(column, row) ?? 0, row);
+        corner(here, normal, paint(here), water ? MATTER[water.matter ?? 'water'] : MATTER.soil, water?.foamAt(column, row) ?? 0, water?.farAt?.(column, row) ?? row);
         if (row && column) {
           const index = first + row * (columns + 1) + column;
           triangles.push(index, index - 1, index - columns - 1, index - 1, index - columns - 2, index - columns - 1);

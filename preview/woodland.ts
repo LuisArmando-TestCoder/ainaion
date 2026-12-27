@@ -2,7 +2,10 @@
 import { type Vec3 } from '../src/engine/math/vec3.ts';
 import { createDrawing, type Drawing, type Eye, type Look, type Wood } from './woodland/drawing.ts';
 import { growCity } from './woodland/city-scene.ts';
+import { growCoast } from './woodland/coast-scene.ts';
 import { growValley } from './woodland/valley-scene.ts';
+import { hearFall } from './woodland/hearing.ts';
+import { FALLS } from './woodland/valley-land.ts';
 import { growWood } from './woodland/wood-scene.ts';
 
 interface Grown {
@@ -11,12 +14,13 @@ interface Grown {
   readonly counted: Readonly<Record<string, number>>;
 }
 
-const SCENES = { wood: growWood, valley: growValley, city: growCity } as const satisfies Record<string, () => Grown>;
+const SCENES = { wood: growWood, valley: growValley, city: growCity, coast: growCoast } as const satisfies Record<string, () => Grown>;
 type SceneName = keyof typeof SCENES;
 
 const PLACES: Readonly<Record<string, readonly [scene: SceneName, view: string, says: string]>> = {
   'forest-path': ['wood', 'path', 'Forest path'], 'flowers': ['wood', 'flowers', 'Flowers'], 'crowns': ['wood', 'crowns', 'Crowns above'],
   'golden-valley': ['valley', 'valley', 'Golden valley'], 'waterfall': ['valley', 'fall', 'Waterfall'], 'meadow': ['valley', 'meadow', 'Meadow'], 'cliff': ['valley', 'cliff', 'Cliff'], 'from-above': ['valley', 'air', 'From above'],
+  'misty-night': ['coast', 'night', 'Misty night'], 'misty-beach': ['coast', 'beach', 'Night beach'], 'half-misted': ['coast', 'half', 'Half misted'], 'misty-dusk': ['coast', 'dusk', 'Misty dusk'], 'above-the-mist': ['coast', 'above', 'Above the mist'], 'clear-evening': ['coast', 'clear', 'Clear evening'], 'forest-edge': ['coast', 'frontier', 'Forest edge'], 'ocean': ['coast', 'sea', 'Ocean'], 'volcano': ['coast', 'lava', 'Volcano'], 'gorge': ['coast', 'gorge', 'Gorge'],
   'birdhouses': ['city', 'among', 'Birdhouses'], 'birdhouses-below': ['city', 'below', 'From below'],
 };
 const LOOKS = { perPixel: 0.0022, tilt: 1.2, widest: 1.2, narrowest: 0.25, wheel: 0.0008, mostPixels: 1500, breathes: 0.05 } as const;
@@ -26,6 +30,8 @@ const still = document.querySelector('img')!;
 const says = document.querySelector<HTMLElement>('#says')!;
 const nav = document.querySelector('nav')!;
 const isFrozen = new URLSearchParams(location.search).has('frozen');
+
+const fallHeard = hearFall(document.querySelector<HTMLButtonElement>('#hear')!, FALLS[0]!, [2, 4, -8]);
 
 const known = new Map<SceneName, Grown>();
 function grownScene(name: SceneName): Grown {
@@ -59,6 +65,7 @@ function walkThrough(drawing: Drawing): void {
     wanted = name;
     const [scene, view, title] = PLACES[name]!;
     nav.querySelectorAll('a').forEach((link) => link.toggleAttribute('aria-current', link.hash === `#${name}`));
+    fallHeard.offer(name === 'waterfall');
     still.src = `${name}.jpg`;
     still.alt = title;
     still.hidden = false;
@@ -128,6 +135,7 @@ try {
     const name = location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'waterfall';
     still.src = `${name}.jpg`;
     still.alt = PLACES[name]![2];
+    fallHeard.offer(name === 'waterfall');
   };
   addEventListener('hashchange', showStill);
   showStill();
