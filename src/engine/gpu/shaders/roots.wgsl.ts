@@ -63,7 +63,7 @@ export const ROOTS_LOOK = {
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
-  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, groundWithin: [1.5, 12], groundUnder: 60, meadowTone: [0.5, 0.4, 0.56], greenBy: 0.2, shadeFades: 45 },
+  edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, groundWithin: [1.5, 12], groundUnder: 60, meadowTone: [0.5, 0.4, 0.56], lowSunTone: [1, 0.9, 0.95], sunFrom: [0.12, 0.32], greenBy: 0.2, shadeFades: 45 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
@@ -174,7 +174,7 @@ fn gapsBefore(local: vec3f, metres: f32) -> f32 {
   return smoothstep(-0.15, 0.95, weave);
 }
 
-fn sunAt(local: vec3f) -> f32 {
+fn sunUnder(local: vec3f, crowns: f32) -> f32 {
   let sun = roots.sunWay.xyz;
   if (roots.sunlight.w <= 0.0 || sun.y <= 0.0) {
     return 0.0;
@@ -187,10 +187,14 @@ fn sunAt(local: vec3f) -> f32 {
     return 0.0;
   }
   let canopy = gapsBefore(local, ${f(ROOTS_LOOK.sun.gaps)});
-  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
-  let covered = smoothstep(0.0, ${f(ROOTS_LOOK.edge.shadeFades)}, -max(outOfStone.x, outOfStone.y)) * (1.0 - saltAt(local.xz)) * smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 20)}, abs(local.x)) * (1.0 - smoothstep(${f(ROOTS_LOOK.sun.canopy - 10)}, ${f(ROOTS_LOOK.sun.canopy + 4)}, local.y));
+  let covered = crowns * (1.0 - saltAt(local.xz)) * smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 20)}, abs(local.x)) * (1.0 - smoothstep(${f(ROOTS_LOOK.sun.canopy - 10)}, ${f(ROOTS_LOOK.sun.canopy + 4)}, local.y));
   let arches = mix(1.0, gapsBefore(local, ${f(ROOTS_LOOK.sun.archGaps)}), ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y));
   return walls * mix(arches, canopy, covered * onTop);
+}
+
+fn sunAt(local: vec3f) -> f32 {
+  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
+  return sunUnder(local, smoothstep(0.0, ${f(ROOTS_LOOK.edge.shadeFades)}, -max(outOfStone.x, outOfStone.y)));
 }
 
 fn skyOver(local: vec3f) -> f32 {
@@ -565,7 +569,7 @@ fn raysThrough(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
   for (var step = 0; step < ${ROOTS_LOOK.rays.steps}; step++) {
     let p = mix(roots.eye.xyz, there, (f32(step) + jitter) / ${f(ROOTS_LOOK.rays.steps)});
     let bank = exp(-max(p.y - ${f(ROOTS_LOOK.rays.settlesOver)}, 0.0) / ${f(ROOTS_LOOK.rays.tall)}) * (1.0 - 0.85 * saltAt(p.xz));
-    lit += sunAt(p) * mix(${f(ROOTS_LOOK.rays.below)}, ${f(ROOTS_LOOK.rays.thick)}, smoothstep(${f(GORGE.rim - 30)}, ${f(GORGE.rim)}, p.y)) * bank;
+    lit += sunUnder(p, 1.0) * mix(${f(ROOTS_LOOK.rays.below)}, ${f(ROOTS_LOOK.rays.thick)}, smoothstep(${f(GORGE.rim - 30)}, ${f(GORGE.rim)}, p.y)) * bank;
   }
   let facing = max(dot(direction, frame.sun.xyz), 0.0);
   return roots.sunlight.rgb * lit * stride * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)}));
@@ -705,7 +709,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     finished = mix(finished, land.rgb, toPlain * land.a);
   }
   let isGreen = smoothstep(0.0, ${f(EDGE.greenBy)}, (scene.g - max(scene.r, scene.b)) / max(scene.g, 1e-4));
-  finished = mix(finished, finished * ${vec3([...EDGE.meadowTone])}, isGreen * nearsEdge * isOpened * (1.0 - saltAt(local.xz)) * (1.0 - shines));
+  finished = mix(finished, finished * mix(${vec3([...EDGE.lowSunTone])}, ${vec3([...EDGE.meadowTone])}, smoothstep(${f(EDGE.sunFrom[0])}, ${f(EDGE.sunFrom[1])}, roots.sunWay.y)), isGreen * nearsEdge * isOpened * (1.0 - saltAt(local.xz)) * (1.0 - shines));
   return vec4f(finished * (1.0 - belt.a * (1.0 - 0.55 * shines)) + belt.rgb, scene.a);
 }
 
