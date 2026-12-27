@@ -30,6 +30,7 @@ export const FIRST_PLANET: PlanetRecipe = {
   cover: { bare: [SIERRA_STRIPES, MOUNT_STRIPES], dryness: [MOUNT_GREEN], cold: [MOUNT_WARMTH], salt: [SALT_COVER] },
   meadow: SUNNY_MEADOW,
   growsOverSea: 0.25,
+  sunlight: [1, 0.96, 0.9],
   mechanics: { gravity: 9.8 },
   hasGardens: true,
   stripes: SIERRA_AND_MOUNT,

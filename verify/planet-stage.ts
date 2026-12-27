@@ -155,6 +155,18 @@ export async function photograph(name: string, width: number, height: number): P
 
 const brightestOf = (halves: Uint16Array): number => halves.reduce((most, half, index) => (index % 4 === 3 ? most : Math.max(most, wide(half))), 0);
 
+function edgeRowsOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): number {
+  const brightest = brightestOf(halves);
+  const widths = Array.from({ length: width }, (_, column) => {
+    const lights = Array.from({ length: height }, (_, row) => wide(halves[(row * bytesPerRow) / 2 + column * 4 + 1]!));
+    const most = Math.max(...lights);
+    const inside = lights.findIndex((light) => light > most * 0.7);
+    const outside = lights.findLastIndex((light, row) => row < inside && light < most * 0.2);
+    return most > brightest / 4 ? inside - outside : 0;
+  }).filter((rows) => rows > 0).sort((one, other) => one - other);
+  return widths[Math.floor(widths.length / 2)] ?? Infinity;
+}
+
 function pictureOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): string {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d')!;
@@ -175,6 +187,7 @@ const THINGS_ALOFT = {
 interface SkyPhoto {
   readonly png: string;
   readonly brightest: number;
+  readonly edgeRows: number;
   readonly errors: readonly string[];
 }
 
@@ -234,7 +247,7 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     pass.end();
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));
-  return { png: pictureOf(halves, bytesPerRow, width, height), brightest: brightestOf(halves), errors };
+  return { png: pictureOf(halves, bytesPerRow, width, height), brightest: brightestOf(halves), edgeRows: edgeRowsOf(halves, bytesPerRow, width, height), errors };
 }
 
 export function photographHeavens(on: Stood, thing: keyof typeof THINGS_ALOFT, narrowed: number, width: number, height: number): Promise<SkyPhoto> {

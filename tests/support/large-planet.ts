@@ -38,6 +38,7 @@ export const LARGE: PlanetRecipe = {
   cover: { bare: [], dryness: [], cold: [], salt: [SALT] },
   meadow: SUNNY_MEADOW,
   growsOverSea: 0.25,
+  sunlight: [1, 0.96, 0.9],
   mechanics: { gravity: 7 },
   hasGardens: false,
   places: () => ({}),

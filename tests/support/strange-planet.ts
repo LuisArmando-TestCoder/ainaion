@@ -56,6 +56,7 @@ export const STRANGE: PlanetRecipe = {
   cover: { bare: [], dryness: [], cold: [], salt: [BOWL_SALT] },
   meadow: { ...SUNNY_MEADOW, shade: [0.31, 0.07, 0.42], blades: { ...SUNNY_MEADOW.blades, glow: [0.13, 0.37, 0.93] } },
   growsOverSea: 0.75,
+  sunlight: [1, 0.7, 0.5],
   mechanics: { gravity: 3.7 },
   places: () => ({}),
   hasGardens: false,

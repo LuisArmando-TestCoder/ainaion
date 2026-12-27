@@ -99,12 +99,13 @@ test('the first planet names the places that its seed gives it, and each lies on
   }
 });
 
-test('a meadow is as dense on a planet of any size, and wears the paint its recipe names', () => {
+test('a meadow is as dense on a planet of any size, and wears the paint and the sunlight its recipe names', () => {
   for (const { shape: { radius } } of [STRANGE, LARGE]) for (const layer of [BLADES, FLOWERS]) {
     assert.ok(Math.abs(layoutOf(layer, radius).cellUv * radius * (Math.PI / 4) - layer.spacing) < 1e-9);
   }
   const plan = { recipe: STRANGE, seed: 3 };
   assert.ok(biomeWgsl(plan).includes('const MEADOW = vec3f(0.31, 0.07, 0.42);'));
+  assert.match(grassDrawWgsl(plan, layoutOf(BLADES, STRANGE.shape.radius)), /SUN_COLOR = vec3f\(1\.0*, 0\.70*, 0\.50*\)/);
   assert.match(grassDrawWgsl(plan, layoutOf(BLADES, STRANGE.shape.radius)), /vec3f\(0\.130*, 0\.370*, 0\.930*\)/);
 });
 

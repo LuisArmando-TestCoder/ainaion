@@ -27,7 +27,7 @@ import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
-import { SKY_WGSL } from './common.wgsl.ts';
+import { skyWgsl } from './common.wgsl.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
@@ -432,7 +432,7 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
 ${WORLD_WGSL}
-${SKY_WGSL}
+${skyWgsl(beyond)}
 ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(2) var transmittanceLut: texture_2d<f32>;
 @group(1) @binding(3) var multiScatteringLut: texture_2d<f32>;

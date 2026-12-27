@@ -201,5 +201,5 @@ test('neither the stone nor its grass goes on past the land of the roots, and th
   const insides = Array.from({ length: sown.length / ROOT_TUFT_FLOATS }, (_, tuft) => metresInside(sown[tuft * ROOT_TUFT_FLOATS]!, sown[tuft * ROOT_TUFT_FLOATS + 2]!));
   const between = (from: number, to: number): number => insides.filter((metres) => metres >= from && metres < to).length;
   assert.ok(Math.min(...insides) > PLATEAU.opensWithin.least);
-  assert.ok(between(22, 26) < between(29, 33) / 2 && between(29, 33) < between(40, 44));
+  assert.ok(between(20, 23) < between(23, 26) / 2 && between(23, 26) < between(40, 43) / 1.2);
 });

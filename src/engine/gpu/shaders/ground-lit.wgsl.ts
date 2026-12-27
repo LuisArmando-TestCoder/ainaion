@@ -7,7 +7,7 @@ import { FLORA_BIOMES } from '../../world/palettes.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { ATMOSPHERE_MEDIA_WGSL, SUN_LOOKUP_WGSL } from './atmosphere.wgsl.ts';
-import { AMBIENT_WGSL, SKY_WGSL } from './common.wgsl.ts';
+import { AMBIENT_WGSL, skyWgsl } from './common.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { LONG_SHADOWS, LOW_SUN_WGSL } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -35,7 +35,8 @@ export interface SunLookupPlaces {
   readonly sampler: number;
 }
 
-export function groundLitWgsl({ recipe: { shape } }: PlanetPlan, { group, transmittance, sampler }: SunLookupPlaces): string {
+export function groundLitWgsl(plan: PlanetPlan, { group, transmittance, sampler }: SunLookupPlaces): string {
+  const { shape } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
   return standaloneWgsl('groundLit', ['groundLit'], `
 @group(${group}) @binding(${transmittance}) var transmittanceLut: texture_2d<f32>;
@@ -45,7 +46,7 @@ const ATMOSPHERE_RADIUS = ${f(shape.radius + shape.atmosphereHeight)};
 ${TURF_WARMTH_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 ${GRADIENT_NOISE_WGSL}
-${SKY_WGSL}
+${skyWgsl(plan)}
 ${AMBIENT_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${SUN_LOOKUP_WGSL}

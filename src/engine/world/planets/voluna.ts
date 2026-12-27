@@ -210,18 +210,18 @@ export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
   rift: { borders: ['jungle', 'shore'], elements: {} },
 };
 
-export const PLATEAU_LAWN = { ground: [0.036, 0.135, 0.052], tips: [0.09, 0.27, 0.11] } as const;
+export const PLATEAU_LAWN = { ground: [0.054, 0.108, 0.032], tips: [0.17, 0.235, 0.062] } as const;
 
 export const VOLUNA_MEADOW = {
   shade: PLATEAU_LAWN.ground,
-  sunny: [0.055, 0.18, 0.07],
+  sunny: [0.11, 0.155, 0.042],
   straw: PLATEAU_LAWN.tips,
   blades: {
-    root: [0.62, 0.66, 0.62],
-    tip: [1.6, 1.5, 1.55],
-    deepClump: [0.8, 0.86, 0.9],
-    sunnyClump: [1.15, 1.1, 1.05],
-    glow: [0.45, 1, 0.5],
+    root: [0.6, 0.66, 0.6],
+    tip: [1.6, 1.5, 1.2],
+    deepClump: [0.74, 0.86, 0.9],
+    sunnyClump: [1.2, 1.08, 0.95],
+    glow: [1, 0.92, 0.34],
   },
 } as const satisfies MeadowPaint;
 
@@ -236,6 +236,8 @@ export const VOLUNA_SKY = {
   salmon: [0.98, 0.55, 0.4],
   umber: [0.42, 0.22, 0.13],
 } as const satisfies PlanetSky;
+
+export const VOLUNA_SUN = { light: [1.06, 0.86, 0.6] } as const;
 
 export const MIST = { settlesUnder: 260, partsClouds: [420, 1500] } as const;
 
@@ -282,6 +284,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     cover: { bare: [], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     growsOverSea: PLATEAU.overWater / 2,
+    sunlight: VOLUNA_SUN.light,
     mechanics: { gravity: 9.8 },
     hasGardens: false,
     isUninhabited: true,

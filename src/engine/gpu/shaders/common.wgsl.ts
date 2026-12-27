@@ -15,7 +15,6 @@ import { vec3 } from './wgsl-values.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 
 export const SKY_WGSL = `
-const SUN_COLOR = vec3f(1.0, 0.96, 0.9);
 const NIGHT_LIGHT = vec3f(${NIGHT_SKY.ambient.map((channel) => channel.toFixed(4)).join(', ')});
 const PI = 3.14159265;
 
@@ -25,6 +24,9 @@ fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
   return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cosine, 0.0), 1.5));
 }
 `;
+
+export const skyWgsl = ({ recipe: { sunlight } }: PlanetPlan): string => `
+const SUN_COLOR = ${vec3(sunlight)};${SKY_WGSL}`;
 
 export const AMBIENT_WGSL = `
 fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {
@@ -96,7 +98,7 @@ export function commonWgsl(plan: PlanetPlan): string {
 ${FRAME.wgsl}
 ${worldWgsl(plan.recipe)}
 const SEED: u32 = ${plan.seed >>> 0}u;
-${SKY_WGSL}
+${skyWgsl(plan)}
 ${AMBIENT_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}

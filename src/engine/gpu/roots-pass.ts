@@ -1,7 +1,7 @@
 /** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. */
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, dot, length, normalize, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipeline, type JungleDrawer } from './jungle-drawer.ts';
 import { createFloatingDrawer } from './floating-drawer.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
@@ -213,7 +213,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const height = dot(up, sun);
       const [across, inward] = [space.across, space.inward].map((axis) => normalize(tangentPart(axis, up))) as [Vec3, Vec3];
       const turned = (way: Vec3): Vec3 => [dot(way, across), dot(way, up), dot(way, inward)];
-      const light = scale(sunThroughAir(height), view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height));
+      const strength = view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height);
+      const light = sunThroughAir(height).map((passes, channel) => passes * beyond.recipe.sunlight[channel]! * strength);
       put('sunWay', [...turned(sun), 0]);
       const pole = tangentPart(SKY_FRAME.axis, sun);
       const aside = normalize(length(pole) > 0.05 ? pole : tangentPart(up, sun));
