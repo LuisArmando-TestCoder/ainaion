@@ -384,6 +384,48 @@ export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL);
 const ROOTS_SUN_LOOKUP: SunLookupPlaces = { group: 0, transmittance: 9, sampler: 10 };
 const ROOTS_AIR_CLOUDS: CloudShellPlaces = { group: 1, shell: 7, sampler: 8 };
 
+const BELT_WGSL = `
+fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
+  let reach = ${vec3([...HAZE_BELT.reach])};
+  let origin = rootsWay(frame.camera.xyz - rootsWorld(${vec3([...HAZE_BELT.middle])})) / reach;
+  let way = rootsWay(direction) / reach;
+  let a = dot(way, way);
+  let b = dot(origin, way);
+  let inside = b * b - a * (dot(origin, origin) - 1.0);
+  if (inside <= 0.0) {
+    return vec4f(0.0);
+  }
+  let start = max((-b - sqrt(inside)) / a, 0.0);
+  let end = min((-b + sqrt(inside)) / a, metres);
+  if (end <= start) {
+    return vec4f(0.0);
+  }
+  let stride = (end - start) / ${f(ROOTS_LOOK.belt.steps)};
+  var passes = 1.0;
+  var light = vec3f(0.0);
+  let drift = vec3f(frame.camera.w * 0.006, 0.0, frame.camera.w * 0.004);
+  for (var step = 0; step < ${ROOTS_LOOK.belt.steps}; step++) {
+    let q = origin + way * (start + (f32(step) + jitter) * stride);
+    let p = q * reach * ${f(ROOTS_LOOK.belt.grain)} + drift;
+    let body = grainAt(p * vec3f(0.55, 1.1, 0.55)) * 0.62 + grainAt(p * vec3f(1.7, 3.1, 1.7) + 0.3) * 0.38;
+    let thick = smoothstep(0.36, 0.72, body + 0.16 * (1.0 - dot(q, q))) * smoothstep(1.0, 0.55, dot(q, q));
+    let taken = 1.0 - exp(-thick * stride * ${f(ROOTS_LOOK.belt.thick)});
+    let tone = grainAt(p * 0.7 + 0.6);
+    let shine = mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, smoothstep(0.35, 0.65, tone)) * pow(max(grainAt(p * 2.3 + 0.1), 0.0), 2.0) * ${f(ROOTS_LOOK.belt.gain)};
+    light += passes * taken * (${vec3([...ROOTS_LOOK.belt.dark])} + shine + roots.sunlight.rgb * ${f(ROOTS_LOOK.belt.sunlit)});
+    passes *= 1.0 - taken;
+  }
+  let nearby = 1.0 - 0.85 * aloftShare();
+  return vec4f(light, 1.0 - passes) * nearby;
+}
+`;
+
+const NO_BELT_WGSL = `
+fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
+  return vec4f(0.0);
+}
+`;
+
 export const rootsAirWgsl = (beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
@@ -584,40 +626,7 @@ fn raysThrough(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
   return roots.sunlight.rgb * lit * stride * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)}));
 }
 
-fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
-  let reach = ${vec3([...HAZE_BELT.reach])};
-  let origin = rootsWay(frame.camera.xyz - rootsWorld(${vec3([...HAZE_BELT.middle])})) / reach;
-  let way = rootsWay(direction) / reach;
-  let a = dot(way, way);
-  let b = dot(origin, way);
-  let inside = b * b - a * (dot(origin, origin) - 1.0);
-  if (inside <= 0.0) {
-    return vec4f(0.0);
-  }
-  let start = max((-b - sqrt(inside)) / a, 0.0);
-  let end = min((-b + sqrt(inside)) / a, metres);
-  if (end <= start) {
-    return vec4f(0.0);
-  }
-  let stride = (end - start) / ${f(ROOTS_LOOK.belt.steps)};
-  var passes = 1.0;
-  var light = vec3f(0.0);
-  let drift = vec3f(frame.camera.w * 0.006, 0.0, frame.camera.w * 0.004);
-  for (var step = 0; step < ${ROOTS_LOOK.belt.steps}; step++) {
-    let q = origin + way * (start + (f32(step) + jitter) * stride);
-    let p = q * reach * ${f(ROOTS_LOOK.belt.grain)} + drift;
-    let body = grainAt(p * vec3f(0.55, 1.1, 0.55)) * 0.62 + grainAt(p * vec3f(1.7, 3.1, 1.7) + 0.3) * 0.38;
-    let thick = smoothstep(0.36, 0.72, body + 0.16 * (1.0 - dot(q, q))) * smoothstep(1.0, 0.55, dot(q, q));
-    let taken = 1.0 - exp(-thick * stride * ${f(ROOTS_LOOK.belt.thick)});
-    let tone = grainAt(p * 0.7 + 0.6);
-    let shine = mix(${vec3([...ROOTS_LOOK.belt.glows[0]])}, ${vec3([...ROOTS_LOOK.belt.glows[1]])}, smoothstep(0.35, 0.65, tone)) * pow(max(grainAt(p * 2.3 + 0.1), 0.0), 2.0) * ${f(ROOTS_LOOK.belt.gain)};
-    light += passes * taken * (${vec3([...ROOTS_LOOK.belt.dark])} + shine + roots.sunlight.rgb * ${f(ROOTS_LOOK.belt.sunlit)});
-    passes *= 1.0 - taken;
-  }
-  let nearby = 1.0 - 0.85 * aloftShare();
-  return vec4f(light, 1.0 - passes) * nearby;
-}
-
+${beyond.recipe.isUninhabited === true ? NO_BELT_WGSL : BELT_WGSL}
 fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;

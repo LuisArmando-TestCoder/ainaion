@@ -57,6 +57,7 @@ export interface PlanetRecipe {
   readonly growsOverSea: number;
   readonly mechanics: Mechanics;
   readonly hasGardens: boolean;
+  readonly isUninhabited?: boolean;
   readonly stripes?: Stripes;
   readonly openings?: readonly Reading[];
   readonly clouds?: Cloudscape;

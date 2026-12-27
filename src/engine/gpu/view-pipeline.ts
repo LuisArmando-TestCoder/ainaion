@@ -425,7 +425,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const hollow = (part: PassName, look: (view: FrameView) => void, drawSolids: (pass: GPURenderPassEncoder, view: FrameView) => number): Stage => (shot) => {
+  const hollow = (part: PassName, look: (view: FrameView) => void, drawSolids: (pass: GPURenderPassEncoder, view: FrameView) => number, isInhabited = true): Stage => (shot) => {
     const { view, scene, region, runs, encoder } = shot;
     stopwatch.part(part);
     look(view);
@@ -435,8 +435,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const triangles = drawSolids(pass, view);
     if (runs('glider')) glider.draw(pass, view);
     if (runs('held book')) heldBook.draw(pass, view);
-    const giantTriangles = runs('giants') ? giants.draw(pass, 'halls') : 0;
-    if (runs('wendigo')) wendigo.draw(pass);
+    const giantTriangles = isInhabited && runs('giants') ? giants.draw(pass, 'halls') : 0;
+    if (isInhabited && runs('wendigo')) wendigo.draw(pass);
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
     return { triangles: triangles + giantTriangles };
@@ -479,7 +479,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
       if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       return stone + land + (showsWoods ? beyondWoods.draw(pass) : 0);
-    })(shot);
+    }, roots.isInhabited)(shot);
   };
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {

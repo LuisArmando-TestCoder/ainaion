@@ -261,6 +261,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     growsOverSea: PLATEAU.overWater / 2,
     mechanics: { gravity: 9.8 },
     hasGardens: false,
+    isUninhabited: true,
     openings: [opening],
     woodsOpen,
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },

@@ -46,6 +46,7 @@ interface Pieces {
 }
 
 export interface RootsPass {
+  readonly isInhabited: boolean;
   readonly fill: (load: RootLoad) => void;
   readonly isFilled: () => boolean;
   readonly look: (view: FrameView, seen: RootsSeen) => void;
@@ -107,7 +108,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     depthStencil,
   });
   const jungle = createJunglePipeline(device, ownLayout);
-  const floating = createFloatingDrawer(device, ownLayout, screenLayout, space);
+  const isInhabited = beyond.recipe.isUninhabited !== true;
+  const floating = isInhabited ? createFloatingDrawer(device, ownLayout, screenLayout, space) : { draw: (): number => 0, drawHalos: (): void => undefined };
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
   const lamps = renderPipeline(device, {
     label: 'room lamps',
@@ -174,6 +176,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
 
   return {
+    isInhabited,
     isFilled: () => shown !== undefined,
     mirrorIn: (held) => {
       mirrored = held;
