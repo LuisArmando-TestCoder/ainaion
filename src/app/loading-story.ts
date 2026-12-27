@@ -1,4 +1,4 @@
-/** @central The story that is told while the world loads, one line at a time, before any script has run. It is the approved tale Ante Ainaion in ten breaths, and it ends where the white room begins: the room waits until the line being told is over, and never longer than one line. Small letters only, because the signs of Yarndings 20 have no safe capitals. */
+/** @central The story that is told while the world loads, before any script has run. It is the approved tale Ante Ainaion in ten lines. Each line stays where it was told and rises to make room for the next. The story is told whole, and it is let go only when everything behind it is ready, so nobody is left before an empty page; who comes back to a life already begun waits only for the world. Small letters only, because the signs of Yarndings 20 have no safe capitals. */
 export const LOADING_STORY: readonly string[] = [
   'il habeva un strata',
   'cata anno plus personas',
@@ -12,20 +12,13 @@ export const LOADING_STORY: readonly string[] = [
   'le camera se aperiva',
 ];
 
-export const LINE_SECONDS = 3.6;
+export const LINE_SECONDS = 3;
 
-export function breathAfter(told: number): number {
-  const wholeStory = LOADING_STORY.length * LINE_SECONDS;
-  return told >= wholeStory ? told : Math.ceil(told / LINE_SECONDS) * LINE_SECONDS;
-}
+export const STORY_SECONDS = LOADING_STORY.length * LINE_SECONDS;
 
 function secondsTold(): number | null {
-  const [flicker] = document.querySelector('#story p')?.getAnimations({ subtree: true }) ?? [];
+  const [flicker] = document.querySelector('#story b')?.getAnimations() ?? [];
   return typeof flicker?.currentTime === 'number' ? flicker.currentTime / 1000 : null;
-}
-
-function silenceFrom(line: number): void {
-  document.querySelectorAll<HTMLElement>('#story p').forEach((told, index) => (told.hidden = index >= line));
 }
 
 export type Showing = 'nothing' | 'story' | 'room' | 'world';
@@ -36,23 +29,26 @@ export function showingOf({ isWorldOpen, isRoomReady, isStoryOver }: { readonly 
   return isStoryOver ? 'room' : 'story';
 }
 
+export interface Waiting {
+  readonly isReady: boolean;
+  readonly isComingBack: boolean;
+}
+
+export function mayEnd({ isReady, isComingBack }: Waiting, told: number | null): boolean {
+  return isReady && (isComingBack || told === null || told >= STORY_SECONDS);
+}
+
 export interface Storyteller {
   readonly hasEnded: () => boolean;
-  readonly endAfterTheLine: () => void;
+  readonly endWhenAllowed: (waiting: Waiting) => void;
 }
 
 export function createStoryteller(): Storyteller {
   const { dataset } = document.body;
-  let endsAt: number | undefined;
   return {
     hasEnded: () => dataset.story === 'over',
-    endAfterTheLine: () => {
-      const told = secondsTold();
-      if (told !== null && endsAt === undefined) {
-        endsAt = breathAfter(told);
-        silenceFrom(Math.round(endsAt / LINE_SECONDS));
-      }
-      if (told === null || told >= (endsAt ?? 0)) dataset.story = 'over';
+    endWhenAllowed: (waiting) => {
+      if (mayEnd(waiting, secondsTold())) dataset.story = 'over';
     },
   };
 }

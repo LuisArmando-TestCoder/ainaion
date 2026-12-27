@@ -1,14 +1,15 @@
-/** @central Writes the loading story into the page while it is built, as markup and style alone. Each letter is a cell that holds its Yarndings sign, drawn from the same stitches as the walls of the caves, and the same letter in Orbitron. All cells of one letter in one line share a score, so equal signs turn together and a keen eye can read the alphabet out of them; letters the story has already taught turn later, and stay a riddle for longer. */
+/** @central Writes the loading story into the page while it is built, as markup and style alone. Each letter is a cell that holds its Yarndings sign, drawn from the same stitches as the walls of the caves, and the same letter in Orbitron. All cells of one letter in one line share a score, so equal signs turn together and a keen eye can read the alphabet out of them; letters the story has already taught turn later, and stay a riddle for longer. The page that holds the lines grows by one line as each begins, and a mark at its foot, to which the scrolling is snapped, carries the reader along; who scrolls back to an older line is held by that line instead. */
 import { readFile } from 'node:fs/promises';
-import { LINE_SECONDS, LOADING_STORY } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, LOADING_STORY, STORY_SECONDS } from '../src/app/loading-story.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
-import { keyframesOf, LAST_LINE_SECONDS, writeScores } from './flicker.mjs';
+import { keyframesOf, writeScores } from './flicker.mjs';
 
 const SEED = 20;
 const SCORES = 16;
 const STITCHES = 20;
 const JITTER_SECONDS = 0.07;
+const RISE_SECONDS = 1;
 
 export const lettersOf = (text) => [...new Set(text.replaceAll(' ', ''))];
 
@@ -42,17 +43,26 @@ function linesOf(rng) {
       const starts = (index * LINE_SECONDS + JITTER_SECONDS * rng()).toFixed(2);
       return `<i data-score="${scores.get(letter)}" style="--starts:${starts}s"><svg><use href="#sign-${letter}"/></svg><b>${letter}</b></i>`;
     };
-    return `<p>${[...line].map(cellOf).join('')}</p>`;
+    const restsFrom = (index + 1) * LINE_SECONDS + RISE_SECONDS;
+    return `<p style="--rests-from:${restsFrom}s"><span>${[...line].map(cellOf).join('')}</span></p>`;
   });
 }
 
-function styleOf({ passing, waiting }) {
-  const ruleOf = (which, name) => (_, index) => `#story p${which} [data-score="${index}"] { --sign: ${name}-${index}-sign; --letter: ${name}-${index}-letter; }`;
+function growing() {
+  const at = (seconds) => `${Number(((100 * seconds) / STORY_SECONDS).toFixed(3))}%`;
+  const tall = (lines) => `height: calc(100cqh + ${lines} * var(--row));`;
+  const rises = LOADING_STORY.slice(1).flatMap((_, index) => {
+    const begins = (index + 1) * LINE_SECONDS;
+    return [`${at(begins)} { ${tall(index)} animation-timing-function: ease-in-out; }`, `${at(begins + RISE_SECONDS)} { ${tall(index + 1)} }`];
+  });
+  return `@keyframes story-grows { 0% { ${tall(0)} } ${rises.join(' ')} 100% { ${tall(LOADING_STORY.length - 1)} } }`;
+}
+
+function styleOf(scores) {
   return [
-    ...passing.map(ruleOf('', 'passing')),
-    ...waiting.map(ruleOf(':last-child', 'waiting')),
-    ...passing.flatMap((score, index) => keyframesOf(`passing-${index}`, score, LINE_SECONDS)),
-    ...waiting.flatMap((score, index) => keyframesOf(`waiting-${index}`, score, LAST_LINE_SECONDS)),
+    ...scores.map((_, index) => `#story [data-score="${index}"] { --sign: score-${index}-sign; --letter: score-${index}-letter; }`),
+    ...scores.flatMap((score, index) => keyframesOf(`score-${index}`, score)),
+    growing(),
   ].join('\n');
 }
 
@@ -62,6 +72,6 @@ export async function loadingStory() {
   const look = (await readFile('src/app/loading-story.css', 'utf8')).trimEnd();
   return {
     style: `${look}\n${styleOf(writeScores(SEED, SCORES))}`,
-    markup: `<div id="story" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--last-line-seconds:${LAST_LINE_SECONDS}s"><svg>${signs}</svg>${linesOf(createRng(SEED)).join('')}</div>`,
+    markup: `<div id="story" tabindex="0" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--story-seconds:${STORY_SECONDS}s"><svg>${signs}</svg><div><u></u>${linesOf(createRng(SEED)).join('')}</div></div>`,
   };
 }

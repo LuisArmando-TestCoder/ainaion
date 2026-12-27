@@ -1,19 +1,17 @@
-/** @central The loading story needs no script: only markup and style, one line at a time, and only opacity moves. Every sign on the page is compared stitch by stitch with the signs of the caves, and never shows together with its letter. scripts/verify-loading-story.mjs compares them with the font itself. */
+/** @central The loading story needs no script: only markup and style, every line stays, and letters move only by opacity. Every sign on the page is compared stitch by stitch with the signs of the caves, and never shows together with its letter. scripts/verify-loading-story.mjs compares them with the font itself. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { keyframesOf, LAST_LINE_SECONDS, type Score, writeScores } from '../scripts/flicker.mjs';
+import { keyframesOf, writeScores } from '../scripts/flicker.mjs';
 import { lettersOf, loadingStory } from '../scripts/loading-story.mjs';
-import { breathAfter, LINE_SECONDS, LOADING_STORY, showingOf } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, LOADING_STORY, mayEnd, showingOf, STORY_SECONDS } from '../src/app/loading-story.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
 const { style, markup } = await loadingStory();
 const page = readFileSync('src/app/index.html', 'utf8');
 const LARGEST_PAGE_SHARE = 64 * 1024;
 const LONGEST_LINE = 26;
-const { passing, waiting } = writeScores(20, 16);
-const SCORES: readonly (readonly [Score, number])[] = [...passing.map((score) => [score, LINE_SECONDS] as const), ...waiting.map((score) => [score, LAST_LINE_SECONDS] as const)];
-const LATEST_START = 0.07;
+const SCORES = writeScores(20, 16);
 
 function rowsDrawn(path: string): readonly string[] {
   const rows = Array.from({ length: 20 }, () => Array<number>(20).fill(0));
@@ -32,35 +30,36 @@ test('every sign is the one its letter has in the caves', () => {
 });
 
 test('each cell pairs a letter with its own sign, and the cells spell the story', () => {
-  const lines = [...markup.matchAll(/<p>(.*?)<\/p>/g)].map(([, line]) => line!.replaceAll('<s></s>', ' ').replace(/<i [^>]*><svg><use href="#sign-(\w)"\/><\/svg><b>(\w)<\/b><\/i>/g, (_: string, sign: string, letter: string) => (sign === letter ? letter : '#')));
+  const lines = [...markup.matchAll(/<p [^>]*><span>(.*?)<\/span><\/p>/g)].map(([, line]) => line!.replaceAll('<s></s>', ' ').replace(/<i [^>]*><svg><use href="#sign-(\w)"\/><\/svg><b>(\w)<\/b><\/i>/g, (_: string, sign: string, letter: string) => (sign === letter ? letter : '#')));
   assert.deepEqual(lines, LOADING_STORY);
 });
 
 test('equal letters of a line share a score, and different letters do not', () => {
-  for (const [, line] of markup.matchAll(/<p>(.*?)<\/p>/g)) {
+  for (const [, line] of markup.matchAll(/<p [^>]*><span>(.*?)<\/span><\/p>/g)) {
     const pairs = new Set([...line!.matchAll(/data-score="(\d+)".*?<b>(\w)/g)].map(([, score, letter]) => `${score} ${letter}`));
     assert.equal(pairs.size, new Set([...pairs].map((pair) => pair.split(' ')[0])).size);
     assert.equal(pairs.size, new Set([...pairs].map((pair) => pair.split(' ')[1])).size);
   }
 });
 
-test('a sign and its letter are never seen at once, and only opacity moves', () => {
+test('a sign and its letter are never seen at once, and letters move only by opacity', () => {
   const opacities = (frames: string): readonly (readonly [number, number])[] => [...frames.matchAll(/([\d.]+)% \{ opacity: ([01]); \}/g)].map(([, at, opacity]) => [Number(at), Number(opacity)] as const);
   const seenAt = (frames: readonly (readonly [number, number])[], at: number): number => frames.findLast(([from]) => from <= at)![1];
-  for (const [score, seconds] of SCORES) {
-    const [sign, letter] = keyframesOf('x', score, seconds).map(opacities);
+  for (const score of SCORES) {
+    const [sign, letter] = keyframesOf('x', score).map(opacities);
     for (const frames of [sign!, letter!]) assert.deepEqual(frames.map(([at]) => at), frames.map(([at]) => at).toSorted((one, other) => one - other));
     for (const [at] of [...sign!, ...letter!]) assert.ok(seenAt(sign!, at) + seenAt(letter!, at) <= 1, `both are seen at ${at}%`);
   }
-  for (const [frames] of style.matchAll(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})+/g)) assert.doesNotMatch(frames, /(?:transform|translate|filter|color|scale):/);
+  for (const [frames] of style.matchAll(/@keyframes score-[^{]+\{(?:[^{}]*\{[^}]*\})+/g)) assert.doesNotMatch(frames, /(?:transform|translate|filter|color|scale):/);
   assert.doesNotMatch(style, /filter|blur|transform/);
 });
 
-test('a line is over before the next one begins', () => {
-  const firstSeen = Math.min(...SCORES.map(([score]) => score[1]!.at));
-  for (const [score, seconds] of SCORES) {
-    assert.equal(score.at(-1)!.shows, 'nothing');
-    assert.ok(score.at(-1)!.at + LATEST_START <= seconds + firstSeen, `a letter stays ${score.at(-1)!.at.toFixed(2)} of ${seconds} s`);
+test('a line is whole before the next one begins, and stays', () => {
+  for (const score of SCORES) {
+    assert.deepEqual(score.map(({ at }) => at), score.map(({ at }) => at).toSorted((one, other) => one - other));
+    assert.equal(score.at(-1)!.shows, 'letter');
+    assert.ok(score.at(-1)!.at < LINE_SECONDS);
+    assert.match(keyframesOf('x', score)[1], /100% \{ opacity: 1; \} \}$/);
   }
 });
 
@@ -76,11 +75,13 @@ test('the story comes before the script, is light, and stays on one line', () =>
   for (const line of LOADING_STORY) assert.ok(line.length <= LONGEST_LINE, `"${line}" makes the letters too small on a phone`);
 });
 
-test('the white room waits for the end of the line, and never longer than one line', () => {
-  const wholeStory = LOADING_STORY.length * LINE_SECONDS;
-  assert.equal(breathAfter(0.1), LINE_SECONDS);
-  for (let told = 0; told < wholeStory; told += 0.05) assert.ok(breathAfter(told) >= told && breathAfter(told) - told <= LINE_SECONDS);
-  assert.equal(breathAfter(wholeStory + 1), wholeStory + 1);
+test('the story is told whole and let go only when everything is ready, and a life already begun waits only for the world', () => {
+  assert.ok(!mayEnd({ isReady: true, isComingBack: false }, STORY_SECONDS - 0.1));
+  assert.ok(!mayEnd({ isReady: false, isComingBack: false }, 10 * STORY_SECONDS));
+  assert.ok(mayEnd({ isReady: true, isComingBack: false }, STORY_SECONDS));
+  assert.ok(mayEnd({ isReady: true, isComingBack: true }, 1));
+  assert.ok(!mayEnd({ isReady: false, isComingBack: true }, STORY_SECONDS));
+  assert.ok(mayEnd({ isReady: true, isComingBack: false }, null));
 });
 
 test('beginning again, when the story was already told, waits for the white room to be ready', () => {

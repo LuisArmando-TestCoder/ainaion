@@ -1,28 +1,45 @@
-  #story { --stitch: 1px; --cell: min(22 * var(--stitch), (100vw - 2 * var(--edge)) / var(--cells)); --goes: 0.7s; position: fixed; z-index: 1; inset: 0; display: grid; place-items: center; color: #10131c; pointer-events: none; }
+  #story { --stitch: 1px; --cell: min(22 * var(--stitch), (100vw - 2 * var(--edge)) / var(--cells)); --row: calc(2.1 * var(--cell)); position: fixed; z-index: 1; inset: 0; container-type: size; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; outline: none; color: #10131c; }
+  #story::-webkit-scrollbar { display: none; }
   @media (min-resolution: 2dppx) { #story { --stitch: 1.5px; } }
   #story > svg { display: none; }
-  #story p { grid-area: 1 / 1; display: flex; margin: 0; font: 600 calc(0.98 * var(--cell))/1 var(--signs); letter-spacing: 0; }
-  #story p[hidden] { display: none; }
+  #story > div { position: relative; box-sizing: border-box; height: 100cqh; padding-top: calc((100cqh - var(--row)) / 2); overflow: clip; animation: story-grows var(--story-seconds) both; }
+  #story u { position: absolute; bottom: calc((100cqh - var(--row)) / 2); left: 0; width: 100%; height: var(--row); scroll-snap-align: center; }
+  #story p { display: grid; place-items: center; height: var(--row); margin: 0; font: 600 calc(0.98 * var(--cell))/1 var(--signs); letter-spacing: 0; animation: story-can-be-returned-to 1ms var(--rests-from) forwards; }
+  #story p > span { display: flex; height: var(--cell); }
   #story :is(i, s) { flex: none; width: var(--cell); height: var(--cell); }
   #story s { width: calc(0.7 * var(--cell)); }
   #story i { display: grid; place-items: center; font-style: normal; }
   #story i > * { grid-area: 1 / 1; opacity: 0; animation: var(--letter) var(--line-seconds) var(--starts) step-end both; }
   #story i > svg { width: calc(20 / 22 * var(--cell)); height: calc(20 / 22 * var(--cell)); fill: currentColor; shape-rendering: crispEdges; animation-name: var(--sign); }
-  #story p:last-child i > * { animation-duration: var(--last-line-seconds); animation-iteration-count: infinite; }
   #story b { font-weight: inherit; }
-  body[data-story="over"] #story { display: none; transition: display 0s var(--goes) allow-discrete; }
+  #story p:last-child i { --late: 0s; animation: story-waits 7s calc(var(--starts) + var(--line-seconds) + var(--late)) step-end infinite; }
+  #story p:last-child i:nth-child(3n) { --late: 1.3s; }
+  #story p:last-child i:nth-child(4n + 1) { --late: 2.9s; }
+  #story p:last-child i:nth-child(5n + 2) { --late: 4.4s; }
+  #story p:last-child i:nth-child(7n + 3) { --late: 5.7s; }
+  @supports (animation-timeline: view()) {
+    #story p > span { animation: story-recedes linear both; animation-timeline: view(block calc(50% - var(--row) + var(--cell) / 2)); }
+  }
+  body[data-story="over"] #story { display: none; pointer-events: none; transition: display 0s 0.7s allow-discrete; }
   body[data-story="over"] #story i > * { animation-play-state: paused; }
-  body[data-story="over"] #story i { animation: story-goes 0.28s step-end both; }
-  body[data-story="over"] #story i:nth-child(3n) { animation-delay: 0.12s; }
-  body[data-story="over"] #story i:nth-child(4n + 1) { animation-delay: 0.31s; }
-  body[data-story="over"] #story i:nth-child(5n + 2) { animation-delay: 0.21s; }
-  body[data-story="over"] #story i:nth-child(7n + 3) { animation-delay: 0.4s; }
+  body[data-story="over"] #story p i { animation: story-goes 0.28s step-end both; }
+  body[data-story="over"] #story p i:nth-child(3n) { animation-delay: 0.12s; }
+  body[data-story="over"] #story p i:nth-child(4n + 1) { animation-delay: 0.31s; }
+  body[data-story="over"] #story p i:nth-child(5n + 2) { animation-delay: 0.21s; }
+  body[data-story="over"] #story p i:nth-child(7n + 3) { animation-delay: 0.4s; }
   body:is([data-state="running"], [data-state="failed"]) #story { display: none; transition: none; }
+  @keyframes story-recedes { 0%, 100% { opacity: 0.5; scale: 0.5; } 50% { opacity: 1; scale: 1; } }
+  @keyframes story-can-be-returned-to { from, to { scroll-snap-align: center; } }
+  @keyframes story-waits { 0% { opacity: 1; } 2% { opacity: 0; } 3% { opacity: 1; } 4% { opacity: 0; } 5%, 100% { opacity: 1; } }
   @keyframes story-goes { 0% { opacity: 1; } 14% { opacity: 0; } 38% { opacity: 1; } 62% { opacity: 0; } 78% { opacity: 1; } 92%, 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    #story p:not(:last-child) { display: none; }
-    #story p { height: calc(2.6 * var(--cell)); }
+    #story { --row: calc(3.6 * var(--cell)); }
+    #story > div { height: auto; padding-bottom: calc((100cqh - var(--row)) / 2); animation: none; }
+    #story u { display: none; }
+    #story p { scroll-snap-align: center; animation: none; }
+    #story p > span { height: calc(2.6 * var(--cell)); animation: none; }
     #story i { height: 100%; align-content: space-between; }
     #story p i > :is(svg, b) { grid-area: auto; opacity: 1; animation: none; }
-    body[data-story="over"] #story, body[data-story="over"] #story i { transition: none; animation: none; }
+    #story p:last-child i, body[data-story="over"] #story p i { animation: none; }
+    body[data-story="over"] #story { transition: none; }
   }

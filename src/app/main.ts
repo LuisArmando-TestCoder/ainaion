@@ -125,7 +125,7 @@ const FIRST_ROCK_RADIUS = 5;
 const HOMECOMING_VIEW = { behindMetres: 9, besideMetres: 2.5 } as const;
 const MEDUSA_VIEW = { besideMetres: 12, lookUp: 0.5, lookAside: 0.35 } as const;
 const SANCTUARY_WATER_METRES = 3;
-const WORK_MILLISECONDS = { inTheRoom: 14, inTheWorld: 4 } as const;
+const WORK_MILLISECONDS = { underTheStory: 8, inTheRoom: 14, inTheWorld: 4 } as const;
 const LESSON_VIEW = { lookUp: -0.12, zoom: 1.3 } as const;
 const STRUGGLING_DETAIL = detailOf(strugglingScale());
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -220,6 +220,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     return gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
   };
   const storyteller = createStoryteller();
+  let isEverythingReady = (): boolean => false;
   const bench = createWorkbench();
   const lay = async <Result>(work: Patient<Result>): Promise<Result> => (isFrozen ? hurried(work) : bench.lay(work));
   let drawWorld: ((blend: number, frameSeconds: number) => void) | undefined;
@@ -232,8 +233,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         const showing = showingOf({ isWorldOpen: drawWorld !== undefined, isRoomReady: roomPass.isReady(), isStoryOver: storyteller.hasEnded() });
         if (showing === 'world') drawWorld?.(blend, frameSeconds);
         if (showing === 'room') roomScene.draw(present(), blend);
-        if (showing === 'story') storyteller.endAfterTheLine();
-        bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
+        if (showing === 'story') storyteller.endWhenAllowed({ isReady: isEverythingReady(), isComingBack: life !== undefined });
+        bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']);
       },
       timeScale: () => paceOfTime(),
       stopped: (error) => {
@@ -1499,7 +1500,9 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   }
   let isWhole = false;
   Promise.all([meshing, awaited, compiled(gpu.device)]).then(() => (isWhole = true)).catch(failed);
-  const canOpen = (): boolean => storyteller.hasEnded() && (life !== undefined || roomScene.isBeingSteered()) && [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
+  const hasEveryPassArrived = (): boolean => [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
+  isEverythingReady = () => isWhole && room.isInhabited() && hasEveryPassArrived();
+  const canOpen = (): boolean => storyteller.hasEnded() && (life !== undefined || roomScene.isBeingSteered()) && hasEveryPassArrived();
   while (!signal.aborted && !canOpen()) await nextFrame();
   if (signal.aborted) return;
   if (life) {

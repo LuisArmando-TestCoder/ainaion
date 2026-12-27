@@ -1,14 +1,15 @@
-/** @central Looks at the loading story in a real browser with scripts switched off. Every sign is compared, stitch by stitch, with what the font Yarndings 20 itself draws for that letter; every line must stand alone, whole and in the middle of a desktop and of a phone; with less motion asked for nothing may move; a busy script may not stop the flicker, looked at in the last line; and with scripts on, the story must end when the white room is drawn: node scripts/verify-loading-story.mjs [page]. */
+/** @central Looks at the loading story in a real browser with scripts switched off. Every sign is compared, stitch by stitch, with what the font Yarndings 20 itself draws for that letter; the line being told must stand whole in the middle of a desktop and of a phone with every line before it above, and who scrolls back must be left there; with less motion asked for nothing may move; a busy script may not stop the flicker, looked at in the last line; and with scripts on, the story must be told whole before the white room is drawn: node scripts/verify-loading-story.mjs [page]. */
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { setTimeout as pause } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
-import { LINE_SECONDS, LOADING_STORY } from '../src/app/loading-story.ts';
+import { LINE_SECONDS, LOADING_STORY, STORY_SECONDS } from '../src/app/loading-story.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { LAST_LINE_SECONDS } from './flicker.mjs';
 
 const [pagePath = 'dist/index.html'] = process.argv.slice(2);
 const SCREENS = [{ width: 1440, height: 810, deviceScaleFactor: 2 }, { width: 1280, height: 720 }, { width: 360, height: 740, deviceScaleFactor: 3 }];
-const READ_AT = 0.68;
+const READ_AT = 0.95;
+const SETTLES_MILLISECONDS = 300;
 const OFF_CENTRE_PIXELS = 1;
 const BUSY_MILLISECONDS = 2000;
 const LEAST_PICTURES_WHILE_BUSY = 20;
@@ -55,31 +56,41 @@ const wrongSigns = (page) => page.evaluate(async (data) => {
   }).map(({ letter }) => letter);
 }, font);
 
-const linesSeenAt = (page, seconds) => page.evaluate((milliseconds) => {
-  document.getAnimations().filter(({ effect }) => effect.target?.closest('#story')).forEach((animation) => {
-    animation.pause();
-    animation.currentTime = milliseconds;
-  });
+const tellUntil = async (page, seconds) => {
+  await page.evaluate((milliseconds) => {
+    document.getAnimations().filter(({ effect, timeline }) => timeline === document.timeline && effect.target?.closest('#story')).forEach((animation) => {
+      animation.pause();
+      animation.currentTime = milliseconds;
+    });
+  }, 1000 * seconds);
+  await pause(SETTLES_MILLISECONDS);
+};
+
+const linesSeen = (page) => page.evaluate(() => {
   const isSeen = (part) => getComputedStyle(part).opacity === '1';
-  return [...document.querySelectorAll('#story p')].filter((line) => [...line.querySelectorAll('svg, b')].some(isSeen)).map((line) => {
-    const { left, right, top, bottom, height } = line.getBoundingClientRect();
-    const cell = line.querySelector('i').getBoundingClientRect().height;
-    return { text: line.textContent, left, height, cell, aside: (left + right - innerWidth) / 2, down: (top + bottom - innerHeight) / 2 };
+  return [...document.querySelectorAll('#story p > span')].filter((line) => [...line.querySelectorAll('svg, b')].some(isSeen)).map((line) => {
+    const { left, right, top, bottom } = line.getBoundingClientRect();
+    return { text: line.textContent, left, aside: (left + right - innerWidth) / 2, down: (top + bottom - innerHeight) / 2, opacity: Number(getComputedStyle(line).opacity) };
   });
-}, 1000 * seconds);
+});
+
+const isInTheMiddle = ({ aside, down, opacity }) => Math.abs(aside) <= OFF_CENTRE_PIXELS && Math.abs(down) <= OFF_CENTRE_PIXELS && opacity > 0.95;
 
 async function readsWell(screen) {
   const page = await silentPage(screen);
-  const count = await page.evaluate(() => document.querySelectorAll('#story p').length);
-  for (let index = 0; index < count; index++) {
-    const seen = await linesSeenAt(page, (index + READ_AT) * LINE_SECONDS);
-    insist(seen.length === 1, `${screen.width} wide, line ${index + 1}: ${seen.length} lines are seen at once`);
-    const [{ text, left, height, cell, aside, down }] = seen;
-    insist(left >= 0 && height <= cell + OFF_CENTRE_PIXELS, `${screen.width} wide: "${text}" does not fit on one line`);
-    insist(Math.abs(aside) <= OFF_CENTRE_PIXELS && Math.abs(down) <= OFF_CENTRE_PIXELS, `${screen.width} wide: "${text}" is ${aside}, ${down} pixels off the middle`);
+  for (const [index] of LOADING_STORY.entries()) {
+    await tellUntil(page, (index + READ_AT) * LINE_SECONDS);
+    const seen = await linesSeen(page);
+    insist(seen.length === index + 1, `${screen.width} wide, line ${index + 1}: ${seen.length} lines are seen`);
+    const newest = seen.at(-1);
+    insist(newest.left >= 0, `${screen.width} wide: "${newest.text}" does not fit on one line`);
+    insist(isInTheMiddle(newest), `${screen.width} wide: "${newest.text}" is ${newest.aside}, ${newest.down} pixels off the middle, at opacity ${newest.opacity}`);
+    insist(seen.slice(0, -1).every(({ opacity }) => opacity === 0.5), `${screen.width} wide: a line before "${newest.text}" is not at half`);
   }
-  const later = await linesSeenAt(page, (count - 1 + READ_AT) * LINE_SECONDS + 10 * LAST_LINE_SECONDS);
-  insist(later.length === 1, 'the last line does not wait for a slow load');
+  await page.evaluate(() => document.getElementById('story').scrollTo({ top: 0, behavior: 'instant' }));
+  await pause(SETTLES_MILLISECONDS);
+  const [first] = await linesSeen(page);
+  insist(isInTheMiddle(first), `${screen.width} wide: scrolled back, the first line is ${first.down} pixels off the middle`);
   const wrong = await wrongSigns(page);
   insist(wrong.length === 0, `not the signs of the font: ${wrong.join(' ')}`);
   await page.close();
@@ -92,7 +103,7 @@ async function staysStill() {
     lines: [...document.querySelectorAll('#story p')].filter((line) => getComputedStyle(line).display !== 'none').length,
     hidden: [...document.querySelectorAll('#story p:last-child :is(svg, b)')].filter((part) => getComputedStyle(part).opacity !== '1').length,
   }));
-  insist(moving === 0 && lines === 1 && hidden === 0, `with less motion: ${moving} parts move, ${lines} lines are shown, ${hidden} parts are hidden`);
+  insist(moving === 0 && lines === LOADING_STORY.length && hidden === 0, `with less motion: ${moving} parts move, ${lines} lines are shown, ${hidden} parts are hidden`);
   await page.close();
 }
 
@@ -100,7 +111,7 @@ async function flickersWhileBusy() {
   const page = await browser.newPage();
   await page.setViewport(SCREENS[1]);
   await page.setContent(html.toString().replace(/<script type="module">[\s\S]*<\/script>/, ''));
-  await page.evaluate((seconds) => document.getAnimations().filter(({ effect }) => effect.target?.closest('#story')).forEach((animation) => (animation.currentTime = seconds * 1000)), (LOADING_STORY.length - 1) * LINE_SECONDS);
+  await page.evaluate((seconds) => document.getAnimations().filter(({ effect, timeline }) => timeline === document.timeline && effect.target?.closest('#story')).forEach((animation) => (animation.currentTime = seconds * 1000)), (LOADING_STORY.length - 1) * LINE_SECONDS);
   await page.tracing.start({ categories: ['viz', 'blink.user_timing'] });
   await page.evaluate((milliseconds) => {
     const until = performance.mark('busy').startTime + milliseconds;
@@ -120,7 +131,7 @@ async function endsWithTheRoom() {
   await page.goto(address);
   await page.waitForFunction(() => document.body.dataset.story === 'over', { timeout: LOADING_MILLISECONDS });
   const told = await page.evaluate(() => document.querySelector('#story i > b').getAnimations()[0]?.currentTime / 1000);
-  insist(told >= LINE_SECONDS, `the white room cut the first line after ${told} s`);
+  insist(told >= STORY_SECONDS, `the white room cut the story after ${told} s`);
   const { state, notice } = await page.evaluate(() => ({ state: document.body.dataset.state, notice: document.getElementById('notice').textContent }));
   insist(state === 'loading', `the story ended with the page ${state}: ${notice}`);
   await page.waitForFunction(() => getComputedStyle(document.getElementById('story')).display === 'none', { timeout: LOADING_MILLISECONDS });
