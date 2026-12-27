@@ -15,7 +15,7 @@ highland.raise();
 const land: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
 const noCaves: Caverns = {
   open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
-  withCaves: (bare) => bare, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, holdsRock: () => false, sight: (open) => open, placeAt: () => undefined, landOf: (position) => position,
+  withCaves: (bare) => bare, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
 };
 const TICK = 1 / 60;
 const wayPoints = shape.plan.way.points.map(({ at }) => at);
@@ -109,7 +109,7 @@ test('the cleft lets the being walk from the land to the threshold and its stone
 
 test('the pass joins the end of the hall to the way into the caves', () => {
   const far = { origin: [0, 3201, 0] as Vec3, right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, normal: [0, 0, 1] as Vec3, width: 4.3, height: 4.5, isPlain: true };
-  const { near } = space.passInto({ near: far, far }, shape.plan.pass);
+  const { near } = space.passInto(far, shape.plan.pass);
   assert.ok(distanceBetween(near.origin, space.worldOf(shape.plan.pass)) < 2);
   assert.ok(dot(near.normal, space.inward) < -0.99, 'it faces whoever comes down the hall');
 });

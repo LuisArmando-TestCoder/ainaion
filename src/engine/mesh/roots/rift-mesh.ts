@@ -1,4 +1,4 @@
-/** @central The torn outcrop of the rift as triangles, dressed like the mouth of the caves so that the same drawing serves both. */
+/** @central The torn outcrop of the rift as triangles, dressed like the skin of the caves. */
 import type { Spot } from '../../world/cave/cave-plan.ts';
 import { RIFT, riftOnLand } from '../../world/roots/rift.ts';
 import { type CaveTile, netOver, skinned } from '../cave/cave-mesh.ts';

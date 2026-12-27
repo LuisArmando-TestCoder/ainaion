@@ -1,4 +1,4 @@
-/** @central Fails when the being cannot walk from the land into the caves and out again, when a picture on the way is black, when he cannot walk the whole farthest hall of the white rooms, or when the menu does not lead to the mouth and the white rooms. With a folder as its argument it also keeps a picture of every moment. */
+/** @central Fails when anything on the land still leads into the caves, when the being cannot walk into them through the pass under the stone roots and out again, when a picture on the way is black, when he cannot walk the whole farthest hall of the white rooms, or when the menu does not lead to that pass and to the white rooms. With a folder as its argument it also keeps a picture of every moment. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -6,7 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale } from '../src/engine/math/vec3.ts';
 
 const [folder] = process.argv.slice(2);
-const CAVES = 3000;
+const [CAVES, ROOTS] = [3000, 4000];
 const SIZE = folder ? { width: 640, height: 360 } : { width: 160, height: 90 };
 const EYES_ASIDE = 0.75;
 const STEP_SECONDS = 0.4;
@@ -19,13 +19,14 @@ const server = createServer(async (_, response) => response.setHeader('content-t
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: LOADING_MILLISECONDS });
 const failures = new Set();
+let aside = EYES_ASIDE;
 try {
   const page = await browser.newPage();
   page.on('pageerror', ({ message }) => failures.add(`page error: ${message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
   await page.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
   if (folder) await mkdir(folder, { recursive: true });
-  const { mouth, up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
+  const { foot, up, across, inward, radius, gallery, farHall } = await page.evaluate(() => window.ainaion.caves());
   const heightNow = () => page.evaluate(() => Math.hypot(...window.ainaion.state().position));
   const whereNow = () => page.evaluate(({ across, inward }) => { const { position, blocked } = window.ainaion.state(); const along = (axis) => axis.reduce((sum, value, index) => sum + value * position[index], 0).toFixed(1); return `${along(across)} ${along(inward)} ${blocked}`; }, { across, inward });
   const picture = async (name) => {
@@ -41,9 +42,9 @@ try {
     if (brightest < DARKEST) failures.add(`${name} is black: its brightest point is ${brightest} of 255`);
     if (folder) await writeFile(`${folder}/${name}.png`, Buffer.from(image.split(',')[1], 'base64'));
   };
-  const walk = async (name, stand, way, hasArrived) => {
-    const face = scale(add(scale(inward, Math.cos(EYES_ASIDE)), scale(across, Math.sin(EYES_ASIDE))), way);
-    await page.evaluate((shot) => {
+  const walk = async (name, stand, way, hasArrived, mayArrive = true) => {
+    const face = scale(add(scale(inward, Math.cos(aside)), scale(across, Math.sin(aside))), way);
+    if (stand) await page.evaluate((shot) => {
       window.ainaion.watchFrom(null);
       window.ainaion.perchAt(shot.stand, shot.face);
       window.ainaion.advance(0.5);
@@ -61,12 +62,24 @@ try {
     }
     await page.keyboard.up('w');
     const height = await heightNow();
-    if (!hasArrived(height)) failures.add(`${name}: after ${step} steps the being is still ${height.toFixed(1)} m from the middle of the planet`);
+    if (hasArrived(height) !== mayArrive) failures.add(`${name}: after ${step} steps the being is ${height.toFixed(1)} m from the middle of the planet`);
   };
-  const onLand = (x, y, z) => add(mouth, add(scale(across, x), add(scale(up, y), scale(inward, z))));
-  await walk('in', onLand(0, 0, -2.5), 1, (height) => height > CAVES);
+  const choose = async (place) => {
+    aside = 0;
+    await page.evaluate((name) => {
+      document.querySelector(`#menu [data-place="${name}"]`).click();
+      window.ainaion.advance(0.5);
+    }, place);
+  };
+  const isInCaves = (height) => height > CAVES && height < ROOTS;
+  const onLand = (x, y, z) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+  await walk('cliff', onLand(0, 0, -2.5), 1, (height) => height > CAVES, false);
+  await page.evaluate(() => window.ainaion.roots().open());
+  await choose('cave');
+  if (!((await heightNow()) > ROOTS)) failures.add('the menu does not lead to the pass under the stone roots');
+  await walk('in', undefined, 1, isInCaves);
   const inside = add(scale(up, 3200), scale(inward, 2.5));
-  await walk('out', inside, -1, (height) => height < CAVES);
+  await walk('out', inside, -1, (height) => height > ROOTS);
   const inHall = (z) => scale(normalize(add(scale(up, radius), add(scale(across, gallery[0]), scale(inward, gallery[2] + z)))), radius + gallery[1]);
   const deepNow = async () => {
     const { position } = await page.evaluate(() => window.ainaion.state());
@@ -76,7 +89,7 @@ try {
   await page.evaluate((shot) => {
     window.ainaion.perchAt(shot.stand, shot.face);
     window.ainaion.advance(0.5);
-  }, { stand: inHall(doorstep), face: add(scale(inward, Math.cos(EYES_ASIDE)), scale(across, Math.sin(EYES_ASIDE))) });
+  }, { stand: inHall(doorstep), face: add(scale(inward, Math.cos(aside)), scale(across, Math.sin(aside))) });
   await page.keyboard.down('w');
   for (let step = 0; step < HALL_STEPS && (await deepNow()) < wall; step++) {
     await page.evaluate((seconds) => window.ainaion.advance(seconds), STEP_SECONDS);
@@ -85,15 +98,13 @@ try {
   await page.keyboard.up('w');
   const deep = await deepNow();
   if (deep < wall) failures.add(`the being comes only ${(deep - farHall.from).toFixed(1)} m into the farthest hall`);
-  for (const [place, isThere] of [['gallery', (height) => height > CAVES], ['cave', (height) => height < CAVES]]) {
-    await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
-    if (!isThere(await heightNow())) failures.add(`the menu does not lead to ${place}`);
-  }
+  await choose('gallery');
+  if (!isInCaves(await heightNow())) failures.add('the menu does not lead to the white rooms');
 } finally {
   browser.process().kill();
   server.closeAllConnections();
   server.close();
 }
 failures.forEach((failure) => console.log(`FAIL ${failure}`));
-if (!failures.size) console.log('ok the being walks into the caves, out again and through the farthest hall, and the menu leads to both places');
+if (!failures.size) console.log('ok nothing on the land leads into the caves, the being walks in through the roots, out again and through the farthest hall, and the menu leads to both places');
 process.exit(failures.size ? 1 : 0);

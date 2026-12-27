@@ -2,7 +2,7 @@
 import { hurried, type Patient } from '../../math/patience.ts';
 import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { PLANET } from '../terrain-params.ts';
-import type { CaveMouthSite } from './cave-space.ts';
+import type { CaveSite } from './cave-space.ts';
 
 export const CAVE_SITE = {
   nearest: 60,
@@ -82,7 +82,7 @@ function openingIn({ up: middle, reach }: CaveMountain, out: Vec3, land: SiteLan
   return { up, toward: scale(out, -1), worth: fold - Math.max(0, lean) * costs.lean - slope * costs.uneven };
 }
 
-export function* caveSiteNearPatiently(home: Vec3, land: SiteLand): Patient<CaveMouthSite> {
+export function* caveSiteNearPatiently(home: Vec3, land: SiteLand): Patient<CaveSite> {
   const start = normalize(home);
   let best: Opening | undefined;
   for (const mountain of land.mountains) {
@@ -103,4 +103,4 @@ export function* caveSiteNearPatiently(home: Vec3, land: SiteLand): Patient<Cave
   return { foot: scale(up, Math.max(...sill) + CAVE_SITE.sill.above), inward };
 }
 
-export const caveSiteNear = (home: Vec3, land: SiteLand): CaveMouthSite => hurried(caveSiteNearPatiently(home, land));
+export const caveSiteNear = (home: Vec3, land: SiteLand): CaveSite => hurried(caveSiteNearPatiently(home, land));

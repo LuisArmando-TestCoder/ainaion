@@ -24,7 +24,7 @@ export interface RootSpace {
   readonly localOf: (world: Vec3) => Spot;
   readonly riftLocalOf: (world: Vec3) => Spot;
   readonly riftWorldOf: (at: Spot) => Vec3;
-  readonly passInto: (caves: PortalPair, pass: Spot) => PortalPair;
+  readonly passInto: (beyond: Portal, pass: Spot) => PortalPair;
 }
 
 export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
@@ -54,7 +54,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
       return [dot(apart, across), dot(apart, up), dot(apart, inward)];
     },
     riftWorldOf: ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z)))),
-    passInto: ({ far: beyond }, pass) => {
+    passInto: (beyond, pass) => {
       const foothold = worldOf(pass);
       const upThere = normalize(foothold);
       const normal = normalize(tangentPart(scale(inward, -1), upThere));

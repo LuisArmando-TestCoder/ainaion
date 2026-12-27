@@ -6,7 +6,7 @@ import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
 import { planCave, shapeCave, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
-const [folder = 'shots', chosen = 'mouth,throat,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
+const [folder = 'shots', chosen = 'cliff,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -21,9 +21,9 @@ const broken = await page.evaluate(() => document.body.dataset.state === 'failed
 if (broken) throw new Error(broken);
 await mkdir(folder, { recursive: true });
 const caves = await page.evaluate(() => window.ainaion.caves());
-const { mouth, up, across, inward, radius, places, way, gallery } = caves;
+const { foot, up, across, inward, radius, places, way, gallery } = caves;
 const inCave = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
-const onLand = ([x, y, z]) => add(mouth, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
 const chamber = (index) => places.find((place) => place.chamber === index);
 const nooks = places.filter((place) => place.nook !== undefined);
 const nearWay = (at) => way.reduce((best, point, index) => (Math.hypot(point[0] - at[0], point[2] - at[2]) < Math.hypot(way[best][0] - at[0], way[best][2] - at[2]) ? index : best), 0);
@@ -45,9 +45,8 @@ const words = (index) => {
 const sceneOf = (name) => {
   const [, kind, number] = /^([a-z]+?)(\d*)$/.exec(name);
   const index = Number(number || 0);
-  if (kind === 'mouth') return { eye: onLand([9 - index * 7, 3.2, -17 + index * 2]), target: onLand([0, 2.4, 0]), day: true };
+  if (kind === 'cliff') return { eye: onLand([9 - index * 7, 3.2, -17 + index * 2]), target: onLand([0, 2.4, 0]), day: true };
   if (kind === 'afar') return { eye: onLand([5, 3.5, -22]), target: onLand([0, 2, 0]), day: true };
-  if (kind === 'throat') return { land: true, stand: onLand([0, 0, -6 + index]), face: [0, 0, 1], day: true };
   if (kind === 'out') return { stand: [0, 0, 9], face: [0, 0, -1], day: true };
   if (kind === 'room') return inRoom(index, -1);
   if (kind === 'mid') return inRoom(index, 0);
@@ -82,7 +81,7 @@ for (const name of chosen.split(',')) {
   const heightAt = (seconds) => dot(up, sunDirection(seconds));
   if (scene.day) while (wait < DAY_SECONDS && !(heightAt(now + wait) >= 0.5 && heightAt(now + wait + 1) < 0.5)) wait += 1;
   const placed = {
-    stand: scene.stand && (scene.land ? scene.stand : inCave(scene.stand)),
+    stand: scene.stand && inCave(scene.stand),
     face: scene.face && add(scale(across, scene.face[0]), scale(inward, scene.face[2])),
     settle: scene.settle ?? 1.2, eye: scene.eye, target: scene.target, wait,
   };

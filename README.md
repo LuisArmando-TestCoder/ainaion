@@ -73,7 +73,7 @@ A staff stands on the last canyon of the bridge route, at `survey.timber.lastCan
 
 ## Land of stone roots
 
-A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves.
+A rift in the foot of a cliff leads into a hollowed highland that floats in mist. It hangs in a space of its own above the rift, as the caves do, and at the end of the hall in its deep a pass leads into the caves. That pass is the only way in on foot: nothing on the land opens into them.
 
 - `world/roots/root-foam.ts` is the cheese: bubbles in a twisted space, with stone left in the walls between two bubbles and in the edges where three meet. `ROOT_STONE.holes` in `root-shape.ts` is the knob, from 0 to 1. It wears the walls away by equal factors and never touches the edges, so the filaments stay whole at any setting.
 - `world/roots/root-plan.ts` lays the broad roots one walks on, the deep and its hall. `rift.ts` is the torn opening, one formula for both of its sides.

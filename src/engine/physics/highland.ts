@@ -5,7 +5,7 @@ import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
 import type { Sight } from '../world/voxel-sight.ts';
-import type { Caverns } from './caverns.ts';
+import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
 export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, edge: 1.5, wall: 60 } as const;
@@ -20,6 +20,7 @@ export interface Highland {
   readonly withRoots: (land: Ground, standing?: () => Vec3) => Ground;
   readonly kept: (walker: WalkerState) => WalkerState;
   readonly sight: (open: Sight) => Sight;
+  readonly foot: Vec3;
   readonly landOf: (position: Vec3) => Vec3;
   readonly holdsRock: (point: Vec3) => boolean;
   readonly raise: () => void;
@@ -146,6 +147,7 @@ export function createHighland(space: RootSpace): Highland {
       };
       return { clearShare, clear: (from, to) => clearShare(from, to) === 1 };
     },
+    foot: space.riftFoot,
     landOf: (position) => (space.holds(position) ? space.riftFoot : position),
     raise: () => {
       isRaised = true;
@@ -158,7 +160,7 @@ export function createHighland(space: RootSpace): Highland {
   };
 }
 
-export function withHighland(caverns: Caverns, highland: Highland): Caverns {
+export function withHighland(caverns: Caverns, highland: Highland): Underground {
   return {
     ...caverns,
     attend: (position) => {
@@ -170,11 +172,11 @@ export function withHighland(caverns: Caverns, highland: Highland): Caverns {
       highland.leave();
     },
     holds: (position) => caverns.holds(position) || highland.holds(position),
-    holdsRock: (point) => caverns.holdsRock(point) || highland.holdsRock(point),
+    holdsRock: highland.holdsRock,
     isBeneath: () => caverns.isBeneath() || highland.isInside(),
     withCaves: (land, standing) => highland.withRoots(caverns.withCaves(land, standing), standing),
     kept: highland.kept,
     sight: (open) => highland.sight(caverns.sight(open)),
-    landOf: (position) => highland.landOf(caverns.landOf(position)),
+    landOf: (position) => (caverns.holds(position) ? highland.foot : highland.landOf(position)),
   };
 }

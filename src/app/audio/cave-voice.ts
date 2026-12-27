@@ -9,7 +9,7 @@ export const CAVE_VOICE = {
   whiteRooms: 0.12,
 } as const;
 
-export const CAVE_ECHO = { growsUntil: 14, depth: 0.62, wet: 0.9, whiteRooms: { depth: 0.12, share: 0.3 }, fallsFrom: 14, fallsFor: 16, opensWithin: 60 } as const;
+export const CAVE_ECHO = { growsUntil: 14, depth: 0.62, wet: 0.9, whiteRooms: { depth: 0.12, share: 0.3 }, fallsFrom: 14, fallsFor: 16 } as const;
 export const NO_ECHO: EchoMix = { dry: 1, wet: 0 };
 
 export interface CaveAir {

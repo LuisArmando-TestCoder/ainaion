@@ -79,9 +79,9 @@ export interface DebugHandle {
 }
 
 export interface CaveLandmarks {
+  readonly foot: readonly [number, number, number];
   readonly bats: readonly { readonly at: readonly [number, number, number]; readonly aim: string }[];
   readonly newts: readonly (readonly [number, number, number])[];
-  readonly mouth: readonly [number, number, number];
   readonly up: readonly [number, number, number];
   readonly across: readonly [number, number, number];
   readonly inward: readonly [number, number, number];

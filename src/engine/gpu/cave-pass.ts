@@ -302,7 +302,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
       const climate = climateAt(seen.depth);
-      const sky = skyLightOver(space.mouthFoot, view.sun, seed);
+      const sky = skyLightOver(space.foot, view.sun, seed);
       const height = dot(up, view.sun);
       const share = smoothstep(CAVES_SEEN.dayFrom, CAVES_SEEN.dayTo, height);
       put('across', [...across, 0]);

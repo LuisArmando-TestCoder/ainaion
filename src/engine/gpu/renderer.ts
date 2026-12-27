@@ -186,17 +186,16 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const forest = part('trees', () => createForestPainter(device, world, seed));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
-  const mouthShelf = createMouthShelf(device, ways.caves.view.space);
-  const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, mouthFoot: ways.roots.space.riftFoot });
+  const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, foot: ways.roots.space.riftFoot });
   const masses = temple && { ...temple, shell: templeShell(), courts: courtMasses(temple), statue: gardenGiant(inhabitants.giant, GIANT_STATUE.far) };
   const worksShelf = createWorksShelf(device, { temple: masses, trails });
   yield;
-  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, [mouthShelf, riftShelf])])));
+  const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, [riftShelf])])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
   const roots = part('stone roots', () => createRootsPass(device, world, noise, ways.roots));
-  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, [mouthShelf, riftShelf]));
+  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
@@ -360,7 +359,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       yield* pipeline.deepen();
     },
     openCaves: (load) => {
-      mouthShelf.fill(load.mouth);
       riftShelf.fill(load.rift);
       caves.fill(load);
     },

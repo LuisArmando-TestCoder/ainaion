@@ -1,4 +1,4 @@
-/** @central Draws the outcrops the caves and the rift open in, and lets them cast into the shade pictures beside the trees and rocks. They hold nothing until the caves have been worked out. */
+/** @central Draws the torn outcrop the rift opens in, and lets it cast into the shade pictures beside the trees and rocks. It holds nothing until the rift has been worked out. */
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { CAVE_VERTEX_BYTES } from '../mesh/cave/cave-mesh.ts';
@@ -36,10 +36,10 @@ export interface MouthShelf {
   readonly draw: (pass: GPURenderPassEncoder, isShown: (middle: Vec3, reach: number) => boolean) => number;
 }
 
-export function createMouthShelf(device: GPUDevice, { up, across, mouthFoot }: Pick<CaveSpace, 'up' | 'across' | 'mouthFoot'>): MouthShelf {
+export function createMouthShelf(device: GPUDevice, { up, across, foot }: Pick<CaveSpace, 'up' | 'across' | 'foot'>): MouthShelf {
   const label = 'cave mouth';
   const placed = device.createBuffer({ label, size: ROCK_INSTANCE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(placed, 0, new Float32Array([...mouthFoot, 1, ...across, 0]));
+  device.queue.writeBuffer(placed, 0, new Float32Array([...foot, 1, ...across, 0]));
   const inward = normalize(cross(across, up));
   let shown: { readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly count: number; readonly middle: Vec3; readonly reach: number } | undefined;
   return {
@@ -50,7 +50,7 @@ export function createMouthShelf(device: GPUDevice, { up, across, mouthFoot }: P
       device.queue.writeBuffer(vertices, 0, bytes);
       device.queue.writeBuffer(indices, 0, triangles);
       const { centre, radius, count } = tiles[0]!;
-      shown = { vertices, indices, count, reach: radius, middle: add(mouthFoot, add(scale(across, centre[0]), add(scale(up, centre[1]), scale(inward, centre[2])))) };
+      shown = { vertices, indices, count, reach: radius, middle: add(foot, add(scale(across, centre[0]), add(scale(up, centre[1]), scale(inward, centre[2])))) };
     },
     draw: (pass, isShown) => {
       if (!shown || !isShown(shown.middle, shown.reach)) return 0;

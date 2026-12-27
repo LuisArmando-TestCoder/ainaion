@@ -5,9 +5,9 @@ import { type EchoMix } from '../src/app/audio/enclosed-echo.ts';
 import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
-import { CAVE_VERTEX_BYTES, caveGrowths, GROWTH_FLOATS, mouthMesh } from '../src/engine/mesh/index.ts';
+import { caveGrowths, GROWTH_FLOATS } from '../src/engine/mesh/index.ts';
 import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { bookHome, CAVE_MOUTH, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelters, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -47,13 +47,7 @@ function walk(start: Vec3, points: readonly Flat[], localOf: (world: Vec3) => re
   return { hasArrived: next >= points.length, at: localOf(walker.position), next, mostDrop, seconds };
 }
 
-test('the being walks from the snow into the mouth of the caves', () => {
-  const start = space.mouthWorldOf([0, 0, -13]);
-  const { hasArrived, at } = walk(start, [[0, -8], [0, -3], [0, 0]], space.mouthLocalOf, 40);
-  assert.ok(hasArrived, `stopped at ${at.map((metres) => metres.toFixed(2)).join(', ')}`);
-});
-
-test('one unbroken way leads on foot from the mouth through every chamber to the white rooms', () => {
+test('one unbroken way leads on foot from the first step through every chamber to the white rooms', () => {
   const points = way.slice(1).map(([x, , z]): Flat => [x, z]);
   const { hasArrived, at, next, mostDrop, seconds } = walk(space.worldOf([0, 0, 0.8]), points, space.localOf, 900);
   assert.ok(hasArrived, `stopped at ${at.map((metres) => metres.toFixed(2)).join(', ')} before ${points[next]}`);
@@ -255,27 +249,29 @@ test('the white rooms are one connected square maze with one opening and works i
   assert.ok(GALLERY_PIECES.every(({ width, height }) => width < GALLERY.cell - 0.6 && height < GALLERY.height - 0.8));
 });
 
-test('the wind is shut out of the caves and dies away on the way in, without a jump', () => {
-  const shut = (world: Vec3): number => Math.max(...caveShelters(space, shape).map(({ shutAt }) => shutAt(world)));
-  assert.equal(shut(space.worldOf([way[40]![0], way[40]![1] + 1, way[40]![2]])), 1);
-  assert.equal(shut(space.mouthWorldOf([0, 1, -8])), 0);
-  let last = 0;
-  for (let z = -8; z <= 1; z += 0.1) {
-    const here = shut(z < 0 ? space.mouthWorldOf([0, 1, z]) : space.worldOf([0, 1, z]));
-    assert.ok(here >= last - 1e-6 && here - last < 0.12, `${last} to ${here} at ${z.toFixed(1)}`);
-    last = here;
-  }
-  assert.equal(last, 1);
+test('no wind blows in the caves, from their first step on, and none is held off the land beneath', () => {
+  const { shutAt } = caveShelter(space, shape);
+  for (const at of [[0, 1, 0.3], [way[40]![0], way[40]![1] + 1, way[40]![2]]] as const) assert.equal(shutAt(space.worldOf(at)), 1);
+  assert.equal(shutAt(space.foot), 0);
 });
 
-test('the caves hang clear of the land and the crossing is a plain step up', () => {
+test('the caves hang clear of the land, and their one door is far above it', () => {
   assert.ok(CAVE_SPACE.radius > PLANET.radius * 4);
-  const [near, far] = [space.pair.near, space.pair.far];
-  const step = sub(far.origin, near.origin);
-  assert.ok(dot(normalize(step), space.up) > 0.999999);
-  assert.ok(length(sub(space.mouthLocalOf(space.mouthWorldOf([1, 2, 3])), [1, 2, 3])) < 1e-9);
+  assert.ok(length(space.door.origin) > PLANET.radius * 4 && space.holds(space.door.origin));
   assert.ok(length(sub(space.localOf(space.worldOf([31, -20, 90])), [31, -20, 90])) < 1e-6);
   assert.equal(space.holds(scale(up, PLANET.radius)), false);
+});
+
+test('nothing is left of the old way in: the land where it opened is the land that is there', () => {
+  const land = { under: () => ({ radius: PLANET.radius }), waterRadius: 0, kindAt: () => 'snow' as const };
+  const now = createCaverns(space, shape, gallery);
+  now.open(floor);
+  const met = now.withCaves(land, () => space.foot);
+  for (let x = -8; x <= 8; x += 0.5) for (let z = -8; z <= 8; z += 0.5) {
+    const direction = normalize([0, 1, 2].map((axis) => space.foot[axis]! + space.across[axis]! * x + space.inward[axis]! * z) as unknown as Vec3);
+    assert.equal(met.under(direction).radius, PLANET.radius);
+    assert.equal(met.kindAt!(direction), 'snow');
+  }
 });
 
 test('the caves sound of their climate, and the white rooms are almost silent', () => {
@@ -284,13 +280,6 @@ test('the caves sound of their climate, and the white rooms are almost silent', 
   const cave = view.seenFrom(space.worldOf([way[40]![0], way[40]![1] + 1, way[40]![2]]), space.up)!;
   assert.ok(caveAirOf(cave, climateAt)!.hush > 4 * caveAirOf(hall, climateAt)!.hush);
   assert.equal(caveAirOf(undefined, climateAt), null);
-});
-
-test('nothing hangs over the mouth: the lip of rock has no lid where its box ends', () => {
-  const mesh = mouthMesh(shape, floor, life.moss);
-  const metres = new Float32Array(mesh.vertices);
-  const highest = mesh.triangles.reduce((most, corner) => Math.max(most, metres[(corner * CAVE_VERTEX_BYTES) / 4 + 1]!), -Infinity);
-  assert.ok(highest < CAVE_MOUTH.centre[1] + CAVE_MOUTH.reach[1] + CAVE_MOUTH.rough, `the lip reaches ${highest.toFixed(1)} m up`);
 });
 
 test('the caves open in the foot of the best cliff, never on open sand, and face away from it', () => {

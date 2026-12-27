@@ -14,7 +14,6 @@ export * from './cave/cave-load.ts';
 export * from './cave/cave-mesh.ts';
 export * from './cave/cave-growth.ts';
 export * from './cave/gallery-mesh.ts';
-export * from './cave/mouth-mesh.ts';
 export { blade, GROWTH_FLOATS, newGrowth } from './cave/growth-shapes.ts';
 export * from './cave/writing-mesh.ts';
 export * from './cave/shared-corners.ts';
