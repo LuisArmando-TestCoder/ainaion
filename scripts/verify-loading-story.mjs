@@ -131,7 +131,7 @@ async function endsWithTheRoom() {
   await page.setViewport({ width: 640, height: 360 });
   await page.goto(address);
   await page.waitForFunction(() => document.body.dataset.story === 'over', { timeout: LOADING_MILLISECONDS });
-  const told = await page.evaluate(() => document.querySelector('#story i > b').getAnimations()[0]?.currentTime / 1000);
+  const told = await page.evaluate(() => document.querySelector('#story > div').getAnimations()[0]?.currentTime / 1000);
   insist(told >= STORY_SECONDS, `the white room cut the story after ${told} s`);
   const { state, notice } = await page.evaluate(() => ({ state: document.body.dataset.state, notice: document.getElementById('notice').textContent }));
   insist(state === 'loading', `the story ended with the page ${state}: ${notice}`);

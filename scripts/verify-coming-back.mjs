@@ -1,4 +1,4 @@
-/** @central Leaves the world in several states, loads the page again in the same browser, and fails unless the visitor goes on exactly where they were and time passes there by itself: coming back takes one step, so what the page writes then must be what it would have written one step after leaving. Only the giants may be a step ahead, because a pause they made to greet the little one is not kept. A damaged record and one from another version must still open the world, and Recomenciar must begin afresh: node scripts/verify-coming-back.mjs [running, roots, land, water, space, caves or all] [folder for pictures]. */
+/** @central Leaves the world in several states, loads the page again in the same browser, and fails unless the visitor goes on exactly where they were and time passes there by itself: coming back takes one step, so what the page writes then must be what it would have written one step after leaving. Only the giants may be a step ahead, because a pause they made to greet the little one is not kept. A damaged record and one from another version must still open the world, and Recomenciar must begin afresh. Opened as a visitor opens it, the page must tell the loading story until the kept world is drawn, on the land and in Voluna, and never show the white room: node scripts/verify-coming-back.mjs [running, running-roots, roots, land, water, space, caves or all] [folder for pictures]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -174,20 +174,31 @@ async function restarted(page, fresh) {
   check('restart', differences(fresh, await recordOf(page)).length === 0, 'the world begins as for a new visitor');
 }
 
-async function goesOnByItself(page) {
-  await VISITS.sand.leave(page);
+const watchForWhiteRoom = (page) => page.evaluateOnNewDocument(() => {
+  const look = () => {
+    const { story, state } = document.body?.dataset ?? {};
+    window.hasSeenWhiteRoom ||= story === 'over' && state === 'loading';
+  };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-story', 'data-state'] });
+});
+
+async function goesOnByItself(page, name) {
+  await VISITS[name].leave(page);
   await recordOf(page);
   await page.setViewport({ width: 320, height: 180 });
+  await watchForWhiteRoom(page);
   await page.goto(livePage);
   const isRunning = page.waitForFunction(() => document.body.dataset.state === 'running' && window.ainaion.state().seconds, { timeout: LOADING_MILLISECONDS });
   const opensAt = await (await isRunning).jsonValue();
   const moves = await page.waitForFunction((from) => window.ainaion.state().seconds > from + 0.5, { timeout: MOVES_WITHIN_MILLISECONDS }, opensAt).then(() => true, () => false);
-  check('running', moves, 'time passes in the world by itself once the loading story is over');
+  check(`running ${name}`, moves, 'time passes in the world by itself once the loading story is over');
+  check(`running ${name}`, await page.evaluate(() => window.hasSeenWhiteRoom === false), 'the loading story lasted until the kept world was drawn, without the white room');
 }
 
 const ROUTES = {
   roots: (page) => visited(page, 'roots'),
-  running: goesOnByItself,
+  running: (page) => goesOnByItself(page, 'sand'),
+  'running-roots': (page) => goesOnByItself(page, 'roots'),
   land: (page) => visited(page, 'sand'),
   water: async (page, fresh) => {
     await visited(page, 'boat');

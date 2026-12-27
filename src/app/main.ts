@@ -236,7 +236,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         const showing = showingOf({ isWorldOpen: drawWorld !== undefined, isRoomReady: roomPass.isReady(), isStoryOver: storyteller.hasEnded() });
         if (showing === 'world') drawWorld?.(blend, frameSeconds);
         if (showing === 'room') roomScene.draw(present(), blend);
-        if (showing === 'story') storyteller.endWhenAllowed({ isReady: isEverythingReady(), isComingBack: life !== undefined });
+        if (showing === 'story') storyteller.giveWayToRoom({ isReady: isEverythingReady(), isComingBack: life !== undefined });
         bench.workFor(WORK_MILLISECONDS[showing === 'world' ? 'inTheWorld' : showing === 'room' ? 'inTheRoom' : 'underTheStory']);
       },
       timeScale: () => paceOfTime(),
@@ -965,15 +965,24 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
 
   const showWorld = (): void => {
     if (isWorldShown()) return;
+    storyteller.end();
     document.body.dataset.state = 'running';
     if (isLaboratoryFirst) laboratory.open();
     if (document.body.dataset.opens === 'hyperdrive') openInHyperdrive();
   };
-  const enterWorld = (): void => {
+  const leaveRoom = (): void => {
     seeing = sightThrough(sight, travel.lag);
     scene = worldScene;
-    if (!isFrozen) drawWorld = draw;
     roomPass.close();
+  };
+  const enterWorld = (): void => {
+    leaveRoom();
+    if (!isFrozen) drawWorld = draw;
+    showWorld();
+  };
+  const drawThenShow = (stepBlend: number, frameSeconds: number): void => {
+    draw(stepBlend, frameSeconds);
+    drawWorld = draw;
     showWorld();
   };
   const goOnWith = async (kept: Life): Promise<void> => {
@@ -981,8 +990,9 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (highland.holds(kept.being.at)) await openRoots();
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
-    enterWorld();
+    leaveRoom();
     step(STEP_SECONDS);
+    if (!isFrozen) drawWorld = drawThenShow;
   };
   const openAtOnce = (crossing: WhaleCrossing | null): void => {
     if (crossing) goToCrossing(crossing, arriveAt);
@@ -1532,7 +1542,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   Promise.all([meshing, awaited, compiled(gpu.device)]).then(() => (isWhole = true)).catch(failed);
   const hasEveryPassArrived = (): boolean => [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
   isEverythingReady = () => isWhole && room.isInhabited() && hasEveryPassArrived();
-  const canOpen = (): boolean => storyteller.hasEnded() && (life !== undefined || roomScene.isBeingSteered()) && hasEveryPassArrived();
+  const canOpen = (): boolean => (life ? isEverythingReady() : storyteller.hasEnded() && roomScene.isBeingSteered() && hasEveryPassArrived());
   while (!signal.aborted && !canOpen()) await nextFrame();
   if (signal.aborted) return;
   if (life) {
