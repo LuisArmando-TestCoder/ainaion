@@ -16,7 +16,7 @@ import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
-import { VOLUNA_SKY } from '../../world/planets/voluna.ts';
+import { PLATEAU_LAWN, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -47,8 +47,8 @@ export const ROOTS_LOOK = {
   stone: [0.058, 0.074, 0.086],
   seam: [0.1, 0.132, 0.15],
   moss: [0.024, 0.08, 0.042],
-  lawn: [0.036, 0.135, 0.052],
-  tips: [0.09, 0.27, 0.11],
+  lawn: PLATEAU_LAWN.ground,
+  tips: PLATEAU_LAWN.tips,
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,

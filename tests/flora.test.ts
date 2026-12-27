@@ -1,10 +1,11 @@
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
+import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { brightnessOf } from '../src/engine/world/colour.ts';
-import { COMPANIONS, FLOWER_DENSITY, FLOWER_KINDS, kindsOf, litColour, MAX_LAYERS, MAX_PETALS, paintsOf, shadeHue, SPRAY } from '../src/engine/world/flora.ts';
+import { COMPANIONS, FLOWER_DENSITY, FLOWER_KINDS, FLOWERS, kindsOf, litColour, MAX_LAYERS, MAX_PETALS, paintsOf, shadeHue, SPRAY } from '../src/engine/world/flora.ts';
 import { FLORA_BIOMES, paintOf } from '../src/engine/world/palettes.ts';
 
 test('every flower is painted only from the palette that rules its biome', () => {
@@ -43,10 +44,11 @@ test('a shadow hue keeps the brightness of its lit colour, so only the world\'s 
 });
 
 test('the flower shaders carry every kind and stay within the instance buffer', () => {
-  const [scatter, draw] = [flowerScatterWgsl(firstPlan(1), FLOWER_LAYOUT), flowerDrawWgsl(firstPlan(1), FLOWER_LAYOUT)];
+  const layout = layoutOf(FLOWERS, PLANET.radius);
+  const [scatter, draw] = [flowerScatterWgsl(firstPlan(1), layout), flowerDrawWgsl(firstPlan(1), layout)];
   assert.ok(scatter.includes(`const KIND_COUNT = ${FLOWER_KINDS.length};`));
   assert.equal(draw.split('Kind(vec4f(').length - 1, FLOWER_KINDS.length);
-  assert.ok(FLOWER_LAYOUT.maxBlades < 40000, `${FLOWER_LAYOUT.maxBlades} flower cells`);
+  assert.ok(layout.maxBlades < 40000, `${layout.maxBlades} flower cells`);
 });
 
 const bloomOf = (biome: (typeof FLORA_BIOMES)[number]): number => Math.max(...kindsOf(biome).map((kind) => kind.petalLength));

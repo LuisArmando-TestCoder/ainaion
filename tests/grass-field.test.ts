@@ -111,7 +111,7 @@ test('far clumps take over where single blades thin out, so the meadow has no vi
 test('every layer covers its whole ring around the walker with a bounded number of blades', () => {
   const random = createRng(8);
   for (const layer of ALL_GRASS) {
-    const layout = layoutOf(layer);
+    const layout = layoutOf(layer, PLANET.radius);
     assert.ok(layout.innerMetres <= Math.max(0, layer.growsFrom - layout.snapMetres), `${layer.name} leaves a hole`);
     assert.ok(layout.maxBlades < 145_000, `${layer.name} may scatter ${layout.maxBlades} blades`);
     for (let k = 0; k < 200; k++) {
@@ -131,7 +131,7 @@ test('every layer covers its whole ring around the walker with a bounded number 
 
 test('there is room for every blade even at a corner of the cube, where the cells crowd closest', () => {
   const corner = normalise([1, 1, 1]);
-  for (const layout of [layoutOf(BLADES), layoutOf(CLUMPS)]) {
+  for (const layout of [layoutOf(BLADES, PLANET.radius), layoutOf(CLUMPS, PLANET.radius)]) {
     const patches = grassPatches(corner, layout);
     const { patchSide, reachMetres, innerMetres, maxBlades, layer } = layout;
     let grown = 0;
@@ -158,7 +158,7 @@ test('far blades stand fewer and wider, and cover as much ground as the near one
 
 test('a blade is scattered before the walker is near enough to see it stand, so none pops up', () => {
   for (const layer of ALL_GRASS) {
-    const layout = layoutOf(layer);
+    const layout = layoutOf(layer, PLANET.radius);
     for (let away = 0; away < layout.reachMetres; away += 0.25) {
       const nearestBeforeNextScatter = Math.max(0, away - layout.snapMetres * Math.SQRT2);
       assert.ok(scatteredShare(layout, away) >= Math.min(1, thickness(layer, nearestBeforeNextScatter)), `${layer.name} at ${away} m`);

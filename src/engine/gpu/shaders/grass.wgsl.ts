@@ -1,3 +1,4 @@
+import { type BladePaint, SUNNY_MEADOW } from '../../world/meadow-paint.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
@@ -33,18 +34,14 @@ struct GrassParams {
 `;
 
 export const MEADOW_GRASS_LOOK = {
+  ...SUNNY_MEADOW.blades,
   clumpMetres: 0.75,
   clumpRules: 0.65,
   clumpTallness: 0.45,
   leans: [0.2, 1.05],
   tipBows: 0.3,
-  root: [0.5, 0.6, 0.5],
-  tip: [1.22, 1.12, 0.9],
   rootUntil: 0.6,
   tipFrom: 0.35,
-  deepClump: [0.72, 0.86, 0.9],
-  sunnyClump: [1.2, 1.08, 0.95],
-  glow: [1.0, 0.92, 0.34],
   glowAgainstSun: 1.15,
   glowTightness: 3,
   glowAlways: 0.2,
@@ -86,16 +83,16 @@ interface Dress {
 const PROBED_GROUND = `probedGround(root, direction)`;
 const M = MEADOW_GRASS_LOOK;
 const L = DUNE_GRASS_LOOK;
-const DRESSES: Readonly<Record<GrassDress, Dress>> = {
+const dressesIn = (paint: BladePaint): Readonly<Record<GrassDress, Dress>> => ({
   meadow: {
     skips: 'false',
     share: 'smoothstep(0.05, 0.75, biome.meadow)',
     height: `mix(${GRASS.bladeMin}, ${GRASS.bladeMax}, pow(max(tallness, 0.0), 1.6)) * mix(0.35, 1.0, smoothstep(0.05, 0.9, biome.meadow))`,
-    colour: `meadowColor(root, biome) * mix(${vec3(M.deepClump)}, ${vec3(M.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
+    colour: `meadowColor(root, biome) * mix(${vec3(paint.deepClump)}, ${vec3(paint.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35))`,
     droop: 'lean',
     width: '(1.0 - level * level * 0.9)',
-    shaded: `base * mix(${vec3(M.root)}, mix(vec3f(1.0), ${vec3(M.tip)}, smoothstep(${f(M.tipFrom)}, 1.0, rise)), smoothstep(0.0, ${f(M.rootUntil)}, rise))`,
-    backlight: `(pow(clamp(dot(-view, sun), 0.0, 1.0), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * ${vec3(M.glow)}`,
+    shaded: `base * mix(${vec3(paint.root)}, mix(vec3f(1.0), ${vec3(paint.tip)}, smoothstep(${f(M.tipFrom)}, 1.0, rise)), smoothstep(0.0, ${f(M.rootUntil)}, rise))`,
+    backlight: `(pow(clamp(dot(-view, sun), 0.0, 1.0), ${f(M.glowTightness)}) * ${f(M.glowAgainstSun)} + ${f(M.glowAlways)} + ${f(M.waveShine)} * in.lean.w) * rise * ${vec3(paint.glow)}`,
     clumped: true,
     ground: 'broad',
   },
@@ -111,7 +108,7 @@ const DRESSES: Readonly<Record<GrassDress, Dress>> = {
     clumped: false,
     ground: PROBED_GROUND,
   },
-};
+});
 
 function thicknessWgsl({ thinning }: GrassLayer): string {
   const share = thinning ? `mix(1.0, ${f(thinning.keeps)}, thinned(away))` : '1.0';
@@ -127,11 +124,11 @@ fn thickness(away: f32) -> f32 {
 `;
 }
 
-const dressOf = ({ layer }: GrassLayout): Dress => DRESSES[layer.dress ?? 'meadow'];
+const dressOf = ({ recipe: { meadow } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades)[layer.dress ?? 'meadow'];
 
 export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
-  const dress = dressOf(layout);
+  const dress = dressOf(plan, layout);
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
@@ -249,7 +246,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 
 export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
-  const dress = dressOf(layout);
+  const dress = dressOf(plan, layout);
   const clumped = layer.tufts > 1;
   return `
 ${commonWgsl(plan)}

@@ -6,13 +6,12 @@ import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from './shaders/firefly.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const FIREFLY_LAYOUT = layoutOf(FIREFLY_LAYER);
-
 export function createFireflyPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GrassPass {
+  const layout = layoutOf(FIREFLY_LAYER, plan.recipe.shape.radius);
   return createScatteredPass(device, world, {
-    layout: FIREFLY_LAYOUT,
-    scatterWgsl: fireflyScatterWgsl(plan, FIREFLY_LAYOUT),
-    drawWgsl: fireflyDrawWgsl(plan, FIREFLY_LAYOUT),
+    layout,
+    scatterWgsl: fireflyScatterWgsl(plan, layout),
+    drawWgsl: fireflyDrawWgsl(plan, layout),
     instanceFloats: FIREFLY_FLOATS,
     vertices: FIREFLY_VERTICES,
     topology: 'triangle-list',

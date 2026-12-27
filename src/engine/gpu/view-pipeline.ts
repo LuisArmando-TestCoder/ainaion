@@ -55,6 +55,7 @@ import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
 import { GORGE } from '../world/roots/gorge.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
+import { VOLUNA_SHAPE } from '../world/planets/voluna.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { GRASS_LAYERS, layoutOf } from '../world/grass-field.ts';
 import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
@@ -161,7 +162,7 @@ const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
 const NO_PRINTS = new Float32Array(0);
 const BEYOND_ROOTS = { seenFromUnder: 6 } as const;
-const BLADES_SEEN = Math.max(...GRASS_LAYERS.map((layer) => layoutOf(layer).reachMetres));
+const BLADES_SEEN = Math.max(...GRASS_LAYERS.map((layer) => layoutOf(layer, VOLUNA_SHAPE.radius).reachMetres));
 const metresInsideRoots = ([x, , z]: Spot): number => {
   const { min, max } = ROOT_STONE.bounds;
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);

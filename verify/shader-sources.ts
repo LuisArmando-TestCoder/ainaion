@@ -51,16 +51,16 @@ import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shad
 import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
-import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { type GrassLayer, type GrassLayout, layoutOf } from '../src/engine/world/grass-field.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
 import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
-import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
-import { LANDMARK_LAYOUT } from '../src/engine/gpu/landmark-pass.ts';
-import { FIREFLY_LAYOUT } from '../src/engine/gpu/firefly-pass.ts';
+import { FLOWERS } from '../src/engine/world/flora.ts';
+import { LANDMARKS } from '../src/engine/world/sand-landmarks.ts';
+import { FIREFLY_LAYER } from '../src/engine/world/fireflies.ts';
 import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
@@ -110,6 +110,8 @@ import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 const SEED = 7;
 const clouded = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, clouds: SUNSET_TOWERS } });
 const { rooms: ROOMS_PLANNED } = planRoots();
+
+const laid = ({ recipe }: PlanetPlan, layer: GrassLayer): GrassLayout => layoutOf(layer, recipe.shape.radius);
 
 export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> => ({
   terrain: terrainWgsl(plan),
@@ -220,20 +222,20 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'void mask': VOID_MASK_WGSL,
   halo: HALO_LINE_WGSL,
   ...Object.fromEntries(ALL_GRASS.flatMap((layer) => [
-    [`grass scatter ${layer.name}`, grassScatterWgsl(plan, layoutOf(layer))],
-    [`grass ${layer.name}`, grassDrawWgsl(plan, layoutOf(layer))],
+    [`grass scatter ${layer.name}`, grassScatterWgsl(plan, laid(plan, layer))],
+    [`grass ${layer.name}`, grassDrawWgsl(plan, laid(plan, layer))],
   ])),
   butterflies: butterflyWgsl(plan),
-  'flower scatter': flowerScatterWgsl(plan, FLOWER_LAYOUT),
-  flowers: flowerDrawWgsl(plan, FLOWER_LAYOUT),
-  'landmark scatter': landmarkScatterWgsl(plan, LANDMARK_LAYOUT),
-  landmarks: landmarkDrawWgsl(plan, LANDMARK_LAYOUT),
-  'firefly scatter': fireflyScatterWgsl(plan, FIREFLY_LAYOUT),
-  fireflies: fireflyDrawWgsl(plan, FIREFLY_LAYOUT),
-  'garden solid scatter': gardenObjectScatterWgsl(plan, SOLID_LAYERS.garden.layout),
+  'flower scatter': flowerScatterWgsl(plan, laid(plan, FLOWERS)),
+  flowers: flowerDrawWgsl(plan, laid(plan, FLOWERS)),
+  'landmark scatter': landmarkScatterWgsl(plan, laid(plan, LANDMARKS)),
+  landmarks: landmarkDrawWgsl(plan, laid(plan, LANDMARKS)),
+  'firefly scatter': fireflyScatterWgsl(plan, laid(plan, FIREFLY_LAYER)),
+  fireflies: fireflyDrawWgsl(plan, laid(plan, FIREFLY_LAYER)),
+  'garden solid scatter': gardenObjectScatterWgsl(plan, laid(plan, SOLID_LAYERS.garden.layer)),
   sight: sightWgsl({ radii: [1, 2], reaches: [100, 60], farFrom: [12, 28], each: 64, vectors: 3, argsEach: 5, casts: true }),
   'garden solids': solidDrawWgsl(plan, SOLID_LAYERS.garden.set),
-  'snow solid scatter': snowWildScatterWgsl(plan, SOLID_LAYERS.snow.layout),
+  'snow solid scatter': snowWildScatterWgsl(plan, laid(plan, SOLID_LAYERS.snow.layer)),
   'garden lamp light': lampLightWgsl(plan, SOLID_LAYERS.garden.set),
   'snow lamp light': lampLightWgsl(plan, SOLID_LAYERS.snow.set),
   'snow solids': solidDrawWgsl(plan, SOLID_LAYERS.snow.set),

@@ -1,0 +1,30 @@
+/** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. A recipe names its own paint. SUNNY_MEADOW is the paint of the first planet. */
+export type Paint = readonly [number, number, number];
+
+export interface BladePaint {
+  readonly root: Paint;
+  readonly tip: Paint;
+  readonly deepClump: Paint;
+  readonly sunnyClump: Paint;
+  readonly glow: Paint;
+}
+
+export interface MeadowPaint {
+  readonly shade: Paint;
+  readonly sunny: Paint;
+  readonly straw: Paint;
+  readonly blades: BladePaint;
+}
+
+export const SUNNY_MEADOW = {
+  shade: [0.12, 0.185, 0.04],
+  sunny: [0.27, 0.275, 0.06],
+  straw: [0.47, 0.41, 0.17],
+  blades: {
+    root: [0.5, 0.6, 0.5],
+    tip: [1.22, 1.12, 0.9],
+    deepClump: [0.72, 0.86, 0.9],
+    sunnyClump: [1.2, 1.08, 0.95],
+    glow: [1.0, 0.92, 0.34],
+  },
+} as const satisfies MeadowPaint;

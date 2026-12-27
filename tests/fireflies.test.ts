@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FIREFLY_FLOATS, FIREFLY_LAYER, FIREFLIES, fireflyLightAt, fireflyStrength } from '../src/engine/world/fireflies.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
+import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
 
@@ -25,7 +26,7 @@ test('they fly between knee and reach height and glow warm, red over green over 
 });
 
 test('the scatter writes exactly the floats the draw reads for each firefly', () => {
-  const layout = layoutOf(FIREFLY_LAYER);
+  const layout = layoutOf(FIREFLY_LAYER, PLANET.radius);
   const fields = /struct Firefly \{([^}]*)\}/.exec(fireflyScatterWgsl(firstPlan(WORLD_SEED), layout))![1]!.match(/vec4f/g)!;
   assert.equal(fields.length * 4, FIREFLY_FLOATS);
   assert.ok(fireflyDrawWgsl(firstPlan(WORLD_SEED), layout).includes('struct Firefly {'));

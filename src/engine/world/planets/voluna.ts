@@ -1,6 +1,7 @@
 /** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. */
 import { dot, normalize, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Cloudscape } from '../cloudscape.ts';
+import type { MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
@@ -167,6 +168,21 @@ export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
   rift: { borders: ['jungle', 'shore'], elements: {} },
 };
 
+export const PLATEAU_LAWN = { ground: [0.036, 0.135, 0.052], tips: [0.09, 0.27, 0.11] } as const;
+
+export const VOLUNA_MEADOW = {
+  shade: PLATEAU_LAWN.ground,
+  sunny: [0.055, 0.18, 0.07],
+  straw: PLATEAU_LAWN.tips,
+  blades: {
+    root: [0.62, 0.66, 0.62],
+    tip: [1.6, 1.5, 1.55],
+    deepClump: [0.8, 0.86, 0.9],
+    sunnyClump: [1.15, 1.1, 1.05],
+    glow: [0.45, 1, 0.5],
+  },
+} as const satisfies MeadowPaint;
+
 export const VOLUNA_SKY = {
   hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
   globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
@@ -209,6 +225,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     biome: VOLUNA_COVER,
     landforms: [level, salt.level],
     cover: { bare: [], dryness: [], cold: [], salt: [salt.cover] },
+    meadow: VOLUNA_MEADOW,
     mechanics: { gravity: 9.8 },
     hasGardens: false,
     openings: [opening],

@@ -1,6 +1,7 @@
 /** @central The recipe of the first planet. Everything that makes it that planet and no other is chosen here: its size, its terrain, what is laid over the wild ground and in which order, what the ground is covered with, and how things fall. `FIRST_PLANET_BEFORE_THE_MOUNT` is the same land before the great mountain and the salt flat came; only the giants' road is planned on it. */
 import { MOUNT, MOUNT_FORM, MOUNT_GREEN, MOUNT_STRIPES, MOUNT_WARMTH, mountOf } from '../mount.ts';
 import { add, normalize, scale, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import { SUNNY_MEADOW } from '../meadow-paint.ts';
 import type { NamedPlaces, PlanetPlan, PlanetRecipe } from '../planet-recipe.ts';
 import { SALT_COVER, SALT_LEVEL, saltView } from '../salt-flat.ts';
 import { CLEARINGS, GARDEN_MESAS } from '../sanctuary-ground.ts';
@@ -27,6 +28,7 @@ export const FIRST_PLANET: PlanetRecipe = {
   biome: BIOME,
   landforms: [SIERRAS, MOUNT_FORM, SALT_LEVEL, CLEARINGS, GARDEN_MESAS],
   cover: { bare: [SIERRA_STRIPES, MOUNT_STRIPES], dryness: [MOUNT_GREEN], cold: [MOUNT_WARMTH], salt: [SALT_COVER] },
+  meadow: SUNNY_MEADOW,
   mechanics: { gravity: 9.8 },
   hasGardens: true,
   stripes: SIERRA_AND_MOUNT,

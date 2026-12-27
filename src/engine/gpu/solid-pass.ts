@@ -15,7 +15,7 @@ import { solidDrawWgsl } from './shaders/solid-draw.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface SolidLayer {
-  readonly layout: GrassLayout;
+  readonly layer: GrassLayer;
   readonly set: SolidSet;
   readonly solids: ScatteredSolids;
   readonly scatterWgsl: (plan: PlanetPlan, layout: GrassLayout) => string;
@@ -41,7 +41,7 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
   const kinds = Object.values(set);
   const radii = meshes.map(meshRadius);
   return {
-    layout: layoutOf(layer),
+    layer,
     set,
     scatterWgsl,
     solids: {
@@ -69,7 +69,8 @@ export interface SolidPass extends GrassPass {
   readonly lights: LampLightPass;
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layout, set, solids, scatterWgsl }: SolidLayer): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer): SolidPass {
+  const layout = layoutOf(layer, plan.recipe.shape.radius);
   const scattered = createScatteredPass(device, world, {
     layout,
     scatterWgsl: scatterWgsl(plan, layout),

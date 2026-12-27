@@ -4,10 +4,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { distanceBetween, length, normalize, type Vec3 } from '../src/engine/math/index.ts';
+import { biomeWgsl } from '../src/engine/gpu/shaders/biome.wgsl.ts';
+import { grassDrawWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
+import { FLOWERS } from '../src/engine/world/flora.ts';
+import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
 import { buildPlanet, FACES, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius } from '../src/engine/world/index.ts';
 import { FIRST_PLANET_ONLY } from './support/first-planet-only.ts';
+import { LARGE } from './support/large-planet.ts';
 import { BOWL_FLOOR, IN_THE_BOWL, STRANGE } from './support/strange-planet.ts';
 
 const SEED = 11;
@@ -91,4 +96,13 @@ test('the first planet names the places that its seed gives it, and each lies on
     assert.ok(surfaceRadius(planet, up) > seaRadiusOf(planet), name);
     assert.ok(Math.abs(length(toward) - 1) < 1e-9);
   }
+});
+
+test('a meadow is as dense on a planet of any size, and wears the paint its recipe names', () => {
+  for (const { shape: { radius } } of [STRANGE, LARGE]) for (const layer of [BLADES, FLOWERS]) {
+    assert.ok(Math.abs(layoutOf(layer, radius).cellUv * radius * (Math.PI / 4) - layer.spacing) < 1e-9);
+  }
+  const plan = { recipe: STRANGE, seed: 3 };
+  assert.ok(biomeWgsl(plan).includes('const MEADOW = vec3f(0.31, 0.07, 0.42);'));
+  assert.match(grassDrawWgsl(plan, layoutOf(BLADES, STRANGE.shape.radius)), /vec3f\(0\.130*, 0\.370*, 0\.930*\)/);
 });

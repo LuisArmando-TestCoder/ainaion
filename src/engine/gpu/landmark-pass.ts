@@ -6,13 +6,12 @@ import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from './shaders/landmark.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const LANDMARK_LAYOUT = layoutOf(LANDMARKS);
-
 export function createLandmarkPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GrassPass {
+  const layout = layoutOf(LANDMARKS, plan.recipe.shape.radius);
   return createScatteredPass(device, world, {
-    layout: LANDMARK_LAYOUT,
-    scatterWgsl: landmarkScatterWgsl(plan, LANDMARK_LAYOUT),
-    drawWgsl: landmarkDrawWgsl(plan, LANDMARK_LAYOUT),
+    layout,
+    scatterWgsl: landmarkScatterWgsl(plan, layout),
+    drawWgsl: landmarkDrawWgsl(plan, layout),
     instanceFloats: LANDMARK_FLOATS,
     vertices: LANDMARK_VERTICES,
     topology: 'triangle-list',

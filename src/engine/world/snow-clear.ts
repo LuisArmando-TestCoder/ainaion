@@ -9,7 +9,7 @@ import { PLANET } from './terrain-params.ts';
 
 export const SNOW_CLEAR = { treeMetres: 9 } as const;
 
-const layout = layoutOf(SNOW_WILD_LAYER);
+const layout = layoutOf(SNOW_WILD_LAYER, PLANET.radius);
 const unitOf = (hash: number): number => (hash & 0xffff) / 65535;
 
 export function clearOfSnowWild(seed: number): Clearance {

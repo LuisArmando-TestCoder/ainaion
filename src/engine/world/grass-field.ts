@@ -117,7 +117,7 @@ function groundCovered(layout: Pick<GrassLayout, 'layer' | 'snapMetres'>, inner:
   return standing.reduce((sum, share) => sum + share, 0);
 }
 
-export function layoutOf(layer: GrassLayer, radius: number = PLANET.radius): GrassLayout {
+export function layoutOf(layer: GrassLayer, radius: number): GrassLayout {
   const snapMetres = layer.spacing * layer.snapCells;
   const reachMetres = layer.fadeEnd + snapMetres * Math.SQRT2;
   const innerMetres = Math.max(0, layer.growsFrom - snapMetres * Math.SQRT2 - 1);
@@ -133,7 +133,7 @@ export function layoutOf(layer: GrassLayer, radius: number = PLANET.radius): Gra
   };
 }
 
-export const BLADE_LAYOUT = layoutOf(BLADES);
+export const BLADE_LAYOUT = layoutOf(BLADES, PLANET.radius);
 export const CELL_UV = BLADE_LAYOUT.cellUv;
 export const SNAP_METRES = BLADE_LAYOUT.snapMetres;
 export const REACH_METRES = BLADE_LAYOUT.reachMetres;

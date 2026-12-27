@@ -1,13 +1,15 @@
+import type { Paint } from '../../world/meadow-paint.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
+const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
 const f = (value: number): string => value.toFixed(6);
 
-export function biomeWgsl({ recipe: { terrain, biome: B, cover }, seed }: PlanetPlan): string {
+export function biomeWgsl({ recipe: { terrain, biome: B, cover, meadow }, seed }: PlanetPlan): string {
   return `
 ${declaredWgsl([...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt], seed)}
-const MEADOW = vec3f(0.12, 0.185, 0.04);
-const MEADOW_SUN = vec3f(0.27, 0.275, 0.06);
-const STRAW = vec3f(0.47, 0.41, 0.17);
+const MEADOW = ${vec3(meadow.shade)};
+const MEADOW_SUN = ${vec3(meadow.sunny)};
+const STRAW = ${vec3(meadow.straw)};
 const SNOW_LATITUDE = ${f(terrain.snowLatitude)};
 const SNOW_BAND = ${f(B.snowBand)};
 const SEA_LEVEL = ${f(terrain.seaLevel)};
