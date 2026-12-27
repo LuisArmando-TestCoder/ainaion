@@ -7,7 +7,7 @@ import { add, distanceBetween, dot, length, normalize, rotateAround, scale, sub,
 import { crossingOf, opened } from '../src/engine/world/portal-crossing.ts';
 import { doorwaysOf, eyeKeptOutside, eyeThroughOpening, footOf, inPortal, passageThrough, placeIn, type Portal, PORTAL } from '../src/engine/world/portal.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
-import { bendingTable, bentAt, farLook, finestSeen, gluing, mouthOn, reachOf, WORMHOLE } from '../src/engine/world/wormhole.ts';
+import { bendingTable, bentAt, farLook, finestSeen, gluing, mouthOn, reachOf, RING, ringShown, ringTurn, WORMHOLE } from '../src/engine/world/wormhole.ts';
 
 const mouthAt = (direction: Vec3, toward: Vec3): Portal => {
   const ground = scale(normalize(direction), PLANET.radius);
@@ -104,7 +104,15 @@ test('a globe once drawn is not renewed while somebody crosses, and a small mout
 });
 
 test('the picture bends light by the same measures as the world', () => {
-  for (const measure of [WORMHOLE.tunnel, WORMHOLE.bendsUntil, WORMHOLE.bendsLessFrom, WORMHOLE.middleAbove]) assert.ok(MOUTH_WGSL.includes(measure.toFixed(4)));
+  for (const measure of [WORMHOLE.tunnel, WORMHOLE.bendsUntil, WORMHOLE.bendsLessFrom, WORMHOLE.middleAbove, RING.width, RING.turnsAtRim]) assert.ok(MOUTH_WGSL.includes(measure.toFixed(4)));
+});
+
+test('at the rim both worlds bend by one mirrored curve, and the ring has left the picture before the eye steps through', () => {
+  for (const inside of [0.99, 0.9, 0.75, 0.62]) assert.ok(Math.abs(ringTurn(inside) - ringTurn(1 / inside)) < 1e-12 && ringTurn(inside) > 0, `mirrored at ${inside}`);
+  assert.ok(ringTurn(0.8) < ringTurn(0.9) && ringTurn(0.9) < ringTurn(0.999), 'it bends more the nearer the rim');
+  assert.equal(ringTurn(0.5), 0, 'the middle, where he walks, stays clear');
+  assert.ok(Math.exp(RING.width) < WORMHOLE.bendsUntil, 'the whole ring is followed');
+  assert.deepEqual([ringShown(1, 1), ringShown(0, 3), ringShown(1, 3)], [0, 0, 1]);
 });
 
 test('light circles the mouth as in the published table of the pictures at the rim', () => {

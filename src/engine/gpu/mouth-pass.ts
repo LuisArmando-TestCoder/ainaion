@@ -2,7 +2,7 @@
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { GlobeSide } from '../world/wormhole.ts';
-import { BENDING } from '../world/wormhole.ts';
+import { BENDING, nearOpened } from '../world/wormhole.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { MOUTH, MOUTH_WGSL } from './shaders/mouth.wgsl.ts';
@@ -172,6 +172,7 @@ export function createMouthPass(device: GPUDevice, frame: GPUBuffer): MouthPass 
       put('through', shown.straight.through);
       put('middle', [...entry.origin, radius]);
       put('exitMiddle', [...exit.origin, reach]);
+      put('ring', [shown.straight.ring, shown.straight.opening, nearOpened(shown.straight.opening)]);
       put('entryRight', entry.right);
       put('entryUp', entry.up);
       put('entryNormal', entry.normal);

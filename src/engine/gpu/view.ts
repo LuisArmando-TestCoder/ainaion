@@ -163,7 +163,7 @@ export interface MouthShown {
   readonly front: Mat4;
   readonly fineness: number;
   readonly turns: number;
-  readonly straight: { readonly share: number; readonly through: Mat4 };
+  readonly straight: { readonly share: number; readonly ring: number; readonly opening: number; readonly through: Mat4 };
   readonly isUrgent: boolean;
   readonly face: (side: GlobeSide, index: number) => FrameView;
 }

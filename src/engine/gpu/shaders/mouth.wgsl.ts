@@ -1,5 +1,5 @@
 /** @central The round mouth of a wormhole as it is seen. Every pixel follows its own ray: `follow` gives its impact, and from there either the place and direction in which it comes out of the other mouth or how far it is bent on this side, exactly as bentAt in world/wormhole.ts does it. What the ray then meets is looked up in the wide view through the middle where that view reaches, and in the globe around the mouth everywhere else. The being himself is never bent around the mouth: a second one beside the first would look like a mistake. Near the rim a pixel holds a great deal of world, so there it is the mean of several rays, and copies of the world thinner than a pixel (`finestSeen`) are not followed. The hole is cut before the land is drawn and given the depth of what is seen in it afterwards, as with every other portal. */
-import { BENDING, WORMHOLE } from '../../world/wormhole.ts';
+import { BENDING, RING, WORMHOLE } from '../../world/wormhole.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 
@@ -15,6 +15,7 @@ export const MOUTH = defineStruct('Mouth', [
   { name: 'exitUp', type: 'vec4f' },
   { name: 'exitNormal', type: 'vec4f' },
   { name: 'known', type: 'vec4f' },
+  { name: 'ring', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -44,6 +45,8 @@ const MOVES_ON_ITS_OWN = 1.6;
 const NOBODY_FROM = 0.98;
 const HARDLY_TURNED = 0.0002;
 const PLAINLY_TURNED = 0.06;
+const BEFORE_THE_EYE = 0.06;
+const ALL_AROUND = 3.14159265;
 
 var<private> finest: f32 = 0.0;
 var<private> ownPixel: vec2f = vec2f(0.0);
@@ -56,6 +59,7 @@ struct Followed {
   isThrough: bool,
   isBent: bool,
   impact: f32,
+  rim: f32,
   metres: f32,
   turned: f32,
   start: vec3f,
@@ -68,7 +72,7 @@ fn mouthVertex(@builtin(vertex_index) vertex: u32) -> MouthOut {
   let offset = mouth.middle.xyz - frame.camera.xyz;
   let away = length(offset);
   let reach = mouth.middle.w * BENDS_UNTIL * 1.02;
-  if (away < reach * 1.15) {
+  if (away < reach * 1.15 || mouth.ring.y > 0.0) {
     return MouthOut(vec4f(corners[vertex], 0.5, 1.0));
   }
   let ahead = offset / away;
@@ -98,6 +102,11 @@ fn glued(v: vec3f) -> vec3f {
   return mouth.exitUp.xyz * dot(v, mouth.entryUp.xyz) + mouth.exitNormal.xyz * dot(v, mouth.entryNormal.xyz) - mouth.exitRight.xyz * dot(v, mouth.entryRight.xyz);
 }
 
+fn ringTurn(rim: f32) -> f32 {
+  let fromRim = min(abs(log(max(rim, 1e-4))) / ${f(RING.width)}, 1.0);
+  return mouth.ring.x * ${f(RING.turnsAtRim)} * pow(1.0 - fromRim, 3.0);
+}
+
 fn follow(ray: vec3f, landAt: f32) -> Followed {
   let radius = mouth.middle.w;
   let reach = mouth.exitMiddle.w;
@@ -109,11 +118,21 @@ fn follow(ray: vec3f, landAt: f32) -> Followed {
   let aside = ray + outward * falls;
   let sine = length(aside);
   let across = aside / max(sine, 1e-6);
-  let impact = away * sine;
-  if (falls <= 0.0 || impact >= BENDS_UNTIL) {
-    return Followed(false, false, impact, 0.0, 0.0, frame.camera.xyz, ray);
-  }
+  let impact = select(away * sine, BENDS_UNTIL, falls <= 0.0);
   let angle = atan2(sine, falls);
+  let ballRim = asin(1.0 / away);
+  let shownRim = mix(ballRim, ALL_AROUND, mouth.ring.y * mouth.ring.y);
+  let rim = tan(0.5 * min(angle, 3.1415)) / tan(0.5 * min(shownRim, 3.1415));
+  let isOpening = mouth.ring.y > 0.0;
+  if (isOpening && impact >= 1.0 && rim < 1.0) {
+    let tangent = metresAway * cos(ballRim);
+    let turned = angle + ringTurn(rim);
+    let onward = (mouth.through * vec4f(sin(turned) * across - cos(turned) * outward, 0.0)).xyz;
+    return Followed(true, true, impact, rim, mix(tangent, BEFORE_THE_EYE, mouth.ring.z), 0.0, (mouth.through * vec4f(frame.camera.xyz + ray * tangent, 1.0)).xyz, normalize(onward));
+  }
+  if (!isOpening && impact >= BENDS_UNTIL) {
+    return Followed(false, false, impact, impact, 0.0, 0.0, frame.camera.xyz, ray);
+  }
   let held = select(max(impact, 1.0 + finest), min(impact, 1.0 - finest), impact < 1.0);
   let bend = bentBy(held);
   if (impact < 1.0) {
@@ -126,15 +145,16 @@ fn follow(ray: vec3f, landAt: f32) -> Followed {
     let surface = max(away * falls - sqrt(max(1.0 - impact * impact, 0.0)), 0.0) * radius;
     let start = mouth.exitMiddle.xyz + radius * (cos(place) * axis + sin(place) * side);
     let straightStart = (mouth.through * vec4f(frame.camera.xyz + ray * surface, 1.0)).xyz;
-    let straightOn = (mouth.through * vec4f(ray, 0.0)).xyz;
-    return Followed(true, true, impact, surface, 0.0, mix(start, straightStart, share), normalize(mix(cos(turn) * axis + sin(turn) * side, straightOn, share)));
+    let straightOn = (mouth.through * vec4f(sin(angle + ringTurn(rim)) * across - cos(angle + ringTurn(rim)) * outward, 0.0)).xyz;
+    return Followed(true, true, impact, min(rim, impact), mix(surface, min(surface, BEFORE_THE_EYE), mouth.ring.z), 0.0, mix(start, straightStart, share), normalize(mix(cos(turn) * axis + sin(turn) * side, straightOn, share)));
   }
-  let closest = metresAway * falls;
-  let passes = smoothstep(closest, closest + 3.0 * radius, landAt);
+  let closest = max(metresAway * falls, 0.0) * (1.0 - mouth.ring.z);
+  let passes = max(smoothstep(closest, closest + 3.0 * radius, landAt), mouth.ring.z);
+  let pressed = angle - ALL_AROUND + (ALL_AROUND - angle) * (ALL_AROUND - ballRim) / max(ALL_AROUND - shownRim, 1e-3);
   let faces = smoothstep(0.0, ${f(WORMHOLE.facesFully)}, falls);
-  let turnedBy = faces * passes * mouth.known.y * reach * (1.0 - smoothstep(${f(WORMHOLE.bendsLessFrom)}, BENDS_UNTIL, impact)) * bend.y;
+  let turnedBy = passes * pressed + faces * passes * mouth.known.y * (reach * (1.0 - smoothstep(${f(WORMHOLE.bendsLessFrom)}, BENDS_UNTIL, impact)) * bend.y + ringTurn(rim));
   let turned = angle - turnedBy;
-  return Followed(false, turnedBy > HARDLY_TURNED, impact, closest, turnedBy, frame.camera.xyz + ray * closest, sin(turned) * across - cos(turned) * outward);
+  return Followed(false, turnedBy > HARDLY_TURNED, impact, select(impact, rim, isOpening), max(closest, BEFORE_THE_EYE), turnedBy, frame.camera.xyz + ray * closest, sin(turned) * across - cos(turned) * outward);
 }
 
 fn finestSeen(pixel: vec2f, ray: vec3f) -> f32 {
@@ -173,7 +193,7 @@ fn seenBeyond(seen: Followed) -> vec4f {
   let uv = shown.xy / max(shown.w, 1e-3) * vec2f(0.5, -0.5) + 0.5;
   let globe = inGlobe(farGlobe, at, mouth.exitMiddle.xyz);
   let front = textureSampleLevel(farFront, smoothly, clamp(uv, vec2f(0.002), vec2f(0.998)), 0.0);
-  let share = select(0.0, insideBy(uv), shown.w > 0.05);
+  let share = select(0.0, mix(insideBy(uv), 1.0, mouth.ring.z * f32(all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)))), shown.w > 0.05);
   if (mouth.known.x >= 1.0) {
     return mix(globe, front, share);
   }
@@ -195,7 +215,7 @@ fn seenAround(seen: Followed) -> vec4f {
   let straight = normalize(at - frame.camera.xyz);
   let offset = frame.camera.xyz - mouth.middle.xyz;
   let clears = length(cross(straight, offset)) / mouth.middle.w;
-  let isBehind = depth <= back.z / max(back.w - mouth.middle.w, 1e-3);
+  let isBehind = depth <= back.z / max((back.w - mouth.middle.w) * (1.0 - mouth.ring.z), 1e-3);
   let share = select(0.0, insideBy(uv) * smoothstep(1.0, 1.06, clears), shown.w > 0.05 && isBehind);
   let picture = textureSampleLevel(nearPicture, smoothly, inside, 0.0);
   let own = textureLoad(nearPicture, vec2i(ownPixel), 0);
@@ -228,7 +248,7 @@ struct Hole {
 fn mouthHole(in: MouthOut) -> Hole {
   let ray = rayThrough(in.clip.xy);
   let seen = follow(ray, FAR_OFF);
-  if (!seen.isThrough) {
+  if (!seen.isThrough || seen.impact >= 1.0) {
     discard;
     return Hole(vec4f(0.0), 0.0);
   }
@@ -239,7 +259,7 @@ fn mouthHole(in: MouthOut) -> Hole {
 fn mouthDepth(in: MouthOut) -> @builtin(frag_depth) f32 {
   let ray = rayThrough(in.clip.xy);
   let seen = follow(ray, FAR_OFF);
-  if (!seen.isThrough || textureLoad(sceneColor, vec2i(in.clip.xy), 0).r >= 0.0) {
+  if (!seen.isThrough || seen.impact >= 1.0 || textureLoad(sceneColor, vec2i(in.clip.xy), 0).r >= 0.0) {
     discard;
     return 0.0;
   }
@@ -270,7 +290,7 @@ fn mouthFragment(in: MouthOut) -> Shown {
     return Shown(vec4f(0.0), 0.0);
   }
   var colour = vec4f(0.0);
-  if (abs(seen.impact - 1.0) > 0.25) {
+  if (abs(seen.rim - 1.0) > 0.25) {
     colour = colourOf(ray, landAt);
   } else {
     let beside = array<vec2f, 4>(vec2f(0.125, 0.375), vec2f(0.375, -0.125), vec2f(-0.125, -0.375), vec2f(-0.375, 0.125));
@@ -283,7 +303,7 @@ fn mouthFragment(in: MouthOut) -> Shown {
     }
     colour /= weight;
   }
-  let mark = select(min(colour.a, 1.0), mix(1.0, MOVES_ON_ITS_OWN, 1.0 - smoothstep(1.2, BENDS_UNTIL, seen.impact)), colour.a > 0.98);
+  let mark = select(min(colour.a, 1.0), mix(1.0, MOVES_ON_ITS_OWN, max(1.0 - smoothstep(1.2, BENDS_UNTIL, seen.impact), mouth.ring.z)), colour.a > 0.98);
   return Shown(vec4f(max(colour.rgb, vec3f(0.0)), mark), depthAt(seen.metres, ray));
 }
 `;

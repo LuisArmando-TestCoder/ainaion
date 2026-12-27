@@ -1,4 +1,4 @@
-/** @central The round mouths of wormholes and how light travels through them, after James, von Tunzelmann, Franklin and Thorne, "Visualizing Interstellar's Wormhole" (2015). Space around a mouth is their three-parameter shape: a throat of one radius, a tunnel of some length, and a flare whose width says how strongly light is bent outside. A ray keeps its impact `b`, its closest distance to the middle in radii: below 1 it falls through to the other world, above 1 it swings around and stays, and close to 1 it circles many times, so the rim holds the whole of both worlds over and over. `bendingTable` measures the flare's part once, by stepping along the true path; the tunnel's part is exact. Those copies never end, but a screen does: `finestSeen` tells how near the rim a pixel can still tell them apart, and closer than that no ray is followed any further. Whoever looks away from the mouth sees the land unbent: the bending fades to nothing before the view is square to it, also right beside the ball and when looking out of it. The two mouths are one ball glued to another as in a mirror, `gluing`, so what goes in on one side comes out facing outward. The tunnel and the flare draw in when anybody comes near (`reachOf`), until at the surface the mouth is a plain opening: that is where being and camera step across, and nothing jumps. When the being is close and the eye looks in after him, `straightness` turns the bent picture into what a flat door would show, so the half of him beyond stands exactly where the half on this side ends. It does so early for an eye that follows him in, and only at the last step for an eye that watches from the side, so a ball he merely walks past stays a ball. */
+/** @central The round mouths of wormholes and how light travels through them, after James, von Tunzelmann, Franklin and Thorne, "Visualizing Interstellar's Wormhole" (2015). Space around a mouth is their three-parameter shape: a throat of one radius, a tunnel of some length, and a flare whose width says how strongly light is bent outside. A ray keeps its impact `b`, its closest distance to the middle in radii: below 1 it falls through to the other world, above 1 it swings around and stays, and close to 1 it circles many times, so the rim holds the whole of both worlds over and over. `bendingTable` measures the flare's part once, by stepping along the true path; the tunnel's part is exact. Those copies never end, but a screen does: `finestSeen` tells how near the rim a pixel can still tell them apart, and closer than that no ray is followed any further. Whoever looks away from the mouth sees the land unbent: the bending fades to nothing before the view is square to it, also right beside the ball and when looking out of it. The two mouths are one ball glued to another as in a mirror, `gluing`, so what goes in on one side comes out facing outward. The tunnel and the flare draw in when anybody comes near (`reachOf`), until at the surface the mouth is a plain opening: that is where being and camera step across, and nothing jumps. When the being is close and the eye looks in after him, `straightness` turns the bent picture into what a flat door would show, so the half of him beyond stands exactly where the half on this side ends. Around that clear middle both worlds go on bending in one ring, `ringTurn`: a ray that passes just inside the rim at `b` and one that passes just outside at `1 / b` are a mirrored pair and turn by the same angle, the first outward into the world beyond, the second inward around the ball, so one world is drawn in where the other is pressed out. The ring leaves the picture together with the rim as the eye steps through (`ringShown`). The straightening comes early for an eye that follows him in, and only at the last step for an eye that watches from the side, so a ball he merely walks past stays a ball. */
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { inPortal, metresAwayFrom, portalOn, type Portal } from './portal.ts';
@@ -134,6 +134,27 @@ export function straightness(door: Portal, eye: Vec3, being: Vec3 | 'beyond'): n
   const follows = smoothstep(STRAIGHT.aside, STRAIGHT.behind, facing);
   const bentFrom = STRAIGHT.bentFromAside + (STRAIGHT.bentFrom - STRAIGHT.bentFromAside) * follows;
   return smoothstep(0, STRAIGHT.edgeOn, facing) * (1 - smoothstep(STRAIGHT.within, bentFrom, metresAwayFrom(door, being)));
+}
+
+export const RING = { width: 0.5, turnsAtRim: 1.9, leavesBelow: 0.35 } as const;
+
+export function ringTurn(impact: number): number {
+  const fromRim = Math.min(Math.abs(Math.log(impact)) / RING.width, 1);
+  return RING.turnsAtRim * (1 - fromRim) ** 3;
+}
+
+export function ringShown(straight: number, radiiAway: number): number {
+  return straight * smoothstep(0, RING.leavesBelow, radiiAway - 1);
+}
+
+export const MOUTH_OPENS = { from: 0.05, until: 3.2, nearFirst: 0.15, doneBefore: 0.4 } as const;
+
+export function openingAt(beyondMetres: number, eyeMetres: number): number {
+  return Math.max(smoothstep(MOUTH_OPENS.from, MOUTH_OPENS.until, beyondMetres), 1 - smoothstep(MOUTH_OPENS.doneBefore, 2 * MOUTH_OPENS.doneBefore + 0.4, eyeMetres));
+}
+
+export function nearOpened(opening: number): number {
+  return smoothstep(0, MOUTH_OPENS.nearFirst, opening);
 }
 
 export type GlobeSide = 'near' | 'far';
