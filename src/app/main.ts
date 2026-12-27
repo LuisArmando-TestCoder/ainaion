@@ -497,7 +497,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const passage = rootsRoom.passInto(caveRoom.door, planRoots().pass);
   const areRootsOpen = (): boolean => highland.isOpen() && renderer.areRootsOpen();
   const cavesDoor = (): PortalPair | null => (caverns.isOpen() && renderer.areCavesOpen() && areRootsOpen() ? passage : null);
-  const riftDoor = (): PortalPair | null => (areRootsOpen() ? rootsRoom.pair : null);
+  const riftDoor = (): PortalPair | null => (caverns.isOpen() && renderer.isRiftOpen() ? rootsRoom.pair : null);
   const archedWays = (): readonly OpenWay[] => [sanctuaries.pair(), making.pair(), riftDoor()];
   const openWays = (here: Vec3): readonly OpenWay[] => [gardenPairNear(doors, here), wendigosDoor(), cavesDoor(), ...archedWays()];
   const pairInPlay = (): PortalPair | null => {
@@ -740,6 +740,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const beyondRift = voluna.recipe.places(seed);
   const isBeyondRift = (place: CheatPlace | undefined): place is CheatPlace => place !== undefined && beyondRift[place] !== undefined;
+  const leadsIntoCaves = (place: CheatPlace | undefined): place is 'cave' | 'gallery' => place === 'cave' || place === 'gallery';
   let awaitedPlace: CheatPlace | undefined;
   const watchHomecoming = (parentIndex: number): boolean => {
     const { at, heading: way } = giants.each[parentIndex]!.trail(HOMECOMING.behindMetres);
@@ -776,12 +777,17 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     input.lookTo(0, CAVE_PLAY.lookUp);
     return true;
   };
-  const enterCaves = (place: CheatPlace): boolean => {
+  const standpointAt = (place: CheatPlace): Standpoint | undefined => {
+    if (place === 'cave') return cavePlay.firstCave(caveRoom);
+    if (place === 'gallery') return cavePlay.galleryDoor(caveRoom);
     const named = beyondRift[place];
-    const there = !named ? cavePlay.galleryDoor(caveRoom) : highland.isOpen() ? standpointOn(named) : undefined;
+    return named && highland.isOpen() ? standpointOn(named) : undefined;
+  };
+  const enterCaves = (place: CheatPlace): boolean => {
+    const there = standpointAt(place);
     if (!there) return standBeforeRift();
     perchAt(there.at, there.facing);
-    input.lookTo(0, named?.pitch ?? CAVE_PLAY.lookUp);
+    input.lookTo(0, beyondRift[place]?.pitch ?? CAVE_PLAY.lookUp);
     return true;
   };
   let isEveryoneBack = false;
@@ -791,7 +797,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (life) lifeRecorder.resumeLittleGiant(life);
     isEveryoneBack = true;
     openRoots().catch(failed);
-    if (awaitedPlace === 'gallery') enterCaves('gallery');
+    if (leadsIntoCaves(awaitedPlace)) enterCaves(awaitedPlace);
     if (awaitedPlace === 'little-giant') visitLittleGiant();
     if (!isBeyondRift(awaitedPlace)) awaitedPlace = undefined;
   });
@@ -811,7 +817,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
-        awaitedPlace = ((place === 'gallery' || place === 'little-giant') && !caverns.isOpen()) || (isBeyondRift(place) && !highland.isOpen()) ? place : undefined;
+        awaitedPlace = ((leadsIntoCaves(place) || place === 'little-giant') && !caverns.isOpen()) || (isBeyondRift(place) && !highland.isOpen()) ? place : undefined;
         ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
@@ -840,7 +846,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
           return true;
         }
         if (place === 'rift') return standBeforeRift();
-        if (isBeyondRift(place) || place === 'gallery') return enterCaves(place);
+        if (isBeyondRift(place) || leadsIntoCaves(place)) return enterCaves(place);
         if (place === 'little-giant') return visitLittleGiant();
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {

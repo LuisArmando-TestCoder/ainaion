@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createCavePlay } from '../src/app/caves/cave-play.ts';
 import { caveAirOf, caveEchoOf, NO_ECHO } from '../src/app/audio/cave-voice.ts';
 import { type EchoMix } from '../src/app/audio/enclosed-echo.ts';
 import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
@@ -359,4 +360,15 @@ test('the floating book is walked around, and once it is taken its place is open
   assert.ok(Math.abs(heightAt(1)) < 0.01, 'the floor beside it is free');
   isFloating = false;
   for (let x = -1.5; x <= 1.5; x += 0.1) assert.ok(Math.abs(heightAt(x)) < 0.01, `something unseen stands ${x.toFixed(1)} m from its place`);
+});
+
+test('the menu sets one down in the first cave, on its floor and looking along it, as soon as the caves are open', () => {
+  assert.equal(createCavePlay(shape, createCaverns(space, shape, gallery)).firstCave(space), undefined);
+  const { at, facing } = createCavePlay(shape, caverns).firstCave(space)!;
+  const [first] = plan.places;
+  const [x, y, z] = space.localOf(at);
+  assert.ok(caverns.holds(at) && Math.abs(y - first!.at[1]) < 1, `${[x, y, z]}`);
+  assert.ok(Math.hypot(x - first!.at[0], z - first!.at[2]) <= first!.long + first!.radius);
+  assert.ok(isCaveAir(floor, x, y + 1.7, z));
+  assert.ok(dot(facing, sub(space.worldOf(first!.at), at)) > 0);
 });

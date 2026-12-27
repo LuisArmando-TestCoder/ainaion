@@ -15,7 +15,6 @@ import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { volunaRifts, volunaTrails } from './voluna-ways.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
-import { planRoots } from '../roots/root-plan.ts';
 import { FAR_PLAIN, PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
 import { LAND_CLOSES, LAND_CLOSES_FROM, SEEN_UNTIL } from '../roots/surface-light.ts';
 import type { SaltLand } from '../salt-land.ts';
@@ -298,16 +297,12 @@ export const VOLUNA_CLOUDS: Cloudscape = {
   thickness: 0.09,
 };
 
-export const CAVE_VIEW = { before: 12, pitch: 0.04 } as const;
-
 function placesIn(rift: Frame): NamedPlaces {
   const surface = Object.entries(SURFACE_VIEWS).map(([name, { stands: [x, z], faces: [toX, toZ], looksUp }]) => {
     const up = wayTo(rift, x, z);
     return [name, { up, toward: normalize(tangentPart(sub(wayTo(rift, toX, toZ), up), up)), pitch: looksUp }] as const;
   });
-  const [x, y, z] = planRoots().pass;
-  const up = wayTo(rift, x, z - CAVE_VIEW.before);
-  return { ...Object.fromEntries(surface), cave: { up, toward: normalize(tangentPart(rift.inward, up)), pitch: CAVE_VIEW.pitch, above: y - SALAR.level } };
+  return Object.fromEntries(surface);
 }
 
 function forestEdgeIn(rift: Frame, { cover }: Pick<SaltLand, 'cover'>, level: Reshape, seed: number): NamedPlaces {

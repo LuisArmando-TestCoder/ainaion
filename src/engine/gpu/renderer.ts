@@ -134,6 +134,7 @@ export interface Renderer {
   readonly openCaves: (load: CaveLoad) => void;
   readonly areCavesOpen: () => boolean;
   readonly openRoots: (load: RootLoad) => void;
+  readonly isRiftOpen: () => boolean;
   readonly areRootsOpen: () => boolean;
   readonly carry: (passage: Passage) => void;
   readonly settleGas: (seconds: number) => void;
@@ -364,7 +365,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     if (name === 'trees') return shelf.isFull();
     if (name === 'woods') return woodShelf.held() !== undefined;
     if (name === 'caves') return caves.isFilled();
-    if (name === 'stone roots') return roots.isFilled();
     return name !== 'rocks' || rockShelf.isFull();
   };
 
@@ -418,7 +418,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     },
     areCavesOpen: () => hasArrived('caves') && hasArrived('cave mouth'),
     openRoots: roots.fill,
-    areRootsOpen: () => hasArrived('stone roots'),
+    isRiftOpen: () => hasArrived('stone roots') && hasArrived('cave mouth'),
+    areRootsOpen: () => hasArrived('stone roots') && roots.isFilled(),
     carry: finish.carry,
     settleGas: whales.settle,
     showRays: whales.showRays,

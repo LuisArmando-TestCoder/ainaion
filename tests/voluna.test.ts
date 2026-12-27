@@ -8,7 +8,7 @@ import { rootsAirWgsl, ROOTS_LOOK, rootsStoneWgsl } from '../src/engine/gpu/shad
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
-import { isClosingFrom, LAND_CLOSES, PLATEAU, SEEN_UNTIL, buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { isClosingFrom, LAND_CLOSES, PLATEAU, SEEN_UNTIL, buildPlanet, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { WOOD_MIST } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
@@ -117,9 +117,6 @@ test('its named places lie where the menu sets one down, and its sky hangs over 
     const place = recipe.places(SEED)[name]!;
     assert.ok(distanceBetween(normalize(at), place.up) < 1e-9 && dot(facing, place.toward) > 0.98, name);
   }
-  const { up: before, above } = recipe.places(SEED).cave!;
-  const [passX, passY, passZ] = planRoots().pass;
-  assert.ok(distanceBetween(scale(before, recipe.shape.radius + above!), space.worldOf([passX, passY, passZ - CAVE_VIEW.before])) < 0.01);
   const [x, y, z] = VOLUNA_SKY.globe.toward;
   const { toward } = recipe.sky!.globe;
   assert.ok([dot(toward, RIFT.across) - x, dot(toward, RIFT.up) - y, dot(toward, RIFT.inward) - z].every((apart) => Math.abs(apart) < 1e-9));

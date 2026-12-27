@@ -61,6 +61,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
   const nearby = Math.cos(near / radius);
   const outcrop = new Map<number, number>();
   let isRaised = false;
+  let ground: RootGround | undefined;
   const cornerAt = (column: number, row: number): number => {
     const key = (row + 512) * 1024 + column + 512;
     const known = outcrop.get(key);
@@ -73,6 +74,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     if (!isRaised) return land;
     const [x, , z] = space.riftLocalOf(scale(normalize(direction), length(space.riftFoot)));
     if (Math.hypot(x, z) > HIGHLAND.outcrop.reach) return land;
+    if (!ground && Math.abs(x) < RIFT.wide && z > RIFT.ball.onLand - RIFT.holdsBack) return land + wall;
     const [u, v] = [x / HIGHLAND.outcrop.cell, z / HIGHLAND.outcrop.cell];
     const [column, row] = [Math.floor(u), Math.floor(v)];
     const [a, b, c, d] = [cornerAt(column, row), cornerAt(column + 1, row), cornerAt(column, row + 1), cornerAt(column + 1, row + 1)];
@@ -83,7 +85,6 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const isInDoorway = z > -RIFT.doorway && height < riftSill(z) + HIGHLAND.outcrop.startsAt / 2;
     return isInDoorway ? raised : Math.max(land, raised);
   };
-  let ground: RootGround | undefined;
   let trunks: Trunks = layTrunks(new Float32Array());
   let here: Vec3 = space.up;
   let isInside = false;

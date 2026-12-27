@@ -4,7 +4,7 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
-import { CAVE_SITE, layRootGround, PLANET, RIFT, rootSpace, shapeRoots } from '../src/engine/world/index.ts';
+import { CAVE_SITE, layRootGround, PLANET, RIFT, rootSpace, shapeRoots, WORMHOLE } from '../src/engine/world/index.ts';
 
 const shape = shapeRoots();
 const ground = layRootGround(hurried(skinRootsPatiently(shape)));
@@ -105,6 +105,18 @@ test('the cleft lets the being walk from the land into the portal and its stone 
     if (opens) assert.ok(Math.abs(y) < 0.12, `he stands ${y.toFixed(2)} m off the threshold`);
     assert.equal(z > RIFT.ball.onLand, opens, `starting ${across} m aside he reaches ${z.toFixed(1)}`);
   }
+});
+
+test('until the land beyond is laid the portal stands there, and the cleft holds the being before it', () => {
+  const unlaid = createHighland(space);
+  unlaid.raise();
+  const start = add(space.riftFoot, scale(space.inward, -9));
+  const level = PLANET.radius - CAVE_SITE.sill.above;
+  const simulation = createSimulation({ under: () => ({ radius: level }), sea: 0 }, scale(normalize(start), level), heading(0, 1, start), undefined, undefined, undefined, undefined, withHighland(noCaves, unlaid));
+  for (let tick = 0; tick < 60 * 9; tick++) simulation.step({ forward: PACES.walk, turn: 0 }, TICK);
+  const [, y, z] = space.riftLocalOf(simulation.walker().position);
+  assert.ok(z < RIFT.ball.onLand - WORMHOLE.radius && z > RIFT.ball.onLand - RIFT.holdsBack - 1.5, `he stands at ${z.toFixed(1)}`);
+  assert.ok(Math.abs(y) < 1.5, `he stands ${y.toFixed(1)} m above the threshold`);
 });
 
 test('the pass joins the end of the hall to the way into the caves', () => {

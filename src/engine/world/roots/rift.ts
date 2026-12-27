@@ -21,6 +21,7 @@ export const RIFT = {
   awakens: 160,
   seenFrom: 19,
   lookUp: 0.09,
+  holdsBack: 2.6,
   keepsFromCaves: 60,
   bare: 6.5,
 } as const;

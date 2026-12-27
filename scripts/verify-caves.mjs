@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale } from '../src/engine/math/vec3.ts';
+import { planRoots } from '../src/engine/world/index.ts';
 
 const [folder] = process.argv.slice(2);
 const [CAVES, ROOTS] = [3000, 4000];
@@ -11,6 +12,7 @@ const SIZE = folder ? { width: 640, height: 360 } : { width: 160, height: 90 };
 const EYES_ASIDE = 0.75;
 const STEP_SECONDS = 0.4;
 const MOST_STEPS = 28;
+const BEFORE_PASS = 12;
 const HALL_STEPS = 90;
 const DARKEST = 40;
 const LOADING_MILLISECONDS = 900000;
@@ -74,10 +76,17 @@ try {
   const isInCaves = (height) => height > CAVES && height < ROOTS;
   const onLand = (x, y, z) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   await walk('cliff', onLand(0, 0, -2.5), 1, (height) => height > CAVES, false);
-  await page.evaluate(() => window.ainaion.roots().open());
   await choose('cave');
-  if (!((await heightNow()) > ROOTS)) failures.add('the menu does not lead to the pass under the stone roots');
-  await walk('in', undefined, 1, isInCaves);
+  await picture('cave');
+  if (!isInCaves(await heightNow())) failures.add('the menu does not lead into the first cave');
+  const roots = await page.evaluate(async () => {
+    const { open, ...space } = window.ainaion.roots();
+    await open();
+    return space;
+  });
+  const [passX, passY, passZ] = planRoots().pass;
+  const beforePass = scale(normalize(add(scale(roots.up, roots.radius), add(scale(roots.across, passX), scale(roots.inward, passZ - BEFORE_PASS)))), roots.radius + passY + 0.4);
+  await walk('in', beforePass, 1, isInCaves);
   const inside = add(scale(up, 3200), scale(inward, 2.5));
   await walk('out', inside, -1, (height) => height > ROOTS);
   const inHall = (z) => scale(normalize(add(scale(up, radius), add(scale(across, gallery[0]), scale(inward, gallery[2] + z)))), radius + gallery[1]);
