@@ -19,6 +19,7 @@ export interface WorldResources {
   readonly castingGroup: GPUBindGroup;
   readonly showSandBed: (bed: number) => void;
   readonly frame: GPUBuffer;
+  readonly wind: GPUTextureView;
   readonly ripples: GPUBuffer;
   readonly dug: GPUTexture;
   readonly casters: GPUBuffer;
@@ -108,6 +109,7 @@ export function createWorldResources(device: GPUDevice, planet: PlanetPlan, fram
         shown = bed;
       },
       frame,
+      wind: wind.view,
       ripples,
       dug,
       casters,

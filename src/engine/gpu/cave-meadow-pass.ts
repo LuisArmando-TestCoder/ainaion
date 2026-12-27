@@ -22,9 +22,9 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
   const put = (name: string, values: readonly number[]): void => data.set(values, ROOTS_FRAME.offsets[name]);
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('inward', [...space.inward, CAVE_MEADOW.shades]);
-  const ownLayout = device.createBindGroupLayout({ label, entries: [0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' as const } })) });
+  const ownLayout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' as const } })), { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' as const } }] });
   const tuftLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }] });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 5, resource: world.wind }] });
   const module = device.createShaderModule({ label, code: ROOTS_GRASS_WGSL });
   const grass = renderPipeline(device, {
     label,

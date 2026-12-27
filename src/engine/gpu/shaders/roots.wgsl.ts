@@ -9,6 +9,9 @@ import { ROOT_SPACE } from '../../world/roots/root-space.ts';
 import { ALOFT } from '../../world/roots/surface-light.ts';
 import { mirroredRayWgsl } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
+import { WIND_WGSL } from '../../world/wind.wgsl.ts';
+import { PLANET } from '../../world/terrain-params.ts';
+import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -41,6 +44,7 @@ export const ROOTS_LOOK = {
   moss: [0.024, 0.08, 0.042],
   lawn: [0.036, 0.135, 0.052],
   tips: [0.09, 0.27, 0.11],
+  wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
@@ -80,7 +84,16 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(2) var grain: texture_3d<f32>;
 @group(0) @binding(3) var grainSampler: sampler;
 @group(0) @binding(4) var carved: texture_2d<f32>;
+@group(0) @binding(5) var windField: texture_2d<f32>;
 ${CUT_WGSL}
+${WIND_WGSL}
+fn rootsWind(local: vec3f) -> vec3f {
+  let centre = frame.windCentre.xyz;
+  let over = normalize(roots.up.xyz * roots.up.w + roots.across.xyz * local.x + roots.inward.xyz * local.z);
+  let flow = windOver(normalize(centre + (over - centre) * ${f(ROOT_SPACE.radius / PLANET.radius)}));
+  return vec3f(dot(flow, roots.across.xyz), 0.0, dot(flow, roots.inward.xyz)) * ${f(ROOTS_LOOK.wind.gain)} * mix(${f(ROOTS_LOOK.wind.inRift)}, 1.0, smoothstep(${f(GORGE.rim - ROOTS_LOOK.wind.sinks)}, ${f(GORGE.rim)}, local.y));
+}
+
 const FLAT_WITHIN = ${f(ROOT_SPACE.round[0])};
 const ROUND_FROM = ${f(ROOT_SPACE.round[1])};
 fn spreadAt(turn: f32) -> f32 {
@@ -300,6 +313,7 @@ struct BladeOut {
   @location(3) @interpolate(flat) day: f32,
 }
 
+${plantMotionWgsl(PLANT_GAITS.blade)}
 @vertex
 fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32) -> BladeOut {
   let tuft = tufts[index];
@@ -314,13 +328,13 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let shown = (1.0 - smoothstep(kept * 0.75, kept, tuft.own.w)) * (1.0 - smoothstep(${f(grass.seen * 0.7)}, ${f(grass.seen)}, away));
   let trodden = smoothstep(0.0, 1.0, length((tuft.at.xyz - ${vec3([PASS[0], PASS[1], PASS[2]])}) * vec3f(1.4, 0.6, 1.0)) / 7.0);
   let tall = mix(0.18, 1.0, trodden) * ${f(grass.tall)} * tuft.own.x * (0.6 + 0.7 * own) * shown;
-  let sway = sin(frame.camera.w * 0.8 + tuft.at.x * 0.35 + tuft.at.z * 0.3) * 0.1 + 0.05 * sin(frame.camera.w * 2.1 + own * 30.0);
   let apart = tuft.at.xz - roots.being.xz;
   let pressed = (1.0 - smoothstep(0.1, 0.5, length(apart))) * (1.0 - smoothstep(0.1, 0.6, abs(tuft.at.y - roots.being.y)));
-  let lean = (0.25 + 0.5 * own + sway) * corner.y * corner.y;
+  let lean = (0.25 + 0.5 * own) * corner.y * corner.y;
+  let blown = (leanInWind(rootsWind(tuft.at.xyz), frame.camera.w, own, windWave(tuft.at.xyz, frame.camera.w)) + partFrom(roots.being.xyz, tuft.at.xyz, vec3f(0.0, 1.0, 0.0))) * corner.y * corner.y * tall;
   let wide = ${f(grass.wide)} * (1.0 + away * ${f(grass.widens)}) * (0.8 + 0.5 * own);
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
-  let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
+  let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + blown + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
   return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), select(caveGlow(tuft.at.xyz) + litFromAbove(vec3f(0.0, 1.0, 0.0), tuft.at.xyz, 1.0) * ${f(ROOTS_LOOK.sun.onGrass)}, ${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0)), roots.inward.w > 0.0), select(1.0, dayUnderground(tuft.own.z), roots.inward.w > 0.0));
 }
