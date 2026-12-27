@@ -6,6 +6,7 @@ import { smoothstep } from '../../math/smoothstep.ts';
 
 export interface Site {
   readonly x: number;
+  readonly y?: number;
   readonly z: number;
   readonly toTrail: number;
   readonly toTrunk: number;
@@ -33,7 +34,7 @@ export interface Ground {
 export const near = (what: 'toTrail' | 'toTrunk', full: number, none: number): Liking => (site) => 1 - smoothstep(full, none, site[what]);
 export const awayFrom = (what: 'toTrail' | 'toTrunk', none: number, full: number): Liking => (site) => smoothstep(none, full, site[what]);
 export const likes = (what: 'light' | 'wet', best: number, tolerates: number): Liking => (site) => Math.exp(-(((site[what] - best) / tolerates) ** 2));
-export const inDrifts = (metres: number, share: number, seed: number): Liking => ({ x, z }) => smoothstep(0.16 - share * 0.4, 0.3 - share * 0.4, gradientNoise3(x / metres, 0.5, z / metres, seed));
+export const inDrifts = (metres: number, share: number, seed: number): Liking => ({ x, y = metres / 2, z }) => smoothstep(0.16 - share * 0.4, 0.3 - share * 0.4, gradientNoise3(x / metres, y / metres, z / metres, seed));
 
 export const pleases = (likings: readonly Liking[], site: Site): number => likings.reduce((share, liking) => (share > 0 ? share * liking(site) : 0), 1);
 

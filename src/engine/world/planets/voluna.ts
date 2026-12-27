@@ -6,6 +6,7 @@ import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
 import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
 import { smoothstep } from '../noise.ts';
+import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { planRoots } from '../roots/root-plan.ts';
 import { PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
@@ -116,13 +117,25 @@ interface Plateau {
   readonly opening: Reading;
 }
 
-function plateauIn({ across, up, inward }: Frame): Plateau {
-  const metresOut = (direction: Vec3): number => {
+export const WOODS_BEYOND = { from: 12, full: 90 } as const;
+
+function metresOutOf({ across, up, inward }: Frame): (direction: Vec3) => number {
+  return (direction) => {
     const rise = dot(direction, up);
     if (rise < 0.5) return FAR_SIDE;
     const [x, z] = [across, inward].map((axis, index) => Math.abs((dot(direction, axis) / rise) * PLATEAU_BALL - MIDDLE[index]!) - HALF[index]!) as [number, number];
     return Math.max(x, z);
   };
+}
+
+export function woodsBeyond(rift: Frame): (up: Vec3) => number {
+  const metresOut = metresOutOf(rift);
+  return (up) => smoothstep(WOODS_BEYOND.from, WOODS_BEYOND.full, metresOut(up));
+}
+
+function plateauIn(rift: Frame): Plateau {
+  const { across, up, inward } = rift;
+  const metresOut = metresOutOf(rift);
   const { overWater, rises, risesOver, wildFrom, wildAt, opensWithin } = PLATEAU;
   const levelled = (height: number, direction: Vec3): number => {
     const out = metresOut(direction);
@@ -232,6 +245,6 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clouds: VOLUNA_CLOUDS,
     sky: skyIn(rift, VOLUNA_SKY),
     places: () => places,
-    biomes: VOLUNA_BIOMES,
+    biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

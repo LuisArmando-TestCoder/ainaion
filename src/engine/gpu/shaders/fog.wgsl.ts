@@ -4,6 +4,7 @@ import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { VALLEY_LID_WGSL } from '../valley-mist.ts';
 import { VALLEY_MIST } from './valley-mist-look.ts';
+import { woodMistWgsl } from './wood-mist.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { FOG } from './fog-look.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
@@ -44,6 +45,7 @@ ${STANDING_SHADOW_WGSL}
 ${CLOUD_SHADE_WGSL}
 ${EVENING_SKY_WGSL}
 ${VALLEY_LID_WGSL}
+${woodMistWgsl(plan)}
 const FOG_SLICES = ${FOG.slices};
 
 fn sliceMetres(slice: f32) -> f32 {
@@ -106,7 +108,7 @@ fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
     let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
     let wooded = below * woodedAt(p, near);
     let pooled = select(0.0, pooling * pooledAt(origin + direction * 0.5 * (near + far), entered + near, billow), pooling > 0.0);
-    let density = pooled * max(billow, 0.0) + (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
+    let density = pooled * max(billow, 0.0) + (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + woodMistAt(p, entered + near) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
     let kept = exp(-density * (far - near));
     if (transmittance * (1.0 - kept) > 0.0002) {
       let leaves = leavesPassed(origin, direction, near, far, offset);

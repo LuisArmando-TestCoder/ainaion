@@ -7,12 +7,12 @@ import { GRASS } from '../../src/engine/world/grass-field.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { clumpsOf, crownsThatKeepApart, type Flat, FOREST_DENSITY, FOREST_DRESS, landingOf, perSquareMetre, toSegment, tubePoint } from '../../src/engine/world/woodland/index.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
-import { createParts, type Paint, type Parts } from './parts.ts';
-import { GROW, PAINTS } from './plants.ts';
-import { growCrown, layLog, layStone, raiseTrunk, type Trunk } from './trees.ts';
+import { createParts, type Paint, type Parts } from '../../src/engine/mesh/woodland/parts.ts';
+import { GROW, PAINTS } from '../../src/engine/mesh/woodland/plants.ts';
+import { growCrown, layLog, layStone, raiseTrunk, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
 import { cellAt, FALLS, HALF, POOL, riverPoints, toPool, toRiver, VALLEY, valleyHeight, watersideOf, toWater } from './valley-land.ts';
 import { GLADE, GOLDEN, LEDGE, LOG, OVERLOOK, planValley, SHORE, type ValleyPlan } from './valley-plan.ts';
-import { GROWN, picked, TINTS, toned } from './valley-plants.ts';
+import { GROWN, picked, TINTS, toned } from '../../src/engine/mesh/woodland/valley-plants.ts';
 import type { Grounds } from './walking.ts';
 
 const FLORETS = ['rosy', 'trillium', 'lupin', 'trillium', 'rosy', 'susan', 'redbell'] as const;

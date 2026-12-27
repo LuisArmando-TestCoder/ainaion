@@ -35,6 +35,8 @@ export interface Placed {
   readonly size: number;
 }
 
+export type Grown = Pick<Placed, 'kind' | 'size'>;
+
 type Elements = BiomeRules['elements'];
 type KindRoom = PlantRoom & { readonly kind: string };
 
@@ -55,6 +57,8 @@ const metresApart = (elements: Elements) => (a: KindRoom, b: KindRoom): number =
   const gap = gapBetween(elements, a.kind, b.kind);
   return gap > 0 ? Math.max(roomBetween(a, b), a.spread + b.spread + gap) : roomBetween(a, b);
 };
+
+export const apartIn = ({ elements }: BiomeRules) => (a: Grown, b: Grown): number => metresApart(elements)(roomOf(elements, a.kind, a.size), roomOf(elements, b.kind, b.size));
 
 const widestGapIn = (elements: Elements): number => Math.max(0, ...Object.values(elements).flatMap(({ keepsFrom = {} }) => Object.values(keepsFrom)));
 

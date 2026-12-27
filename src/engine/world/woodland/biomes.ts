@@ -22,6 +22,13 @@ export const UNDERGROWTH = {
   cover: { room: low(0.02, 0.09, 0.12), suits: [], sizes: [0.24, 0.5], perSquare: 34, likes: [awayFrom('toTrail', 0.35, 1.1)] },
 } as const satisfies Record<string, Species>;
 
+export const OLD_TREE = { tall: 17, crown: 5, trunkUntil: 0.42 } as const;
+
+export const FOREST_KINDS = {
+  oldTree: { room: { stem: 1, spread: 2.5, from: 7, to: OLD_TREE.tall }, suits: [({ slope }) => slope < 0.9, ({ wet }) => wet < 0.9], sizes: [0.72, 1.15], perSquare: 0.09, likes: [awayFrom('toTrail', 2.2, 3)] },
+  ...UNDERGROWTH,
+} as const satisfies Record<string, Species>;
+
 const isDry = ({ wet }: { readonly wet: number }): boolean => wet < 0.97;
 
 export const VALLEY_RULES: BiomeRules = {
@@ -57,8 +64,9 @@ export const MEADOW_RULES: BiomeRules = {
     bloom: { room: { stem: 0.16, spread: 0.3, from: 0.2, to: 0.7 }, suits: [({ slope }) => slope < 1] },
   },
 };
+
 export const STORYBOOK_BIOMES = {
-  'storybook forest': rulesOf(UNDERGROWTH),
+  'storybook forest': rulesOf(FOREST_KINDS),
   'golden valley': VALLEY_RULES,
   'misty coast': COAST_RULES,
   'flower meadow': MEADOW_RULES,

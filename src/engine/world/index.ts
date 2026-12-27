@@ -8,6 +8,7 @@ export * from './footprint.ts';
 export * from './giant-print.ts';
 export * from './colour.ts';
 export * from './flora.ts';
+export { createWoods, type PlanetWoods, STORYBOOK_BIOMES, WOODS } from './woodland/index.ts';
 export * from './forest.ts';
 export * from './rock-shapes.ts';
 export * from './rocks.ts';

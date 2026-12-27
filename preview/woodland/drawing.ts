@@ -8,7 +8,7 @@ import { impressionOf } from '../../src/engine/world/impressionism.ts';
 import type { Flat, MistBank } from '../../src/engine/world/woodland/index.ts';
 import { AIR_WGSL, GATHER_WGSL, GLOW_WGSL, GRADE_WGSL, LAMPS, SUN_VIEW_WGSL, SURFACE_WGSL } from './look.wgsl.ts';
 import { type Gathered, gatherLeaves, type Run, runsSeen } from './seen.ts';
-import { LEAF_FLOATS, type Paint, type Parts, SOLID_FLOATS } from './parts.ts';
+import { LEAF_FLOATS, type Paint, type Parts, SOLID_FLOATS } from '../../src/engine/mesh/woodland/parts.ts';
 
 export interface Look {
   readonly sunWay: Vec3;

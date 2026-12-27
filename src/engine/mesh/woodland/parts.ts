@@ -1,5 +1,5 @@
-/** @central The two kinds of matter the wood study draws: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. */
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
+/** @central The two kinds of matter the woods are made of: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. */
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 
 export const LEAF_FLOATS = 16;
 export const SOLID_FLOATS = 12;

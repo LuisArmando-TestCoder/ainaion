@@ -5,9 +5,9 @@ import { createSpacing } from '../../src/engine/world/plant-spacing.ts';
 import { diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { type Flat, joined, type JoinRules, type Port, type Standing } from '../../src/engine/world/woodland/index.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
-import { createParts, type Paint } from './parts.ts';
-import { GROW } from './plants.ts';
-import { mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import { createParts, type Paint } from '../../src/engine/mesh/woodland/parts.ts';
+import { GROW } from '../../src/engine/mesh/woodland/plants.ts';
+import { mossUp, raiseTrunk, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
 import type { Grounds } from './walking.ts';
 
 export const CITY = { seed: 21, half: 26, trunksApart: 3.9, houseRoom: 1.25, lowest: 4.2, highest: 21, perTrunk: 4, stepRise: 0.2, stepTurn: 0.27 } as const;

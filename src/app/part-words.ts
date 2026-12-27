@@ -30,6 +30,7 @@ const WORDS = {
   'plumes': 'plumas',
   'tree shade': 'umbra del arbores',
   'trees': 'arbores',
+  'woods': 'bosco',
   'rocks': 'roccas',
   'butterflies': 'papiliones',
   'cloud shade': 'umbra del nubes',

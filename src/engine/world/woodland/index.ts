@@ -9,3 +9,5 @@ export * from './sowing.ts';
 export * from './stream.ts';
 export * from './trail.ts';
 export * from './waterfall.ts';
+export * from './habitats.ts';
+export * from './planet-woods.ts';

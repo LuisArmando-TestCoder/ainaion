@@ -1,12 +1,12 @@
 /** @central A picture of the whole planet's ground that says, for every spot, how far away the nearest path is and how far the nearest structure. Paved ground counts as path, so nothing grows through its stones. Distances are whole up to GROUND_MAP.reach metres and stop there. Grass, flowers, pillars, trees and the ground's own colour all read this one picture, so they agree on where a path runs. */
 import { hurried, type Patient } from '../math/patience.ts';
-import { add, dot, normalize, sub, type Vec3 } from '../math/vec3.ts';
+import { add, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { dominantFace, FACES, unwarp } from './cube-sphere.ts';
 import { projectOntoFace } from './grass-field.ts';
 import type { Path } from './paths.ts';
 import { PLANET } from './terrain-params.ts';
 
-export const GROUND_MAP = { side: 1024, reach: 4, channels: 2 } as const;
+export const GROUND_MAP = { side: 1024, reach: 4, channels: 2, trailStride: 4 } as const;
 
 export interface Disc {
   readonly up: Vec3;
@@ -18,7 +18,7 @@ export interface GroundMap {
   readonly pathMetres: (direction: Vec3) => number;
 }
 
-const { side, reach, channels } = GROUND_MAP;
+const { side, reach, channels, trailStride } = GROUND_MAP;
 const FARTHEST = 255;
 const TEXEL_METRES = ((Math.PI / 2) * PLANET.radius) / side;
 const SQUEEZED = 1.5;
@@ -30,9 +30,34 @@ type Metres = (x: number, y: number, z: number) => number;
 
 const texelAt = (coordinate: number): number => Math.min(side - 1, Math.max(0, Math.floor((coordinate * 0.5 + 0.5) * side)));
 
-export const createGroundMap = (paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = []): GroundMap => hurried(createGroundMapPatiently(paths, structures, paved));
+export type TrailSide = (up: Vec3) => number;
 
-export function* createGroundMapPatiently(paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = []): Patient<GroundMap> {
+export const createGroundMap = (paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = [], trailSide?: TrailSide): GroundMap => hurried(createGroundMapPatiently(paths, structures, paved, trailSide));
+
+function* stampTrails(texels: Uint8Array<ArrayBuffer>, trailSide: TrailSide): Patient<void> {
+  const knots = side / trailStride + 1;
+  const slantOf = (knot: number): number => Math.tan(((knot / (knots - 1)) * 2 - 1) * (Math.PI / 4));
+  for (const [face, { normal, right, down }] of FACES.entries()) {
+    const sides = new Float32Array(knots * knots);
+    for (let row = 0; row < knots; row++) {
+      for (let column = 0; column < knots; column++) sides[row * knots + column] = trailSide(normalize(add(normal, add(scale(right, slantOf(column)), scale(down, slantOf(row))))));
+      if (row % trailStride === 0) yield;
+    }
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+      const [across, along] = [(x + 0.5) / trailStride, (y + 0.5) / trailStride];
+      const [column, row] = [Math.floor(across), Math.floor(along)];
+      const [u, v] = [across - column, along - row];
+      const at = row * knots + column;
+      const metres = Math.abs((sides[at]! * (1 - u) + sides[at + 1]! * u) * (1 - v) + (sides[at + knots]! * (1 - u) + sides[at + knots + 1]! * u) * v);
+      if (metres >= reach) continue;
+      const texel = ((face * side + y) * side + x) * channels;
+      texels[texel] = Math.min(texels[texel]!, Math.round((metres / reach) * FARTHEST));
+    }
+    yield;
+  }
+}
+
+export function* createGroundMapPatiently(paths: readonly Path[], structures: readonly Disc[], paved: readonly Disc[] = [], trailSide?: TrailSide): Patient<GroundMap> {
   const texels = new Uint8Array(6 * side * side * channels).fill(FARTHEST);
   const stamp = (channel: number, middle: Vec3, metres: number, awayFrom: Metres): void => {
     const span = Math.ceil((metres / TEXEL_METRES) * SQUEEZED) + 1;
@@ -73,6 +98,7 @@ export function* createGroundMapPatiently(paths: readonly Path[], structures: re
     stamp(channel, up, reach + radius, (x, y, z) => distanceOver(x - up[0], y - up[1], z - up[2]) * PLANET.radius - radius);
     yield;
   }
+  if (trailSide) yield* stampTrails(texels, trailSide);
   return {
     texels,
     pathMetres: (direction) => {

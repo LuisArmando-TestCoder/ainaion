@@ -1,6 +1,6 @@
 /** @central The bodies of the wood's small plants, each written as a few leaves turned by the golden angle. A plant is given where it stands, how large it is and its own dice, so no two are alike. */
-import { add, cross, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
-import type { Dice } from '../../src/engine/world/sanctuary-plan.ts';
+import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
 
 const GOLDEN = 2.399963;

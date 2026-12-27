@@ -1,0 +1,94 @@
+/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page]. It looks for the deepest place of every wood and for the frontier, where the woods begin beyond the stone roots. */
+import { createServer } from 'node:http';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+import { paintTemplePlainly } from './plain-temple.mjs';
+import { browserArgs, browserPath } from './browser-path.mjs';
+import { add, anyPerpendicular, cross, normalize, scale } from '../src/engine/math/vec3.ts';
+import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, woodsBeyond, WORLD_SEED } from '../src/engine/world/index.ts';
+import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
+
+const NEAR = 1500;
+const PLACES = {
+  forest: { wood: 'storybook forest', wanted: 30, up: 1.65, looksUp: 2 },
+  path: { wood: 'storybook forest', wanted: 24, onTrail: true, up: 1.65, looksUp: 1.6 },
+  frontier: { atEdge: true, up: 1.7, looksUp: 4 },
+  valley: { wood: 'golden valley', wanted: 30, up: 3, looksUp: 2 },
+  coast: { wood: 'misty coast', wanted: 40, metresOverSea: 3, up: 3, looksUp: 2 },
+  above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
+};
+const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html'] = process.argv.slice(2);
+const SIZE = { width: 960, height: 420 };
+const LOADING_MILLISECONDS = 600000;
+const SPOTS = 9000;
+const GROWS_FOR = 1;
+const BEING_BEHIND = 9;
+
+function lookAround(rift) {
+  const planet = buildPlanet(WORLD_SEED, volunaAt(rift));
+  const { radius } = planet.recipe.shape;
+  const openTo = woodsBeyond(rift);
+  const woods = createWoods(planet, { isClear: () => true, pathMetres: () => 4, openTo });
+  const groundAt = (up, metres) => scale(up, surfaceRadius(planet, up) + metres);
+  const spots = Array.from({ length: SPOTS }, (_, index) => {
+    const [reach, turn] = [(NEAR * Math.sqrt((index + 0.5) / SPOTS)) / radius, index * 2.399963];
+    return normalize(add(rift.up, add(scale(rift.across, reach * Math.cos(turn)), scale(rift.inward, reach * Math.sin(turn)))));
+  });
+  return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp }) => {
+    const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
+    const isGrown = (up) => (atEdge ? openTo(up) > 0 && openTo(up) < 0.1 : woods.thickness(up) > 0.85);
+    const loss = (up) => (atEdge ? 0 : Math.abs(inside(up) - wanted)) + (isGrown(up) ? 0 : 1000) + (onTrail ? 20 * Math.min(4, Math.abs(woods.trailSide(up))) : 0) + (metresOverSea ? 12 * Math.abs(surfaceRadius(planet, up) - seaRadiusOf(planet) - metresOverSea) : 0);
+    const up = spots.reduce((best, spot) => (loss(spot) < loss(best) ? spot : best));
+    const east = anyPerpendicular(up);
+    const ways = Array.from({ length: 16 }, (_, turn) => add(scale(east, Math.cos(turn * 0.3927)), scale(cross(up, east), Math.sin(turn * 0.3927))));
+    const ahead = (way, metres) => normalize(add(up, scale(way, metres / radius)));
+    const score = onTrail ? (way) => -[2, 4, 6].reduce((sum, metres) => sum + Math.abs(woods.trailSide(ahead(way, metres))), 0) : (way) => inside(ahead(way, 45));
+    const way = ways.reduce((best, next) => (score(next) > score(best) ? next : best));
+    return { stand: groundAt(ahead(way, -BEING_BEHIND), 0.5), facing: way, eye: groundAt(up, high), target: groundAt(ahead(way, 12), looksUp) };
+  };
+}
+
+await mkdir(folder, { recursive: true });
+const html = await readFile(page);
+const server = createServer((_, response) => response.end(html));
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: LOADING_MILLISECONDS * 2 });
+try {
+  const world = await browser.newPage();
+  world.on('pageerror', ({ message }) => console.log(`[pageerror] ${message}`));
+  world.on('console', (message) => message.type() === 'error' && console.log(`[console] ${message.text().slice(0, 600)}`));
+  await world.evaluateOnNewDocument(paintTemplePlainly);
+  await world.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
+  await world.waitForFunction(() => window.ainaion !== undefined && document.body.dataset.state !== 'loading', { timeout: LOADING_MILLISECONDS });
+  console.log(`ready, ${process.uptime().toFixed(0)} s in`);
+  const standpoint = lookAround(await world.evaluate(async () => {
+    const { up, across, inward, open } = window.ainaion.roots();
+    await open();
+    return { up, across, inward };
+  }));
+  for (const view of views.split(',')) {
+    const { stand, facing, eye, target } = standpoint(PLACES[view]);
+    for (const hour of hours.split(',')) {
+      const { picture, triangles } = await world.evaluate(async ({ stand, facing, eye, target, hour, size, seconds }) => {
+        window.ainaion.perchAt(stand, facing);
+        window.ainaion.advance(1);
+        document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
+        for (let second = 0; second < seconds; second++) window.ainaion.advance(1);
+        window.ainaion.watchFrom(eye, target);
+        for (let frame = 0; frame < 2; frame++) {
+          window.ainaion.advance(1 / 60);
+          await window.ainaion.capture(size.width, size.height);
+        }
+        return { picture: await window.ainaion.capture(size.width, size.height), triangles: window.ainaion.state().triangles };
+      }, { stand, facing, eye, target, hour, size: SIZE, seconds: GROWS_FOR });
+      await writeFile(`${folder}/${view}-${hour}.png`, Buffer.from(picture.split(',')[1], 'base64'));
+      console.log(`${view} at ${hour}: ${triangles ?? '?'} triangles, ${process.uptime().toFixed(0)} s in`);
+    }
+  }
+  const failure = await world.evaluate(() => document.body.dataset.state === 'failed' && document.getElementById('notice').textContent);
+  if (failure) throw new Error(failure);
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+}

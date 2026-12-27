@@ -1,0 +1,108 @@
+/** @central The body of every kind of plant and stone in the woods, grown once at its full size and then drawn many times. Its leaves are shuffled, so the first few of them already show the whole plant: from afar a shader draws fewer and larger ones, and nothing jumps. The crown of an old tree is grown on a full circle; each tree bends it to the room it has. */
+import { mappedPatiently, type Patient } from '../../math/patience.ts';
+import { normalize, type Vec3 } from '../../math/vec3.ts';
+import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
+import { OLD_TREE } from '../../world/woodland/index.ts';
+import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS } from './parts.ts';
+import { GROW, PAINTS, type PlantName } from './plants.ts';
+import { growCrown, layStone, mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import { GROWN, picked, toned } from './valley-plants.ts';
+
+export const WOOD_MODELS = { variants: 4, crownLeaves: 8200, mossLeaves: 2600, goldenLeaves: 16000, seed: 71 } as const;
+
+const CANOPY = [0.085, 0.115, 0.018] as const;
+const GOLD = [0.6, 0.31, 0.03] as const;
+const BLOOMS = [[0.62, 0.16, 0.25], [0.85, 0.52, 0.02], [0.78, 0.71, 0.6], [0.3, 0.17, 0.52]] as const;
+const GROUND: Vec3 = [0, 0, 0];
+
+type Build = (parts: Parts, dice: Dice) => void;
+
+const fullCrown = (reach: number) => ({ at: [0, 0] as const, reachTo: () => reach, holds: (x: number, z: number) => Math.hypot(x, z) < reach });
+
+const tree = (trunk: Pick<Trunk, 'tall' | 'girth'>, reach: number, leaves: number, paint: readonly [number, number, number]): Build => (parts, dice) => {
+  const grown: Trunk = { ...trunk, foot: GROUND, lean: 0, leanWay: dice() * 6, bends: 0.3 * (dice() - 0.5), own: dice() };
+  raiseTrunk(parts, grown);
+  mossUp(parts, grown, WOOD_MODELS.mossLeaves, 3.2, -0.6, dice);
+  growCrown(parts, grown, fullCrown(reach), leaves, paint, dice);
+};
+
+const stone = (wide: number, tall: number): Build => (parts, dice) => (tall > wide ? parts.stone([0, -1, 0], [wide, tall, wide], dice() * 6, [0.1, 0.085, 0.065], (way) => 0.8 + 0.2 * Math.sin(way[0] * 4 + way[2] * 3) * Math.sin(way[1] * 5)) : layStone(parts, [0, wide * 0.2, 0], wide, dice() * 6, dice()));
+
+const bloom: Build = (parts, dice) => {
+  const paint = toned(picked(BLOOMS, dice()), 0.8 + 0.4 * dice());
+  const head: Vec3 = [0.08 * (dice() - 0.5), 0.6, 0.08 * (dice() - 0.5)];
+  parts.leaf({ at: GROUND, along: normalize(head), normal: [1, 0, 0], long: 0.6, wide: 0.014, paint: PAINTS.grass, shape: 'blade', sways: 0.5 });
+  Array.from({ length: 8 }, (_, petal) => petal * (Math.PI / 4)).forEach((angle) => parts.leaf({ at: head, along: normalize([Math.cos(angle), 0.35, Math.sin(angle)]), normal: normalize([-0.35 * Math.cos(angle), 1, -0.35 * Math.sin(angle)]), long: 0.13, wide: 0.08, paint, shape: 'petal', sways: 0.5 }));
+};
+
+const small = (kind: PlantName): Build => (parts, dice) => GROW[kind](parts, GROUND, 1, dice() * 6.28, dice);
+const valley = (kind: string): Build => (parts, dice) => GROWN[kind]!(parts, GROUND, 1, true, dice);
+
+export const BUILDS = {
+  oldTree: tree({ tall: OLD_TREE.tall, girth: 0.55 }, OLD_TREE.crown, WOOD_MODELS.crownLeaves, CANOPY),
+  golden: tree({ tall: 17, girth: 1.15 }, 8.4, WOOD_MODELS.goldenLeaves, GOLD),
+  ...Object.fromEntries((['conifer', 'autumn', 'red', 'green', 'pink', 'ivy'] as const).map((kind) => [kind, valley(kind)])) as Record<'conifer' | 'autumn' | 'red' | 'green' | 'pink' | 'ivy', Build>,
+  ...Object.fromEntries((['amber', 'bush', 'fern', 'shadeFern', 'lupin', 'rosy', 'redbell', 'trillium', 'susan', 'broadleaf'] as const).map((kind) => [kind, small(kind)])) as Record<'amber' | 'bush' | 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf', Build>,
+  stone: stone(1, 0.7), wetStone: stone(1, 0.7), boulder: stone(1, 0.7), stack: stone(9, 24), bloom,
+} as const satisfies Readonly<Record<string, Build>>;
+
+export type WoodKind = keyof typeof BUILDS;
+export const WOOD_KINDS = Object.keys(BUILDS) as readonly WoodKind[];
+
+export interface WoodModel {
+  readonly firstLeaf: number;
+  readonly leaves: number;
+  readonly firstIndex: number;
+  readonly indices: number;
+  readonly firstCorner: number;
+}
+
+export interface WoodModels {
+  readonly leaves: Float32Array<ArrayBuffer>;
+  readonly corners: Float32Array<ArrayBuffer>;
+  readonly triangles: Uint32Array<ArrayBuffer>;
+  readonly models: readonly WoodModel[];
+}
+
+export const modelOf = (kind: WoodKind, own: number): number => WOOD_KINDS.indexOf(kind) * WOOD_MODELS.variants + Math.min(WOOD_MODELS.variants - 1, Math.floor(own * WOOD_MODELS.variants));
+
+export function shuffled(leaves: Float32Array, dice: Dice): Float32Array<ArrayBuffer> {
+  const order = Array.from({ length: leaves.length / LEAF_FLOATS }, (_, index) => index);
+  for (let last = order.length - 1; last > 0; last--) {
+    const other = Math.floor(dice() * (last + 1));
+    [order[last], order[other]] = [order[other]!, order[last]!];
+  }
+  const mixed = new Float32Array(leaves.length);
+  order.forEach((from, to) => mixed.set(leaves.subarray(from * LEAF_FLOATS, (from + 1) * LEAF_FLOATS), to * LEAF_FLOATS));
+  return mixed;
+}
+
+function joined<Data extends Float32Array | Uint32Array>(pieces: readonly Data[], empty: Data): Data {
+  pieces.reduce((at, piece) => {
+    empty.set(piece, at);
+    return at + piece.length;
+  }, 0);
+  return empty;
+}
+
+const lengthOf = (pieces: readonly { readonly length: number }[]): number => pieces.reduce((sum, { length }) => sum + length, 0);
+
+export function* woodModelsPatiently(): Patient<WoodModels> {
+  const grown = yield* mappedPatiently(Array.from({ length: WOOD_KINDS.length * WOOD_MODELS.variants }), (_, model) => {
+    const dice = diceOf(WOOD_MODELS.seed, model);
+    const parts = createParts();
+    BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice);
+    return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
+  }, 1);
+  const models = grown.reduce<WoodModel[]>((laid, { leaves, triangles }) => {
+    const last = laid.at(-1);
+    const cornersBefore = laid.length ? last!.firstCorner + grown[laid.length - 1]!.corners.length / SOLID_FLOATS : 0;
+    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices : 0, indices: triangles.length, firstCorner: cornersBefore }];
+  }, []);
+  return {
+    leaves: joined(grown.map(({ leaves }) => leaves), new Float32Array(lengthOf(grown.map(({ leaves }) => leaves)))),
+    corners: joined(grown.map(({ corners }) => corners), new Float32Array(lengthOf(grown.map(({ corners }) => corners)))),
+    triangles: joined(grown.map(({ triangles }) => triangles), new Uint32Array(lengthOf(grown.map(({ triangles }) => triangles)))),
+    models,
+  };
+}

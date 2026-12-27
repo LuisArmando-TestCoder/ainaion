@@ -1,9 +1,9 @@
 /** @central The bodies of the valley's trees and shrubs, light enough to be drawn by the thousand: pines in whorls, autumn crowns that are either round or laid in flat tiers, and shrubs. Each body has a close and a far weight of leaves. */
-import { add, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
-import { gradientNoise3 } from '../../src/engine/world/noise.ts';
-import type { Dice } from '../../src/engine/world/sanctuary-plan.ts';
+import { add, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { gradientNoise3 } from '../../world/noise.ts';
+import type { Dice } from '../../world/sanctuary-plan.ts';
 import type { Paint, Parts } from './parts.ts';
-import { PINE_REACH } from '../../src/engine/world/woodland/index.ts';
+import { PINE_REACH } from '../../world/woodland/index.ts';
 import { GROW } from './plants.ts';
 import { BARK } from './trees.ts';
 
@@ -75,10 +75,10 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
         const lean = add(add(bough(from + 0.5), scale(bough(from), -1)), scale(side, hand * reach * 0.34));
         parts.leaf({ at: bough(from), along: normalize(lean), normal: normalize(add([0, 1, 0], scale(side, dice() - 0.5))), long: reach * (hand ? 0.62 : 0.95), wide: reach * 0.3, paint: toned(paint, tone * (0.8 + 0.4 * dice())), open: hand ? 0.75 : 0.5, shape: 'blade', sways: 0.3 });
       });
-      else for (let twig = 0; twig < 16; twig++) {
-        const along = 0.12 + 0.88 * (twig / 16);
+      else for (let twig = 0; twig < 34; twig++) {
+        const along = 0.12 + 0.88 * (twig / 34);
         const hand = twig % 2 ? 1 : -1;
-        parts.leaf({ at: bough(along), along: normalize(add(scale(side, hand), add(scale(out, 0.9), [0, -0.35, 0]))), normal: normalize(add([0, 1, 0], scale(out, 0.3 * dice()))), long: reach * 0.42 * (1.15 - 0.75 * along), wide: 0.075, paint: toned(paint, tone * (0.85 + 0.3 * dice())), open: 0.25 + 0.7 * along * along, shape: 'blade', sways: 0.3 });
+        parts.leaf({ at: bough(along), along: normalize(add(scale(side, hand), add(scale(out, 0.9), [0, -0.35, 0]))), normal: normalize(add([0, 1, 0], scale(out, 0.3 * dice()))), long: reach * 0.42 * (1.15 - 0.75 * along), wide: 0.052, paint: toned(paint, tone * (0.85 + 0.3 * dice())), open: 0.25 + 0.7 * along * along, shape: 'blade', sways: 0.3 });
       }
     }
   },

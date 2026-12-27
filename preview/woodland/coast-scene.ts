@@ -7,10 +7,10 @@ import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { airLight, type AtFrontier, bankOf, clumpsOf, type Flat, FOREST_DRESS, frontierAt, MIST_BANK } from '../../src/engine/world/woodland/index.ts';
 import { BEACH_STAND, COAST, COAST_FRONTIER, coastHeight, HEADLAND, inlandFrom, insideForest, isAutumnPatch, MEADOW_STAND, patchAt, planCoast, RIDGE_STAND, SNOW_FROM, VOLCANOES } from './coast-land.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
-import { createParts, type Paint, type Parts } from './parts.ts';
-import { farCrown, farPine, GROWN, picked, TINTS, toned } from './valley-plants.ts';
-import { PAINTS } from './plants.ts';
-import { layStone } from './trees.ts';
+import { createParts, type Paint, type Parts } from '../../src/engine/mesh/woodland/parts.ts';
+import { farCrown, farPine, GROWN, picked, TINTS, toned } from '../../src/engine/mesh/woodland/valley-plants.ts';
+import { PAINTS } from '../../src/engine/mesh/woodland/plants.ts';
+import { layStone } from '../../src/engine/mesh/woodland/trees.ts';
 import type { Grounds } from './walking.ts';
 
 const LAVA: Paint = [3.4, 0.5, 0.045];

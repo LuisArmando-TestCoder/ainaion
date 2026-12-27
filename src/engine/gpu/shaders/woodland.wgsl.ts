@@ -25,11 +25,11 @@ fn bladePaint(paint: vec3f, rise: f32) -> vec3f {
 }
 
 fn throughBlade(againstSun: f32, wave: f32, rise: f32) -> vec3f {
-  return (pow(againstSun, ${f(G.glowTightness)}) * ${f(G.glowAgainstSun)} + ${f(G.glowAlways)} + ${f(G.waveShine)} * wave) * rise * ${vec3(G.glow)};
+  return (pow(max(againstSun, 0.0), ${f(G.glowTightness)}) * ${f(G.glowAgainstSun)} + ${f(G.glowAlways)} + ${f(G.waveShine)} * wave) * rise * ${vec3(G.glow)};
 }
 
 fn throughLeaf(againstSun: f32) -> vec3f {
-  return pow(againstSun, 4.0) * ${f(T.glow.leaf)} * vec3f(1.12, 1.08, 0.6);
+  return pow(max(againstSun, 0.0), 4.0) * ${f(T.glow.leaf)} * vec3f(1.12, 1.08, 0.6);
 }
 
 fn bouncedLight(facesUp: f32, sunAbove: f32) -> vec3f {

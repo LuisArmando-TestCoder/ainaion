@@ -6,9 +6,9 @@ import { sowBiome } from '../../src/engine/world/placement-rules.ts';
 import { type Dice, diceOf } from '../../src/engine/world/sanctuary-plan.ts';
 import { crownsThatKeepApart, type Flat, meandering, parted, proposedBy, rulesOf, type Site, trailFrom, UNDERGROWTH } from '../../src/engine/world/woodland/index.ts';
 import type { Eye, Look, Wood } from './drawing.ts';
-import { createParts, type Paint } from './parts.ts';
-import { GROW, PAINTS, type PlantName } from './plants.ts';
-import { girthOf, growCrown, layLog, layStone, mossUp, raiseTrunk, spineOf, type Trunk } from './trees.ts';
+import { createParts, type Paint } from '../../src/engine/mesh/woodland/parts.ts';
+import { GROW, PAINTS, type PlantName } from '../../src/engine/mesh/woodland/plants.ts';
+import { girthOf, growCrown, layLog, layStone, mossUp, raiseTrunk, spineOf, type Trunk } from '../../src/engine/mesh/woodland/trees.ts';
 import type { Grounds } from './walking.ts';
 
 const SEED = 11;

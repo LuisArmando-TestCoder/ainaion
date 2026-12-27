@@ -1,6 +1,6 @@
 /** @central Leaves gathered into cells of ground, so that a view draws only the cells it can see. Leaves of one cell lie side by side in the buffer, and neighbouring cells that are both seen are drawn as one run. */
 import type { Mat4 } from '../../src/engine/math/mat4.ts';
-import { LEAF_FLOATS } from './parts.ts';
+import { LEAF_FLOATS } from '../../src/engine/mesh/woodland/parts.ts';
 
 const CELL = { metres: 9, margin: 1.6 } as const;
 

@@ -1,8 +1,8 @@
 /** @central The large bodies of the wood: trunks with flared and ridged feet, limbs that reach exactly as far as crown-room.ts allows, moss and ferns on bark, stones and fallen logs. */
-import { add, cross, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
-import { gradientNoise3 } from '../../src/engine/world/noise.ts';
-import type { Dice } from '../../src/engine/world/sanctuary-plan.ts';
-import type { Crown } from '../../src/engine/world/woodland/index.ts';
+import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
+import { gradientNoise3 } from '../../world/noise.ts';
+import type { Dice } from '../../world/sanctuary-plan.ts';
+import type { Crown } from '../../world/woodland/index.ts';
 import type { Paint, Parts } from './parts.ts';
 import { GROW, PAINTS } from './plants.ts';
 
@@ -70,7 +70,7 @@ export function growCrown(parts: Parts, trunk: Trunk, crown: Crown, leaves: numb
       const isOutside = !crown.holds(at[0], at[2]);
       if (isOutside) continue;
       const tone = 0.75 + 0.5 * dice();
-      parts.leaf({ at, along, normal: normalize([dice() - 0.5, 1, dice() - 0.5]), long: 0.2 + 0.16 * dice(), wide: 0.12, paint: [paint[0] * tone * (0.7 + 0.8 * share), paint[1] * tone, paint[2] * tone], open: 0.2 + 0.8 * Math.min(1, share) ** 2, sways: 0.35 });
+      parts.leaf({ at, along, normal: normalize([dice() - 0.5, 1, dice() - 0.5]), long: 0.25 + 0.2 * dice(), wide: 0.15, paint: [paint[0] * tone * (0.7 + 0.8 * share), paint[1] * tone, paint[2] * tone], open: 0.2 + 0.8 * Math.min(1, share) ** 2, sways: 0.35 });
     }
   }
 }

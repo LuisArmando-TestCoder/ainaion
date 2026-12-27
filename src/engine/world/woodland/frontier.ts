@@ -13,8 +13,8 @@ export interface AtFrontier {
   readonly blooms: number;
 }
 
-export function frontierAt(inside: number, x: number, z: number, seed: number): AtFrontier {
-  const reached = inside + FRONTIER.fingers * gradientNoise3(x / FRONTIER.fingerMetres, 0.5, z / FRONTIER.fingerMetres, seed) * (1 - smoothstep(FRONTIER.wide, 2 * FRONTIER.wide, Math.abs(inside)));
+export function frontierAt(inside: number, x: number, z: number, seed: number, y = FRONTIER.fingerMetres / 2): AtFrontier {
+  const reached = inside + FRONTIER.fingers * gradientNoise3(x / FRONTIER.fingerMetres, y / FRONTIER.fingerMetres, z / FRONTIER.fingerMetres, seed) * (1 - smoothstep(FRONTIER.wide, 2 * FRONTIER.wide, Math.abs(inside)));
   const depth = smoothstep(-FRONTIER.wide / 2, FRONTIER.wide / 2, reached);
   const outposts = FRONTIER.outposts * smoothstep(-FRONTIER.wide / 2 - FRONTIER.outpostsReach, -FRONTIER.wide / 2, reached);
   return {
