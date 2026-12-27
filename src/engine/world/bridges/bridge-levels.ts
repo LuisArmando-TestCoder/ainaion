@@ -2,7 +2,7 @@
 import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 
 export const BRIDGE_LEVELS = [
-  { name: 'planks', upTo: 9, half: 0.75, rises: 0.02, rail: 0, beside: 0.6 },
+  { name: 'planks', upTo: 10, half: 0.75, rises: 0.02, rail: 0, beside: 0.6 },
   { name: 'railed', upTo: 17, half: 0.95, rises: 0.045, rail: 1.05, beside: 0.8 },
   { name: 'arched', upTo: 30, half: 1.3, rises: 0.075, rail: 1.1, beside: 1.2 },
   { name: 'stone', upTo: 90, half: 2.3, rises: 0.03, rail: 1.15, beside: 4.2 },

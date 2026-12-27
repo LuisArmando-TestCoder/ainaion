@@ -1,13 +1,12 @@
-/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to water or to a rift gets a bridge, and how great it is follows from the gap alone (bridges/bridge-levels.ts). `great` is the bridge over the great rift with the roads that lead to it. `topAt` says how high one stands on any of them. */
+/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; under a bridge there is no path; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to a river gets a bridge from rim to rim, and how great it is follows from the gap alone (bridges/bridge-levels.ts). `great` is the bridge over the great rift with the roads that lead to it. `topAt` says how high one stands on any of them. */
 import { dot, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { type Bridge, bridgeBetween, deckTopAt, standsClear } from '../bridges/index.ts';
 import { heightOf, type PlanetRecipe, type Reading, twin } from '../planet-recipe.ts';
-import type { RiftsLand } from '../rifts-land.ts';
 import { countryWgsl, directionIn, flatIn } from '../rivers/country.ts';
 import { type LineIndex, lineIndexOf, type LinePoint } from '../rivers/line-index.ts';
 import type { RiverLand } from '../rivers/river-land.ts';
 import type { Flat } from '../woodland/stream.ts';
-import { type GapNear, TRAIL_LOOPS, type TrailWeb, walkTrails } from './trail-loops.ts';
+import { crossingsOf, type GapNear, TRAIL_LOOPS, type TrailWeb, walkTrails } from './trail-loops.ts';
 
 export const TRAIL_LAND = { reach: 8, elsewhere: -1 } as const;
 
@@ -29,16 +28,18 @@ export interface TrailCountry {
   readonly great?: { readonly bridge: Bridge; readonly roads: readonly (readonly Vec3[])[] };
 }
 
-export interface Gaps {
-  readonly rivers: RiverLand;
-  readonly rifts: RiftsLand;
-}
-
 const f = (value: number): string => value.toFixed(7);
 
 const thinned = (line: readonly Flat[]): readonly Flat[] => line.filter((_, index) => index % TRAIL_LOOPS.keeps === 0 || index === line.length - 1);
 
-export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: TrailCountry, { rivers, rifts }: Gaps, ground: Pick<PlanetRecipe, 'terrain' | 'landforms'>): TrailLand {
+function dryStretches(line: readonly Flat[], gapAt: (at: Flat) => GapNear | undefined): readonly (readonly Flat[])[] {
+  const crossings = crossingsOf(line, gapAt);
+  const starts = [0, ...crossings.map(({ to }) => line.indexOf(to))];
+  const ends = [...crossings.map(({ from }) => line.indexOf(from) + 1), line.length];
+  return starts.map((start, index) => line.slice(start, ends[index]));
+}
+
+export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: TrailCountry, rivers: RiverLand, ground: Pick<PlanetRecipe, 'terrain' | 'landforms'>): TrailLand {
   const { country } = rivers;
   const { radius, half } = country;
   const settled = heightOf(ground);
@@ -51,9 +52,7 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
   const gapAt = (at: Flat, seed: number): GapNear | undefined => {
     const up = directionIn(country, at);
     const water = rivers.riverAt(up, seed);
-    const toEdge = rifts.toEdge(up, seed);
-    if (toEdge < Math.min(TRAIL_LAND.reach, water?.toBank ?? Infinity)) return { toEdge, along: flatWay(rifts.alongOf(up, seed)) };
-    return water && { toEdge: water.toBank, along: flatWay(water.toward) };
+    return water && { toEdge: water.toRim, along: flatWay(water.toward) };
   };
   const foundFor = (seed: number) => {
     const known = kept.get(seed);
@@ -74,7 +73,7 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
       const middle: Flat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
       return bridgeBetween(low, high, Math.max(1, (heightAt(from) + heightAt(to)) / 2 - heightAt(middle)));
     });
-    const made = { web, bridges: [...bridges, ...(great ? [great.bridge] : [])], index: lineIndexOf('Trail', web.loops.map(({ line }) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, { means: [2, 7] }) };
+    const made = { web, bridges: [...bridges, ...(great ? [great.bridge] : [])], index: lineIndexOf('Trail', web.loops.flatMap(({ line }) => dryStretches(line, (at) => gapAt(at, seed))).map((line) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, { means: [2, 7] }) };
     kept.set(seed, made);
     return made;
   };

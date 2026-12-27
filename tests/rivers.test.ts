@@ -182,3 +182,55 @@ test('a river that reaches the sea runs out little by little', () => {
     line.slice(1).forEach(({ leaves }, index) => assert.ok(leaves >= line[index]!.leaves));
   });
 });
+
+test('mountains stand near the land of the roots, under the highest ground the card looks for', () => {
+  const { rivers, shape } = VOLUNA_OF_THE_WORLD;
+  const heightAt = heightOf(VOLUNA_OF_THE_WORLD);
+  const { across, reach, near, tall, room } = { across: 180, reach: 2200, near: 900, tall: 100, room: 20 };
+  const places = Array.from({ length: across ** 2 }, (_, index) => [(index % across) / (across - 1), Math.floor(index / across) / (across - 1)].map((part) => (part * 2 - 1) * reach) as [number, number]);
+  const heights = places.map((at) => ({ far: Math.hypot(...at), height: heightAt(...scale(directionIn(rivers!.country, at), shape.radius), WORLD_SEED) }));
+  const highest = (within: number): number => heights.filter(({ far }) => far < within).reduce((most, { height }) => Math.max(most, height), 0);
+  assert.ok(highest(near) > tall, `the highest mountain within ${near} m is ${highest(near).toFixed(0)} m`);
+  assert.ok(highest(Infinity) < shape.terrainCeiling - room, `${highest(Infinity).toFixed(0)} m under a ceiling of ${shape.terrainCeiling}`);
+});
+
+test('no path is painted on the ground under the middle of a bridge', () => {
+  const { trails } = VOLUNA_OF_THE_WORLD;
+  trails!.bridgesOf(WORLD_SEED).slice(0, -1).forEach(({ foot, long, level }) => {
+    const metres = trails!.metres.measure(normalize(foot), WORLD_SEED);
+    assert.ok(metres > Math.min(long * 0.2, 2), `paint ${metres.toFixed(1)} m from the middle of a ${level.name} bridge of ${long.toFixed(0)} m`);
+  });
+});
+
+test('the land has no dry crack: away from the rivers and the great rift the ground is never a wall', () => {
+  const { rivers, shape } = VOLUNA_OF_THE_WORLD;
+  const heightAt = heightOf(VOLUNA_OF_THE_WORLD);
+  const { across, reach, step, wall } = { across: 220, reach: 2200, step: 2, wall: 1.2 };
+  const groundAt = (x: number, z: number): number => heightAt(...scale(directionIn(rivers!.country, [x, z]), shape.radius), WORLD_SEED);
+  Array.from({ length: across ** 2 }, (_, index) => [index % across, Math.floor(index / across)].map((part) => ((part + 0.5) / across * 2 - 1) * reach) as [number, number]).forEach(([x, z]) => {
+    if (rivers!.riverAt(directionIn(rivers!.country, [x, z]), WORLD_SEED)) return;
+    const here = groundAt(x, z);
+    const steep = Math.hypot(groundAt(x + step, z) - here, groundAt(x, z + step) - here) / step;
+    assert.ok(steep < wall, `a wall of ${steep.toFixed(2)} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+  });
+});
+
+test('the rivers have carved channels as deep as small rifts, and bridges span them from rim to rim', () => {
+  const { rivers, trails } = VOLUNA_OF_THE_WORLD;
+  const points = rivers!.netOf(WORLD_SEED).lines.flat();
+  const carved = points.filter((point) => point.carved > 0.9).length / points.length;
+  assert.ok(carved > 0.15 && carved < 0.6, `${(carved * 100).toFixed(0)}% of the rivers run in a channel`);
+  assert.ok(trails!.bridgesOf(WORLD_SEED).slice(0, -1).some(({ long, deep }) => long > 17 && deep > 2.2));
+});
+
+test('a river goes round a hill and does not cut through it', () => {
+  const { rivers, shape } = VOLUNA_OF_THE_WORLD;
+  const before = heightOf({ ...VOLUNA_OF_THE_WORLD, landforms: VOLUNA_OF_THE_WORLD.landforms.filter(({ called }) => called !== rivers!.level.called) });
+  const { deepest, deep, longest } = { deepest: 26, deep: 12, longest: 18 };
+  rivers!.netOf(WORLD_SEED).lines.forEach((line) => line.reduce((run, { at, level }) => {
+    const cut = before(...scale(directionIn(rivers!.country, at), shape.radius), WORLD_SEED) - level;
+    assert.ok(cut < deepest, `${cut.toFixed(0)} m deep at ${at.map(Math.round).join(', ')}`);
+    assert.ok(run < longest, `a gorge longer than ${longest} points at ${at.map(Math.round).join(', ')}`);
+    return cut > deep ? run + 1 : 0;
+  }, 0));
+});

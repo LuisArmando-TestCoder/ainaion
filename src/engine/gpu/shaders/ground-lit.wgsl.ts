@@ -23,8 +23,8 @@ export const GROUND_SUNNED_WGSL = `  let sunLight = sunLightAt(p, sun, frame.sun
   let contrast = clamp(sharpness * (1.0 + ${LONG_SHADOWS.lifts} * lowSunOver(p, sun)) * (dot(flattened, sun) + 0.25 * meadow) + grain, 0.0, 1.0) * shadow;
 `;
 
-export const GROUND_FINISHED_WGSL = `  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt));
-  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow * tints.shade;
+export const groundFinishedWgsl = ({ recipe: { cliffs } }: PlanetPlan): string => `  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt));
+  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * ${cliffs ? `(skyFacing(n, up, sun) * mix(${f(cliffs.daylight)}, 1.0, clamp(dot(n, up), 0.0, 1.0)) + groundLight(n, up, sun, sunLight))` : 'skyAmbient(n, sun)'} * hollow * tints.shade;
   let lit = albedo * sunLight * tints.light;
   var color = mix(ambient, lit + ambient, contrast);
 `;
@@ -69,7 +69,7 @@ fn groundLit(p: vec3f, normal: vec3f, base: vec3f, shadow: f32, metresPerPixel: 
   let albedo = base;
 ${GROUND_SUNNED_WGSL}  let states = dayStateShares(sun, up);
   let shaded = ${TURF_SHADED_WGSL};
-${GROUND_FINISHED_WGSL}
+${groundFinishedWgsl(plan)}
   return color;
 }
 `);

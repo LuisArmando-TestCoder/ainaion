@@ -1,4 +1,4 @@
-/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the whole drop is taken in one leap: that is a waterfall, and a small pool is dug under it. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. */
+/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import type { Flat } from '../woodland/stream.ts';
@@ -22,9 +22,10 @@ export const RIVERS = {
   varies: { half: 0.28, deep: 0.35, metres: 70 },
   flow: { gentle: 0.75, steep: 4.2, least: 0.35, most: 3.6 },
   cuts: 0.55,
+  channel: { deep: 8, metres: 330, opens: [-0.3, 0.05], startsAfter: [60, 220], endsBefore: [60, 260] },
   mouth: { over: 60, widens: 1.8, deep: 0.12, leavesOver: 48, joinsOver: 8 },
-  falls: { from: 3, within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 6.5 }, rapidFrom: 0.05, rapidFull: 0.2 },
-  pool: { metres: 17, widens: 0.9, deepens: 1.5 },
+  falls: { from: 3, tallest: [8, 26], within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 7.5 }, rapidFrom: 0.05, rapidFull: 0.2 },
+  pool: { metres: 17, clearOfFoot: 2.5, widens: 0.9, deepens: 1.5 },
   salt: 530,
 } as const;
 
@@ -36,6 +37,7 @@ export interface RiverPoint {
   readonly speed: number;
   readonly white: number;
   readonly leaves: number;
+  readonly carved: number;
 }
 
 export interface RiverFall {
@@ -116,35 +118,24 @@ export function growRivers(ground: RiverGround): RiverNet {
   const { country, heightAt, isOpen, seaLevel, seed } = ground;
   const net = netOver(country);
   const heights = Array.from({ length: net.places }, (_, place) => (isOpen(net.flatOf(place)) ? heightAt(net.flatOf(place)) : RIVERS.closed));
-  const isSea = (place: number): boolean => heights[place]! <= seaLevel;
-  const sea = heights.flatMap((_, place) => (isSea(place) ? [net.flatOf(place)] : []));
+  const sea = heights.flatMap((height, place) => (height <= seaLevel ? [place] : []));
   const lines: (readonly RiverPoint[])[] = [];
   const falls: RiverFall[] = [];
   const springs: Flat[] = [];
   if (sea.length === 0) return { lines, falls };
 
-  const antGround = (): AntGround => {
-    const goals = [...sea, ...lines.flat().map(({ at }) => at)];
-    const taken = new Set(lines.flat().map(({ at }) => net.placeAt(at)));
-    const nearest = new Map<number, number>();
-    return {
-      places: net.places,
-      beside: net.beside,
-      isGoal: (place) => isSea(place) || taken.has(place),
-      metresToGoal: (place) => {
-        const found = nearest.get(place) ?? goals.reduce((least, goal) => Math.min(least, apart(goal, net.flatOf(place))), Infinity);
-        nearest.set(place, found);
-        return found;
-      },
-      cost: (from, to) => {
-        const [here, there] = [heights[from]!, heights[to]!];
-        if (there === RIVERS.closed) return Infinity;
-        const metres = apart(net.flatOf(from), net.flatOf(to));
-        const rises = Math.max(0, there - here);
-        return metres * (1 - 0.6 * Math.min(1, Math.max(0, here - there) / metres / RIVERS.steepest)) + RIVERS.climbs * rises;
-      },
-    };
-  };
+  const antGround = (): AntGround => ({
+    places: net.places,
+    beside: net.beside,
+    goals: [...new Set([...sea, ...lines.flat().map(({ at }) => net.placeAt(at))])],
+    cost: (from, to) => {
+      const [here, there] = [heights[from]!, heights[to]!];
+      if (there === RIVERS.closed) return Infinity;
+      const metres = apart(net.flatOf(from), net.flatOf(to));
+      const rises = Math.max(0, there - here);
+      return metres * (1 - 0.6 * Math.min(1, Math.max(0, here - there) / metres / RIVERS.steepest)) + RIVERS.climbs * rises;
+    },
+  });
 
   const nextSpring = (tried: ReadonlySet<number>): number | undefined => {
     const drawn = [...springs, ...lines.flat().map(({ at }) => at)];
@@ -160,34 +151,41 @@ export function growRivers(ground: RiverGround): RiverNet {
     const course = joined ? [...path, joined.at] : path;
     const line = swung(evenly(rounded(evenly(course, RIVERS.pointMetres), RIVERS.smooths), RIVERS.pointMetres), ground);
     const lowest = joined?.level ?? seaLevel;
-    const { from, within, goesOn, leaps, rapidFrom, rapidFull } = RIVERS.falls;
+    const { from, tallest, within, goesOn, leaps, rapidFrom, rapidFull } = RIVERS.falls;
     const window = Math.round(within / RIVERS.pointMetres);
-    const surface = line.reduce<number[]>((levels, at) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? Infinity, heightAt(at) - RIVERS.cuts))], []);
+    const whole = line.length * RIVERS.pointMetres;
+    const { deep: channelDeep, metres: channelMetres, opens, startsAfter, endsBefore } = RIVERS.channel;
+    const channels = line.map((_, index) => {
+      const metres = index * RIVERS.pointMetres;
+      return smoothstep(...opens, gradientNoise3(metres / channelMetres, river + 0.5, 0.5, seed + RIVERS.salt + 3)) * smoothstep(...startsAfter, metres) * smoothstep(...endsBefore, whole - metres);
+    });
+    const surface = line.reduce<number[]>((levels, at, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? Infinity, heightAt(at) - RIVERS.cuts - channelDeep * channels[index]!))], []);
     const calm = Math.round(RIVERS.pool.metres / RIVERS.pointMetres);
     const lips: number[] = [];
-    for (let index = 0; index + window < surface.length; index++) {
-      const drop = surface[index]! - surface[index + window]!;
-      if (drop < from) continue;
-      let last = index + window;
-      while (last + 1 < surface.length && surface[last]! - surface[last + 1]! > goesOn * RIVERS.pointMetres) last++;
+    const end = surface.length - 1;
+    const pooledAt = (foot: number): number => surface[Math.min(end, foot + calm)]!;
+    for (let index = 0; index < end; index++) {
+      let last = Math.min(end, index + window);
+      if (surface[index]! - surface[last]! < from) continue;
+      const taken = tallest[0] + (tallest[1] - tallest[0]) * smoothstep(-0.4, 0.4, gradientNoise3(index * 0.31, river + 0.5, 0.5, seed + RIVERS.salt + 2));
+      while (last < end && surface[index]! - pooledAt(last + 1) < taken && surface[last]! - surface[last + 1]! > goesOn * RIVERS.pointMetres) last++;
       const steepest = Array.from({ length: last - index }, (_, step) => index + step).reduce((most, step) => (surface[step]! - surface[step + 1]! > surface[most]! - surface[most + 1]! ? step : most), index);
-      const [top, foot] = [surface[index]!, surface[last]!];
+      const [top, foot] = [surface[index]!, pooledAt(last)];
       for (let step = index; step <= steepest; step++) surface[step] = top;
-      for (let step = steepest + 1; step <= last; step++) surface[step] = foot;
+      for (let step = steepest + 1; step <= Math.min(end, last + calm); step++) surface[step] = foot;
       lips.push(steepest);
-      index = Math.max(last, steepest + calm) - 1;
+      index = last + calm - 1;
     }
     const isLip = new Set(lips);
     const leapOf = (lip: number): number => Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[lip]! - surface[lip + 1]!));
-    const whole = line.length * RIVERS.pointMetres;
     const points = line.flatMap((at, index): readonly RiverPoint[] => {
       const metres = index * RIVERS.pointMetres;
       const grown = smoothstep(0, RIVERS.grows.over, metres);
       const vary = (turn: number): number => gradientNoise3(metres / RIVERS.varies.metres, river + 0.5, turn + 0.5, seed + RIVERS.salt + 1);
       const toMouth = joined ? 0 : 1 - smoothstep(0, RIVERS.mouth.over, whole - metres);
       const lip = lips.filter((place) => place < index).at(-1);
-      const past = lip === undefined ? Infinity : (index - lip - 1) * RIVERS.pointMetres;
-      const pooled = past < RIVERS.pool.metres ? Math.sin(Math.PI * Math.min(1, (past + 2) / RIVERS.pool.metres)) : 0;
+      const past = lip === undefined ? Infinity : (index - lip) * RIVERS.pointMetres - leapOf(lip);
+      const pooled = past < RIVERS.pool.metres ? Math.sin((Math.PI * Math.max(0, past)) / RIVERS.pool.metres) ** 2 * (1 - toMouth) : 0;
       const half = (RIVERS.spring.half + (RIVERS.grows.half - RIVERS.spring.half) * grown) * (1 + RIVERS.varies.half * vary(0)) * (1 + RIVERS.mouth.widens * toMouth) * (1 + RIVERS.pool.widens * pooled);
       const plain = (RIVERS.spring.deep + (RIVERS.grows.deep - RIVERS.spring.deep) * grown) * (1 + RIVERS.varies.deep * vary(1));
       const deep = plain + (RIVERS.mouth.deep - plain) * toMouth + RIVERS.pool.deepens * pooled;
@@ -197,8 +195,8 @@ export function growRivers(ground: RiverGround): RiverNet {
       const speed = Math.max(RIVERS.flow.least, Math.min(RIVERS.flow.most, ((RIVERS.flow.gentle + RIVERS.flow.steep * Math.sqrt(Math.max(0, grade))) * room) / Math.max(half * deep, 0.2)));
       const white = Math.max(smoothstep(rapidFrom, rapidFull, grade), past < RIVERS.pool.metres ? 1 - smoothstep(0, RIVERS.pool.metres * 0.8, past) : 0);
       const leaves = 1 - Math.min(1, (line.length - 1 - index) * RIVERS.pointMetres / (joined ? RIVERS.mouth.joinsOver : RIVERS.mouth.leavesOver));
-      const point: RiverPoint = { at, level: surface[index]!, half, deep, speed, white, leaves };
-      if (isLip.has(index - 1) && leapOf(index - 1) > RIVERS.pointMetres * 0.8) return [];
+      const point: RiverPoint = { at, level: surface[index]!, half, deep, speed, white, leaves, carved: channels[index]! };
+      if (past < RIVERS.pool.clearOfFoot) return [];
       if (!isLip.has(index)) return [point];
       const [ax, az] = alongAt(line, index);
       return [point, { ...point, at: [at[0] + ax * leapOf(index), at[1] + az * leapOf(index)], level: surface[index + 1]!, white: 1 }];

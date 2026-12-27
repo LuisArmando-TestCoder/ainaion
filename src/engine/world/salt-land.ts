@@ -1,4 +1,4 @@
-/** @central Salt under a film of still water, for any planet: after the Salar de Uyuni in the rains. `saltLand` takes where the flat lies, how high its water stands and its measures, and gives the two twins a recipe needs, `level` for the land and `cover` for the salt, and `filmDeep`, the water over the bed. `from` holds only the part that reads salt and water from a distance to the shore, for whoever has that distance baked. The bed lies a finger under the water; towards the coast the salt rises out of it as a dry crust, and past that the land is given back to its own shape. The coast wanders by `wanders`, its edge is torn by `frays`, and `bays` move the whole coast in and out, land and all, which a wide flat needs to look like one. Measures are metres along the ground from the middle. */
+/** @central Salt under a film of still water, for any planet: after the Salar de Uyuni in the rains. `saltLand` takes where the flat lies, how high its water stands and its measures, and gives the two twins a recipe needs, `level` for the land and `cover` for the salt, and `filmDeep`, the water over the bed. `inland` rises from 0 at the coast to 1 a given way behind it, for mountains that shall sink to the shore and not break off there. `from` holds only the part that reads salt and water from a distance to the shore, for whoever has that distance baked. The bed lies a finger under the water; towards the coast the salt rises out of it as a dry crust, and past that the land is given back to its own shape. The coast wanders by `wanders`, its edge is torn by `frays`, and `bays` move the whole coast in and out, land and all, which a wide flat needs to look like one. Measures are metres along the ground from the middle. */
 import { dot, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, type Reading, type Reshape, twin } from './planet-recipe.ts';
@@ -38,6 +38,7 @@ export interface SaltLand {
   readonly level: Reshape;
   readonly cover: Reading;
   readonly filmDeep: Reading;
+  readonly inland: (over: number) => Reading;
   readonly metresFrom: (direction: Vec3) => number;
   readonly across: number;
   readonly saltEnds: number;
@@ -169,5 +170,11 @@ fn saltFilmDeep(direction: vec3f) -> f32 {
   return saltFilmFrom(saltMetres(direction, place) + saltShore(place));
 }
 `;
-  return { level: twin('flattenedToSalt', flattened, () => wgsl), cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
+  const level = twin('flattenedToSalt', flattened, () => wgsl);
+  const inland = (over: number): Reading => twin('inlandOfSalt', (direction) => smoothstep(S.saltEnds, S.saltEnds + over, inBays(metresFrom(direction), ...placeOf(direction))), () => `
+fn inlandOfSalt(direction: vec3f) -> f32 {
+  return smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds)} + ${f(over)}, saltMetres(direction, saltPlace(direction)));
+}
+`, [level]);
+  return { level, inland, cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
 }

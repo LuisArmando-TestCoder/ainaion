@@ -1,4 +1,4 @@
-/** @central The paths of a country, walked and not drawn. A walker sets out from an older path and chases one point after another. Every new point lies a little further round, in the heart of a clearing if the wood opens near it, and the walker swings from side to side on the way. So it cannot help coming back: once it sees the start of its own path it chases that, and the path runs into itself, like a snake that bites its tail. The first walker who finds no way round from its start tries again a little further off. The next one starts from any path that is already there, so all of them hang together. A walker keeps to its side of a river or a rift, and only when the next point lies on the other side does it go straight across: there a bridge is laid. */
+/** @central The paths of a country, walked and not drawn. A walker sets out from an older path and chases one point after another. Every new point lies a little further round, in the heart of a clearing if the wood opens near it, and the walker swings from side to side on the way. So it cannot help coming back: once it sees the start of its own path it chases that, and the path runs into itself, like a snake that bites its tail. The first walker who finds no way round from its start tries again a little further off. The next one starts from any path that is already there, so all of them hang together. A walker keeps to its side of a river, and only when the next point lies on the other side does it go straight across: there a bridge is laid. The low banks of a river are no sea, so a walker may tread them. */
 import { gradientNoise3 } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import type { Flat } from '../woodland/stream.ts';
@@ -22,12 +22,13 @@ export const TRAIL_LOOPS = {
   bitesAhead: 8,
   looks: [6, 13],
   shuns: 7,
+  lowBanks: 14,
   steepest: 0.6,
   leaves: 26,
   apart: 9,
   touches: 9,
   bridge: { stands: 1.5, longest: 62, fallsAway: 30, apart: 40, leans: 0.12 },
-  salt: 560,
+  salt: 806,
 } as const;
 
 export interface GapNear {
@@ -159,8 +160,10 @@ function walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: TrailG
     if (touching > T.touches || !isOpen(next)) return undefined;
     const before = height;
     height = heightAt(next);
-    const wades = (here?.toEdge ?? Infinity) < T.bridge.stands;
-    if (!wades && (height < overHeight || Math.abs(height - before) > T.steepest * T.strides)) return undefined;
+    const toWater = here?.toEdge ?? Infinity;
+    const isInTheSea = toWater > T.lowBanks && height < overHeight;
+    const isTooSteep = toWater > T.bridge.stands && Math.abs(height - before) > T.steepest * T.strides;
+    if (isInTheSea || isTooSteep) return undefined;
     line.push(next);
   }
   return undefined;

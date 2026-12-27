@@ -73,7 +73,7 @@ test('the frame of the rift and the frame of the world read one coast', () => {
   for (const [x, z] of spots(37)) {
     const way = wayTo(RIFT, x, z);
     assert.ok(Math.abs(mostOf(recipe.cover.salt, way, SEED) - saltShare(x, z)) < 1e-6);
-    if (saltShare(x, z) === 1) assert.ok(Math.abs(heightAt(x, z) + SALAR.level - saltLevel(FAR_PLAIN, x, z)) < 0.01);
+    if (saltShare(x, z) === 1 && !recipe.rivers!.riverAt(way, SEED)) assert.ok(Math.abs(heightAt(x, z) + SALAR.level - saltLevel(FAR_PLAIN, x, z)) < 0.01);
   }
 });
 

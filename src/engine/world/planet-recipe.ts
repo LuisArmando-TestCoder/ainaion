@@ -1,6 +1,7 @@
 /** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written, and a twin that calls others on the card names them in `uses`, so each is declared once. `openings` lists where the ground is not drawn, because something else is shown through it. `sky` holds what hangs over the planet, `sunlight` the colour of its sun above the air, and `places` names the spots where a menu may set one down: on the ground, or `above` metres over the height that counts as zero when there are storeys to choose from. The recipes themselves stand in planets/, one file to a planet. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
+import type { CliffRock } from './cliff-rock.ts';
 import type { Cloudscape } from './cloudscape.ts';
 import type { GroundTone, MeadowPaint, Turf } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
@@ -80,6 +81,7 @@ export interface PlanetRecipe {
   readonly turf?: Turf;
   readonly grounds?: readonly GroundTone[];
   readonly borders?: Partial<Readonly<Record<BorderedMaterial, MaterialBorder>>>;
+  readonly cliffs?: CliffRock;
   readonly growsOverSea: number;
   readonly mechanics: Mechanics;
   readonly hasGardens: boolean;

@@ -16,7 +16,8 @@ import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
-import { GROUND_FINISHED_WGSL, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
+import { groundFinishedWgsl, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
+import { cliffRockWgsl } from '../../world/cliff-rock.ts';
 import { materialBordersWgsl } from '../../world/material-borders.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
@@ -61,7 +62,7 @@ ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${GROUND_PALETTE_WGSL}
 ${groundMapWgsl(plan)}
-${materialBordersWgsl(plan.recipe.borders)}
+${materialBordersWgsl(plan.recipe.borders)}${cliffRockWgsl(plan.recipe.cliffs)}
 ${SAND_GRASS_WGSL}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
@@ -412,7 +413,10 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   shadow = mix(shadow, facing, smoothstep(SHADOW_REACH * ${LONG_SHADOWS.keepsOver}, SHADOW_REACH, viewDistance)) * sandLit;
 ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
-  var grassColor = MEADOW;
+${plan.recipe.cliffs ? `  if (rock > 0.01) {
+    rockColor = cliffRock(p, up, dot(geometric, up), rockColor, metresPerPixel);
+  }
+` : ''}  var grassColor = MEADOW;
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
   }
@@ -439,7 +443,7 @@ ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   let albedo = bordered(blended, sand * bare, rock * bare, meadow * bare, snow * bare, salt, (1.0 - grown) * meadow * bare);
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
-${GROUND_FINISHED_WGSL}
+${groundFinishedWgsl(plan)}
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
   color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * powder;
 

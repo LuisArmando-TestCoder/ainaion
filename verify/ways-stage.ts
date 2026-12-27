@@ -49,8 +49,18 @@ function sightFrom(at: Vec3, toward: Vec3, from: Along, to: Along): Sight {
   return { eye: placed(from), target: placed(to) };
 }
 
+const longestRiver = () => rivers.netOf(SEED).lines.reduce((longest, next) => (next.length > longest.length ? next : longest));
+
+function onChannel(from: Along, to: Along): Sight {
+  const line = longestRiver();
+  const runs = line.map((_, index) => Math.min(...line.slice(index, index + 24).map(({ carved }) => carved)));
+  const calm = line.map(({ level }, index) => level - (line[index + 24]?.level ?? -Infinity) < 3);
+  const best = runs.reduce((deepest, run, index) => (calm[index] && run > runs[deepest]! ? index : deepest), 0);
+  return onRiver((best + 8) / (line.length - 3), from, to);
+}
+
 function onRiver(share: number, from: Along, to: Along): Sight {
-  const line = rivers.netOf(SEED).lines.reduce((longest, next) => (next.length > longest.length ? next : longest));
+  const line = longestRiver();
   const index = Math.floor(share * (line.length - 3));
   const [at, next] = [line[index]!, line[index + 2]!].map((point) => scale(directionIn(rivers.country, point.at), planet.recipe.shape.radius)) as [Vec3, Vec3];
   return sightFrom(at, sub(next, at), from, to);
@@ -67,6 +77,8 @@ function onBridge(name: BridgeName, from: (long: number) => Along, to: Along): S
   return { eye, target: add(foot, add(scale(ahead, to[0]), scale(normalize(foot), to[2]))) };
 }
 
+const PEAKS = { across: 60, within: 1300, lower: 45 } as const;
+
 const besideBridge = (long: number): Along => [-0.62 * long, 0.4 * long, 2 + 0.08 * long];
 
 const SIGHTS: Readonly<Record<string, () => Sight>> = {
@@ -77,6 +89,10 @@ const SIGHTS: Readonly<Record<string, () => Sight>> = {
   mouth: () => onRiver(0.98, [-16, 10, 6], [22, 0, 0]),
   above: () => onRiver(0.5, [-150, 40, 130], [40, 0, 0]),
   mountains: () => onRiver(0.6, [0, 60, 14], [-220, 0, 12]),
+  cascade: () => onRiver(0.06, [55, 14, 6], [0, 0, 6]),
+  channel: () => onChannel([-14, 0, 9], [40, 0, 0]),
+  peak: () => towardPeak(3, 480),
+  ranges: () => towardPeak(150, 900),
   planks: () => onBridge('planks', besideBridge, [0, 0, 0.6]),
   railed: () => onBridge('railed', besideBridge, [0, 0, 0.6]),
   arched: () => onBridge('arched', besideBridge, [0, 0, 0.6]),
@@ -84,6 +100,17 @@ const SIGHTS: Readonly<Record<string, () => Sight>> = {
   fortress: () => onBridge('fortress', (long) => [-0.68 * long, 0.18 * long, 26], [0, 0, 12]),
   gate: () => onBridge('fortress', (long) => [-0.5 * long - 42, 5, 2], [-150, 0, 11]),
 };
+
+function towardPeak(high: number, short: number): Sight {
+  const { country } = rivers;
+  const heightOver = (at: readonly [number, number]): number => surfaceRadius(planet, directionIn(country, at));
+  const places = Array.from({ length: PEAKS.across ** 2 }, (_, index) => [((index % PEAKS.across) / (PEAKS.across - 1) - 0.5) * 2 * PEAKS.within, (Math.floor(index / PEAKS.across) / (PEAKS.across - 1) - 0.5) * 2 * PEAKS.within] as const);
+  const [x, z] = places.reduce((highest, at) => (heightOver(at) > heightOver(highest) ? at : highest));
+  const long = Math.hypot(x, z);
+  const eye = directionIn(country, [x * (1 - short / long), z * (1 - short / long)]);
+  const peak = directionIn(country, [x, z]);
+  return { eye: scale(eye, surfaceRadius(planet, eye) + high), target: scale(peak, surfaceRadius(planet, peak) - PEAKS.lower) };
+}
 
 async function setTheStage() {
   const adapter = await navigator.gpu.requestAdapter();
