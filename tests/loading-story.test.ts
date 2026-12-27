@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { keyframesOf, LAST_LINE_SECONDS, type Score, writeScores } from '../scripts/flicker.mjs';
 import { lettersOf, loadingStory } from '../scripts/loading-story.mjs';
-import { breathAfter, LINE_SECONDS, LOADING_STORY } from '../src/app/loading-story.ts';
+import { breathAfter, LINE_SECONDS, LOADING_STORY, showingOf } from '../src/app/loading-story.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
 const { style, markup } = await loadingStory();
@@ -81,4 +81,14 @@ test('the white room waits for the end of the line, and never longer than one li
   assert.equal(breathAfter(0.1), LINE_SECONDS);
   for (let told = 0; told < wholeStory; told += 0.05) assert.ok(breathAfter(told) >= told && breathAfter(told) - told <= LINE_SECONDS);
   assert.equal(breathAfter(wholeStory + 1), wholeStory + 1);
+});
+
+test('beginning again, when the story was already told, waits for the white room to be ready', () => {
+  assert.equal(showingOf({ isWorldOpen: false, isRoomReady: false, isStoryOver: true }), 'nothing');
+  assert.equal(showingOf({ isWorldOpen: false, isRoomReady: true, isStoryOver: true }), 'room');
+});
+
+test('the room waits for the story, and an open world waits for nothing', () => {
+  assert.equal(showingOf({ isWorldOpen: false, isRoomReady: true, isStoryOver: false }), 'story');
+  assert.equal(showingOf({ isWorldOpen: true, isRoomReady: false, isStoryOver: true }), 'world');
 });

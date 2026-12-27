@@ -82,7 +82,7 @@ import { RECORDINGS } from './audio/music/recordings.ts';
 import { createSound } from './audio/sound.ts';
 import { DUET, QUIET, type Told } from '../engine/music/index.ts';
 import { createListener, hasMusic } from './listening.ts';
-import { createStoryteller } from './loading-story.ts';
+import { createStoryteller, showingOf } from './loading-story.ts';
 import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import { CAVE_ECHO, caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
@@ -224,9 +224,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         if (storyteller.hasEnded()) scene.step(seconds);
       },
       draw: (blend, frameSeconds) => {
-        if (drawWorld) drawWorld(blend, frameSeconds);
-        else if (storyteller.hasEnded()) roomScene.draw(present(), blend);
-        else if (roomPass.isReady()) storyteller.endAfterTheLine();
+        const showing = showingOf({ isWorldOpen: drawWorld !== undefined, isRoomReady: roomPass.isReady(), isStoryOver: storyteller.hasEnded() });
+        if (showing === 'world') drawWorld?.(blend, frameSeconds);
+        if (showing === 'room') roomScene.draw(present(), blend);
+        if (showing === 'story') storyteller.endAfterTheLine();
         bench.workFor(drawWorld ? WORK_MILLISECONDS.inTheWorld : WORK_MILLISECONDS.inTheRoom);
       },
       timeScale: () => paceOfTime(),
@@ -1460,7 +1461,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (!signal.aborted) showFailure(reasonOf(error));
   };
   Promise.all([meshing, awaited, compiled(gpu.device)]).then(() => (isWhole = true)).catch(failed);
-  const canOpen = (): boolean => (life !== undefined || roomScene.isBeingSteered()) && [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
+  const canOpen = (): boolean => storyteller.hasEnded() && (life !== undefined || roomScene.isBeingSteered()) && [...FOUNDATION, ...(meetsTheWendigo ? COMES_FIRST : [])].every(renderer.hasArrived);
   while (!signal.aborted && !canOpen()) await nextFrame();
   if (signal.aborted) return;
   if (life) {

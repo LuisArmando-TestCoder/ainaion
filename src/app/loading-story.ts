@@ -28,6 +28,14 @@ function silenceFrom(line: number): void {
   document.querySelectorAll<HTMLElement>('#story p').forEach((told, index) => (told.hidden = index >= line));
 }
 
+export type Showing = 'nothing' | 'story' | 'room' | 'world';
+
+export function showingOf({ isWorldOpen, isRoomReady, isStoryOver }: { readonly isWorldOpen: boolean; readonly isRoomReady: boolean; readonly isStoryOver: boolean }): Showing {
+  if (isWorldOpen) return 'world';
+  if (!isRoomReady) return 'nothing';
+  return isStoryOver ? 'room' : 'story';
+}
+
 export interface Storyteller {
   readonly hasEnded: () => boolean;
   readonly endAfterTheLine: () => void;

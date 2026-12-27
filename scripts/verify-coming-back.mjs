@@ -1,4 +1,4 @@
-/** @central Leaves the world in several states, loads the page again in the same browser, and fails unless the visitor goes on exactly where they were: coming back takes one step, so what the page writes then must be what it would have written one step after leaving. Only the giants may be a step ahead, because a pause they made to greet the little one is not kept. A damaged record and one from another version must still open the world, and Recomenciar must begin afresh: node scripts/verify-coming-back.mjs [land, water, space, caves or all] [folder for pictures]. */
+/** @central Leaves the world in several states, loads the page again in the same browser, and fails unless the visitor goes on exactly where they were and time passes there by itself: coming back takes one step, so what the page writes then must be what it would have written one step after leaving. Only the giants may be a step ahead, because a pause they made to greet the little one is not kept. A damaged record and one from another version must still open the world, and Recomenciar must begin afresh: node scripts/verify-coming-back.mjs [running, land, water, space, caves or all] [folder for pictures]. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -6,6 +6,7 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 
 const [only = 'all', folder] = process.argv.slice(2);
 const LOADING_MILLISECONDS = 600000;
+const MOVES_WITHIN_MILLISECONDS = 120000;
 const NEAR = 1e-3;
 const STANDS_WITHIN = 0.6;
 const DRIFTS_WITHIN = 5;
@@ -14,7 +15,8 @@ const GIANT_STEP_METRES = 0.2;
 const html = await readFile('dist/index.html');
 const server = createServer((_, response) => response.setHeader('content-type', 'text/html').end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const address = `http://127.0.0.1:${server.address().port}/?frozen=life`;
+const livePage = `http://127.0.0.1:${server.address().port}/`;
+const address = `${livePage}?frozen=life`;
 if (folder) await mkdir(folder, { recursive: true });
 
 const pick = (page, place) => page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
@@ -159,7 +161,19 @@ async function restarted(page, fresh) {
   check('restart', differences(fresh, await recordOf(page)).length === 0, 'the world begins as for a new visitor');
 }
 
+async function goesOnByItself(page) {
+  await VISITS.sand.leave(page);
+  await recordOf(page);
+  await page.setViewport({ width: 320, height: 180 });
+  await page.goto(livePage);
+  const isRunning = page.waitForFunction(() => document.body.dataset.state === 'running' && window.ainaion.state().seconds, { timeout: LOADING_MILLISECONDS });
+  const opensAt = await (await isRunning).jsonValue();
+  const moves = await page.waitForFunction((from) => window.ainaion.state().seconds > from + 0.5, { timeout: MOVES_WITHIN_MILLISECONDS }, opensAt).then(() => true, () => false);
+  check('running', moves, 'time passes in the world by itself once the loading story is over');
+}
+
 const ROUTES = {
+  running: goesOnByItself,
   land: (page) => visited(page, 'sand'),
   water: async (page, fresh) => {
     await visited(page, 'boat');
