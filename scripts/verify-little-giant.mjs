@@ -1,12 +1,17 @@
-/** @central Walks the being through portals he opened himself, in the built page, with the little white giant at his heels, and fails if it does not come out of the far side after him. It draws nothing, so it is quick. */
+/** @central Walks the being through portals he opened himself, in the built page, with the little white giant at his heels, and fails if it does not come out of the far side after him. It draws nothing, so it is quick. It first lets the great giants walk away: near one of them the little giant stands still for their song and then goes home with it, and follows nobody through a door. */
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
+import { GIANT_MEETING } from '../src/engine/life/little-giant/plan.ts';
 import { distanceBetween } from '../src/engine/math/vec3.ts';
+import { metresAwayFrom } from '../src/engine/world/portal.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { faceOwnPortal, openOwnPortal } from './own-portal.mjs';
 
 const KEEPS_ON = 1;
+const CLEAR_OF_SONG = GIANT_MEETING.partsBeyond;
+const WAIT = 5;
+const MOST_WAITS = 24;
 const LOOK = 0.1;
 const CROSSED = 10;
 const BESIDE = 4;
@@ -42,12 +47,14 @@ const walkThrough = async (keys) => {
     if (second >= KEEPS_ON) for (const key of keys) await page.keyboard.up(key);
     const { pet } = await state();
     hidden += pet.presence < 1 ? LOOK : 0;
-    if (cameOutAt === Infinity && distanceBetween(pet.at, start) > CROSSED) cameOutAt = distanceBetween(pet.at, far.origin);
+    if (cameOutAt === Infinity && distanceBetween(pet.at, start) > CROSSED) cameOutAt = metresAwayFrom(far, pet.at);
     await advance(LOOK);
   }
   return { isThrough, hidden, cameOutAt };
 };
 
+const metresToGreatOne = () => page.evaluate(() => Math.min(...window.ainaion.state().giants.map(({ metres }) => metres)));
+for (let wait = 0; wait < MOST_WAITS && (await metresToGreatOne()) < CLEAR_OF_SONG; wait++) await advance(WAIT);
 await page.evaluate(() => { window.ainaion.befriendLittleGiant(); window.ainaion.givePortals(); });
 const failures = [];
 const { position: home } = await state();
@@ -62,6 +69,7 @@ for (const { name, place, keys, rests } of TRIES) {
   const metres = pet.at ? distanceBetween(position, pet.at) : Infinity;
   console.log(`${name}: crossed ${isThrough}, the little one ${metres.toFixed(1)} m from him, out of sight for ${hidden.toFixed(1)} s, first seen beyond ${cameOutAt.toFixed(1)} m from the far door`);
   if (!isThrough) failures.push(`${name}: he did not cross`);
+  else if (pet.meeting !== null) failures.push(`${name}: a great giant came near, so it stood still to sing`);
   else if (metres > BESIDE || hidden > 0 || cameOutAt > AT_DOOR) failures.push(`${name}: it did not follow him through`);
 }
 console.log([...errors, ...failures].join('\n') || 'the little giant follows through his own portals');
