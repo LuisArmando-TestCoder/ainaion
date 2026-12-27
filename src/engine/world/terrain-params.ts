@@ -7,6 +7,8 @@ export const PLANET = {
   chunkQuads: 32,
   skirtDepth: 2,
   atmosphereHeight: 95,
+  sunGoneAt: -4,
+  sunWholeFrom: 10,
 } as const;
 
 export const TERRAIN = {

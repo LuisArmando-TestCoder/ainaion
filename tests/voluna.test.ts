@@ -37,6 +37,16 @@ test('the ground of the recipe meets the stone roots at the edge of the opening,
   for (const [x, z] of [[502, 100], [-502, 842], [0, -542]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
 });
 
+test('no dry ground lies so low that the planet itself takes sunlight from it', () => {
+  const { shape: { sunGoneAt, sunWholeFrom } } = recipe;
+  const heights = spots(20).map(([x, z]) => heightAt(x, z)).filter((height) => height > recipe.terrain.seaLevel);
+  assert.ok(heights.length > 1000);
+  assert.ok(Math.min(...heights) >= sunWholeFrom);
+  assert.ok(sunGoneAt < sunWholeFrom);
+  const [, whole] = /SUN_WHOLE_RADIUS = ([\d.e+]+)/.exec(terrainWgsl(plan)) ?? [];
+  assert.equal(Number(whole), recipe.shape.radius + sunWholeFrom);
+});
+
 test('the ground of the roots takes the light of the meadow only where it is green, never on salt or bare stone', () => {
   const lit = rootsStoneWgsl('', plan).split('\n').filter((line) => line.includes('let asMeadow'));
   assert.equal(lit.length, 1);

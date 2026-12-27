@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dot, normalize, type Vec3 } from '../src/engine/math/vec3.ts';
 import { onWholeTexels, sunAxes } from '../src/engine/world/sun-lens.ts';
-import { hasSkyMoved, shadeLens } from '../src/engine/gpu/passing-shade.ts';
+import { hasSkyMoved, shadeLens, withoutPassingShade } from '../src/engine/gpu/passing-shade.ts';
 import { PASSING_SHADE } from '../src/engine/gpu/shaders/passing-shade-look.ts';
 
 const SHADERS = new URL('../src/engine/gpu/shaders/', import.meta.url);
@@ -55,4 +55,13 @@ test('the shade of the clouds is drawn again only once the sun or the clouds hav
   assert.equal(hasSkyMoved(sky, { ...sky, cloudDrift: [0.01, 0, 0] }), true);
   assert.equal(hasSkyMoved(sky, { ...sky, cloudCoverage: 0.6 }), true);
   assert.equal(hasSkyMoved(sky, { ...sky, sun: normalize([HIGH_SUN[0] + 0.1, HIGH_SUN[1], HIGH_SUN[2]]) }), true);
+});
+
+test('where nobody draws the maps of passing shade, no shade is read from them', () => {
+  const lens = shadeLens(GROUND, [0, 422, 5], HIGH_SUN);
+  const plain = withoutPassingShade(lens);
+  assert.ok(lens.cloudsHeld > 0 && lens.meadow[3] > 0);
+  assert.deepEqual([plain.cloudsHeld, plain.meadow[3]], [0, 0]);
+  assert.deepEqual([plain.right, plain.over, plain.meadow.slice(0, 3)], [lens.right, lens.over, lens.meadow.slice(0, 3)]);
+  assert.match(readFileSync('src/engine/gpu/renderer.ts', 'utf8'), /const shade = among \? withoutPassingShade\(/);
 });

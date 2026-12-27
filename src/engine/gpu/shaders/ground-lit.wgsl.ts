@@ -5,7 +5,7 @@ import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { ballWgsl, GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import { ATMOSPHERE_MEDIA_WGSL, SUN_LOOKUP_WGSL } from './atmosphere.wgsl.ts';
 import { AMBIENT_WGSL, skyWgsl } from './common.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
@@ -40,9 +40,7 @@ export function groundLitWgsl(plan: PlanetPlan, { group, transmittance, sampler 
   const quad = cubeSphereOf(shape).meanQuadWidth();
   return standaloneWgsl('groundLit', ['groundLit'], `
 @group(${group}) @binding(${transmittance}) var transmittanceLut: texture_2d<f32>;
-@group(${group}) @binding(${sampler}) var lutSampler: sampler;
-const PLANET_RADIUS = ${f(shape.radius)};
-const ATMOSPHERE_RADIUS = ${f(shape.radius + shape.atmosphereHeight)};
+@group(${group}) @binding(${sampler}) var lutSampler: sampler;${ballWgsl(shape)}
 ${TURF_WARMTH_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 ${GRADIENT_NOISE_WGSL}

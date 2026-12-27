@@ -35,9 +35,13 @@ fn gradientNoise3(p: vec3f, seed: u32) -> f32 {
   return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
 }`;
 
-export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `
-const PLANET_RADIUS = ${f32(shape.radius)};
-const ATMOSPHERE_RADIUS = ${f32(shape.radius + shape.atmosphereHeight)};
+export const ballWgsl = ({ radius, atmosphereHeight, sunGoneAt, sunWholeFrom }: PlanetShape): string => `
+const PLANET_RADIUS = ${f32(radius)};
+const ATMOSPHERE_RADIUS = ${f32(radius + atmosphereHeight)};
+const SUN_GONE_RADIUS = ${f32(radius + sunGoneAt)};
+const SUN_WHOLE_RADIUS = ${f32(radius + sunWholeFrom)};`;
+
+export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `${ballWgsl(shape)}
 const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
 const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
 

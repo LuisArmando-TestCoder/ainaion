@@ -107,7 +107,7 @@ fn multiScatteringUv(r: f32, cosSun: f32) -> vec2f {
 fn planetShade(p: vec3f, toLight: vec3f) -> f32 {
   let along = max(-dot(p, toLight), 0.0);
   let closest = length(p + toLight * along);
-  return smoothstep(PLANET_RADIUS - 4.0, PLANET_RADIUS + 10.0, closest);
+  return smoothstep(SUN_GONE_RADIUS, SUN_WHOLE_RADIUS, closest);
 }
 `;
 

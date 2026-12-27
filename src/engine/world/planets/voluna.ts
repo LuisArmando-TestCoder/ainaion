@@ -26,6 +26,8 @@ export const VOLUNA_SHAPE: PlanetShape = {
   chunkQuads: 32,
   skirtDepth: 2,
   atmosphereHeight: 95,
+  sunGoneAt: -14,
+  sunWholeFrom: -1,
 };
 
 export const VOLUNA_TERRAIN: TerrainTable = {

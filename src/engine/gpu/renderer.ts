@@ -97,7 +97,7 @@ import { createAirLayer } from './air-layer.ts';
 import { woodMistPassWgsl } from './shaders/wood-mist.wgsl.ts';
 import { createCoastSeen } from '../world/woodland/coast-seen.ts';
 import { createWoodPass, createWoodShade, createWoodShelf, NO_WOODS } from './wood-pass.ts';
-import { createCloudShadePass, createPassingShadeMaps, shadeLens } from './passing-shade.ts';
+import { createCloudShadePass, createPassingShadeMaps, shadeLens, withoutPassingShade } from './passing-shade.ts';
 import { createTreeShadeMap } from './tree-shade.ts';
 import { createTreeShadePass } from './tree-shade-pass.ts';
 import { createGrassPass } from './grass-pass.ts';
@@ -300,7 +300,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     const ember = emberDusk.over(view.camera, view.centre, view.sun);
     put('ember', [...ember.toward, ember.strength]);
     embers.upload(ember);
-    const shade = shadeLens(view.centre, view.camera, view.sun);
+    const cast = shadeLens(view.centre, view.camera, view.sun);
+    const shade = among ? withoutPassingShade(cast) : cast;
     put('sunRight', [...shade.right, shade.cloudsHeld]);
     put('sunOver', [...shade.over, 0]);
     put('meadowShade', shade.meadow);

@@ -40,6 +40,8 @@ export function shadeLens(centre: Vec3, camera: Vec3, sun: Vec3): ShadeLens {
   };
 }
 
+export const withoutPassingShade = ({ meadow: [x, y, z], ...lens }: ShadeLens): ShadeLens => ({ ...lens, meadow: [x, y, z, 0], cloudsHeld: 0 });
+
 export const castsMeadowShade = ({ centre, camera, sun }: Pick<FrameView, 'centre' | 'camera' | 'sun'>): boolean => shadeLens(centre, camera, sun).meadow[3] > 0;
 
 export function createPassingShadeMaps(device: GPUDevice): PassingShadeMaps {
