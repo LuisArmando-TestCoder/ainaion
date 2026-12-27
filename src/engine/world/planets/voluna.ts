@@ -167,9 +167,18 @@ fn landCloses(aloft: f32, away: f32) -> f32 {
   return smoothstep(${f(LAND_CLOSES.from)}, ${f(SEEN_UNTIL)}, aloft * (1.0 + max(away - ${f(LAND_CLOSES.sooner.beyond)}, 0.0) / ${f(LAND_CLOSES.sooner.every)}));
 }
 
-fn landCovers(spot: vec2f, inside: f32, closes: f32, dither: f32) -> bool {
-  let ragged = ${f(LAND_CLOSES.ragged)} * gradientNoise3(vec3f(spot.x / ${f(LAND_CLOSES.patch)}, 1.5, spot.y / ${f(LAND_CLOSES.patch)}), ${LAND_CLOSES.noise}u) + ${f(LAND_CLOSES.dissolvesOver)} * (dither - 0.5);
-  return inside < landReachesIn(spot) + closes * ${f(Math.min(...HALF) + LAND_CLOSES.past)} + min(closes * 8.0, 1.0) * ragged;
+fn landMargin(spot: vec2f, inside: f32, closes: f32) -> f32 {
+  let ragged = ${f(LAND_CLOSES.ragged)} * gradientNoise3(vec3f(spot.x / ${f(LAND_CLOSES.patch)}, 1.5, spot.y / ${f(LAND_CLOSES.patch)}), ${LAND_CLOSES.noise}u);
+  return landReachesIn(spot) + closes * ${f(Math.min(...HALF) + LAND_CLOSES.past)} + min(closes * 8.0, 1.0) * ragged - inside;
+}
+
+fn landCovers(spot: vec2f, inside: f32, closes: f32) -> bool {
+  return landMargin(spot, inside, closes) > 0.0;
+}
+
+fn landNears(spot: vec2f, inside: f32, closes: f32) -> f32 {
+  let margin = landMargin(spot, inside, closes);
+  return mix(step(0.0, margin), smoothstep(${f(-LAND_CLOSES.fadesOver)}, 0.0, margin), min(closes * 8.0, 1.0));
 }
 `;
 
@@ -228,9 +237,9 @@ fn overTheRoots(direction: vec3f) -> f32 {
   return select(0.0, 1.0, inside > landReachesIn(plateauSpot(direction)));
 }
 
-fn landClosesOver(direction: vec3f, eye: vec3f, dither: f32) -> bool {
+fn landClosesOver(direction: vec3f, eye: vec3f) -> bool {
   let closes = landCloses(length(eye) - ${f(PLATEAU_BALL + FAR_PLAIN)}, distance(eye, direction * ${f(PLATEAU_BALL + FAR_PLAIN)}));
-  return landCovers(plateauSpot(direction), -metresFromRoots(direction), closes, dither);
+  return landCovers(plateauSpot(direction), -metresFromRoots(direction), closes);
 }
 `;
   const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
@@ -277,7 +286,7 @@ export const VOLUNA_SKY = {
   hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
   globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2, partsClouds: { share: 0.9, rise: [0.06, 0.3], round: [1.3, 0.85] } },
   spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13, spins: -14, tint: [0.72, 0.22, 0.1] },
-  bands: { across: 2.7, shift: 0.12 },
+  bands: { across: 3.4, shift: 0.12 },
   haze: { gain: 0.34, tall: 0.09 },
   cream: [1.5, 1.22, 0.9],
   ochre: [0.86, 0.5, 0.25],

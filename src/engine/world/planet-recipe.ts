@@ -124,9 +124,9 @@ fn surfaceHeight(p: vec3f) -> f32 {
 
 export const isOpenWgsl = ({ recipe: { openings = [] } }: PlanetPlan, up: string): string => (openings.length > 0 ? ` || ${mostOfWgsl(openings, up)} > ${OPEN_FROM}` : '');
 
-export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string, dither: string): string => {
+export const isStillOpenWgsl = (plan: PlanetPlan, up: string, eye: string): string => {
   const { closing } = plan.recipe;
-  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}, ${dither}))` : isOpenWgsl(plan, up);
+  return closing ? ` || (length(${eye}) < ${closing.shut.toFixed(1)}${isOpenWgsl(plan, up).replace('||', '&&')} && !${closing.called}(${up}, ${eye}))` : isOpenWgsl(plan, up);
 };
 
 export const isClosingFrom = ({ recipe: { closing } }: PlanetPlan, eye: Vec3): boolean => closing !== undefined && Math.hypot(...eye) > closing.from;

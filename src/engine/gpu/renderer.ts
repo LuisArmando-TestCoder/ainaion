@@ -451,7 +451,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {
         if (hasArrived('caves')) caves.keepWorks(encoder, seen);
         if (isAmongRoots && (picturesAmongRoots++) % CLOUDS_BEYOND.renewedEvery === 0) cloudsBeyond.renew(encoder, around);
-        if (isAmongRoots) giantBeyond.blow(view.seconds);
+        if (hasArrived('stone roots') && roots.isFilled()) giantBeyond.blow(view.seconds);
         if (!isLandShown) return;
         if (hasArrived('ships')) shipSkin.bakeOnce(encoder);
         if (runs('tree shade')) treeShade.renew(encoder, around.trees, around.centre, around.sun);

@@ -20,7 +20,6 @@ import { GROUND_FINISHED_WGSL, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_
 import { materialBordersWgsl } from '../../world/material-borders.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
-import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -48,11 +47,13 @@ fn stripesSlant(direction: vec3f) -> f32 {
 }
 `);
 
+export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
+
 export function terrainWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${SAND_WGSL}
-${WORLD_BINDINGS_WGSL}${plan.recipe.closing ? INTERLEAVED_WGSL : ''}
+${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${biomeWgsl(plan)}
@@ -68,9 +69,9 @@ const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.3, 0.34, 0.42);
-const TURF_SHADE_NEAR = 0.6;
+const TURF_SHADE_NEAR = ${TURF_SHADE.near.toFixed(2)};
 ${TURF_WARMTH_WGSL}
-const TURF_SHADE_FAR = 0.8;
+const TURF_SHADE_FAR = ${TURF_SHADE.far.toFixed(2)};
 const TURF_BARE_FROM = 26.0;
 const TURF_BARE_BY = 48.0;
 const EARTH = vec3f(1.0, 0.68, 0.42);
@@ -326,7 +327,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz', 'interleaved(in.clip.xy, frame.screen.z % 64.0)')}) {
+  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }

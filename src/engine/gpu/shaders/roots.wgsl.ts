@@ -21,6 +21,7 @@ import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/plane
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
+import { bareLandWgsl } from './bare-land.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -68,7 +69,7 @@ export const ROOTS_LOOK = {
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
   sun: { canopy: 214, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
-  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
+  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, pixel: 0.0012, landFrom: 200, landTo: 320 },
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
@@ -205,6 +206,13 @@ fn sunUnder(local: vec3f, crowns: f32) -> f32 {
   return walls * passes;
 }
 
+fn metresToBall(direction: vec3f, radius: f32) -> f32 {
+  let along = dot(frame.camera.xyz, direction);
+  let far = length(frame.camera.xyz);
+  let inside = along * along - (far - radius) * (far + radius);
+  return select(-1.0, -along - sqrt(max(inside, 0.0)), inside > 0.0 && along < 0.0 && far > radius);
+}
+
 fn metresInBox(spot: vec2f) -> f32 {
   let out = abs(spot - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
   return -max(out.x, out.y);
@@ -260,7 +268,6 @@ ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
 ${GRADIENT_NOISE_WGSL}
 ${LAND_REACHES_IN_WGSL}
-${INTERLEAVED_WGSL}
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 struct StoneOut {
   @builtin(position) clip: vec4f,
@@ -316,7 +323,7 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   }
   let away = distance(frame.camera.xyz, in.world);
   let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, away);
-  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes, interleaved(in.clip.xy, frame.screen.z % 64.0))) {
+  if (closes > 0.0 && in.local.y > ${f(GORGE.rim - 12)} && landCovers(in.local.xz, metresInBox(in.local.xz), closes)) {
     discard;
     return vec4f(0.0);
   }
@@ -504,6 +511,7 @@ ${ATMOSPHERE_MEDIA_WGSL}
 @group(1) @binding(10) var giantSampler: sampler;
 ${cloudscapeFarWgsl(VOLUNA_CLOUDS, beyond, ROOTS_AIR_CLOUDS)}
 ${LAND_REACHES_IN_WGSL}
+${bareLandWgsl(beyond, ROOTS_LOOK.salt.white)}
 ${ATMOSPHERE_LOOKUP_WGSL}
 ${AIR_MARCH_WGSL}
 ${EVENING_SKY_WGSL}
@@ -536,13 +544,6 @@ struct Plain {
 
 fn aloftShare() -> f32 {
   return smoothstep(${f(ALOFT[0])}, ${f(ALOFT[1])}, length(frame.camera.xyz) - FILM_RADIUS);
-}
-
-fn metresToBall(direction: vec3f, radius: f32) -> f32 {
-  let along = dot(frame.camera.xyz, direction);
-  let far = length(frame.camera.xyz);
-  let inside = along * along - (far - radius) * (far + radius);
-  return select(-1.0, -along - sqrt(max(inside, 0.0)), inside > 0.0 && along < 0.0 && far > radius);
 }
 
 fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
@@ -750,6 +751,21 @@ fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f 
   return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;
 }
 
+fn landClosing(direction: vec3f, metres: f32, isUnder: bool) -> vec4f {
+  if (!isUnder || metres <= 0.0) {
+    return vec4f(0.0);
+  }
+  let place = frame.camera.xyz + direction * metres;
+  let spot = rootsLocal(place).xz;
+  let inside = metresInBox(spot);
+  let closes = landCloses(length(frame.camera.xyz) - FILM_RADIUS, metres);
+  let share = landNears(spot, inside, closes) * min(closes * 8.0, 1.0);
+  if (share <= 0.0 || landCovers(spot, inside, closes)) {
+    return vec4f(0.0);
+  }
+  return vec4f(bareLand(place, saltAt(spot), metres * ${f(ROOTS_LOOK.far.pixel)}), share);
+}
+
 struct Veils {
   mist: f32,
   bank: f32,
@@ -792,7 +808,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let entered = select(local.xz, rootsLocal(frame.camera.xyz + direction * toLand).xz, isBeyondLand);
     let height = length(frame.camera.xyz) - FILM_RADIUS;
     let closes = landCloses(height, select(metres, toLand, isBeyondLand));
-    let isOpened = select(1.0, 0.0, height >= ${f(SEEN_UNTIL)} || landCovers(entered, metresInBox(entered), closes, jitter));
+    let isOpened = select(1.0 - landNears(entered, metresInBox(entered), closes), 0.0, height >= ${f(SEEN_UNTIL)});
     let overLand = mix(1.0, isOpened, min(closes * 8.0, 1.0));
     let intoRoots = metresInBox(local.xz) + ${f(EDGE.ragged)} * (grainAt(vec3f(local.x, 0.0, local.z) / ${f(EDGE.patch)}) - 0.5);
     veils = Veils(overLand, smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand, 0.0, 1.0, overLand * (1.0 - aloft));
@@ -802,6 +818,17 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
       toPlain = max(toPlain, levelledAt(entered) * smoothstep(0.4, 2.5, metres - toLand));
     }
     toPlain *= (1.0 - shines) * isOpened;
+  }
+  let onLevel = isSky || metres > toLand || abs(rootsLocal(frame.camera.xyz + direction * metres).y - ${f(GORGE.rim)}) < 10.0;
+  let closing = landClosing(direction, toLand, onLevel && shines <= 0.0 && !isMirrored());
+  if (closing.a > 0.0) {
+    seen = mix(seen, closing.rgb, closing.a);
+    metres = mix(metres, toLand, closing.a);
+    toPlain *= 1.0 - closing.a;
+    veils.sunken *= 1.0 - closing.a;
+    if (isSky) {
+      veils.mist *= 1.0 - closing.a;
+    }
   }
   if (toPlain > 0.0 && toLand > 0.0 && !isMirrored()) {
     let plain = plainToward(direction, seen, aloft);

@@ -35,12 +35,12 @@ export interface SunLookupPlaces {
   readonly sampler: number;
 }
 
-export function groundLitWgsl(plan: PlanetPlan, { group, transmittance, sampler }: SunLookupPlaces): string {
+export function groundLitWgsl(plan: PlanetPlan, places?: SunLookupPlaces): string {
   const { shape } = plan.recipe;
   const quad = cubeSphereOf(shape).meanQuadWidth();
   return standaloneWgsl('groundLit', ['groundLit'], `
-@group(${group}) @binding(${transmittance}) var transmittanceLut: texture_2d<f32>;
-@group(${group}) @binding(${sampler}) var lutSampler: sampler;${ballWgsl(shape)}
+${places ? `@group(${places.group}) @binding(${places.transmittance}) var transmittanceLut: texture_2d<f32>;
+@group(${places.group}) @binding(${places.sampler}) var lutSampler: sampler;` : ''}${ballWgsl(shape)}
 ${TURF_WARMTH_WGSL}
 ${GROUND_IMPRESSION_WGSL}
 ${GRADIENT_NOISE_WGSL}

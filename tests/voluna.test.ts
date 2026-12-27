@@ -1,5 +1,6 @@
 /** @central Voluna is a planet of the common engine, and its salt is the salt of the first planet, only wider. These tests hold that its recipe meets the stone roots without a step, that both frames read one and the same coast, that the coast is as torn as a real one, that water lies on salt alone, that whoever walks there wades in a film of water and nowhere else, and that the rules of its biomes agree. */
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { add, cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
@@ -37,15 +38,18 @@ test('the ground of the recipe meets the stone roots at the edge of the opening,
   for (const [x, z] of [[502, 100], [-502, 842], [0, -542]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
 });
 
-test('the land of the planet closes over the roots little by little as the eyes rise, and is whole before the roots stop being drawn', () => {
+test('the land of the planet closes over the roots little by little as the eyes rise, without scattered points, and is whole before the roots stop being drawn', () => {
   const { closing } = recipe;
   assert.ok(closing && closing.from < closing.shut);
   assert.equal(closing.shut, ROOT_SPACE.radius + FAR_PLAIN + SEEN_UNTIL);
-  assert.ok(PLATEAU.opensWithin.least + LAND_CLOSES.past > LAND_CLOSES.ragged + LAND_CLOSES.dissolvesOver / 2);
+  assert.ok(PLATEAU.opensWithin.least + LAND_CLOSES.past > LAND_CLOSES.ragged);
   const eye = (metres: number): Vec3 => scale(up, closing.from + metres);
   assert.deepEqual([isClosingFrom(plan, eye(-1)), isClosingFrom(plan, eye(1))], [false, true]);
   for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan), rootsAirWgsl(plan)]) assert.match(shader, /landCovers\(/);
-  assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC|interleaved/);
+  assert.doesNotMatch(terrainWgsl({ recipe: FIRST_PLANET, seed: SEED }), /landC/);
+  for (const shader of [terrainWgsl(plan), rootsStoneWgsl('', plan)]) assert.doesNotMatch(shader, /interleaved|dither|jitter/);
+  const scattered = rootsAirWgsl(plan).split('\n').filter((line) => /land\w*\(|discard/.test(line) && /interleaved|dither|jitter/.test(line));
+  assert.deepEqual(scattered, []);
 });
 
 test('no dry ground lies so low that the planet itself takes sunlight from it', () => {
@@ -199,4 +203,11 @@ test('no surface among the roots wears the shade of crowns that do not stand ove
 test('the air of the roots passes over a pixel once', () => {
   const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe)), 'airFragment');
   for (const called of ['plainToward', 'heavenToward', 'cloudsFar', 'mistOver', 'bankOver', 'raysThrough', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
+});
+
+test('the air of the roots asks for nothing its pass does not bind', async () => {
+  const pass = await readFile(new URL('../src/engine/gpu/roots-pass.ts', import.meta.url), 'utf8');
+  const layoutOf = (label: string): string => pass.split('\n').slice(pass.split('\n').findIndex((line) => line.includes(label))).join('\n').split('] });')[0]!;
+  const bound = [layoutOf('const ownLayout'), layoutOf('const screenLayout')].map((layout) => new Set([...layout.matchAll(/binding: (\d+)/g)].map(([, binding]) => binding!)));
+  for (const [, group, binding] of rootsAirWgsl(buildPlanet(SEED, recipe)).matchAll(/@group\((\d)\) @binding\((\d+)\)/g)) assert.ok(bound[Number(group)]!.has(binding!), `group ${group} binding ${binding}`);
 });

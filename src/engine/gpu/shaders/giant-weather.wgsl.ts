@@ -11,12 +11,12 @@ export const GIANT_WEATHER = {
   secondsApart: 3,
   settles: 24,
   stepsBefore: 260,
-  stepsAtOnce: 4,
+  stepsAtOnce: 2,
   startsWith: 5,
-  eddies: { gain: 240, across: 5.5, lasts: 5 },
-  steadies: 3.4,
+  eddies: { gain: 205, across: 5.5, lasts: 5 },
+  steadies: 4.5,
   stormHolds: 1.7,
-  bandsReturn: 0.7,
+  bandsReturn: 1.2,
   grain: { gain: 2.2, across: 6, returns: 0.8, lasts: 40 },
 } as const;
 
