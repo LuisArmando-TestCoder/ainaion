@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { growJunglePlant } from '../src/engine/mesh/roots/jungle-plants.ts';
 import { JUNGLE_ROW_FLOATS, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
-import { apartBy, roomBetween } from '../src/engine/world/plant-spacing.ts';
+import { apartBy } from '../src/engine/world/plant-spacing.ts';
+import { apartIn, clumpAt } from '../src/engine/world/placement-rules.ts';
+import { VOLUNA_BIOMES } from '../src/engine/world/planets/voluna.ts';
 import { JUNGLE, JUNGLE_KINDS, JUNGLE_LAND, layTrunks, plainAt, planRoots, SALAR, saltShare, shapeRoots } from '../src/engine/world/index.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
 
@@ -25,8 +27,8 @@ while (!sown.done) sown = sowing.next();
 const jungle = sown.value;
 
 test('the jungle is thick, keeps to the land, and leaves the way up and the salt open', () => {
-  assert.ok(jungle.rows.length / 8 > 1500);
-  for (let at = 0; at < jungle.rows.length; at += 8) {
+  assert.ok(jungle.rows.length / JUNGLE_ROW_FLOATS > 1500);
+  for (let at = 0; at < jungle.rows.length; at += JUNGLE_ROW_FLOATS) {
     const [x, y, z] = [jungle.rows[at]!, jungle.rows[at + 1]!, jungle.rows[at + 2]!];
     assert.ok(Math.abs(y - plainAt(x, z)) < 0.6);
     assert.ok(saltShare(x, z) < 0.45);
@@ -60,13 +62,27 @@ test('the salt lies level under its film', () => {
   }
 });
 
-test('no plant of the jungle grows through another', () => {
+test('no plant of the jungle grows through another, and those that grow in clumps stand as close as their rule lets them', () => {
+  const apart = apartIn(VOLUNA_BIOMES.jungle!);
   const plants = jungle.runs.flatMap(({ kind, first, count }) => Array.from({ length: count }, (_, index) => {
     const at = (first + index) * JUNGLE_ROW_FLOATS;
-    const [x, y, z, size] = [jungle.rows[at]!, jungle.rows[at + 1]!, jungle.rows[at + 2]!, jungle.rows[at + 4]!];
-    const { stem, spread, from, to } = JUNGLE[kind].room;
-    return { spot: [x, y, z] as const, room: { stem: stem * size, spread: spread * size, from: from * size, to: to * size } };
+    return { kind, spot: [jungle.rows[at]!, jungle.rows[at + 1]!, jungle.rows[at + 2]!] as const, size: jungle.rows[at + 4]! };
   }));
   assert.ok(plants.length > 200);
-  plants.forEach((plant, index) => plants.slice(index + 1).forEach((other) => assert.ok(apartBy(plant.spot, other.spot) >= roomBetween(plant.room, other.room) - 1e-3)));
+  plants.forEach((plant, index) => plants.slice(index + 1).forEach((other) => assert.ok(apartBy(plant.spot, other.spot) >= apart(plant, other) - 1e-3)));
+});
+
+test('what grows in clumps stands only in them, taller at the heart and leaning outward toward the rim', () => {
+  const { clumps, inClump } = JUNGLE.fern;
+  const ferns = jungle.runs.filter(({ kind }) => kind === 'fern').flatMap(({ first, count }) => Array.from({ length: count }, (_, index) => Array.from(jungle.rows.subarray((first + index) * JUNGLE_ROW_FLOATS, (first + index + 1) * JUNGLE_ROW_FLOATS))));
+  assert.ok(ferns.length > 100);
+  for (const [x, , z, , , , , , awayX, awayZ, leans, sways] of ferns) {
+    const clump = clumpAt(clumps!, x!, z!);
+    assert.ok(clump);
+    assert.ok(Math.abs(awayX! - clump.away[0]) < 1e-5 && Math.abs(awayZ! - clump.away[1]) < 1e-5);
+    assert.ok(leans! <= inClump!.leans * clump.outward * 1.3 + 1e-6 && sways! >= 1);
+  }
+  const mean = (rows: readonly number[][]): number => rows.reduce((sum, row) => sum + row[4]!, 0) / rows.length;
+  const [heart, rim] = [ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward < 0.35), ferns.filter(([x, , z]) => clumpAt(clumps!, x!, z!)!.outward > 0.75)];
+  assert.ok(mean(heart) > mean(rim) * 1.15);
 });

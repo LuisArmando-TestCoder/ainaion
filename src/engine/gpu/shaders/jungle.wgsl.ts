@@ -10,6 +10,7 @@ export const JUNGLE_LOOK = {
   leaf: { ofGround: [0.95, 1.3], ofTips: [0.5, 0.95], tipShare: [0.2, 0.75] },
   fern: { ofGround: 1.2, tipShare: 0.55 },
   greenGlow: 2.2,
+  bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
   beard: [0.11, 0.15, 0.085],
   petal: [[0.36, 0.07, 0.24], [0.12, 0.09, 0.36]],
   glows: [[0.1, 0.85, 0.75], [0.5, 0.22, 1.1], [1.1, 0.3, 0.55]],
@@ -33,6 +34,7 @@ struct PlantIn {
   @location(3) paint: vec4f,
   @location(4) place: vec4f,
   @location(5) own: vec4f,
+  @location(6) bouquet: vec4f,
 }
 
 struct PlantOut {
@@ -58,12 +60,15 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let open = select(1.0, mix(${f(folds.least)}, 1.0, smoothstep(${f(folds.from)}, ${f(folds.to)}, toBeing)), isPetal);
   let isWhole = dot(in.out, in.out) == 0.0;
   let body = select(in.at + in.out * open, in.at * vec3f(open, mix(0.3, 1.0, open), open), isWhole) * size;
-  let spun = vec3f(body.x * turned.x - body.z * turned.y, body.y, body.x * turned.y + body.z * turned.x);
+  let upright = vec3f(body.x * turned.x - body.z * turned.y, body.y, body.x * turned.y + body.z * turned.x);
+  let tall = max(upright.y, 0.0);
+  let leant = in.bouquet.z * (${f(JUNGLE_LOOK.bouquet.straight)} * tall + ${f(JUNGLE_LOOK.bouquet.curved)} * tall * tall);
+  let spun = upright + vec3f(in.bouquet.x * leant, -${f(JUNGLE_LOOK.bouquet.sinks)} * leant * in.bouquet.z, in.bouquet.y * leant);
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
   let aside = partFrom(roots.being.xyz + vec3f(0.0, 0.9, 0.0), in.place.xyz + spun, vec3f(0.0, 1.0, 0.0));
-  let gust = (stir + blown) * in.normal.w * min(size, 1.0) + aside * min(in.normal.w * 3.0, 1.0);
+  let gust = (stir + blown) * in.bouquet.w * in.normal.w * min(size, 1.0) + aside * min(in.normal.w * 3.0, 1.0);
   let chest = roots.being.xyz + vec3f(0.0, 0.9, 0.0);
   let room = roomLeftAt(in.place.xyz, roots.eye.xyz, chest + normalize(chest - roots.eye.xyz) * ${f(JUNGLE_LOOK.room.behindBeing)});
   let local = in.place.xyz + (spun + gust) * vec3f(room, mix(0.12, 1.0, room), room);
