@@ -3,6 +3,7 @@ import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
 import { OLD_TREE } from '../../world/woodland/index.ts';
+import { GROWN_BUSHES } from './bushes.ts';
 import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
 import { growCrown, layStone, mossUp, raiseTrunk, type Trunk } from './trees.ts';
@@ -44,6 +45,7 @@ export const BUILDS = {
   ...Object.fromEntries((['conifer', 'autumn', 'red', 'green', 'pink', 'ivy'] as const).map((kind) => [kind, valley(kind)])) as Record<'conifer' | 'autumn' | 'red' | 'green' | 'pink' | 'ivy', Build>,
   ...Object.fromEntries((['amber', 'bush', 'fern', 'shadeFern', 'lupin', 'rosy', 'redbell', 'trillium', 'susan', 'broadleaf'] as const).map((kind) => [kind, small(kind)])) as Record<'amber' | 'bush' | 'fern' | 'shadeFern' | 'lupin' | 'rosy' | 'redbell' | 'trillium' | 'susan' | 'broadleaf', Build>,
   stone: stone(1, 0.7), wetStone: stone(1, 0.7), boulder: stone(1, 0.7), stack: stone(9, 24), bloom,
+  ...GROWN_BUSHES,
 } as const satisfies Readonly<Record<string, Build>>;
 
 export type WoodKind = keyof typeof BUILDS;

@@ -12,6 +12,10 @@ const SIGHTS = {
   forest: { wood: 'storybook forest', metresIn: 40, metresUp: 1.7, turn: 0.4, pitch: 0.06 },
   frontier: { wood: 'storybook forest', metresIn: 4, metresUp: 1.7, turn: 2.4, pitch: 0.04 },
   valley: { wood: 'golden valley', metresIn: 30, metresUp: 7, turn: 1.2, pitch: -0.05 },
+  thicket: { wood: 'golden valley', shows: 'thicket', metresIn: 20, metresUp: 1.7, turn: 0, pitch: 0.16 },
+  pushedThicket: { wood: 'storybook forest', shows: 'thicket', metresIn: 12, metresUp: 1.7, turn: 0, pitch: 0.16, beingAhead: 7 },
+  forestThicket: { wood: 'storybook forest', shows: 'thicket', metresIn: 12, metresUp: 1.7, turn: 0, pitch: 0.16 },
+  nursery: { wood: 'misty coast', shows: 'nursery', metresIn: 30, metresUp: 2.2, turn: 0.4, pitch: 0.04 },
   coast: { wood: 'misty coast', metresIn: 30, metresUp: 4, turn: 4, pitch: 0 },
 };
 const [folder, asked] = process.argv.slice(2);

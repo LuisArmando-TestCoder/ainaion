@@ -1,5 +1,5 @@
 /** @central How the woods of a planet are drawn. Leaves have no mesh: each is one small folded blade that the vertex step bends out of a stored row. A plant far away shows only the first of its leaves, each made larger, so it keeps its shape and its colour while it costs little. A small compute step gives every plant its wind and its sunlight once. The painting is the meadow's, from woodland.wgsl.ts, and an old tree's crown is bent to the room that its neighbours leave it. */
-import { SHAPE } from '../../mesh/woodland/parts.ts';
+import { MATTER, SHAPE } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -7,7 +7,7 @@ import { CROWN_ROOM, OLD_TREE } from '../../world/woodland/index.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
-import { makesRoomWgsl } from './plant-motion.wgsl.ts';
+import { makesRoomWgsl, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -17,7 +17,7 @@ export const WOOD_PAINT = {
   leans: 0.11, rocks: 0.35, flutters: 0.16, droops: 0.22, folds: 0.35, stillest: 0.12, comesOver: 0.2, fewerGrow: 0.6, tallest: 12,
   mossy: { bark: 0.14, stone: 0.42 }, moss: [0.1, 0.115, 0.016], bark: { furrow: 0.55, ridge: 1.1, relief: 0.075 }, detailUntil: 26,
   warms: { leaf: [1.75, 1.3, 0.35], petal: [1.1, 0.95, 0.9] }, behind: 0.42, openSky: [0.16, 0.84], deepSun: 0.4,
-  room: { clearsBeing: 0.75, clearedBy: 1.5, goneByLens: 0.25, clearOfLens: 0.8, looksFor: 30 }, shadeWide: 0.3,
+  room: { clearsBeing: 0.75, clearedBy: 1.5, goneByLens: 0.25, clearOfLens: 0.8, looksFor: 30 }, parts: { chest: 0.9, fullBy: 1.1, bows: 0.45, limber: 3 }, caneGone: 0.5, shadeWide: 0.3,
 } as const;
 
 export const WOOD_INSTANCE_FLOATS = 12;
@@ -142,6 +142,7 @@ ${SUN_VISIBILITY_WGSL}
 ${PALETTE_BLEND_WGSL}
 ${WOODLAND_WGSL}
 ${makesRoomWgsl(P.room)}
+${partingWgsl(PLANT_GAITS.bush)}
 @group(1) @binding(0) var<storage, read> plants: array<WoodPlant>;
 @group(1) @binding(1) var<storage, read> states: array<PlantState>;
 @group(1) @binding(2) var<storage, read> crowns: array<f32>;
@@ -165,7 +166,7 @@ struct SolidOut {
   @location(2) paint: vec3f,
   @location(3) grain: vec3f,
   @location(4) sunLight: vec3f,
-  @location(5) @interpolate(flat) isStone: u32,
+  @location(5) @interpolate(flat) matter: u32,
 }
 
 fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
@@ -173,6 +174,11 @@ fn bentBy(state: PlantState, plant: WoodPlant, metresUp: f32) -> vec3f {
   let up = normalize(plant.foot.xyz);
   let lean = metresUp * metresUp / (metresUp + 3.0) * state.wind.w * ${f(P.leans)};
   return (state.wind.xyz * (1.0 + ${f(P.rocks)} * rock) + cross(up, state.wind.xyz) * 0.3 * rock) * lean;
+}
+
+fn asideFor(root: vec3f, up: vec3f, metresUp: f32, sways: f32) -> vec3f {
+  let aside = partFrom(frame.walker.xyz + normalize(frame.walker.xyz) * ${f(P.parts.chest)}, root, up);
+  return (aside - up * length(aside) * ${f(P.parts.bows)}) * min(sways * ${f(P.parts.limber)}, 1.0) * clamp(metresUp / ${f(P.parts.fullBy)}, 0.0, 1.0);
 }
 
 fn lightOn(state: PlantState, metresUp: f32) -> vec3f {
@@ -191,7 +197,8 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let along = woodTurned(plant, leaf.along.xyz);
   let normal = woodTurned(plant, leaf.normal.xyz);
   let side = normalize(cross(normal, along));
-  let root = restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp);
+  let still = restOf(plant, leaf.at.xyz) + bentBy(state, plant, metresUp);
+  let root = still + asideFor(still, up, metresUp, leaf.normal.w);
   let size = plant.foot.w * leafSize(plant, index / LEAF_POINTS) * roomLeftAt(root, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) * select(1.0, 0.0, cutAway(root));
   let reach = vec2f(leaf.at.w, leaf.along.w) * size;
   let beat = frame.camera.w * 4.6 + dot(leaf.at.xyz, vec3f(7.0, 9.0, 5.0)) + plant.ahead.w * 60.0;
@@ -206,9 +213,15 @@ fn solidVertex(@location(0) at: vec4f, @location(1) normal: vec4f, @location(2) 
   let plant = plants[instance];
   let state = states[instance];
   let metresUp = max(at.y, 0.0) * plant.foot.w;
-  let isStone = select(0u, 1u, at.w == 1.0);
-  let world = restOf(plant, at.xyz) + select(bentBy(state, plant, metresUp), vec3f(0.0), isStone == 1u);
-  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, woodTurned(plant, normal.xyz), paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(state, metresUp), isStone);
+  let matter = u32(at.w);
+  var world = restOf(plant, at.xyz);
+  if (matter != ${MATTER.stone}u) {
+    world += bentBy(state, plant, metresUp);
+  }
+  if (matter == ${MATTER.cane}u) {
+    world += asideFor(world, normalize(plant.foot.xyz), metresUp, 1.0);
+  }
+  return SolidOut(frame.viewProjection * vec4f(world, 1.0), world, woodTurned(plant, normal.xyz), paint.rgb, vec3f(normal.w, paint.w, metresUp), lightOn(state, metresUp), matter);
 }
 
 fn openSky(n: vec3f, up: vec3f) -> vec3f {
@@ -261,7 +274,7 @@ fn barkHeight(grain: vec3f, near: f32) -> f32 {
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn solidLight(in: SolidOut) -> @location(0) vec4f {
-  if (cutAway(in.world)) {
+  if (cutAway(in.world) || (in.matter == ${MATTER.cane}u && roomLeftAt(in.world, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) < ${f(P.caneGone)})) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -269,7 +282,7 @@ fn solidLight(in: SolidOut) -> @location(0) vec4f {
   let up = normalize(in.world);
   let near = 1.0 - smoothstep(${f(P.detailUntil * 0.3)}, ${f(P.detailUntil)}, distance(in.world, frame.camera.xyz));
   let smoothed = normalize(in.normal);
-  let isStone = in.isStone == 1u;
+  let isStone = in.matter == ${MATTER.stone}u;
   var rough = 0.0;
   if (isStone) {
     rough = gritOf(in.world, near);

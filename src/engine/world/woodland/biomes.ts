@@ -1,5 +1,6 @@
 /** @central The woods a planet can switch on. Each biome here is only its rules: what grows in it, how much room each thing takes and what ground it asks for. A planet's recipe takes `STORYBOOK_BIOMES`, or any of them, as its `biomes`; frontier.ts then joins them to whatever they border. */
 import type { BiomeRules } from '../placement-rules.ts';
+import { THICKET_RULES } from './thicket.ts';
 import { awayFrom, inDrifts, likes, near, rulesOf, type Species } from './sowing.ts';
 
 export const PINE_REACH = 1.9;
@@ -70,4 +71,5 @@ export const STORYBOOK_BIOMES = {
   'golden valley': VALLEY_RULES,
   'misty coast': COAST_RULES,
   'flower meadow': MEADOW_RULES,
+  'flowering thicket': THICKET_RULES,
 } as const satisfies Readonly<Record<string, BiomeRules>>;

@@ -1,4 +1,4 @@
-/** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. */
+/** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. The bushes in `FINE` are all small leaves, and thick: they show them as plain ones almost from the start, for a narrow leaf looks the same plain. */
 import { modelOf, WOOD_MODELS, type WoodKind, type WoodModel } from '../mesh/woodland/models.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
@@ -7,7 +7,7 @@ import type { WoodPlant, WoodPlot } from '../world/woodland/index.ts';
 import { FULL_TURN } from '../world/turns.ts';
 import { CROWN_FLOATS, WOOD_INSTANCE_FLOATS } from './shaders/wood-plants.wgsl.ts';
 
-export const WOOD_SEEN = { wholeWithin: 4.8, thinsBy: 1.45, smallWhole: 2.2, fewest: 0.012, perHalving: 2, steps: 13, coarseFrom: 3, tallest: 20, lowUntil: 46, lowFades: 0.7 } as const;
+export const WOOD_SEEN = { wholeWithin: 4.8, thinsBy: 1.45, smallWhole: 2.2, fewest: 0.012, perHalving: 2, steps: 13, coarseFrom: 3, tallest: 20, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 1 } } as const;
 
 export interface WoodLens {
   readonly eye: Vec3;
@@ -32,7 +32,9 @@ export interface WoodLists {
   readonly count: () => number;
 }
 
-const REACHES: Partial<Record<string, number>> = { oldTree: 11, golden: 12, conifer: 8, autumn: 6, stack: 26 };
+const REACHES: Partial<Record<string, number>> = { oldTree: 11, golden: 12, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
+
+const FINE: ReadonlySet<string> = new Set(['bottlebrush', 'threadleaf', 'dewdrop', 'bougainvillea']);
 
 export const leavesShown = (metres: number, size: number, detail: number): number => Math.max(WOOD_SEEN.fewest, Math.min(1, ((WOOD_SEEN.wholeWithin * size * detail) / Math.max(metres, 0.1)) ** WOOD_SEEN.thinsBy));
 
@@ -59,7 +61,7 @@ export function createWoodLists(): WoodLists {
           if (metres > until) return;
           const wide = (REACHES[plant.kind] ?? 1.2) * plant.size;
           if (!sphereTouches(planes, add(plant.foot, scale(plant.up, wide * 0.6)), wide)) return;
-          const whole = REACHES[plant.kind] ? Math.sqrt(REACHES[plant.kind]!) / 1.6 : WOOD_SEEN.smallWhole;
+          const whole = (REACHES[plant.kind] ? Math.sqrt(REACHES[plant.kind]!) / 1.6 : WOOD_SEEN.smallWhole) * (FINE.has(plant.kind) ? WOOD_SEEN.fine[isCasting ? 'casts' : 'keeps'] : 1);
           const share = leavesShown(metres, whole, detail);
           const key = modelOf(plant.kind as WoodKind, plant.own) * WOOD_SEEN.steps + stepOf(share);
           const run = runs.get(key);
@@ -88,7 +90,7 @@ export function createWoodLists(): WoodLists {
           crowned += crown ? 1 : 0;
           count += 1;
         });
-        return { model, first, count: seen.length, leaves: Math.ceil(model.leaves * seen.reduce((most, { share }) => Math.max(most, share), 0)), isCoarse: isCasting || key % WOOD_SEEN.steps >= WOOD_SEEN.coarseFrom };
+        return { model, first, count: seen.length, leaves: Math.ceil(model.leaves * seen.reduce((most, { share }) => Math.max(most, share), 0)), isCoarse: isCasting || key % WOOD_SEEN.steps >= (FINE.has(seen[0]!.plant.kind) ? WOOD_SEEN.fine.coarseFrom : WOOD_SEEN.coarseFrom) };
       });
     },
     plants: () => plants,

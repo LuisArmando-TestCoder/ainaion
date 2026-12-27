@@ -17,7 +17,7 @@ import { frontierAt } from './frontier.ts';
 import { countryAt, HABITAT, HABITATS, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
 
-export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 150, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, surveyed: 20, remembers: 500, sizes: [0.3, 0.8, 3, 40] } as const;
+export const WOODS = { plotMetres: 20, trailMetres: 34, trailSalt: 420, trailFlattest: 1e-3, seenFrom: 0.9, stride: 24, tendsAfter: 5, reach: { standing: 150, low: 46 },  slopeProbe: 0.6, tallFrom: 2.4, hardFrom: 0.7, crownGap: 0.34, greenFrom: 0.15, greenTo: 0.7, trunkTop: 9, stoneTop: 0.55, shadeFrom: 1.6, shadeTo: 5, sees: 26, leastShare: 0.004, surveyed: 20, remembers: 500, sizes: [0.3, 0.8, 3, 40], ranks: 64 } as const;
 
 const SURVEY = { toTrail: 0, toTrunk: 1, wet: 2, slope: 3, first: 4 } as const;
 
@@ -95,8 +95,9 @@ export function trailMetresOf({ seed, recipe: { shape: { radius }, trails } }: P
 function partsOf(biomes: Readonly<Record<string, BiomeRules>>): Readonly<Record<Storey, readonly Part[]>> {
   const all = Object.entries(biomes).flatMap(([wood, rules], turn) => {
     if (!isWoodName(wood)) return [];
-    const { sown } = HABITAT[wood];
-    return sowingOrder(rules.elements).flatMap((kind, rank): Part[] => (sown[kind] ? [{ wood, kind, rule: rules.elements[kind]!, sown: sown[kind], rank, salt: turn * 64 + rank }] : []));
+    const { sown, fillsGaps } = HABITAT[wood];
+    const yieldsTo = fillsGaps ? WOODS.ranks : 0;
+    return sowingOrder(rules.elements).flatMap((kind, rank): Part[] => (sown[kind] ? [{ wood, kind, rule: rules.elements[kind]!, sown: sown[kind], rank: yieldsTo + rank, salt: turn * WOODS.ranks + rank }] : []));
   });
   const isHost = ({ wood, kind }: Part): boolean => all.some((other) => other.wood === wood && other.rule.needs?.kind === kind);
   const stands = (part: Part): boolean => part.rule.room.to >= WOODS.tallFrom || part.rule.room.stem >= WOODS.hardFrom || isHost(part);
@@ -195,6 +196,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   const gap = Math.max(0, ...parts.standing.flatMap(({ rule: { keepsFrom = {}, needs } }) => [...Object.values(keepsFrom), needs?.within ?? 0]), ...parts.low.map(({ rule: { needs } }) => needs?.within ?? 0));
 
   const shareOf = (wood: WoodName, up: Vec3): { readonly share: number; readonly size: number } => {
+    if (HABITAT[wood].fillsGaps) return { share: 1, size: 1 };
     const country = countryAt(up, radius, seed);
     const at = (name: WoodName) => frontierAt(HABITAT[name].inside!(country), up[0] * radius, up[2] * radius, seed + HABITATS.salts[0], up[1] * radius);
     if (!HABITAT[wood].inside) return { share: wooded.reduce((share, name) => share * at(name).neighbour, 1), size: 1 };

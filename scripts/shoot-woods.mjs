@@ -1,12 +1,13 @@
-/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page]. It looks for the deepest place of every wood and for the frontier, where the woods begin beyond the stone roots. */
+/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page]. It looks for the deepest place of every wood, for the fullest thicket, seen from its rim and with the being pushing through it, and for the frontier, where the woods begin beyond the stone roots. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { paintTemplePlainly } from './plain-temple.mjs';
 import { browserArgs, browserPath } from './browser-path.mjs';
-import { add, anyPerpendicular, cross, normalize, scale } from '../src/engine/math/vec3.ts';
+import { add, anyPerpendicular, cross, distanceBetween, normalize, rotateAround, scale } from '../src/engine/math/vec3.ts';
 import { buildPlanet, createWoods, seaRadiusOf, surfaceRadius, volunaAt, WORLD_SEED } from '../src/engine/world/index.ts';
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
+import { risesAt } from '../src/engine/world/woodland/thicket.ts';
 
 const NEAR = 1500;
 const PLACES = {
@@ -15,6 +16,8 @@ const PLACES = {
   frontier: { atEdge: true, up: 1.7, looksUp: 4 },
   valley: { wood: 'golden valley', wanted: 30, up: 3, looksUp: 2 },
   coast: { wood: 'misty coast', wanted: 40, metresOverSea: 3, up: 3, looksUp: 2 },
+  thicket: { thicket: true, away: 15, being: 9, up: 2, looksUp: 3.6 },
+  parting: { thicket: true, away: 9, being: 4, up: 2.2, looksUp: 1.4 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
 const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html'] = process.argv.slice(2);
@@ -23,6 +26,9 @@ const LOADING_MILLISECONDS = 600000;
 const SPOTS = 9000;
 const GROWS_FOR = 1;
 const BEING_BEHIND = 9;
+const BESIDE = 7;
+const THICKETS_LOOKED_AT = 60;
+const IN_THE_WAY = 300;
 
 function lookAround(rift) {
   const planet = buildPlanet(WORLD_SEED, volunaAt(rift));
@@ -34,7 +40,26 @@ function lookAround(rift) {
     const [reach, turn] = [(NEAR * Math.sqrt((index + 0.5) / SPOTS)) / radius, index * 2.399963];
     return normalize(add(rift.up, add(scale(rift.across, reach * Math.cos(turn)), scale(rift.inward, reach * Math.sin(turn)))));
   });
-  return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp }) => {
+  const rises = (up) => {
+    const [x, y, z] = scale(up, radius);
+    return risesAt({ x, y, z });
+  };
+  const inThicket = ({ away, being, up: high, looksUp }) => {
+    const candidates = spots.filter((up) => woods.thickness(up) > 0.6).sort((one, other) => rises(other) - rises(one)).slice(0, THICKETS_LOOKED_AT);
+    const bushesBy = (up) => woods.plotsNear(up, BESIDE).flatMap((plot) => woods.plotAt(plot, 'standing').plants).filter(({ wood, up: own }) => wood === 'flowering thicket' && distanceBetween(own, up) * radius < BESIDE);
+    const kindsBy = (up) => new Set(bushesBy(up).map(({ kind }) => kind)).size;
+    const fullness = (up) => bushesBy(up).length + 3 * kindsBy(up);
+    const sights = candidates.map((middle) => {
+      const outward = (way, metres) => normalize(add(middle, scale(way, metres / radius)));
+      const crowded = (way) => [away, away - 3].reduce((most, metres) => Math.max(most, rises(outward(way, metres))), 0);
+      const way = Array.from({ length: 24 }, (_, turn) => rotateAround(anyPerpendicular(middle), middle, turn * 0.2618)).reduce((best, next) => (crowded(next) < crowded(best) ? next : best));
+      return { middle, way, outward, worth: fullness(middle) - IN_THE_WAY * crowded(way) };
+    });
+    const { middle, way, outward } = sights.reduce((best, sight) => (sight.worth > best.worth ? sight : best));
+    return { stand: groundAt(outward(way, being), 0.3), facing: scale(way, -1), eye: groundAt(outward(way, away), high), target: groundAt(middle, looksUp) };
+  };
+  return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
+    if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
     const isGrown = (up) => (atEdge ? openTo(up) > 0 && openTo(up) < 0.1 : woods.thickness(up) > 0.85);
     const loss = (up) => (atEdge ? 0 : Math.abs(inside(up) - wanted)) + (isGrown(up) ? 0 : 1000) + (onTrail ? 20 * Math.min(4, woods.trailMetres(up)) : 0) + (metresOverSea ? 12 * Math.abs(surfaceRadius(planet, up) - seaRadiusOf(planet) - metresOverSea) : 0);

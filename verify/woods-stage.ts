@@ -12,13 +12,13 @@ import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
 import { createWoodPass, createWoodShade, createWoodShelf } from '../src/engine/gpu/wood-pass.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
-import { add, anyPerpendicular, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { add, anyPerpendicular, distanceBetween, normalize, rotateAround, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { FIRST_PLANET } from '../src/engine/world/planets/first-planet.ts';
-import { createWoods, STORYBOOK_BIOMES, WOODS } from '../src/engine/world/woodland/index.ts';
+import { BUSHES, createWoods, type PlanetWoods, risesAt, STORYBOOK_BIOMES, STORYBOOK_LAYERS, WOODS } from '../src/engine/world/woodland/index.ts';
 import { countryAt, HABITAT } from '../src/engine/world/woodland/habitats.ts';
 import { bareSight } from './planet-sight.ts';
 
@@ -28,19 +28,23 @@ const REACH_OF_GROUND = 4;
 
 interface Sight {
   readonly wood: 'storybook forest' | 'golden valley' | 'misty coast';
+  readonly shows?: 'thicket' | 'nursery';
+  readonly beingAhead?: number;
   readonly metresIn: number;
   readonly metresUp: number;
   readonly turn: number;
   readonly pitch: number;
 }
 
-const planet = buildPlanet(SEED, { ...FIRST_PLANET, biomes: STORYBOOK_BIOMES });
+const planet = buildPlanet(SEED, { ...FIRST_PLANET, biomes: STORYBOOK_BIOMES, layers: STORYBOOK_LAYERS });
 const SPOTS = 3000;
 const spots = Array.from({ length: SPOTS }, (_, index): Vec3 => {
   const height = 1 - (2 * (index + 0.5)) / SPOTS;
   const flat = Math.sqrt(1 - height * height);
   return [flat * Math.cos(index * 2.399963), height, flat * Math.sin(index * 2.399963)];
 });
+const NURSERY = { apart: 5.4, away: 13, own: 0.1 } as const;
+const THICKET_SEEN = { searched: 70, within: 7, away: 13 } as const;
 const woods = createWoods(planet, { isClear: () => true, pathMetres: () => REACH_OF_GROUND });
 
 async function setTheStage() {
@@ -54,8 +58,8 @@ async function setTheStage() {
   const terrain = createTerrainPass(device, world, planet);
   const shelf = createWoodShelf(device);
   hurried(shelf.fill());
-  const pass = createWoodPass(device, world, planet, shelf, woods);
-  const shade = createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, woods));
+  const pass = createWoodPass(device, world, planet, shelf, onShow);
+  const shade = createTreeShadePass(device, shadeMap, { fill: function* () {}, isFull: () => true, draw: () => 0 }, createWoodShade(device, shadeMap, shelf, onShow));
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);
   return { device, world, terrain, pass, shade, errors };
@@ -66,20 +70,58 @@ function placeIn({ wood, metresIn }: Pick<Sight, 'wood' | 'metresIn'>): Vec3 {
   return spots.reduce((best, up) => (misses(up) < misses(best) ? up : best));
 }
 
+function thickestNear(up: Vec3): Vec3 {
+  const { radius } = planet.recipe.shape;
+  const bushes = woods.plotsNear(up, THICKET_SEEN.searched).flatMap((plot) => woods.plotAt(plot, 'standing').plants).filter(({ wood }) => wood === 'flowering thicket');
+  const beside = (one: Vec3): number => bushes.filter((other) => distanceBetween(other.up, one) * radius < THICKET_SEEN.within).length;
+  return bushes.reduce((best, { up: spot }) => (beside(spot) > beside(best) ? spot : best), up);
+}
+
+function steppedBack(middle: Vec3): Vec3 {
+  const { radius } = planet.recipe.shape;
+  const [east, across] = [anyPerpendicular(middle), THICKET_SEEN.away / radius];
+  const rises = (spot: Vec3): number => {
+    const [x, y, z] = scale(spot, radius);
+    return risesAt({ x, y, z });
+  };
+  return Array.from({ length: 24 }, (_, way) => normalize(add(middle, scale(rotateAround(east, middle, way * 0.2618), across)))).reduce((best, spot) => (rises(spot) < rises(best) ? spot : best));
+}
+
+function nurseryAt(up: Vec3, forward: Vec3, side: Vec3): Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> {
+  const { radius } = planet.recipe.shape;
+  const kinds = Object.keys(BUSHES);
+  const plants = kinds.map((kind, index) => {
+    const spot = normalize(add(scale(up, radius), add(scale(forward, NURSERY.away + (index % 2) * 2), scale(side, (index - (kinds.length - 1) / 2) * NURSERY.apart * 0.62))));
+    return { wood: 'flowering thicket' as const, kind, size: 1, own: NURSERY.own, up: spot, foot: scale(spot, surfaceRadius(planet, spot)) };
+  });
+  return { isAround: () => true, plotsNear: () => [0], grownAt: (_, storey) => (storey === 'standing' ? { middle: scale(up, radius), reach: 60, plants } : undefined) };
+}
+
+let shownWoods: Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> = woods;
+const onShow: PlanetWoods = { ...woods, isAround: (eye) => shownWoods.isAround(eye), plotsNear: (up, metres) => shownWoods.plotsNear(up, metres), grownAt: (plot, storey) => shownWoods.grownAt(plot, storey) };
+
 let stage: ReturnType<typeof setTheStage> | undefined;
 
 const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
 const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
 
-export async function photograph({ metresUp, turn, pitch, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
+export async function photograph({ metresUp, turn, pitch, beingAhead, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
   const { device, world, terrain, pass: woodPass, shade, errors } = await (stage ??= setTheStage());
-  const up = placeIn(place);
+  const middle = place.shows === 'thicket' ? thickestNear(placeIn(place)) : undefined;
+  const up = middle ? steppedBack(middle) : placeIn(place);
   const east = anyPerpendicular(up);
   const north = normalize([up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]]);
   const camera = scale(up, surfaceRadius(planet, up) + metresUp);
-  const forward = normalize(add(add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn))), scale(up, Math.tan(pitch))));
+  const flatWay = middle ? normalize(tangentPart(sub(middle, up), up)) : add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
+  const forward = normalize(add(flatWay, scale(up, Math.tan(pitch))));
+  const side = normalize([forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]]);
+  shownWoods = place.shows === 'nursery' ? nurseryAt(up, forward, side) : woods;
   const { frame, viewProjection } = bareSight({ camera, forward, up, aspect: width / height, size: [width, height], seed: SEED });
   const sun = [...frame.subarray(FRAME.offsets.sun!, FRAME.offsets.sun! + 3)] as unknown as Vec3;
+  if (beingAhead !== undefined) {
+    const stands = normalize(add(camera, scale(forward, beingAhead)));
+    frame.set(scale(stands, surfaceRadius(planet, stands)), FRAME.offsets.walker!);
+  }
   device.queue.writeBuffer(world.frame, 0, frame);
   world.ground.attend(camera);
   const plots = (['standing', 'low'] as const).flatMap((storey) => woods.plotsNear(up, WOODS.reach[storey]).map((plot) => woods.plotAt(plot, storey)));
