@@ -53,6 +53,7 @@ export interface DebugHandle {
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
   readonly plantRevealingTree: (at: readonly [number, number, number]) => void;
   readonly givePortals: () => void;
+  readonly waysToNowhere: () => readonly string[];
   readonly makePortal: () => void;
   readonly pickWay: (way: Way) => void;
   readonly watchFrom: (eye: readonly [number, number, number] | null, target?: readonly [number, number, number]) => void;
@@ -142,6 +143,7 @@ export interface DebugHooks {
   readonly sounds: DebugHandle['sounds'];
   readonly plantRevealingTree: DebugHandle['plantRevealingTree'];
   readonly givePortals: DebugHandle['givePortals'];
+  readonly waysToNowhere: DebugHandle['waysToNowhere'];
   readonly makePortal: DebugHandle['makePortal'];
   readonly pickWay: DebugHandle['pickWay'];
   readonly clues: DebugHandle['clues'];
@@ -176,6 +178,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     sounds: hooks.sounds,
     plantRevealingTree: hooks.plantRevealingTree,
     givePortals: hooks.givePortals,
+    waysToNowhere: hooks.waysToNowhere,
     makePortal: hooks.makePortal,
     pickWay: hooks.pickWay,
     clues: hooks.clues,

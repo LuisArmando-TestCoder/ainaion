@@ -73,7 +73,10 @@ export function bindGrids(root: ParentNode, signal: AbortSignal): Grids {
   signal.addEventListener('abort', () => rooms.disconnect(), { once: true });
   return {
     refit: () => {
-      for (const entries of grids) if (entries.offsetWidth > 0) fit(entries, entries.offsetWidth, entries.offsetHeight);
+      for (const entries of grids) {
+        const { width, height } = getComputedStyle(entries);
+        if (entries.offsetWidth > 0) fit(entries, parseFloat(width), parseFloat(height));
+      }
     },
   };
 }

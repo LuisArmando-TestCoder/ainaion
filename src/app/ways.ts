@@ -10,7 +10,7 @@ export type Way = (typeof WAYS)[number];
 
 export const isWay = (name: string | undefined): name is Way => WAYS.some((way) => way === name);
 
-export const FOUND_LANDS: Readonly<Record<FoundWay, { readonly planet: PlanetName; readonly reach: number }>> = {
+export const FOUND_LANDS = {
   grass: { planet: 'terra', reach: 25 },
   garden: { planet: 'terra', reach: 40 },
   wood: { planet: 'terra', reach: 40 },
@@ -28,7 +28,8 @@ export const FOUND_LANDS: Readonly<Record<FoundWay, { readonly planet: PlanetNam
   'giant-forest': { planet: 'voluna', reach: 200 },
   salt: { planet: 'voluna', reach: 400 },
   cave: { planet: 'voluna', reach: 40 },
-};
+} as const satisfies Readonly<Record<FoundWay, { readonly planet: PlanetName; readonly reach: number }>>;
+export type VolunaWay = { [Name in FoundWay]: (typeof FOUND_LANDS)[Name]['planet'] extends 'voluna' ? Name : never }[FoundWay];
 
 export interface Viewpoint {
   readonly at: Vec3;
@@ -49,6 +50,8 @@ export interface WayFinders {
   readonly isLandOpen: (planet: PlanetName) => boolean;
   readonly others: () => readonly Portal[];
 }
+
+export type Outlooks = WayFinders['find'];
 
 const PLANTED_METRES = 60;
 const NOTICES_EVERY = 20;

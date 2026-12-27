@@ -93,6 +93,7 @@ The menu has one page of places. Its switch turns it between the planets in `src
 - To add a place to a planet, put its button inside the slide or the `.entries` that carries `data-planet="terra"` or `data-planet="voluna"` in `src/app/index.html`. A slide with `data-planet` is there only while the menu shows that planet; `showPlanet` in `planet-switch.ts` is the only code that hides and shows them.
 - T opens one gallery with the places the being has visited on every planet, and its latest portals at the end. `src/app/ways.ts` notices a visit; `FOUND_LANDS` holds the planet of each kind of place and how near counts as a visit. Visits are kept with the life.
 - The gallery sways sideways by finger, mouse, wheel and arrow keys, and what rests in the middle is chosen. `bindSway` in `src/app/sway.ts` does it for any row of tiles.
+- A new way on Voluna needs its outlook in `src/app/voluna-outlooks.ts`; without one the types refuse it, and a name the recipe has lost is an error. `npm run verify:ways-lead` asks the real page for the outlook of every way on both planets, and visits those of Voluna.
 - `tests/portal-making.test.ts` and `tests/menu.test.ts` hold these rules, and `npm run verify:menu` measures both planets at every size.
 
 ## Staff glider
