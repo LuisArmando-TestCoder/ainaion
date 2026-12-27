@@ -87,15 +87,16 @@ const prints = await tab.evaluate(() => window.measureGiantPrintAgreement());
 const printsOk = prints.metresApart <= PRINT_TOLERANCE && prints.pressed > prints.samples / 20;
 failed ||= !printsOk;
 console.log(`${printsOk ? 'ok' : 'FAIL'} ${prints.samples} places in a giant's prints, ${prints.pressed} of them pressed in, ${prints.metresApart.toExponential(2)} m apart`);
-for (const seed of SEEDS) {
-  const report = await tab.evaluate((s) => window.measureAgreement(s), seed);
+for (const [seed, planet] of SEEDS.flatMap((each) => [[each, 'first'], [each, 'strange']])) {
+  const report = await tab.evaluate((s, which) => window.measureAgreement(s, which), seed, planet);
   const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;
   failed ||= !ok;
-  console.log(`${ok ? 'ok' : 'FAIL'} seed ${seed}: ${report.samples} sphere points, surface height ${report.heightError.toExponential(2)} m, noise ${report.noiseError.toExponential(2)}`);
-  const biomes = await tab.evaluate((s) => window.measureBiomeAgreement(s), seed);
+  console.log(`${ok ? 'ok' : 'FAIL'} seed ${seed}, ${planet} planet: ${report.samples} sphere points, surface height ${report.heightError.toExponential(2)} m, noise ${report.noiseError.toExponential(2)}`);
+  const biomes = await tab.evaluate((s, which) => window.measureBiomeAgreement(s, which), seed, planet);
   const biomesOk = biomes.weightError <= BIOME_TOLERANCE;
   failed ||= !biomesOk;
-  console.log(`${biomesOk ? 'ok' : 'FAIL'} seed ${seed}: ${biomes.samples} ground points, biome weights ${biomes.weightError.toExponential(2)}`);
+  console.log(`${biomesOk ? 'ok' : 'FAIL'} seed ${seed}, ${planet} planet: ${biomes.samples} ground points, biome weights ${biomes.weightError.toExponential(2)}`);
+  if (planet !== 'first') continue;
   const gardens = await tab.evaluate((s) => window.measureGardenAgreement(s), seed);
   const gardensOk = gardens.inGardens > gardens.samples / 3 && gardens.disagreeing <= gardens.samples * GARDEN_EDGE_SHARE;
   failed ||= !gardensOk;

@@ -8,14 +8,13 @@ import { blendedHands, EASY_HANDS, openedHands, type HandsPose } from '../body/h
 import { blendedBodily, withWristsMoved } from '../body/pose-blend.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { faceSpotOf, type FaceSpot } from '../world/cube-sphere.ts';
-import { groundUnder, type Planet } from '../world/planet.ts';
+import { groundUnder, type Planet, seaRadiusOf } from '../world/planet.ts';
 import type { DugVolume } from '../world/dug-volume.ts';
 import { radiusOnSanctuary, type Standing } from '../world/sanctuary-site.ts';
 import { radiusOnTrunk, type Forest } from '../world/forest.ts';
 import type { Restore } from '../math/restore.ts';
 import { createPlanetTurn, type PlanetTurn } from '../world/planet-turn.ts';
 import { FIRST_HOME, sunDirection, localClock, type LocalClock } from '../world/sky.ts';
-import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { Creature } from '../life/creature.ts';
 import type { Sound } from '../life/hearing.ts';
 import { createPopulation } from '../life/population.ts';
@@ -46,7 +45,7 @@ import { aboveTheStep, carriedRide, feetClearOfSteps, levelRide, rideOverSteps, 
 import { createRagdoll, liftedClearOfGround, stepRagdoll, type Impact, type RagdollState } from './ragdoll.ts';
 import { GAZE } from './gazing.ts';
 import { createTurnState, steered, stepTurning, type TurnState } from './turning.ts';
-import { aloft, createWalker, footingAround, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
+import { aloft, createWalker, footingAround, gravityOf, headingToward, PACES, stepWalker, swimming, WALK_SPEED, type Ground, type WalkerIntent, type WalkerState } from './walker.ts';
 import { groundKindAt } from '../world/ground-kind.ts';
 import type { Rocks } from '../world/rocks.ts';
 import { OPEN_AIR } from '../world/shelter.ts';
@@ -183,7 +182,9 @@ export function planetGround(planet: Planet, standing: () => readonly Standing[]
     },
     beneathTrees: (direction) => ({ radius: beneathTreesAt(direction, faceSpotOf(direction)) }),
     looseAt: trodden.pressAt,
-    sea: PLANET.radius + TERRAIN.seaLevel,
+    sea: seaRadiusOf(planet),
+    radius: planet.recipe.shape.radius,
+    gravity: planet.recipe.mechanics.gravity,
     kindAt: (direction) => {
       const spot = faceSpotOf(direction);
       return rocks.topAt(direction, spot) > beneathRocks(direction, spot) ? 'rock' : groundKindAt(planet, direction);
@@ -276,7 +277,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   let effort = RESTED;
   let breath = CALM;
   const lean = createLeanFilter();
-  const terrain = { under: bare.under, waterRadius: land.sea ?? PLANET.radius + TERRAIN.seaLevel };
+  const terrain = { under: bare.under, waterRadius: land.sea ?? -Infinity };
   const waters: Waters = {
     ground,
     get waterRadius() {
@@ -286,7 +287,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
   const herd = createPopulation(DUNE_SKINK, HERD_SEED, walker.position, terrain);
   let monster = createMonster(walker.position, terrain, MONSTER_SEED);
   const shelter = land.shelter ?? OPEN_AIR;
-  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter);
+  const wind = createWindField((direction) => Math.max((ground.beneathTrees ?? ground.under)(direction).radius, ground.sea ?? 0), start, WIND_SEED, (position) => stormWindAt(stormHeart, position), shelter, land.radius);
   let isFriend = false;
   let guest: (() => Guest | undefined) | undefined;
   let eye: Vec3 | undefined;
@@ -336,7 +337,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const berth: Berth | null = goesFor === 'seat' ? seating.berth(walker) : goesFor === 'glider' ? gliding.berth() : (boating?.berth(walker) ?? null);
     comingAlongside = berth === null ? null : comingAlongside! + seconds;
     if (berth === null) return { forward: 0, turn: 0 };
-    const away = scale(sub(berth.spot, normalize(walker.position)), waters.waterRadius);
+    const away = scale(sub(berth.spot, normalize(walker.position)), Number.isFinite(waters.waterRadius) ? waters.waterRadius : length(walker.position));
     const metres = length(away);
     const isClose = metres < COMING_ALONGSIDE.closeEnough;
     const wanted = isClose || berth.backs ? berth.facing : normalize(away);
@@ -387,7 +388,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     const headwind = -stormHere * dot(storm.outward, walker.forward);
     const steering = comingAlongside === null ? ((joining && !joining.movesWith) || gliding.stage() === 'taking' ? { forward: 0, turn: 0 } : intent) : alongside(seconds);
     const result = stepWalker(walker, steered({ ...steering, headwind }, turning, walker), seconds, ground, ground.sea);
-    const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind), seconds);
+    const leaning = lean.step(desiredLean(walker, result.state, seconds, headwind, gravityOf(ground)), seconds);
     if (walker.hold === null && result.state.hold !== null) joining = { from: shown, hands, spent: 0, within: HANG.catchesFor, movesWith: walker.position };
     else if (isCutShort(walker, result.state, seconds) || isStoppedLanding(walker, result.state) || isStoppedToSpring(walker, result.state)) joining = { from: shown, hands, spent: 0, within: PARKOUR.cutShort.rightsItselfIn, movesWith: walker.position };
     walker = timbers?.kept(result.state, bare) ?? result.state;
@@ -403,7 +404,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     shield = stepShield(shield, gust, turned.pose, !swimming(walker), seconds, stormHere > 0);
     const shielded = shieldedPose(turned.pose, shield, gust);
     turning = turned.state;
-    const headAsks = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker);
+    const headAsks = turned.headTurn + idleMotion(elapsed + seconds).headYaw * (1 - gaitWeight(walker.speed)) - slidingHeadTurn(walker, ground);
     headTurn = Math.max(-GAZE.reaches.head, Math.min(GAZE.reaches.head, headAsks));
     const offTheGround = aloft(walker) || walker.feat !== 'none';
     const planted = SIDES.filter((side) => turned.state.feet[side].mode === 'held');

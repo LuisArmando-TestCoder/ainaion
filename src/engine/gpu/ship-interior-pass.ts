@@ -1,4 +1,5 @@
 /** @central Draws the inside of the great ship. From outside it joins the land and is seen only through the open hatch. From inside it is drawn smooth-edged on a picture of its own and laid over everything, and where it covers the world the depth says so, so that no ray of the sun shines through a wall. It holds on the graphics card exactly the sections the picture names, and gives back the memory of any it no longer names. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Mat4 } from '../math/mat4.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
 import { INTERIOR_MOVERS, INTERIOR_PAINTS, type InteriorPaint, type InteriorShape } from '../world/ship-interior.ts';
@@ -72,11 +73,11 @@ interface Targets {
   readonly group: GPUBindGroup;
 }
 
-export function createShipInteriorPass(device: GPUDevice, world: WorldResources, seed: number): ShipInteriorPass {
+export function createShipInteriorPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): ShipInteriorPass {
   const label = 'ship interior';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: shipInteriorWgsl(seed) });
+  const module = device.createShaderModule({ label, code: shipInteriorWgsl(plan) });
   const aboard = device.createBuffer({ label, size: ABOARD_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const pipelines = SHIP_SAMPLES.map((count) => FORMS.map((form) => renderPipeline(device, {
     label: `${label} ${form}s, ${count === 1 ? 'through the hatch' : 'all around'}`,
@@ -108,7 +109,7 @@ export function createShipInteriorPass(device: GPUDevice, world: WorldResources,
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
   });
-  const writing = createShipInk(device, world, seed, aboard);
+  const writing = createShipInk(device, world, plan, aboard);
   const held = new Map<string, Held>();
   const targets = new Map<SceneTargets, Targets>();
   const floats = new Float32Array(ABOARD_FLOATS);

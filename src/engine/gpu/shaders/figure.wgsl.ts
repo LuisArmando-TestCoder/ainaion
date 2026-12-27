@@ -1,11 +1,12 @@
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
-export function figureWgsl(seed: number, boneCount: number): string {
+export function figureWgsl(plan: PlanetPlan, boneCount: number): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${VOID_MARK_WGSL}
 ${INTERLEAVED_WGSL}

@@ -1,4 +1,5 @@
 /** @central The look of the ships. The hull is built from the list of prisms with no vertex data, lit by the lights of space, the air below and its own engines. Each flame is a ball at the nozzle and a thin ribbon of light along the path that nozzle has just flown, so it bends and twists with the ship, white at the core and red at the end, brighter the faster the ship, never thinner than a pixel. The drag blurs each ship along its flight, more the faster it crosses the picture. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FLOCK, TRAIL_LIGHT } from '../../life/index.ts';
 import { paintAt, SHIP_FLAMES, SHIP_PAINTS } from '../../world/ship.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -35,9 +36,9 @@ struct ShipPose {
 @group(1) @binding(0) var<storage, read> poses: array<ShipPose>;
 `;
 
-export function shipWgsl(seed: number): string {
+export function shipWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${spaceLightWgsl()}
 ${POSES_WGSL}
@@ -127,9 +128,9 @@ fn prismFragment(in: PrismOut) -> @location(0) vec4f {
 `;
 }
 
-export function flameWgsl(seed: number): string {
+export function flameWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PIXEL_ANGLE_WGSL}
 ${POSES_WGSL}

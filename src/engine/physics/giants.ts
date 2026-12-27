@@ -8,16 +8,18 @@ import { createGiantPair, type Giant, type GiantStep, type LegInWater } from '..
 import { LEG_NAMES, type LegName } from '../life/giant/plan.ts';
 import { sheddingFeet, type SheddingFoot, shedNow } from '../life/giant/shed-water.ts';
 import { normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { biomeAt } from '../world/biome.ts';
+import { biomesOf } from '../world/biome.ts';
 import { GARDENS, gardenSites } from '../world/garden-sites.ts';
 import { GLOW_TREE } from '../world/glow-tree.ts';
-import { clearingsOf } from '../world/ground.ts';
+import { clearingsOf } from '../world/sanctuary-ground.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
 import { type GroundKind, groundKindAt } from '../world/ground-kind.ts';
 import { inPillarField } from '../world/sand-landmarks.ts';
 import { createHeightGrid, type HeightGrid } from '../world/height-grid.ts';
 import { ledRoundMount } from '../world/mount.ts';
 import { sierraLift } from '../world/sierra.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { FIRST_PLANET_BEFORE_THE_MOUNT } from '../world/planets/first-planet.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import type { RippleField } from './ripples.ts';
 import { giantPrintIn } from './trodden.ts';
@@ -57,11 +59,14 @@ export interface Giants {
   readonly keep: () => Restore;
 }
 
+const beforeTheMount = (seed: number): PlanetPlan => ({ recipe: FIRST_PLANET_BEFORE_THE_MOUNT, seed });
+const { biomeAt: biomeBefore } = biomesOf(FIRST_PLANET_BEFORE_THE_MOUNT);
+
 function* pillarFields(planet: Planet, before: HeightGrid): Patient<readonly Obstacle[]> {
   const isField = (up: Vec3): boolean => {
     if (!inPillarField(up, planet.seed, GIANT_OBSTACLES.pillarMargin)) return false;
     const radius = PLANET.radius + before.heightAt(up);
-    return radius > PLANET.radius + TERRAIN.seaLevel && biomeAt(scale(up, radius), up, planet.seed, false).sand > GIANT_OBSTACLES.pillarSand;
+    return radius > PLANET.radius + TERRAIN.seaLevel && biomeBefore(scale(up, radius), up, planet.seed).sand > GIANT_OBSTACLES.pillarSand;
   };
   const fields: Obstacle[] = [];
   for (const up of (yield* createNetPatiently(GIANT_OBSTACLES.netSplits)).places) {
@@ -71,7 +76,7 @@ function* pillarFields(planet: Planet, before: HeightGrid): Patient<readonly Obs
   return fields;
 }
 
-export const structuresOn = (planet: Planet, tree: Vec3): readonly Obstacle[] => hurried(structuresPatiently(planet, tree, createHeightGrid(planet.seed, false)));
+export const structuresOn = (planet: Planet, tree: Vec3): readonly Obstacle[] => hurried(structuresPatiently(planet, tree, createHeightGrid(beforeTheMount(planet.seed))));
 
 function* structuresPatiently(planet: Planet, tree: Vec3, before: HeightGrid): Patient<readonly Obstacle[]> {
   return [
@@ -87,7 +92,7 @@ const waterRadius = PLANET.radius + TERRAIN.seaLevel;
 export const giantRoute = (planet: Planet, tree: Vec3): Route => hurried(giantRoutePatiently(planet, tree));
 
 export function* giantRoutePatiently(planet: Planet, tree: Vec3): Patient<Route> {
-  const before = createHeightGrid(planet.seed, false);
+  const before = createHeightGrid(beforeTheMount(planet.seed));
   const { points } = yield* planRoutePatiently({ under: (up) => ({ radius: PLANET.radius + before.heightAt(up) - sierraLift(up, planet.seed) }), waterRadius }, yield* structuresPatiently(planet, tree, before), PLANET.radius, planet.seed);
   return routeThrough(ledRoundMount(planet.seed, points));
 }

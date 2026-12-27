@@ -1,4 +1,5 @@
 /** @central Light thrown by lamps and fires, drawn as one square for each light that covers its sphere. First, before the air is laid over the scene, every pixel finds its surface from the scene's depth and brightens it by distance and facing, unless something close on the screen stands between; brightening multiplies what is there, so colours keep their hue and the being stays black. Then the glow of the lit air is added over the finished view. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FLOATING_LANTERN_WGSL } from '../../world/floating-lanterns.ts';
 import { LAMP_LIGHT_REACH as R } from '../../world/lamp-lights.ts';
 import { SOLIDS, SOLIDS_EACH, type SolidSet } from '../../world/solid-set.ts';
@@ -12,12 +13,12 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const LAMP_LIGHT_VERTICES = 4;
 
-export function lampLightWgsl(seed: number, set: SolidSet): string {
+export function lampLightWgsl(plan: PlanetPlan, set: SolidSet): string {
   const kinds = Object.values(set);
   const lights = kinds.map(({ light, motion }) =>
     light ? `Light(${vec3(light.colour.map((channel) => channel * light.strength))}, ${f(light.height)}, ${f(light.reach)}, ${f(light.wavers)}, ${motion === 'float'})` : 'Light(vec3f(0.0), 0.0, 0.0, 0.0, false)');
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}

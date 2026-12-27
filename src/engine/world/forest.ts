@@ -6,7 +6,7 @@ import { type Cell, createCellGrid } from './cell-grid.ts';
 import { FACES, faceSpotOf, type FaceSpot } from './cube-sphere.ts';
 import { gardenSites, GARDENS } from './garden-sites.ts';
 import { gateOf } from './garden.ts';
-import { clearingsOf } from './ground.ts';
+import { clearingsOf } from './sanctuary-ground.ts';
 import { biomeOnGround } from './ground-kind.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
 import { surfaceRadius, type Planet } from './planet.ts';

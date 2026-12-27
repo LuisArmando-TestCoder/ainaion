@@ -1,4 +1,5 @@
 /** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
 import { trailWorks } from '../mesh/mountain-works.ts';
@@ -89,10 +90,10 @@ function drawWorks(pass: GPURenderPassEncoder, { works, vertices }: WorksShelf, 
   return triangles;
 }
 
-export function createMountainWorksPass(device: GPUDevice, world: WorldResources, seed: number, shelf: WorksShelf): MountainWorksPass {
+export function createMountainWorksPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: WorksShelf): MountainWorksPass {
   const label = 'mountain works';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: mountainWorksWgsl(seed) });
+  const module = device.createShaderModule({ label, code: mountainWorksWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

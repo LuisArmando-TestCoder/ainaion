@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
@@ -11,7 +12,7 @@ import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
-import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
@@ -26,15 +27,15 @@ const R = SAND_RIPPLE;
 
 const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
-export function terrainWgsl(seed: number): string {
+export function terrainWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SUN_VISIBILITY_WGSL}
-${biomeWgsl(seed)}
-${BROAD_NORMAL_WGSL}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
 ${GARDEN_WGSL}
 ${GROUND_PALETTE_WGSL}
 ${GROUND_MAP_WGSL}

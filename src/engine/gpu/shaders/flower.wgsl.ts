@@ -1,4 +1,5 @@
 /** @central Scatters and draws the flowers of every biome on the GPU: the scatter pass picks, for each cell near the walker, the ruling biome and one of its flower kinds; the draw pass shapes the flower meshes into a stem, a heart and layered petals or a spire from FLOWER_KINDS, coloured only from that biome's palette. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { toOklab, type Colour } from '../../world/colour.ts';
 import { COMPANIONS, FLOWER_DENSITY, FLOWER_DRIFTS, FLOWER_KINDS, FULL_BLOOM, litColour, MAX_PETALS, shadeHue, SPRAY, type FlowerKind } from '../../world/flora.ts';
 import { EMBER_DUSK } from '../../world/ember-dusk.ts';
@@ -8,15 +9,15 @@ import { GARDENS } from '../../world/garden-sites.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
-import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { SOLID_ARGS } from '../scattered-pass.ts';
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
-import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
+import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { mossFlowers } from '../../mesh/temple-moss.ts';
 import { buildPlanet } from '../../world/planet.ts';
@@ -86,16 +87,16 @@ function templeFlowers(seed: number): { readonly count: number; readonly list: s
   return { count: flowers.length, list: flowers.length ? flowers.join(', ') : 'vec4f(0.0)' };
 }
 
-export function flowerScatterWgsl(seed: number, layout: GrassLayout): string {
+export function flowerScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
-  const onTemple = templeFlowers(seed);
+  const onTemple = templeFlowers(plan.seed);
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
-${biomeWgsl(seed)}
-${BROAD_NORMAL_WGSL}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
@@ -234,10 +235,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function flowerDrawWgsl(seed: number, layout: GrassLayout): string {
+export function flowerDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
 ${FLOWER_STRUCT}
@@ -252,7 +253,6 @@ const FADE_END = ${layer.fadeEnd.toFixed(2)};
 const CAMERA_FADE_START = ${layer.cameraFadeStart.toFixed(1)};
 const CAMERA_FADE_END = ${layer.cameraFadeEnd.toFixed(1)};
 const GROUND_LIGHT = ${layer.groundLight.toFixed(2)};
-const SWAY = ${f(FLOWER_DRIFTS.sway)};
 const FROST_GLINT = ${f(FLOWER_DRIFTS.frostGlint)};
 const GOLDEN_ANGLE = 2.39996;
 const BESIDE_LENS = ${f(FLOWER_DRIFTS.goneByLens)};
@@ -261,7 +261,6 @@ const BLOOM = ${f(FLOWER_DRIFTS.bloomScale)};
 const SPARKLE = ${f(FLOWER_DRIFTS.crystalSparkle)};
 const SPARKLES_PER_METRE = ${f(FLOWER_DRIFTS.sparklesPerMetre)};
 const SPARKLE_BLINKS = ${f(FLOWER_DRIFTS.sparkleBlinksPerSecond)};
-const PUSH_RADIUS = 0.6;
 const STEM = ${f(FLOWER_PART.stem)};
 const FULL_WITHIN = ${f(FULL_BLOOM.within)};
 const FULL_GONE = ${f(FULL_BLOOM.gone)};
@@ -285,29 +284,7 @@ struct FlowerOut {
   @location(5) shade: vec3f,
 }
 
-fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
-  return v - up * dot(v, up);
-}
-
-fn swayOf(flow: vec3f, seconds: f32, seed: f32, wave: f32) -> vec3f {
-  let speed = length(flow);
-  if (speed < 1e-3) {
-    return vec3f(0.0);
-  }
-  let lean = windBend(speed) * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
-  let nod = 0.3 * lean * sin(seconds * 3.4 + seed * 40.0);
-  return flow / speed * SWAY * (lean + nod);
-}
-
-fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
-  let offset = tangentPart(root - frame.walker.xyz, up);
-  let away = length(offset);
-  if (away < 1e-3 || distance(root, frame.walker.xyz) > 2.0) {
-    return vec3f(0.0);
-  }
-  return offset / away * 0.9 * (1.0 - smoothstep(0.1, PUSH_RADIUS, away));
-}
-
+${plantMotionWgsl({ ...PLANT_GAITS.flower, leans: FLOWER_DRIFTS.sway })}
 struct SprayPoint {
   world: vec3f,
   normal: vec3f,
@@ -366,7 +343,7 @@ fn flowerVertex(@location(0) place: vec4f, @builtin(instance_index) instance: u3
   let height = flower.root.w * size * keptUnderGiant(press);
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
-  let bend = swayOf(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w, windWave(root, frame.camera.w)) + pushFromWalker(root, up);
+  let bend = leanInWind(tangentPart(windOver(root), up), frame.camera.w, flower.ground.w, windWave(root, frame.camera.w)) + partFrom(frame.walker.xyz, root, up);
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   var out: FlowerOut;
   var world = root;

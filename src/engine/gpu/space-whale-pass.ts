@@ -1,4 +1,5 @@
 /** @central Draws what swims and drifts above the air. The meteorites come first and are laid straight into the space layer. Then the space whales, in two steps: first the skin alone, hung on this moment's bones and see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { Vec3 } from '../math/vec3.ts';
@@ -50,9 +51,9 @@ const WHALE_VERTEX: GPUVertexAttribute[] = [
 ];
 const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
 
-export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, whale: WhaleAsset, herd: readonly Whale[]): SpaceWhalePass {
+export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, noise: CloudNoise, plan: PlanetPlan, whale: WhaleAsset, herd: readonly Whale[]): SpaceWhalePass {
   const fluid = createWhaleFluid(device, whale.bones, herd);
-  const meteorites = createMeteoritePass(device, world, seed);
+  const meteorites = createMeteoritePass(device, world, plan);
   const label = 'space whales';
   const filled = (data: Float32Array | Uint16Array | Uint8Array, usage: GPUBufferUsageFlags): GPUBuffer => {
     const padded = new Uint8Array(Math.ceil(data.byteLength / 4) * 4);
@@ -112,8 +113,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     whales = whalesWith(picture);
   });
   const vertexLayout: GPUVertexBufferLayout = { arrayStride: WHALE_VERTEX_BYTES, attributes: WHALE_VERTEX };
-  const rays = createSunRaysPass(device, world, seed, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
-  const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(seed) });
+  const rays = createSunRaysPass(device, world, plan, herd, { layout: whaleLayout, group: () => whales, vertexLayout, vertices, indices, indexCount: whale.indices.length });
+  const skinModule = device.createShaderModule({ label, code: spaceWhaleWgsl(plan) });
   const skinPipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout] }),
@@ -122,7 +123,7 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const gasModule = device.createShaderModule({ label: 'whale nebula', code: whaleNebulaWgsl(seed) });
+  const gasModule = device.createShaderModule({ label: 'whale nebula', code: whaleNebulaWgsl(plan) });
   const gasPipeline = renderPipeline(device, {
     label: 'whale nebula',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whaleLayout, seenLayout, fluid.layout] }),

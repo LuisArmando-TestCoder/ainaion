@@ -7,6 +7,7 @@
     "test": "node --test 'tests/*.test.ts'",
     "typecheck": "tsc -p .",
     "lint": "eslint .",
+    "verify:same": "node scripts/compare-versions.mjs",
     "verify:story": "node scripts/verify-loading-story.mjs",
     "verify:opening": "node scripts/film-opening.mjs dist/opening",
     "verify:portals": "node scripts/verify-portals.mjs",

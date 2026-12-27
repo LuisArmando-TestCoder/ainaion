@@ -1,4 +1,5 @@
 /** @central Adds the ember clouds of the ember dusk, and the fog they light, to a composited view. The scene's depth hides what stands behind things. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { EMBER_DUSK, type EmberCloud, type EmberDusk } from '../world/ember-dusk.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -19,12 +20,12 @@ export function packEmberClouds(clouds: readonly EmberCloud[], strength: number,
   return shown.length;
 }
 
-export function createEmberPass(device: GPUDevice, world: WorldResources, seed: number): EmberPass {
+export function createEmberPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): EmberPass {
   const data = new Float32Array(EMBER_DUSK.shownSites * EMBER_CLOUD_FLOATS);
   const buffer = device.createBuffer({ label: 'ember clouds', size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label: 'embers', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
   const group = device.createBindGroup({ label: 'embers', layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label: 'embers', code: emberWgsl(seed, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach) });
+  const module = device.createShaderModule({ label: 'embers', code: emberWgsl(plan, EMBER_DUSK.shownSites, EMBER_DUSK.embersEach) });
   const pipelineOf = (label: string, vertex: string, fragment: string): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label,

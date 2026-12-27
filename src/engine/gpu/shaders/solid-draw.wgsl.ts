@@ -1,4 +1,5 @@
 /** @central Draws any set of solids. The vertex stage moves each kind the way its set says (still, bobbing on water, leaving its post by day, swaying) and bends flames and leaves; the fragment stage paints each matter: solid, lamp glass, flame coloured by height with a torn tip, leaves with broken colour and sparkling snow on what faces up, wood grown old (old-wood.wgsl.ts), and pools of light laid over the ground. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BROKEN_COLOUR_WGSL } from '../../world/broken-colour.ts';
 import { FIRE, FIRE_COLOURS } from '../../world/fire.ts';
 import { FLOATING_LANTERN_WGSL, FLOATING_LANTERNS } from '../../world/floating-lanterns.ts';
@@ -19,11 +20,11 @@ const TAU = 2 * Math.PI;
 const matter = (name: Matter): string => `${MATTERS.indexOf(name)}.0`;
 const motion = (name: Motion): string => `${MOTIONS.indexOf(name)}u`;
 
-export function solidDrawWgsl(seed: number, set: SolidSet): string {
+export function solidDrawWgsl(plan: PlanetPlan, set: SolidSet): string {
   const kinds = Object.values(set);
   const paints = kinds.reduce((sum, kind) => sum + kind.parts.length, 0);
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}

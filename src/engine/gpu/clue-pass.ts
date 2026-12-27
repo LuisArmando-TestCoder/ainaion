@@ -1,4 +1,5 @@
 /** @central Draws the stones with clues in the ground pass, and their writing right on them. A stone behind the eye, over the horizon or farther than CLUES_SEEN costs nothing, and its text is drawn only from where it can be made out. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, distanceBetween, scale } from '../math/vec3.ts';
 import { clueStoneMesh, STONE_VERTEX_FLOATS, writeOnStone } from '../mesh/clue-stone-mesh.ts';
@@ -29,13 +30,13 @@ interface Carved {
   readonly inkCorners: number;
 }
 
-export function createCluePass(device: GPUDevice, world: WorldResources, seed: number): CluePass {
+export function createCluePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): CluePass {
   const label = 'clues';
   const signs = signsLayout(device);
   const rowsLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const rows = device.createBuffer({ label, size: CLUES_SEEN.most * CLUES_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const placed = device.createBindGroup({ label, layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: rows } }] });
-  const module = device.createShaderModule({ label, code: clueStoneWgsl(seed) });
+  const module = device.createShaderModule({ label, code: clueStoneWgsl(plan) });
   const body = renderPipeline(device, {
     label: 'clue stones',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, rowsLayout] }),

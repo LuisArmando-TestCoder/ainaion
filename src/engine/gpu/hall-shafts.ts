@@ -1,4 +1,5 @@
 /** @central Keeps the map of sunlight in the air of the great hall. It is drawn anew only once the sun has turned far enough to be seen, so the haze costs a look into a picture instead of a search for the window at every step. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { add, cross, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { inShrine, type Shrine } from '../world/shrine.ts';
 import { computePipeline } from './late-pipeline.ts';
@@ -26,7 +27,7 @@ export function shaftLens(sun: Vec3): Float32Array<ArrayBuffer> {
   return new Float32Array([...sun, 0, ...right, 0, ...cross(right, sun), 0]);
 }
 
-export function createSunShafts(device: GPUDevice, world: WorldResources, seed: number, { pictures, sampler, numbers }: HallGlass): SunShafts {
+export function createSunShafts(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { pictures, sampler, numbers }: HallGlass): SunShafts {
   const label = 'hall shafts';
   const visibility = GPUShaderStage.COMPUTE;
   const lens = device.createBuffer({ label, size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -42,7 +43,7 @@ export function createSunShafts(device: GPUDevice, world: WorldResources, seed: 
     ],
   });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 5, resource: { buffer: lens } }, { binding: 7, resource: map }] });
-  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }), compute: { module: device.createShaderModule({ label, code: sunShaftsWgsl(seed) }), entryPoint: 'drawShafts' } });
+  const pipeline = computePipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }), compute: { module: device.createShaderModule({ label, code: sunShaftsWgsl(plan) }), entryPoint: 'drawShafts' } });
   let drawnFor: Vec3 | undefined;
   return {
     lens,

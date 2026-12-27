@@ -35,8 +35,8 @@ function groundPicture(device: GPUDevice, texels: GroundMap['texels']): GPUBuffe
 
 export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps, texels: GroundMap['texels']): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const heights = bakeTerrainHeights(device, planet.seed);
-  const surface = bakeSurface(device, planet.seed, heights);
+  const heights = bakeTerrainHeights(device, planet);
+  const surface = bakeSurface(device, planet, heights);
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const dug = device.createTexture({ label: 'dug volume', size: [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const casters = device.createBuffer({ label: 'shadow casters', size: CASTER_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

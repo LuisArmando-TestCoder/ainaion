@@ -1,4 +1,5 @@
 /** @central The look of the great ship and of the wrecks it is made from. Every prism belongs to a piece, and every piece has a pose, a tone, a heat and a power of its own: the tone carries the paint from the old ships to the great one as a bright line that sweeps along the piece, the heat is what the fall left glowing under the soot, and the power lights the engines. Panes of glass that face backwards are left out, so the pilot looks through one window after another. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CORE_PIECE, GREAT_PAINTS, LOWER_ENGINES, SHIP_OPENED } from '../../world/great-ship.ts';
 import { paintAt, SHIP_PAINTS } from '../../world/ship.ts';
 import { DECK } from '../../world/ship-deck.ts';
@@ -17,9 +18,9 @@ const [old, great] = [Object.values(SHIP_PAINTS), Object.values(GREAT_PAINTS)];
 const colors = (looks: readonly { readonly color: readonly number[] }[]): string => looks.map(({ color }) => vec3(color)).join(', ');
 const traits = (looks: readonly { readonly gloss: number; readonly glow: number }[]): string => looks.map(({ gloss, glow }) => `vec2f(${f(gloss)}, ${f(glow)})`).join(', ');
 
-export function greatShipWgsl(seed: number): string {
+export function greatShipWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

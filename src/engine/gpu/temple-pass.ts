@@ -1,4 +1,5 @@
 /** @central Draws the temple on the great mountain in four parts, each by its own distance: the masses of the hall and of the courts from afar, their carved and painted trim once the eye comes near, and the inside of the hall from close by. The trim and the inside are built in small chores, one a frame, while someone climbs the stairway, so walking in never stalls the picture. The stained glass is painted once, before the temple is first drawn. TEMPLES_SEEN holds the distances. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, distanceBetween, scale } from '../math/vec3.ts';
 import { courtTrim } from '../mesh/temple-courts.ts';
@@ -71,7 +72,7 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   };
 }
 
-export function createTemplePass(device: GPUDevice, world: WorldResources, seed: number, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin, medusas: readonly Medusa[]): TemplePass {
+export function createTemplePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin, medusas: readonly Medusa[]): TemplePass {
   const label = 'temples';
   const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   const glass = stainedGlass(device, sampler);
@@ -88,7 +89,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
       { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ],
   });
-  const module = device.createShaderModule({ label, code: templeWgsl(seed) });
+  const module = device.createShaderModule({ label, code: templeWgsl(plan) });
   const drawnBy = (name: string, entryPoint: string, writeMask: GPUColorWriteFlags) => renderPipeline(device, {
     label: name,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -108,12 +109,12 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, seed:
   device.queue.writeBuffer(placed, 0, rows);
   const day = device.createBuffer({ label: 'hall daylight', size: HALL_DAY_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE });
   const dayLayout = device.createBindGroupLayout({ label: 'hall daylight', entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }] });
-  const daylight = computePipeline(device, { label: 'hall daylight', layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, dayLayout] }), compute: { module: device.createShaderModule({ label: 'hall daylight', code: hallDayWgsl(seed) }), entryPoint: 'hallDaylight' } });
+  const daylight = computePipeline(device, { label: 'hall daylight', layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, dayLayout] }), compute: { module: device.createShaderModule({ label: 'hall daylight', code: hallDayWgsl(plan) }), entryPoint: 'hallDaylight' } });
   const known = hallNumbers();
   const numbers = device.createBuffer({ label: 'temple numbers', size: known.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(numbers, 0, known);
   const pictures = glass.texture.createView({ dimension: '2d-array' });
-  const shafts = createSunShafts(device, world, seed, { pictures, sampler, numbers });
+  const shafts = createSunShafts(device, world, plan, { pictures, sampler, numbers });
   const veils = createHallVeils(device, shafts.lens, medusas);
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }, { binding: 8, resource: veils.map }] });
   const dayGroup = device.createBindGroup({ label: 'hall daylight', layout: dayLayout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: { buffer: day } }] });

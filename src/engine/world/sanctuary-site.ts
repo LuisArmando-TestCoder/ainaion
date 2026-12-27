@@ -2,7 +2,7 @@
 import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { biomeAt } from './biome.ts';
 import type { GardenSite } from './garden-sites.ts';
-import { sanctuaryRooms } from './ground.ts';
+import { sanctuaryRooms } from './sanctuary-ground.ts';
 import type { FloraBiome } from './palettes.ts';
 import { FAMILIES, floorAt, SANCTUARY, sanctuaryPlan, stoneFills, topOfStone, type SanctuaryPlan } from './sanctuary-plan.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';

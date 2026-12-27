@@ -1,4 +1,5 @@
 /** @central The world seen from a ship in hyperdrive. Each way of looking is bent back to the way its light really came from, and everything seen there is drawn out from the point the ship flies at, brightened and blued ahead, reddened and dimmed behind. Three things lie on top of each other: the far sky, the land and rocks already in the picture, and what the ship passes at close hand, stars as long threads and walls of glowing gas, both wrapped around its path so that they slide by in true perspective. The far sky and the gas are soft, so they are drawn first and at half the size. Nothing that belongs to the ship itself is bent, because it travels along. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { HYPERDRIVE } from '../../world/hyperdrive.ts';
 import { RELATIVITY_WGSL } from '../../world/relativity.ts';
 import { commonWgsl } from './common.wgsl.ts';
@@ -25,8 +26,8 @@ const { threads: T, gas: G, glare } = HYPERDRIVE_LOOK;
 
 export const FAR_SKY_DOWNSCALE = 2;
 
-const bentWgsl = (seed: number): string => `
-${commonWgsl(seed)}
+const bentWgsl = (plan: PlanetPlan): string => `
+${commonWgsl(plan)}
 ${LUT_BINDINGS_WGSL}
 ${EVENING_SKY_WGSL}
 ${SCREEN_WGSL}
@@ -46,9 +47,9 @@ fn wayAround(rest: vec3f) -> vec2f {
 }
 `;
 
-export function farSkyWgsl(seed: number): string {
+export function farSkyWgsl(plan: PlanetPlan): string {
   return `
-${bentWgsl(seed)}
+${bentWgsl(plan)}
 fn gasWall(radius: f32, around: f32, ahead: f32, travelled: f32, salt: u32) -> vec3f {
   let place = (ahead * radius + travelled) / (radius * ${f(G.long)});
   let turned = around + place * ${f(G.twist)};
@@ -89,9 +90,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 `;
 }
 
-export function hyperdriveWgsl(seed: number): string {
+export function hyperdriveWgsl(plan: PlanetPlan): string {
   return `
-${bentWgsl(seed)}
+${bentWgsl(plan)}
 @group(0) @binding(5) var picture: texture_2d<f32>;
 @group(0) @binding(6) var spaceLayer: texture_2d<f32>;
 @group(0) @binding(7) var farSky: texture_2d<f32>;

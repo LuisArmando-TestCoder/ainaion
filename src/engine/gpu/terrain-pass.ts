@@ -82,7 +82,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
   }
   const chunks: ChunkBounds[] = Array.from({ length: CHUNK_COUNT }, (_, chunk) => ({ center: chunkCenter(chunk), angularRadius: chunkAngularRadius(chunk) }));
 
-  const module = device.createShaderModule({ label: 'terrain', code: terrainWgsl(planet.seed) });
+  const module = device.createShaderModule({ label: 'terrain', code: terrainWgsl(planet) });
   const pipeline = renderPipeline(device, {
     label: 'terrain',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),

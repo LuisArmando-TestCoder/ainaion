@@ -2,7 +2,7 @@ import { BONES, CONTACT_RADIUS, JOINTS, REST_POSE, type BodyPose, type Joint } f
 import { frameOf, toLocal, toWorld } from '../body/frames.ts';
 import { enforceLimits, type MutablePose } from '../body/joint-limits.ts';
 import { add, distanceBetween, dot, length, mix, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
-import { GRAVITY, type Ground } from './walker.ts';
+import { gravityOf, type Ground } from './walker.ts';
 import { offTheSlope, outOfWalls, placedOn, sunkBy, type Place, type PlacedLimb, type Room } from './walls.ts';
 
 export const RAGDOLL = {
@@ -152,6 +152,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
   const h = seconds / RAGDOLL.substeps;
   const pull = Object.fromEntries(JOINTS.map((joint) => [joint, 1 - Math.exp(-MUSCLE[joint] * h)])) as Record<Joint, number>;
   const keep = Math.exp(-RAGDOLL.damping * h);
+  const gravity = gravityOf(room.ground);
   let pose: MutablePose = mapJoints((joint) => state.pose[joint]);
   let velocity: MutablePose = mapJoints((joint) => state.velocity[joint]);
   const placeOf = Object.fromEntries(JOINTS.map((joint) => [joint, placedAloft(room.ground)])) as Record<Joint, Place>;
@@ -160,7 +161,7 @@ export function stepRagdoll(loose: RagdollState, start: BodyPose, to: BodyPose, 
   for (let substep = 1; substep <= RAGDOLL.substeps; substep++) {
     const blend = substep / RAGDOLL.substeps;
     const predicted = mapJoints((joint) => {
-      const fall = scale(normalize(pose[joint]), -GRAVITY * h * h);
+      const fall = scale(normalize(pose[joint]), -gravity * h * h);
       const free = add(add(pose[joint], scale(velocity[joint], h)), fall);
       return mix(free, mix(from[joint], to[joint], blend), pull[joint]);
     });

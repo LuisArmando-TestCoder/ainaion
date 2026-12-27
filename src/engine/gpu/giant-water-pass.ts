@@ -1,4 +1,5 @@
 /** @central Draws the water that runs off the giants' feet. Nothing is simulated: the short past of every shedding foot is uploaded each frame and the shader hangs its strips from it. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { SHEDDING_FLOATS } from '../life/giant/shed-water.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { SHED_STRIPS, SHED_VERTICES, shedWaterWgsl } from './shaders/shed-water.wgsl.ts';
@@ -10,12 +11,12 @@ export interface GiantWaterPass {
   readonly draw: (pass: GPURenderPassEncoder) => number;
 }
 
-export function createGiantWaterPass(device: GPUDevice, world: WorldResources, seed: number): GiantWaterPass {
+export function createGiantWaterPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GiantWaterPass {
   const label = 'giant water';
   const moments = device.createBuffer({ label, size: SHEDDING_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: moments } }] });
-  const module = device.createShaderModule({ label, code: shedWaterWgsl(seed) });
+  const module = device.createShaderModule({ label, code: shedWaterWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

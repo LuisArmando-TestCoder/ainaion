@@ -1,7 +1,6 @@
 import { add, anyPerpendicular, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { biomeAt, type Biome } from './biome.ts';
+import type { Biome } from './biome.ts';
 import { surfaceRadius, type Planet } from './planet.ts';
-import { BIOME, PLANET } from './terrain-params.ts';
 
 export type GroundKind = 'sand' | 'grass' | 'gravel' | 'rock' | 'snow' | 'wood';
 
@@ -51,12 +50,13 @@ export function groundKindOf(biome: Biome): GroundKind {
 }
 
 export function biomeOnGround(planet: Planet, direction: Vec3): Biome {
+  const { biome, shape } = planet.recipe;
   const ground = (toward: Vec3): Vec3 => scale(toward, surfaceRadius(planet, toward));
   const east = normalize(anyPerpendicular(direction));
   const north = cross(direction, east);
-  const beside = (axis: Vec3, sign: number): Vec3 => ground(normalize(add(direction, scale(axis, (sign * BIOME.slopeSpan) / PLANET.radius))));
+  const beside = (axis: Vec3, sign: number): Vec3 => ground(normalize(add(direction, scale(axis, (sign * biome.slopeSpan) / shape.radius))));
   const normal = normalize(cross(sub(beside(east, 1), beside(east, -1)), sub(beside(north, 1), beside(north, -1))));
-  return biomeAt(ground(direction), normal, planet.seed);
+  return planet.biomeAt(ground(direction), normal);
 }
 
 export function groundKindAt(planet: Planet, direction: Vec3): GroundKind {

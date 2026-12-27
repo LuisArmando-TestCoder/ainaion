@@ -1,3 +1,4 @@
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boundsOfBody, CASTER_FLOATS, firstCaster, packBodyCasters, packShade, rodsCasting, widestCaster, type CastingBody } from '../src/engine/gpu/casters.ts';
@@ -48,8 +49,8 @@ test('a sanctuary that is not there casts no shade, and a crowd too large to pac
 test('grass never stores the shadow of a moving body, and looks for it every frame', () => {
   const readsBodies = /casters\.(groups|capsules)/;
   for (const layout of ALL_GRASS.map(layoutOf)) {
-    assert.doesNotMatch(grassScatterWgsl(1, layout), readsBodies);
-    assert.match(grassDrawWgsl(1, layout), readsBodies);
+    assert.doesNotMatch(grassScatterWgsl(firstPlan(1), layout), readsBodies);
+    assert.match(grassDrawWgsl(firstPlan(1), layout), readsBodies);
   }
 });
 

@@ -1,4 +1,5 @@
 /** @central Draws the red butterflies. The vertex shader flies each one along its stretch of path, turns it the way it moves and beats its two wings about the body; the fragment shader cuts the wings out of their squares and lights them from within. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BUTTERFLIES as B } from '../../world/butterflies.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -15,9 +16,9 @@ export const BUTTERFLY_LOOK = {
 
 const TAU = Math.PI * 2;
 
-export function butterflyWgsl(seed: number): string {
+export function butterflyWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 struct Butterfly {
   knots: array<vec4f, ${B.knots}>,

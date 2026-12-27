@@ -1,4 +1,5 @@
 /** @central The nebula a space whale swims in and dissolves into. Each whale has a box in its own space, one whale long to a unit; a ray marches through the box, gathering gas that glows in the whale's hues, is lit by the stars embedded in it, and scatters sunlight, Saturn's light and the black hole's fire, shadowing itself. The clouds are read where their gas began before the fluid of whale-fluid.wgsl.ts carried it, so they bend and curl around the swimming body, and stirred gas glows. While the sun stands low the gas shines by itself: it lets the bright sky through, its light splits into neon bands by the way it travelled, and sparks burn in it with rays and rings that split into colours. The skin is laid in where the ray meets it. The output is light with cover in alpha. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { NEBULA, NEBULA_STARS, TWILIGHT_SHINE } from '../../world/space-whale.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -8,9 +9,9 @@ const N = NEBULA;
 const T = TWILIGHT_SHINE;
 const channels = (scaleOf: (step: number) => number): string => vec3([1, 0, -1].map(scaleOf));
 
-export function whaleNebulaWgsl(seed: number): string {
+export function whaleNebulaWgsl(plan: PlanetPlan): string {
   return `
-${whaleLightWgsl(seed)}
+${whaleLightWgsl(plan)}
 struct Spark {
   at: vec3f,
   size: f32,

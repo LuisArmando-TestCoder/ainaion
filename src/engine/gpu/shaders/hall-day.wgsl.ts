@@ -1,4 +1,5 @@
 /** @central The daylight that reaches the great hall, worked out once for every picture instead of once for every point inside: how much sun stands over the roof, past mountains, trees, bodies and clouds, and how bright the sky is that each wall of windows faces. temple-light.wgsl.ts carries it on through the glass. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
@@ -8,9 +9,9 @@ import { f } from './wgsl-values.ts';
 
 const OVER_THE_ROOF = 21;
 
-export function hallDayWgsl(seed: number): string {
+export function hallDayWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

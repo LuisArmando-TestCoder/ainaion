@@ -1,4 +1,5 @@
 /** @central The cloths and chimes of the temple: a cloth comes to rest, hangs in an arch over the heads and never stands before a window; the chimes answer with an echo that only ever fades and ends in true silence; and the way from the door inward goes evenly from the tube to the hall. */
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flurryOf, hallMix } from '../src/app/audio/chime-voice.ts';
@@ -83,7 +84,7 @@ test('the shape found for a cloth is a shape at rest, the same every time, and s
 });
 
 test('no pattern has four or six equal arms, so none can be read as a cross or a six-pointed star', () => {
-  for (const code of [templeWgsl(7), STAINED_GLASS_WGSL]) {
+  for (const code of [templeWgsl(firstPlan(7)), STAINED_GLASS_WGSL]) {
     for (const [, petals] of code.matchAll(/(?:petalled|roundel)\([^;]*?, (\d+)\.0(?:\)|, )/g)) assert.ok(Number(petals) % 2 === 1, `${petals} petals`);
   }
 });

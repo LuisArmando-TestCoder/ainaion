@@ -65,6 +65,10 @@ export const TERRAIN = {
   windZ: 0.70,
 } as const;
 
+type Tuned<Table> = { readonly [Knob in keyof Table]: number };
+export type PlanetShape = Tuned<typeof PLANET>;
+export type TerrainTable = Tuned<typeof TERRAIN>;
+
 export const FOOTPRINT = {
   length: 0.15,
   width: 0.065,
@@ -106,3 +110,4 @@ export const BIOME = {
   tundraGap: 0.03,
 } as const;
 
+export type BiomeTable = Tuned<typeof BIOME>;

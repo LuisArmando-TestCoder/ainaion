@@ -1,4 +1,5 @@
 /** @central Brea, painted over the finished picture as pure black, like the main character, so no light, haze or reflection ever touches it. The liquid is projected onto whatever the depth buffer holds near the ground, with a lobed edge that spreads and a noise threshold that eats it as it evaporates. The smoke is a set of tall ribbons per blot: a metre of vapour over the trail, shadows to the sky over the well. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 
@@ -7,9 +8,9 @@ export const RIBBON_VERTICES = (BREA_LOOK.bends + 1) * 2;
 
 const f = (value: number): string => value.toFixed(3);
 
-export function breaWgsl(seed: number, mostBlots: number): string {
+export function breaWgsl(plan: PlanetPlan, mostBlots: number): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 @group(1) @binding(0) var<storage, read> blots: array<Blot, ${mostBlots}>;
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;

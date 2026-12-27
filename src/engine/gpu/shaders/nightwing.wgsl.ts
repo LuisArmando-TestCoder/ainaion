@@ -1,4 +1,5 @@
 /** @central Draws the night butterflies: two flat wings that beat about the body, and a soft halo that faces the viewer. They glow once the sun is down; the wings also cover what is behind them, so a colour stays itself in front of a bright sky, and the air dims a far flock. A butterfly too far away for its wings to be told apart keeps a few pixels and melts into a soft spark, so a distant flock shimmers instead of flickering. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { NIGHTWINGS, nightwingColours } from '../../world/nightwings.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -28,9 +29,9 @@ const LOOK = NIGHTWING_LOOK;
 const TAU = 2 * Math.PI;
 const COLOURS = nightwingColours();
 
-export function nightwingWgsl(seed: number): string {
+export function nightwingWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 
 struct Nightwing {

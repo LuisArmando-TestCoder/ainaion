@@ -1,4 +1,5 @@
 /** @central The light of the great hall takes on the colour of the medusas it passes: every medusa inside is told to the map of veils, none outside is, and the map of the shafts, which is redrawn only as the sun turns, never holds one, so no colour stays behind where a medusa was. */
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { packVeils, throughJelly, veilsIn } from '../src/engine/gpu/hall-veils.ts';
@@ -59,6 +60,6 @@ test('the haze and the sunlit surfaces look for a veil, and the slow map of the 
   assert.ok(bodyOf('hazeInHall').includes('veilAt('));
   assert.ok(bodyOf('sunInHall').includes('veilAt('));
   assert.ok(!bodyOf('windowBeyond').includes('veilAt('));
-  const shafts = sunShaftsWgsl(7);
+  const shafts = sunShaftsWgsl(firstPlan(7));
   assert.ok(!shafts.slice(shafts.indexOf('fn lightAlong(')).includes('veilAt('));
 });

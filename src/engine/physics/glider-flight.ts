@@ -71,6 +71,7 @@ export interface AirAround {
   readonly prone: number;
   readonly spread: number;
   readonly groundFalls?: number;
+  readonly gravity?: number;
 }
 
 export interface FlightReading {
@@ -129,12 +130,12 @@ export function wingAxes({ at, nose, bank }: Pick<FlightState, 'at' | 'nose' | '
   return { nose, over: add(scale(straight, c), scale(level, s)), right: sub(scale(level, c), scale(straight, s)) };
 }
 
-export function readingOf(state: FlightState, wind: Vec3): FlightReading {
+export function readingOf(state: FlightState, wind: Vec3, gravity = GRAVITY): FlightReading {
   const { nose, over } = wingAxes(state);
   const air = sub(state.velocity, wind);
   const airspeed = length(air);
   const angle = airspeed < 0.2 ? 0 : Math.atan2(-dot(air, over), dot(air, nose));
-  const load = (0.5 * FLIGHT.airDensity * airspeed ** 2 * FLIGHT.area * liftAt(angle)) / (FLIGHT.mass * GRAVITY);
+  const load = (0.5 * FLIGHT.airDensity * airspeed ** 2 * FLIGHT.area * liftAt(angle)) / (FLIGHT.mass * gravity);
   return { airspeed, angle, load, sink: -dot(state.velocity, normalize(state.at)), isStalled: angle > FLIGHT.stallsAt };
 }
 
@@ -153,8 +154,8 @@ function pullToCatch(sink: number, feetAbove: number): number {
   return sink <= wanted ? 0 : (sink * sink - wanted * wanted) / (2 * Math.max(0.3, feetAbove - TOUCHDOWN.settlesAt));
 }
 
-function landingAngle({ airspeed, sink }: FlightReading, feetAbove: number): number {
-  const pull = GRAVITY + Math.max((sink - wantedSink(feetAbove, airspeed)) * TOUCHDOWN.corrects, pullToCatch(sink, feetAbove));
+function landingAngle({ airspeed, sink }: FlightReading, feetAbove: number, gravity: number): number {
+  const pull = gravity + Math.max((sink - wantedSink(feetAbove, airspeed)) * TOUCHDOWN.corrects, pullToCatch(sink, feetAbove));
   const press = 0.5 * FLIGHT.airDensity * Math.max(airspeed, 3) ** 2 * FLIGHT.area;
   const lift = (FLIGHT.mass * pull) / press;
   const pops = share(TOUCHDOWN.popsBelow - feetAbove, 0, TOUCHDOWN.popsBelow * 0.7) * share(TOUCHDOWN.popsUnder - airspeed, 0, 2.5);
@@ -162,9 +163,9 @@ function landingAngle({ airspeed, sink }: FlightReading, feetAbove: number): num
   return Math.min(angleForLift(lift), FLIGHT.stallsAt * (1 - spares)) + (TOUCHDOWN.popsTo - FLIGHT.stallsAt) * pops;
 }
 
-export function guidedShare(feetAbove: number, sink = 0): number {
+export function guidedShare(feetAbove: number, sink = 0, gravity = GRAVITY): number {
   const isNear = 1 - share(feetAbove, TOUCHDOWN.guidedWhollyBy, TOUCHDOWN.guidedFrom);
-  return Math.max(isNear, share(pullToCatch(sink, feetAbove) / GRAVITY, TOUCHDOWN.catchesAt, TOUCHDOWN.catchesWhollyAt));
+  return Math.max(isNear, share(pullToCatch(sink, feetAbove) / gravity, TOUCHDOWN.catchesAt, TOUCHDOWN.catchesWhollyAt));
 }
 
 export function steadiedAngle({ pitch, bank }: FlyerAsk, sink: number, leaning: number): number {
@@ -175,10 +176,10 @@ export function steadiedAngle({ pitch, bank }: FlyerAsk, sink: number, leaning: 
   return Math.min(askedAngle(pitch) + steadying + holds, pitch < 0 ? Infinity : FLIGHT.stallsAt * 0.88);
 }
 
-export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove, prone, spread, groundFalls = 0 }: AirAround, seconds: number): FlightState {
+export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove, prone, spread, groundFalls = 0, gravity = GRAVITY }: AirAround, seconds: number): FlightState {
   const up = normalize(state.at);
   const axes = wingAxes(state);
-  const reading = readingOf(state, wind);
+  const reading = readingOf(state, wind, gravity);
   const { airspeed, angle } = reading;
   const air = sub(state.velocity, wind);
   const press = 0.5 * FLIGHT.airDensity * airspeed ** 2 * FLIGHT.area * spread;
@@ -187,13 +188,13 @@ export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove,
   const lifting = length(across) > 1e-3 ? normalize(across) : up;
   const wingAbove = feetAbove + 1.9;
   const force = add(add(scale(lifting, press * liftAt(angle)), scale(flow, -press * dragAt(angle, prone, wingAbove))), scale(axes.right, -press * FLIGHT.sideForce * dot(flow, axes.right)));
-  const pulled = add(state.velocity, scale(add(scale(force, 1 / FLIGHT.mass), scale(up, -GRAVITY)), seconds));
+  const pulled = add(state.velocity, scale(add(scale(force, 1 / FLIGHT.mass), scale(up, -gravity)), seconds));
   const speed = length(pulled);
   const velocity = speed > FLIGHT.fastest ? scale(pulled, FLIGHT.fastest / speed) : pulled;
 
   const closing = reading.sink - groundFalls;
-  const guided = guidedShare(feetAbove, closing) * share(closing, -0.8, 0.2);
-  const wantedAngle = steadiedAngle(ask, reading.sink, state.bank) * (1 - guided) + landingAngle({ ...reading, sink: closing }, feetAbove) * guided;
+  const guided = guidedShare(feetAbove, closing, gravity) * share(closing, -0.8, 0.2);
+  const wantedAngle = steadiedAngle(ask, reading.sink, state.bank) * (1 - guided) + landingAngle({ ...reading, sink: closing }, feetAbove, gravity) * guided;
   const grip = clamp(airspeed / FLIGHT.settledSpeed, FLIGHT.leastGrip, 1.6);
   const stiff = FLIGHT.noseStiff * Math.max(0.45 * guided, grip) * (1 + guided);
   const drops = stalledShare(angle) * FLIGHT.stallDrop * grip * (1 - guided);
@@ -204,7 +205,7 @@ export function stepFlight(state: FlightState, ask: FlyerAsk, { wind, feetAbove,
   const yaw = FLIGHT.weathercock * grip * slip;
   const nose = normalize(rotateAround(rotateAround(state.nose, axes.right, (blocked ? 0 : nosing) * seconds), axes.over, -yaw * seconds));
 
-  const levels = 1 - guidedShare(feetAbove) * (1 - share(feetAbove, 0.6, TOUCHDOWN.levelsWithin)) * 0.85;
+  const levels = 1 - guidedShare(feetAbove, 0, gravity) * (1 - share(feetAbove, 0.6, TOUCHDOWN.levelsWithin)) * 0.85;
   const wantedBank = clamp(ask.bank, -1, 1) * FLIGHT.bank.most * levels;
   const rolls = FLIGHT.bank.stiff * (0.35 + 0.65 * Math.min(1.3, airspeed / FLIGHT.settledSpeed));
   const banking = state.banking + (rolls * rolls * (wantedBank - state.bank) - 2 * FLIGHT.bank.damped * rolls * state.banking) * seconds;

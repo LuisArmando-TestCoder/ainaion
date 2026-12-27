@@ -1,4 +1,5 @@
 /** @central Paints the old timber of stairs and bridges. Every piece is one box, a rope being a box with a round face. The wood is silvered by the sun where it lies open, dark along its grain, split at its ends and pinned by rusty nails. TIMBER_LOOK holds its colours. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -88,9 +89,9 @@ fn castVertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) index
 }
 `;
 
-export function timberWgsl(seed: number): string {
+export function timberWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

@@ -1,9 +1,9 @@
 /** @central Bakes, once per planet, the height up to which evening mist may fill every place: the average of the land around it. VALLEY_MIST holds the measures; VALLEY_LID_WGSL reads the result, and shares its layout with the bake so that the edges of the six faces meet. */
+import { heightWgsl, type PlanetPlan } from '../world/planet-recipe.ts';
 import { computePipeline } from './late-pipeline.ts';
-import { groundWgsl } from '../world/ground.ts';
-import { PLANET, TERRAIN } from '../world/terrain-params.ts';
-import { WORLD_WGSL } from '../world/world.wgsl.ts';
-import { CUBE_SPHERE_WGSL } from './shaders/terrain-field.wgsl.ts';
+import { PLANET } from '../world/terrain-params.ts';
+import { worldWgsl } from '../world/world.wgsl.ts';
+import { cubeSphereWgsl } from './shaders/terrain-field.wgsl.ts';
 import { VALLEY_MIST } from './shaders/valley-mist-look.ts';
 import { f } from './shaders/wgsl-values.ts';
 
@@ -11,11 +11,11 @@ const FORMAT: GPUTextureFormat = 'rgba16float';
 const WORKGROUP = 8;
 const FACES = 6;
 
-export function valleyBakeWgsl(seed: number): string {
+export function valleyBakeWgsl(plan: PlanetPlan): string {
   return `
-${WORLD_WGSL}
-${groundWgsl(seed)}
-${CUBE_SPHERE_WGSL}
+${worldWgsl(plan.recipe)}
+${heightWgsl(plan)}
+${cubeSphereWgsl(plan.recipe.shape)}
 @group(0) @binding(0) var lids: texture_storage_2d_array<rgba16float, write>;
 
 @compute @workgroup_size(${WORKGROUP}, ${WORKGROUP})
@@ -35,7 +35,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     for (var spoke = 0; spoke < ${VALLEY_MIST.spokes}; spoke++) {
       let turn = (f32(spoke) + 0.5 * f32(ring % 2)) * ${f((2 * Math.PI) / VALLEY_MIST.spokes)};
       let place = normalize(up + (east * cos(turn) + north * sin(turn)) * away * ${f(VALLEY_MIST.widthMetres / PLANET.radius)});
-      sum += weight * max(surfaceHeight(place * ${f(PLANET.radius)}), ${f(TERRAIN.seaLevel)});
+      sum += weight * max(surfaceHeight(place * PLANET_RADIUS), ${f(plan.recipe.terrain.seaLevel)});
       weights += weight;
     }
   }
@@ -49,11 +49,11 @@ export interface ValleyLids {
   readonly bakeOnce: (pass: GPUComputePassEncoder) => void;
 }
 
-export function createValleyLids(device: GPUDevice, seed: number): ValleyLids {
+export function createValleyLids(device: GPUDevice, plan: PlanetPlan): ValleyLids {
   const label = 'valley lid bake';
   const size = VALLEY_MIST.acrossFace;
   const texture = device.createTexture({ label: 'valley lids', size: [size, size, FACES], format: FORMAT, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
-  const pipeline = computePipeline(device, { label, layout: 'auto', compute: { module: device.createShaderModule({ label, code: valleyBakeWgsl(seed) }), entryPoint: 'main' } });
+  const pipeline = computePipeline(device, { label, layout: 'auto', compute: { module: device.createShaderModule({ label, code: valleyBakeWgsl(plan) }), entryPoint: 'main' } });
   const view = texture.createView({ dimension: '2d-array' });
   let isBaked = false;
   return {

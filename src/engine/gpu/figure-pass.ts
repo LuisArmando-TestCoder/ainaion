@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FIGURE_VERTEX_BUFFERS, type FigureShape } from './figure-shape.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { figureWgsl } from './shaders/figure.wgsl.ts';
@@ -9,8 +10,8 @@ export interface FigurePass {
   readonly draw: (pass: GPURenderPassEncoder) => void;
 }
 
-export function createFigurePass(device: GPUDevice, world: WorldResources, seed: number, shape: FigureShape): FigurePass {
-  const module = device.createShaderModule({ label: 'figure', code: figureWgsl(seed, shape.boneCount) });
+export function createFigurePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shape: FigureShape): FigurePass {
+  const module = device.createShaderModule({ label: 'figure', code: figureWgsl(plan, shape.boneCount) });
   const pipeline = renderPipeline(device, {
     label: 'figure',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shape.boneLayout] }),

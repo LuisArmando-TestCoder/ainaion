@@ -1,4 +1,5 @@
 /** @central Draws the wrecks and the great ship built from them, block by block, inside the pass of the land, so they share its depth, shadows and air. A piece that is not in the world is skipped by its power being below zero, and while no piece is, nothing is drawn. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Capsule } from '../math/capsule.ts';
@@ -65,12 +66,12 @@ export function anyInView(balls: readonly Capsule[], { camera, viewProjection }:
   return balls.some(({ from, radius }) => sphereTouches(planes, from, radius) && isOverHorizon(camera, from, radius));
 }
 
-export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, seed: number): GreatShipPass {
+export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, plan: PlanetPlan): GreatShipPass {
   const label = 'great ship';
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const poses = device.createBuffer({ label, size: GREAT_PIECES.length * PIECE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' as const } })), ...skin.layout] });
-  const module = device.createShaderModule({ label, code: greatShipWgsl(seed) });
+  const module = device.createShaderModule({ label, code: greatShipWgsl(plan) });
   const forms = (Object.keys(PRISM_SIDES) as PrismForm[]).map((form) => {
     const floats = Float32Array.from(GREAT_PIECES.flatMap(({ shapes }, piece) => [...prismFloats(shapes.filter((shape) => shape.form === form))].map((value, at) => (at % PRISM_FLOATS === PRISM_FLOATS - 1 ? value + piece * PAINTS_EACH : value))));
     const shapes = device.createBuffer({ label: `${label} ${form}s`, size: floats.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });

@@ -1,3 +1,4 @@
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sidePlanes } from '../src/engine/math/frustum.ts';
@@ -70,7 +71,7 @@ test('an empty wood draws nothing', () => {
 });
 
 test('only the see-through entry may throw a pixel away, and stored shade holds no moving body', () => {
-  const [plain, veil] = forestDrawWgsl(7).split('fn veilFragment');
+  const [plain, veil] = forestDrawWgsl(firstPlan(7)).split('fn veilFragment');
   assert.ok(!plain!.includes('discard'));
   assert.equal(veil!.match(/discard/g)?.length, 1);
   assert.ok(!TREE_CAST_WGSL.includes('discard'));
@@ -78,7 +79,7 @@ test('only the see-through entry may throw a pixel away, and stored shade holds 
 });
 
 test('the shade on a leaf is read where the leaf rests, so swaying does not make it flash', () => {
-  assert.match(forestDrawWgsl(7), /treeShadeWithin\(rest \+/);
+  assert.match(forestDrawWgsl(firstPlan(7)), /treeShadeWithin\(rest \+/);
 });
 
 test('a change of sharpness moves the bands little by little', () => {
@@ -88,18 +89,18 @@ test('a change of sharpness moves the bands little by little', () => {
 });
 
 test('a lens inside a trunk or among the leaves is never covered by bark or by one huge leaf', () => {
-  const [, veil] = forestDrawWgsl(7).split('fn veilFragment');
+  const [, veil] = forestDrawWgsl(firstPlan(7)).split('fn veilFragment');
   assert.match(veil!, /isWood && isInnerSide/);
   assert.match(veil!, /greenAt\(in\.world\)/);
   assert.ok(FOREST_LOOK.greenGoneByLens > FOREST_LOOK.goneByLens);
 });
 
 test('no corner of a tree is thrown out of the picture alone, which would drag a shard across it', () => {
-  assert.match(forestDrawWgsl(7), /out\.clip = frame\.viewProjection \* vec4f\(world, 1\.0\);/);
+  assert.match(forestDrawWgsl(firstPlan(7)), /out\.clip = frame\.viewProjection \* vec4f\(world, 1\.0\);/);
 });
 
 test('every face of wood turns outward and its placing mirrors it, so its inner side is the front face', () => {
-  assert.match(forestDrawWgsl(7), /cross\(up, tree\.ahead\.xyz\) \* local\.z/);
+  assert.match(forestDrawWgsl(firstPlan(7)), /cross\(up, tree\.ahead\.xyz\) \* local\.z/);
   const { vertices, indices } = treeMesh(growTree('crown', 0, 7), 'far');
   const view = new DataView(vertices);
   const at = (vertex: number): Vec3 => [0, 1, 2].map((axis) => view.getFloat32(vertex * TREE_VERTEX.bytes + axis * 4, true) + (view.getInt16(vertex * TREE_VERTEX.bytes + TREE_VERTEX.offset + axis * 2, true) / 32767) * TREE_VERTEX.offsetSpan) as unknown as Vec3;

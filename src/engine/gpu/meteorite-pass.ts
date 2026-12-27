@@ -1,4 +1,5 @@
 /** @central Draws every meteorite of the strand from its number alone, only those the picture can show, on a finer mesh the larger they look (meteorite-lists.ts). It clears the color and depth it is given, and the space whales are drawn into the same pair after it, so each hides the other where it is nearer. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { indexed } from '../mesh/indexed.ts';
 import { rockTriangles } from '../mesh/rock-mesh.ts';
 import { GONE_WORDS, METEORITE_COUNT, MOST_SHARDS } from '../world/meteorites.ts';
@@ -23,7 +24,7 @@ export interface MeteoritePass {
 const SPLITS_AT_LEVEL = [0, 1, 2] as const;
 const FLOATS_EACH = 3;
 
-export function createMeteoritePass(device: GPUDevice, world: WorldResources, seed: number): MeteoritePass {
+export function createMeteoritePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): MeteoritePass {
   const label = 'meteorites';
   const meshes = SPLITS_AT_LEVEL.map((splits) => indexed(rockTriangles(splits), FLOATS_EACH));
   const families = rockFamilies();
@@ -41,7 +42,7 @@ export function createMeteoritePass(device: GPUDevice, world: WorldResources, se
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const struck = device.createBuffer({ label, size: (GONE_WORDS + MOST_SHARDS * 4) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let shardCount = 0;
-  const module = device.createShaderModule({ label, code: meteoriteWgsl(seed) });
+  const module = device.createShaderModule({ label, code: meteoriteWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

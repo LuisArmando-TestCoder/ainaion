@@ -1,4 +1,5 @@
 /** @central The skin of a space whale. The vertex stage hangs the modelled body on its swimming bones. The fragment stage gives light in rgb and cover in alpha: the model's own picture lit by the lights of space, its cyan marks shining in a pulse that runs from snout to tail, small stars under the skin, and noisy edges on the back, the tail and the fin tips where it dissolves into the gas of whale-nebula.wgsl.ts. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { SPACE_WHALE as W } from '../../world/space-whale.ts';
 import { WHALE_LIMBS, type WhaleLimb } from '../../world/whale-rig.ts';
 import { f } from './wgsl-values.ts';
@@ -6,9 +7,9 @@ import { whaleLightWgsl } from './whale-light.wgsl.ts';
 
 const limb = (name: WhaleLimb): string => `${WHALE_LIMBS.indexOf(name)}.0`;
 
-export function spaceWhaleWgsl(seed: number): string {
+export function spaceWhaleWgsl(plan: PlanetPlan): string {
   return `
-${whaleLightWgsl(seed)}
+${whaleLightWgsl(plan)}
 const STAR_WARM = vec3f(1.0, 0.72, 0.36);
 const STAR_COOL = vec3f(0.7, 0.92, 1.0);
 

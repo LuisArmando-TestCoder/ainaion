@@ -1,7 +1,8 @@
-import { CHUNK_COUNT, HEIGHTS_PER_CHUNK } from '../world/cube-sphere.ts';
-import { WORLD_WGSL } from '../world/world.wgsl.ts';
-import { biomeWgsl, BROAD_NORMAL_WGSL } from './shaders/biome.wgsl.ts';
-import { CUBE_SPHERE_WGSL, TERRAIN_FIELD_WGSL } from './shaders/terrain-field.wgsl.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { cubeSphereOf } from '../world/cube-sphere.ts';
+import { worldWgsl } from '../world/world.wgsl.ts';
+import { biomeWgsl, broadNormalWgsl } from './shaders/biome.wgsl.ts';
+import { cubeSphereWgsl, TERRAIN_FIELD_WGSL } from './shaders/terrain-field.wgsl.ts';
 
 const WORKGROUP = 64;
 export const SURFACE_WORDS = 2;
@@ -11,16 +12,16 @@ fn surfaceTone(p: vec3f) -> f32 {
 }
 `;
 
-export function surfaceBakeWgsl(seed: number): string {
+export function surfaceBakeWgsl(plan: PlanetPlan): string {
   return `
-${WORLD_WGSL}
-const SEED: u32 = ${seed >>> 0}u;
-${CUBE_SPHERE_WGSL}
+${worldWgsl(plan.recipe)}
+const SEED: u32 = ${plan.seed >>> 0}u;
+${cubeSphereWgsl(plan.recipe.shape)}
 @group(0) @binding(0) var<storage, read> heights: array<f32>;
 @group(0) @binding(1) var<storage, read_write> surface: array<u32>;
 ${TERRAIN_FIELD_WGSL}
-${biomeWgsl(seed)}
-${BROAD_NORMAL_WGSL}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
 ${TONE_WGSL}
 
 @compute @workgroup_size(${WORKGROUP})
@@ -41,10 +42,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function bakeSurface(device: GPUDevice, seed: number, heights: GPUBuffer): GPUBuffer {
-  const count = CHUNK_COUNT * HEIGHTS_PER_CHUNK;
+export function bakeSurface(device: GPUDevice, plan: PlanetPlan, heights: GPUBuffer): GPUBuffer {
+  const { chunkCount, heightsPerChunk } = cubeSphereOf(plan.recipe.shape);
+  const count = chunkCount * heightsPerChunk;
   const surface = device.createBuffer({ label: 'terrain surface', size: count * SURFACE_WORDS * 4, usage: GPUBufferUsage.STORAGE });
-  const pipeline = device.createComputePipeline({ label: 'surface bake', layout: 'auto', compute: { module: device.createShaderModule({ label: 'surface bake', code: surfaceBakeWgsl(seed) }), entryPoint: 'main' } });
+  const pipeline = device.createComputePipeline({ label: 'surface bake', layout: 'auto', compute: { module: device.createShaderModule({ label: 'surface bake', code: surfaceBakeWgsl(plan) }), entryPoint: 'main' } });
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);

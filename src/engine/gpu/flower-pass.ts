@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { flowerMesh, FLOWER_VERTEX_FLOATS } from '../mesh/flower-mesh.ts';
 import { FLOWERS, FULL_BLOOM, MAX_LAYERS, MAX_PETALS } from '../world/flora.ts';
 import { layoutOf } from '../world/grass-field.ts';
@@ -12,11 +13,11 @@ export const FLOWER_MESHES = [
   flowerMesh({ petals: MAX_PETALS * MAX_LAYERS, petalRows: [0, 0.25, 0.55, 0.86, 1], petalColumns: [-1, 0, 1], stemRows: [0, 0.35, 0.7, 1], heartRows: [0, 0.55, 1], heartSides: 7 }),
 ] as const;
 
-export function createFlowerPass(device: GPUDevice, world: WorldResources, seed: number): GrassPass {
+export function createFlowerPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GrassPass {
   return createScatteredPass(device, world, {
     layout: FLOWER_LAYOUT,
-    scatterWgsl: flowerScatterWgsl(seed, FLOWER_LAYOUT),
-    drawWgsl: flowerDrawWgsl(seed, FLOWER_LAYOUT),
+    scatterWgsl: flowerScatterWgsl(plan, FLOWER_LAYOUT),
+    drawWgsl: flowerDrawWgsl(plan, FLOWER_LAYOUT),
     instanceFloats: FLOWER_FLOATS,
     vertices: 0,
     topology: 'triangle-list',

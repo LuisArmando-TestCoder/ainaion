@@ -1,6 +1,6 @@
 /** @central Where the ground lies, read on the GPU from the stored heights, and the shadow hills throw. LONG_SHADOWS makes that shadow reach far and stay crisp while the sun is low, in the same number of steps. */
-import { CHUNK_COUNT, FACES, GRID_SIDE, HEIGHT_SIDE, HEIGHTS_PER_CHUNK } from '../../world/cube-sphere.ts';
-import { PLANET } from '../../world/terrain-params.ts';
+import { cubeSphereOf, FACES } from '../../world/cube-sphere.ts';
+import type { PlanetShape } from '../../world/terrain-params.ts';
 
 export const LONG_SHADOWS = {
   lowFrom: 0.4,
@@ -17,14 +17,16 @@ export const LONG_SHADOWS = {
 
 const vector = (v: readonly number[]): string => `vec3f(${v.map((x) => x.toFixed(1)).join(', ')})`;
 
-export const CUBE_SPHERE_WGSL = `
-const CHUNKS_PER_FACE: u32 = ${PLANET.chunksPerFace}u;
-const CHUNK_QUADS = ${PLANET.chunkQuads}.0;
-const GRID_SIDE: u32 = ${GRID_SIDE}u;
-const HEIGHT_SIDE: u32 = ${HEIGHT_SIDE}u;
-const HEIGHTS_PER_CHUNK: u32 = ${HEIGHTS_PER_CHUNK}u;
-const CHUNK_COUNT: u32 = ${CHUNK_COUNT}u;
-const TERRAIN_TOP = ${PLANET.radius + PLANET.terrainCeiling}.0;
+export function cubeSphereWgsl(shape: PlanetShape): string {
+  const { chunkCount, gridSide, heightSide, heightsPerChunk } = cubeSphereOf(shape);
+  return `
+const CHUNKS_PER_FACE: u32 = ${shape.chunksPerFace}u;
+const CHUNK_QUADS = ${shape.chunkQuads}.0;
+const GRID_SIDE: u32 = ${gridSide}u;
+const HEIGHT_SIDE: u32 = ${heightSide}u;
+const HEIGHTS_PER_CHUNK: u32 = ${heightsPerChunk}u;
+const CHUNK_COUNT: u32 = ${chunkCount}u;
+const TERRAIN_TOP = ${shape.radius + shape.terrainCeiling}.0;
 const QUARTER_TURN = 0.78539816;
 
 const FACE_NORMALS = array<vec3f, 6>(${FACES.map((f) => vector(f.normal)).join(', ')});
@@ -42,6 +44,7 @@ fn gridDirection(chunk: u32, i: f32, j: f32) -> vec3f {
   return normalize(FACE_NORMALS[face] + FACE_RIGHTS[face] * tan(s * QUARTER_TURN) + FACE_DOWNS[face] * tan(t * QUARTER_TURN));
 }
 `;
+}
 
 export const TERRAIN_FIELD_WGSL = `
 fn storedHeight(chunk: u32, i: i32, j: i32) -> f32 {

@@ -1,4 +1,5 @@
 /** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass moves each around its spot, blinks it and draws it as a small glowing disc that faces the viewer. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FIREFLIES } from '../../world/fireflies.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
@@ -21,9 +22,9 @@ struct FireflyParams {
 }
 `;
 
-export function fireflyScatterWgsl(seed: number, layout: GrassLayout): string {
+export function fireflyScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${GARDEN_WGSL}
@@ -74,10 +75,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function fireflyDrawWgsl(seed: number, layout: GrassLayout): string {
+export function fireflyDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}

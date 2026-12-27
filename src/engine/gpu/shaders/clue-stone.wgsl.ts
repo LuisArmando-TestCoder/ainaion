@@ -1,4 +1,5 @@
 /** @central The stones of the open land that a clue is written on: weathered grey rock, darker and greener at the foot, and the ink on their face, which takes the light of the day and shines a little by night. A text that belongs to the night leaves its stone bare by day. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { clueInkWgsl } from './clue-ink.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -9,9 +10,9 @@ export const STONE_LOOK = { stone: [0.38, 0.375, 0.36], dark: [0.23, 0.23, 0.222
 
 const L = STONE_LOOK;
 
-export function clueStoneWgsl(seed: number): string {
+export function clueStoneWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

@@ -1,4 +1,5 @@
 /** @central Draws the torn outcrop the rift opens in, and lets it cast into the shade pictures beside the trees and rocks. It holds nothing until the rift has been worked out. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { CAVE_VERTEX_BYTES } from '../mesh/cave/cave-mesh.ts';
@@ -66,14 +67,14 @@ export interface CaveMouthPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function createCaveMouthPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, seed: number, shelves: readonly MouthShelf[]): CaveMouthPass {
+export function createCaveMouthPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, plan: PlanetPlan, shelves: readonly MouthShelf[]): CaveMouthPass {
   const label = 'cave mouth';
   const layout = device.createBindGroupLayout({ label, entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
     { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
   ] });
-  const module = device.createShaderModule({ label, code: caveMouthWgsl(seed) });
+  const module = device.createShaderModule({ label, code: caveMouthWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

@@ -1,4 +1,5 @@
 /** @central Draws the giants: one mesh in several levels of detail, two sheets of pictures that every level shares, and one run of bones per giant. Each draw is one giant of its own height at one level, cut at its own plane, with the share of pixels it owns while two levels cross-fade. Until the pictures arrive a giant is plain white. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { GIANT } from '../life/giant/plan.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
@@ -21,7 +22,7 @@ const FLAT_RELIEF = [128, 128, 255, 255];
 const WHITE = [225, 225, 222, 255];
 const SHEET_SIZES = 7;
 
-export function createGiantPass(device: GPUDevice, world: WorldResources, seed: number, asset: GiantAsset): GiantPass {
+export function createGiantPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, asset: GiantAsset): GiantPass {
   const label = 'giant';
   if (asset.bones.length !== GIANT_BONES) throw new Error(`the giant has ${asset.bones.length} bones, its shader expects ${GIANT_BONES}`);
   const filled = (data: Uint8Array | Uint32Array, usage: GPUBufferUsageFlags): GPUBuffer => {
@@ -47,7 +48,7 @@ export function createGiantPass(device: GPUDevice, world: WorldResources, seed: 
       { binding: 4, visibility, sampler: { type: 'filtering' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: giantWgsl(seed, GIANT.height) });
+  const module = device.createShaderModule({ label, code: giantWgsl(plan, GIANT.height) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

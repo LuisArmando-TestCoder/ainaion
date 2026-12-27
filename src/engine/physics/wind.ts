@@ -78,7 +78,7 @@ export function divergenceOf(u: Float32Array, v: Float32Array, x: number, y: num
   return (u[indexOf(x + 1, y)]! - u[indexOf(x - 1, y)]! + v[indexOf(x, y + 1)]! - v[indexOf(x, y - 1)]!) / (2 * H);
 }
 
-export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, blast: Blast = NO_BLAST, shelter: Shelter = OPEN_AIR): WindField {
+export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, blast: Blast = NO_BLAST, shelter: Shelter = OPEN_AIR, radius: number = PLANET.radius): WindField {
   let anchor = anchorAt(start);
   let speed: number = WIND.breeze;
   let hard = false;
@@ -139,7 +139,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
     moverLee += (leeFrom((each) => around[each]!) - moverLee) * (1 - Math.exp(-seconds / SHELTER.feelsSeconds));
   };
   const placesNear = (): readonly ShelteredPlace[] =>
-    shelter.places().filter(({ floor, middle, reach }) => floor !== undefined && dot(normalize(middle), anchor.centre) > Math.cos((reach + N * H) / PLANET.radius));
+    shelter.places().filter(({ floor, middle, reach }) => floor !== undefined && dot(normalize(middle), anchor.centre) > Math.cos((reach + N * H) / radius));
   const shutRow = (y: number, near: readonly ShelteredPlace[]): void => {
     for (let x = 0; x < N; x++) {
       let most = 0;
@@ -158,7 +158,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
     const [east, north] = [anchor.east, northOf(anchor)];
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
-        const pushed = blast(scale(directionOfCell(anchor, [x, y]), PLANET.radius));
+        const pushed = blast(scale(directionOfCell(anchor, [x, y]), radius));
         blasted[indexOf(x, y) * WIND_CELL_FLOATS] = dot(pushed, east);
         blasted[indexOf(x, y) * WIND_CELL_FLOATS + 1] = dot(pushed, north);
       }
@@ -219,7 +219,7 @@ export function createWindField(heightAt: HeightAt, start: Vec3, seed: number, b
   };
 
   const gustAt = (x: number, y: number): number => {
-    const place = scale(directionOfCell(anchor, [x, y]), PLANET.radius);
+    const place = scale(directionOfCell(anchor, [x, y]), radius);
     const carried = add(place, scale(PREVAILING, -speed * WIND.gustDrift * elapsed));
     const size = 1 / WIND.gustMetres;
     return gradientNoise3(carried[0] * size, carried[1] * size, carried[2] * size, seed) * WIND.gustSource * (speed / WIND.breeze);

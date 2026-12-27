@@ -1,4 +1,5 @@
 /** @central Old wood has lost its shine and shows no repeating pattern: the shaders that paint wood take the dry light, the aging is read from noise bent by noise and never from a wave alone, and no cushion of moss hangs over the edge of what it grows on. */
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
@@ -11,9 +12,9 @@ import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { buildPlanet, GARDEN_FURNITURE, TORII_PARTS, templeOn } from '../src/engine/world/index.ts';
 
 test('stairs, bridges, fences and the wood of the temple are lit without polish', () => {
-  assert.match(timberWgsl(7), /let lit = drySurface\(/);
-  assert.match(mountainWorksWgsl(7), /agedWood\([^;]*;\s*return vec4f\(drySurface\(/);
-  const temple = templeWgsl(7);
+  assert.match(timberWgsl(firstPlan(7)), /let lit = drySurface\(/);
+  assert.match(mountainWorksWgsl(firstPlan(7)), /agedWood\([^;]*;\s*return vec4f\(drySurface\(/);
+  const temple = templeWgsl(firstPlan(7));
   assert.match(temple, /agedPaint\([\s\S]*agedBoards\([\s\S]*agedWood\([\s\S]*isDry = true/);
   assert.match(temple, /surfaceLight\([^;]*select\(1\.0, 0\.0, isDry\)\)/);
 });

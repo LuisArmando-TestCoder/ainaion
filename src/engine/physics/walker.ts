@@ -15,6 +15,8 @@ export interface Ground {
   readonly under: (direction: Vec3) => { readonly radius: number };
   readonly beneathTrees?: (direction: Vec3) => { readonly radius: number };
   readonly sea?: number;
+  readonly radius?: number;
+  readonly gravity?: number;
   readonly looseAt?: (direction: Vec3) => number;
   readonly kindAt?: (direction: Vec3) => GroundKind;
   readonly shelter?: Shelter;
@@ -83,7 +85,9 @@ export function footingAround(ground: Ground, state: Pick<WalkerState, 'position
   };
   return { ...ground, under };
 }
+
 export const GRAVITY = 9.8;
+export const gravityOf = ({ gravity = GRAVITY }: Pick<Ground, 'gravity'>): number => gravity;
 const TURN_RATE = 1.6;
 const ACCELERATION = 2.2;
 const BRAKING = 5;
@@ -250,10 +254,11 @@ const NOT_ASKED = { held: false, pressed: false, up: 0, speed: 0, phase: 0 } as 
 function landsIn(state: Pick<WalkerState, 'position' | 'fallSpeed' | 'speed' | 'forward'>, ground: Ground): number {
   const { position, forward, speed, fallSpeed } = state;
   const radius = length(position);
+  const gravity = gravityOf(ground);
   let falls = 0;
   for (let look = 0; look < LANDING_LOOKS; look++) {
     const above = Math.max(0, radius - ground.under(normalize(add(position, scale(forward, speed * falls)))).radius);
-    falls = (Math.sqrt(fallSpeed ** 2 + 2 * GRAVITY * above) - fallSpeed) / GRAVITY;
+    falls = (Math.sqrt(fallSpeed ** 2 + 2 * gravity * above) - fallSpeed) / gravity;
   }
   return falls;
 }
@@ -298,7 +303,7 @@ function takenHold(state: WalkerState, forward: Vec3, rim: Rim, ground: Ground):
 
 function heldOn(state: WalkerState, held: Hold, intent: WalkerIntent, seconds: number, ground: Ground): WalkerState {
   const wish: Wish = intent.forward > 0 || (intent.jump === true && !state.jumpHeld) ? 'up' : intent.turn !== 0 ? 'off' : 'stay';
-  const { hold, weight, isUp } = stepHold(held, wish, seconds, GRAVITY);
+  const { hold, weight, isUp } = stepHold(held, wish, seconds, gravityOf(ground));
   const up = normalize(add(held.edge, scale(state.forward, weight.ahead)));
   const floor = ground.under(up).radius;
   const position = scale(up, isUp ? floor : length(held.edge) + weight.up - HANG.tall);
@@ -318,8 +323,8 @@ function heldOn(state: WalkerState, held: Hold, intent: WalkerIntent, seconds: n
   };
 }
 
-function sprungUp(state: WalkerState, forward: Vec3, rise: number): WalkerState {
-  return { ...state, forward, speed: 0, fallSpeed: -Math.sqrt(2 * GRAVITY * rise), blocked: true, grounded: false, slide: 0, leap: { ...thrown(attuned(state)), from: 0 }, jumpHeld: true };
+function sprungUp(state: WalkerState, forward: Vec3, rise: number, gravity: number): WalkerState {
+  return { ...state, forward, speed: 0, fallSpeed: -Math.sqrt(2 * gravity * rise), blocked: true, grounded: false, slide: 0, leap: { ...thrown(attuned(state)), from: 0 }, jumpHeld: true };
 }
 
 function wantsLedge(state: WalkerState, intent: WalkerIntent): boolean {
@@ -330,7 +335,7 @@ function ontoLedge(state: WalkerState, intent: WalkerIntent, forward: Vec3, grou
   if (!wantsLedge(state, intent)) return null;
   const rim = edgeAhead(state, forward, ground);
   if (rim !== null && isWithinReach(rim.top)) return takenHold(state, forward, rim, ground);
-  if (rim !== null) return state.grounded && rim.top <= HANG.springsTo ? sprungUp(state, forward, rim.top - HANG.reach.highest + HANG.springsPast) : null;
+  if (rim !== null) return state.grounded && rim.top <= HANG.springsTo ? sprungUp(state, forward, rim.top - HANG.reach.highest + HANG.springsPast, gravityOf(ground)) : null;
   const { ledge, height } = ledgeAhead(state, forward, ground);
   const move = ledgeMoveFor(height);
   if (move === null) return null;
@@ -381,8 +386,9 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   if (state.ledge !== null) return { state: overLedge(state, state.ledge, intent, seconds, ground) };
   const up = upOf(state);
   const radius = length(state.position);
+  const gravity = gravityOf(ground);
   const gliding = keepsSliding(state, intent);
-  const slid = gliding ? slideStep(skidOf(state), { ...intent, speed: boostedInto(state, state.speed), slope: state.slope, sideSlope: state.sideSlope, gravity: GRAVITY }, seconds) : null;
+  const slid = gliding ? slideStep(skidOf(state), { ...intent, speed: boostedInto(state, state.speed), slope: state.slope, sideSlope: state.sideSlope, gravity }, seconds) : null;
   const forward = normalize(tangentPart(rotateAround(state.forward, up, -(slid?.turned ?? intent.turn * TURN_RATE * seconds)), up));
   const pace = approach(state.pace, paceOnSlope(state.slope * Math.sign(intent.forward)), PACE_CHANGE * seconds);
   const headwind = intent.headwind ?? 0;
@@ -408,7 +414,7 @@ export function stepWalker(state: WalkerState, intent: WalkerIntent, seconds: nu
   const launched = off.up !== null && (!blocked || isUpward);
   const keepsFooting = state.grounded && !launched && radius - here.radius <= STEP_DOWN;
   const kicked = state.grounded ? null : kickSpeed(off.leap, state.fallSpeed, PARKOUR.jump.airSpeed, seconds);
-  const falling = launched ? GRAVITY * off.late - off.up : (kicked ?? state.fallSpeed + GRAVITY * seconds);
+  const falling = launched ? gravity * off.late - off.up : (kicked ?? state.fallSpeed + gravity * seconds);
   const sinking = keepsFooting ? Math.abs(speed) + STEPS_DOWN_AT : falling;
   const reached = radius - sinking * (launched ? off.late : seconds);
   const height = Math.max(here.radius, reached);

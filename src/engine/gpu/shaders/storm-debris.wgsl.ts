@@ -1,4 +1,5 @@
 /** @central Draws the storm's debris: every piece is one streak between where it is and where it was a moment ago, flown along the path that world/storm-debris.ts describes. Grains, leaves and petals cover what is behind them; sparks only add light. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { DEBRIS_VERTICES, STORM_DEBRIS as DEBRIS } from '../../world/storm-debris.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
@@ -6,9 +7,9 @@ import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 
-export function stormDebrisWgsl(seed: number): string {
+export function stormDebrisWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SCATTER_HELPERS_WGSL}

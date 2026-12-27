@@ -1,4 +1,5 @@
 /** @central Draws the flakes of the falling snow, with more detail the more pixels a flake covers. Far away it is a soft dot; nearer it becomes a six-armed star; close to the eye it is a crystal of its own, with a plate, ridged arms, twigs and facets that glint in the sun. No two crystals are built alike. A flake falls the way flat things do in air: it lies almost level, rocks from side to side, slides toward the side it leans to, sinks fastest while it is tilted and turns slowly about itself; a small one rocks quicker than a large one. Every such motion has a speed of its own that never changes, so the clock may carry it. A flake is there only as far as the ground below it is cold enough for snow. At midnight it takes the palest ink of the place, like everything else. */
+import { type PlanetPlan, reshapedWgsl } from '../../world/planet-recipe.ts';
 import { SNOWFALL } from '../../world/snowfall.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -95,12 +96,12 @@ fn crystalAt(p: vec2f, blur: f32, build: vec4f, detail: f32) -> Crystal {
 }
 `;
 
-export function snowfallWgsl(seed: number): string {
+export function snowfallWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${biomeWgsl(seed)}
+${biomeWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 
 @group(1) @binding(0) var<uniform> drifts: array<vec4f, ${LAYERS.length}>;
@@ -123,7 +124,7 @@ struct FlakeOut {
 }
 
 fn snowfallAt(direction: vec3f, groundHeight: f32) -> f32 {
-  return smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + SNOW_BAND, warmedByMount(direction) + coldnessAt(direction, groundHeight));
+  return smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + SNOW_BAND, ${reshapedWgsl(plan.recipe.cover.cold, 'coldnessAt(direction, groundHeight)', 'direction')});
 }
 
 fn startOf(layer: u32, instance: u32, share: vec3f) -> vec3f {

@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
@@ -49,7 +50,7 @@ export function skySize(sceneSide: number): number {
   return Math.ceil(sceneSide / SKY_DOWNSCALE);
 }
 
-export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, rays: SunRays, fog: GPUTextureView, seed: number): CompositePass {
+export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, rays: SunRays, fog: GPUTextureView, plan: PlanetPlan): CompositePass {
   const visibility = GPUShaderStage.FRAGMENT;
   const sharedLayout: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility, buffer: { type: 'uniform' } },
@@ -66,9 +67,9 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
     const module = device.createShaderModule({ label, code });
     return renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
-  const skyPipeline = fullscreen('sky', skyWgsl(seed), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
-  const compositePipeline = fullscreen('composite', compositeWgsl(seed), [compositeLayout], [{ format: SCENE_FORMAT }]);
-  const filmPipeline = fullscreen('salt film', saltFilmWgsl(seed), [filmLayout], [{ format: SCENE_FORMAT, blend: LAID_OVER }]);
+  const skyPipeline = fullscreen('sky', skyWgsl(plan), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
+  const compositePipeline = fullscreen('composite', compositeWgsl(plan), [compositeLayout], [{ format: SCENE_FORMAT }]);
+  const filmPipeline = fullscreen('salt film', saltFilmWgsl(plan), [filmLayout], [{ format: SCENE_FORMAT, blend: LAID_OVER }]);
   const cloudSampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const bounds = new Map<SceneTargets, Bound>();
   const films = new Map<SceneTargets, { readonly mirror: MirrorPicture; readonly group: GPUBindGroup }>();

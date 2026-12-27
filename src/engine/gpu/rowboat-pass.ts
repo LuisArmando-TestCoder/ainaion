@@ -1,4 +1,5 @@
 /** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
@@ -23,7 +24,7 @@ interface Shelved {
   readonly count: number;
 }
 
-export function createRowboatPass(device: GPUDevice, world: WorldResources, seed: number): RowboatPass {
+export function createRowboatPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): RowboatPass {
   const shelve = (label: string, mesh: SolidMesh): Shelved => {
     const vertices = device.createBuffer({ label, size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     const indices = device.createBuffer({ label, size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
@@ -34,7 +35,7 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, seed
   const hull = shelve('rowboat', rowboatMesh(BOAT_DETAIL.near));
   const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
   const oar = shelve('oar', oarMesh());
-  const module = device.createShaderModule({ label: 'rowboats', code: rowboatWgsl(seed) });
+  const module = device.createShaderModule({ label: 'rowboats', code: rowboatWgsl(plan) });
   const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });

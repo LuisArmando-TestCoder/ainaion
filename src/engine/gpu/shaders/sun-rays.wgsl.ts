@@ -1,4 +1,5 @@
 /** @central The two halves of the sun rays below a whale. `whaleShadeWgsl` draws the swimming body as the sun sees it, one small picture per whale. SUN_RAYS_WGSL walks a view ray through each whale's beam, adds light where the picture is empty, and takes some away where the body stands before the sun. The blur grows with the distance from the whale, as the sun is not a point. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { SUN_RAYS as R } from '../../world/sun-rays.ts';
 import { WHALES } from '../../world/space-whale.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -12,9 +13,9 @@ struct Beam {
 }
 `;
 
-export function whaleShadeWgsl(seed: number): string {
+export function whaleShadeWgsl(plan: PlanetPlan): string {
   return `
-${whaleLightWgsl(seed)}
+${whaleLightWgsl(plan)}
 ${BEAM_WGSL}
 @group(2) @binding(0) var<uniform> beams: array<Beam, ${WHALES.length}>;
 

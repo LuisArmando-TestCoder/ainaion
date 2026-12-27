@@ -37,7 +37,7 @@ test('the street goes under: the last pair shows less of its posts than the firs
 });
 
 test('the scatter sets a lantern on every post it plants', () => {
-  const shader = gardenObjectScatterWgsl(planet.seed, layoutOf(GARDEN_OBJECT_LAYER));
+  const shader = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER));
   const street = shader.slice(shader.indexOf('fn emitStreetLamp'), shader.indexOf('const AROUND'));
   const placeOf = (kind: string): string | undefined => street.split('\n').find((line) => line.includes(`emit(${kind},`))?.split(`${kind},`)[1];
   assert.ok(placeOf('LANTERN'));

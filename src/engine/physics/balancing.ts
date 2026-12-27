@@ -8,7 +8,7 @@ import type { Restore } from '../math/restore.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { add, cross, distanceBetween, dot, length, mix, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { signedAngle } from './turning.ts';
-import { GRAVITY, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
+import { GRAVITY, gravityOf, rightOf, upOf, type Ground, type WalkerState } from './walker.ts';
 
 export const BALANCE = {
   sees: { speed: 0.04, push: 0.09, spin: 0.03, turning: 0.09, carried: 0.06, known: 0.12, stray: 0.3, hardest: 4.5 },
@@ -71,9 +71,9 @@ export function outsideOf(corners: readonly Vec3[], point: Vec3): Vec3 {
   return sub(at, nearest);
 }
 
-export function pushedFrom(centre: Vec3, floor: number, push: Vec3, turning: Vec3): Vec3 {
+export function pushedFrom(centre: Vec3, floor: number, push: Vec3, turning: Vec3, gravity = GRAVITY): Vec3 {
   const height = centre[1] - floor;
-  return [centre[0] - (height * push[0] - turning[2]) / GRAVITY, floor, centre[2] - (height * push[2] + turning[0]) / GRAVITY];
+  return [centre[0] - (height * push[0] - turning[2]) / gravity, floor, centre[2] - (height * push[2] + turning[0]) / gravity];
 }
 
 function seenNext(before: Seen, walker: WalkerState, pose: BodyPose, seconds: number): Seen {
@@ -98,11 +98,11 @@ function strideLearnt(waves: readonly Wave[], unexplained: Vec3, phase: number, 
   });
 }
 
-function shiftedInTime(waves: readonly Wave[], phase: number, strides: number, height: number): Vec3 {
+function shiftedInTime(waves: readonly Wave[], phase: number, strides: number, height: number, gravity: number): Vec3 {
   return waves.reduce<Vec3>((sum, wave, index) => {
     const harmonic = BALANCE.stride.harmonics[index]!;
     const swings = 2 * Math.PI * harmonic * strides;
-    return sub(sum, scale(waveAt(wave, angleOf(harmonic, phase)), 1 / (1 + (height / GRAVITY) * swings ** 2)));
+    return sub(sum, scale(waveAt(wave, angleOf(harmonic, phase)), 1 / (1 + (height / gravity) * swings ** 2)));
   }, ZERO);
 }
 
@@ -120,6 +120,7 @@ export function createBalancing(): Balancing {
   return {
     hold: (world, walker, { ground, borne, isFooted }, seconds) => {
       const axes = axesOf(walker);
+      const gravity = gravityOf(ground);
       const local = (point: Vec3): Vec3 => axes.map((axis) => dot(sub(point, walker.position), axis)) as unknown as Vec3;
       const toWorld = (point: Vec3): Vec3 => axes.reduce((sum, axis, index) => add(sum, scale(axis, point[index]!)), walker.position);
       const pose = Object.fromEntries(JOINTS.map((joint) => [joint, local(world[joint])])) as BodyPose;
@@ -132,8 +133,8 @@ export function createBalancing(): Balancing {
       const floorAt = (point: Vec3): number => ground.under(normalize(toWorld(point))).radius - length(walker.position);
       const strides = Math.abs(phaseRate(walker.speed, walker.slope));
       const isStriding = smoothstep(BALANCE.stride.from, BALANCE.stride.by, Math.abs(walker.speed));
-      const found = corners.length > 0 ? outsideOf(corners, pushedFrom(centre, 0, seen.push, seen.turning)) : ZERO;
-      const foretold = scale(seen.carried, -centre[1] / GRAVITY);
+      const found = corners.length > 0 ? outsideOf(corners, pushedFrom(centre, 0, seen.push, seen.turning, gravity)) : ZERO;
+      const foretold = scale(seen.carried, -centre[1] / gravity);
       if (!isFooted) [stray, known] = [stray, known].map((each) => toward(each, ZERO, seconds, BALANCE.sees.stray)) as [Vec3, Vec3];
       else if (corners.length > 0) {
         const expected = waves.reduce((sum, wave, index) => add(sum, waveAt(wave, angleOf(BALANCE.stride.harmonics[index]!, walker.phase))), add(stray, known));
@@ -148,7 +149,7 @@ export function createBalancing(): Balancing {
       spin = spin.map((turned, axis) => clamp(turned - (seconds * seen!.momentum[axis]!) / arms.inertia - (turned * seconds) / arms.easesIn, arms.most[axis]!)) as unknown as Vec3;
       const unheld = Math.hypot(stray[0] + known[0] + lean.value[0], stray[2] + known[2] + lean.value[2]);
       spread += (Math.min(BALANCE.spreadsMost, BALANCE.spreadsPerMetre * unheld) - spread) * (1 - Math.exp(-seconds / BALANCE.spreadsWithin));
-      const counterpoise: Counterpoise = { lean: scale(add(lean.value, scale(shiftedInTime(waves, walker.phase, strides, centre[1]), isStriding * freedom)), share), spin: scale(spin, share), spread: spread * share, busy };
+      const counterpoise: Counterpoise = { lean: scale(add(lean.value, scale(shiftedInTime(waves, walker.phase, strides, centre[1], gravity), isStriding * freedom)), share), spin: scale(spin, share), spread: spread * share, busy };
       if (share < 1e-3 || isAtRest(counterpoise)) return world;
       const held = counterpoised(pose, centre, counterpoise, floorAt);
       return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(held[joint])])) as BodyPose;

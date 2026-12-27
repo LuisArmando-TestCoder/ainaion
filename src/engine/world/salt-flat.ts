@@ -3,6 +3,7 @@ import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../ma
 import { gardenSites, liesInWater } from './garden-sites.ts';
 import { MOUNT, mountOf } from './mount.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
+import { type Reading, type Reshape, twin } from './planet-recipe.ts';
 import { ringAround } from './rings.ts';
 import { SIERRA, sierrasOf } from './sierra.ts';
 import { FIRST_HOME } from './sky.ts';
@@ -180,3 +181,6 @@ fn saltOn(direction: vec3f) -> f32 {
 }
 `;
 }
+
+export const SALT_LEVEL: Reshape = twin('flattenedToSalt', flattenedToSalt, saltFlatWgsl);
+export const SALT_COVER: Reading = twin('saltOn', saltAt, saltFlatWgsl);

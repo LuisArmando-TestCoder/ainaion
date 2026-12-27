@@ -1,4 +1,5 @@
 /** @central The meteorites of the strand. The vertex stage finds each rock from its number alone: its family, its orbit, its size, its tumble and its lumpy, cratered shape, and never lets it shrink below a pixel but thins its cover instead. The fragment stage lights bare rock with ice in its hollows, with no air to soften the shadow side. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GONE_WORDS, METEORITE_COUNT, METEORITES as M, MOST_SHARDS, STRAND_WGSL } from '../../world/meteorites.ts';
 import { SATURN_WGSL } from '../../world/saturn.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -7,9 +8,9 @@ import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export function meteoriteWgsl(seed: number): string {
+export function meteoriteWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${SATURN_WGSL}
 ${STRAND_WGSL}

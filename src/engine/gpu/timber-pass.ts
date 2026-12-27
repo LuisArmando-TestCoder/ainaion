@@ -1,4 +1,5 @@
 /** @central Draws the stairs and rope bridges in the ground pass, and into the shade pictures beside the rocks. A stair or bridge that is behind the eye, over the horizon or far off costs nothing, and its small parts are left out from some way away. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
@@ -19,8 +20,8 @@ export interface TimberPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function createTimberPass(device: GPUDevice, world: WorldResources, seed: number, shelf: TimberShelf, sites: readonly TimberSite[]): TimberPass {
-  const module = device.createShaderModule({ label: 'timber', code: timberWgsl(seed) });
+export function createTimberPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, shelf: TimberShelf, sites: readonly TimberSite[]): TimberPass {
+  const module = device.createShaderModule({ label: 'timber', code: timberWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'timber',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shelf.layout] }),

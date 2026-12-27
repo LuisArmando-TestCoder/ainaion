@@ -1,4 +1,5 @@
 /** @central How the walls and floor of a dug pit are shaded: damp sand that darkens and shows strata with depth, or packed blue-white snow, on a sheet that lies a hair under the terrain so the two never fight at the rim. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
@@ -18,9 +19,9 @@ export const PIT = {
 
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.join(', ')})`;
 
-export function pitWgsl(seed: number): string {
+export function pitWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

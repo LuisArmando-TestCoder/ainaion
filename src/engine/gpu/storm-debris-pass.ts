@@ -1,4 +1,5 @@
 /** @central Draws the debris of the tree's storm into a view that already holds its solid things. Pieces hide behind the world but leave no depth of their own. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { DEBRIS_VERTICES, STORM_DEBRIS } from '../world/storm-debris.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -12,8 +13,8 @@ export interface StormDebrisPass {
 
 const COVERS: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
 
-export function createStormDebrisPass(device: GPUDevice, world: WorldResources, seed: number, heart: Vec3): StormDebrisPass {
-  const module = device.createShaderModule({ label: 'storm debris', code: stormDebrisWgsl(seed) });
+export function createStormDebrisPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, heart: Vec3): StormDebrisPass {
+  const module = device.createShaderModule({ label: 'storm debris', code: stormDebrisWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'storm debris',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),

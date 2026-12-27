@@ -1,4 +1,5 @@
 /** @central The book in a hand. It takes the light of the place its bearer stands in and adds its own, so its pages can be read at night too; in the caves, where the sun means nothing, its own light is all it has. HELD_LOOK holds how much it brings along in the open. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BOOK_SHAPE_WGSL, partWgsl } from './book-shape.wgsl.ts';
 import { BOOK_LOOK, BOOK_SURFACE_WGSL } from './book-surface.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -9,8 +10,8 @@ import { f, vec3 } from './wgsl-values.ts';
 
 export const HELD_LOOK = { ownInTheOpen: 0.3, keyFromAbove: 0.8 } as const;
 
-export const heldBookWgsl = (seed: number): string => `
-${commonWgsl(seed)}
+export const heldBookWgsl = (plan: PlanetPlan): string => `
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

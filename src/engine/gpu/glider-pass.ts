@@ -1,4 +1,5 @@
 /** @central Draws the staff glider in the ground pass: one shape, placed by one row. Its points are sent again only while it opens or shuts; in flight the shader alone moves the cloth. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { createGliderShape, GLIDER_VERTEX_FLOATS } from '../mesh/glider-mesh.ts';
@@ -17,13 +18,13 @@ export interface GliderPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function createGliderPass(device: GPUDevice, world: WorldResources, seed: number): GliderPass {
+export function createGliderPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GliderPass {
   const shape = createGliderShape();
   const vertices = device.createBuffer({ label: 'glider', size: shape.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const indices = device.createBuffer({ label: 'glider', size: shape.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, shape.vertices);
   device.queue.writeBuffer(indices, 0, shape.indices as Uint32Array<ArrayBuffer>);
-  const module = device.createShaderModule({ label: 'glider', code: gliderWgsl(seed) });
+  const module = device.createShaderModule({ label: 'glider', code: gliderWgsl(plan) });
   const rowLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const placed = device.createBuffer({ label: 'placed glider', size: GLIDER_ROW_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const group = device.createBindGroup({ layout: rowLayout, entries: [{ binding: 0, resource: { buffer: placed } }] });

@@ -1,4 +1,5 @@
 /** @central How rocks are painted. Canyon rock is layered by height above the sea, so the same coloured beds run from one mesa to the next, stained by streaks down its cliffs and dusted with sand on its shelves. Meteors are brown with dark red in their hollows. Meadow boulders are silver and blue-grey under deep moss. The pillars of the meadow are pale tan sandstone in thin beds, split by upright joints, streaked dark by rain and green wherever a shelf holds earth. ROCK_PAINT holds the colours and ROCK_LOOK the rest. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { ROCK_NAMES } from '../../world/rock-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -100,9 +101,9 @@ fn rockBulge(world: vec3f, n: vec3f, relief: f32) -> vec3f {
 }
 `;
 
-export function rockWgsl(seed: number): string {
+export function rockWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SUN_VISIBILITY_WGSL}

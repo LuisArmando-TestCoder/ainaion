@@ -1,4 +1,5 @@
 /** @central How stairs, stupas, flags and fences on the mountains are painted: carved stone with worn grit, lime plaster with rain streaks below the roofs, wood grown old and grey (old-wood.wgsl.ts), gold that catches the sun, and cloth that moves in the wind and lets light through. WORK_LOOK holds the strengths. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WORK_MATTERS } from '../../mesh/work-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -23,9 +24,9 @@ export const WORK_LOOK = {
 
 const matter = (name: (typeof WORK_MATTERS)[number]): string => `${WORK_MATTERS.indexOf(name)}u`;
 
-export function mountainWorksWgsl(seed: number): string {
+export function mountainWorksWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

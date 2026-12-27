@@ -1,4 +1,5 @@
 /** @central Keeps one small picture of each whale as the sun sees it, and the beams they stand in, ready for the sky to read. A whale whose beam no viewer could see is not drawn. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { BEAM_FLOATS, packBeam, SUN_RAYS } from '../world/sun-rays.ts';
 import { type Whale, WHALES } from '../world/space-whale.ts';
@@ -29,7 +30,7 @@ export interface SunRaysPass extends SunRays {
 const SHADE_FORMAT: GPUTextureFormat = 'r8unorm';
 const NOTHING = { r: 0, g: 0, b: 0, a: 0 };
 
-export function createSunRaysPass(device: GPUDevice, world: WorldResources, seed: number, herd: readonly Whale[], whales: WhaleGeometry): SunRaysPass {
+export function createSunRaysPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, herd: readonly Whale[], whales: WhaleGeometry): SunRaysPass {
   const label = 'sun rays';
   const beams = new Float32Array(WHALES.length * BEAM_FLOATS);
   const uniform = device.createBuffer({ label, size: beams.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -48,7 +49,7 @@ export function createSunRaysPass(device: GPUDevice, world: WorldResources, seed
   });
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: shades.createView({ dimension: '2d-array' }) }, { binding: 2, resource: sampler }] });
-  const module = device.createShaderModule({ label: 'whale shade', code: whaleShadeWgsl(seed) });
+  const module = device.createShaderModule({ label: 'whale shade', code: whaleShadeWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label: 'whale shade',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, whales.layout, beamLayout] }),

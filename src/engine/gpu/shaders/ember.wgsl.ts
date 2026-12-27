@@ -1,4 +1,5 @@
 /** @central Draws the clouds of embers of the ember dusk. Every cloud is a swept, curling streak: its embers are placed by hashing alone, so nothing is simulated or stored, and slow eddies fold them into flames. A wide soft glow behind each cloud is the fog it lights. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -24,9 +25,9 @@ export const EMBER_LOOK = {
 export const EMBER_CLOUD_FLOATS = 12;
 export const EMBER_VERTICES = 4;
 
-export function emberWgsl(seed: number, mostClouds: number, embersEach: number): string {
+export function emberWgsl(plan: PlanetPlan, mostClouds: number, embersEach: number): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 struct EmberCloud {
   centre: vec4f,

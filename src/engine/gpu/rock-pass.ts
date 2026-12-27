@@ -1,4 +1,5 @@
 /** @central Draws the rocks of one view: canyon formations, mossy mountains and loose stones, each run of one model in one instanced draw. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import type { Rock } from '../world/rocks.ts';
 import { createGrowingBuffer } from './growing-buffer.ts';
@@ -19,10 +20,10 @@ export interface RockPainter {
   readonly pass: () => RockPass;
 }
 
-export function createRockPainter(device: GPUDevice, world: WorldResources, seed: number, rocks: readonly Rock[], shelf: RockShelf): RockPainter {
+export function createRockPainter(device: GPUDevice, world: WorldResources, plan: PlanetPlan, rocks: readonly Rock[], shelf: RockShelf): RockPainter {
   const label = 'rocks';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const module = device.createShaderModule({ label, code: rockWgsl(seed) });
+  const module = device.createShaderModule({ label, code: rockWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

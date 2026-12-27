@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
@@ -17,9 +18,9 @@ import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
-export function skyWgsl(seed: number): string {
+export function skyWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 const STAR_GAIN = 1.0;
 const STAR_CELLS = 260.0;
 
@@ -159,9 +160,9 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
 `;
 }
 
-export function compositeWgsl(seed: number): string {
+export function compositeWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${VOID_MARK_WGSL}
 ${LUT_BINDINGS_WGSL}
 ${EVENING_SKY_WGSL}
@@ -174,7 +175,7 @@ ${EVENING_SKY_WGSL}
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${HEAVENS_WGSL}
-${saltFlatWgsl(seed)}
+${saltFlatWgsl(plan.seed)}
 ${SKY_AT_WGSL}
 ${RINGS_WGSL}
 fn openness(pixel: vec2i, limit: f32) -> f32 {

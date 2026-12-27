@@ -1,4 +1,5 @@
 /** @central The clues inside the great ship. SHIP_INK says how brightly they glow between the lamps and how high the ship must be before the words for a traveller come out. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { clueInkWgsl } from './clue-ink.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { ABOARD_WGSL } from './ship-interior.wgsl.ts';
@@ -6,8 +7,8 @@ import { f } from './wgsl-values.ts';
 
 export const SHIP_INK = { shine: 1.8, comesOut: [4, 16] } as const;
 
-export const shipInkWgsl = (seed: number): string => `
-${commonWgsl(seed)}
+export const shipInkWgsl = (plan: PlanetPlan): string => `
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${ABOARD_WGSL}
 @group(1) @binding(0) var<uniform> aboard: Aboard;

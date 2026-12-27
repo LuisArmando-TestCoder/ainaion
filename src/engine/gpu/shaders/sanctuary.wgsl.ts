@@ -1,4 +1,5 @@
 /** @central How a sanctuary is drawn: laid stone stained by rust and verdigris that runs down from its joints, moss where water rests, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { STUFFS } from '../../mesh/sanctuary/model.ts';
 import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
@@ -69,9 +70,9 @@ const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
 const stuff = (name: (typeof STUFFS)[number]): string => `${STUFFS.indexOf(name)}u`;
 
-export function sanctuaryWgsl(seed: number): string {
+export function sanctuaryWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

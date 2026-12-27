@@ -2,6 +2,7 @@
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, liesInWater } from './garden-sites.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
+import { type Reading, type Reshape, twin } from './planet-recipe.ts';
 import { sierraLift } from './sierra.ts';
 import { FIRST_HOME, midnightSun } from './sky.ts';
 import { wildHeight } from './terrain.ts';
@@ -207,6 +208,10 @@ fn greenedByMount(dry: f32, direction: vec3f) -> f32 {
 fn warmedByMount(direction: vec3f) -> f32 {
   return 0.0;
 }
+
+fn chilledByMount(cold: f32, direction: vec3f) -> f32 {
+  return warmedByMount(direction) + cold;
+}
 `;
   }
   return `
@@ -257,5 +262,14 @@ fn greenedByMount(dry: f32, direction: vec3f) -> f32 {
 fn warmedByMount(direction: vec3f) -> f32 {
   return ${f(-M.warmth)} * (1.0 - smoothstep(${f(M.warmFull)}, ${f(M.warmEnds)}, metresFromMount(direction)));
 }
+
+fn chilledByMount(cold: f32, direction: vec3f) -> f32 {
+  return warmedByMount(direction) + cold;
+}
 `;
 }
+
+export const MOUNT_FORM: Reshape = twin('raisedByMount', raisedByMount, mountWgsl);
+export const MOUNT_STRIPES: Reading = twin('mountBareAt', mountBareAt, mountWgsl);
+export const MOUNT_GREEN: Reshape = twin('greenedByMount', greenedByMount, mountWgsl);
+export const MOUNT_WARMTH: Reshape = twin('chilledByMount', warmedByMount, mountWgsl);

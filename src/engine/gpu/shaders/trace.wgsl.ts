@@ -1,4 +1,5 @@
 /** @central The look of the lines and lights a lesson draws in the world: the path of a stone, the stone itself and the light it is aimed at. They cover what is behind them, so they read over snow at noon as well as at night, and never get thinner than a few pixels, so a path around the whole planet is still a line from space. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -8,8 +9,8 @@ export const TRACE_LOOK = { linePixels: 1.7, lightPixels: 6, light: 5, haloShare
 export const TRACE_FLOATS = 12;
 export const TRACE_VERTICES = 4;
 
-export const traceWgsl = (seed: number): string => `
-${commonWgsl(seed)}
+export const traceWgsl = (plan: PlanetPlan): string => `
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PIXEL_ANGLE_WGSL}
 struct Trace {

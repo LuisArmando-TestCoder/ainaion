@@ -1,4 +1,5 @@
 /** @central The giants' skin: white feathers and hide from two sheets of pictures, with a fine grain of its own up close, where the pictures are too coarse for a body this tall. Under the hill there is no sun, so there a giant is lit from above by the light of the hall it stands in. The farthest levels carry no pictures and are coloured from one shade per vertex. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -28,9 +29,9 @@ export const GIANT_LOOK = {
 const f = (value: number): string => value.toFixed(4);
 const tint = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 
-export function giantWgsl(seed: number, tallest: number): string {
+export function giantWgsl(plan: PlanetPlan, tallest: number): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

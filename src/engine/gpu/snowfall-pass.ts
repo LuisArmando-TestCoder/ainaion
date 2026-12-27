@@ -1,4 +1,5 @@
 /** @central Draws the falling snow over a finished view. The scene's depth hides the flakes behind things. Every place that is snowed on has its own stretch of the buffer, because a view and the view through its portal are drawn in one frame. A view with no snow near opens no pass, and cells of flakes outside the picture are never sent. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -18,14 +19,14 @@ export interface SnowfallPass {
 const DRIFT_FLOATS = 4;
 const COVERS_SHARPLY: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'dst-alpha', dstFactor: 'one' } };
 
-export function createSnowfallPass(device: GPUDevice, world: WorldResources, seed: number, radiusAt: GroundRadius): SnowfallPass {
+export function createSnowfallPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, radiusAt: GroundRadius): SnowfallPass {
   const label = 'snowfall';
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
   const places = Array.from({ length: SNOWFALL.places }, () => {
     const buffer = device.createBuffer({ label, size: SNOWFALL.layers.length * DRIFT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return { buffer, group: device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] }) };
   });
-  const module = device.createShaderModule({ label, code: snowfallWgsl(seed) });
+  const module = device.createShaderModule({ label, code: snowfallWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
@@ -38,7 +39,7 @@ export function createSnowfallPass(device: GPUDevice, world: WorldResources, see
   const packed = (drifts: readonly Vec3[]): Float32Array<ArrayBuffer> => new Float32Array(drifts.flatMap((drift) => [...drift, 0]));
   return {
     draw: (encoder, view, scene, output, region) => {
-      if (view.isUnderRoof || !seesSnowfall(view.camera, radiusAt, seed)) return;
+      if (view.isUnderRoof || !seesSnowfall(view.camera, radiusAt, plan.seed)) return;
       const { slot, drifts } = currents.at(view.camera, view, view.seconds);
       const { buffer, group } = places[slot]!;
       const sides = sidePlanes(view.viewProjection);

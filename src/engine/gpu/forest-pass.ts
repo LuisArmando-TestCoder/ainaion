@@ -1,4 +1,5 @@
 /** @central Draws the meadow trees of one view. Each view sorts the planted trees into its own lists, a compute step gives every listed tree its wind and sunlight, and one instanced draw follows for each model in each band. FOREST_DRAW holds how much nearer the bands move when the machine struggles, and how slowly, so a change of sharpness never swaps many trees at once. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes } from '../math/frustum.ts';
 import { bandShare } from '../world/forest.ts';
 import { createTreeLists, easedReach, type TreeRun } from './forest-lists.ts';
@@ -22,7 +23,7 @@ export interface ForestPainter {
   readonly passFor: (shelf: ForestShelf) => ForestPass;
 }
 
-export function createForestPainter(device: GPUDevice, world: WorldResources, seed: number): ForestPainter {
+export function createForestPainter(device: GPUDevice, world: WorldResources, plan: PlanetPlan): ForestPainter {
   const { VERTEX, COMPUTE } = GPUShaderStage;
   const stirring = device.createBindGroupLayout({
     label: 'forest state',
@@ -42,9 +43,9 @@ export function createForestPainter(device: GPUDevice, world: WorldResources, se
   const stir = computePipeline(device, {
     label: 'forest state',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, stirring] }),
-    compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(seed) }), entryPoint: 'stateOfTrees' },
+    compute: { module: device.createShaderModule({ label: 'forest state', code: forestStateWgsl(plan) }), entryPoint: 'stateOfTrees' },
   });
-  const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(seed) });
+  const module = device.createShaderModule({ label: 'forest', code: forestDrawWgsl(plan) });
   const paintWith = (entryPoint: string): Late<GPURenderPipeline> => renderPipeline(device, {
     label: 'forest',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, drawing] }),

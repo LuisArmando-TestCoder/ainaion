@@ -1,12 +1,13 @@
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { NIGHT_SKY } from '../../world/atmosphere.ts';
 import { SKY_LIGHT } from '../../world/sky-light.ts';
 import { TO_SATURN } from '../../world/saturn.ts';
 import { DIG } from '../../world/dug-volume.ts';
-import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { worldWgsl } from '../../world/world.wgsl.ts';
 import { GIANT_GROUND_WGSL, GIANT_PRINT_WGSL } from '../../world/giant-print.ts';
 import { FRAME } from '../frame-layout.ts';
-import { CUBE_SPHERE_WGSL } from './terrain-field.wgsl.ts';
+import { cubeSphereWgsl } from './terrain-field.wgsl.ts';
 import { CASTER_STRUCT_WGSL } from './casters.wgsl.ts';
 import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
@@ -90,15 +91,15 @@ fn openedAt(surface: vec3f) -> bool {
 }
 `;
 
-export function commonWgsl(seed: number): string {
+export function commonWgsl(plan: PlanetPlan): string {
   return `
 ${FRAME.wgsl}
-${WORLD_WGSL}
-const SEED: u32 = ${seed >>> 0}u;
+${worldWgsl(plan.recipe)}
+const SEED: u32 = ${plan.seed >>> 0}u;
 ${SKY_WGSL}
 ${AMBIENT_WGSL}
 ${ATMOSPHERE_MEDIA_WGSL}
 ${ATMOSPHERE_LOOKUP_WGSL}
-${CUBE_SPHERE_WGSL}
+${cubeSphereWgsl(plan.recipe.shape)}
 `;
 }

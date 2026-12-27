@@ -1,4 +1,5 @@
 /** @central Paints the rowing boats: old wood gone silver in uneven patches with grain running along each plank, faded paint that lets the wood show, and a dark wet band by the waterline. The varnish is long gone, so only a trace of shine is left on what is bronze. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BOAT_PAINTS } from '../../world/rowboat.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -24,9 +25,9 @@ export const ROWBOAT_LOOK = {
 
 const paints = Object.values(BOAT_PAINTS);
 
-export function rowboatWgsl(seed: number): string {
+export function rowboatWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

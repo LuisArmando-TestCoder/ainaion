@@ -1,3 +1,4 @@
+import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
@@ -42,7 +43,7 @@ test('a shadow hue keeps the brightness of its lit colour, so only the world\'s 
 });
 
 test('the flower shaders carry every kind and stay within the instance buffer', () => {
-  const [scatter, draw] = [flowerScatterWgsl(1, FLOWER_LAYOUT), flowerDrawWgsl(1, FLOWER_LAYOUT)];
+  const [scatter, draw] = [flowerScatterWgsl(firstPlan(1), FLOWER_LAYOUT), flowerDrawWgsl(firstPlan(1), FLOWER_LAYOUT)];
   assert.ok(scatter.includes(`const KIND_COUNT = ${FLOWER_KINDS.length};`));
   assert.equal(draw.split('Kind(vec4f(').length - 1, FLOWER_KINDS.length);
   assert.ok(FLOWER_LAYOUT.maxBlades < 40000, `${FLOWER_LAYOUT.maxBlades} flower cells`);

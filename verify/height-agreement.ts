@@ -1,8 +1,8 @@
 import { createRng } from '../src/engine/rng/rng.ts';
 import { gradientNoise3 } from '../src/engine/world/noise.ts';
-import { groundWgsl, surfaceHeight } from '../src/engine/world/ground.ts';
-import { PLANET } from '../src/engine/world/terrain-params.ts';
-import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
+import { heightOf, heightWgsl, type PlanetPlan } from '../src/engine/world/planet-recipe.ts';
+import { worldWgsl } from '../src/engine/world/world.wgsl.ts';
+import { type Compared, COMPARED } from './compared-planets.ts';
 
 const SAMPLES = 4096;
 const NOISE_SPREAD = 400;
@@ -13,17 +13,17 @@ export interface AgreementReport {
   readonly noiseError: number;
 }
 
-async function gpuEvaluate(device: GPUDevice, points: Float32Array, seed: number): Promise<Float32Array> {
+async function gpuEvaluate(device: GPUDevice, points: Float32Array, plan: PlanetPlan): Promise<Float32Array> {
   const module = device.createShaderModule({
-    code: `${WORLD_WGSL}
-${groundWgsl(seed)}
+    code: `${worldWgsl(plan.recipe)}
+${heightWgsl(plan)}
 @group(0) @binding(0) var<storage, read> points: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> results: array<vec2f>;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x < arrayLength(&results)) {
     let p = points[id.x];
-    results[id.x] = vec2f(surfaceHeight(p.xyz), gradientNoise3(p.xyz * p.w, ${seed >>> 0}u));
+    results[id.x] = vec2f(surfaceHeight(p.xyz), gradientNoise3(p.xyz * p.w, ${plan.seed >>> 0}u));
   }
 }`,
   });
@@ -45,24 +45,26 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   return new Float32Array(readback.getMappedRange().slice(0));
 }
 
-function spherePoints(seed: number): Float32Array {
+function spherePoints(seed: number, radius: number): Float32Array {
   const random = createRng(seed);
   const points = new Float32Array(SAMPLES * 4);
   for (let i = 0; i < SAMPLES; i++) {
     const z = random() * 2 - 1;
     const angle = random() * Math.PI * 2;
-    const ring = Math.sqrt(1 - z * z) * PLANET.radius;
-    points.set([ring * Math.cos(angle), ring * Math.sin(angle), z * PLANET.radius, (random() * NOISE_SPREAD) / PLANET.radius], i * 4);
+    const ring = Math.sqrt(1 - z * z) * radius;
+    points.set([ring * Math.cos(angle), ring * Math.sin(angle), z * radius, (random() * NOISE_SPREAD) / radius], i * 4);
   }
   return points;
 }
 
-export async function measureAgreement(seed: number): Promise<AgreementReport> {
+export async function measureAgreement(seed: number, planet: Compared = 'first'): Promise<AgreementReport> {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice();
-  const points = spherePoints(seed);
-  const gpu = await gpuEvaluate(device, points, seed);
+  const recipe = COMPARED[planet];
+  const surfaceHeight = heightOf(recipe);
+  const points = spherePoints(seed, recipe.shape.radius);
+  const gpu = await gpuEvaluate(device, points, { recipe, seed });
   let heightError = 0;
   let noiseError = 0;
   for (let i = 0; i < SAMPLES; i++) {

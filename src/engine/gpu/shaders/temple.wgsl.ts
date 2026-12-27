@@ -1,4 +1,5 @@
 /** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. Bricks are worn into hollows where generations of monks have trained, beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WORK_MATTERS, type WorkMatter } from '../../mesh/work-shapes.ts';
 import { lampFlames } from '../../mesh/temple-courts.ts';
 import { longestCloth } from '../../mesh/temple-hangings.ts';
@@ -39,9 +40,9 @@ const { hall, well } = SHRINE;
 const { walk } = TEMPLE;
 const matter = (name: WorkMatter): string => `${WORK_MATTERS.indexOf(name)}u`;
 
-export function templeWgsl(seed: number): string {
+export function templeWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

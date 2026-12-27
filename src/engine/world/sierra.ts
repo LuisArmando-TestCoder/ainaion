@@ -2,6 +2,7 @@
 import { cross, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { gardenSites } from './garden-sites.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
+import { type Reading, type Reshape, twin } from './planet-recipe.ts';
 import { ringAround } from './rings.ts';
 import { dryness, mountainMask, wildHeight } from './terrain.ts';
 import { PLANET, TERRAIN } from './terrain-params.ts';
@@ -208,3 +209,6 @@ fn sierraNear(direction: vec3f) -> bool {
 }
 `;
 }
+
+export const SIERRAS: Reshape = twin('raisedBySierras', (height, up, seed) => height + sierraLift(up, seed), sierraWgsl);
+export const SIERRA_STRIPES: Reading = twin('bareAt', bareAt, sierraWgsl);

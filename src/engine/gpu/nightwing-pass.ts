@@ -1,4 +1,5 @@
 /** @central Draws the flocks of night butterflies, each flock from its own stretch of one buffer. They are laid over the finished view, after the midnight inks, so every flock keeps its own colour at any hour. What a wing covers is marked with an alpha above one, which tells the finish to trust this frame there and not the last ones, so a beating wing stays sharp; the scene's depth hides what stands behind things. A flock is sent to the graphics card only when it has moved, and a view that sees none opens no pass. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
@@ -37,13 +38,13 @@ export function nightwingsInView(flocks: readonly NightwingsShown[], { camera, v
   return near.filter(({ middle, reach }) => sphereTouches(sides, middle, reach));
 }
 
-export function createNightwingPass(device: GPUDevice, world: WorldResources, seed: number): NightwingPass {
+export function createNightwingPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): NightwingPass {
   const label = 'nightwings';
   const flockBytes = NIGHTWINGS.each * NIGHTWING_FLOATS * 4;
   const buffer = device.createBuffer({ label, size: flockBytes * MOST_NIGHTWING_FLOCKS, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label, code: nightwingWgsl(seed) });
+  const module = device.createShaderModule({ label, code: nightwingWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

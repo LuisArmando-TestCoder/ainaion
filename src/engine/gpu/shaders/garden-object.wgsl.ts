@@ -1,4 +1,5 @@
 /** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. The great temple is lit by the same lamp posts: a cell that holds one of its places gets a post there, at the height of the platform it stands on. The drowned street puts its posts in the lake the same way. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import { drownedStreetWgsl, streetPostsOn } from '../../world/drowned-street.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
@@ -61,13 +62,13 @@ fn templeLampAt(site: SolidCell) -> vec4f {
 `;
 }
 
-export function gardenObjectScatterWgsl(seed: number, layout: GrassLayout): string {
-  const planet = buildPlanet(seed);
+export function gardenObjectScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
+  const planet = buildPlanet(plan.seed);
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
-${biomeWgsl(seed)}
+${biomeWgsl(plan)}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, GARDEN_FURNITURE, O.aboveSea)}

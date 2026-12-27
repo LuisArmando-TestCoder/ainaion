@@ -165,19 +165,19 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const terrain = part('terrain', () => createTerrainPass(device, world, planet));
   yield;
-  const figure = part('figure', () => createFigurePass(device, world, seed, inhabitants.figure));
+  const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const halo = part('figure', () => createHaloPass(device, world.frame));
   const noise = createCloudNoise(device, seed);
   yield;
   const cloudShade = part('cloud shade', () => createCloudShadePass(device, world.frame, noise, passing.clouds));
-  const whales = part('whales', () => createSpaceWhalePass(device, world, noise, seed, inhabitants.whale, inhabitants.herd));
+  const whales = part('whales', () => createSpaceWhalePass(device, world, noise, planet, inhabitants.whale, inhabitants.herd));
   yield;
   const occlusion = part('occlusion', () => createOcclusionPass(device, world.frame));
-  const fog = part('fog', () => createFogPass(device, world, seed));
+  const fog = part('fog', () => createFogPass(device, world, planet));
   yield;
-  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, seed));
+  const composite = part('composite', () => createCompositePass(device, occlusion, world.frame, world.ripples, noise, luts, whales.rays, fog.volume, planet));
   yield;
-  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, seed));
+  const hyperdrive = part('hyperdrive', () => createHyperdrivePass(device, world.frame, luts, planet));
   yield;
   const glowTree = part('glow tree', () => createGlowTreePass(device, world.frame, treeSite));
   yield;
@@ -186,7 +186,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const shelf = createForestShelf(device, seed);
   const rockShelf = createRockShelf(device, rocks.models);
-  const forest = part('trees', () => createForestPainter(device, world, seed));
+  const forest = part('trees', () => createForestPainter(device, world, planet));
   yield;
   const timberShelf = createTimberShelf(device, ways.timber);
   const riftShelf = createMouthShelf(device, { up: ways.roots.space.up, across: ways.roots.space.across, foot: ways.roots.space.riftFoot });
@@ -194,52 +194,52 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const worksShelf = createWorksShelf(device, { temple: masses, trails });
   yield;
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createMouthShade(device, treeShadeMap, [riftShelf])])));
-  const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
+  const works = part('mountain works', () => createMountainWorksPass(device, world, planet, worksShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
   const { across, up: overRoots, inward } = ways.roots.space;
   const [jovesX, jovesY, jovesZ] = ROOTS_LOOK.jove.globe.toward;
   const towardJove = normalize(add(scale(across, jovesX), add(scale(overRoots, jovesY), scale(inward, jovesZ))));
   const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, ways.roots));
-  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, [riftShelf]));
+  const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
-  const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
+  const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
-  const rockPainter = part('rocks', () => createRockPainter(device, world, seed, rocks.all, rockShelf));
+  const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf));
   yield;
-  const wendigo = part('wendigo', () => createWendigoPass(device, world, seed, inhabitants.wendigo));
+  const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
   yield;
-  const giants = part('giants', () => createGiantPass(device, world, seed, inhabitants.giant));
-  const giantWater = part('giants', () => createGiantWaterPass(device, world, seed));
+  const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant));
+  const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
   yield;
-  const brea = part('brea', () => createBreaPass(device, world, seed));
-  const embers = part('embers', () => createEmberPass(device, world, seed));
+  const brea = part('brea', () => createBreaPass(device, world, planet));
+  const embers = part('embers', () => createEmberPass(device, world, planet));
   const emberDusk = createEmberDusk(seed);
   yield;
-  const creatures = part('creatures', () => createCreaturePass(device, world, seed));
+  const creatures = part('creatures', () => createCreaturePass(device, world, planet));
   yield;
-  const nightwings = part('nightwings', () => createNightwingPass(device, world, seed));
+  const nightwings = part('nightwings', () => createNightwingPass(device, world, planet));
   yield;
-  const boats = part('boats', () => createRowboatPass(device, world, seed));
-  const clues = part('clues', () => createCluePass(device, world, seed));
-  const glider = part('glider', () => createGliderPass(device, world, seed));
-  const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, seed));
-  const timber = part('timber', () => createTimberPass(device, world, seed, timberShelf, ways.timber.sites));
+  const boats = part('boats', () => createRowboatPass(device, world, planet));
+  const clues = part('clues', () => createCluePass(device, world, planet));
+  const glider = part('glider', () => createGliderPass(device, world, planet));
+  const heldBook = part('held book', () => createHeldBookPass(device, world, bookShelf, planet));
+  const timber = part('timber', () => createTimberPass(device, world, planet, timberShelf, ways.timber.sites));
   yield;
   const shipSkin = part('ships', () => createShipSkin(device));
-  const ships = part('ships', () => createShipPass(device, world, shipSkin, seed));
+  const ships = part('ships', () => createShipPass(device, world, shipSkin, planet));
   yield;
-  const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, seed));
-  const interior = part('ship interior', () => createShipInteriorPass(device, world, seed));
-  const plumes = part('plumes', () => createPlumePass(device, world, seed));
-  const traces = part('traces', () => createTracePass(device, world, seed));
+  const greatShip = part('ships', () => createGreatShipPass(device, world, shipSkin, planet));
+  const interior = part('ship interior', () => createShipInteriorPass(device, world, planet));
+  const plumes = part('plumes', () => createPlumePass(device, world, planet));
+  const traces = part('traces', () => createTracePass(device, world, planet));
   yield;
-  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, seed));
+  const sanctuaries = part('sanctuaries', () => createSanctuaryPass(device, world, planet));
   yield;
-  const pits = part('pits', () => createPitPass(device, world, seed));
-  const butterflies = part('butterflies', () => createButterflyPass(device, world, seed, ways.butterflies));
-  const debris = part('storm debris', () => createStormDebrisPass(device, world, seed, treeSite.base));
-  const snowfall = part('snowfall', () => createSnowfallPass(device, world, seed, (direction) => surfaceRadius(planet, direction)));
+  const pits = part('pits', () => createPitPass(device, world, planet));
+  const butterflies = part('butterflies', () => createButterflyPass(device, world, planet, ways.butterflies));
+  const debris = part('storm debris', () => createStormDebrisPass(device, world, planet, treeSite.base));
+  const snowfall = part('snowfall', () => createSnowfallPass(device, world, planet, (direction) => surfaceRadius(planet, direction)));
   yield;
   let dugShown = -1;
   const casters = new Float32Array(CASTER_FLOATS);
@@ -313,7 +313,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const pipeline = yield* createViewPipelinePatiently(
     device,
     { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
-    { grass: (layer) => createGrassPass(device, world, planet.seed, layer), flowers: () => createFlowerPass(device, world, planet.seed), landmarks: () => createLandmarkPass(device, world, planet.seed), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet.seed), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet.seed, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
+    { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
     stopwatch,

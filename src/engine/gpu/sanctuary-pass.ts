@@ -1,4 +1,5 @@
 /** @central Draws the sanctuaries. Each is built in small chores, one a frame while the being is still far off, and all at once if it is suddenly near, so walking up to one never stalls the picture. The two that share a waking state hold the two shade slots every lit surface reads. The revealing tree is the same tree on a floor of its own: it is drawn by the same pipeline from the same kind of plot, and takes a shade slot when a sanctuary leaves one free. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { scale, type Vec3 } from '../math/vec3.ts';
 import { loneTreeWork, SANCTUARY_VERTEX, sanctuaryWork, SHADE_VOLUME, type SanctuaryModel, type SanctuaryWork } from '../mesh/sanctuary/model.ts';
 import type { PetalShown } from '../world/petal.ts';
@@ -102,8 +103,8 @@ interface Building {
   next: number;
 }
 
-export function createSanctuaryPass(device: GPUDevice, world: WorldResources, seed: number): SanctuaryPass {
-  const module = device.createShaderModule({ label: 'sanctuary', code: sanctuaryWgsl(seed) });
+export function createSanctuaryPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): SanctuaryPass {
+  const module = device.createShaderModule({ label: 'sanctuary', code: sanctuaryWgsl(plan) });
   const layout = device.createBindGroupLayout({ label: 'sanctuary', entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const pipeline = renderPipeline(device, {
     label: 'sanctuary',

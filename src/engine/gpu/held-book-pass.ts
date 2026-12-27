@@ -1,4 +1,5 @@
 /** @central Draws the book that is carried, on the land and in the caves alike, from the same shelf as the floating one. HELD_SEEN says how far it reaches and from how far it is drawn. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import { HELD_BOOK_ROW, heldBook, type ShownBook } from '../world/cave/shown-book.ts';
@@ -15,8 +16,8 @@ export interface HeldBookPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
-export function createHeldBookPass(device: GPUDevice, world: WorldResources, shelf: BookShelf, seed: number): HeldBookPass {
-  const drawer = createBookDrawer(device, shelf, world.layout, 'held book', heldBookWgsl(seed));
+export function createHeldBookPass(device: GPUDevice, world: WorldResources, shelf: BookShelf, plan: PlanetPlan): HeldBookPass {
+  const drawer = createBookDrawer(device, shelf, world.layout, 'held book', heldBookWgsl(plan));
   let book: ShownBook | undefined;
   return {
     upload: (row) => {

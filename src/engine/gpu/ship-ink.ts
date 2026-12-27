@@ -1,4 +1,5 @@
 /** @central The clues on the plates of the great ship. They ride in the ship's own metres and are drawn right after its inside, on the same picture. The words for a traveller show only once the ship has left the ground. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { layFlat } from '../mesh/script/flat-ink.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
 import { writeInShip } from '../world/clues/clue-walls.ts';
@@ -16,12 +17,12 @@ export interface ShipInk {
   readonly draw: (pass: GPURenderPassEncoder, samples: (typeof SHIP_SAMPLES)[number]) => number;
 }
 
-export function createShipInk(device: GPUDevice, world: WorldResources, seed: number, aboard: GPUBuffer): ShipInk {
+export function createShipInk(device: GPUDevice, world: WorldResources, plan: PlanetPlan, aboard: GPUBuffer): ShipInk {
   const label = 'ship interior writing';
   const signs = signsLayout(device);
   const shipLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] });
   const ship = device.createBindGroup({ label, layout: shipLayout, entries: [{ binding: 0, resource: { buffer: aboard } }] });
-  const module = device.createShaderModule({ label, code: shipInkWgsl(seed) });
+  const module = device.createShaderModule({ label, code: shipInkWgsl(plan) });
   const [through, around] = SHIP_SAMPLES.map((count) => renderPipeline(device, {
     label: `${label}, ${count}`,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, shipLayout, signs.layout] }),

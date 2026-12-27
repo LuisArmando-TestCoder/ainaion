@@ -1,4 +1,5 @@
 /** @central The pass that scatters and draws one set of solids, one mesh for each kind, on the shared scattered pass. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { coarseLoft } from '../mesh/coarse-loft.ts';
 import { meshRadius, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mesh.ts';
 import { FLOATING_LANTERNS } from '../world/floating-lanterns.ts';
@@ -17,7 +18,7 @@ export interface SolidLayer {
   readonly layout: GrassLayout;
   readonly set: SolidSet;
   readonly solids: ScatteredSolids;
-  readonly scatterWgsl: (seed: number, layout: GrassLayout) => string;
+  readonly scatterWgsl: (plan: PlanetPlan, layout: GrassLayout) => string;
 }
 
 const LARGEST_SOLID = Math.max(1, SNOW_WILD.mostSize);
@@ -68,11 +69,11 @@ export interface SolidPass extends GrassPass {
   readonly lights: LampLightPass;
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, seed: number, { layout, set, solids, scatterWgsl }: SolidLayer): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layout, set, solids, scatterWgsl }: SolidLayer): SolidPass {
   const scattered = createScatteredPass(device, world, {
     layout,
-    scatterWgsl: scatterWgsl(seed, layout),
-    drawWgsl: solidDrawWgsl(seed, set),
+    scatterWgsl: scatterWgsl(plan, layout),
+    drawWgsl: solidDrawWgsl(plan, set),
     instanceFloats: SOLID_FLOATS,
     vertices: 0,
     topology: 'triangle-list',
@@ -82,5 +83,5 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, seed: 
     casts: {},
     boundMetres: layout.reachMetres,
   });
-  return { ...scattered, lights: createLampLightPass(device, world, seed, set, scattered) };
+  return { ...scattered, lights: createLampLightPass(device, world, plan, set, scattered) };
 }

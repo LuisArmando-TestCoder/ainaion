@@ -1,14 +1,15 @@
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
-import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
-import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
+import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -128,16 +129,16 @@ fn thickness(away: f32) -> f32 {
 
 const dressOf = ({ layer }: GrassLayout): Dress => DRESSES[layer.dress ?? 'meadow'];
 
-export function grassScatterWgsl(seed: number, layout: GrassLayout): string {
+export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   const dress = dressOf(layout);
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
-${biomeWgsl(seed)}
-${BROAD_NORMAL_WGSL}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
@@ -246,12 +247,12 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function grassDrawWgsl(seed: number, layout: GrassLayout): string {
+export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   const dress = dressOf(layout);
   const clumped = layer.tufts > 1;
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
 ${BLADE_STRUCT}
@@ -269,9 +270,6 @@ const TUFTS = ${layer.tufts.toFixed(1)};
 const GROUND_LIGHT = ${layer.groundLight.toFixed(2)};
 const GLINT = 0.5;
 const GLINT_TILT = 1.6;
-const PUSH_RADIUS = 0.75;
-const LEAN_REACH = 1.9;
-const FLUTTER = 0.22;
 const CAMERA_FADE_START = ${layer.cameraFadeStart.toFixed(1)};
 const CAMERA_FADE_END = ${layer.cameraFadeEnd.toFixed(1)};
 
@@ -287,21 +285,8 @@ struct BladeOut {
   @location(7) lean: vec4f,
 }
 
-fn tangentPart(v: vec3f, up: vec3f) -> vec3f {
-  return v - up * dot(v, up);
-}
-
+${plantMotionWgsl(PLANT_GAITS.blade)}
 ${thicknessWgsl(layer)}
-fn windAt(flow: vec3f, seconds: f32, seed: f32, wave: f32) -> vec3f {
-  let speed = length(flow);
-  if (speed < 1e-3) {
-    return vec3f(0.0);
-  }
-  let lean = windBend(speed) * (${f(WIND_WAVES.stills)} + ${f(WIND_WAVES.carries)} * wave);
-  let flutter = FLUTTER * lean * sin(seconds * 7.0 + seed * 40.0);
-  return flow / speed * LEAN_REACH * (lean + flutter);
-}
-
 fn gustOf(flow: vec3f) -> f32 {
   let calm = max(frame.windCentre.w, 0.5);
   return clamp((length(flow) - calm) / calm, 0.0, 1.0);
@@ -320,15 +305,6 @@ fn tuftRise(card: vec3f) -> f32 {
     return -1.0;
   }
   return rise;
-}
-
-fn pushFromWalker(root: vec3f, up: vec3f) -> vec3f {
-  let offset = tangentPart(root - frame.walker.xyz, up);
-  let distanceAway = length(offset);
-  if (distanceAway < 1e-3 || distance(root, frame.walker.xyz) > 2.0) {
-    return vec3f(0.0);
-  }
-  return offset / distanceAway * 1.1 * (1.0 - smoothstep(0.1, PUSH_RADIUS, distanceAway));
 }
 
 fn trampledAt(root: vec3f) -> f32 {
@@ -369,7 +345,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let wave = windWave(root, frame.camera.w);
   let bow = fract(blade.ground.w * 13.7);
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
-  let bend = windAt(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + pushFromWalker(root, up)'}${clumped ? '' : ` + ${dress.droop}`};
+  let bend = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + ${dress.droop}`};
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   let curve = level * level * ${dress.clumped ? `mix(1.0, level, ${f(M.tipBows)})` : '1.0'};
   let spine = (up * level + bend * curve) * height * shortening;

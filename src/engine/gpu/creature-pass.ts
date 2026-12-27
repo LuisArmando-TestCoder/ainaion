@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { OPEN_SPACE, type Plane } from '../world/portal.ts';
 import { createCapsuleMesh } from './capsule-mesh.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -34,9 +35,9 @@ export function packCapsules(capsules: readonly CapsuleInstance[], target: Float
   return count;
 }
 
-export function createCreaturePass(device: GPUDevice, world: WorldResources, seed: number): CreaturePass {
+export function createCreaturePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): CreaturePass {
   const mesh = createCapsuleMesh();
-  const module = device.createShaderModule({ label: 'creatures', code: creatureWgsl(seed) });
+  const module = device.createShaderModule({ label: 'creatures', code: creatureWgsl(plan) });
   const vertices = device.createBuffer({ label: 'capsule vertices', size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, mesh.vertices);
   const indexBytes = Math.ceil(mesh.indices.byteLength / 4) * 4;

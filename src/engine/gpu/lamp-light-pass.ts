@@ -1,4 +1,5 @@
 /** @central Lights the scene with one set's lamps and fires, then adds the glow of the air around them to the composited view, one instanced draw for each kind that burns. All sets share one pass, and none is opened while the sun outshines every lamp. It reads the solids where the scatter shader left them, so a lamp and its light can never part. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { SOLID_FLOATS, SOLIDS, SOLIDS_EACH, type SolidSet } from '../world/solid-set.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { ADDED_LIGHT, INSTANCE_COUNT_AT, SOLID_ARGS, type ScatteredPass } from './scattered-pass.ts';
@@ -22,7 +23,7 @@ const BARE_ARGS = 4;
 const LAMPS_ARE_OUT_ABOVE = SOLIDS.glowsBelowSun + 0.12;
 const BRIGHTENS: GPUBlendState = { color: { srcFactor: 'dst', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
-export function createLampLightPass(device: GPUDevice, world: WorldResources, seed: number, set: SolidSet, scattered: ScatteredPass): LampLightPass {
+export function createLampLightPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, set: SolidSet, scattered: ScatteredPass): LampLightPass {
   const burning = Object.values(set).flatMap(({ light }, index) => (light ? [index] : []));
   const stretch = SOLIDS_EACH * SOLID_FLOATS * 4;
   const args = device.createBuffer({ label: 'lamp light args', size: burning.length * BARE_ARGS * 4, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
@@ -37,7 +38,7 @@ export function createLampLightPass(device: GPUDevice, world: WorldResources, se
     ],
   });
   const groups = burning.map((index) => device.createBindGroup({ layout: solidLayout, entries: [{ binding: 0, resource: { buffer: scattered.instances, offset: index * stretch, size: stretch } }] }));
-  const module = device.createShaderModule({ label: 'lamp light', code: lampLightWgsl(seed, set) });
+  const module = device.createShaderModule({ label: 'lamp light', code: lampLightWgsl(plan, set) });
   const pipelineOf = (entryPoint: string, seen: GPUBindGroupLayout, blend: GPUBlendState): Late<GPURenderPipeline> =>
     renderPipeline(device, {
       label: `lamp light ${entryPoint}`,

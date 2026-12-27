@@ -1,4 +1,5 @@
 /** @central Fills the fog in front of a view's lens, once per view, before its sky is drawn. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { FOG } from './shaders/fog-look.ts';
 import { fogWgsl } from './shaders/fog.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -13,15 +14,15 @@ export interface FogPass {
 const FOG_FORMAT: GPUTextureFormat = 'rgba16float';
 const COLUMNS_PER_GROUP = 8;
 
-export function createFogPass(device: GPUDevice, world: WorldResources, seed: number): FogPass {
+export function createFogPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): FogPass {
   const volume = device.createTexture({ label: 'fog', size: [FOG.across, FOG.high, FOG.slices], dimension: '3d', format: FOG_FORMAT, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }).createView();
   const layout = device.createBindGroupLayout({ label: 'fog', entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: FOG_FORMAT, viewDimension: '3d' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'float', viewDimension: '2d-array' } }] });
   const pipeline = computePipeline(device, {
     label: 'fog',
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
-    compute: { module: device.createShaderModule({ label: 'fog', code: fogWgsl(seed) }), entryPoint: 'fillColumns' },
+    compute: { module: device.createShaderModule({ label: 'fog', code: fogWgsl(plan) }), entryPoint: 'fillColumns' },
   });
-  const lids = createValleyLids(device, seed);
+  const lids = createValleyLids(device, plan);
   const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: volume }, { binding: 1, resource: lids.view }] });
   return {
     volume,

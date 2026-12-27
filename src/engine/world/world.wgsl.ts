@@ -1,15 +1,13 @@
-import { FOOTPRINT, PLANET, TERRAIN } from './terrain-params.ts';
+import { FOOTPRINT, PLANET, type PlanetShape, TERRAIN, type TerrainTable } from './terrain-params.ts';
 
 function f32(value: number): string {
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
 }
 
-const T = TERRAIN;
-
-export const WORLD_WGSL = `
-const PLANET_RADIUS = ${f32(PLANET.radius)};
-const ATMOSPHERE_RADIUS = ${f32(PLANET.radius + PLANET.atmosphereHeight)};
-const SEA_RADIUS = ${f32(PLANET.radius + T.seaLevel)};
+export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `
+const PLANET_RADIUS = ${f32(shape.radius)};
+const ATMOSPHERE_RADIUS = ${f32(shape.radius + shape.atmosphereHeight)};
+const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
 const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
 
 fn hash3(c: vec3i, seed: u32) -> u32 {
@@ -239,3 +237,5 @@ fn trailOffset(across: f32, width: f32, depth: f32) -> f32 {
   return -depth * (1.0 - 2.0 * x * x) * exp(-x * x);
 }
 `;
+
+export const WORLD_WGSL = worldWgsl({ shape: PLANET, terrain: TERRAIN });

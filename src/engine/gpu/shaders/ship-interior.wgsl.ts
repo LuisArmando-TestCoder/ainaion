@@ -1,4 +1,5 @@
 /** @central The look of the inside of the great ship. Everything is worked out in the ship's own metres, so nothing trembles however far out the ship flies: lamps with soft shadows, sunlight that comes in through the panes and draws the window frames on the consoles, daylight at the foot of the open hatch, and instruments that show the real flight. The layers of the `passage` open around the eye as it comes near them, with a hot edge where they part. Seen from outside the same room is drawn into the land; seen from inside it is drawn over it. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { DECK } from '../../world/ship-deck.ts';
 import { INTERIOR_BLOCKERS, INTERIOR_LAMPS, INTERIOR_MOVERS, INTERIOR_PAINTS, type InteriorLook, PASSAGE } from '../../world/ship-interior.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -26,9 +27,9 @@ export const ABOARD_WGSL = `struct Aboard {
 }
 `;
 
-export function shipInteriorWgsl(seed: number): string {
+export function shipInteriorWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PRISM_SHAPE_WGSL}
 ${ABOARD_WGSL}@group(1) @binding(0) var<uniform> aboard: Aboard;

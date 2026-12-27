@@ -15,7 +15,7 @@ import type { LastCanyon } from '../world/stair-plan.ts';
 import { inTheWorld } from './boating.ts';
 import { guidedShare, launched, readingOf, stepFlight, wingAxes, type FlightReading, type FlightState, type FlyerAsk } from './glider-flight.ts';
 import { placedPoint, type Placed } from './rowboat.ts';
-import { swimming, type Ground, type WalkerState } from './walker.ts';
+import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
 const DEGREE = Math.PI / 180;
 
@@ -454,9 +454,9 @@ export function createGliding(waits: LastCanyon | null): Gliding {
       const feetAbove = Math.min(below, Math.max(ahead, below - 1.5));
       const groundFalls = clamp((ahead - below) / GLIDING.looksAhead, 0, GLIDING.followsDown);
       const air = add(wind, scale(up, ridgeLift(before.at, wind, below, land)));
-      const next = stepFlight(before, ask, { wind: air, feetAbove, prone, groundFalls, spread: Math.max(GLIDING.deploysAtLeast, spread) }, seconds);
-      reading = readingOf(next, air);
-      const landing = guidedShare(feetAbove, reading.sink);
+      const next = stepFlight(before, ask, { wind: air, feetAbove, prone, groundFalls, gravity: gravityOf(land), spread: Math.max(GLIDING.deploysAtLeast, spread) }, seconds);
+      reading = readingOf(next, air, gravityOf(land));
+      const landing = guidedShare(feetAbove, reading.sink, gravityOf(land));
       const wantsProne = flownFor > GLIDING.proneAfter && below > (flownFor < GLIDING.proneAfter + GLIDING.proneSeconds || prone > 0.9 ? GLIDING.proneAbove.stays : GLIDING.proneAbove.returns) && landing < 0.5 && wish === CARRIED.open ? 1 : 0;
       prone = toward(prone, wantsProne, seconds / GLIDING.proneSeconds);
       sway += (-ask.bank - sway) * (1 - Math.exp(-4 * seconds));

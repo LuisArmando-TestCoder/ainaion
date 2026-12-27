@@ -1,4 +1,5 @@
 /** @central The lip of rock around the way into the caves, under the open sky. It is painted by the same beds as the mountain it stands in and takes the world's own light, and deeper in its throat that light dies away and the glow of the first moss takes over, in the same stone and by the same rules as the caves behind it. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { CAVE_INK_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
@@ -15,9 +16,9 @@ export const MOUTH_LOOK = { grain: 0.35 } as const;
 
 const paint = (hex: string): string => vec3(linearOf(hex));
 
-export function caveMouthWgsl(seed: number): string {
+export function caveMouthWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

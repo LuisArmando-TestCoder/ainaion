@@ -1,4 +1,5 @@
 /** @central The Wendigo's skin: bones as dual quaternions, one run per copy so it can stand on both sides of a portal, its own colour and relief textures, and brea that still clings to it while it rises. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -10,9 +11,9 @@ export const WENDIGO_LOOK = { relief: 1.3, coatRunsMetres: 0.55, tallest: 3, lif
 
 const f = (value: number): string => value.toFixed(3);
 
-export function wendigoWgsl(seed: number): string {
+export function wendigoWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

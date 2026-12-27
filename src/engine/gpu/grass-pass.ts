@@ -1,3 +1,4 @@
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { layoutOf, type GrassLayer } from '../world/grass-field.ts';
 import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { BLADE_CAST_VERTICES, BLADE_FLOATS, BLADE_VERTICES, grassDrawWgsl, grassScatterWgsl } from './shaders/grass.wgsl.ts';
@@ -5,12 +6,12 @@ import type { WorldResources } from './world-resources.ts';
 
 export type { GrassPass } from './scattered-pass.ts';
 
-export function createGrassPass(device: GPUDevice, world: WorldResources, seed: number, layer: GrassLayer): GrassPass {
+export function createGrassPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, layer: GrassLayer): GrassPass {
   const layout = layoutOf(layer);
   return createScatteredPass(device, world, {
     layout,
-    scatterWgsl: grassScatterWgsl(seed, layout),
-    drawWgsl: grassDrawWgsl(seed, layout),
+    scatterWgsl: grassScatterWgsl(plan, layout),
+    drawWgsl: grassDrawWgsl(plan, layout),
     instanceFloats: BLADE_FLOATS,
     vertices: BLADE_VERTICES,
     topology: 'triangle-strip',

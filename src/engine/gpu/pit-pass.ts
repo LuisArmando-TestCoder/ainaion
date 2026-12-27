@@ -1,4 +1,5 @@
 /** @central Draws dug pits: a vertex buffer that is rewritten whenever the dug volume changes, lit like every other surface. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { pitWgsl } from './shaders/pit.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -18,8 +19,8 @@ export const MOST_PIT_VERTICES = 240000;
 const FLOAT_BYTES = 4;
 const VERTEX_BYTES = 9 * FLOAT_BYTES;
 
-export function createPitPass(device: GPUDevice, world: WorldResources, seed: number): PitPass {
-  const module = device.createShaderModule({ label: 'pits', code: pitWgsl(seed) });
+export function createPitPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): PitPass {
+  const module = device.createShaderModule({ label: 'pits', code: pitWgsl(plan) });
   const vertices = device.createBuffer({ label: 'pit vertices', size: MOST_PIT_VERTICES * VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const pipeline = renderPipeline(device, {
     label: 'pits',

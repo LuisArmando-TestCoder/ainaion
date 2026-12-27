@@ -1,4 +1,5 @@
 /** @central Draws the Wendigo: its mesh once, its bones once per copy, and two textures whose smaller sizes are made while they decode. Until they arrive it is drawn in plain black. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
 import { decodedTexture, plainTexture } from './picture-texture.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -27,7 +28,7 @@ const BONE_BYTES = WENDIGO_BONES * DUAL_QUATERNION_FLOATS * 4;
 const FLAT_RELIEF = [128, 128, 255, 255];
 const BLACK = [0, 0, 0, 255];
 
-export function createWendigoPass(device: GPUDevice, world: WorldResources, seed: number, mesh: WendigoMesh): WendigoPass {
+export function createWendigoPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, mesh: WendigoMesh): WendigoPass {
   const label = 'wendigo';
   const filled = (data: Uint8Array | Uint16Array, usage: GPUBufferUsageFlags): GPUBuffer => {
     const buffer = device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage, mappedAtCreation: true });
@@ -52,7 +53,7 @@ export function createWendigoPass(device: GPUDevice, world: WorldResources, seed
       { binding: 4, visibility, sampler: { type: 'filtering' } },
     ],
   });
-  const module = device.createShaderModule({ label, code: wendigoWgsl(seed) });
+  const module = device.createShaderModule({ label, code: wendigoWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

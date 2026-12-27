@@ -1,4 +1,5 @@
 /** @central Paints the staff glider after Himalayan temples: madder and saffron silk with a woven diaper, a row of lotus petals, a lapis border with a gold key fret between gold cords, red lacquered ribs, dark timber, turquoise inlay and worn gilt. The silk lets the sun through, so from below the wings glow. In flight the cloth fills and ripples here, without its shape being sent again. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GLIDER } from '../../world/glider.ts';
 import { GLIDER_MATTERS } from '../../mesh/glider-mesh.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -25,9 +26,9 @@ const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join('
 const matter = (name: (typeof GLIDER_MATTERS)[number]): number => GLIDER_MATTERS.indexOf(name);
 const L = GLIDER_LOOK;
 
-export function gliderWgsl(seed: number): string {
+export function gliderWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${LIT_SURFACE_WGSL}

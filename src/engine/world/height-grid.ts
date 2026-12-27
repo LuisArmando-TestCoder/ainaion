@@ -1,6 +1,5 @@
-import { CHUNK_COUNT, faceSpotOf, gridDirection, HEIGHT_SIDE, HEIGHTS_PER_CHUNK, type Direction, type FaceSpot } from './cube-sphere.ts';
-import { surfaceHeight } from './ground.ts';
-import { PLANET } from './terrain-params.ts';
+import { cubeSphereOf, faceSpotOf, type Direction, type FaceSpot } from './cube-sphere.ts';
+import { heightOf, type PlanetPlan } from './planet-recipe.ts';
 
 export interface HeightGrid {
   readonly heightAt: (direction: Direction, spot?: FaceSpot) => number;
@@ -9,27 +8,30 @@ export interface HeightGrid {
 
 const UNKNOWN = Number.NaN;
 
-export function createHeightGrid(seed: number, hasMount = true): HeightGrid {
-  const chunks: (Float32Array | undefined)[] = new Array(CHUNK_COUNT);
+export function createHeightGrid({ recipe, seed }: PlanetPlan): HeightGrid {
+  const { shape } = recipe;
+  const { chunkCount, gridDirection, heightSide, heightsPerChunk } = cubeSphereOf(shape);
+  const surfaceHeight = heightOf(recipe);
+  const chunks: (Float32Array | undefined)[] = new Array(chunkCount);
   let evaluations = 0;
   const stored = (chunk: number, i: number, j: number): number => {
-    const heights = (chunks[chunk] ??= new Float32Array(HEIGHTS_PER_CHUNK).fill(UNKNOWN));
-    const slot = (j + 1) * HEIGHT_SIDE + (i + 1);
+    const heights = (chunks[chunk] ??= new Float32Array(heightsPerChunk).fill(UNKNOWN));
+    const slot = (j + 1) * heightSide + (i + 1);
     if (Number.isNaN(heights[slot])) {
       const d = gridDirection(chunk, i, j);
-      heights[slot] = surfaceHeight(d[0] * PLANET.radius, d[1] * PLANET.radius, d[2] * PLANET.radius, seed, hasMount);
+      heights[slot] = surfaceHeight(d[0] * shape.radius, d[1] * shape.radius, d[2] * shape.radius, seed);
       evaluations++;
     }
     return heights[slot]!;
   };
   return {
     heightAt: (direction, { face, across, along } = faceSpotOf(direction)) => {
-      const cells = PLANET.chunksPerFace;
+      const cells = shape.chunksPerFace;
       const u = Math.min(Math.max(across * cells, 0), cells - 1e-4);
       const v = Math.min(Math.max(along * cells, 0), cells - 1e-4);
       const chunk = face * cells * cells + Math.floor(v) * cells + Math.floor(u);
-      const gi = (u - Math.floor(u)) * PLANET.chunkQuads;
-      const gj = (v - Math.floor(v)) * PLANET.chunkQuads;
+      const gi = (u - Math.floor(u)) * shape.chunkQuads;
+      const gj = (v - Math.floor(v)) * shape.chunkQuads;
       const i = Math.floor(gi);
       const j = Math.floor(gj);
       const fi = gi - i;

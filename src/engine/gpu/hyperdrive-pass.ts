@@ -1,4 +1,5 @@
 /** @central Bends the finished picture of the world into what the ship sees in hyperdrive. While the ship flies slower than that it holds no texture, draws nothing and costs nothing. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -10,10 +11,10 @@ export interface HyperdrivePass {
   readonly rest: () => void;
 }
 
-export function createHyperdrivePass(device: GPUDevice, frame: GPUBuffer, luts: AtmosphereLuts, seed: number): HyperdrivePass {
+export function createHyperdrivePass(device: GPUDevice, frame: GPUBuffer, luts: AtmosphereLuts, plan: PlanetPlan): HyperdrivePass {
   const label = 'hyperdrive';
-  const pass = createFullscreenPass(device, label, hyperdriveWgsl(seed), SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler', 'color', 'color', 'color']);
-  const farSky = createFullscreenPass(device, 'hyperdrive sky', farSkyWgsl(seed), SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler']);
+  const pass = createFullscreenPass(device, label, hyperdriveWgsl(plan), SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler', 'color', 'color', 'color']);
+  const farSky = createFullscreenPass(device, 'hyperdrive sky', farSkyWgsl(plan), SCENE_FORMAT, ['uniform', 'depth', 'color', 'color', 'sampler']);
   let held: { readonly straight: GPUTexture; readonly sky: GPUTexture } | undefined;
   const rest = (): void => {
     held?.straight.destroy();

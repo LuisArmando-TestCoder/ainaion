@@ -1,4 +1,5 @@
 /** @central Draws the paths and lights of a lesson over a composited view, hidden by whatever stands before them. While no lesson draws anything it records no pass at all. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { renderPipeline } from './late-pipeline.ts';
@@ -33,12 +34,12 @@ export function packTrace({ from, to, wide, strength, paint }: Trace, out: Float
   out.set([...from, wide, ...to, strength, ...paint, 0], index * TRACE_FLOATS);
 }
 
-export function createTracePass(device: GPUDevice, world: WorldResources, seed: number): TracePass {
+export function createTracePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): TracePass {
   const label = 'traces';
   const buffer = device.createBuffer({ label, size: MOST_TRACES * TRACE_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer } }] });
-  const module = device.createShaderModule({ label, code: traceWgsl(seed) });
+  const module = device.createShaderModule({ label, code: traceWgsl(plan) });
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),

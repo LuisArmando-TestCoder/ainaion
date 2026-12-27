@@ -1,4 +1,5 @@
 /** @central How the meadow trees are drawn. A small compute step gives each tree its wind and its sunlight once, and every vertex of that tree uses them. The whole tree leans with its height, neighbouring twigs sway together, leaves flutter about their own root and hanging strands trail behind. Wind changes how far a thing moves and never how fast it beats: a beat is the clock times a constant, or a change of wind would throw every leaf to a new place. Pieces shrink into their root when a band of distance ends, when the lens comes too near, or when they would hide the being, so no leaf ever needs a cut-out and no corner is ever thrown out of the picture, which would drag a shard across it. Only trees around the line from the lens to the being may be drawn see-through, by their own fragment entry. It opens trunks before the being, thins green that hangs right before the lens, and never draws the inner side of wood, so a lens that passes through a trunk sees the forest beyond it and not a wall of bark. FOREST_LOOK holds the tunable parts. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { TREE_MATTERS, TREE_VERTEX, type TreeMatter } from '../../mesh/forest/tree-brush.ts';
 import { FOREST_PAINT } from '../../world/forest-paint.ts';
 import { KINDS, TREE_KINDS } from '../../world/forest.ts';
@@ -10,6 +11,7 @@ import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
+import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
 
@@ -42,6 +44,7 @@ export const FOREST_LOOK = {
   veilTo: 1.75,
   clearsBeing: 0.75,
   clearedBy: 1.5,
+  looksFor: 30,
   glow: { leaf: 1.15, moss: 0.5, strand: 0.75, frond: 0.8, bloom: 0.6 },
   wraps: 0.38,
   detailUntil: 34,
@@ -105,9 +108,9 @@ struct TreeState {
 }
 `;
 
-export function forestStateWgsl(seed: number): string {
+export function forestStateWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
@@ -140,9 +143,9 @@ fn stateOfTrees(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function forestDrawWgsl(seed: number): string {
+export function forestDrawWgsl(plan: PlanetPlan): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${SUN_VISIBILITY_WGSL}
@@ -204,15 +207,12 @@ fn hangOf(swing: f32, along: f32, own: f32, state: TreeState, up: vec3f) -> vec3
   return (pushed + trailing * (0.3 + state.wind.w)) * swing * sqrt(swing) * ${f(FOREST_WIND.hangs)} * 2.0;
 }
 
+${makesRoomWgsl(FOREST_LOOK)}
 fn keptFromSight(root: vec3f, matter: u32) -> f32 {
   if (matter == WOOD) {
     return 1.0;
   }
-  let being = frame.walker.xyz + normalize(frame.walker.xyz) * 0.9 - frame.camera.xyz;
-  let share = clamp(dot(root - frame.camera.xyz, being) / max(dot(being, being), 1e-3), 0.0, 1.0);
-  let aside = distance(root, frame.camera.xyz + being * share);
-  let clears = select(1.0, smoothstep(${f(FOREST_LOOK.clearsBeing)}, ${f(FOREST_LOOK.clearedBy)}, aside), share < 1.0 && dot(being, being) < 900.0);
-  return clears * smoothstep(${f(FOREST_LOOK.goneByLens)}, ${f(FOREST_LOOK.clearOfLens)}, distance(root, frame.camera.xyz));
+  return roomLeftAt(root, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9);
 }
 
 @vertex

@@ -1,4 +1,5 @@
 /** @central Scatters and draws the stone pillars of the open sand on the GPU. The scatter pass decides per cell whether a pillar stands there; the draw pass sweeps five tubes per landmark along curves: shaft, base, capital and fallen drums. Colours come from the palette that rules the sand and melt through the day with it. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { toOklab } from '../../world/colour.ts';
 import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
@@ -6,7 +7,7 @@ import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES, paintOf } from '../../world/palettes.ts';
 import { LANDMARK_GROUND, LANDMARK_LIGHT, LANDMARK_TUBES, PILLAR_FIELD_SALT, PILLARS } from '../../world/sand-landmarks.ts';
 import { SAND_LAND_WGSL } from '../../world/sand-land.ts';
-import { biomeWgsl, BROAD_NORMAL_WGSL } from './biome.wgsl.ts';
+import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -32,15 +33,15 @@ struct LandmarkParams {
 }
 `;
 
-export function landmarkScatterWgsl(seed: number, layout: GrassLayout): string {
+export function landmarkScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${TERRAIN_FIELD_WGSL}
 ${STANDING_SHADOW_WGSL}
-${biomeWgsl(seed)}
-${BROAD_NORMAL_WGSL}
+${biomeWgsl(plan)}
+${broadNormalWgsl(plan.recipe)}
 ${GARDEN_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
@@ -114,11 +115,11 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
 `;
 }
 
-export function landmarkDrawWgsl(seed: number, layout: GrassLayout): string {
+export function landmarkDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   const { layer } = layout;
   const T = LANDMARK_TUBES;
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
 ${LANDMARK_STRUCT}

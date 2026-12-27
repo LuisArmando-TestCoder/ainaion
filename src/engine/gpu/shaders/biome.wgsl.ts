@@ -1,20 +1,16 @@
-import { mountWgsl } from '../../world/mount.ts';
-import { saltFlatWgsl } from '../../world/salt-flat.ts';
-import { sierraWgsl } from '../../world/sierra.ts';
-import { BIOME as B, TERRAIN } from '../../world/terrain-params.ts';
+import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const f = (value: number): string => value.toFixed(6);
 
-export const biomeWgsl = (seed: number): string => `
-${sierraWgsl(seed)}
-${mountWgsl(seed)}
-${saltFlatWgsl(seed)}
+export function biomeWgsl({ recipe: { terrain, biome: B, cover }, seed }: PlanetPlan): string {
+  return `
+${declaredWgsl([...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt], seed)}
 const MEADOW = vec3f(0.12, 0.185, 0.04);
 const MEADOW_SUN = vec3f(0.27, 0.275, 0.06);
 const STRAW = vec3f(0.47, 0.41, 0.17);
-const SNOW_LATITUDE = ${f(TERRAIN.snowLatitude)};
+const SNOW_LATITUDE = ${f(terrain.snowLatitude)};
 const SNOW_BAND = ${f(B.snowBand)};
-const SEA_LEVEL = ${f(TERRAIN.seaLevel)};
+const SEA_LEVEL = ${f(terrain.seaLevel)};
 
 struct Biome {
   rock: f32,
@@ -27,7 +23,7 @@ struct Biome {
 }
 
 fn coldnessAt(up: vec3f, height: f32) -> f32 {
-  return abs(up.y) + ${f(TERRAIN.snowLapse)} * (height - ${f(B.snowReferenceHeight)});
+  return abs(up.y) + ${f(terrain.snowLapse)} * (height - ${f(B.snowReferenceHeight)});
 }
 
 fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
@@ -35,16 +31,16 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
   let up = p / radius;
   let steepness = 1.0 - dot(normal, up);
   let height = radius - PLANET_RADIUS;
-  let rocky = max(max(bareAt(up), mountBareAt(up)), smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
-  let dry = greenedByMount(dryness(up * PLANET_RADIUS, SEED), up);
-  let snowLine = warmedByMount(up) + coldnessAt(up, height) + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
+  let rocky = max(${mostOfWgsl(cover.bare, 'up')}, smoothstep(${f(B.rockSteepStart)}, ${f(B.rockSteepEnd)}, steepness + ${f(B.rockNoise)} * gradientNoise3(p * ${f(B.rockNoiseFrequency)}, SEED + 12u)));
+  let dry = ${reshapedWgsl(cover.dryness, 'dryness(up * PLANET_RADIUS, SEED)', 'up')};
+  let snowLine = ${reshapedWgsl(cover.cold, 'coldnessAt(up, height)', 'up')} + ${f(B.snowNoise)} * gradientNoise3(p * ${f(B.snowNoiseFrequency)}, SEED + 14u);
   let snowy = smoothstep(SNOW_LATITUDE, SNOW_LATITUDE + SNOW_BAND, snowLine) * (1.0 - smoothstep(${f(B.snowSteepStart)}, ${f(B.snowSteepEnd)}, steepness));
   let edge = ${f(B.edgeNoise)} * (gradientNoise3(p * ${f(B.edgeNoiseFrequency)}, SEED + 17u) + ${f(B.edgeDetail)} * gradientNoise3(p * ${f(B.edgeDetailFrequency)}, SEED + 18u));
   let green = 1.0 - smoothstep(${f(B.meadowDryStart)}, ${f(B.meadowDryEnd)}, dry + edge);
   let tundra = smoothstep(SNOW_LATITUDE - ${f(B.tundraBand)}, SNOW_LATITUDE - ${f(B.tundraGap)}, snowLine);
   let bare = (1.0 - rocky) * (1.0 - snowy);
   let open = bare * (1.0 - tundra);
-  let salt = saltOn(up);
+  let salt = ${mostOfWgsl(cover.salt, 'up')};
   let others = 1.0 - salt;
   return Biome(
     salt + others * (rocky + bare * tundra),
@@ -63,8 +59,9 @@ fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
   return mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)));
 }
 `;
+}
 
-export const BROAD_NORMAL_WGSL = `
+export const broadNormalWgsl = ({ biome }: PlanetRecipe): string => `
 fn surfaceAlong(direction: vec3f) -> vec3f {
   return direction * (PLANET_RADIUS + terrainHeight(direction));
 }
@@ -77,7 +74,7 @@ fn broadNormal(p: vec3f) -> vec3f {
   }
   let east = normalize(cross(helper, up));
   let north = cross(up, east);
-  let reach = ${f(B.slopeSpan)} / PLANET_RADIUS;
+  let reach = ${f(biome.slopeSpan)} / PLANET_RADIUS;
   let across = surfaceAlong(normalize(up + east * reach)) - surfaceAlong(normalize(up - east * reach));
   let along = surfaceAlong(normalize(up + north * reach)) - surfaceAlong(normalize(up - north * reach));
   let normal = normalize(cross(across, along));

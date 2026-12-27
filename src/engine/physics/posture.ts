@@ -12,7 +12,7 @@ import { HANG, lastsFor, type Hold } from './hanging.ts';
 import { centreOf, leapMotion } from './leaping.ts';
 import { SLIDE } from './sliding.ts';
 import { PARKOUR } from './parkour.ts';
-import { GRAVITY, upOf, type Ground, type WalkerState } from './walker.ts';
+import { gravityOf, upOf, type Ground, type WalkerState } from './walker.ts';
 
 const CLOSE_TO_THE_GROUND = 0.3;
 
@@ -37,11 +37,12 @@ function groundInFlight(under: FootGround): FootGround {
   };
 }
 
-export function slideMotion({ skid, leap }: Pick<WalkerState, 'skid' | 'leap'>): SlideMotion {
-  return { lead: skid.lead, dig: skid.dig, edge: skid.edge / SLIDE.grip, aside: skid.aside / GRAVITY, ahead: skid.ahead / GRAVITY, sunk: Math.max(0, -centreOf(leap)) };
+export function slideMotion({ skid, leap }: Pick<WalkerState, 'skid' | 'leap'>, ground: Pick<Ground, 'gravity'>): SlideMotion {
+  const gravity = gravityOf(ground);
+  return { lead: skid.lead, dig: skid.dig, edge: skid.edge / SLIDE.grip, aside: skid.aside / gravity, ahead: skid.ahead / gravity, sunk: Math.max(0, -centreOf(leap)) };
 }
 
-export const slidingHeadTurn = (walker: WalkerState): number => slidingYaw(slideMotion(walker)) * SLIDING.headTurnsBack * smoothstep(0, 1, walker.slide);
+export const slidingHeadTurn = (walker: WalkerState, ground: Pick<Ground, 'gravity'>): number => slidingYaw(slideMotion(walker, ground)) * SLIDING.headTurnsBack * smoothstep(0, 1, walker.slide);
 
 export function acrobaticsOf(walker: WalkerState): Acrobatics {
   const rising = Math.max(-1, Math.min(1, -walker.fallSpeed / PARKOUR.jump.speed));
@@ -69,7 +70,7 @@ export function worldTarget(walker: WalkerState, ground: Ground, lean: Lean = UP
   const underFeet = walker.leap.stage === 'flying' ? groundInFlight(around) : around;
   const walking = blendedPose(targetPose(walker.phase, walker.speed, underFeet, lean, seconds), swimPose(walker.phase), walker.swim);
   const upright = leapt(walking, leapMotion(walker.leap), underFeet);
-  const low = walker.slide > 0 ? blendedPose(upright, slidden(slideMotion(walker), underFeet), smoothstep(0, 1, walker.slide)) : upright;
+  const low = walker.slide > 0 ? blendedPose(upright, slidden(slideMotion(walker, ground), underFeet), smoothstep(0, 1, walker.slide)) : upright;
   const local = acrobatic(low, acrobaticsOf(walker));
   return Object.fromEntries(JOINTS.map((joint) => [joint, toWorld(local[joint])])) as BodyPose;
 }

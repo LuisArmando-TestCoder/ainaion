@@ -1,4 +1,5 @@
 /** @central The look of every puff: smoke and dust are round clouds lit by the sun from their own side, torn at the rim by noise that climbs with them; flames and engine jets are long tongues of light; sparks and streaks are never thinner than a pixel. Colour is already weighed by cover, so smoke hides what is behind it and light only adds. */
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PUFF_KINDS, type PuffKind } from '../../life/plumes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { PIXEL_ANGLE_WGSL } from './pixel-angle.wgsl.ts';
@@ -23,9 +24,9 @@ export const PUFF_FLOATS = 12;
 const isKind = (kind: PuffKind): string => `kind == ${PUFF_KINDS.indexOf(kind)}u`;
 const L = PLUME_LOOK;
 
-export function plumeWgsl(seed: number, near: number): string {
+export function plumeWgsl(plan: PlanetPlan, near: number): string {
   return `
-${commonWgsl(seed)}
+${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PIXEL_ANGLE_WGSL}
 struct Puff {

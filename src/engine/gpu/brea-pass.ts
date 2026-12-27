@@ -1,4 +1,5 @@
 /** @central Draws brea and its smoke in black over a composited view, reading the scene's depth to lie on the ground and to pass behind things. */
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { BREA_LOOK, breaWgsl, RIBBON_VERTICES } from './shaders/brea.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
@@ -35,8 +36,8 @@ export interface BreaPass {
 const CUBE_VERTICES = 36;
 const DARKENS: GPUBlendState = { color: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 
-export function createBreaPass(device: GPUDevice, world: WorldResources, seed: number): BreaPass {
-  const module = device.createShaderModule({ label: 'brea', code: breaWgsl(seed, MOST_BLOTS) });
+export function createBreaPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): BreaPass {
+  const module = device.createShaderModule({ label: 'brea', code: breaWgsl(plan, MOST_BLOTS) });
   const buffer = device.createBuffer({ label: 'brea blots', size: MOST_BLOTS * BLOT_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
   const layout = device.createBindGroupLayout({

@@ -32,6 +32,24 @@ A small self-made WebGPU engine and a contemplative walk across a hex-voxel dune
 - Whoever comes back in the same browser goes on where they were. `src/app/life-keep` keeps the being, its belongings, the hour, the giants, sanctuaries, boats, planks, pits, the great ship and the switches; `life.ts` holds every part with its guard, and `life-parts.ts` the order in which they are put back. To keep something new, give its owner a `record` and a `resume` of plain data and add the part and its guard there. A part that no longer fits is left out, so an old record never stops the world. `Recomenciar` forgets it all. `npm run verify:coming-back` leaves, reloads and compares.
 - `?seed=N` in the page URL builds a different planet. The same seed always builds the same planet.
 
+## Planets
+
+The engine knows no planet by name. A planet is one file of code in `src/engine/world/planets`, a `PlanetRecipe` (`src/engine/world/planet-recipe.ts`):
+
+- `shape`, `terrain` and `biome` are tables of numbers.
+- `landforms` is a list of functions laid over the wild ground, in the order in which they are written. `cover` holds lists for bare rock, dryness, cold and salt.
+- Each function is a `twin(name, measure, wgsl)`: `measure` for walking, `wgsl` for drawing. A form only one planet has lives beside that planet's recipe, and no other planet loads it.
+- `mechanics` says how things fall. `planetGround` hands gravity, sea level and size to whatever moves.
+
+`buildPlanet(seed, recipe)` grows the planet, and every pass and shader takes a `PlanetPlan` (`{ recipe, seed }`). To make a new planet, write its recipe and give it to `buildPlanet`; `tests/support/strange-planet.ts` is a small whole one.
+
+What plants share stands apart from any planet: `plantMotionWgsl(gait)` (wind, and stepping aside for the being), `makesRoomWgsl(look)` (leaves that open between the eyes and the being), and `createSpacing()` (no plant or tree stands in another).
+
+Every biome declares its rules before anything is placed (`BiomeRules` in `src/engine/world/placement-rules.ts`, under `biomes` in the recipe): which biomes it `borders`, and for each element its `room`, the ground that `suits` it, what it `touches`, what it `keepsFrom` and which host it `needs`. `sowBiome` places by them, `problemsOf` names rules that contradict each other, and `collisionsIn` names whatever collides, also when other code placed it. A new biome gets a test with the last two, like `tests/placement-rules.test.ts`.
+
+- `npm run verify:same -- <commit> --gpu` proves that a change left the first planet alone: its ground, cover, movement and shaders against that commit.
+- `tests/any-planet.test.ts` grows a planet unlike the first, and fails when one more engine file leans on the first planet's numbers. `tests/support/first-planet-only.ts` lists those that still do; it may only shrink.
+
 ## Words on the screen
 
 Orbitron (`--signs`) sets the short signs that lie over the world, and Lexend (`--reads`) sets everything that is read: hints, lessons, the menu and the laboratory. `scripts/page-look.mjs` writes both into every page. Letters have no shadow; over the world they lie on the menu's liquid glass: a sign carries `data-glass="card" data-sign`, and the finish pass bends and softens the world only where a sign is. No button opens the menu: Esc does, or a tap on the hour, and a tap on the clock closes it. `tests/words-on-screen.test.ts` holds all of this.
