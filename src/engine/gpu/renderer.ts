@@ -6,7 +6,7 @@ import type { TreeSite } from '../world/glow-tree.ts';
 import type { GroundMap } from '../world/ground-map.ts';
 import { createButterflyPass } from './butterfly-pass.ts';
 import { type Planet, surfaceRadius } from '../world/planet.ts';
-import { dot, length as metres, normalize, scale } from '../math/vec3.ts';
+import { add, dot, length as metres, normalize, scale } from '../math/vec3.ts';
 import type { GiantAsset } from '../life/giant/rig.ts';
 import type { Passage } from '../world/portal.ts';
 import type { Rocks } from '../world/rocks.ts';
@@ -26,7 +26,9 @@ import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootLoad } from '../mesh/roots/root-load.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
+import { surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
+import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
 import type { Whale } from '../world/space-whale.ts';
 import { createRowboatPass } from './rowboat-pass.ts';
@@ -59,7 +61,7 @@ import { auroraOver } from '../world/aurora.ts';
 import { createEmberDusk } from '../world/ember-dusk.ts';
 import { SEA_RADIUS } from '../world/sanctuary-site.ts';
 import { shareInHall } from '../world/shrine.ts';
-import { midnightOver } from '../world/midnight-look.ts';
+import { MIDNIGHT_LOOK, type MidnightLight, midnightIn, midnightOver, midnightReign } from '../world/midnight-look.ts';
 import { skyLightOver } from '../world/sky-light.ts';
 import { meadowUnder } from '../world/biome.ts';
 import { impressionOver } from '../world/impressionism.ts';
@@ -195,7 +197,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const works = part('mountain works', () => createMountainWorksPass(device, world, seed, worksShelf));
   const bookShelf = createBookShelf(device, noise);
   const caves = part('caves', () => createCavePass(device, world, noise, ways.caves.view, ways.caves.works, bookShelf, seed));
-  const roots = part('stone roots', () => createRootsPass(device, world, noise, ways.roots));
+  const { across, up: overRoots, inward } = ways.roots.space;
+  const [jovesX, jovesY, jovesZ] = ROOTS_LOOK.jove.globe.toward;
+  const towardJove = normalize(add(scale(across, jovesX), add(scale(overRoots, jovesY), scale(inward, jovesZ))));
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, ways.roots));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, seed, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, seed, masses, inhabitants.giant, inhabitants.medusas));
@@ -247,6 +252,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     frameData.set(values, FRAME.offsets[name]);
   };
 
+  const rootsMidnight = ({ lands, outdoors }: SurfaceLight, { camera, sun }: FrameView): MidnightLight => midnightIn(lands, MIDNIGHT_LOOK.strength * midnightReign(normalize(camera), sun) * outdoors, towardJove);
+
   const describe = (view: FrameView, output: GPUTexture): void => {
     const lens = offsetLens(view, offset);
     put('viewProjection', lens.viewProjection);
@@ -259,7 +266,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     const impression = impressionOver(view.camera, view.sun, planet.seed);
     put('lightTint', [...impression.light, impression.veil]);
     put('shadeTint', [...impression.shade, impression.snow]);
-    const midnight = midnightOver(view.camera, view.centre, view.sun, planet.seed);
+    const among = hasArrived('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
+    const midnight = among ? rootsMidnight(surfaceLight(among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
     put('midnightDark', [...midnight.dark, midnight.strength * (1 - shareInHall(shrines, view.camera))]);
     put('midnightMiddle', [...midnight.middle, midnight.flare]);
     put('midnightPale', [...midnight.pale, 0]);
@@ -382,7 +390,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     render: (asked, output, skipped = new Set(), veil) => {
       const view = hasArrived('hyperdrive') ? asked : { ...asked, rush: AT_REST };
       const seen = hasArrived('caves') ? view.caves?.seenFrom(view.camera, view.walker) : undefined;
-      const isAmongRoots = hasArrived('stone roots') && view.roots?.seenFrom(view.camera, view.walker) !== undefined;
+      const among = hasArrived('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
+      const surface = among && surfaceLight(among.eye);
+      const isAmongRoots = among !== undefined;
       const isLandShown = !(seen || isAmongRoots) || view.window !== undefined;
       const runs: Runs = (name) => {
         stopwatch.part(name);
@@ -391,9 +401,10 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       stopwatch.wind(isTimed);
       frameIndex += 1;
       offset = offsetInView(frameIndex, output.width, output.height);
-      const isSunless = seen !== undefined || isAmongRoots || view.white !== undefined;
-      const aboveGround = metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, shareInHall(shrines, view.camera)), meadow: isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, shareInHall(shrines, view.camera)), tree: { base: treeSite.base, rage: isSunless ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const isSunless = seen !== undefined || view.white !== undefined;
+      const aboveGround = surface ? surface.metresUp : metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
+      const sheltered = surface ? 1 - surface.open : shareInHall(shrines, view.camera);
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow: isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {

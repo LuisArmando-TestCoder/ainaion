@@ -6,7 +6,13 @@ import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
 import { GORGE, SALAR } from '../../world/roots/gorge.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
-import { SCREEN_WGSL } from './screen.wgsl.ts';
+import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
+import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
+import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
+import { SKY_WGSL } from './common.wgsl.ts';
+import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
+import { SKY } from './sea-surface.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -17,6 +23,10 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'being', type: 'vec4f' },
   { name: 'chiselTip', type: 'vec4f' },
   { name: 'chiselWay', type: 'vec4f' },
+  { name: 'sunWay', type: 'vec4f' },
+  { name: 'sunAcross', type: 'vec4f' },
+  { name: 'sunlight', type: 'vec4f' },
+  { name: 'skyFill', type: 'vec4f' },
 ]);
 
 export const ROOTS_LOOK = {
@@ -27,13 +37,15 @@ export const ROOTS_LOOK = {
   tips: [0.17, 0.27, 0.075],
   mossFrom: 0.38,
   mossTo: 0.72,
-  mist: { deep: [1.02, 0.7, 0.47], high: [0.4, 0.235, 0.2], night: 0.1, metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
+  mist: { deep: [1.02, 0.7, 0.47], high: [0.4, 0.235, 0.2], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, film: 0.86, seams: 70, steps: 28 },
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
+  sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
+  rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   jove: {
     hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
-    globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95 },
+    globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
     spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
     haze: { gain: 0.34, tall: 0.09 },
     cream: [1.5, 1.22, 0.9],
@@ -80,12 +92,44 @@ fn grainAt(p: vec3f) -> f32 {
 fn mistToward(way: vec3f) -> vec3f {
   let low = (1.0 - smoothstep(-0.55, 0.75, way.y));
   let ahead = 0.5 + 0.5 * dot(way, ${vec3([...ROOTS_LOOK.light])});
-  return mix(${vec3([...mist.high])}, ${vec3([...mist.deep])}, low) * (0.72 + 0.42 * ahead) * roots.across.w;
+  return mix(${vec3([...mist.high])}, ${vec3([...mist.deep])}, low) * (0.72 + 0.42 * ahead) * roots.across.w * mix(${vec3([...mist.moonlit])}, vec3f(1.0), smoothstep(0.1, 0.4, roots.across.w));
 }
 
 fn litByMist(n: vec3f, open: f32) -> vec3f {
   let behind = max(0.25 + 0.75 * dot(n, ${vec3([...ROOTS_LOOK.light])}), 0.0);
   return (mistToward(n) * 0.62 + ${vec3([...mist.deep])} * behind * 0.55 * roots.across.w) * mix(0.22, 1.0, open * open);
+}
+
+fn gapsBefore(local: vec3f, metres: f32) -> f32 {
+  let q = vec2f(dot(local, roots.sunAcross.xyz), dot(local, cross(roots.sunWay.xyz, roots.sunAcross.xyz))) * 6.2831853 / metres;
+  let weave = sin(q.x + 1.7 * sin(q.y * 0.53 + 0.4)) + sin(q.y * 1.13 + 1.4 * sin(q.x * 0.41)) + 0.6 * sin((q.x + q.y) * 2.3 + sin(q.x * 1.7));
+  return smoothstep(-0.15, 0.95, weave);
+}
+
+fn sunAt(local: vec3f) -> f32 {
+  let sun = roots.sunWay.xyz;
+  if (roots.sunlight.w <= 0.0 || sun.y <= 0.0) {
+    return 0.0;
+  }
+  let lean = sun.xz / max(sun.y, ${f(ROOTS_LOOK.sun.lowest)});
+  let onTop = smoothstep(${f(GORGE.rim - 14)}, ${f(GORGE.rim - 8)}, local.y);
+  let leaves = abs(local.x + lean.x * max(${f(GORGE.rim)} - local.y, 0.0));
+  let walls = mix(1.0 - smoothstep(${f(GORGE.half - 18)}, ${f(GORGE.half + 14)}, leaves), 1.0, onTop);
+  if (walls <= 0.0) {
+    return 0.0;
+  }
+  let canopy = gapsBefore(local, ${f(ROOTS_LOOK.sun.gaps)});
+  let covered = (1.0 - saltAt(local.xz)) * smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 20)}, abs(local.x)) * (1.0 - smoothstep(${f(ROOTS_LOOK.sun.canopy - 10)}, ${f(ROOTS_LOOK.sun.canopy + 4)}, local.y));
+  let arches = mix(1.0, gapsBefore(local, ${f(ROOTS_LOOK.sun.archGaps)}), ${f(ROOTS_LOOK.sun.archesHide)} * smoothstep(${f(GORGE.rim)}, ${f(GORGE.rim - 60)}, local.y));
+  return walls * mix(arches, canopy, covered * onTop);
+}
+
+fn skyOver(local: vec3f) -> f32 {
+  return smoothstep(${f(GORGE.rim - ROOTS_LOOK.sun.opens[0])}, ${f(GORGE.rim - ROOTS_LOOK.sun.opens[1])}, local.y);
+}
+
+fn litFromAbove(n: vec3f, local: vec3f, open: f32) -> vec3f {
+  return roots.sunlight.rgb * max(dot(n, roots.sunWay.xyz), 0.0) * sunAt(local) * open * open + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local) * open;
 }
 
 fn caveGlow(local: vec3f) -> vec3f {
@@ -177,7 +221,8 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
   let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
-  let outside = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
+  let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt);
+  let outside = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
@@ -235,7 +280,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
   let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), select(caveGlow(tuft.at.xyz), ${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0)), roots.inward.w > 0.0), select(1.0, dayUnderground(tuft.own.z), roots.inward.w > 0.0));
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), select(caveGlow(tuft.at.xyz) + litFromAbove(vec3f(0.0, 1.0, 0.0), tuft.at.xyz, 1.0) * ${f(ROOTS_LOOK.sun.onGrass)}, ${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0)), roots.inward.w > 0.0), select(1.0, dayUnderground(tuft.own.z), roots.inward.w > 0.0));
 }
 
 @fragment
@@ -255,7 +300,19 @@ ${ROOTS_COMMON_WGSL}
 @group(1) @binding(1) var sceneDepth: texture_depth_2d;
 ${SCREEN_WGSL}
 ${WORLD_WGSL}
+${SKY_WGSL}
+${ATMOSPHERE_MEDIA_WGSL}
+@group(1) @binding(2) var transmittanceLut: texture_2d<f32>;
+@group(1) @binding(3) var multiScatteringLut: texture_2d<f32>;
+@group(1) @binding(4) var lutSampler: sampler;
+${ATMOSPHERE_LOOKUP_WGSL}
+${AIR_MARCH_WGSL}
+${EVENING_SKY_WGSL}
+${MIDNIGHT_WGSL}
+${INTERLEAVED_WGSL}
 ${BLACK_HOLE_WGSL}
+
+const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
 
 fn billows(p: vec3f) -> f32 {
   let warp = vec3f(grainAt(p * 0.31), grainAt(p.zxy * 0.31 + 0.4), grainAt(p.yzx * 0.31 + 0.7)) - 0.5;
@@ -277,9 +334,9 @@ fn starsToward(way: vec3f) -> f32 {
   return select(0.0, near * (0.2 + f32((own >> 8u) & 0xffu) / 255.0), (own & 0xffu) < 3u);
 }
 
-fn plainToward(way: vec3f, height: f32, sky: vec3f) -> vec4f {
+fn plainToward(way: vec3f, rise: f32, height: f32, sky: vec3f) -> vec4f {
   let bends = height / 5200.0;
-  let drop = -way.y - sqrt(2.0 * max(bends, 0.0)) * 0.25;
+  let drop = -rise - sqrt(2.0 * max(bends, 0.0)) * 0.25;
   if (height <= 0.0 || drop <= 0.0) {
     return vec4f(0.0);
   }
@@ -289,7 +346,8 @@ fn plainToward(way: vec3f, height: f32, sky: vec3f) -> vec4f {
   let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
   let paint = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, smoothstep(0.3, 0.7, tone));
   let isSalt = saltAt(spot);
-  let lit = mix(paint * mistToward(vec3f(0.0, 1.0, 0.0)) * 1.6, sky * ${f(ROOTS_LOOK.salt.film)} + 0.03, isSalt);
+  let day = mistToward(vec3f(0.0, 1.0, 0.0)) * 1.6 + roots.sunlight.rgb * max(roots.sunWay.y, 0.0) * 0.7 + roots.skyFill.rgb;
+  let lit = mix(paint * day, mix(${vec3([...ROOTS_LOOK.salt.white])} * (0.5 * roots.across.w + roots.sunlight.rgb * max(roots.sunWay.y, 0.0) * ${f(ROOTS_LOOK.sun.onSalt)} + roots.skyFill.rgb * 0.5), sky, 0.62), isSalt);
   return vec4f(mix(lit, sky, 1.0 - exp(-metres / 2600.0)), smoothstep(0.0, 0.004, drop) * onPlain);
 }
 
@@ -317,10 +375,10 @@ fn joveGlobe(way: vec3f, seconds: f32) -> vec4f {
   let poles = mix(bands, ${vec3([...jove.umber])} * 1.3, smoothstep(0.62, 0.95, abs(up)));
   let ringed = mix(poles, ${vec3([...jove.cream])}, 0.7 * smoothstep(1.45, 1.1, eye));
   let spotted = mix(ringed, vec3f(0.72, 0.22, 0.1) * (1.0 + fine), smoothstep(1.02, 0.8, eye));
-  let sun = dot(normal, normalize(${vec3([...jove.globe.sun])}));
+  let sun = dot(normal, normalize(roots.sunWay.xyz + 0.9 * normalize(${vec3([...jove.globe.sun])})));
   let lit = smoothstep(-0.08, 0.75, sun) + 0.012;
   let limb = pow(max(1.0 - out * out, 0.0), 0.22);
-  return vec4f(max(spotted, vec3f(0.0)) * lit * limb * ${f(jove.globe.gain)}, smoothstep(1.0, 0.996, out));
+  return vec4f(max(spotted, vec3f(0.0)) * lit * limb * ${f(jove.globe.gain)}, smoothstep(1.0, 0.992, out));
 }
 
 fn holeToward(way: vec3f, seconds: f32) -> HoleSky {
@@ -368,15 +426,31 @@ fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   return vec4f(light, share);
 }
 
-fn hazeToward(way: vec3f) -> vec3f {
-  return ${vec3([...jove.salmon])} * ${f(jove.haze.gain)} * exp(-abs(way.y) / ${f(jove.haze.tall)}) * roots.across.w;
+fn hazeToward(rise: f32) -> vec3f {
+  return ${vec3([...jove.salmon])} * ${f(jove.haze.gain)} * exp(-abs(rise) / ${f(jove.haze.tall)}) * roots.across.w;
 }
 
-fn heavenToward(way: vec3f) -> vec3f {
+fn sunDisc(direction: vec3f, evening: f32) -> vec3f {
+  let disc = smoothstep(0.99955, 0.9998, dot(direction, frame.sun.xyz)) * 60.0 * frame.sun.w;
+  let reddened = roots.sunlight.rgb / max(max(roots.sunlight.r, max(roots.sunlight.g, roots.sunlight.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
+  return SUN_COLOR * disc * mix(vec3f(1.0), reddened * reddened, evening);
+}
+
+fn heavenToward(direction: vec3f) -> vec3f {
+  let way = rootsWay(direction);
+  let up = normalize(frame.camera.xyz);
+  let rise = dot(direction, up);
   let hole = holeToward(way, frame.camera.w);
   let globe = joveGlobe(way, frame.camera.w);
-  let beyond = starsToward(way) * hole.passes + hole.light * ${f(jove.hole.gain)};
-  return mix(beyond, globe.rgb, globe.a) + hazeToward(way);
+  let place = up * (PLANET_RADIUS + 2.0);
+  let toward = normalize(direction + up * max(0.004 - rise, 0.0));
+  let evening = eveningShare(place, frame.sun.xyz);
+  var air = marchAtmosphere(place, toward, SKY_FARTHEST, frame.sun.xyz, 0.5);
+  air.light = mix(air.light, eveningSky(toward, up, frame.sun.xyz), evening);
+  let faint = starsToward(way) * hole.passes * (1.0 - smoothstep(0.01, 0.12, dot(air.light, vec3f(0.2126, 0.7152, 0.0722))));
+  let beyond = faint + hole.light * ${f(jove.hole.gain)} + sunDisc(direction, evening) * hole.passes;
+  let thin = 1.0 - ${f(jove.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, rise);
+  return mix(beyond, globe.rgb * mix(1.0, ${f(jove.globe.brighterByDay)}, roots.across.w), globe.a) * air.transmittance + air.light * thin + hazeToward(rise) * (1.0 - 0.7 * roots.across.w);
 }
 
 fn rootsLocal(world: vec3f) -> vec3f {
@@ -397,19 +471,36 @@ fn bankOver(eye: vec3f, there: vec3f, metres: f32) -> vec4f {
     let cloud = smoothstep(0.3, 0.75, grainAt((p + drift) * vec3f(0.011, 0.03, 0.011)));
     thick += exp(-max(p.y - ${f(ROOTS_LOOK.bank.over)}, 0.0) / ${f(ROOTS_LOOK.bank.tall)}) * (0.25 + 1.5 * cloud) * (1.0 - 0.85 * saltAt(p.xz)) / 5.0;
   }
-  return vec4f(${vec3([...ROOTS_LOOK.bank.colour])} * roots.across.w, (1.0 - exp(-thick * metres / ${f(ROOTS_LOOK.bank.metres)})) * onPlain);
+  return vec4f(${vec3([...ROOTS_LOOK.bank.colour])} * roots.across.w * 0.6 + roots.skyFill.rgb * 0.7 + roots.sunlight.rgb * max(roots.sunWay.y, 0.0) * 0.06, (1.0 - exp(-thick * metres / ${f(ROOTS_LOOK.bank.metres)})) * onPlain);
+}
+
+fn raysThrough(direction: vec3f, metres: f32, jitter: f32) -> vec3f {
+  if (roots.sunlight.w <= 0.0) {
+    return vec3f(0.0);
+  }
+  let far = min(metres, ${f(ROOTS_LOOK.rays.reach)});
+  let there = rootsLocal(frame.camera.xyz + direction * far);
+  let stride = far / ${f(ROOTS_LOOK.rays.steps)};
+  var lit = 0.0;
+  for (var step = 0; step < ${ROOTS_LOOK.rays.steps}; step++) {
+    let p = mix(roots.eye.xyz, there, (f32(step) + jitter) / ${f(ROOTS_LOOK.rays.steps)});
+    let bank = exp(-max(p.y - ${f(ROOTS_LOOK.rays.settlesOver)}, 0.0) / ${f(ROOTS_LOOK.rays.tall)}) * (1.0 - 0.85 * saltAt(p.xz));
+    lit += sunAt(p) * mix(${f(ROOTS_LOOK.rays.below)}, ${f(ROOTS_LOOK.rays.thick)}, smoothstep(${f(GORGE.rim - 30)}, ${f(GORGE.rim)}, p.y)) * bank;
+  }
+  let facing = max(dot(direction, frame.sun.xyz), 0.0);
+  return roots.sunlight.rgb * lit * stride * (${f(ROOTS_LOOK.rays.around)} + ${f(ROOTS_LOOK.rays.toward)} * pow(max(facing, 0.0), ${f(ROOTS_LOOK.rays.narrow)}));
 }
 
 fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
-  let wet = smoothstep(0.62, 0.95, saltAt(local.xz)) * (1.0 - smoothstep(0.12, 0.3, abs(local.y - ${f(SALAR.level)})));
+  let far = distance(frame.camera.xyz, world);
+  let wet = smoothstep(0.62, 0.95, saltAt(local.xz)) * (1.0 - smoothstep(0.12 + far * 0.0012, 0.3 + far * 0.0024, abs(local.y - ${f(SALAR.level)})));
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
   if (wet <= 0.0 || isBeing) {
     return under;
   }
   let up = normalize(world);
   let mirrored = reflect(direction, up);
-  var seen = heavenToward(rootsWay(mirrored));
-  let far = distance(frame.camera.xyz, world);
+  var seen = heavenToward(mirrored);
   var reach = 0.25 + far * 0.02;
   for (var step = 0; step < ${ROOTS_LOOK.salt.steps}; step++) {
     let clip = frame.viewProjection * vec4f(world + mirrored * reach, 1.0);
@@ -422,7 +513,7 @@ fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f
     if (depth > at.z) {
       let met = unproject(at.xy, depth);
       let behind = distance(frame.camera.xyz, world + mirrored * reach) - distance(frame.camera.xyz, met);
-      if (length(met) > length(world) + 0.12 + far * 0.004 && behind < 0.5 + far * 0.012 + reach * 0.35) {
+      if (length(met) > length(world) + 0.12 + far * 0.008 && behind < 0.5 + far * 0.012 + reach * 0.35) {
         seen = textureLoad(sceneColor, spot, 0).rgb;
         break;
       }
@@ -446,17 +537,23 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   }
   let mist = mistOver(direction, metres);
   let way = rootsWay(direction);
+  let jitter = interleaved(at.xy, frame.screen.z % 64.0);
   if (depth <= 0.0) {
-    let haze = hazeToward(way);
-    let plain = plainToward(way, roots.eye.y - ${f(GORGE.rim)}, haze);
-    let sunk = mist.a * smoothstep(0.05, -0.12, way.y);
-    return vec4f(mix(mix(heavenToward(way), mist.rgb, sunk), plain.rgb, plain.a), scene.a);
+    let sky = heavenToward(direction);
+    let rise = dot(direction, normalize(frame.camera.xyz));
+    let plain = plainToward(way, rise, roots.eye.y - ${f(GORGE.rim)}, sky);
+    let sunk = mist.a * smoothstep(0.05, -0.12, rise);
+    let open = mix(mix(sky, mist.rgb, sunk), plain.rgb, plain.a);
+    let isLand = max(sunk, plain.a) > 0.5;
+    return vec4f(atMidnight(open + raysThrough(direction, metres, jitter), direction, metres, !isLand, false), scene.a);
   }
   let world = frame.camera.xyz + direction * metres;
   let local = rootsLocal(world);
   let filmed = saltFilm(scene.rgb, world, local, direction);
   let bank = bankOver(roots.eye.xyz, local, metres);
-  return vec4f(mix(mix(filmed, bank.rgb, bank.a), mist.rgb, mist.a), scene.a);
+  let seen = mix(mix(filmed, bank.rgb, bank.a), mist.rgb, mist.a) + raysThrough(direction, metres, jitter);
+  let isFilm = saltAt(local.xz) > 0.8 && abs(local.y - ${f(SALAR.level)}) < 0.2;
+  return vec4f(atMidnight(seen, direction, metres, false, isFilm), scene.a);
 }
 
 @fragment

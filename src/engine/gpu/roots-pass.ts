@@ -1,18 +1,22 @@
 /** @central Draws the land of stone roots whenever a view's eyes are in it, in place of the whole land: the stone in tiles, nearest first and only as far as the mist lets one see, the grass on the lawns close by, and then the mist itself over everything in one full-screen pass. */
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
-import { distanceBetween, dot } from '../math/vec3.ts';
+import { distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { createJungleDrawer, createJunglePipeline, type JungleDrawer } from './jungle-drawer.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
 import { WRITING_VERTEX_FLOATS, type WritingRun } from '../mesh/cave/writing-mesh.ts';
 import type { ScreenRegion } from '../world/portal.ts';
+import { NIGHT_SKY } from '../world/atmosphere.ts';
+import { SKY_FRAME } from '../world/sky.ts';
+import { sunThroughAir } from '../world/sky-light.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
+import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -24,7 +28,7 @@ import { signPicture } from './sign-picture.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
+export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 interface Pieces {
   readonly vertices: GPUBuffer;
@@ -42,7 +46,7 @@ export interface RootsPass {
   readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, { space, carving }: RootsView): RootsPass {
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, { space, carving }: RootsView): RootsPass {
   const label = 'stone roots';
   const plan = planRoots();
   const { rooms } = plan;
@@ -67,7 +71,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let carvedRevision = -1;
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
+  const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms))], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
@@ -134,7 +138,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const screenOf = (scene: SceneTargets): GPUBindGroup => {
     const known = screens.get(scene);
     if (known) return known;
-    const group = device.createBindGroup({ label: 'root air', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }] });
+    const group = device.createBindGroup({ label: 'root air', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: luts.transmittance.createView() }, { binding: 3, resource: luts.multiScattering.createView() }, { binding: 4, resource: luts.sampler }] });
     screens.set(scene, group);
     return group;
   };
@@ -177,6 +181,19 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       put('inward', [...space.inward, 0]);
       put('eye', [...seen.eye, 0]);
       put('being', [...seen.being, 0]);
+      const sun = view.sun;
+      const up = normalize(view.camera);
+      const height = dot(up, sun);
+      const [across, inward] = [space.across, space.inward].map((axis) => normalize(tangentPart(axis, up))) as [Vec3, Vec3];
+      const turned = (way: Vec3): Vec3 => [dot(way, across), dot(way, up), dot(way, inward)];
+      const light = scale(sunThroughAir(height), view.sunIntensity * smoothstep(...ROOTS_SEEN.sunRises, height));
+      put('sunWay', [...turned(sun), 0]);
+      const pole = tangentPart(SKY_FRAME.axis, sun);
+      const aside = normalize(length(pole) > 0.05 ? pole : tangentPart(up, sun));
+      put('sunAcross', [...turned(aside), 0]);
+      put('sunlight', [...light, Math.max(...light) > 1e-3 ? 1 : 0]);
+      const byDay = smoothstep(-0.25, 0.35, height);
+      put('skyFill', [...NIGHT_SKY.ambient.map((dark, channel) => dark + (ROOTS_SEEN.skyFill[channel]! - dark) * byDay), 0]);
       const { tip, along } = carving.chisel();
       put('chiselTip', [...tip, 0]);
       put('chiselWay', [...along, 0]);

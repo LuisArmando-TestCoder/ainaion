@@ -94,11 +94,13 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let day = roots.across.w;
   let above = vec3f(0.62, 0.5, 0.42) * max(n.y * 0.7 + 0.3, 0.0) * day;
   let through = mistToward(-n) * lets * 0.4;
-  let lit = (litByMist(n, 0.9) + above + through) * shade;
+  let sun = sunAt(in.local);
+  let shone = roots.sunlight.rgb * sun * (max(dot(n, roots.sunWay.xyz), 0.0) + max(-dot(n, roots.sunWay.xyz), 0.0) * lets * 0.45) + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(in.local);
+  let lit = (litByMist(n, 0.9) + above * 0.5 + through + shone) * shade;
   let hue = mix(mix(${vec3([...glows[0]])}, ${vec3([...glows[1]])}, smoothstep(0.35, 0.6, in.own.z)), ${vec3([...glows[2]])}, smoothstep(0.75, 0.9, in.own.z));
-  let shone = select(hue, ${vec3([...glows[0]])}, ${isMatter('leaf')} || ${isMatter('fern')});
+  let glowing = select(hue, ${vec3([...glows[0]])}, ${isMatter('leaf')} || ${isMatter('fern')});
   let touched = exp(-dot(in.local - roots.being.xyz, in.local - roots.being.xyz) / ${f(shines.reach ** 2)});
   let glow = in.paint.x * in.paint.x * (0.45 + 0.55 * in.paint.z) * (mix(${f(shines.night)}, ${f(shines.day)}, day) + ${f(shines.touched)} * touched);
-  return vec4f(paint * lit * 1.35 + shone * glow, 1.0);
+  return vec4f(paint * lit * 1.35 + glowing * glow, 1.0);
 }
 `;

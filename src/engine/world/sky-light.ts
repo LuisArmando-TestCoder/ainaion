@@ -82,6 +82,11 @@ function thicknessToward(origin: Vec3, sun: Vec3): Colour {
   return mapped((channel) => stride * airs.reduce((sum, air) => sum + thicknessOf(air, channel), 0));
 }
 
+export function sunThroughAir(height: number): Colour {
+  const thickness = thicknessToward([0, GROUND + 2, 0], [Math.sqrt(Math.max(0, 1 - height * height)), height, 0]);
+  return mapped((channel) => Math.exp(-thickness[channel]!));
+}
+
 function skyToward(direction: Vec3, sun: Vec3): Colour {
   const eye: Vec3 = [0, GROUND + 1, 0];
   const stride = exitOf(eye, direction) / SKY_LIGHT.viewSteps;

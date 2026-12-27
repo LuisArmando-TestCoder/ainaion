@@ -109,9 +109,14 @@ export function midnightOver(eye: Vec3, standing: Vec3, sun: Vec3, seed: number)
   const up = normalize(eye);
   const strength = midnightStrength(up, sun, length(eye) - PLANET.radius - TERRAIN.seaLevel);
   if (strength <= 0) return NO_MIDNIGHT;
-  const shares = leadingLands(landsAround(standing, seed));
+  return midnightIn(landsAround(standing, seed), strength, normalize(tangentPart(TO_SATURN, up)));
+}
+
+export function midnightIn(lands: LandShares, strength: number, toward: Vec3): MidnightLight {
+  if (strength <= 0) return NO_MIDNIGHT;
+  const shares = leadingLands(lands);
   const [dark, middle, pale] = inksOf(shares);
-  return { strength, dark, middle, pale, flare: shares.meadow, toward: normalize(tangentPart(TO_SATURN, up)) };
+  return { strength, dark, middle, pale, flare: shares.meadow, toward };
 }
 
 const f = (value: number): string => value.toFixed(4);
