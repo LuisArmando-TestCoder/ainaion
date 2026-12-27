@@ -11,6 +11,7 @@ import { joinedWriting } from '../script/flat-ink.ts';
 import { clueOnRoot, ROOT_CLUE, writeOnRoot } from '../../world/clues/clue-walls.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { withBenches } from './room-bench.ts';
+import { type Jungle, sowJunglePatiently } from './jungle-sown.ts';
 import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-mesh.ts';
 import { type Lawn, lawnUnder } from './root-tufts.ts';
 import { growStrandsPatiently, type Strands } from './root-strands.ts';
@@ -34,6 +35,7 @@ export interface RootLoad {
   readonly writing: WritingMesh;
   readonly strands: Strands;
   readonly afar: Strands;
+  readonly jungle: Jungle;
 }
 
 function* dressedPatiently({ stone }: RootShape, { corners, normals }: RootSolid): Patient<ArrayBuffer> {
@@ -112,8 +114,9 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const { at } = clueOnRoot(shape.plan);
   const writing = joinedWriting([...written, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
   const strands = yield* growStrandsPatiently(shape, solid);
+  const jungle = yield* sowJunglePatiently(solid, shape.plan.climb.points.map(({ at }) => at));
   const signs = yield* bakeSignsPatiently();
-  return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) }, vertices, tiles, signs, writing, strands, afar };
+  return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) }, vertices, tiles, signs, writing, strands, afar, jungle };
 }
 
-export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar }: RootLoad): ArrayBuffer[] => [afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];
+export const rootBuffersOf = ({ skin, vertices, signs, writing, strands, afar, jungle }: RootLoad): ArrayBuffer[] => [jungle.rows.buffer, jungle.trunks.buffer, afar.vertices, afar.triangles.buffer, strands.vertices, strands.triangles.buffer, ...signs.copies.map(({ buffer }) => buffer), writing.vertices.buffer as ArrayBuffer, skin.corners.buffer, skin.triangles.buffer, vertices];

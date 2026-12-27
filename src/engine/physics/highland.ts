@@ -4,6 +4,7 @@ import { ROOT_GROUND, type RootGround } from '../world/roots/root-ground.ts';
 import { RIFT, riftMound, riftOnLand, riftSill } from '../world/roots/rift.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE, type RootSpace } from '../world/roots/root-space.ts';
+import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
@@ -11,7 +12,7 @@ import type { Ground, WalkerState } from './walker.ts';
 export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
-  readonly open: (ground: RootGround) => void;
+  readonly open: (ground: RootGround, trunks?: Trunks) => void;
   readonly isOpen: () => boolean;
   readonly attend: (position: Vec3) => void;
   readonly leave: () => void;
@@ -78,6 +79,7 @@ export function createHighland(space: RootSpace): Highland {
     return isInDoorway ? raised : Math.max(land, raised);
   };
   let ground: RootGround | undefined;
+  let trunks: Trunks = layTrunks(new Float32Array());
   let here: Vec3 = space.up;
   let isInside = false;
 
@@ -87,14 +89,17 @@ export function createHighland(space: RootSpace): Highland {
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
     if (isPast(x, z)) return { radius: radius + level + wall };
+    const [fromX, , fromZ] = space.localOf(standing);
+    if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const isUnderfoot = dot(up, normalize(standing)) > nearby;
     const top = ground?.topUnder(x, z, level, isUnderfoot ? underfoot : ROOT_GROUND.headroom);
     return { radius: radius + (top ?? (z < 1.5 ? 0 : min[1])) };
   };
 
   return {
-    open: (laid) => {
+    open: (laid, grown) => {
       ground = laid;
+      if (grown) trunks = grown;
     },
     isOpen: () => ground !== undefined,
     attend: (position) => {
@@ -141,6 +146,7 @@ export function createHighland(space: RootSpace): Highland {
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;
+          if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return (step - 1) / steps;
           if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return (step - 1) / steps;
         }
         return 1;

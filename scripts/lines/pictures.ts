@@ -60,6 +60,18 @@ const wood = (): Form => {
   const ground = meadow();
   return joined(ground.form, stood(tree('weeper', 3, { boughs: 5, clumps: 8 }), 1.5, ground, 0.3, -0.12), stood(tree('leaner', 14, { boughs: 4, clumps: 6 }), 1.05, ground, -0.5, 0.3, 1), grassOn(ground, 18, 4, 0.16));
 };
+const jungle = (): Form => {
+  const ground = meadow();
+  const globe = [-0.85, -0.6, -0.3, 0, 0.3, 0.6, 0.85].map((high) => circle([-0.34, 0.72 + 0.4 * high, -0.6], 0.4 * Math.sqrt(1 - high * high), 32, 'y'));
+  const fern = (x: number, z: number, tall: number): Form => {
+    const [footX, footY, footZ] = on(ground, x, z);
+    return joined(strand([[footX, footY, footZ], [footX, footY + tall, footZ]]), ...listed(9, (_, index) => strand(listed(8, (share): Vec3 => {
+      const turn = (TURN * index) / 9;
+      return [footX + Math.cos(turn) * share * tall * 0.8, footY + tall * (1 + 0.45 * Math.sin(2.2 * share) - 0.75 * share * share), footZ + Math.sin(turn) * share * tall * 0.8];
+    }))));
+  };
+  return joined(ground.form, ...globe, stood(tree('crown', 14, { boughs: 5, clumps: 8 }), 1.35, ground, 0.34, -0.1), fern(-0.42, 0.3, 0.42), fern(0.18, 0.62, 0.3), fern(-0.7, -0.15, 0.3), grassOn(ground, 16, 6, 0.14));
+};
 const trail = (): Form => {
   const winding = (z: number): number => 0.34 * Math.sin(2.6 * z + 0.4);
   const ground = groundAt(meadowUp(), { metres: 30, relief: 4, most: 0.1, shaped: (x, z, height) => height - 0.07 * Math.exp(-(((x - winding(z)) / 0.2) ** 2)) });
@@ -374,6 +386,7 @@ export const PICTURES = {
     sierra: () => picture(sierra(), land),
     stairs: () => picture(stairway(), { ...land, pitch: 0.22 }),
     rift: () => picture(stoneRoots(), { pitch: 0.2 }),
+    jungle: () => picture(jungle(), land),
     cave: () => picture(caveMouth(), { pitch: 0.14, sways: true }),
     gallery: () => picture(whiteRooms(), { pitch: 0.06, sways: true }),
     snow: () => picture(snow(), { ...land, seconds: 8 }),

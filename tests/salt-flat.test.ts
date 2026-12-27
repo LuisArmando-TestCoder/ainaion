@@ -4,12 +4,20 @@ import { dot, length, type Mat4, multiply, normalize, perspectiveReversedInfinit
 import { mirrorLens, mirrorShare } from '../src/engine/gpu/salt-mirror.ts';
 import { besideSalt, biomeAt, buildPlanet, flattenedToSalt, gardenSites, isOffSalt, metresFromSaltFlat, mountOf, PLANET, ringAround, saltAt, SALT_FLAT, saltFlatOf, saltFlatWgsl, sierrasOf, surfaceRadius, TERRAIN, WORLD_SEED } from '../src/engine/world/index.ts';
 
-const SEEDS = [WORLD_SEED, 1, 2, 3];
-const planet = buildPlanet(WORLD_SEED);
-const flat = saltFlatOf(WORLD_SEED)!;
+const SALTED = 1;
+const SEEDS = [SALTED, 2, 3];
+const planet = buildPlanet(SALTED);
+const flat = saltFlatOf(SALTED)!;
 const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
 
-test('every planet has exactly one salt flat, and it is the same one each time it is asked for', () => {
+test('the first planet has none: its land and its water are as they were', () => {
+  assert.equal(saltFlatOf(WORLD_SEED), undefined);
+  assert.equal(flattenedToSalt(17, flat.up, WORLD_SEED), 17);
+  assert.equal(saltAt(flat.up, WORLD_SEED), 0);
+  assert.ok(isOffSalt(WORLD_SEED)(flat.up, 1000));
+});
+
+test('every other planet has exactly one salt flat, and it is the same one each time it is asked for', () => {
   for (const seed of SEEDS) {
     const only = saltFlatOf(seed);
     assert.ok(only, `seed ${seed} has none`);
@@ -24,7 +32,7 @@ test('no salt lies anywhere else on the planet', () => {
     const height = 1 - (2 * (index + 0.5)) / 20000;
     const ring = Math.sqrt(1 - height * height);
     const up: Vec3 = [ring * Math.cos(index * golden), height, ring * Math.sin(index * golden)];
-    if (saltAt(up, WORLD_SEED) > 0) assert.ok(metresFromSaltFlat(WORLD_SEED, up) < SALT_FLAT.saltEnds + SALT_FLAT.softensOver + SALT_FLAT.frays + SALT_FLAT.wanders);
+    if (saltAt(up, SALTED) > 0) assert.ok(metresFromSaltFlat(SALTED, up) < SALT_FLAT.saltEnds + SALT_FLAT.softensOver + SALT_FLAT.frays + SALT_FLAT.wanders);
   }
 });
 
@@ -39,13 +47,13 @@ test('the water on it is a film no deeper than a finger, and lies level', () => 
 
 test('its shore is a dry crust, and the land past it keeps its own shape', () => {
   for (const up of ringAround(flat.up, SALT_FLAT.crustFrom + SALT_FLAT.wanders, 36)) assert.ok(surfaceRadius(planet, up) > SEA_RADIUS);
-  for (const up of ringAround(flat.up, SALT_FLAT.reach + 0.5, 36)) assert.equal(flattenedToSalt(17, up, WORLD_SEED), 17);
+  for (const up of ringAround(flat.up, SALT_FLAT.reach + 0.5, 36)) assert.equal(flattenedToSalt(17, up, SALTED), 17);
 });
 
 test('nothing grows on the salt', () => {
   for (const metres of [1, 40, 80]) {
     for (const up of ringAround(flat.up, metres, 12)) {
-      const { meadow, snow, sand } = biomeAt(scale(up, SEA_RADIUS), up, WORLD_SEED);
+      const { meadow, snow, sand } = biomeAt(scale(up, SEA_RADIUS), up, SALTED);
       assert.ok(meadow + snow + sand < 1e-6, `meadow ${meadow}, snow ${snow}, sand ${sand}`);
     }
   }
@@ -61,9 +69,9 @@ test('it keeps clear of gardens, the great mountain and the coloured ranges', ()
 });
 
 test('a path that would cross it goes round', () => {
-  for (const up of ringAround(flat.up, 50, 12)) assert.ok(isOffSalt(WORLD_SEED)(besideSalt(WORLD_SEED, up, 4), 4));
+  for (const up of ringAround(flat.up, 50, 12)) assert.ok(isOffSalt(SALTED)(besideSalt(SALTED, up, 4), 4));
   const far = scale(flat.up, -1);
-  assert.equal(besideSalt(WORLD_SEED, far), far);
+  assert.equal(besideSalt(SALTED, far), far);
 });
 
 const lookingFrom = (metresUp: number): { readonly camera: Vec3; readonly viewProjection: Mat4 } => {
@@ -90,7 +98,7 @@ test('the mirrored eye sees each thing where the film shows it, turned left to r
 });
 
 test('the mirror is drawn only where the flat can be seen', () => {
-  const share = (view: ReturnType<typeof lookingFrom>): number => mirrorShare({ ...view, white: undefined }, WORLD_SEED);
+  const share = (view: ReturnType<typeof lookingFrom>): number => mirrorShare({ ...view, white: undefined }, SALTED);
   const here = lookingFrom(1.7);
   assert.equal(share(here), 1);
   assert.equal(share(lookingFrom(400)), 0);

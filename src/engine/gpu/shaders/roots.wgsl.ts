@@ -4,7 +4,7 @@ import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
-import { GORGE } from '../../world/roots/gorge.ts';
+import { GORGE, SALAR } from '../../world/roots/gorge.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -29,6 +29,8 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [1.02, 0.7, 0.47], high: [0.4, 0.235, 0.2], night: 0.1, metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
+  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, film: 0.86, seams: 70, steps: 28 },
+  bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   jove: {
     hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
     globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95 },
@@ -41,7 +43,7 @@ export const ROOTS_LOOK = {
   },
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
   underground: { dim: 0.32, lit: 3.4, day: 1.5 },
-  grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 9 },
+  grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 7 },
 } as const;
 
 const { mist, grass, jove } = ROOTS_LOOK;
@@ -92,6 +94,10 @@ fn caveGlow(local: vec3f) -> vec3f {
   return ${vec3([...ROOTS_LOOK.caveGlow.colour])} / (1.0 + square / ${f(ROOTS_LOOK.caveGlow.softens)}) * (1.0 - smoothstep(${f(ROOTS_LOOK.caveGlow.until * 0.4)}, ${f(ROOTS_LOOK.caveGlow.until)}, sqrt(square)));
 }
 
+fn saltAt(spot: vec2f) -> f32 {
+  return select(0.0, smoothstep(${f(SALAR.from)}, ${f(SALAR.from + SALAR.over)}, spot.y + ${f(SALAR.shore.by)} * sin(spot.x / ${f(SALAR.shore.metres)} * 6.2831853)), spot.x > 0.0);
+}
+
 fn underBeing(local: vec3f) -> f32 {
   let apart = local - roots.being.xyz;
   return 1.0 - 0.55 * exp(-dot(apart.xz, apart.xz) * 7.0) * (1.0 - smoothstep(0.0, 1.4, abs(apart.y)));
@@ -113,6 +119,21 @@ struct StoneOut {
 fn stoneVertex(@location(0) at: vec3f, @location(1) normal: vec4f) -> StoneOut {
   let world = rootsWorld(at);
   return StoneOut(frame.viewProjection * vec4f(world, 1.0), world, at, normal.xyz, normal.w * 0.5 + 0.5);
+}
+
+fn saltRidge(spot: vec2f, away: f32) -> f32 {
+  let at = spot / ${f(ROOTS_LOOK.salt.plate)};
+  let cell = floor(at);
+  var nearest = vec2f(9.0);
+  for (var row = -1; row <= 1; row++) {
+    for (var column = -1; column <= 1; column++) {
+      let there = cell + vec2f(f32(column), f32(row));
+      let own = fract(sin(vec2f(dot(there, vec2f(12.71, 31.17)), dot(there, vec2f(26.95, 18.33)))) * 4375.85);
+      let metres = distance(at, there + 0.15 + 0.7 * own);
+      nearest = select(vec2f(nearest.x, min(nearest.y, metres)), vec2f(metres, nearest.x), metres < nearest.x);
+    }
+  }
+  return (1.0 - smoothstep(0.0, ${f(ROOTS_LOOK.salt.ridge)} + away * 0.004, nearest.y - nearest.x)) * (1.0 - smoothstep(20.0, ${f(ROOTS_LOOK.salt.seams)}, away));
 }
 
 fn fibresAt(p: vec3f, close: f32) -> f32 {
@@ -148,14 +169,15 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
     n = normalize(smoothed - (slope - smoothed * dot(slope, smoothed)) / e * 0.42 * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
   }
   let ragged = (relief - 1.1) * 0.34;
-  let green = smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
+  let salt = smoothstep(0.35, 0.65, saltAt(in.local.xz) + (grainAt(in.local * 0.11) - 0.5) * 0.3) * smoothstep(${f(GORGE.rim - 6)}, ${f(GORGE.rim - 2.5)}, in.local.y);
+  let green = (1.0 - salt) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
   let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
   let speckle = (grainAt(in.local * 0.9) * 0.5 + grainAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
   let stone = mix(${vec3([...ROOTS_LOOK.stone])}, ${vec3([...ROOTS_LOOK.seam])}, smoothstep(0.9, 1.5, relief));
   let plants = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(in.local * 0.03 + 0.3));
-  let paint = mix(stone * (0.75 + 0.5 * speckle), plants, green);
+  let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
-  let outside = paint * (lit + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
+  let outside = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
@@ -266,7 +288,8 @@ fn plainToward(way: vec3f, height: f32, sky: vec3f) -> vec4f {
   let onPlain = smoothstep(${f(GORGE.half)}, ${f(GORGE.half + 40)}, abs(spot.x));
   let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
   let paint = mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, smoothstep(0.3, 0.7, tone));
-  let lit = paint * mistToward(vec3f(0.0, 1.0, 0.0)) * 1.6;
+  let isSalt = saltAt(spot);
+  let lit = mix(paint * mistToward(vec3f(0.0, 1.0, 0.0)) * 1.6, sky * ${f(ROOTS_LOOK.salt.film)} + 0.03, isSalt);
   return vec4f(mix(lit, sky, 1.0 - exp(-metres / 2600.0)), smoothstep(0.0, 0.004, drop) * onPlain);
 }
 
@@ -345,6 +368,72 @@ fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   return vec4f(light, share);
 }
 
+fn hazeToward(way: vec3f) -> vec3f {
+  return ${vec3([...jove.salmon])} * ${f(jove.haze.gain)} * exp(-abs(way.y) / ${f(jove.haze.tall)}) * roots.across.w;
+}
+
+fn heavenToward(way: vec3f) -> vec3f {
+  let hole = holeToward(way, frame.camera.w);
+  let globe = joveGlobe(way, frame.camera.w);
+  let beyond = starsToward(way) * hole.passes + hole.light * ${f(jove.hole.gain)};
+  return mix(beyond, globe.rgb, globe.a) + hazeToward(way);
+}
+
+fn rootsLocal(world: vec3f) -> vec3f {
+  let far = length(world);
+  let toward = rootsWay(world / far);
+  return vec3f(toward.x / toward.y * roots.up.w, far - roots.up.w, toward.z / toward.y * roots.up.w);
+}
+
+fn bankOver(eye: vec3f, there: vec3f, metres: f32) -> vec4f {
+  let onPlain = 0.5 * (smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 45)}, abs(eye.x)) + smoothstep(${f(GORGE.half - 10)}, ${f(GORGE.half + 45)}, abs(there.x)));
+  if (onPlain <= 0.0 || max(eye.y, there.y) < ${f(GORGE.rim - 30)}) {
+    return vec4f(0.0);
+  }
+  var thick = 0.0;
+  for (var step = 0; step < 5; step++) {
+    let p = mix(eye, there, (f32(step) + 0.5) / 5.0);
+    let drift = vec3f(frame.camera.w * 0.7, 0.0, frame.camera.w * 0.4);
+    let cloud = smoothstep(0.3, 0.75, grainAt((p + drift) * vec3f(0.011, 0.03, 0.011)));
+    thick += exp(-max(p.y - ${f(ROOTS_LOOK.bank.over)}, 0.0) / ${f(ROOTS_LOOK.bank.tall)}) * (0.25 + 1.5 * cloud) * (1.0 - 0.85 * saltAt(p.xz)) / 5.0;
+  }
+  return vec4f(${vec3([...ROOTS_LOOK.bank.colour])} * roots.across.w, (1.0 - exp(-thick * metres / ${f(ROOTS_LOOK.bank.metres)})) * onPlain);
+}
+
+fn saltFilm(under: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
+  let wet = smoothstep(0.62, 0.95, saltAt(local.xz)) * (1.0 - smoothstep(0.12, 0.3, abs(local.y - ${f(SALAR.level)})));
+  let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
+  if (wet <= 0.0 || isBeing) {
+    return under;
+  }
+  let up = normalize(world);
+  let mirrored = reflect(direction, up);
+  var seen = heavenToward(rootsWay(mirrored));
+  let far = distance(frame.camera.xyz, world);
+  var reach = 0.25 + far * 0.02;
+  for (var step = 0; step < ${ROOTS_LOOK.salt.steps}; step++) {
+    let clip = frame.viewProjection * vec4f(world + mirrored * reach, 1.0);
+    let at = clip.xyz / clip.w;
+    if (clip.w <= 0.0 || max(abs(at.x), abs(at.y)) >= 1.0) {
+      break;
+    }
+    let spot = vec2i(vec2f(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5) * frame.screen.xy);
+    let depth = textureLoad(sceneDepth, spot, 0);
+    if (depth > at.z) {
+      let met = unproject(at.xy, depth);
+      let behind = distance(frame.camera.xyz, world + mirrored * reach) - distance(frame.camera.xyz, met);
+      if (length(met) > length(world) + 0.12 + far * 0.004 && behind < 0.5 + far * 0.012 + reach * 0.35) {
+        seen = textureLoad(sceneColor, spot, 0).rgb;
+        break;
+      }
+    }
+    reach = reach * 1.2 + 0.05;
+  }
+  let dry = smoothstep(0.62, 0.78, grainAt(vec3f(local.x, 0.0, local.z) * 0.0061 + 0.2)) * 0.75;
+  let grazing = pow(max(1.0 - max(dot(-direction, up), 0.0), 0.0), 3.0) * (1.0 - dry);
+  return mix(under, seen, wet * mix(0.55 - 0.4 * dry, ${f(ROOTS_LOOK.salt.film)}, grazing));
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let ndc = ndcAt(at);
@@ -358,16 +447,16 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let mist = mistOver(direction, metres);
   let way = rootsWay(direction);
   if (depth <= 0.0) {
-    let hole = holeToward(way, frame.camera.w);
-    let globe = joveGlobe(way, frame.camera.w);
-    let beyond = starsToward(way) * hole.passes + hole.light * ${f(jove.hole.gain)};
-    let haze = ${vec3([...jove.salmon])} * ${f(jove.haze.gain)} * exp(-abs(way.y) / ${f(jove.haze.tall)}) * roots.across.w;
-    let sky = mix(beyond, globe.rgb, globe.a) + haze;
+    let haze = hazeToward(way);
     let plain = plainToward(way, roots.eye.y - ${f(GORGE.rim)}, haze);
     let sunk = mist.a * smoothstep(0.05, -0.12, way.y);
-    return vec4f(mix(mix(sky, mist.rgb, sunk), plain.rgb, plain.a), scene.a);
+    return vec4f(mix(mix(heavenToward(way), mist.rgb, sunk), plain.rgb, plain.a), scene.a);
   }
-  return vec4f(mix(scene.rgb, mist.rgb, mist.a), scene.a);
+  let world = frame.camera.xyz + direction * metres;
+  let local = rootsLocal(world);
+  let filmed = saltFilm(scene.rgb, world, local, direction);
+  let bank = bankOver(roots.eye.xyz, local, metres);
+  return vec4f(mix(mix(filmed, bank.rgb, bank.a), mist.rgb, mist.a), scene.a);
 }
 
 @fragment

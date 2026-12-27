@@ -2,6 +2,7 @@
 import { aheadPlane, type Plane, sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot } from '../math/vec3.ts';
+import { createJungleDrawer, createJunglePipeline, type JungleDrawer } from './jungle-drawer.ts';
 import { createRootMeadow, type RootMeadow } from './root-meadow.ts';
 import { ROOT_VERTEX_BYTES, type RootLoad, type RootTile } from '../mesh/roots/root-load.ts';
 import type { Strands, StrandTile } from '../mesh/roots/root-strands.ts';
@@ -23,7 +24,7 @@ import { signPicture } from './sign-picture.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[30, 2], [12, 4]], rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
+export const ROOTS_SEEN = { stone: 1500, whole: 125, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3 } as const;
 
 interface Pieces {
   readonly vertices: GPUBuffer;
@@ -85,6 +86,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil,
   });
+  const jungle = createJunglePipeline(device, ownLayout);
   const lampModule = device.createShaderModule({ label: 'room lamps', code: roomLampWgsl(rooms) });
   const lamps = renderPipeline(device, {
     label: 'room lamps',
@@ -142,7 +144,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     return buffer;
   };
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
-  let shown: { readonly meadow: RootMeadow; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
+  let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
   const { min, max } = ROOT_STONE.core;
   const isOutside = ({ centre }: RootTile): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
@@ -150,11 +152,12 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   return {
     isFilled: () => shown !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar }) => {
+    fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown }) => {
       const signed = new Int8Array(vertices);
       const meadow = createRootMeadow(device, { ...skin, levelAt: (corner) => signed[corner * ROOT_VERTEX_BYTES + 13]! / 127, rooms, clue: clueOnRoot(plan).at });
       shown = {
         meadow,
+        jungle: createJungleDrawer(device, jungle, space, sown),
         strands: keptIn(strands),
         afar: keptIn(afar),
         vertices: filled(vertices, GPUBufferUsage.VERTEX),
@@ -183,7 +186,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       }
       device.queue.writeBuffer(frame, 0, frameData);
     },
-    drawSolids: (pass, { eye }) => {
+    drawSolids: (pass, { eye, being }) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: RootTile): number => distanceBetween(centre, eye) - radius;
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && (isOutside(tile) || distanceBetween(tile.centre, eye) < ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
@@ -207,6 +210,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       };
       drawPieces(shown.afar, ({ centre }) => distanceBetween(centre, eye) >= ROOTS_SEEN.whole);
       drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
+      triangles += shown.jungle.draw(pass, eye, planes);
       const { blades, seen, whole } = ROOTS_LOOK.grass;
       const { meadow } = shown;
       const lawns = near.map((tile) => ({ tile, metres: metresTo(tile) })).filter(({ tile, metres }) => tile.lawn > 0 && metres < seen);
@@ -217,7 +221,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         const bed = meadow.bedOf(tile);
         if (!bed) continue;
         const kept = Math.ceil(bed.tufts * Math.min(1, (whole / Math.max(metres, 0.1) + 0.06) * 1.35));
-        const drawn = ROOTS_SEEN.fewerBlades.find(([from]) => metres > from)?.[1] ?? blades;
+        const most = distanceBetween(eye, being) > ROOTS_SEEN.fromAfar.metres ? ROOTS_SEEN.fromAfar.blades : blades;
+        const drawn = Math.min(most, ROOTS_SEEN.fewerBlades.find(([from]) => metres > from)?.[1] ?? blades);
         pass.draw(drawn * 6, kept, 0, bed.first);
         triangles += drawn * 2 * kept;
       }

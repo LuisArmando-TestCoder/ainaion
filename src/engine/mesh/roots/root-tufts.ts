@@ -1,6 +1,7 @@
 /** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a tile seen from afar can draw only its first ones. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
+import { GORGE, saltShare } from '../../world/roots/gorge.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
@@ -26,7 +27,7 @@ export function lawnUnder({ corners, triangles, levelAt, rooms, clue }: Lawn, at
   if (level < ROOT_TUFTS.levelFrom) return 0;
   const spot: Spot = [corners[a * 3]!, corners[a * 3 + 1]!, corners[a * 3 + 2]!];
   if (Math.hypot(spot[0] - clue[0], spot[1] - clue[1], spot[2] - clue[2]) < ROOT_CLUE.bare) return 0;
-  if (roomHolding(rooms, spot, ROOT_TUFTS.keepsFromRooms)) return 0;
+  if (roomHolding(rooms, spot, ROOT_TUFTS.keepsFromRooms) || (spot[1] > GORGE.rim - GORGE.lip && saltShare(spot[0], spot[2]) > 0.35)) return 0;
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }
 

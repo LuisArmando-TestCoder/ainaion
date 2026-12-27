@@ -1,4 +1,4 @@
-/** @central The one salt flat of the planet, after the Salar de Uyuni in the rains: a plain of white salt under a film of still water no deeper than a finger, so that by day the sky lies on the ground and by night the stars do. It is a place of its own and there is never a second one. Where it lies is found from the world seed alone: away from gardens, sanctuaries, the great mountain, the tree of light, the coloured ranges and home, out of the snow, where the land is lowest and most even already. The bed lies just under the level of the sea, so the sea itself is the film; towards its shore the salt rises out of the water as a dry crust, and past that the land is given back to its own shape. ground.ts joins it into the height that everything reads, biome.ts keeps all that grows off the salt, terrain.wgsl.ts paints the crust and composite.wgsl.ts the mirror. SALT_FLAT holds the measures, in metres along the ground from the middle. */
+/** @central The one salt flat of a planet, after the Salar de Uyuni in the rains: a plain of white salt under a film of still water no deeper than a finger, so that by day the sky lies on the ground and by night the stars do. It is a place of its own and a planet never has a second one. The first planet has none (saltFlatOf answers undefined for the seeds in WITHOUT_SALT, and everything that asks then leaves the land, the water and the picture as they are); every other world has one. Where it lies is found from the world seed alone: away from gardens, sanctuaries, the great mountain, the tree of light, the coloured ranges and home, out of the snow, where the land is lowest and most even already. The bed lies just under the level of the sea, so the sea itself is the film; towards its shore the salt rises out of the water as a dry crust, and past that the land is given back to its own shape. ground.ts joins it into the height that everything reads, biome.ts keeps all that grows off the salt, terrain.wgsl.ts paints the crust and composite.wgsl.ts the mirror. SALT_FLAT holds the measures, in metres along the ground from the middle. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, liesInWater } from './garden-sites.ts';
 import { MOUNT, mountOf } from './mount.ts';
@@ -7,7 +7,7 @@ import { ringAround } from './rings.ts';
 import { SIERRA, sierrasOf } from './sierra.ts';
 import { FIRST_HOME } from './sky.ts';
 import { wildHeight } from './terrain.ts';
-import { PLANET, TERRAIN } from './terrain-params.ts';
+import { PLANET, TERRAIN, WORLD_SEED } from './terrain-params.ts';
 
 export const SALT_FLAT = {
   filmTo: 84,
@@ -75,9 +75,12 @@ function findSaltFlat(seed: number): SaltFlat | undefined {
   return { up, ahead, aside: cross(ahead, up) };
 }
 
+const WITHOUT_SALT: ReadonlySet<number> = new Set([WORLD_SEED]);
+
 const found = new Map<number, SaltFlat | undefined>();
 
 export function saltFlatOf(seed: number): SaltFlat | undefined {
+  if (WITHOUT_SALT.has(seed)) return undefined;
   if (!found.has(seed)) found.set(seed, findSaltFlat(seed));
   return found.get(seed);
 }

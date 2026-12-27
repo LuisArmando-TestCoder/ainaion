@@ -1,7 +1,7 @@
 /** @central The stone foam the land of roots is made of, like the inside of a bone or a cheese. Bubbles stand round scattered middles, and the stone is what is left between them: walls where two bubbles meet, filaments where three do. `holes` is the one knob, from 0 to 1. Every step along it opens the walls by the same factor, from closed bubbles to bare filaments. The filaments have a girth of their own that the knob never touches, so however far it is turned they stay whole and joined. The foam is drawn out downward and wound about the heart, so from afar the filaments run down like roots. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { smoothMax } from '../noise.ts';
-import { GORGE, gorgeStone, intoWall } from './gorge.ts';
+import { GORGE, gorgeStone, intoWall, saltShare } from './gorge.ts';
 
 export const ROOT_FOAM = {
   heart: [0, 118],
@@ -72,7 +72,7 @@ export function foamOf(holes: number): (x: number, y: number, z: number, rugged?
     const [fromX, fromZ] = [x - heart[0], z - heart[1]];
     const bare = intoWall(x, y, z);
     const stone = gorgeStone(x, y, z, bare);
-    if (stone > GORGE.solid) return stone;
+    if (stone > GORGE.solid || (y > GORGE.rim - GORGE.lip && saltShare(x, z) === 1)) return stone;
     const edge = topOver(-bare);
     if (y > edge + 12) return Math.max(-12, stone);
     const turn = twist * ((turns.from - y) / turns.over);
@@ -96,7 +96,7 @@ export function foamOf(holes: number): (x: number, y: number, z: number, rugged?
     const toOther = (Math.sqrt(third) - first) * 0.58;
     const toFilament = Math.sqrt(Math.max(0, toWall * toWall + toOther * toOther - toWall * toOther)) * 1.155;
     const swell = 0.5 + 0.5 * Math.sin(px * 2 * Math.PI / girth.metres + 1.3) * Math.cos(pz * 2 * Math.PI / (girth.metres * 1.2) + py * 0.021);
-    const frays = 1 - smoothstep(edge - top.frays, edge + 6, y);
+    const frays = (1 - smoothstep(edge - top.frays, edge + 6, y)) * (y > GORGE.rim - GORGE.lip ? 1 - saltShare(x, z) : 1);
     const roots = 1 + anchored.by * Math.exp(Math.min(0, bare) / anchored.metres);
     const thick = (girth.thin + (girth.thick - girth.thin) * swell ** girth.ragged) * frays * roots - 3 * (1 - frays);
     const web = Math.min(wall * (1 - toFilament / reach), wall) - toWall;

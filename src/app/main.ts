@@ -13,7 +13,7 @@ import { createGpuContext, type FrameView, type PassName, type RenderStats, comp
 import { BAT, BAT_ROW_FLOATS, placeOf, createNewts, createFloatingBook, BOOK_ROW, FLOCK, giantSpeed, headOf, NEWT_ROW_FLOATS, type Newts, parseGiant, routeThrough, parseWendigo, createMeetings, type GiantMeeting, singingShare, HOMECOMING } from '../engine/life/index.ts';
 import { add, anyPerpendicular, cross, distanceBetween, dot, length, normalize, scale as scaled, sub, tangentPart, type Vec3, atOnce, hurried, type Patient } from '../engine/math/index.ts';
 import { type Noise, carriedPose, createHighland, withHighland, createCaverns, doorPair, createSandPlaces, createSimulation, createGiants, createTrodden, createWendigo, packSand, planetGround, RIPPLE_FLOATS, BOAT_ROW_FLOATS, createBoating, createGliding, createTimbers, newGliderRow, newHeldBookRow, ROWS_PER_BOAT, carriedSelf, createSeating, createLittleGiant, createDodging } from '../engine/physics/index.ts';
-import { bookHome, clueOnRoot, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, saltView, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid } from '../engine/world/index.ts';
+import { bookHome, clueOnRoot, carvingWallIn, createCarving, createRootsView, restsInRooms, layRootGround, layTrunks, SURFACE_VIEWS, type SurfacePlace, surfaceView, rootsShelter, RIFT, ROOT_SPACE, rootSpace, planRoots, type SiteLand, CAVE_SPACE, caveSiteNearPatiently, caveSpace, climateAt, createCaveView, eyesThrough, widened, planCave, planGallery, shapeCave, caveShelter, createShelter, sanctuaryPlace, shrinePlace, shrineUnder, sightInShrines, createFences, hangingWoods, walkwaysOf, sierraTrails, sierraViewNear, buildPlanet, FIRST_HOME, nextEveningView, createDugVolume, createSight, createVolume, groundKindAt, mesasPatiently, type GardenGate, looksAcrossAt, nearestGardenGate, nearestPillarField, nearestPlace, PLANET, archesNear, gardenDoors, gardenPairNear, nearestPair, beforeSun, nextCrossing, CROSSING, parseWhale, type Portal, type PortalPair, ringAround, SAND_FLOATS, sightAmong, solidGround, sunDirection, surfaceRadius, type Whale, whaleAt, createPlanetTurn, createWhaleHerd, WORLD_SEED, treeRooms, clearOfTrunk, createForest, butterfliesOver, pathViewNear, clearingsOf, PATHS, GROUND_MAP, MEDUSA_FLOCKS, createMedusaShoal, createMedusaVisit, type GroundKind, type Place, PLACES, FOREST, nearestMossyWood, PORTAL, passageThrough, SEA_RADIUS, clearOfTrees, clearOfSnowWild, KINDS, type Storm, stormAt, stormLight, stormQuake, treetopOf, trunkRoom, lidOver, sanctuaryWaters, shoreSideOf, type WhaleCrossing, type Sight, rockModelsPatiently, rocksFrom, createGroundMapPatiently, buildTimber, sightInTemple, FAR_HALL, snowfallOver, templeGrounds, templeOn, templeTopAt, templeLidAt, templeView, treeGateOf, TREE_VIEW, treeViewOn, unpackDrapes, withGalleries, REVEALING_TREE, mossyWoodPatiently, restingPlacesOf, type Crossing, crossingOf, comingOut, inPortal, timeZoneAt, createStreetSolid } from '../engine/world/index.ts';
 import { headingOf } from '../engine/camera/index.ts';
 import { createRng } from '../engine/rng/index.ts';
 import { between, type Snapshot } from './interpolation.ts';
@@ -107,7 +107,7 @@ const START_ZOOM = 1;
 const RESTING_SPEED = 0.05;
 const PORTAL_VIEW_METRES = 7;
 const VIEW_ROOM = { grounds: 8, rocks: 24, portals: 3 } as const;
-const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.08, sierra: 0.06, salt: 0.1 };
+const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.08, sierra: 0.06 };
 const FORMATION_LOOK_UP = -0.12;
 const isGround = (place: CheatPlace): place is Place => (PLACES as readonly string[]).includes(place);
 const MONSTER_VIEW_METRES = 10;
@@ -333,7 +333,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const openRoots = (): Promise<void> => (rootsLoading ??= workedOutBeside(rootThread, loadRootsPatiently, lay, signal).then((load) => {
     signal.throwIfAborted();
     renderer.openRoots(load);
-    highland.open(layRootGround(load.skin));
+    highland.open(layRootGround(load.skin), layTrunks(load.jungle.trunks));
   }));
   const openRootsNear = (position: Vec3): void => {
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
@@ -729,7 +729,9 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (controls.holdsBook) simulation.turnBook();
     if (controls.turns !== 0 && !making.isChoosing()) simulation.turnPage(controls.turns > 0 ? 1 : -1);
   };
-  let awaitedPlace: 'cave' | 'gallery' | 'little-giant' | undefined;
+  type BeyondRift = 'cave' | SurfacePlace;
+  const isBeyondRift = (place: CheatPlace | undefined): place is BeyondRift => place === 'cave' || place === 'jungle' || place === 'salt';
+  let awaitedPlace: BeyondRift | 'gallery' | 'little-giant' | undefined;
   const watchHomecoming = (parentIndex: number): boolean => {
     const { at, heading: way } = giants.each[parentIndex]!.trail(HOMECOMING.behindMetres);
     const aside = scaled(cross(way, normalize(at)), HOMECOMING_VIEW.besideMetres);
@@ -744,9 +746,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const standBeforeRift = (): boolean => {
     openRoots().then(() => {
-      if (awaitedPlace !== 'cave') return;
+      if (!isBeyondRift(awaitedPlace)) return;
+      const place = awaitedPlace;
       awaitedPlace = undefined;
-      enterCaves('cave');
+      enterCaves(place);
     }).catch(failed);
     perchAt(normalize(rootsRoom.riftWorldOf([0, 0, -RIFT.seenFrom])), rootsRoom.inward);
     input.lookTo(0, RIFT.lookUp);
@@ -764,11 +767,11 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     input.lookTo(0, CAVE_PLAY.lookUp);
     return true;
   };
-  const enterCaves = (place: 'cave' | 'gallery'): boolean => {
-    const there = place === 'gallery' ? cavePlay.galleryDoor(caveRoom) : highland.isOpen() ? beforePass() : undefined;
+  const enterCaves = (place: BeyondRift | 'gallery'): boolean => {
+    const there = place === 'gallery' ? cavePlay.galleryDoor(caveRoom) : !highland.isOpen() ? undefined : place === 'cave' ? beforePass() : surfaceView(place, rootsRoom);
     if (!there) return standBeforeRift();
     perchAt(there.at, there.facing);
-    input.lookTo(0, CAVE_PLAY.lookUp);
+    input.lookTo(0, place === 'jungle' || place === 'salt' ? SURFACE_VIEWS[place].looksUp : CAVE_PLAY.lookUp);
     return true;
   };
   let isEveryoneBack = false;
@@ -779,7 +782,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     isEveryoneBack = true;
     if (awaitedPlace === 'gallery') enterCaves('gallery');
     if (awaitedPlace === 'little-giant') visitLittleGiant();
-    if (awaitedPlace !== 'cave') awaitedPlace = undefined;
+    if (!isBeyondRift(awaitedPlace)) awaitedPlace = undefined;
   });
   const signs = bindSigns(document.body);
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
@@ -797,7 +800,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     menuPictures(unpackLineModels(lineModelBytes)),
     {
       goTo: (place) => {
-        awaitedPlace = ((place === 'gallery' || place === 'little-giant') && !caverns.isOpen()) || (place === 'cave' && !highland.isOpen()) ? place : undefined;
+        awaitedPlace = ((place === 'gallery' || place === 'little-giant') && !caverns.isOpen()) || (isBeyondRift(place) && !highland.isOpen()) ? place : undefined;
         ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
@@ -826,7 +829,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
           return true;
         }
         if (place === 'rift') return standBeforeRift();
-        if (place === 'cave' || place === 'gallery') return enterCaves(place);
+        if (isBeyondRift(place) || place === 'gallery') return enterCaves(place);
         if (place === 'little-giant') return visitLittleGiant();
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {
@@ -859,7 +862,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
           arriveAt(wood);
           return true;
         }
-        const formation = place === 'temple' ? temple && templeView(temple) : place === 'canyon' || place === 'mountain' ? rocks.viewOf(place, here) : place === 'sierra' ? sierraViewNear(trails, here) : place === 'salt' ? saltView(planet.seed) : place === 'path' || place === 'sand-grass' ? pathViewNear(paths, planet, here, place === 'path' ? 'meadow' : 'sand') : undefined;
+        const formation = place === 'temple' ? temple && templeView(temple) : place === 'canyon' || place === 'mountain' ? rocks.viewOf(place, here) : place === 'sierra' ? sierraViewNear(trails, here) : place === 'path' || place === 'sand-grass' ? pathViewNear(paths, planet, here, place === 'path' ? 'meadow' : 'sand') : undefined;
         if (formation) {
           arriveAt(formation.at, sub(formation.toward, formation.at));
           input.lookTo(0, FORMATION_LOOKS_UP[place] ?? FORMATION_LOOK_UP);

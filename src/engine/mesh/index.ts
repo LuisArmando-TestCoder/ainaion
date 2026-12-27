@@ -7,6 +7,8 @@ export * from './rock-mesh.ts';
 export * from './forest/tree-model.ts';
 export * from './cave/bat-mesh.ts';
 export * from './roots/rift-mesh.ts';
+export * from './roots/jungle-plants.ts';
+export * from './roots/jungle-sown.ts';
 export * from './roots/root-load.ts';
 export * from './roots/root-mesh.ts';
 export * from './roots/root-strands.ts';

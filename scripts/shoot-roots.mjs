@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { carvingWallIn, createCarving, planRoots } from '../src/engine/world/index.ts';
+import { carvingWallIn, createCarving, plainAt, planRoots } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -78,6 +78,12 @@ const sceneOf = (name) => {
     { eye: inRoots([40, -62, 40]), target: inRoots([-20, -80, 160]) },
     { eye: inRoots([235, 180, 118]), target: inRoots([100, 176, 200]) },
   ][Number(n)] };
+  if (kind === 'wood' || kind === 'salt') {
+    const [[x, z], [tx, tz], high = 0] = { wood: [[[235, 118], [330, 180]], [[300, 60], [360, 0]], [[-230, 100], [-330, 160]], [[250, 200], [340, 330], 22], [[205, 122], [260, 60]]], salt: [[[300, 440], [240, 700]], [[330, 400], [330, 200]], [[260, 300], [330, 460], 9]] }[kind][Number(n)];
+    const face = normalize([tx - x, 0, tz - z]);
+    const stand = [x, plainAt(x, z) + 0.6, z];
+    return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12), [0, high ? -2 : 3.2, 0]))) };
+  }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };
   throw new Error(name);
@@ -86,7 +92,7 @@ for (const name of chosen.split(',')) {
   const s = sceneOf(name);
   const now = await page.evaluate(() => window.ainaion.state().seconds);
   let wait = 0; const h = (t) => dot(up, sunDirection(t));
-  while (wait < DAY_SECONDS && !(h(now + wait) >= 0.5)) wait += 1;
+  while (wait < DAY_SECONDS && !(process.env.NIGHT ? h(now + wait) <= -0.5 : h(now + wait) >= 0.5)) wait += 1;
   const placed = { stand: s.stand && inRoots(s.stand), face: s.face && add(scale(across, s.face[0]), scale(inward, s.face[2])), eye: s.eye, target: s.target, cuts: s.cuts, wait };
   const image = await page.evaluate(async (shot) => {
     const w = window.ainaion; w.watchFrom(null); w.skip(shot.wait);

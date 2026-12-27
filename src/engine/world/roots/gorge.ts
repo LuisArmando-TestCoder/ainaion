@@ -16,10 +16,17 @@ export const GORGE = {
   solid: 24,
 } as const;
 
+export const SALAR = { level: 167, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
+
 const TURN = 2 * Math.PI;
 export const wave = (at: number, metres: number, from: number): number => 0.65 * Math.sin((at / metres) * TURN + from) + 0.35 * Math.sin((at / metres) * TURN * 2.3 + from * 1.7);
 
-export const plainAt = (x: number, z: number): number => GORGE.rim + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1);
+export const saltShare = (x: number, z: number): number => (x > 0 ? smoothstep(SALAR.from, SALAR.from + SALAR.over, z + SALAR.shore.by * Math.sin((x / SALAR.shore.metres) * TURN)) : 0);
+
+export function plainAt(x: number, z: number): number {
+  const hills = GORGE.rim + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1);
+  return hills + (SALAR.level - hills) * saltShare(x, z);
+}
 
 const SIDES = [0, 2.4] as const;
 const WANDERS_AT_HEART = wave(118, GORGE.wanders.metres, 0);

@@ -1,4 +1,5 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
+import { GORGE, saltShare } from './gorge.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';
@@ -129,8 +130,10 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
     const plain = smooth(x, y, z);
     if (Math.abs(plain) > ROOT_STONE.roughWithin) return -plain;
     const { metres, by, fineMetres, fineBy } = rough;
-    bumps.rugged = by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7);
-    bumps.lawn = lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
+    const uneven = y > GORGE.rim - GORGE.lip ? 1 - saltShare(x, z) : 1;
+    if (uneven === 0) return -plain;
+    bumps.rugged = uneven * (by * fbm3(x / metres, y / (metres * 1.5), z / metres, noise, 2) + fineBy * gradientNoise3(x / fineMetres, y / (fineMetres * 0.6), z / fineMetres, noise + 7));
+    bumps.lawn = uneven * lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
     return -bumpy(x, y, z);
   };
   return { plan, bounds, stone };
