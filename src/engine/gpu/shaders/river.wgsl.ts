@@ -20,6 +20,9 @@ export const RIVER_LOOK = {
   glitter: { sharp: 260, gain: 2.2 },
   bankFoam: 0.35,
   melts: 0.28,
+  runsOut: [0.1, 0.85],
+  tongue: 0.7,
+  frays: 0.5,
   streaks: { from: 0.5, full: 0.78, light: 0.3 },
   mostMirror: 0.62,
   seenThrough: { from: 45, full: 220, metres: 5 },
@@ -45,15 +48,16 @@ struct RiverOut {
   @location(2) place: vec2f,
   @location(3) water: vec3f,
   @location(4) half: f32,
+  @location(5) leaves: f32,
 }
 
 @vertex
-fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) water: vec4f) -> RiverOut {
+fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) water: vec4f, @location(3) leaves: f32) -> RiverOut {
   let toEye = frame.camera.xyz - at.xyz;
   let away = length(toEye);
   let nearer = smoothstep(${f(L.seenThrough.from)}, ${f(L.seenThrough.full)}, away) * ${f(L.seenThrough.metres)};
   let drawn = at.xyz + toEye / max(away, 1e-3) * nearer;
-  return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w);
+  return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w, leaves);
 }
 
 fn ripplesAt(place: vec2f, carried: f32, turn: f32, seconds: f32) -> f32 {
@@ -124,7 +128,8 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let paint = mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth));
   let body = mix(paint, ${vec3(L.foam)}, streak) * lit;
   let water = mix(mix(body, mirrored, glance), ${vec3(L.foam)} * lit, foam);
-  let covers = max(max(0.3 + 0.7 * hides, glance), foam) * smoothstep(0.0, ${f(L.melts)}, toBank + 0.12);
+  let stays = 1.0 - smoothstep(${L.runsOut.map(f).join(', ')}, in.leaves * (1.0 + ${f(L.tongue)} * across * across) + ${f(L.frays)} * (current.froth - 0.5));
+  let covers = max(max(0.3 + 0.7 * hides, glance), foam) * smoothstep(0.0, ${f(L.melts)}, toBank + 0.12) * stays;
   return vec4f(water, covers);
 }
 `;

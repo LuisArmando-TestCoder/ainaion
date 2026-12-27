@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { distanceBetween, normalize, scale } from '../src/engine/math/vec3.ts';
 import { bridgeMesh } from '../src/engine/mesh/bridges/index.ts';
 import { riverBody, RIVER_MESH } from '../src/engine/mesh/river-mesh.ts';
-import { BRIDGE_LEVELS, bridgeBetween, levelFor } from '../src/engine/world/bridges/index.ts';
+import { BRIDGE_LEVELS, bridgeBetween, levelFor, standsClear } from '../src/engine/world/bridges/index.ts';
 import { directionIn, flatIn, listenToRivers, RIVER_EARS } from '../src/engine/world/rivers/index.ts';
 import { heightOf } from '../src/engine/world/planet-recipe.ts';
 import { volunaAt } from '../src/engine/world/planets/voluna.ts';
@@ -121,10 +121,11 @@ test('the paths lead from clearing to clearing, far more than a path that knew o
 
 test('nothing grows into a bridge, and beside it the wood goes on', () => {
   const { trails } = VOLUNA_OF_THE_WORLD;
-  trails!.bridgesOf(WORLD_SEED).forEach(({ foot, aside, level }) => {
+  trails!.bridgesOf(WORLD_SEED).forEach((bridge) => {
+    const { foot, aside, level } = bridge;
     const beside = (metres: number) => normalize([foot[0] + aside[0] * metres, foot[1] + aside[1] * metres, foot[2] + aside[2] * metres]);
     assert.ok(!trails!.isClearOfBridges(beside(level.half + level.beside), 0.5, WORLD_SEED));
-    assert.ok(trails!.isClearOfBridges(beside(level.half + level.beside + 2), 0.5, WORLD_SEED));
+    assert.ok(standsClear(bridge, beside(level.half + level.beside + 2), 0.5));
   });
 });
 
@@ -155,4 +156,27 @@ test('a river is heard from the nearest water and from both sides of it, and not
   assert.ok(distanceBetween(heard[1]!.at, heard[2]!.at) > RIVER_EARS.besides);
   assert.deepEqual(ears(scale(beside, 1.05)), []);
   assert.ok(flatIn(rivers!.country, normalize(beside)));
+});
+
+test('the ground beside a fall is steep but never jumps from one height to another', () => {
+  const { rivers, shape } = VOLUNA_OF_THE_WORLD;
+  const heightAt = heightOf(VOLUNA_OF_THE_WORLD);
+  const { reach, apart: rowsApart, step, steepest } = { reach: 45, apart: 5, step: 0.1, steepest: 6 };
+  rivers!.fallsOf(WORLD_SEED).forEach(({ lip }) => {
+    const [x, z] = flatIn(rivers!.country, normalize(lip))!;
+    const groundAt = (aside: number, on: number): number => heightAt(...scale(directionIn(rivers!.country, [x + aside, z + on]), shape.radius), WORLD_SEED);
+    for (let on = -reach; on <= reach; on += rowsApart) {
+      const row = Array.from({ length: Math.round((2 * reach) / step) }, (_, index) => groundAt(index * step - reach, on));
+      row.slice(1).forEach((height, index) => assert.ok(Math.abs(height - row[index]!) < steepest * step, `${(height - row[index]!).toFixed(2)} m at ${(index * step - reach).toFixed(1)}, ${on}`));
+    }
+  });
+});
+
+test('a river that reaches the sea runs out little by little', () => {
+  const { lines } = VOLUNA_OF_THE_WORLD.rivers!.netOf(WORLD_SEED);
+  lines.forEach((line) => {
+    assert.equal(line.at(-1)!.leaves, 1);
+    assert.equal(line[0]!.leaves, 0);
+    line.slice(1).forEach(({ leaves }, index) => assert.ok(leaves >= line[index]!.leaves));
+  });
 });

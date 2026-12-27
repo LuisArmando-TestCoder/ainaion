@@ -74,7 +74,7 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
       const middle: Flat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
       return bridgeBetween(low, high, Math.max(1, (heightAt(from) + heightAt(to)) / 2 - heightAt(middle)));
     });
-    const made = { web, bridges: [...bridges, ...(great ? [great.bridge] : [])], index: lineIndexOf('Trail', web.loops.map(({ line }) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, undefined) };
+    const made = { web, bridges: [...bridges, ...(great ? [great.bridge] : [])], index: lineIndexOf('Trail', web.loops.map(({ line }) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, { means: [2, 7] }) };
     kept.set(seed, made);
     return made;
   };

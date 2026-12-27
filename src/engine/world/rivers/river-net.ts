@@ -1,4 +1,4 @@
-/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the whole drop is taken in one leap: that is a waterfall, and a small pool is dug under it. */
+/** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the whole drop is taken in one leap: that is a waterfall, and a small pool is dug under it. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import type { Flat } from '../woodland/stream.ts';
@@ -22,8 +22,8 @@ export const RIVERS = {
   varies: { half: 0.28, deep: 0.35, metres: 70 },
   flow: { gentle: 0.75, steep: 4.2, least: 0.35, most: 3.6 },
   cuts: 0.55,
-  mouth: { over: 60, widens: 1.8, deep: 0.12 },
-  falls: { from: 3, within: 15, goesOn: 0.18, leaps: 1.5, rapidFrom: 0.05, rapidFull: 0.2 },
+  mouth: { over: 60, widens: 1.8, deep: 0.12, leavesOver: 48, joinsOver: 8 },
+  falls: { from: 3, within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 6.5 }, rapidFrom: 0.05, rapidFull: 0.2 },
   pool: { metres: 17, widens: 0.9, deepens: 1.5 },
   salt: 530,
 } as const;
@@ -35,6 +35,7 @@ export interface RiverPoint {
   readonly deep: number;
   readonly speed: number;
   readonly white: number;
+  readonly leaves: number;
 }
 
 export interface RiverFall {
@@ -177,6 +178,7 @@ export function growRivers(ground: RiverGround): RiverNet {
       index = Math.max(last, steepest + calm) - 1;
     }
     const isLip = new Set(lips);
+    const leapOf = (lip: number): number => Math.min(leaps.most, leaps.least + leaps.perMetre * (surface[lip]! - surface[lip + 1]!));
     const whole = line.length * RIVERS.pointMetres;
     const points = line.flatMap((at, index): readonly RiverPoint[] => {
       const metres = index * RIVERS.pointMetres;
@@ -194,10 +196,12 @@ export function growRivers(ground: RiverGround): RiverNet {
       const room = (RIVERS.spring.half + (RIVERS.grows.half - RIVERS.spring.half) * grown) * (RIVERS.spring.deep + (RIVERS.grows.deep - RIVERS.spring.deep) * grown);
       const speed = Math.max(RIVERS.flow.least, Math.min(RIVERS.flow.most, ((RIVERS.flow.gentle + RIVERS.flow.steep * Math.sqrt(Math.max(0, grade))) * room) / Math.max(half * deep, 0.2)));
       const white = Math.max(smoothstep(rapidFrom, rapidFull, grade), past < RIVERS.pool.metres ? 1 - smoothstep(0, RIVERS.pool.metres * 0.8, past) : 0);
-      const point: RiverPoint = { at, level: surface[index]!, half, deep, speed, white };
+      const leaves = 1 - Math.min(1, (line.length - 1 - index) * RIVERS.pointMetres / (joined ? RIVERS.mouth.joinsOver : RIVERS.mouth.leavesOver));
+      const point: RiverPoint = { at, level: surface[index]!, half, deep, speed, white, leaves };
+      if (isLip.has(index - 1) && leapOf(index - 1) > RIVERS.pointMetres * 0.8) return [];
       if (!isLip.has(index)) return [point];
       const [ax, az] = alongAt(line, index);
-      return [point, { ...point, at: [at[0] + ax * leaps, at[1] + az * leaps], level: surface[index + 1]!, white: 1 }];
+      return [point, { ...point, at: [at[0] + ax * leapOf(index), at[1] + az * leapOf(index)], level: surface[index + 1]!, white: 1 }];
     });
     const leapt = points.flatMap(({ level }, lip): readonly RiverFall[] => {
       const drop = level - (points[lip + 1]?.level ?? level);

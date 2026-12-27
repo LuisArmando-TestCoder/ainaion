@@ -1,7 +1,7 @@
-/** @central Finds the nearest stretch of many winding lines, once for the CPU and once for the graphics card. The lines are cut into short bundles, each inside a circle, and neighbouring circles share a wider one, so a place far from all of them asks only a few circles. A point carries as many numbers as its owner likes; the first two say where it lies, and the numbers between two points are blended. `least` turns a distance and the numbers of a place into what is compared, so the edge of a wide river can count and not its middle. The card reads the circles and the points as rows of four numbers from a buffer of its own (LINE_ROWS says where it is bound): written into the shaders as constants, they made some too heavy to build. */
+/** @central Finds the nearest stretch of many winding lines, once for the CPU and once for the graphics card. The lines are cut into short bundles, each inside a circle, and neighbouring circles share a wider one, so a place far from all of them asks only a few circles. A point carries as many numbers as its owner likes; the first two say where it lies, and the numbers between two points are blended. `takenOff` names a number that shortens the distance, so the edge of a wide river can count and not its middle. `means` are the averages of two of the numbers over every stretch nearby, the nearest counting most: unlike the nearest itself they never jump. The card reads the circles and the points as rows of four numbers from a buffer of its own (LINE_ROWS says where it is bound): written into the shaders as constants, they made some too heavy to build. */
 import type { Flat } from '../woodland/stream.ts';
 
-export const LINE_INDEX = { bundle: 12, family: 8, cellMetres: 32 } as const;
+export const LINE_INDEX = { bundle: 12, family: 8, cellMetres: 32, closest: 0.5 } as const;
 
 export const LINE_ROWS = { River: 19, Trail: 20 } as const;
 
@@ -11,6 +11,12 @@ export interface NearLine {
   readonly metres: number;
   readonly at: LinePoint;
   readonly along: Flat;
+  readonly means: Flat;
+}
+
+export interface LineFields {
+  readonly takenOff?: 3;
+  readonly means: readonly [2, 7];
 }
 
 export interface LineIndex {
@@ -33,7 +39,7 @@ function roundAll(held: readonly Bundle[], first: number): Bundle {
   return { first, count: held.length, middle, reach: Math.max(...held.map((one) => Math.hypot(one.middle[0] - middle[0], one.middle[1] - middle[1]) + one.reach)) };
 }
 
-export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (readonly LinePoint[])[], within: number, widest: (point: LinePoint) => number, less: { readonly field: number } | undefined): LineIndex {
+export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (readonly LinePoint[])[], within: number, widest: (point: LinePoint) => number, { takenOff: off, means }: LineFields): LineIndex {
   const points = lines.flat();
   let laid = 0;
   const bundles = lines.flatMap((line): readonly Bundle[] => {
@@ -46,7 +52,9 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
       return { first: start + from, count: held.length - 1, middle, reach: within + Math.max(...held.map((point) => Math.hypot(point[0] - middle[0], point[1] - middle[1]) + widest(point))) };
     });
   });
-  const takenOff = (point: LinePoint): number => (less ? point[less.field]! : 0);
+  const takenOff = (point: LinePoint): number => (off === undefined ? 0 : point[off]);
+
+  const weightOf = (metres: number, long: number): number => (long * Math.max(0, 1 - metres / within) ** 2) / Math.max(metres, LINE_INDEX.closest) ** 3;
 
   const cells = new Map<number, readonly Bundle[]>();
   const bundlesAround = (x: number, z: number): readonly Bundle[] => {
@@ -61,7 +69,8 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
   };
 
   const near = (x: number, z: number): NearLine | undefined => {
-    let best: NearLine | undefined;
+    let best: Omit<NearLine, 'means'> | undefined;
+    let [whole, one, other] = [0, 0, 0];
     for (const { first, count, middle, reach } of bundlesAround(x, z)) {
       if ((x - middle[0]) ** 2 + (z - middle[1]) ** 2 > reach * reach) continue;
       for (let index = first; index < first + count; index++) {
@@ -71,10 +80,14 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
         const share = Math.max(0, Math.min(1, ((x - from[0]) * dx + (z - from[1]) * dz) / long));
         const at = from.map((value, field) => value + (to[field]! - value) * share) as unknown as LinePoint;
         const metres = Math.hypot(x - at[0], z - at[1]) - takenOff(at);
+        const weight = weightOf(metres, Math.sqrt(long));
+        whole += weight;
+        one += weight * at[means[0]];
+        other += weight * at[means[1]];
         if (!best || metres < best.metres) best = { metres, at, along: [dx / Math.sqrt(long), dz / Math.sqrt(long)] };
       }
     }
-    return best && best.metres < within ? best : undefined;
+    return best && best.metres < within ? { ...best, means: [one / whole, other / whole] } : undefined;
   };
 
   const circleRow = ({ first, count, middle, reach }: Bundle): readonly number[] => [...middle, reach, first + count / PACKED];
@@ -82,12 +95,13 @@ export function lineIndexOf(name: keyof typeof LINE_ROWS, lines: readonly (reado
   const rows = new Float32Array([...families.flatMap(circleRow), ...bundles.flatMap(circleRow), ...points.flat()]);
   const [circlesFrom, pointsFrom] = [families.length, families.length + bundles.length];
   const wgsl = `
-struct Near${name} { metres: f32, first: vec4f, second: vec4f }
+struct Near${name} { metres: f32, first: vec4f, second: vec4f, means: vec2f }
 
 @group(0) @binding(${LINE_ROWS[name]}) var<storage, read> rowsOf${name}: array<vec4f>;
 
 fn near${name}(place: vec2f) -> Near${name} {
-  var best = Near${name}(1e6, vec4f(0.0), vec4f(0.0));
+  var best = Near${name}(1e6, vec4f(0.0), vec4f(0.0), vec2f(0.0));
+  var sum = vec3f(0.0);
   for (var family = 0u; family < ${families.length}u; family++) {
     let all = rowsOf${name}[family];
     let away = place - all.xy;
@@ -99,14 +113,15 @@ fn near${name}(place: vec2f) -> Near${name} {
       let held = rowsOf${name}[${circlesFrom}u + circle];
       let off = place - held.xy;
       if (dot(off, off) <= held.z * held.z) {
-        best = nearest${name}(place, held.w, best);
+        best = nearest${name}(place, held.w, best, &sum);
       }
     }
   }
+  best.means = sum.yz / max(sum.x, 1e-9);
   return best;
 }
 
-fn nearest${name}(place: vec2f, held: f32, sofar: Near${name}) -> Near${name} {
+fn nearest${name}(place: vec2f, held: f32, sofar: Near${name}, sum: ptr<function, vec3f>) -> Near${name} {
   var best = sofar;
   let start = u32(floor(held));
   for (var index = start; index < start + u32(round(fract(held) * ${PACKED}.0)); index++) {
@@ -117,9 +132,12 @@ fn nearest${name}(place: vec2f, held: f32, sofar: Near${name}) -> Near${name} {
     let share = clamp(dot(place - origin.xy, way) / max(dot(way, way), 1e-9), 0.0, 1.0);
     let first = mix(origin, ahead, share);
     let second = mix(rowsOf${name}[at + 1u], rowsOf${name}[at + 3u], share);
-    let metres = distance(place, first.xy)${less ? ` - ${less.field < 4 ? `first[${less.field}]` : `second[${less.field - 4}]`}` : ''};
+    let metres = distance(place, first.xy)${off === undefined ? '' : ` - first[${off}]`};
+    let faded = max(1.0 - metres / ${within.toFixed(1)}, 0.0);
+    let near = max(metres, ${LINE_INDEX.closest.toFixed(1)});
+    *sum += vec3f(1.0, first[${means[0]}], second[${means[1] - 4}]) * length(way) * faded * faded / (near * near * near);
     if (metres < best.metres) {
-      best = Near${name}(metres, first, second);
+      best = Near${name}(metres, first, second, vec2f(0.0));
     }
   }
   return best;

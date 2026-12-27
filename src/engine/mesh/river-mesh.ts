@@ -1,9 +1,9 @@
-/** @central The water of the rivers as strips of triangles, cut into pieces so that only what is in view is drawn. A section lies level across the stream at every point of the net. Where a river leaps, sections fall along the arc that its speed gives them, so the sheet stands free of the rock. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, and how many metres it has fallen. */
+/** @central The water of the rivers as strips of triangles, cut into pieces so that only what is in view is drawn. A section lies level across the stream at every point of the net. Where a river leaps, sections fall along an arc that lands where the net says, a little clear of the rock. Each corner knows how far across and how far along it lies, how fast the water runs there, how white and how deep it is, how many metres it has fallen, and how far it has already run out where the river ends. */
 import { add, cross, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { directionIn } from '../world/rivers/index.ts';
 import type { RiverLand, RiverNet } from '../world/rivers/index.ts';
 
-export const RIVER_MESH = { across: 6, over: 1.16, piece: 20, fallSteps: 9, leastLeap: 2.6, gravity: 9.8, floats: 12 } as const;
+export const RIVER_MESH = { across: 6, over: 1.16, piece: 20, fallSteps: 9, clearOfRock: 0.7, gravity: 9.8, floats: 13 } as const;
 
 export interface RiverPiece {
   readonly middle: Vec3;
@@ -29,6 +29,7 @@ interface Section {
   readonly white: number;
   readonly deep: number;
   readonly fallen: number;
+  readonly leaves: number;
 }
 
 const M = RIVER_MESH;
@@ -44,11 +45,11 @@ function sectionsOf(line: Line, onPlanet: (point: Line[number]) => Vec3): readon
     const up = normalize(places[index]!);
     const level = normalize(cross(cross(up, along), up));
     if (index > 0) metres += Math.hypot(point.at[0] - before!.at[0], point.at[1] - before!.at[1]);
-    const here: Section = { at: places[index]!, along: level, half: point.half, metres, speed: point.speed, white: point.white, deep: point.deep, fallen: 0 };
+    const here: Section = { at: places[index]!, along: level, half: point.half, metres, speed: point.speed, white: point.white, deep: point.deep, fallen: 0, leaves: point.leaves };
     if (isFoot) return [];
     if (!isLip) return [here];
     const drop = point.level - next.level;
-    const leap = Math.max(M.leastLeap, point.speed * Math.sqrt((2 * drop) / M.gravity));
+    const leap = Math.hypot(next.at[0] - point.at[0], next.at[1] - point.at[1]) + M.clearOfRock;
     const falling = Array.from({ length: M.fallSteps }, (_, step): Section => {
       const share = (step + 1) / M.fallSteps;
       const fallen = drop * share * share;
@@ -72,11 +73,11 @@ export function riverBody({ country, netOf }: RiverLand, seed: number): RiverBod
       const held = sections.slice(start, start + M.piece + 1);
       const first = triangles.length;
       const base = corners.length / M.floats;
-      held.forEach(({ at, along, half, metres, speed, white, deep, fallen }, row) => {
+      held.forEach(({ at, along, half, metres, speed, white, deep, fallen, leaves }, row) => {
         const aside = cross(along, normalize(at));
         for (let column = 0; column < wide; column++) {
           const across = ((2 * column) / M.across - 1) * M.over;
-          corners.push(...add(at, scale(aside, across * half)), across * half, ...along, metres, speed, white, fallen > 0 ? -fallen : deep, half);
+          corners.push(...add(at, scale(aside, across * half)), across * half, ...along, metres, speed, white, fallen > 0 ? -fallen : deep, half, leaves);
           if (row === 0 || column === 0) continue;
           const corner = base + row * wide + column;
           triangles.push(corner - wide - 1, corner - wide, corner, corner - wide - 1, corner, corner - 1);

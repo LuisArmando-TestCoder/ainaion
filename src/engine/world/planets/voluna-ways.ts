@@ -10,7 +10,7 @@ import { plainAt } from '../roots/gorge.ts';
 import { PLATEAU_BALL, wayTo } from '../roots/salar.ts';
 import { type TrailLand, trailsIn } from '../trails/index.ts';
 
-export const VOLUNA_RIFTS = { half: 24, deep: 26, wall: 10, lineMetres: 340, openMetres: 280, opens: [0.04, 0.4], salt: 664 } as const;
+export const VOLUNA_RIFTS = { half: 24, deep: 26, wall: 20, lineMetres: 340, openMetres: 280, opens: [0.04, 0.4], salt: 664 } as const;
 
 export const VOLUNA_TRAILS = { offRoots: 14, overSea: 0.6 } as const;
 
