@@ -1,12 +1,15 @@
 /** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a tile seen from afar can draw only its first ones. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
+import { PLATEAU } from '../../world/planets/voluna.ts';
+import { metresInside } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { saltShare } from '../../world/roots/salar.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 
-export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000 } as const;
+export const ROOT_TUFTS = { perSquare: 12, levelFrom: 0.5, keepsFromRooms: 1.6, seed: 41, most: 14000, thickensOver: 12 } as const;
 export const ROOT_TUFT_FLOATS = 8;
 
 export interface Lawn {
@@ -32,6 +35,8 @@ export function lawnUnder({ corners, triangles, levelAt, rooms, clue }: Lawn, at
   return Math.abs((corners[b * 3]! - spot[0]) * (corners[c * 3 + 2]! - spot[2]) - (corners[b * 3 + 2]! - spot[2]) * (corners[c * 3]! - spot[0])) / 2;
 }
 
+const grownShare = (x: number, z: number): number => smoothstep(PLATEAU.opensWithin, PLATEAU.opensWithin + ROOT_TUFTS.thickensOver, metresInside(x, z));
+
 export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<ArrayBuffer> {
   const { corners, triangles, levelAt } = lawn;
   const { perSquare, seed, most } = ROOT_TUFTS;
@@ -46,7 +51,8 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
       const [u, v] = [Math.sqrt(dice()), dice()];
       const [one, other, third] = [1 - u, u * (1 - v), u * v];
       const place = (axis: number): number => corners[a + axis]! * one + corners[b + axis]! * other + corners[c + axis]! * third;
-      rows.push(Float32Array.of(place(0), place(1), place(2), dice() * 2 * Math.PI, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice()));
+      const row = Float32Array.of(place(0), place(1), place(2), dice() * 2 * Math.PI, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice());
+      if (row[7]! < grownShare(row[0]!, row[2]!)) rows.push(row);
     }
   }
   rows.sort((one, other) => one[7]! - other[7]!);

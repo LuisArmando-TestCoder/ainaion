@@ -1,6 +1,6 @@
 /** @central The skin of the stone roots in cubes. The stone is asked for coarsely first and finely only near its skin, on one lattice for all the cubes, so neighbours meet without a seam. Crumbs that touch nothing are left out. What comes out is both what is drawn and what is stood on. */
 import type { Patient } from '../../math/patience.ts';
-import { ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
+import { metresInside, ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
@@ -91,6 +91,13 @@ function onlyOutside({ corners, normals, triangles }: RootSolid, { min, max }: R
   return { corners, normals, triangles: Uint32Array.from(kept) };
 }
 
+function withoutOverhang({ corners, normals, triangles }: RootSolid): RootSolid {
+  const isPast = (corner: number): boolean => metresInside(corners[corner * 3]!, corners[corner * 3 + 2]!) < 0;
+  const kept: number[] = [];
+  for (let at = 0; at < triangles.length; at += 3) if (![0, 1, 2].every((corner) => isPast(triangles[at + corner]!))) kept.push(triangles[at]!, triangles[at + 1]!, triangles[at + 2]!);
+  return { corners, normals, triangles: Uint32Array.from(kept) };
+}
+
 function joined(one: RootSolid, other: RootSolid): RootSolid {
   const [corners, normals] = (['corners', 'normals'] as const).map((which) => {
     const all = new Float32Array(one[which].length + other[which].length);
@@ -109,7 +116,7 @@ const columnsIn = ({ min, max }: RootShape['bounds'], inset: number): NonNullabl
 export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
   const { voxel, crumb, outside } = ROOT_MESH.afar;
   const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), crumb);
-  return joined(core, onlyOutside(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb), ROOT_STONE.core, ROOT_MESH.laps));
+  return joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), ROOT_STONE.core, ROOT_MESH.laps));
 }
 
 export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {
@@ -119,7 +126,7 @@ export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {
 
 export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.voxel): Patient<RootSolid> {
   const near = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), ROOT_MESH.crumb);
-  const far = withoutCrumbs(yield* rawSkinPatiently(shape, ROOT_MESH.farVoxel), ROOT_MESH.farCrumb);
+  const far = withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, ROOT_MESH.farVoxel), ROOT_MESH.farCrumb));
   let whole = near;
   const parts: SkinPart[] = [{ first: 0, rank: 1, within: columnsIn(ROOT_STONE.core, ROOT_MESH.ownsFrom) }];
   for (const { hollow: { door, exit, heart, radius } } of shape.plan.rooms) {

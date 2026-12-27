@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hurried } from '../src/engine/math/patience.ts';
-import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
+import { growStrandsPatiently, ROOT_STRANDS } from '../src/engine/mesh/roots/root-strands.ts';
+import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
 import { plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
-import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
+import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
@@ -160,4 +162,26 @@ test('a place in the roots goes out to the world and back unchanged', () => {
     space.localOf(world).forEach((metres, axis) => assert.ok(Math.abs(metres - at[axis]!) < 1e-6));
   }
   assert.ok(!space.holds([0, 421, 30]));
+});
+
+test('the strands are not stirred by what the land does beyond its heart, and crowd no tile', () => {
+  const rim = [-500, 167, -540, -499, 167, -540, -500, 167, -539];
+  const wider = { ...solid, corners: Float32Array.from([...rim, ...solid.corners]), normals: Float32Array.from([0, 1, 0, 0, 1, 0, 0, 1, 0, ...solid.normals]) };
+  const [own, others] = [solid, wider].map((skin) => hurried(growStrandsPatiently(shape, skin)));
+  assert.deepEqual(others!.tiles, own!.tiles);
+  assert.ok(Buffer.from(own!.vertices).equals(Buffer.from(others!.vertices)));
+  assert.ok(own!.tiles.length > 1000);
+  for (const { count } of own!.tiles) assert.ok(count > 0 && count <= ROOT_STRANDS.most, `${count} points in one tile`);
+});
+
+test('neither the stone nor its grass goes on past the land of the roots, and the grass thickens inward from its rim', () => {
+  const { corners, triangles } = solid;
+  const farthest = triangles.reduce((most, corner) => Math.min(most, metresInside(corners[corner * 3]!, corners[corner * 3 + 2]!)), 0);
+  assert.ok(farthest > -ROOT_MESH.farVoxel * 1.5, `the stone reaches ${-farthest} m past the rim`);
+  const lawn = { corners: Float32Array.from([480, 167, 0, 540, 167, 0, 480, 167, 60, 540, 167, 60]), triangles: Uint32Array.from([0, 2, 1, 1, 2, 3]), levelAt: () => 1, rooms: shape.plan.rooms, clue: [0, 0, 0] as const };
+  const sown = sowTile(lawn, { first: 0, count: 6 });
+  const insides = Array.from({ length: sown.length / ROOT_TUFT_FLOATS }, (_, tuft) => metresInside(sown[tuft * ROOT_TUFT_FLOATS]!, sown[tuft * ROOT_TUFT_FLOATS + 2]!));
+  const between = (from: number, to: number): number => insides.filter((metres) => metres >= from && metres < to).length;
+  assert.ok(Math.min(...insides) > PLATEAU.opensWithin);
+  assert.ok(between(3, 6) < between(8, 11) / 2 && between(8, 11) < between(20, 23));
 });

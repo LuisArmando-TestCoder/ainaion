@@ -74,6 +74,11 @@ function pieced(roots: readonly Root[]): Pieces {
   return { numbers, rootOf, cells: new Map([...cells].map(([key, list]) => [key, Int32Array.from(list)])) };
 }
 
+export const metresInside = (x: number, z: number): number => {
+  const { min, max } = ROOT_STONE.bounds;
+  return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
+};
+
 export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_STONE.holes): RootShape {
   const { cell, joins, fuses, weaves, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
@@ -144,9 +149,8 @@ export function shapeRoots(plan: RootPlan = planRoots(), holes: number = ROOT_ST
     bumps.lawn = uneven * lawnRough.by * gradientNoise3(x / lawnRough.metres, 0.5, z / lawnRough.metres, noise + 3);
     return -bumpy(x, y, z);
   };
-  const { min, max } = bounds;
   const stone = (x: number, y: number, z: number): number => {
-    const inside = Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
+    const inside = metresInside(x, z);
     if (inside >= ROOT_STONE.meetsLand[1]) return roughStone(x, y, z);
     const level = plainAt(x, z) - y;
     const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
