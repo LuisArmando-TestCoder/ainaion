@@ -27,6 +27,7 @@ import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
+import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK } from './jungle-bark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -269,6 +270,7 @@ fn meadowShade(p: vec3f) -> vec3f {
 
 export const rootsStoneWgsl = (rooms: string, beyond: PlanetPlan): string => `
 ${ROOTS_COMMON_WGSL}
+${SIGHT_VEIL_WGSL}
 ${rooms}
 ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
@@ -337,7 +339,7 @@ fn reliefAt(p: vec3f, alongZ: f32, close: f32) -> f32 {
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
-  if (cutAway(in.world)) {
+  if (cutAway(in.world) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0);
   }

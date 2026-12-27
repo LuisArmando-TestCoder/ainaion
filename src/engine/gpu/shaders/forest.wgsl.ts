@@ -14,6 +14,7 @@ import { BULGED_WGSL } from './bulged.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
+import { SIGHT_KEEPS_WGSL } from './sight-veil.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const FOREST_WIND = {
@@ -36,13 +37,6 @@ export const FOREST_LOOK = {
   clearOfLens: 2.1,
   greenGoneByLens: 1.1,
   greenClearOfLens: 2.4,
-  woodGoneByLens: 0.35,
-  woodClearOfLens: 1.3,
-  veilWide: 0.45,
-  veilClearsBy: 1.15,
-  veilKeeps: 0,
-  veilFrom: 0.1,
-  veilTo: 1.75,
   clearsBeing: 0.75,
   clearedBy: 1.5,
   looksFor: 30,
@@ -153,6 +147,7 @@ ${SUN_VISIBILITY_WGSL}
 ${PALETTE_BLEND_WGSL}
 ${BROKEN_COLOUR_WGSL}
 ${INTERLEAVED_WGSL}
+${SIGHT_KEEPS_WGSL}
 ${MOSS_WGSL}
 ${TREE_PLACEMENT_WGSL}
 ${STATE_WGSL}
@@ -290,16 +285,7 @@ fn litTree(in: TreeOut) -> vec4f {
 }
 
 fn veilAt(world: vec3f) -> f32 {
-  let up = normalize(frame.walker.xyz);
-  let toFeet = frame.walker.xyz - frame.camera.xyz;
-  let away = world - frame.camera.xyz;
-  let middle = toFeet + up * 0.95;
-  let toward = away / max(dot(away, middle) / max(dot(middle, middle), 1e-3), 0.05);
-  let way = toFeet + up * clamp(dot(toward - toFeet, up), ${f(FOREST_LOOK.veilFrom)}, ${f(FOREST_LOOK.veilTo)});
-  let share = dot(away, way) / max(dot(way, way), 1e-3);
-  let aside = length(away - way * clamp(share, 0.0, 1.0));
-  let opened = select(1.0, smoothstep(${f(FOREST_LOOK.veilWide)}, ${f(FOREST_LOOK.veilClearsBy)}, aside), share > 0.0 && share < 0.96);
-  return max(opened, ${f(FOREST_LOOK.veilKeeps)}) * smoothstep(${f(FOREST_LOOK.woodGoneByLens)}, ${f(FOREST_LOOK.woodClearOfLens)}, length(away));
+  return sightKeeps(world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz));
 }
 
 fn greenAt(world: vec3f) -> f32 {

@@ -1,6 +1,7 @@
 /** @central How the woods of a planet are drawn. Leaves have no mesh: each is one small folded blade that the vertex step bends out of a stored row. A plant far away shows only the first of its leaves, each made larger, so it keeps its shape and its colour while it costs little. A small compute step gives every plant its wind and its sunlight once. The painting is the meadow's, from woodland.wgsl.ts, and an old tree's crown is bent to the room that its neighbours leave it. */
 import { MATTER, SHAPE } from '../../mesh/woodland/parts.ts';
 import { PALETTE_BLEND_WGSL } from '../../world/palette-blend.ts';
+import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { WIND_WAVES } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -243,10 +244,11 @@ fn openSky(n: vec3f, up: vec3f) -> vec3f {
   return skyFacing(n, up, frame.sun.xyz) * frame.shadeTint.rgb;
 }
 ${SPRIG_WGSL}
+${SIGHT_VEIL_WGSL}
 @fragment
 fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let isGap = isBetweenNeedles(in.part, fwidth(in.part));
-  if (isGap && u32(in.paint.a) == ${SHAPE.sprig}u) {
+  if ((isGap && u32(in.paint.a) == ${SHAPE.sprig}u) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -286,7 +288,7 @@ fn gritOf(world: vec3f, near: f32) -> f32 {
 @diagnostic(off, derivative_uniformity)
 @fragment
 fn solidLight(in: SolidOut) -> @location(0) vec4f {
-  if (cutAway(in.world) || (in.matter == ${MATTER.cane}u && roomLeftAt(in.world, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) < ${f(P.caneGone)})) {
+  if (cutAway(in.world) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z) || (in.matter == ${MATTER.cane}u && roomLeftAt(in.world, frame.camera.xyz, frame.walker.xyz + normalize(frame.walker.xyz) * 0.9) < ${f(P.caneGone)})) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
