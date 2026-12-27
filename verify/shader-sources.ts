@@ -193,7 +193,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   woods: woodDrawWgsl(plan),
   'woods state': woodStateWgsl(plan),
   'woods cast': WOOD_CAST_WGSL,
-  'wood mist': woodMistPassWgsl(plan),
+  'wood mist': woodMistPassWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'forest state': forestStateWgsl(plan),
   'tree cast': TREE_CAST_WGSL,
   'cloud shade': cloudShadeMapWgsl(plan),

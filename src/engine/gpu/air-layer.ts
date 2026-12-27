@@ -1,22 +1,18 @@
-/** @central Lays the sea mist of a planet's misty coast over a picture whose air has already been drawn, for planets whose air is not the common fog. It covers the screen once, after the air and before the being, and does nothing on a planet without such a coast. */
-import type { PlanetPlan } from '../world/planet-recipe.ts';
+/** @central Lays one more kind of air, such as the mist of a coast, over a picture in the very pass that draws its own air, so it costs no pass of its own. The shader that it is given covers the screen once with `mistFragment` and reads the depth of the picture; without a shader the air stays clear. */
 import { renderPipeline } from './late-pipeline.ts';
-import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
-import { hasMist, woodMistPassWgsl } from './shaders/wood-mist.wgsl.ts';
-import type { ScreenRegion } from '../world/portal.ts';
+import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export interface WoodMistPass {
-  readonly draw: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+export interface AirLayer {
+  readonly draw: (pass: GPURenderPassEncoder, scene: SceneTargets) => void;
 }
 
-const CLEAR_AIR: WoodMistPass = { draw: () => undefined };
+const CLEAR_AIR: AirLayer = { draw: () => undefined };
 
-export function createWoodMistPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): WoodMistPass {
-  if (!hasMist(plan)) return CLEAR_AIR;
-  const label = 'wood mist';
+export function createAirLayer(device: GPUDevice, world: WorldResources, label: string, code: string | undefined): AirLayer {
+  if (code === undefined) return CLEAR_AIR;
   const layout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } }] });
-  const module = device.createShaderModule({ label, code: woodMistPassWgsl(plan) });
+  const module = device.createShaderModule({ label, code });
   const over: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
   const pipeline = renderPipeline(device, {
     label,
@@ -32,14 +28,11 @@ export function createWoodMistPass(device: GPUDevice, world: WorldResources, pla
     return group;
   };
   return {
-    draw: (encoder, scene, output, region) => {
-      const pass = encoder.beginRenderPass({ label, colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
-      confine(pass, region, output);
+    draw: (pass, scene) => {
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, screenOf(scene));
       pass.setPipeline(pipeline.now);
       pass.draw(3);
-      pass.end();
     },
   };
 }

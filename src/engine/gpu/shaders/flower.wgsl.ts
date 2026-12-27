@@ -193,11 +193,11 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (garden.x != GARDEN_OUTSIDE && !bedded) {
     return;
   }
-  if (!bedded && groundMapAt(direction).x < ${f(TREAD.flowersFrom)}) {
-    return;
-  }
   let bedShare = ${f(GARDENS.bedDensity)} * detail;
   if (chance > select(drift * DENSEST * detail, bedShare, bedded)) {
+    return;
+  }
+  if (!bedded && pathMetresAt(direction, 0.0) < ${f(TREAD.flowersFrom)}) {
     return;
   }
   let root = groundPoint(direction);

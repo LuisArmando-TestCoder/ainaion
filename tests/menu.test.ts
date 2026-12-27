@@ -32,6 +32,12 @@ test('the page offers every place, every hour, every switch, resume and restart'
   for (const act of ['resume', 'restart', 'classroom', 'laboratory']) assert.ok(page.includes(`data-act="${act}"`));
 });
 
+test('no two places share a name, save the same place at another hour', () => {
+  const names = [...page.matchAll(/data-place="[^"]+"([^>]*)>([^<]+)</g)].map(([, rest, name]) => `${name} ${/data-hour="([^"]+)"/.exec(rest!)?.[1] ?? 'at any hour'}`);
+  assert.ok(names.length > 5, `only ${names.length} named places`);
+  assert.deepEqual(names.filter((name, at) => names.indexOf(name) !== at), []);
+});
+
 test('everything the menu offers has a picture of its own, and nothing there is only words', () => {
   const menu = page.slice(page.indexOf('<div id="menu"'), page.indexOf('<div id="farewell"'));
   const entries = [...menu.matchAll(/<(button|div)((?: [a-z-]+="[^"]*")*)>/g)].map(([, tag, attributes]) => ({ tag, data: Object.fromEntries([...attributes!.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])), attributes }));

@@ -222,7 +222,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let ground = ${dress.ground};
   let biome = biomeAt(root, broad);
   let mapped = groundMapAt(direction);
-  if (unitOf(traits) > ${dress.share} * untrodden(direction, mapped.x) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
+  if (unitOf(traits) > ${dress.share} * untrodden(direction, pathMetresAt(direction, away)) * max(${GRASS.sparsestDetail}, frame.tree.w)) {
     return;
   }
   var shadow = 0.0;

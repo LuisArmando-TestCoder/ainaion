@@ -9,7 +9,7 @@ import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
-export const WOOD_MIST = { edge: [-30, 25], drawsBack: [3, 34], leastNear: 0.25, thicker: 2, steps: 9, reach: 520, forward: 0.6, evenly: 0.25, sunShare: 1.4, skyShare: 0.9 } as const;
+export const WOOD_MIST = { edge: [-30, 25], drawsBack: [3, 34], leastNear: 0.25, thicker: 2, steps: 7, knots: 4, fineUntil: 140, reach: 420, forward: 0.6, evenly: 0.25, sunShare: 1.4, skyShare: 0.9 } as const;
 
 const NO_MIST = 'fn woodMistAt(p: vec3f, metres: f32) -> f32 { return 0.0; }';
 
@@ -24,26 +24,41 @@ fn metresInland(p: vec3f) -> f32 {
 `;
 }
 
-export const hasMist = ({ recipe: { biomes = {} } }: PlanetPlan): boolean => 'misty coast' in biomes;
+const hasMist = ({ recipe: { biomes = {} } }: PlanetPlan): boolean => 'misty coast' in biomes;
 
 export function woodMistWgsl(plan: PlanetPlan): string {
   if (!hasMist(plan)) return NO_MIST;
   return `
 ${inlandWgsl(plan.seed)}
-fn woodMistAt(p: vec3f, metres: f32) -> f32 {
+fn mistCoast(p: vec3f) -> f32 {
+  return 1.0 - smoothstep(${WOOD_MIST.edge.map(f).join(', ')}, metresInland(p));
+}
+
+fn mistTop() -> f32 {
+  return frame.woodMist.y + frame.woodMist.z + frame.woodMist.w;
+}
+
+fn mistLying(p: vec3f, metres: f32, coast: f32) -> f32 {
   let height = length(p) - ${f(seaRadiusOf(plan))};
   let bank = frame.woodMist;
-  if (bank.x <= 0.0 || height > bank.y + bank.z + bank.w) {
+  if (coast * bank.x <= 0.0 || height > mistTop()) {
     return 0.0;
   }
-  let coast = 1.0 - smoothstep(${WOOD_MIST.edge.map(f).join(', ')}, metresInland(p));
-  let rolling = bank.y + bank.z * gradientNoise3(p / ${f(MIST_BANK.across)} + frame.clouds.xyz * 3.0, 62u) + 0.4 * bank.z * gradientNoise3(p * 3.0 / ${f(MIST_BANK.across)}, 63u);
+  var rolling = bank.y + bank.z * gradientNoise3(p / ${f(MIST_BANK.across)} + frame.clouds.xyz * 3.0, 62u);
+  if (metres < ${f(WOOD_MIST.fineUntil)}) {
+    rolling += 0.4 * bank.z * gradientNoise3(p * 3.0 / ${f(MIST_BANK.across)}, 63u) * (1.0 - metres / ${f(WOOD_MIST.fineUntil)});
+  }
   return ${f(WOOD_MIST.thicker)} * bank.x * coast * smoothstep(-bank.w, bank.w, rolling - height) * mix(${f(WOOD_MIST.leastNear)}, 1.0, smoothstep(${WOOD_MIST.drawsBack.map(f).join(', ')}, metres));
+}
+
+fn woodMistAt(p: vec3f, metres: f32) -> f32 {
+  return mistLying(p, metres, mistCoast(p));
 }
 `;
 }
 
-export function woodMistPassWgsl(plan: PlanetPlan): string {
+export function woodMistPassWgsl(plan: PlanetPlan): string | undefined {
+  if (!hasMist(plan)) return undefined;
   const { woodsOpen } = plan.recipe;
   return `
 ${commonWgsl(plan)}
@@ -56,13 +71,13 @@ ${woodMistWgsl(plan)}
 ${declaredWgsl(woodsOpen ? [woodsOpen] : [], plan.seed)}
 ${saltCoverWgsl(plan)}
 
-fn mistOver(p: vec3f, metres: f32) -> f32 {
-  let density = woodMistAt(p, metres);
-  if (density <= 0.0) {
+fn openCoast(p: vec3f) -> f32 {
+  let coast = mistCoast(p);
+  if (coast <= 0.0) {
     return 0.0;
   }
   let up = normalize(p);
-  return density * (1.0 - saltOn(up))${woodsOpen ? ` * ${woodsOpen.called}(up)` : ''};
+  return coast * (1.0 - saltOn(up))${woodsOpen ? ` * ${woodsOpen.called}(up)` : ''};
 }
 
 @group(1) @binding(0) var sceneDepth: texture_depth_2d;
@@ -74,9 +89,25 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let direction = normalize(unproject(ndc, 0.0001) - lens);
   let depth = textureLoad(sceneDepth, vec2i(at.xy), 0);
   let seen = select(${f(WOOD_MIST.reach)}, dot(unproject(ndc, depth) - lens, direction), depth > 0.0);
-  let start = max(entryMetres(lens, direction), 0.0);
-  let gone = min(seen - start, ${f(WOOD_MIST.reach)});
-  if (gone <= 0.0 || frame.woodMist.x <= 0.0) {
+  let top = ${f(seaRadiusOf(plan))} + mistTop();
+  let along = dot(lens, direction);
+  let outside = dot(lens, lens) - top * top;
+  let crossing = along * along - outside;
+  if (crossing <= 0.0 || (outside > 0.0 && along > 0.0)) {
+    return vec4f(0.0);
+  }
+  let start = max(max(entryMetres(lens, direction), 0.0), select(0.0, -along - sqrt(crossing), outside > 0.0));
+  let gone = min(min(seen, sqrt(crossing) - along) - start, ${f(WOOD_MIST.reach)});
+  if (gone <= 0.0) {
+    return vec4f(0.0);
+  }
+  var coasts: array<f32, ${WOOD_MIST.knots}>;
+  var most = 0.0;
+  for (var knot = 0; knot < ${WOOD_MIST.knots}; knot++) {
+    coasts[knot] = openCoast(lens + direction * (start + gone * f32(knot) / ${f(WOOD_MIST.knots - 1)}));
+    most = max(most, coasts[knot]);
+  }
+  if (most <= 0.0) {
     return vec4f(0.0);
   }
   let sun = frame.sun.xyz;
@@ -94,7 +125,9 @@ fn mistFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let after = gone * share * share;
     let metres = start + mix(before, after, offset);
     let p = lens + direction * metres;
-    let density = mistOver(p, metres);
+    let place = (metres - start) / gone * ${f(WOOD_MIST.knots - 1)};
+    let knot = min(i32(place), ${WOOD_MIST.knots - 2});
+    let density = mistLying(p, metres, mix(coasts[knot], coasts[knot + 1], place - f32(knot)));
     let kept = exp(-density * (after - before));
     if (kept < 0.9999) {
       light += (sky + sunLight * treeShade(p) * cloudShade(p)) * passed * (1.0 - kept);

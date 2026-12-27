@@ -17,7 +17,7 @@ import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
-import { groundMapWgsl } from './ground-map.wgsl.ts';
+import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -418,8 +418,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   if (meadow > 0.01) {
     grassColor = meadowColor(p, biome);
   }
-  let mapped = groundMapAt(up);
-  let grown = untrodden(up, mapped.x);
+  let grown = untrodden(up, pathMetresAt(up, select(${f(TREAD.trailsSeen[1])}, viewDistance, meadow > 0.01)));
   if (in.sierra > 0.0) {
     rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, stripesSlant(up)), 0.25 + 0.75 * grown), in.sierra);
   }

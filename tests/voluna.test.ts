@@ -9,6 +9,10 @@ import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
 import { buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, RIFT_FRAME, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { sidePlanes } from '../src/engine/math/frustum.ts';
+import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
+import { WOOD_MIST } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
+import { COAST_SEEN, createCoastSeen } from '../src/engine/world/woodland/coast-seen.ts';
 import { countryAt } from '../src/engine/world/woodland/habitats.ts';
 import { LARGE } from './support/large-planet.ts';
 import { STRANGE } from './support/strange-planet.ts';
@@ -145,4 +149,19 @@ test('the way to the giant forest ends on open ground with the forest ahead', ()
   assert.ok(recipe.woodsOpen!.measure(up, SEED) < 0.5);
   [0, 45, 90, 135].forEach((metres) => assert.equal(mostOf(recipe.cover.salt, ahead(metres), SEED), 0, `salt ${metres} m ahead`));
   assert.ok(countryAt(ahead(90), radius, SEED).toForest > 20, `${countryAt(ahead(90), radius, SEED).toForest} m inside the forest`);
+});
+
+test('the mist of the coast is only worked out where a coast is in sight', () => {
+  const recipe = volunaAt(RIFT_FRAME);
+  const { salt, 'giant-forest': woods } = recipe.places(SEED);
+  const seesFrom = ({ up, toward }: { readonly up: Vec3; readonly toward: Vec3 }, height: number, of = recipe): boolean => {
+    const eye = scale(up, recipe.shape.radius + height);
+    return createCoastSeen(buildPlanet(SEED, of))(eye, sidePlanes(multiply(perspectiveReversedInfinite(1, 1.6, 0.1), lookAt(eye, add(eye, toward), up))));
+  };
+  assert.ok(COAST_SEEN.inlandFrom >= WOOD_MIST.edge[1], 'the mist reaches farther inland than it is looked for');
+  assert.ok(COAST_SEEN.rings.at(-1)! + COAST_SEEN.spot >= WOOD_MIST.reach, 'the mist is drawn farther than it is looked for');
+  assert.ok(seesFrom(woods!, 3), 'no mist before the woods');
+  assert.ok(!seesFrom(salt!, 3), 'mist worked out on the salt flat');
+  assert.ok(!seesFrom(woods!, COAST_SEEN.highest + 1), 'mist worked out from high above');
+  assert.ok(!seesFrom(woods!, 3, { ...recipe, biomes: {} }), 'mist on a planet without a coast of its own');
 });

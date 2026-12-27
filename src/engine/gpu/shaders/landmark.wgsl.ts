@@ -79,7 +79,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dominantFace(direction) != face || gardenAt(direction * PLANET_RADIUS).x != GARDEN_OUTSIDE) {
     return;
   }
-  if (groundMapAt(direction).x < ${f(TREAD.pillarsFrom)}) {
+  if (pathMetresAt(direction, 0.0) < ${f(TREAD.pillarsFrom)}) {
     return;
   }
   let root = groundPoint(direction);

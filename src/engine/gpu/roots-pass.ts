@@ -50,7 +50,7 @@ export interface RootsPass {
   readonly isFilled: () => boolean;
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen) => number;
-  readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+  readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined, more: (pass: GPURenderPassEncoder) => void) => void;
   readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly mirrorIn: (held: MirrorHeld | undefined) => void;
   readonly forget: (scene: SceneTargets) => void;
@@ -298,7 +298,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.draw(3);
       pass.end();
     },
-    drawAir: (encoder, scene, output, region) => {
+    drawAir: (encoder, scene, output, region, more) => {
       const pass = encoder.beginRenderPass({ label: 'root air', colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       confine(pass, region, output);
       pass.setBindGroup(0, own);
@@ -306,6 +306,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setPipeline(air.now);
       pass.draw(3);
       floating.drawHalos(pass);
+      more(pass);
       pass.end();
     },
   };

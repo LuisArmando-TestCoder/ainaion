@@ -1,4 +1,4 @@
-/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. The trails of the woods are finer than that picture, so they are worked out here from the same field that keeps the plants off them. TREAD says how wide a path is worn bare and where the grass is whole again. */
+/** @central Reads the picture of the ground described by GROUND_MAP: how many metres to the nearest path and to the nearest structure. The trails of the woods are finer than that picture, so `pathMetresAt` works them out from the same field that keeps the plants off them, and only near the eyes, where a path is wide enough to be seen. TREAD says how wide a path is worn bare and where the grass is whole again. */
 import { GROUND_MAP } from '../../world/ground-map.ts';
 import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 import { hasWoods, WOODS } from '../../world/woodland/index.ts';
@@ -11,6 +11,7 @@ export const TREAD = {
   frayMetres: 0.9,
   flowersFrom: 1.1,
   pillarsFrom: 2.2,
+  trailsSeen: [120, 220],
 } as const;
 
 export const trailsWgsl = ({ recipe: { biomes = {}, openings = [], woodsOpen }, seed }: PlanetPlan): string => `
@@ -42,8 +43,15 @@ fn groundMapAt(direction: vec3f) -> vec2f {
   let share = fract(texels);
   let above = mix(groundTexel(face, cell), groundTexel(face, cell + vec2i(1, 0)), share.x);
   let below = mix(groundTexel(face, cell + vec2i(0, 1)), groundTexel(face, cell + vec2i(1, 1)), share.x);
-  let mapped = mix(above, below, share.y) * ${f(GROUND_MAP.reach)};
-  return vec2f(min(mapped.x, trailMetresAt(direction)), mapped.y);
+  return mix(above, below, share.y) * ${f(GROUND_MAP.reach)};
+}
+
+fn pathMetresAt(direction: vec3f, eyeMetres: f32) -> f32 {
+  let mapped = groundMapAt(direction).x;
+  if (eyeMetres >= ${f(TREAD.trailsSeen[1])}) {
+    return mapped;
+  }
+  return min(mapped, trailMetresAt(direction) + ${f(GROUND_MAP.reach)} * smoothstep(${TREAD.trailsSeen.map(f).join(', ')}, eyeMetres));
 }
 
 fn untrodden(direction: vec3f, pathMetres: f32) -> f32 {
