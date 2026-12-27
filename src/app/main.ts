@@ -49,7 +49,7 @@ import { openPortalKeep } from './portal-keep.ts';
 import { createHallMeeting } from './hall-meeting.ts';
 import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
-import { createWays, FOUND_LANDS, type FoundWay, outlookFrom, type Viewpoint, type Way } from './ways.ts';
+import { createWays, FOUND_LANDS, outlookFrom, type Viewpoint, type Way } from './ways.ts';
 import type { Footing } from '../engine/world/index.ts';
 import { createShipAdventure } from './ship-adventure.ts';
 import { createCabinet } from './laboratory/cabinet.ts';
@@ -108,7 +108,7 @@ const START_ZOOM = 1;
 const RESTING_SPEED = 0.05;
 const STANDS_OVER_GROUND = 0.6;
 const PORTAL_VIEW_METRES = 7;
-const VIEW_ROOM = { grounds: 8, rocks: 24, portals: 3 } as const;
+const VIEW_ROOM = { beforePass: 12, grounds: 8, rocks: 24, portals: 3 } as const;
 const FORMATION_LOOKS_UP: Partial<Readonly<Record<CheatPlace, number>>> = { mountain: 0.16, temple: 0.08, sierra: 0.06 };
 const FORMATION_LOOK_UP = -0.12;
 const isGround = (place: CheatPlace): place is Place => (PLACES as readonly string[]).includes(place);
@@ -510,7 +510,11 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const footingAt = (place: Vec3): Footing => ({ under: simulation.groundUnder(() => place).under, waterRadius: SEA_RADIUS });
   const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footingAt(at)) : undefined);
   const seenFrom = (view: { readonly at: Vec3; readonly toward: Vec3 } | undefined): Viewpoint | undefined => view && { at: view.at, toward: sub(view.toward, view.at) };
-  const beyondRiftAt = (place: FoundWay) => () => atOnce((): Viewpoint | undefined => {
+  const beforePass = (): Viewpoint => {
+    const [x, y, z] = planRoots().pass;
+    return { at: rootsRoom.worldOf([x, y, z - VIEW_ROOM.beforePass]), toward: rootsRoom.inward };
+  };
+  const beyondRiftAt = (place: 'jungle' | 'giant-forest' | 'salt') => () => atOnce((): Viewpoint | undefined => {
     const named = beyondRift[place];
     if (!named) return undefined;
     const { at, facing } = standpointOn(named);
@@ -555,7 +559,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
       jungle: beyondRiftAt('jungle'),
       'giant-forest': beyondRiftAt('giant-forest'),
       salt: beyondRiftAt('salt'),
-      cave: beyondRiftAt('cave'),
+      cave: () => atOnce(beforePass),
     },
   });
   const making = createPortalMaking({
