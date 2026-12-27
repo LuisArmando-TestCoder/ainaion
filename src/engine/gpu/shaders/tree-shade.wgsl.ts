@@ -65,4 +65,10 @@ fn treeShadeWithin(p: vec3f, wide: f32) -> f32 {
 fn treeShade(p: vec3f) -> f32 {
   return treeShadeWithin(p, 0.0);
 }
+
+fn openAround(p: vec3f, spread: f32) -> f32 {
+  let right = treeShadeLens.right.xyz * spread;
+  let over = treeShadeLens.over.xyz * spread;
+  return 0.25 * (treeShade(p + right) + treeShade(p - right) + treeShade(p + over) + treeShade(p - over));
+}
 `;

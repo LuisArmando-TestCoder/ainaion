@@ -3,6 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BUTTERFLIES as B } from '../../world/butterflies.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
+import { WING_CORNERS_WGSL, WING_SHAPE_WGSL } from './wing-shape.wgsl.ts';
 
 export const BUTTERFLY_VERTICES = 12;
 
@@ -33,7 +34,8 @@ struct ButterflyOut {
   @location(2) @interpolate(flat) light: f32,
 }
 
-const CORNERS = array<vec2f, 6>(vec2f(-1.0, 0.0), vec2f(1.0, 0.0), vec2f(-1.0, 1.0), vec2f(-1.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
+${WING_CORNERS_WGSL}
+${WING_SHAPE_WGSL}
 
 fn alongPath(which: u32, share: f32) -> vec3f {
   let place = clamp(share, 0.0, 0.9999) * ${f(B.knots - 3)};
@@ -100,16 +102,9 @@ fn butterflyVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) 
   return out;
 }
 
-fn insideOval(at: vec2f, centre: vec2f, lean: vec2f, reach: vec2f) -> f32 {
-  let off = at - centre;
-  return 1.0 - length(vec2f(dot(off, lean), dot(off, vec2f(-lean.y, lean.x))) / reach);
-}
-
 @fragment
 fn butterflyFragment(in: ButterflyOut) -> @location(0) vec4f {
-  let fore = insideOval(in.wing, vec2f(0.36, 0.5), vec2f(0.5, 0.866), vec2f(0.58, 0.36));
-  let hind = insideOval(in.wing, vec2f(-0.42, 0.36), vec2f(-0.6, 0.8), vec2f(0.46, 0.36));
-  let inside = max(fore, hind);
+  let inside = insideWing(in.wing);
   if (inside < 0.0 || cutAway(in.world)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);

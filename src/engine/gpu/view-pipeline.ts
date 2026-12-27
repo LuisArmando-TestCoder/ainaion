@@ -129,6 +129,7 @@ export interface LevelParts {
   readonly flowers: () => GrassPass;
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
+  readonly sunwings: () => GrassPass;
   readonly solids: () => readonly SolidPass[];
   readonly trees: () => ForestPass;
   readonly woods: () => WoodPass;
@@ -205,8 +206,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const blades = yield* plants([...ALL_GRASS.map((layer) => () => parts.grass(layer)), parts.flowers, parts.landmarks]);
     const solids = part('grass blades', parts.solids);
     yield;
-    const fireflies = yield* plants([parts.fireflies]);
-    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...fireflies], solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
+    const winged = yield* plants([parts.fireflies, parts.sunwings]);
+    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
   const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
   const wormhole = partLater(device, WINDOWS, parts.wormhole);

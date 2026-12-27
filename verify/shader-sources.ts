@@ -66,6 +66,7 @@ import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWERS } from '../src/engine/world/flora.ts';
 import { LANDMARKS } from '../src/engine/world/sand-landmarks.ts';
 import { FIREFLY_LAYER } from '../src/engine/world/fireflies.ts';
+import { SUNWING_LAYER } from '../src/engine/world/sunwings.ts';
 import { SOLID_LAYERS } from '../src/engine/gpu/solid-pass.ts';
 import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
 import { snowWildScatterWgsl } from '../src/engine/gpu/shaders/snow-wild.wgsl.ts';
@@ -85,6 +86,7 @@ import { whaleNebulaWgsl } from '../src/engine/gpu/shaders/whale-nebula.wgsl.ts'
 import { sightWgsl } from '../src/engine/gpu/shaders/sight.wgsl.ts';
 import { solidDrawWgsl } from '../src/engine/gpu/shaders/solid-draw.wgsl.ts';
 import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/firefly.wgsl.ts';
+import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/sunwing.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
@@ -269,6 +271,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   landmarks: landmarkDrawWgsl(plan, laid(plan, LANDMARKS)),
   'firefly scatter': fireflyScatterWgsl(plan, laid(plan, FIREFLY_LAYER)),
   fireflies: fireflyDrawWgsl(plan, laid(plan, FIREFLY_LAYER)),
+  'sunwing scatter': sunwingScatterWgsl(plan, laid(plan, SUNWING_LAYER)),
+  sunwings: sunwingDrawWgsl(plan, laid(plan, SUNWING_LAYER)),
   'garden solid scatter': gardenObjectScatterWgsl(plan, laid(plan, SOLID_LAYERS.garden.layer)),
   sight: sightWgsl({ radii: [1, 2], reaches: [100, 60], farFrom: [12, 28], each: 64, vectors: 3, argsEach: 5, casts: true }),
   'garden solids': solidDrawWgsl(plan, SOLID_LAYERS.garden.set),

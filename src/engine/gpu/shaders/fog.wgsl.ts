@@ -66,10 +66,7 @@ fn woodedAt(p: vec3f, metres: f32) -> f32 {
   if (near <= 0.0) {
     return 0.0;
   }
-  let right = treeShadeLens.right.xyz * ${f(FOG.woodSpread)};
-  let over = treeShadeLens.over.xyz * ${f(FOG.woodSpread)};
-  let open = 0.25 * (treeShade(p + right) + treeShade(p - right) + treeShade(p + over) + treeShade(p - over));
-  return near * (1.0 - open);
+  return near * (1.0 - openAround(p, ${f(FOG.woodSpread)}));
 }
 
 fn pooledAt(p: vec3f, metres: f32, billow: f32) -> f32 {
