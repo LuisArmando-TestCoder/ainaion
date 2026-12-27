@@ -11,6 +11,7 @@ export const JUNGLE_LOOK = {
   leaf: { tipShare: [0.15, 0.7] },
   fern: { tipShare: 0.45 },
   greenGlow: 0.9,
+  wet: { darkens: 0.8, sheen: 0.13, glint: 0.4, tight: 48, rim: 4 },
   bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
   beard: [0.1, 0.11, 0.04],
   petal: [[0.5, 0.16, 0.03], [0.42, 0.05, 0.03]],
@@ -23,7 +24,7 @@ export const JUNGLE_LOOK = {
   room: { clearsBeing: 0.9, clearedBy: 2.4, goneByLens: 0.9, clearOfLens: 3.2, looksFor: 30, behindBeing: 1.6 },
 } as const;
 
-const { shines, folds, glows, leaf, petal, foliage } = JUNGLE_LOOK;
+const { shines, folds, glows, leaf, petal, foliage, wet } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -124,6 +125,11 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let glowing = select(hue, ${vec3([...foliage.lit])} * ${f(JUNGLE_LOOK.greenGlow)}, ${isMatter('leaf')} || ${isMatter('fern')});
   let touched = exp(-dot(in.local - roots.being.xyz, in.local - roots.being.xyz) / ${f(shines.reach ** 2)});
   let glow = in.paint.x * in.paint.x * (0.45 + 0.55 * in.paint.z) * (mix(${f(shines.night)}, ${f(shines.day)}, day) + ${f(shines.touched)} * touched);
-  return vec4f(paint * lit * 1.35 + glowing * glow, 1.0);
+  let toEye = normalize(roots.eye.xyz - in.local);
+  let facing = select(-n, n, dot(n, toEye) > 0.0);
+  let rim = pow(max(1.0 - dot(facing, toEye), 0.0), ${f(wet.rim)});
+  let sheen = (roots.skyFill.rgb * skyOver(in.local) + mistToward(reflect(-toEye, facing)) * 0.5) * rim * ${f(wet.sheen)};
+  let glint = roots.sunlight.rgb * sun * pow(max(dot(reflect(-toEye, facing), roots.sunWay.xyz), 0.0), ${f(wet.tight)}) * ${f(wet.glint)};
+  return vec4f(paint * ${f(wet.darkens)} * lit * 1.35 + (sheen + glint) * shade + glowing * glow, 1.0);
 }
 `;

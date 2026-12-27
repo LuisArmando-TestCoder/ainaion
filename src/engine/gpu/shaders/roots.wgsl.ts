@@ -60,7 +60,7 @@ export const ROOTS_LOOK = {
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70, mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
-  bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
+  bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
@@ -605,7 +605,9 @@ fn bankOver(eye: vec3f, there: vec3f, metres: f32) -> vec4f {
     let p = mix(eye, there, (f32(step) + 0.5) / 5.0);
     let drift = vec3f(frame.camera.w * 0.7, 0.0, frame.camera.w * 0.4);
     let cloud = smoothstep(0.3, 0.75, grainAt((p + drift) * vec3f(0.011, 0.03, 0.011)));
-    thick += exp(-max(p.y - ${f(ROOTS_LOOK.bank.over)}, 0.0) / ${f(ROOTS_LOOK.bank.tall)}) * (0.25 + 1.5 * cloud) * (1.0 - 0.85 * saltAt(p.xz)) / 5.0;
+    var layers = exp(-max(p.y - ${f(ROOTS_LOOK.bank.over)}, 0.0) / ${f(ROOTS_LOOK.bank.tall)}) * (0.25 + 1.5 * cloud);
+${ROOTS_LOOK.bank.veils.map(({ at, tall, grain, drift: [dx, dz], thick: much }) => `    layers += exp(-(p.y - ${f(at)}) * (p.y - ${f(at)}) / ${f(tall * tall)}) * ${f(much)} * smoothstep(0.42, 0.7, grainAt((p + vec3f(frame.camera.w * ${f(dx)}, 0.0, frame.camera.w * ${f(dz)})) * ${vec3([...grain])}));`).join('\n')}
+    thick += layers * (1.0 - 0.85 * saltAt(p.xz)) / 5.0;
   }
   return vec4f(${vec3([...ROOTS_LOOK.bank.colour])} * roots.across.w * 0.6 + roots.skyFill.rgb * 0.7 + roots.sunlight.rgb * max(roots.sunWay.y, 0.0) * 0.06, (1.0 - exp(-thick * metres / ${f(ROOTS_LOOK.bank.metres)})) * onPlain);
 }
