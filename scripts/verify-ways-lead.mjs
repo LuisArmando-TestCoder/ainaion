@@ -21,7 +21,7 @@ await page.evaluate(async () => {
   window.ainaion.givePortals();
   await window.ainaion.roots().open();
 });
-await page.waitForFunction(() => window.ainaion.caves(), { timeout: LOADING_MILLISECONDS });
+await page.waitForFunction(() => window.ainaion.caves() && window.ainaion.roots().isOpen, { timeout: LOADING_MILLISECONDS });
 for (const place of isHere) {
   await page.evaluate((name) => document.querySelector(`#menu [data-place="${name}"]`).click(), place);
   await page.evaluate((seconds) => window.ainaion.advance(seconds), STANDS_SECONDS);

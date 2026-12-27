@@ -93,6 +93,7 @@ import { hearWhales } from './audio/whale-loudness.ts';
 import caveThread from './caves/cave-thread.ts?thread';
 import rootThread from './roots/root-thread.ts?thread';
 import { workedOutBeside } from './beside.ts';
+import { createFarLands, FAR_LANDS, landsBefore } from './far-lands.ts';
 import { loadCavePatiently, loadRootsPatiently } from '../engine/mesh/index.ts';
 import { caveAirOf, caveEchoOf } from './audio/cave-voice.ts';
 import { batsLiveAt, createBatPlay } from './caves/bat-play.ts';
@@ -309,7 +310,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const forest = await built('forest', atOnce(() => createForest(planet, (direction, metres) => woods.thickness(direction) < WOODS.leastShare && openGround(direction, metres) && !rocks.crowdsTrees(direction, metres) && groundMap.pathMetres(direction) > Math.min(metres + PATHS.treesBeside, GROUND_MAP.reach * 0.99), hangingWoods(rocks, walkways.isEnteredBy), walkways.isEnteredBy)));
   const stairsAt = stairsViews(timberwork.feet, landRadius(planet, rocks), SEA_RADIUS);
   const opensAtStairs = document.body.dataset.opens === 'stairs' && opensBySun ? stairsAt(0) : undefined;
-  const start = opensAtStairs?.at ?? (life ? normalize(beneath.landOf(life.being.at)) : startFrom(params, home));
+  const start = opensAtStairs?.at ?? (life ? normalize(rootsRoom.reaches(life.being.at) ? rootsRoom.riftFoot : beneath.landOf(life.being.at)) : startFrom(params, home));
   if (!opensBySun) await built('trees at the start', forest.plantAround(start, FOREST.onArrivalMetres));
   const wendigoAsset = await built('wendigo', atOnce(() => parseWendigo(wendigoBytes)));
   const giantAsset = await built('giant', atOnce(() => parseGiant(giantBytes)));
@@ -352,6 +353,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     renderer.openRoots(load, highland.restOn);
     if (!isFrozen) growWoodsAhead().catch(failed);
   }));
+  if (life && rootsRoom.reaches(life.being.at)) openRoots().catch(failed);
   const openRootsNear = (position: Vec3): void => {
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
   };
@@ -510,9 +512,12 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const snapshot = (): Snapshot => ({ body: wornBody.fitted(being()), hands: being().hands(), camera: cameraPose() });
   let pair: PortalPair | null = gardenPairNear(doors, home);
   const passage = rootsRoom.passInto(caveRoom.door, planRoots().pass);
-  const areRootsOpen = (): boolean => highland.isOpen() && renderer.areRootsOpen();
-  const cavesDoor = (): PortalPair | null => (caverns.isOpen() && renderer.areCavesOpen() && areRootsOpen() ? passage : null);
-  const riftDoor = (): PortalPair | null => (caverns.isOpen() && renderer.isRiftOpen() ? rootsRoom.pair : null);
+  const farLands = createFarLands({
+    caves: { canStand: caverns.isOpen, canShow: renderer.areCavesOpen, begin: () => undefined },
+    voluna: { canStand: highland.isOpen, canShow: renderer.areRootsOpen, begin: () => void openRoots().catch(failed) },
+  }, () => menu.close());
+  const cavesDoor = (): PortalPair | null => farLands.door(passage, FAR_LANDS);
+  const riftDoor = (): PortalPair | null => farLands.door(rootsRoom.pair, FAR_LANDS);
   const archedWays = (): readonly OpenWay[] => [sanctuaries.pair(), making.pair(), riftDoor()];
   const openWays = (here: Vec3): readonly OpenWay[] => [gardenPairNear(doors, here), wendigosDoor(), cavesDoor(), ...archedWays()];
   const aspectShown = (): number => canvas.clientWidth / Math.max(1, canvas.clientHeight);
@@ -575,7 +580,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     home,
     footingAt,
     plantAround: (direction, metres, land) => (land === 'terra' ? forest.plantAround(direction, metres) : volunaWoods.growAhead(direction)),
-    isLandOpen: (planet) => planet === 'terra' || areRootsOpen(),
+    isLandOpen: (planet) => planet === 'terra' || farLands.isReady('voluna'),
     isFree: (direction, way) => (isLandmark(way) ? standsFree(direction) : FOUND_LANDS[way].planet === 'voluna' || isFreeOnTerra(direction, way)),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],
     find: outlooks,
@@ -782,9 +787,6 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (controls.holdsBook) simulation.turnBook();
     if (controls.turns !== 0 && !making.isChoosing()) simulation.turnPage(controls.turns > 0 ? 1 : -1);
   };
-  const isBeyondRift = (place: CheatPlace | undefined): place is CheatPlace => place !== undefined && (beyondRift[place] !== undefined || place === 'roots' || isLandmark(place));
-  const leadsIntoCaves = (place: CheatPlace | undefined): place is 'cave' | 'gallery' => place === 'cave' || place === 'gallery';
-  let awaitedPlace: CheatPlace | undefined;
   const watchHomecoming = (parentIndex: number): boolean => {
     const { at, heading: way } = giants.each[parentIndex]!.trail(HOMECOMING.behindMetres);
     const aside = scaled(cross(way, normalize(at)), HOMECOMING_VIEW.besideMetres);
@@ -794,16 +796,11 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     return true;
   };
   const standBeforeRift = (): boolean => {
-    openRoots().then(() => {
-      if (!isBeyondRift(awaitedPlace)) return;
-      const place = awaitedPlace;
-      awaitedPlace = undefined;
-      enterCaves(place);
-    }).catch(failed);
     perchAt(normalize(rootsRoom.riftWorldOf([0, 0, -RIFT.seenFrom])), rootsRoom.inward);
     input.lookTo(0, RIFT.lookUp);
     return true;
   };
+  const isLittleGiantOut = (): boolean => littleGiant.isFriend() || littleGiant.isHome();
   const visitLittleGiant = (): boolean => {
     if (littleGiant.isFriend()) {
       littleGiant.call();
@@ -811,7 +808,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     }
     if (littleGiant.isHome() && parent !== null) return watchHomecoming(parent);
     const waits = cavePlay.littleOnesPlace(caveRoom);
-    if (!waits) return standBeforeRift();
+    if (!waits) return false;
     perchAt(add(waits.at, scaled(waits.facing, CAVE_PLAY.before.little)), scaled(waits.facing, -1));
     input.lookTo(0, CAVE_PLAY.lookUp);
     return true;
@@ -831,16 +828,14 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const standpointAt = (place: CheatPlace): Standpoint | undefined => {
     if (place === 'cave') return cavePlay.firstCave(caveRoom);
     if (place === 'gallery') return cavePlay.galleryDoor(caveRoom);
-    if (!highland.isOpen()) return undefined;
     if (place === 'roots') return facingOn(overVoluna.roots());
     if (isLandmark(place)) return standpointBefore(place);
     const named = beyondRift[place];
     return named && { at: placeOnVoluna(named, volunaLand), facing: named.toward };
   };
-  const enterCaves = (place: CheatPlace): boolean => {
-    if (isAbsent(place)) return false;
+  const enterFarLand = (place: CheatPlace): boolean => {
     const there = standpointAt(place);
-    if (!there) return standBeforeRift();
+    if (!there) return false;
     perchAt(there.at, there.facing);
     input.lookTo(0, beyondRift[place]?.pitch ?? (isLandmark(place) ? LANDMARK_VIEW.pitch : CAVE_PLAY.lookUp));
     return true;
@@ -852,9 +847,6 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     if (life) lifeRecorder.resumeLittleGiant(life);
     isEveryoneBack = true;
     openRoots().catch(failed);
-    if (leadsIntoCaves(awaitedPlace)) enterCaves(awaitedPlace);
-    if (awaitedPlace === 'little-giant') visitLittleGiant();
-    if (!isBeyondRift(awaitedPlace)) awaitedPlace = undefined;
   });
   const signs = bindSigns(document.body);
   const chooser = bindWayChooser(document.body, (way) => (picked = way), input.makePortal, signal);
@@ -873,8 +865,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     {
       isMissing: isAbsent,
       planetHere: () => (beneath.holds(simulation.walker().position) ? 'voluna' : 'terra'),
-      goTo: (place) => {
-        awaitedPlace = ((leadsIntoCaves(place) || place === 'little-giant') && !caverns.isOpen()) || (isBeyondRift(place) && !highland.isOpen()) ? place : undefined;
+      goTo: (place) => farLands.goTo(place === 'little-giant' && isLittleGiantOut() ? [] : landsBefore(place), () => {
         ending.release();
         adventure.abandonSeat();
         if (place === 'ship-crash' || place === 'great-ship') {
@@ -903,8 +894,8 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
           return true;
         }
         if (place === 'rift') return standBeforeRift();
-        if (isBeyondRift(place) || leadsIntoCaves(place)) return enterCaves(place);
         if (place === 'little-giant') return visitLittleGiant();
+        if (landsBefore(place).length > 0) return enterFarLand(place);
         if (place === 'ships') return greetShips();
         if (place === 'medusas') {
           const under = normalize(shoal.middleOf(0));
@@ -982,7 +973,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         arriveAt(there, place === 'tree' ? sub(treeSite.up, there) : gate && scaled(gate.normal, -1));
         if (place === 'tree') input.lookTo(0, TREE_VIEW.lookUp);
         return true;
-      },
+      }),
       setHour: (hour) => {
         tape.clear();
         simulation.skip(untilHour(hour, simulation.walker().position));
@@ -1057,7 +1048,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   };
   const goOnWith = async (kept: Life): Promise<void> => {
     if (caverns.holds(kept.being.at)) await awaited;
-    if (highland.holds(kept.being.at)) await openRoots();
+    if (rootsRoom.reaches(kept.being.at)) await openRoots();
     signal.throwIfAborted();
     lifeRecorder.resume(kept);
     leaveRoom();
@@ -1138,6 +1129,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
 
   let stepMilliseconds = 0;
   const step = (seconds: number): void => {
+    farLands.step();
     stepMilliseconds = elapsedMilliseconds(() => (lifePace() < 0 ? stepBack() : advance(seconds)));
     lifeWriter.step(seconds);
   };
@@ -1530,7 +1522,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     perchAt: (place, facing) => perchAt(place, facing),
     watchFrom: (eye, target = [0, 0, 0]) => watch(eye && (() => ({ eye, target, up: normalize(eye), fieldOfView: camera.pose().fieldOfView }))),
     caves: () => (caverns.isOpen() ? { newts: newts?.middles() ?? [], bats: batPlay.each().map((bat) => ({ at: placeOf(bat), aim: bat.aim })), foot: caveRoom.foot, up: caveRoom.up, across: caveRoom.across, inward: caveRoom.inward, radius: CAVE_SPACE.radius, places: caveShape.plan.places, way: cavePlay.way, gallery: caveShape.plan.gallery, farHall: FAR_HALL, hall: underBook } : undefined),
-    roots: () => ({ foot: rootsRoom.riftFoot, up: rootsRoom.up, across: rootsRoom.across, inward: rootsRoom.inward, radius: ROOT_SPACE.radius, isOpen: highland.isOpen(), open: openRoots }),
+    roots: () => ({ foot: rootsRoom.riftFoot, up: rootsRoom.up, across: rootsRoom.across, inward: rootsRoom.inward, radius: ROOT_SPACE.radius, isOpen: farLands.isReady('voluna'), open: openRoots }),
     sounds: () => sound.output,
     rests: () => restingPlacesOf(temple),
     sit: simulation.turnSeat,

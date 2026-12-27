@@ -1,4 +1,4 @@
-/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so it counts as here only while the being is on it, or around a door that stands open there. */
+/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so `holds` counts it as here only while the being is on it, or around a door that stands open there. Whether a being that is not in the world yet, such as one read back from a kept life, belongs there is asked of `reaches`, which knows the whole planet. */
 import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Portal, PortalPair } from '../portal.ts';
@@ -44,6 +44,7 @@ export interface RootSpace {
   readonly riftFoot: Vec3;
   readonly pair: PortalPair;
   readonly holds: (world: Vec3) => boolean;
+  readonly reaches: (world: Vec3) => boolean;
   readonly stay: (isHere: boolean) => void;
   readonly settle: (world: Vec3) => void;
   readonly keepDoors: (doors: readonly Vec3[]) => void;
@@ -110,6 +111,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
       if (isHere || kept.some((door) => distanceBetween(door, world) < SEEN_AROUND_DOORS)) return true;
       return dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room);
     },
+    reaches: isInShell,
     settle: (world) => {
       isHere = isInShell(world);
     },

@@ -4,6 +4,7 @@ import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './ch
 import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
 import { bindPictures, type LivePictures, type PictureGroups } from './pictures/live-pictures.ts';
 import { bindGrids } from './pictures/picture-grid.ts';
+import type { Reached } from './far-lands.ts';
 import { isPlanetName, type PlanetName } from './planets.ts';
 import { showPlanet } from './planet-switch.ts';
 import { bindSlides } from './slides.ts';
@@ -12,12 +13,12 @@ export const MENU_KEYS = ['Escape', 'Backquote'] as const;
 export const SWITCHES = ['sprint', 'wind', 'rays', 'eyes', 'sound', 'speed'] as const;
 export type Switch = (typeof SWITCHES)[number];
 const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sound', KeyP: 'speed' };
-const NOT_FOUND = 'Nulle in le vicinitate';
+const TOLD: Readonly<Record<Exclude<Reached, 'there'>, string>> = { nowhere: 'Nulle in le vicinitate', awaited: 'Attende, iste mundo ancora nasce' };
 
 export interface MenuActions {
   readonly isMissing: (place: string | undefined) => boolean;
   readonly planetHere: () => PlanetName;
-  readonly goTo: (place: CheatPlace) => boolean;
+  readonly goTo: (place: CheatPlace) => Reached;
   readonly setHour: (hour: CheatHour) => void;
   readonly restart: () => void;
   readonly openLaboratory: () => void;
@@ -29,6 +30,7 @@ export interface MenuActions {
 export interface MenuPanel {
   readonly isOpen: () => boolean;
   readonly open: () => void;
+  readonly close: () => void;
   readonly press: (name: Switch, isOn: boolean) => void;
   readonly wear: (body: BodyName) => void;
   readonly pressed: () => Readonly<Record<Switch, boolean>>;
@@ -83,9 +85,9 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   const isPressed = (name: Switch): boolean => part(`[data-cheat=${name}]`).getAttribute('aria-pressed') === 'true';
   const pressed = (): Readonly<Record<Switch, boolean>> => ({ sprint: isPressed('sprint'), wind: isPressed('wind'), rays: isPressed('rays'), eyes: isPressed('eyes'), sound: isPressed('sound'), speed: isPressed('speed') });
   const flip = (name: Switch): void => press(name, !isPressed(name));
-  const closeIf = (isFound: boolean): void => {
-    if (isFound) show(false);
-    else status.textContent = NOT_FOUND;
+  const answer = (reached: Reached): void => {
+    if (reached === 'there') show(false);
+    else status.textContent = TOLD[reached];
   };
 
   window.addEventListener(
@@ -106,12 +108,12 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
       const { place, hour, cheat, act, closes, world, body } = button.dataset;
       if (isPlanetName(world)) turnToPlanet(world);
       if (isBodyName(body)) wear(body);
-      if (isCheatPlace(place)) closeIf(actions.goTo(place));
+      if (isCheatPlace(place)) answer(actions.goTo(place));
       if (isCheatHour(hour)) actions.setHour(hour);
       if (isSwitch(cheat)) flip(cheat);
       if (act === 'resume' || closes !== undefined) show(false);
       if (act === 'restart') actions.restart();
-      if (act === 'classroom') closeIf(actions.openClassroom());
+      if (act === 'classroom') answer(actions.openClassroom() ? 'there' : 'nowhere');
       if (act === 'laboratory') {
         show(false);
         actions.openLaboratory();
@@ -120,5 +122,5 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     { signal },
   );
   show(false);
-  return { isOpen, open: () => show(true), press, wear, pressed, paint: pictures.paint, glass: glass.shown };
+  return { isOpen, open: () => show(true), close: () => show(false), press, wear, pressed, paint: pictures.paint, glass: glass.shown };
 }

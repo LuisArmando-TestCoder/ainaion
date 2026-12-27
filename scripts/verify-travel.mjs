@@ -16,6 +16,8 @@ const failures = new Set();
 page.on('pageerror', ({ message }) => failures.add(`page error: ${message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/?frozen`);
 await page.waitForFunction(() => window.ainaion !== undefined, { timeout: LOADING_MILLISECONDS });
+await page.evaluate(() => window.ainaion.roots().open());
+await page.waitForFunction(() => window.ainaion.caves() && window.ainaion.roots().isOpen, { timeout: LOADING_MILLISECONDS });
 const { places, refused } = await page.evaluate((hours, starts) => {
   const status = document.querySelector('[data-status]');
   const pick = (selector) => document.querySelector(`#menu ${selector}`).click();

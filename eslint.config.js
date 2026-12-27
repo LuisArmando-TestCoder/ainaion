@@ -40,6 +40,8 @@ const CHEAP_PANNERS = { selector: "NewExpression[callee.name='PannerNode'], Call
 const WHOLE_PLANS = { selector: "TSAsExpression[typeAnnotation.typeName.name='PlanetPlan']", message: 'A cast hides what the plan is missing until a shader reads it. Build the whole plan, { recipe, seed }.' };
 const neverWritten = (...selectors) => ({ 'no-restricted-syntax': ['error', WHOLE_PLANS, ...selectors] });
 
+const READY_AS_A_WHOLE = { selector: 'CallExpression[callee.property.name=/^(areRootsOpen|areCavesOpen)$/], CallExpression[callee.object.name="highland"][callee.property.name="isOpen"]', message: 'Half of an answer shows a door nobody can enter. Ask farLands.isReady, farLands.door or farLands.goTo in src/app/far-lands.ts.' };
+
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
@@ -98,13 +100,13 @@ export default tseslint.config(
     files: ['src/app/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [THROUGH_LAYER_ENTRIES, RETIRED_TERRAIN] }],
-      ...neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO),
+      ...neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO, READY_AS_A_WHOLE),
     },
   },
   {
     files: ['src/app/audio/**'],
     ignores: ['src/app/audio/final-mix.ts', 'src/app/audio/placing.ts'],
-    rules: neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO, ONE_OUTPUT, CHEAP_PANNERS),
+    rules: neverWritten(FULLY_OPEN, EVERY_LISTENER_LETS_GO, READY_AS_A_WHOLE, ONE_OUTPUT, CHEAP_PANNERS),
   },
   {
     files: ['src/app/**'],
