@@ -26,7 +26,7 @@ fn henyeyGreenstein(cosine: f32, g: f32) -> f32 {
 }
 `;
 
-const AMBIENT_WGSL = `
+export const AMBIENT_WGSL = `
 fn skyFacing(n: vec3f, up: vec3f, sun: vec3f) -> vec3f {
   let day = smoothstep(-0.25, 0.35, dot(up, sun));
   let tint = mix(frame.skyAway.rgb, frame.skyToward.rgb, 0.5 + 0.5 * dot(n, frame.skyAcross.xyz));

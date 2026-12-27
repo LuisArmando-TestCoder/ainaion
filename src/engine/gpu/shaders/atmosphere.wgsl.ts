@@ -111,7 +111,7 @@ fn planetShade(p: vec3f, toLight: vec3f) -> f32 {
 }
 `;
 
-export const ATMOSPHERE_LOOKUP_WGSL = `
+const TO_SPACE_WGSL = `
 fn transmittanceToSpace(p: vec3f, direction: vec3f) -> vec3f {
   let r = max(length(p), PLANET_RADIUS);
   let mu = dot(p, direction) / r;
@@ -122,17 +122,23 @@ fn lightAt(p: vec3f, toLight: vec3f) -> vec3f {
   return transmittanceToSpace(p, toLight) * planetShade(p, toLight);
 }
 
-fn multiScattering(p: vec3f, toLight: vec3f) -> vec3f {
+`;
+
+const SUN_LIGHT_WGSL = `fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
+  return SUN_COLOR * intensity * lightAt(p, sun);
+}
+
+`;
+
+export const SUN_LOOKUP_WGSL = `${TO_SPACE_WGSL}${SUN_LIGHT_WGSL}`;
+
+export const ATMOSPHERE_LOOKUP_WGSL = `${TO_SPACE_WGSL}fn multiScattering(p: vec3f, toLight: vec3f) -> vec3f {
   let r = length(p);
   let uv = multiScatteringUv(r, dot(p, toLight) / r);
   return textureSampleLevel(multiScatteringLut, lutSampler, uv, 0.0).rgb;
 }
 
-fn sunLightAt(p: vec3f, sun: vec3f, intensity: f32) -> vec3f {
-  return SUN_COLOR * intensity * lightAt(p, sun);
-}
-
-fn moonIllumination(sun: vec3f) -> vec3f {
+${SUN_LIGHT_WGSL}fn moonIllumination(sun: vec3f) -> vec3f {
   let moonDirection = normalize(frame.moon.xyz);
   let lit = 0.5 - 0.5 * dot(moonDirection, sun);
   return MOONLIGHT_TINT * MOONLIGHT_FRACTION * lit;

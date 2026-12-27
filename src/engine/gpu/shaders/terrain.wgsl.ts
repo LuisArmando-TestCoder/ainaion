@@ -1,6 +1,5 @@
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
-import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
@@ -17,6 +16,7 @@ import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
+import { GROUND_FINISHED_WGSL, GROUND_IMPRESSION_WGSL, GROUND_SUNNED_WGSL, TURF_SHADED_WGSL, TURF_WARMTH_WGSL } from './ground-lit.wgsl.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
@@ -67,7 +67,7 @@ const ROCK = vec3f(0.56, 0.37, 0.27);
 const ROCK_DARK = vec3f(0.36, 0.23, 0.18);
 const SNOW = vec3f(0.3, 0.34, 0.42);
 const TURF_SHADE_NEAR = 0.6;
-const TURF_KEEPS_WARM = 0.6;
+${TURF_WARMTH_WGSL}
 const TURF_SHADE_FAR = 0.8;
 const TURF_BARE_FROM = 26.0;
 const TURF_BARE_BY = 48.0;
@@ -308,7 +308,7 @@ ${STRIPED_EARTH_WGSL}
 ${saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
 ${BROKEN_GROUND_WGSL}
-const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
+${GROUND_IMPRESSION_WGSL}
 
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4f {
@@ -407,12 +407,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
     shadow = facing;
   }
   shadow = mix(shadow, facing, smoothstep(SHADOW_REACH * ${LONG_SHADOWS.keepsOver}, SHADOW_REACH, viewDistance)) * sandLit;
-  let sunLight = sunLightAt(p, sun, frame.sun.w);
-  let flattened = smoothNormal - up * dot(smoothNormal, up) * 0.4 * powder;
-  let grain = dot(n - smoothNormal, sun);
-  let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6);
-  let contrast = clamp(sharpness * (1.0 + ${LONG_SHADOWS.lifts} * lowSunOver(p, sun)) * (dot(flattened, sun) + 0.25 * meadow) + grain, 0.0, 1.0) * shadow;
-  let tone = in.climate.w;
+${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
   var grassColor = MEADOW;
   if (meadow > 0.01) {
@@ -438,12 +433,8 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let tended = gardenTint(gardenCode);
   let albedo = mix(mix(sandColor * sand + rockColor * rock + grassColor * meadow + snowColor * snow, tended.rgb, tended.a), crust, salt);
   let states = dayStateShares(sun, up);
-  let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + mix(ruledShadow(grassColor, ${biomeIndex('meadow')}u, states), grassColor, TURF_KEEPS_WARM) * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
-  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt));
-  let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * skyAmbient(n, sun) * hollow * tints.shade;
-  let lit = albedo * sunLight * tints.light;
-  var color = mix(ambient, lit + ambient, contrast);
-
+  let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
+${GROUND_FINISHED_WGSL}
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
   color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * powder;
 

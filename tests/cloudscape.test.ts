@@ -5,7 +5,6 @@ import { distanceBetween, hurried, length, normalize, scale, type Vec3 } from '.
 import { createRng } from '../src/engine/rng/rng.ts';
 import { cellToward, CLOUD_SHELL, type Cloudscape, depthKept, depthsIn, firstPlan, heapsOf, keptDepth, PLANET, SEA_OF_CLOUDS, SUNSET_TOWERS, towardCell } from '../src/engine/world/index.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
-import { cloudscapeFarWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
 import { skyWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
 
 const SEED = 7;
@@ -80,15 +79,4 @@ test('only a planet that asks for them has towering clouds', () => {
     assert.doesNotMatch(shader(first), /cloudShell/);
     assert.match(shader(clouded), /cloudShell/);
   }
-});
-
-test('the far clouds stand on their own: they declare no name another shader could own, and call nothing but themselves', () => {
-  const plan = firstPlan(SEED);
-  const wgsl = cloudscapeFarWgsl(SUNSET_TOWERS, plan, { group: 1, shell: 7, sampler: 8 });
-  const declared = [...wgsl.matchAll(/^(?:fn|const|struct|@group\(1\) @binding\([78]\) var) (\w+)/gm)].map(([, name]) => name!);
-  assert.ok(declared.length >= 10);
-  assert.deepEqual(declared.filter((name) => !/^(farCloud|cloudsFar$)/.test(name)), []);
-  const builtIn = new Set(['vec2f', 'vec3f', 'vec4f', 'f32', 'abs', 'select', 'length', 'normalize', 'cross', 'cos', 'sin', 'dot', 'sqrt', 'pow', 'max', 'min', 'exp', 'mix', 'smoothstep', 'textureSampleLevel', 'group', 'binding', 'for', 'if', 'return']);
-  const called = new Set([...wgsl.matchAll(/(\w+) ?\(/g)].map(([, name]) => name!));
-  assert.deepEqual([...called].filter((name) => !builtIn.has(name) && !declared.includes(name)), []);
 });

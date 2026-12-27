@@ -17,6 +17,11 @@ export const LONG_SHADOWS = {
   lifts: 0.4,
 } as const;
 
+export const LOW_SUN_WGSL = `fn lowSunOver(p: vec3f, sun: vec3f) -> f32 {
+  return 1.0 - smoothstep(${LONG_SHADOWS.lowBy.toFixed(3)}, ${LONG_SHADOWS.lowFrom.toFixed(3)}, dot(p, sun) / length(p));
+}
+`;
+
 const vector = (v: readonly number[]): string => `vec3f(${v.map((x) => x.toFixed(1)).join(', ')})`;
 
 const GRID_DIRECTION_WGSL = `
@@ -170,10 +175,7 @@ fn shadowSteps(viewDistance: f32) -> i32 {
   return i32(mix(f32(SHADOW_STEPS_NEAR), f32(SHADOW_STEPS_FAR), smoothstep(20.0, 250.0, viewDistance)));
 }
 
-fn lowSunOver(p: vec3f, sun: vec3f) -> f32 {
-  return 1.0 - smoothstep(${LONG_SHADOWS.lowBy.toFixed(3)}, ${LONG_SHADOWS.lowFrom.toFixed(3)}, dot(p, sun) / length(p));
-}
-
+${LOW_SUN_WGSL}
 fn terrainShadow(origin: vec3f, sun: vec3f, steps: i32) -> f32 {
   var visibility = 1.0;
   var t = 0.08;

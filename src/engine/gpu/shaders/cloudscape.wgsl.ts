@@ -2,6 +2,7 @@
 import { CLOUD_SHELL, type Cloudscape } from '../../world/cloudscape.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { standaloneWgsl } from './standalone.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 const TEXELS_APART = CLOUD_SHELL.across - 1;
@@ -297,21 +298,19 @@ export interface CloudShellPlaces {
   readonly sampler: number;
 }
 
-const SHELL_NAMES = /\b(CLOUD_BOTTOM|CLOUD_TOP|shellPlace|depthKept|Drift|driftOf|amongClouds|cloudShell|shellSampler)\b/g;
-
 const octaves = Array.from({ length: L.octaves }, (_, octave) => ({ aim: L.octaveAim ** octave, strength: L.octaveLight ** octave, power: L.octaveReach ** octave / L.keptThickness }));
 
 const farPhaseWgsl = octaves
-  .map(({ aim, strength }) => `${f(strength)} * mix(farCloudPhase(cosine, ${f(L.forward * aim)}), farCloudPhase(cosine, ${f(L.back * aim)}), ${f(L.backShare)})`)
+  .map(({ aim, strength }) => `${f(strength)} * mix(phaseOf(cosine, ${f(L.forward * aim)}), phaseOf(cosine, ${f(L.back * aim)}), ${f(L.backShare)})`)
   .join(',\n    ');
 
 export function cloudscapeFarWgsl(clouds: Cloudscape, { recipe: { shape } }: PlanetPlan, { group, shell, sampler }: CloudShellPlaces): string {
-  return `
+  return standaloneWgsl('farCloud', ['cloudsFar'], `
 @group(${group}) @binding(${shell}) var cloudShell: texture_3d<f32>;
 @group(${group}) @binding(${sampler}) var shellSampler: sampler;
 ${shellWgsl(clouds, shape.radius)}
 ${DRIFT_WGSL}
-fn farCloudBall(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
+fn ballMet(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
   let nearest = dot(origin, direction);
   let within = nearest * nearest - dot(origin, origin) + radius * radius;
   if (within < 0.0) {
@@ -320,14 +319,14 @@ fn farCloudBall(origin: vec3f, direction: vec3f, radius: f32) -> vec2f {
   return vec2f(-nearest - sqrt(within), -nearest + sqrt(within));
 }
 
-fn farCloudPhase(cosine: f32, g: f32) -> f32 {
+fn phaseOf(cosine: f32, g: f32) -> f32 {
   return (1.0 - g * g) / (${f(4 * Math.PI)} * pow(max(1.0 + g * g - 2.0 * g * cosine, 1e-4), 1.5));
 }
 
-fn farCloudSpan(origin: vec3f, direction: vec3f) -> vec2f {
-  let outer = farCloudBall(origin, direction, CLOUD_TOP);
-  let inner = farCloudBall(origin, direction, CLOUD_BOTTOM);
-  let ground = farCloudBall(origin, direction, ${f(shape.radius)});
+fn spanOf(origin: vec3f, direction: vec3f) -> vec2f {
+  let outer = ballMet(origin, direction, CLOUD_TOP);
+  let inner = ballMet(origin, direction, CLOUD_BOTTOM);
+  let ground = ballMet(origin, direction, ${f(shape.radius)});
   if (length(origin) < CLOUD_BOTTOM) {
     return select(vec2f(inner.y, outer.y), vec2f(0.0), ground.x > 0.0);
   }
@@ -335,7 +334,7 @@ fn farCloudSpan(origin: vec3f, direction: vec3f) -> vec2f {
 }
 
 fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunlight: vec3f, skylight: vec3f) -> vec4f {
-  let span = farCloudSpan(origin, direction);
+  let span = spanOf(origin, direction);
   let stride = (span.y - span.x) * ${f(1 / L.farSteps)};
   if (stride <= 0.0) {
     return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -361,5 +360,5 @@ fn cloudsFar(origin: vec3f, direction: vec3f, sun: vec3f, behind: vec3f, sunligh
   }
   return vec4f(light, passes);
 }
-`.replace(SHELL_NAMES, 'farCloud_$1');
+`);
 }

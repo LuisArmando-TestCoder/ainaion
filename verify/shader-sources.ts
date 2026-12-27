@@ -1,6 +1,8 @@
+import { groundLitWgsl } from '../src/engine/gpu/shaders/ground-lit.wgsl.ts';
+import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import type { PlanetPlan } from '../src/engine/world/planet-recipe.ts';
 import { SUNSET_TOWERS } from '../src/engine/world/cloudscape.ts';
-import { cloudscapeLightWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
+import { cloudscapeFarWgsl, cloudscapeLightWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
 import { COMPARED } from './compared-planets.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import { clueOnRoot } from '../src/engine/world/clues/clue-walls.ts';
@@ -116,6 +118,16 @@ const { rooms: ROOMS_PLANNED } = planRoots();
 
 const laid = ({ recipe }: PlanetPlan, layer: GrassLayer): GrassLayout => layoutOf(layer, recipe.shape.radius);
 
+const alone = (piece: string, asked: string): string => `
+${FRAME.wgsl}
+@group(0) @binding(0) var<uniform> frame: Frame;
+${piece}
+@fragment
+fn fragmentMain(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  return ${asked};
+}
+`;
+
 export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> => ({
   terrain: terrainWgsl(plan),
   'ship skin': SKIN_BAKE_WGSL,
@@ -199,6 +211,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'cloud shade': cloudShadeMapWgsl(plan),
   'cloudscape light': cloudscapeLightWgsl(SUNSET_TOWERS, plan.recipe.shape.radius),
   'cloudscape sky': skyWgsl(clouded(plan)),
+  'far clouds alone': alone(cloudscapeFarWgsl(SUNSET_TOWERS, plan, { group: 0, shell: 1, sampler: 2 }), 'cloudsFar(at.xyz, at.zyx, at.xzy, at.xxx, at.yyy, at.zzz)'),
+  'ground light alone': alone(groundLitWgsl(plan, { group: 0, transmittance: 1, sampler: 2 }), 'vec4f(groundLit(at.xyz, at.zyx, at.xxx, at.y, at.z), 1.0)'),
   'cloudscape shade': cloudShadeMapWgsl(clouded(plan)),
   'cloudscape composite': compositeWgsl(clouded(plan)),
   pits: pitWgsl(plan),
