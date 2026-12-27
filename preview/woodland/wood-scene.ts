@@ -9,9 +9,11 @@ import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
 import { girthOf, growCrown, layLog, layStone, mossUp, raiseTrunk, spineOf, type Trunk } from './trees.ts';
+import type { Grounds } from './walking.ts';
 
 const SEED = 11;
 const WIDE = 21;
+const STROLL = { fromEnd: 14, fromTrail: 4.5, fromTrunk: 0.6 } as const;
 const FROM = -9;
 const UNTIL = 44;
 const CANOPY: Paint = [0.085, 0.115, 0.018];
@@ -33,7 +35,7 @@ export const WOOD_LOOK: Look = {
   exposure: 0.72, glow: 0.07, rich: 1, vignette: 0.42, wind: 1, shadeHalf: 27, shadeMiddle: [0, 4, 17],
 };
 
-export function growWood(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>> } {
+export function growWood(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>>; readonly grounds: Grounds } {
   const dice = diceOf(SEED, 1);
   const parts = createParts();
   const stream = parted(meandering({ toward: [0, 1], metres: 11, swing: 0.42, seed: SEED }), GIANTS.map(({ at, girth }) => ({ at, radius: girth * 1.9, parts: 2.4 })));
@@ -140,6 +142,7 @@ export function growWood(): { readonly wood: Wood; readonly views: Readonly<Reco
   const [bloomX, bloomZ] = blooms.filter(({ kind, spot: [, , z] }) => kind === 'trillium' && z > 4 && z < 20).map(({ spot: [x, , z] }) => ({ at: [x, z] as Flat, thick: blooms.filter((other) => Math.hypot(other.spot[0] - x, other.spot[2] - z) < 1).length })).reduce((best, each) => (each.thick > best.thick ? each : best)).at;
   return {
     wood: { parts, look: WOOD_LOOK, lamps: [] },
+    grounds: { heightAt, isOpen: (x, z) => z > FROM && z < UNTIL - STROLL.fromEnd && siteAt(x, z).toTrail < STROLL.fromTrail && siteAt(x, z).toTrunk > STROLL.fromTrunk },
     views: {
       path: { from: on(4.5, 1.75), to: on(16, 1.5), wide: 0.62, focus: 9, blur: 0.55 },
       crowns: { from: on(17, 1.2), to: on(18.5, 9), up: [1, 0, 0], wide: 1.05, focus: 12, blur: 0 },

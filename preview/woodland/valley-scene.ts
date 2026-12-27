@@ -10,9 +10,10 @@ import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint, type Parts } from './parts.ts';
 import { GROW, PAINTS } from './plants.ts';
 import { growCrown, layLog, layStone, raiseTrunk, type Trunk } from './trees.ts';
-import { cellAt, FALLS, HALF, POOL, riverPoints, toPool, toRiver, VALLEY, valleyHeight, watersideOf } from './valley-land.ts';
+import { cellAt, FALLS, HALF, POOL, riverPoints, toPool, toRiver, VALLEY, valleyHeight, watersideOf, toWater } from './valley-land.ts';
 import { GLADE, GOLDEN, LEDGE, LOG, OVERLOOK, planValley, SHORE, type ValleyPlan } from './valley-plan.ts';
 import { GROWN, picked, TINTS, toned } from './valley-plants.ts';
+import type { Grounds } from './walking.ts';
 
 const FLORETS = ['rosy', 'trillium', 'lupin', 'trillium', 'rosy', 'susan', 'redbell'] as const;
 const FAR_PETALS: Readonly<Record<(typeof FLORETS)[number], Paint>> = { rosy: PAINTS.rose, trillium: PAINTS.white, lupin: PAINTS.lupin, susan: PAINTS.yellow, redbell: PAINTS.red };
@@ -160,6 +161,8 @@ const SPRAY = { at: [bx + 19, 1, bz] as Vec3, reach: 9, thick: 0.45, bow: 0.12, 
 
 const FALL_LOOK: Partial<Look> = { ...DAY_LOOK, sunWay: normalize([0.34, 0.3, -0.9]), sun: [9.4, 5.7, 3], hours: [0, 0.6, 0.4, 0], skyHigh: [0.2, 0.23, 0.42], skyLow: [0.36, 0.29, 0.28], exposure: 0.24, tones: { shade: [1, 0.98, 0.98], middle: [1.04, 0.99, 0.93], light: [1.02, 0.99, 0.95] }, spray: SPRAY };
 
+const STROLL = { fromEdge: 40, fromWater: 0.4 } as const;
+
 const VIEWS: Readonly<Record<string, Eye>> = {
   valley: { from: stand, to: [-6, 6, 10], wide: 0.8, focus: 60, blur: 0.25 },
   meadow: { from: glade, to: [bx + 10, valleyHeight(bx, bz) * 0.42, bz], wide: 0.78, focus: 26, blur: 0.3, look: { ...DAY_LOOK, spray: SPRAY } },
@@ -168,7 +171,7 @@ const VIEWS: Readonly<Record<string, Eye>> = {
   air: { from: [2, 150, -34], to: [4, 0, 2], up: [0, 0, 1], wide: 0.7, focus: 140, blur: 0, look: { ...DAY_LOOK, clouds: 0, sunWay: normalize([0.55, 0.9, 0.4]), exposure: 0.22 } },
 };
 
-export function growValley(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>> } {
+export function growValley(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>>; readonly grounds: Grounds } {
   const plan = planValley();
   const [parts, dice] = [createParts(), diceOf(VALLEY.seed, 4)];
   layGround(parts, plan);
@@ -178,6 +181,7 @@ export function growValley(): { readonly wood: Wood; readonly views: Readonly<Re
   growMeadow(parts, plan, dice);
   return {
     wood: { parts, look: VALLEY_LOOK, lamps: [] },
+    grounds: { heightAt: valleyHeight, isOpen: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF - STROLL.fromEdge && toWater(x, z) > STROLL.fromWater },
     views: VIEWS,
     counted: plan.placed.reduce<Record<string, number>>((counts, { kind }) => ({ ...counts, [kind]: (counts[kind] ?? 0) + 1 }), {}),
   };

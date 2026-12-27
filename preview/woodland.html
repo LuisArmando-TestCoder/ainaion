@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Storybook woods</title>
-<meta name="claude:search" content="A walk through four woods grown wholly by algorithm: a sunlit forest path with flowers, a golden valley with a tall misty waterfall you can also hear, a misty coast with a sea of clouds, a forest edge and a snowy volcano with lava, and a birdhouse city in dark pines. Pick a place, drag to look around, scroll to come nearer. Needs a browser with WebGPU; still pictures show without it.">
+<meta name="claude:search" content="A walk through four woods grown wholly by algorithm: a sunlit forest path with flowers, a golden valley with a tall misty waterfall you can also hear, a misty coast with a sea of clouds, a forest edge and a snowy volcano with lava, and a birdhouse city in dark pines. Pick a place, drag to look around, walk with the keys or the button. Needs a browser with WebGPU; still pictures show without it.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500&family=Alegreya+Sans:wght@400;700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fdf6e6;--gold:#f0b45c}
@@ -20,7 +20,8 @@ h1{margin:0;font:500 clamp(30px,4.5vw,42px)/1.05 Alegreya,Georgia,serif}
 p{margin:0}
 nav{position:fixed;inset:auto 0 0;padding:44px 24px 18px;display:flex;gap:8px;overflow-x:auto;background:linear-gradient(#0f120a00,#0f120ad9)}
 a{flex:none;display:flex;align-items:center;min-height:44px;padding:6px 15px;border-radius:22px;background:#23281bd9;color:var(--ink);text-decoration:none;font-weight:700}
-button{position:fixed;right:24px;bottom:88px;min-height:44px;padding:6px 18px;border:0;border-radius:22px;background:var(--gold);color:#251703;font:inherit;font-weight:700;cursor:pointer}
+button{position:fixed;right:24px;bottom:88px;touch-action:none;user-select:none;min-height:44px;padding:6px 18px;border:0;border-radius:22px;background:var(--gold);color:#251703;font:inherit;font-weight:700;cursor:pointer}
+#hear{bottom:144px}
 a:hover{background:#3b442c}
 a[aria-current]{background:var(--gold);color:#251703}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -31,6 +32,7 @@ a[aria-current]{background:var(--gold);color:#251703}
 <img alt="" src="waterfall.jpg">
 <header><h1>Storybook woods</h1><p id="says">Waking up</p></header>
 <button id="hear" type="button" hidden>Hear the fall</button>
+<button id="ahead" type="button" hidden>Hold to walk</button>
 <nav aria-label="Places"></nav>
 <script type="module">__BUNDLE__</script>
 </body>

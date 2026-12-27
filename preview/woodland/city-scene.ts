@@ -8,6 +8,7 @@ import type { Eye, Look, Wood } from './drawing.ts';
 import { createParts, type Paint } from './parts.ts';
 import { GROW } from './plants.ts';
 import { mossUp, raiseTrunk, type Trunk } from './trees.ts';
+import type { Grounds } from './walking.ts';
 
 export const CITY = { seed: 21, half: 26, trunksApart: 3.9, houseRoom: 1.25, lowest: 4.2, highest: 21, perTrunk: 4, stepRise: 0.2, stepTurn: 0.27 } as const;
 export const BRIDGES: JoinRules = { lengths: [2.4, 9], steepest: 0.4, clears: 0.55, apart: 1.7 };
@@ -30,6 +31,8 @@ interface House {
   readonly at: Vec3;
 }
 
+const STROLL = { within: 24, fromTrunk: 0.6 } as const;
+const heightAt = (x: number, z: number): number => 0.5 * gradientNoise3(x / 7, 0.5, z / 7, 3);
 const outOf = (angle: number): Vec3 => [Math.cos(angle), 0, Math.sin(angle)];
 
 export function planCity() {
@@ -52,14 +55,14 @@ export function planCity() {
   return { trunks, houses, ports, bridges };
 }
 
-export function growCity(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>> } {
+export function growCity(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>>; readonly grounds: Grounds } {
   const { trunks, houses, ports, bridges } = planCity();
   const dice = diceOf(CITY.seed, 2);
   const parts = createParts();
   const lamps: [number, number, number, number][] = [];
   parts.sheet(80, 80, (column, row) => {
     const [x, z] = [(column / 40 - 1) * 34, (row / 40 - 1) * 34];
-    return [x, 0.5 * gradientNoise3(x / 7, 0.5, z / 7, 3), z];
+    return [x, heightAt(x, z), z];
   }, () => [0.05, 0.04, 0.026]);
   trunks.forEach((trunk) => {
     raiseTrunk(parts, trunk);
@@ -142,6 +145,7 @@ export function growCity(): { readonly wood: Wood; readonly views: Readonly<Reco
   });
   return {
     wood: { parts, look: CITY_LOOK, lamps },
+    grounds: { heightAt, isOpen: (x, z) => Math.hypot(x, z) < STROLL.within && trunks.every(({ foot, girth }) => Math.hypot(x - foot[0], z - foot[2]) > girth + STROLL.fromTrunk) },
     views: {
       below: { from: [0, 1.7, -7.5], to: [0.6, 8.4, 4], wide: 1, focus: 11, blur: 0.12 },
       among: { from: [0, 9.5, -8], to: [0.5, 9.6, 4], wide: 0.95, focus: 9, blur: 0.2 },

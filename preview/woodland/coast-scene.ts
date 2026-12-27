@@ -11,6 +11,7 @@ import { createParts, type Paint, type Parts } from './parts.ts';
 import { farCrown, farPine, GROWN, picked, TINTS, toned } from './valley-plants.ts';
 import { PAINTS } from './plants.ts';
 import { layStone } from './trees.ts';
+import type { Grounds } from './walking.ts';
 
 const LAVA: Paint = [3.4, 0.5, 0.045];
 const BLOOMS: readonly Paint[] = [[0.72, 0.2, 0.36], [0.6, 0.1, 0.26], [0.74, 0.42, 0.5], [0.7, 0.62, 0.55], [0.42, 0.2, 0.5]];
@@ -46,6 +47,8 @@ const beach = over(BEACH_STAND, 1.7);
 const meadow = over(MEADOW_STAND, 5);
 const headland = over(HEADLAND, 2.2);
 const aloft: Vec3 = [-60, MIST_BANK.top + MIST_BANK.rolls + 16, 20];
+
+const WADES = 1.1;
 
 const VIEWS: Readonly<Record<string, Eye>> = {
   night: { from: ridge, to: add(ridge, [100, -17, 12]), wide: 0.62, focus: 90, blur: 0, look: NIGHT },
@@ -136,7 +139,7 @@ function layCoast(parts: Parts): void {
   } });
 }
 
-export function growCoast(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>> } {
+export function growCoast(): { readonly wood: Wood; readonly views: Readonly<Record<string, Eye>>; readonly counted: Readonly<Record<string, number>>; readonly grounds: Grounds } {
   const [parts, dice, placed] = [createParts(), diceOf(COAST.seed, 4), planCoast()];
   layCoast(parts);
   pourLava(parts);
@@ -157,5 +160,5 @@ export function growCoast(): { readonly wood: Wood; readonly views: Readonly<Rec
     const paint = toned(picked(isAutumnPatch(x / 3, z / 3) ? TINTS.autumn : TINTS.conifer, dice()), 0.8);
     [0, 1].forEach((side) => parts.leaf({ at: [x, coastHeight(x, z) - 1, z], along: [0, 1, 0], normal: [side, 0, 1 - side], long: 13, wide: 4, paint, shape: 'blade', open: 0.5, sways: 0 }));
   });
-  return { wood: { parts, look: COAST_LOOK, lamps: [] }, views: VIEWS, counted: placed.reduce<Record<string, number>>((counts, { kind }) => ({ ...counts, [kind]: (counts[kind] ?? 0) + 1 }), {}) };
+  return { wood: { parts, look: COAST_LOOK, lamps: [] }, grounds: { heightAt: coastHeight, isOpen: (x, z) => coastHeight(x, z) > COAST.tide - WADES }, views: VIEWS, counted: placed.reduce<Record<string, number>>((counts, { kind }) => ({ ...counts, [kind]: (counts[kind] ?? 0) + 1 }), {}) };
 }

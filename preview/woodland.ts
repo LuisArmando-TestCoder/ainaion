@@ -1,4 +1,4 @@
-/** @central Opens the study of the woods: grows one scene at a time, lets one look around in it from a few chosen places, and takes still pictures for the shot script. While a scene grows, its still picture stands in. */
+/** @central Opens the study of the woods: grows one scene at a time, lets one look around and walk in it from a few chosen places, and takes still pictures for the shot script. While a scene grows, its still picture stands in. */
 import { type Vec3 } from '../src/engine/math/vec3.ts';
 import { createDrawing, type Drawing, type Eye, type Look, type Wood } from './woodland/drawing.ts';
 import { growCity } from './woodland/city-scene.ts';
@@ -6,12 +6,14 @@ import { growCoast } from './woodland/coast-scene.ts';
 import { growValley } from './woodland/valley-scene.ts';
 import { hearFall } from './woodland/hearing.ts';
 import { FALLS } from './woodland/valley-land.ts';
+import { type Grounds, hearWishes, stepped, type Walker, walkerAt } from './woodland/walking.ts';
 import { growWood } from './woodland/wood-scene.ts';
 
 interface Grown {
   readonly wood: Wood;
   readonly views: Readonly<Record<string, Eye>>;
   readonly counted: Readonly<Record<string, number>>;
+  readonly grounds: Grounds;
 }
 
 const SCENES = { wood: growWood, valley: growValley, city: growCity, coast: growCoast } as const satisfies Record<string, () => Grown>;
@@ -29,6 +31,7 @@ const canvas = document.querySelector('canvas')!;
 const still = document.querySelector('img')!;
 const says = document.querySelector<HTMLElement>('#says')!;
 const nav = document.querySelector('nav')!;
+const ahead = document.querySelector<HTMLButtonElement>('#ahead')!;
 const isFrozen = new URLSearchParams(location.search).has('frozen');
 
 const fallHeard = hearFall(document.querySelector<HTMLButtonElement>('#hear')!, FALLS[0]!, [2, 4, -8]);
@@ -46,6 +49,8 @@ function showView(drawing: Drawing, { wood, views }: Grown, view: string, look: 
   return eye;
 }
 
+const headingOf = ({ from, to }: Eye, yaw: number): number => Math.atan2(to[2] - from[2], to[0] - from[0]) + yaw;
+
 function turned({ from, to, up }: Eye, yaw: number, pitch: number): Vec3 {
   if (up) return to;
   const [x, y, z] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
@@ -57,7 +62,9 @@ function turned({ from, to, up }: Eye, yaw: number, pitch: number): Vec3 {
 const nextPaint = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 function walkThrough(drawing: Drawing): void {
-  let shown: { readonly eye: Eye; yaw: number; pitch: number; wide: number } | undefined;
+  let shown: { readonly eye: Eye; readonly grounds: Grounds; walker: Walker; yaw: number; pitch: number; wide: number } | undefined;
+  let drawnAt = 0;
+  const wishNow = hearWishes(ahead);
   let wanted = '';
   const go = async (): Promise<void> => {
     const name = location.hash.slice(1) in PLACES ? location.hash.slice(1) : 'waterfall';
@@ -71,12 +78,14 @@ function walkThrough(drawing: Drawing): void {
     still.hidden = false;
     says.textContent = known.has(scene) ? '' : 'A still picture, while the plants grow';
     shown = undefined;
+    ahead.hidden = true;
     await nextPaint();
     const grown = grownScene(scene);
     if (wanted !== name) return;
     const eye = showView(drawing, grown, view);
-    shown = { eye, yaw: 0, pitch: 0, wide: eye.wide };
-    says.textContent = eye.up ? '' : 'Drag to look around, scroll to come nearer';
+    shown = { eye, grounds: grown.grounds, walker: walkerAt(eye.from, grown.grounds), yaw: 0, pitch: 0, wide: eye.wide };
+    ahead.hidden = Boolean(eye.up);
+    says.textContent = eye.up ? '' : 'Drag to look around, walk with W A S D or the arrows, Shift to hurry';
   };
   canvas.addEventListener('pointermove', ({ buttons, movementX, movementY }) => {
     if (!shown || !buttons) return;
@@ -94,12 +103,16 @@ function walkThrough(drawing: Drawing): void {
     requestAnimationFrame(draw);
     if (!shown) return;
     const seconds = isStill ? 12 : milliseconds / 1000;
-    const { eye, yaw, pitch, wide } = shown;
+    const { eye, grounds, yaw, pitch, wide } = shown;
+    if (!eye.up) shown.walker = stepped(shown.walker, headingOf(eye, yaw), wishNow(), (milliseconds - drawnAt) / 1000, grounds);
+    drawnAt = milliseconds;
+    const { at } = shown.walker;
+    const step: Vec3 = [at[0] - eye.from[0], at[1] - eye.from[1], at[2] - eye.from[2]];
     const scale = Math.min(devicePixelRatio, LOOKS.mostPixels / innerWidth);
     const [width, height] = [Math.round(innerWidth * scale), Math.round(innerHeight * scale)];
     const lift = LOOKS.breathes * Math.sin(seconds * 0.5);
-    const from: Vec3 = [eye.from[0], eye.from[1] + lift, eye.from[2]];
-    drawing.draw({ ...eye, from, to: turned({ ...eye, from }, yaw, pitch), wide }, seconds, width, height);
+    const moved: Eye = { ...eye, from: at, to: [eye.to[0] + step[0], eye.to[1] + step[1], eye.to[2] + step[2]] };
+    drawing.draw({ ...moved, from: [at[0], at[1] + lift, at[2]], to: turned(moved, yaw, pitch), wide }, seconds, width, height);
     still.hidden = true;
   };
   requestAnimationFrame(draw);
