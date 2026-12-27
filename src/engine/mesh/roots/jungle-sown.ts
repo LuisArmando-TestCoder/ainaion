@@ -1,12 +1,13 @@
-/** @central Sows the jungle on the very triangles of the plateau one walks on. Every plant claims the room of its stem and of its leaves, so none grows through another, the giants first; they are packed in runs, one for each square of land, so that what is behind the eyes or far away is never drawn. */
+/** @central Sows the jungle on the very triangles of the plateau one walks on. Where each may stand is decided by the rules of Voluna's jungle biome, as for any biome of any planet: the triangles only offer spots. The plants are packed in runs, one for each square of land, so that what is behind the eyes or far away is never drawn. */
 import type { Patient } from '../../math/patience.ts';
-import { createSpacing } from '../../world/plant-spacing.ts';
+import { type Candidate, sowBiomePatiently } from '../../world/placement-rules.ts';
+import { VOLUNA_BIOMES } from '../../world/planets/voluna.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
-import { JUNGLE, JUNGLE_KINDS, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
+import { JUNGLE, JUNGLE_LAND, type JungleKind, jungleShare, windDwarfs } from '../../world/roots/jungle.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSolid } from './root-mesh.ts';
 
-export const JUNGLE_SOWN = { square: 48, fits: 0.7, pause: 6000 } as const;
+export const JUNGLE_SOWN = { square: 48, fits: 0.7 } as const;
 export const JUNGLE_ROW_FLOATS = 8;
 export const TRUNK_FLOATS = 4;
 
@@ -28,37 +29,41 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
   const { seed, above, level, keepsFromPath } = JUNGLE_LAND;
   const dice = diceOf(seed, 9);
   const trodden = path.filter(([, y]) => y > above - 20);
-  const spacing = createSpacing();
-  const sown = new Map<string, number[][]>();
-  const trunks: number[] = [];
-  for (const isGiants of [true, false]) for (let at = 0; at < triangles.length; at += 3) {
-    if (at % (JUNGLE_SOWN.pause * 3) === 0) yield;
-    const [a, b, c] = [triangles[at]! * 3, triangles[at + 1]! * 3, triangles[at + 2]! * 3];
-    if (Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!) < above || Math.min(normals[a + 1]!, normals[b + 1]!, normals[c + 1]!) < level) continue;
-    const square = Math.abs((corners[b]! - corners[a]!) * (corners[c + 2]! - corners[a + 2]!) - (corners[b + 2]! - corners[a + 2]!) * (corners[c]! - corners[a]!)) / 2;
-    const share = jungleShare(corners[a]!, corners[a + 2]!);
-    if (share <= 0) continue;
-    JUNGLE_KINDS.filter((kind) => (JUNGLE[kind].trunk !== undefined) === isGiants).forEach((kind) => {
-      const { perSquare, sizes, trunk, minds, room: { stem, spread, from, to } } = JUNGLE[kind];
+  function* candidatesOf(name: string): Generator<Candidate> {
+    const { perSquare, sizes, trunk, minds } = JUNGLE[name as JungleKind];
+    for (let at = 0; at < triangles.length; at += 3) {
+      const [a, b, c] = [triangles[at]! * 3, triangles[at + 1]! * 3, triangles[at + 2]! * 3];
+      const flat = Math.min(normals[a + 1]!, normals[b + 1]!, normals[c + 1]!);
+      if (Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!) < above || flat < level) continue;
+      const square = Math.abs((corners[b]! - corners[a]!) * (corners[c + 2]! - corners[a + 2]!) - (corners[b + 2]! - corners[a + 2]!) * (corners[c]! - corners[a]!)) / 2;
+      const share = jungleShare(corners[a]!, corners[a + 2]!);
+      if (share <= 0) continue;
       const wanted = Math.floor((square * perSquare * share) / JUNGLE_SOWN.fits + dice());
       for (let plant = 0; plant < wanted; plant++) {
         const [u, v] = [Math.sqrt(dice()), dice()];
         const [x, y, z] = [0, 1, 2].map((axis) => corners[a + axis]! * (1 - u) + corners[b + axis]! * u * (1 - v) + corners[c + axis]! * u * v) as unknown as Spot;
-        if (jungleShare(x, z) <= 0) continue;
+        const grows = jungleShare(x, z);
+        if (grows <= 0) continue;
         const dwarfed = windDwarfs(x, y, z);
         if (minds === 'wind' && dwarfed < 0.8) continue;
-        const room = trunk === undefined ? 0 : trunk;
-        if (trodden.some(([px, , pz]) => Math.hypot(px - x, pz - z) < keepsFromPath + room)) continue;
+        if (trodden.some(([px, , pz]) => Math.hypot(px - x, pz - z) < keepsFromPath + (trunk ?? 0))) continue;
         const size = (sizes[0] + (sizes[1] - sizes[0]) * dice()) * (trunk === undefined ? 0.8 + 0.2 * dwarfed : dwarfed);
-        if (!spacing.claims([x, y, z], { stem: stem * size, spread: spread * size, from: from * size, to: to * size })) continue;
-        const key = [kind, Math.floor(x / JUNGLE_SOWN.square), Math.floor(z / JUNGLE_SOWN.square)].join();
-        const row = [x, y, z, dice() * 2 * Math.PI, size, dice(), dice(), JUNGLE[kind].seen];
-        const group = sown.get(key);
-        if (group) group.push(row);
-        else sown.set(key, [row]);
-        if (trunk !== undefined) trunks.push(x, y, z, trunk * size);
+        yield { spot: [x, y, z], ground: { slope: 1 - flat, wet: 0, light: 1 }, size };
       }
-    });
+    }
+  }
+  const placed = yield* sowBiomePatiently(VOLUNA_BIOMES.jungle!, candidatesOf);
+  const sown = new Map<string, number[][]>();
+  const trunks: number[] = [];
+  for (const { kind: name, spot: [x, y, z], size } of placed) {
+    const kind = name as JungleKind;
+    const { trunk, seen } = JUNGLE[kind];
+    const key = [kind, Math.floor(x / JUNGLE_SOWN.square), Math.floor(z / JUNGLE_SOWN.square)].join();
+    const row = [x, y, z, dice() * 2 * Math.PI, size, dice(), dice(), seen];
+    const group = sown.get(key);
+    if (group) group.push(row);
+    else sown.set(key, [row]);
+    if (trunk !== undefined) trunks.push(x, y, z, trunk * size);
   }
   let first = 0;
   const runs = [...sown].map(([key, group]): JungleRun => {
