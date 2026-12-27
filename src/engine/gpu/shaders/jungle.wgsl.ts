@@ -1,19 +1,20 @@
 /** @central The light on the jungle of the planetoid. Its leaves are lit from above and let the glow of the mist through from behind; moss climbs the bark from every side that looks up; and what grows glowing shines more in the dark and where the being passes. Petals fold away from the being and open again behind it. */
 import { makesRoomWgsl, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/jungle-plants.ts';
-import { ROOTS_COMMON_WGSL, ROOTS_LOOK } from './roots.wgsl.ts';
+import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const JUNGLE_LOOK = {
-  bark: [0.075, 0.056, 0.045],
-  moss: [0.05, 0.11, 0.03],
-  leaf: { ofGround: [0.95, 1.3], ofTips: [0.5, 0.95], tipShare: [0.2, 0.75] },
-  fern: { ofGround: 1.2, tipShare: 0.55 },
-  greenGlow: 2.2,
+  bark: [0.085, 0.05, 0.028],
+  moss: [0.055, 0.075, 0.018],
+  foliage: { deep: [0.028, 0.05, 0.016], lit: [0.15, 0.16, 0.035], turned: [[0.5, 0.13, 0.02], [0.55, 0.3, 0.035], [0.3, 0.045, 0.02]], turnsFrom: 0.8, patch: 0.03 },
+  leaf: { tipShare: [0.15, 0.7] },
+  fern: { tipShare: 0.45 },
+  greenGlow: 0.9,
   bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
-  beard: [0.11, 0.15, 0.085],
-  petal: [[0.36, 0.07, 0.24], [0.12, 0.09, 0.36]],
-  glows: [[0.1, 0.85, 0.75], [0.5, 0.22, 1.1], [1.1, 0.3, 0.55]],
+  beard: [0.1, 0.11, 0.04],
+  petal: [[0.5, 0.16, 0.03], [0.42, 0.05, 0.03]],
+  glows: [[0.9, 0.55, 0.12], [1.1, 0.4, 0.08], [1.0, 0.2, 0.08]],
   shines: { day: 0.32, night: 1.15, touched: 1.5, reach: 2.6 },
   lets: 0.85,
   folds: { from: 1.1, to: 3.2, least: 0.16 },
@@ -22,7 +23,7 @@ export const JUNGLE_LOOK = {
   room: { clearsBeing: 0.9, clearedBy: 2.4, goneByLens: 0.9, clearOfLens: 3.2, looksFor: 30, behindBeing: 1.6 },
 } as const;
 
-const { shines, folds, glows, leaf, petal } = JUNGLE_LOOK;
+const { shines, folds, glows, leaf, petal, foliage } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -87,8 +88,11 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let close = 1.0 - smoothstep(15.0, 60.0, away);
   let n = normalize(in.normal);
   let speckle = mix(0.5, grainAt(in.local * 0.8) * 0.5 + grainAt(in.local.zxy * 2.9) * 0.5, close);
-  let patches = grainAt(vec3f(in.local.x, 0.0, in.local.z) * 0.03 + 0.3);
-  let ground = ${vec3([...ROOTS_LOOK.lawn])} * (0.6 + 0.8 * patches);
+  let patches = grainAt(vec3f(in.local.x, 0.0, in.local.z) * ${f(foliage.patch)} + 0.3);
+  let deep = ${vec3([...foliage.deep])} * (0.6 + 0.8 * patches);
+  let turns = step(${f(foliage.turnsFrom)}, fract(in.own.y * 7.31 + in.own.z * 3.17));
+  let turned = mix(mix(${vec3([...foliage.turned[0]])}, ${vec3([...foliage.turned[1]])}, smoothstep(0.3, 0.7, patches)), ${vec3([...foliage.turned[2]])}, step(0.93, fract(in.own.y * 7.31 + in.own.z * 3.17)));
+  let sunny = mix(${vec3([...foliage.lit])}, turned, turns);
   var paint = vec3f(0.0);
   var lets = ${f(JUNGLE_LOOK.lets)};
   if (${isMatter('bark')}) {
@@ -98,10 +102,10 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   } else if (${isMatter('leaf')}) {
     let vein = close * (1.0 - smoothstep(0.0, 0.14, abs(fract(in.paint.z * 5.0) - 0.5)));
     let tipped = mix(${f(leaf.tipShare[0])}, ${f(leaf.tipShare[1])}, in.own.y);
-    paint = mix(ground * mix(${f(leaf.ofGround[0])}, ${f(leaf.ofGround[1])}, in.own.y), ${vec3([...ROOTS_LOOK.tips])} * mix(${f(leaf.ofTips[0])}, ${f(leaf.ofTips[1])}, patches), tipped) * (0.75 + 0.5 * speckle + 0.3 * vein);
+    paint = mix(deep, sunny, tipped) * (0.75 + 0.5 * speckle + 0.3 * vein);
   } else if (${isMatter('fern')}) {
     let rib = 1.0 - smoothstep(0.0, 0.5, in.paint.z);
-    paint = mix(ground * ${f(JUNGLE_LOOK.fern.ofGround)}, ${vec3([...ROOTS_LOOK.tips])}, ${f(JUNGLE_LOOK.fern.tipShare)}) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
+    paint = mix(deep, ${vec3([...foliage.lit])}, ${f(JUNGLE_LOOK.fern.tipShare)}) * (0.55 + 0.35 * in.own.y + 0.5 * speckle - 0.25 * rib);
   } else if (${isMatter('petal')}) {
     paint = mix(${vec3([...petal[0]])}, ${vec3([...petal[1]])}, step(0.5, in.own.z));
     let lines = abs(fract(in.paint.z * 7.0 + grainAt(in.local * 0.6)) - 0.5) * 2.0;
@@ -117,7 +121,7 @@ fn plantFragment(in: PlantOut) -> @location(0) vec4f {
   let shone = roots.sunlight.rgb * sun * (max(dot(n, roots.sunWay.xyz), 0.0) + max(-dot(n, roots.sunWay.xyz), 0.0) * lets * 0.45) + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(in.local);
   let lit = (litByMist(n, 0.9) + above * 0.5 + through + shone) * shade;
   let hue = mix(mix(${vec3([...glows[0]])}, ${vec3([...glows[1]])}, smoothstep(0.35, 0.6, in.own.z)), ${vec3([...glows[2]])}, smoothstep(0.75, 0.9, in.own.z));
-  let glowing = select(hue, ${vec3([...ROOTS_LOOK.tips])} * ${f(JUNGLE_LOOK.greenGlow)}, ${isMatter('leaf')} || ${isMatter('fern')});
+  let glowing = select(hue, ${vec3([...foliage.lit])} * ${f(JUNGLE_LOOK.greenGlow)}, ${isMatter('leaf')} || ${isMatter('fern')});
   let touched = exp(-dot(in.local - roots.being.xyz, in.local - roots.being.xyz) / ${f(shines.reach ** 2)});
   let glow = in.paint.x * in.paint.x * (0.45 + 0.55 * in.paint.z) * (mix(${f(shines.night)}, ${f(shines.day)}, day) + ${f(shines.touched)} * touched);
   return vec4f(paint * lit * 1.35 + glowing * glow, 1.0);

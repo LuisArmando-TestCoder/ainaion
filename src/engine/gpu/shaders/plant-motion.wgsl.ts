@@ -23,7 +23,7 @@ export interface MakesRoom {
 export const PLANT_GAITS = {
   blade: { leans: 1.9, nods: 0.22, nodsAt: 7, parts: 1.1, partsFrom: 0.1, partsWithin: 0.75, feltFor: 2 },
   flower: { leans: 0.35, nods: 0.3, nodsAt: 3.4, parts: 0.9, partsFrom: 0.1, partsWithin: 0.6, feltFor: 2 },
-  frond: { leans: 0.35, nods: 0.3, nodsAt: 2.1, parts: 0.9, partsFrom: 0.35, partsWithin: 1.6, feltFor: 3 },
+  frond: { leans: 0.35, nods: 0.3, nodsAt: 2.1, parts: 1.5, partsFrom: 0.3, partsWithin: 2.2, feltFor: 4 },
 } as const satisfies Readonly<Record<string, PlantGait>>;
 
 export const plantMotionWgsl = ({ leans, nods, nodsAt, parts, partsFrom, partsWithin, feltFor }: PlantGait): string => `
