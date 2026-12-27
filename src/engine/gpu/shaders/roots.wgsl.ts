@@ -1,4 +1,5 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
+import { metresAtPass } from '../../world/roots/pass-metres.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
@@ -22,6 +23,7 @@ import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
+import { CAVE_LAWN, CAVE_ROCK_LOOK, CAVE_WALL_WGSL, FIRST_CAVE_WGSL, MOSS_ROUND_WGSL, MOUTH_DAY_WGSL } from './cave-wall.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
 import { bareLandWgsl } from './bare-land.wgsl.ts';
@@ -58,13 +60,14 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
   { name: 'sunAcross', type: 'vec4f' },
   { name: 'sunlight', type: 'vec4f' },
   { name: 'skyFill', type: 'vec4f' },
+  { name: 'caveDay', type: 'vec4f' },
 ]);
 
 export const ROOTS_LOOK = {
   stone: [0.058, 0.074, 0.086],
   seam: [0.1, 0.132, 0.15],
   wood: { ...BARK_LOOK.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
-  moss: [0.024, 0.08, 0.042],
+  moss: CAVE_LAWN.moss,
   lawn: PLATEAU_LAWN.ground,
   tips: PLATEAU_LAWN.tips,
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
@@ -80,8 +83,8 @@ export const ROOTS_LOOK = {
   edge: { over: JUNGLE_LAND.thinsToEdge.over, ragged: JUNGLE_LAND.thinsToEdge.ragged, patch: JUNGLE_LAND.thinsToEdge.patch, turfShade: [0.6, 0.8], turfBareFrom: [24, 48] },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
-  caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
-  underground: { dim: 0.32, lit: 3.4, day: 1.5 },
+  carved: { rises: [-140, 24], ragged: 34, patch: 60, byMouth: [4, 24] },
+  underground: { day: 1.5 },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 7 },
 } as const;
@@ -237,17 +240,20 @@ fn litFromAbove(n: vec3f, local: vec3f, open: f32) -> vec3f {
   return roots.sunlight.rgb * max(dot(n, roots.sunWay.xyz), 0.0) * sunAt(local) * open * open + roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local) * open;
 }
 
-fn caveGlow(local: vec3f) -> vec3f {
-  let apart = local - ${vec3([PASS[0], PASS[1] + 1.3, PASS[2] + 1.5])};
-  let square = dot(apart, apart);
-  return ${vec3([...ROOTS_LOOK.caveGlow.colour])} / (1.0 + square / ${f(ROOTS_LOOK.caveGlow.softens)}) * (1.0 - smoothstep(${f(ROOTS_LOOK.caveGlow.until * 0.4)}, ${f(ROOTS_LOOK.caveGlow.until)}, sqrt(square)));
-}
-
 fn turfAt(local: vec3f, level: f32, speckle: f32) -> vec3f {
   return mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(local * 0.03 + 0.3));
 }
 
 ${GREAT_CAVE_WGSL}
+${MOSS_ROUND_WGSL}
+${MOUTH_DAY_WGSL}
+fn fromMouth(local: vec3f) -> vec3f {
+  return (local - ${vec3([...PASS])}) * ${vec3([...metresAtPass(PASS)])};
+}
+
+fn byMouth(fromDoor: vec3f) -> f32 {
+  return 1.0 - smoothstep(${f(ROOTS_LOOK.carved.byMouth[0])}, ${f(ROOTS_LOOK.carved.byMouth[1])}, length(fromDoor));
+}
 
 fn saltAt(spot: vec2f) -> f32 {
   return saltOn(normalize(vec3f(spot.x, roots.up.w, spot.y)));
@@ -278,6 +284,8 @@ ${groundLitWgsl(beyond, ROOTS_SUN_LOOKUP)}
 ${meadowShadeWgsl(beyond)}
 ${GRADIENT_NOISE_WGSL}
 ${LAND_REACHES_IN_WGSL}
+${FIRST_CAVE_WGSL}
+${CAVE_WALL_WGSL}
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 struct StoneOut {
   @builtin(position) clip: vec4f,
@@ -338,10 +346,23 @@ fn reliefAt(p: vec3f, alongZ: f32, close: f32) -> f32 {
   return wood + grainAt(p * 0.031 + 0.4) * 0.5 + 0.1;
 }
 
+fn carvedShare(local: vec3f) -> f32 {
+  return 1.0 - smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, local.y + ${f(ROOTS_LOOK.carved.ragged * 2)} * (grainAt(local / ${f(ROOTS_LOOK.carved.patch)}) - 0.5));
+}
+
+fn carvedWall(local: vec3f, smoothed: vec3f, away: f32, open: f32, daylight: vec3f) -> vec3f {
+  let p = fromMouth(local);
+  let at = wallFaceAt(p, smoothed, away, 1.0);
+  let beyondMouth = mix(daylight, greatLit(local, at.n, open), greatShare(local));
+  let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(at.n), byMouth(p));
+  let wall = wallLit(at, p, smoothed, normalize(roots.eye.xyz - local), away, 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossRound(p, smoothed), day, open);
+  return withMeadow(wall.color, at, wall, 0.0, day, open);
+}
+
 @fragment
 fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let metresPerPixel = length(fwidth(in.world));
-  if (cutAway(in.world) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
+  if (cutAway(in.world + frame.clip.xyz * ${f(CAVE_ROCK_LOOK.runsOn)}) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0);
   }
@@ -371,9 +392,12 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
   let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt);
-  let under = greatShare(in.local);
-  let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
-  let outside = mix(aboveGround, (greatStone(in.local, smoothed, n, relief, in.open, normalize(rootsWay(frame.camera.xyz - in.world)), close) + paint * caveGlow(in.local) * in.open) * underBeing(in.local), under);
+  let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above) * underBeing(in.local) * 1.15;
+  let carved = carvedShare(in.local);
+  var outside = aboveGround;
+  if (carved > 0.0) {
+    outside = mix(aboveGround, carvedWall(in.local, smoothed, away, in.open, lit + above) * underBeing(in.local), carved);
+  }
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
@@ -396,18 +420,23 @@ interface GrassLight {
   readonly painted: string;
 }
 
+const CAVE_BLADE = `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y)`;
+const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
+const glowOf = (lit: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(${lit}, 1.0))`;
+const MOSS_OVER = (p: string): string => `mossRound(${p}, vec3f(0.0, 1.0, 0.0)).baked.g`;
+
 const CAVE_GRASS_LIGHT: GrassLight = {
-  glow: `${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0))`,
-  day: 'dayUnderground(tuft.own.z)',
+  glow: glowOf(`mix(${MOSS_OVER('tuft.at.xyz')}, floor(tuft.own.z) / max(roots.inward.w, 1.0), sownShare(tuft.at.z))`),
+  day: 'dayUnderground(fract(tuft.own.z))',
   painting: '',
-  painted: `mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y) * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 * in.day + in.glow)`,
+  painted: `${CAVE_BLADE} * (${CAVE_SKY} * in.day + in.glow)`,
 };
 
 const JUNGLE_GRASS_LIGHT: GrassLight = {
-  glow: 'caveGlow(tuft.at.xyz) + (greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) + greatLamp(tuft.at.xyz, vec3f(0.0, 1.0, 0.0))) * greatShare(tuft.at.xyz)',
-  day: '1.0 - greatShare(tuft.at.xyz)',
+  glow: `${glowOf(MOSS_OVER('fromMouth(tuft.at.xyz)'))} + mix(greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) * greatShare(tuft.at.xyz), ${CAVE_SKY} * dayUnderground(mouthDay(fromMouth(tuft.at.xyz), vec3f(0.0, 1.0, 0.0))), byMouth(fromMouth(tuft.at.xyz)))`,
+  day: `smoothstep(${f(ROOTS_LOOK.carved.rises[0])}, ${f(ROOTS_LOOK.carved.rises[1])}, tuft.at.y)`,
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}`,
-  painted: `lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y) * in.day + turfAt(in.local, 1.0, 0.5) * in.glow`,
+  painted: `mix(${CAVE_BLADE} * in.glow, lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y), in.day)`,
 };
 
 const grassWgsl = (salt: string, { glow, day, painting, painted }: GrassLight): string => `
@@ -419,8 +448,8 @@ struct Tuft {
 }
 @group(1) @binding(0) var<storage, read> tufts: array<Tuft>;
 
-fn dayUnderground(packed: f32) -> f32 {
-  return min(sqrt(fract(packed)) * ${f(ROOTS_LOOK.underground.day)}, 1.0);
+fn dayUnderground(seen: f32) -> f32 {
+  return min(sqrt(seen) * ${f(ROOTS_LOOK.underground.day)}, 1.0);
 }
 
 fn grassKept(away: f32) -> f32 {
@@ -460,7 +489,11 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
   let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + blown + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), ${glow}, ${day}, local, way);
+  var glow = vec3f(0.0);
+  if (shown > 0.0) {
+    glow = ${glow};
+  }
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), glow, ${day}, local, way);
 }
 
 @fragment

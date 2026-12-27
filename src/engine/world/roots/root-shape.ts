@@ -1,9 +1,11 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, the thin threads of the net are joined among themselves first so that a fork stays a fork and not a lump, and the land over every broad root is kept open so that nothing blocks the way. Towards the sides of its box it settles into the level plain, so that the land beyond goes on from it without a step. The skin, the ground under the feet and the planting all come from this formula. */
+import { metresAtPass } from './pass-metres.ts';
 import { GORGE, gorgeStone, intoWall, plainAt } from './gorge.ts';
 import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
-import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';
+import { RIFT, riftAir, riftIntoRoots } from './rift.ts';
+import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
@@ -78,9 +80,17 @@ export const metresInside = (x: number, z: number): number => {
   return Math.min(x - min[0], max[0] - x, z - min[2], max[2] - z);
 };
 
+function bentIntoCave(air: number, x: number, y: number, z: number): number {
+  const { from, to, over, shutAt } = CAVE_MOUTH.bends;
+  const share = smoothstep(from, to, z) * (1 - smoothstep(...over, y));
+  if (share === 0) return air;
+  return air + (Math.max(-ROOT_STONE.far, Math.min(-mouthRock(x, y), shutAt - z)) - air) * share;
+}
+
 export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
   const { cell, joins, fuses, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
+  const [across, , ahead] = metresAtPass(plan.pass);
   const hasLawn = plan.roots.map(({ lawn }) => lawn !== undefined);
   const isBroad = plan.roots.map(({ kind }) => kind === 'way' || kind === 'winding' || kind === 'strand');
   const isSpan = plan.roots.map(({ kind }) => kind === 'span');
@@ -137,7 +147,7 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
     const earth = smoothMin(ground, wall, 6);
     const whole = smoothMin(roots, torn > -far ? smoothMax(earth, torn + 0.5 * rugged, GREAT_CAVE.blends.stone) : earth, 5.5);
     if (openAt(x, z)) return riftIntoRoots(x, y, z, smoothMax(whole, riftAir(x, y, z), 0.5));
-    return z > endAt - 12 && z < endAt + 20 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
+    return bentIntoCave(whole, (x - plan.pass[0]) * across, y - plan.pass[1], (z - plan.pass[2]) * ahead);
   };
   const smooth = hollowed(plan.hollows, (x, y, z) => outlineOf(x, y, z, 0, 0));
   const bumps = { rugged: 0, lawn: 0 };

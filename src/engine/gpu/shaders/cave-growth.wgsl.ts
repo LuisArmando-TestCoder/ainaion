@@ -3,7 +3,8 @@ import { NEWT, NEWT_ROW_VECTORS } from '../../life/newts.ts';
 import { NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { MEDUSA_SWIRL } from '../../world/cave/medusa-tower.ts';
-import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
+import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
+import { CAVE_LIGHT } from './cave-light.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { f } from './wgsl-values.ts';
 

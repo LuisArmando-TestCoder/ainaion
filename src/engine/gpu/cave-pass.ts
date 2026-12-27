@@ -2,8 +2,7 @@
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createCaveMeadowPass } from './cave-meadow-pass.ts';
 import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
-import { smoothstep } from '../math/smoothstep.ts';
-import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { DEN_HOME_FLOATS, NEWT_ROW_FLOATS } from '../life/newts.ts';
 import { caveGrowths, creatureBody } from '../mesh/cave/cave-growth.ts';
 import { shareCorners } from '../mesh/cave/shared-corners.ts';
@@ -17,10 +16,9 @@ import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import type { CaveSeen, CaveView } from '../world/cave/cave-view.ts';
 import { eastSlot, FAR_HALL, GALLERY, GALLERY_DEEP, GALLERY_LEFT, GALLERY_METRES, GALLERY_ROWS, type GalleryPlan, isFarHall, isGalleryCell, northSlot, planGallery } from '../world/cave/gallery-plan.ts';
 import { createGallerySight, WAY_OUT } from '../world/cave/gallery-sight.ts';
-import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { linearOf } from '../world/colour.ts';
 import type { ScreenRegion } from '../world/portal.ts';
-import { skyLightOver } from '../world/sky-light.ts';
+import { dayInCaves } from './cave-day.ts';
 import { createBatPass } from './bat-pass.ts';
 import type { BookShelf } from './book-shelf.ts';
 import { caveVertexBuffer } from './cave-mouth-pass.ts';
@@ -38,13 +36,14 @@ import { createScriptDrawer } from './script-drawer.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const CAVES_SEEN = { rock: 126, plants: 42, crowds: 100, coarseFrom: 12, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90, dayFrom: -0.25, dayTo: 0.35, daylight: [0.3, 0.36, 0.5] } as const;
+export const CAVES_SEEN = { rock: 126, plants: 42, crowds: 100, coarseFrom: 12, creatures: 45, lights: 48, gallery: 70, hangsFrom: 34, takesDownFrom: 90 } as const;
 
 export interface CavePass {
   readonly fill: (load: CaveLoad) => void;
   readonly isFilled: () => boolean;
   readonly look: (view: FrameView, seen: CaveSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, view: FrameView, seen: CaveSeen) => number;
+  readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly drawAir: (encoder: GPUCommandEncoder, view: FrameView, seen: CaveSeen, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly keepWorks: (encoder: GPUCommandEncoder, seen: CaveSeen | undefined) => void;
   readonly forget: (scene: SceneTargets) => void;
@@ -62,7 +61,7 @@ interface Skin {
   readonly lights: GPUBindGroup;
 }
 
-const nightLight = NIGHT_SKY.ambient;
+const LAID_OVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
 const ADDED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } };
 
 function cellsOf(plan: GalleryPlan): Uint32Array<ArrayBuffer> {
@@ -164,6 +163,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const bats = createBatPass(device, caveLayout, growthBuffer);
   const rooms = solid('gallery', galleryModule, ['galleryVertex', 'galleryFragment'], [caveLayout, galleryLayout], galleryBuffer);
   const air = aired('cave air', ['vertexMain', 'airFragment'], [caveLayout, screenLayout]);
+  const openingMist = aired('cave opening mist', ['vertexMain', 'openingFragment'], [caveLayout, screenLayout], LAID_OVER);
   const mossHalos = aired('cave moss light', ['mossHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
   const creatureHalos = aired('cave creature light', ['creatureHaloVertex', 'haloFragment'], [caveLayout, screenLayout, rowsLayout], ADDED);
   const motes = aired('cave weather', ['moteVertex', 'moteFragment'], [caveLayout, screenLayout], ADDED);
@@ -301,15 +301,13 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       };
     },
     look: (view, seen) => {
-      const { up, across, inward } = space;
+      const { across, inward } = space;
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       if (was && view.seconds > was.seconds) speed += (Math.min(6, distanceBetween(seen.being, was.at) / (view.seconds - was.seconds)) - speed) * 0.2;
       stirred = stirredAfter(stirred, seen.depth, was ? view.seconds - was.seconds : 0);
       if (!was || view.seconds !== was.seconds) was = { at: seen.being, seconds: view.seconds };
       const climate = climateAt(seen.depth);
-      const sky = skyLightOver(space.foot, view.sun, seed);
-      const height = dot(up, view.sun);
-      const share = smoothstep(CAVES_SEEN.dayFrom, CAVES_SEEN.dayTo, height);
+      const { light, share } = dayInCaves(space.foot, view.sun, seed);
       put('across', [...across, 0]);
       put('inward', [...inward, seen.depth]);
       put('eye', [...seen.eye, seen.square]);
@@ -319,7 +317,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
       put('swirl', [...swirlsRound, view.medusasStirredAt === undefined ? 0 : Math.max(0, view.seconds - view.medusasStirredAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
-      put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
+      put('day', [...light, ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
@@ -362,6 +360,16 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       pass.setPipeline(creatures.now);
       triangles += drawRuns(pass, seen, skin.creatures, () => CAVES_SEEN.creatures, (run) => creatureBody(growths, CREATURE_KINDS[run.kind]!, metresToRun(run, seen.eye)));
       return triangles + bats.draw(pass);
+    },
+    drawOpeningMist: (encoder, scene, output, region) => {
+      if (!skin) return;
+      const pass = encoder.beginRenderPass({ label: 'cave opening mist', colorAttachments: [{ view: output.createView(), loadOp: 'load', storeOp: 'store' }] });
+      confine(pass, region, output);
+      pass.setBindGroup(0, caveGroup);
+      pass.setBindGroup(1, screenOf(scene));
+      pass.setPipeline(openingMist.now);
+      pass.draw(3);
+      pass.end();
     },
     drawAir: (encoder, view, seen, scene, output, region) => {
       if (!skin) return;

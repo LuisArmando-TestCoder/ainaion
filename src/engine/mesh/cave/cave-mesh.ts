@@ -192,14 +192,15 @@ export function* caveTilesPatiently(shape: CaveShape, floor: CaveFloor, moss: re
   const torchesNear = gathered(moss);
   const rockOver = columnRock(shape);
   const { min, max } = shape.bounds;
+  const [first, leftmost] = [min[2], min[0]].map((metres) => Math.floor(metres / CAVE_MESH.voxel) * CAVE_MESH.voxel) as [number, number];
   const tiles: CaveTile[] = [];
   const back = shape.plan.gallery[2] - CAVE_MESH.trimmedBack;
   const closedIn = (at: Spot, normal: Spot, metres: number): number => {
     const column: CaveColumn | undefined = shape.column(at[0] + normal[0] * metres, at[2] + normal[2] * metres);
     return column ? Math.max(0, Math.min(1, -shape.rock(column, at[1] + normal[1] * metres) / metres)) : 0;
   };
-  for (let near = min[2]; near < max[2]; near += CAVE_TILE_METRES) {
-    for (let left = min[0]; left < max[0]; left += CAVE_TILE_METRES) {
+  for (let near = first; near < max[2]; near += CAVE_TILE_METRES) {
+    for (let left = leftmost; left < max[0]; left += CAVE_TILE_METRES) {
       const net = netOver(rockOver, left, near, CAVE_MESH.tileCells, CAVE_MESH.tileCells, CAVE_MESH.voxel);
       const tile = net && skinned(net, CAVE_MESH.voxel, (at) => at[2] >= CAVE_MESH.trimmedFront && at[2] <= back, (at, normal) => {
         const column = shape.column(at[0], at[2]);

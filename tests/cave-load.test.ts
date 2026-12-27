@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { distanceBetween, hurried } from '../src/engine/math/index.ts';
 import { buffersOf, CAVE_VERTEX_BYTES, caveGrowths, creatureBody, GROWTH_FLOATS, loadCavePatiently, MEDUSA_BODIES, metresToRun, shareCorners } from '../src/engine/mesh/index.ts';
 import { CAVES_SEEN } from '../src/engine/gpu/index.ts';
-import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-common.wgsl.ts';
+import { CAVE_LIGHT } from '../src/engine/gpu/shaders/cave-light.wgsl.ts';
 import { CAVE_MESH } from '../src/engine/mesh/cave/cave-mesh.ts';
 import { CHAMBERS, CREATURE_KINDS, growCaveLife, layCaveFloorPatiently, lightOf, planCave, shapeCave, wayPoints } from '../src/engine/world/index.ts';
 

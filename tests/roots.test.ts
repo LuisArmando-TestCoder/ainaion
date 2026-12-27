@@ -21,7 +21,6 @@ const shape = shapeRoots();
 const solid = hurried(skinRootsPatiently(shape));
 const ground = layRootGround(solid);
 const PACE = 0.5;
-const WELDS = 200;
 const JUMP_UP = PARKOUR.jump.speed ** 2 / (2 * GRAVITY);
 
 interface Stand { readonly i: number; readonly k: number; readonly level: number }
@@ -110,24 +109,16 @@ test('on all four sides the drawn skin ends level with the land beyond it, so th
 
 test('the rock of the great cave is drawn without a gap one could see the sky through', () => {
   const { box: { min, max }, deep } = GREAT_CAVE;
-  const met = new Map<string, number>();
-  const welded = Array.from({ length: solid.corners.length / 3 }, (_, corner) => {
-    const place = [0, 1, 2].map((axis) => Math.round(solid.corners[corner * 3 + axis]! * WELDS)).join();
-    if (!met.has(place)) met.set(place, corner);
-    return met.get(place)!;
-  });
-  const isInCave = (corner: number): boolean => [0, 1, 2].every((axis) => solid.corners[corner * 3 + axis]! > min[axis]! + 2 && solid.corners[corner * 3 + axis]! < Math.min(max[axis]!, axis === 1 ? deep - 4 : Infinity) - 2);
-  const open = new Set<string>();
-  for (let at = 0; at < solid.triangles.length; at += 3) {
-    const face = [0, 1, 2].map((turn) => welded[solid.triangles[at + turn]!]!);
-    if (new Set(face).size < 3) continue;
-    for (const turn of [0, 1, 2]) {
-      const edge = [face[turn]!, face[(turn + 1) % 3]!].sort((a, b) => a - b).join();
-      if (!open.delete(edge)) open.add(edge);
-    }
-  }
-  const rims = [...open].map((edge) => edge.split(',').map(Number)).filter(([from, to]) => [from!, to!].every(isInCave));
-  assert.ok(rims.length === 0, `${rims.length} open edges, such as ${rims.slice(0, 12).map(([from]) => [0, 1, 2].map((axis) => Math.round(solid.corners[from! * 3 + axis]!)).join()).join('  ')}`);
+  const placeOf = (corner: number): readonly number[] => [0, 1, 2].map((axis) => solid.corners[corner * 3 + axis]!);
+  const isInCave = (corner: number): boolean => placeOf(corner).every((metres, axis) => metres > min[axis]! + 2 && metres < Math.min(max[axis]!, axis === 1 ? deep - 4 : Infinity) - 2);
+  const skins = solid.parts!;
+  const drawn = skins.at(-1)!.first;
+  const skinOf = (corner: number): number => skins.findLastIndex(({ first }) => first <= corner);
+  const inCave = Array.from({ length: drawn }, (_, corner) => corner).filter(isInCave);
+  const isRunOver = (corner: number): boolean => inCave.some((other) => skinOf(other) !== skinOf(corner) && Math.hypot(...placeOf(other).map((metres, axis) => metres - placeOf(corner)[axis]!)) < ROOT_MESH.voxel);
+  const rims = new Set(looseEdges(solid.triangles.filter((_, at) => solid.triangles[at - (at % 3)]! < drawn && solid.triangles[at - (at % 3) + 1]! < drawn && solid.triangles[at - (at % 3) + 2]! < drawn), drawn).flat().filter(isInCave));
+  const gaps = [...rims].filter((corner) => !isRunOver(corner));
+  assert.ok(gaps.length === 0, `${gaps.length} open corners of ${rims.size} with no other skin over them, such as ${gaps.slice(0, 12).map((corner) => placeOf(corner).map(Math.round).join()).join('  ')}`);
 });
 
 test('the ground is the drawn skin, and the drawn skin is the stone', () => {

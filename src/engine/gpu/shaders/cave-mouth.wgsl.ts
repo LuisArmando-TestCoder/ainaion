@@ -1,20 +1,16 @@
 /** @central The lip of rock around the way into the caves, under the open sky. It is painted by the same beds as the mountain it stands in and takes the world's own light, and deeper in its throat that light dies away and the glow of the first moss takes over, in the same stone and by the same rules as the caves behind it. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
-import { CHAMBERS } from '../../world/cave/cave-look.ts';
-import { CAVE_INK_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
-import { CAVE_ROCK_LOOK, CAVE_STONE_WGSL } from './cave-rock.wgsl.ts';
-import { linearOf } from '../../world/colour.ts';
+import { CAVE_LIGHT } from './cave-light.wgsl.ts';
+import { CAVE_ROCK_LOOK, CAVE_STONE_WGSL, FIRST_CAVE_WGSL } from './cave-wall.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { CANYON_STONE_WGSL, ROCK_LOOK, ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { f, vec3 } from './wgsl-values.ts';
+import { f } from './wgsl-values.ts';
 
 export const MOUTH_LOOK = { grain: 0.35 } as const;
-
-const paint = (hex: string): string => vec3(linearOf(hex));
 
 export function caveMouthWgsl(plan: PlanetPlan): string {
   return `
@@ -29,13 +25,7 @@ ${CANYON_STONE_WGSL}
 @group(1) @binding(1) var grain: texture_3d<f32>;
 @group(1) @binding(2) var grainSampler: sampler;
 
-const FIRST_INKS = array<vec3f, 3>(${CHAMBERS[0]!.inks.map(paint).join(', ')});
-
-fn paintOf(depth: f32, row: u32) -> vec3f {
-  return FIRST_INKS[row];
-}
-${CAVE_INK_WGSL}
-${CAVE_STONE_WGSL}
+${FIRST_CAVE_WGSL}${CAVE_STONE_WGSL}
 struct MouthOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,

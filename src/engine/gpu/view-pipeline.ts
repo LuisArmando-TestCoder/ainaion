@@ -454,7 +454,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return {};
   };
 
-  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, onward, caveAir(seen), blackness, portals];
+  const mistInOpening = (land: Pick<RootsPass | CavePass, 'drawOpeningMist'>): Stage => ({ scene, output, region, beyond, encoder }) => {
+    if (beyond) land.drawOpeningMist(encoder(), scene, output, region);
+    return {};
+  };
+  const inCaves = (seen: CaveSeen): readonly Stage[] => [hollow('caves', (view) => caves.look(view, seen), (pass, view) => caves.drawSolids(pass, view, seen)), traveller, onward, caveAir(seen), blackness, portals, mistInOpening(caves)];
 
   const mist: Stage = ({ view, scene, output, region, runs, encoder }) => {
     roots.drawAir(encoder(), scene, output, region, (pass) => {
@@ -463,10 +467,6 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (seesCoast(view.camera, sidePlanes(view.viewProjection))) beyondMist.draw(pass, scene);
       beyondPollen.draw(pass, scene);
     });
-    return {};
-  };
-  const mistInOpening: Stage = ({ scene, output, region, beyond, encoder }) => {
-    if (beyond) roots.drawOpeningMist(encoder(), scene, output, region);
     return {};
   };
   const rootsAhead = (seen: RootsSeen, hasLandBeyond = true): Stage => (shot) => {
@@ -510,7 +510,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     roots.mirrorIn(held);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, portals, mistInOpening];
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, portals, mistInOpening(roots)];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 

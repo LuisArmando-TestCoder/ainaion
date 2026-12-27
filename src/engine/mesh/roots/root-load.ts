@@ -6,7 +6,8 @@ import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
 import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
 import { greatWaySpots } from '../../world/planets/voluna-ways.ts';
 import { writeInRoom } from '../../world/roots/rooms.ts';
-import { CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
+import { smoothstep } from '../../math/smoothstep.ts';
+import { CAVE_MESH, CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
 import type { RockSkin } from '../cave/cave-load.ts';
 import { layWriting, type WritingMesh } from '../cave/writing-mesh.ts';
 import { joinedWriting } from '../script/flat-ink.ts';
@@ -18,7 +19,7 @@ import { type RootSolid, skinAfarPatiently, skinRootsPatiently } from './root-me
 import { type Lawn, lawnUnder } from './root-tufts.ts';
 import { growStrandsPatiently, type Strands } from './root-strands.ts';
 
-export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], pause: 4096 } as const;
+export const ROOT_LOAD = { tile: 24, opens: [1.6, 5], openShares: [0.45, 0.55], byMouth: [4, 24], pause: 4096 } as const;
 export const ROOT_VERTEX_BYTES = 16;
 
 export interface RootTile {
@@ -40,7 +41,15 @@ export interface RootLoad {
   readonly jungle: Jungle;
 }
 
-function* dressedPatiently({ stone }: RootShape, { corners, normals }: RootSolid): Patient<ArrayBuffer> {
+export function opennessAt({ stone, plan: { pass } }: RootShape, [x, y, z]: Spot, [nx, ny, nz]: Spot): number {
+  const outside = smoothstep(...ROOT_LOAD.byMouth, Math.hypot(x - pass[0], y - pass[1], z - pass[2]));
+  return [CAVE_MESH.closedNear, CAVE_MESH.closedFar].reduce((sum, inCaves, which) => {
+    const away = inCaves + (ROOT_LOAD.opens[which]! - inCaves) * outside;
+    return sum + ROOT_LOAD.openShares[which]! * Math.max(0, Math.min(1, -stone(x + nx * away, y + ny * away, z + nz * away) / away));
+  }, 0);
+}
+
+function* dressedPatiently(shape: RootShape, { corners, normals }: RootSolid): Patient<ArrayBuffer> {
   const count = corners.length / 3;
   const vertices = new ArrayBuffer(count * ROOT_VERTEX_BYTES);
   const metres = new Float32Array(vertices);
@@ -48,7 +57,7 @@ function* dressedPatiently({ stone }: RootShape, { corners, normals }: RootSolid
   for (let index = 0; index < count; index++) {
     const [x, y, z] = [corners[index * 3]!, corners[index * 3 + 1]!, corners[index * 3 + 2]!];
     const [nx, ny, nz] = [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!];
-    const open = ROOT_LOAD.opens.reduce((sum, away, which) => sum + ROOT_LOAD.openShares[which]! * Math.max(0, Math.min(1, -stone(x + nx * away, y + ny * away, z + nz * away) / away)), 0);
+    const open = opennessAt(shape, [x, y, z], [nx, ny, nz]);
     metres.set([x, y, z], index * 4);
     signed.set([nx, ny, nz, open * 2 - 1].map((share) => Math.round(Math.max(-1, Math.min(1, share)) * 127)), index * ROOT_VERTEX_BYTES + 12);
     if (index % ROOT_LOAD.pause === 0) yield;

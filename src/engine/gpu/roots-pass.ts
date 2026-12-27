@@ -63,7 +63,7 @@ export interface RootsPass {
   readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView): RootsPass {
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView, dayAtMouth: (sun: Vec3) => readonly number[]): RootsPass {
   const label = 'stone roots';
   const plan = planRoots();
   const { rooms } = plan;
@@ -231,6 +231,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       put('sunlight', [...light, Math.max(...light) > 1e-3 ? 1 : 0]);
       const byDay = smoothstep(-0.25, 0.35, height);
       put('skyFill', [...NIGHT_SKY.ambient.map((dark, channel) => dark + (ROOTS_SEEN.skyFill[channel]! - dark) * byDay), 0]);
+      put('caveDay', [...dayAtMouth(sun), 0]);
       const { tip, along } = carving.chisel();
       put('chiselTip', [...tip, 0]);
       put('chiselWay', [...along, 0]);

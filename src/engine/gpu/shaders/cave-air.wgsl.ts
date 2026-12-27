@@ -22,6 +22,7 @@ export const CAVE_AIR = {
   mirrorGrows: 1.32,
   beingReach: 1.1,
   wide: 2.4,
+  doorReach: 9,
 } as const;
 
 export const ROOT_MIST = { fades: 24, reach: 90, steps: 8, metres: 52, share: 0.4 } as const;
@@ -176,6 +177,10 @@ fn rootMistOver(color: vec3f, direction: vec3f, start: f32, reach: f32) -> vec3f
   return mix(color, ${vec3(ROOT_MIST_COLOUR)} * cave.day.w, share);
 }
 
+fn airOver(color: vec3f, direction: vec3f, start: f32, reach: f32) -> vec3f {
+  return rootMistOver(hazeOver(color, max(reach - start, 0.0)), direction, start, reach);
+}
+
 @fragment
 fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let uv = at.xy / frame.screen.xy;
@@ -226,7 +231,23 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     return vec4f(color, mark);
   }
   let start = entryMetres(frame.camera.xyz, direction);
-  return vec4f(rootMistOver(hazeOver(color, max(reach - start, 0.0)), direction, start, reach), mark);
+  return vec4f(airOver(color, direction, start, reach), mark);
+}
+
+@fragment
+fn openingFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let uv = at.xy / frame.screen.xy;
+  let direction = normalize(unproject(vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0), 0.5) - frame.camera.xyz);
+  let metres = -dot(frame.camera.xyz, cave.inward.xyz) / dot(direction, cave.inward.xyz);
+  let met = caveLocal(frame.camera.xyz + direction * metres);
+  if (textureLoad(sceneColor, vec2i(at.xy), 0).r >= 0.0 || metres <= 0.0 || length(met) > ${f(CAVE_AIR.doorReach)}) {
+    discard;
+    return vec4f(0.0);
+  }
+  let start = entryMetres(frame.camera.xyz, direction);
+  let gathered = airOver(vec3f(0.0), direction, start, metres);
+  let passes = airOver(vec3f(1.0), direction, start, metres) - gathered;
+  return vec4f(gathered, 1.0 - passes.g);
 }
 
 struct TorchRow {

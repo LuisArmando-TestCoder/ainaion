@@ -1,4 +1,5 @@
 /** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. */
+import { CAVE_MOUTH } from './cave-mouth.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { linearOf, type Colour } from '../colour.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor } from './cave-floor.ts';
@@ -282,7 +283,7 @@ function mossOn(plan: CavePlan, shape: CaveShape, dice: Dice): MossTorch[] {
       if (wall) moss.push({ ...wall, reach: between(dice, grown.reach), power: between(dice, grown.power), colour: paintsAt(depth).light, depth, hasHalo: index < grown.count * grown.halos });
     }
   }
-  return moss;
+  return moss.filter(({ at }) => at[2] > CAVE_MOUTH.becomesCave.to);
 }
 
 function restIn(plan: CavePlan, floor: CaveFloor, dice: Dice): Pick<CaveLife, 'moss' | 'plants'> {

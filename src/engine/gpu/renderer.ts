@@ -19,6 +19,7 @@ import type { Temple } from '../world/temple.ts';
 import { createTemplePass } from './temple-pass.ts';
 import { createBookShelf } from './book-shelf.ts';
 import { createHeldBookPass } from './held-book-pass.ts';
+import { dayInCaves } from './cave-day.ts';
 import { createCavePass } from './cave-pass.ts';
 import { createCaveMouthPass, createMouthShade, createMouthShelf } from './cave-mouth-pass.ts';
 import type { GalleryWork } from './gallery-works.ts';
@@ -245,7 +246,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   if (!skyBeyond) throw new Error('the planet beyond the roots circles no giant');
   const giantBeyond = part('stone roots', () => createGiantWeather(device, skyBeyond));
   let picturesAmongRoots = 0;
-  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, giantBeyond, ways.beyondRoots, ways.roots));
+  const roots = part('stone roots', () => createRootsPass(device, world, noise, luts, cloudsBeyond, giantBeyond, ways.beyondRoots, ways.roots, (sun) => dayInCaves(ways.caves.view.space.foot, sun, seed).light));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
   const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));

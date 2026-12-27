@@ -1,7 +1,7 @@
 /** @central The rock of the caves as a formula. A column of the plan gathers the tunnels and chambers near it and blends their floors and depths; a height on that column then gives metres to the rock, below zero in open air. Each cave hollows the rock around its axis in its own way, listed in HOLLOWS, and the last hall squares itself and loses its roughness until it is a white hallway. The mesh, the walkable floor and the light all read this one shape. */
 import type { CaveShapeName } from './cave-look.ts';
 import { type CavePlan, type CaveTunnel, lookOf, metresToAxis, restLook, type Spot, spotIn } from './cave-plan.ts';
-import { CAVE_MOUTH, mouthAir } from './cave-mouth.ts';
+import { CAVE_MOUTH, mouthAir, mouthRock } from './cave-mouth.ts';
 import { fbm3, gradientNoise3, smoothstep } from '../noise.ts';
 
 export const CAVE_ROCK = {
@@ -298,9 +298,9 @@ export function shapeCave(plan: CavePlan): CaveShape {
   };
 
   const rock = (here: CaveColumn, y: number): number => {
+    if (here.z <= CAVE_MOUTH.becomesCave.from) return mouthRock(here.x, y);
     const melts = CAVE_MOUTH.cornerMelts + (CAVE_ROCK.floorMelts - CAVE_MOUTH.cornerMelts) * caveShare(here.z);
-    const hollow = smoothMax(wall(here, y), here.floor - y, melts);
-    return here.z > CAVE_MOUTH.becomesCave.to ? hollow : Math.min(hollow, Math.max(here.z - CAVE_MOUTH.lipAt, here.floor - CAVE_MOUTH.lipReachesDown - y, y - CAVE_MOUTH.openUntil));
+    return smoothMax(wall(here, y), here.floor - y, melts);
   };
 
   return { plan, bounds, column, wall, rock };

@@ -39,10 +39,15 @@ import {
   ROOT_MIST,
   WATER_FILM,
 } from '../engine/gpu/shaders/cave-air.wgsl.ts';
-import { CAVE_LIGHT } from '../engine/gpu/shaders/cave-common.wgsl.ts';
+import { CAVE_LIGHT } from '../engine/gpu/shaders/cave-light.wgsl.ts';
+import { CAVE_DAY } from '../engine/gpu/cave-day.ts';
+import {
+  CAVE_LAWN,
+  CAVE_PATCHES,
+  CAVE_ROCK_LOOK,
+} from '../engine/gpu/shaders/cave-wall.wgsl.ts';
 import { GROWTH_LOOK } from '../engine/gpu/shaders/cave-growth.wgsl.ts';
 import { MOUTH_LOOK } from '../engine/gpu/shaders/cave-mouth.wgsl.ts';
-import { CAVE_ROCK_LOOK } from '../engine/gpu/shaders/cave-rock.wgsl.ts';
 import { VIEW_BRUSH } from '../engine/gpu/shaders/gallery-view.wgsl.ts';
 import { GALLERY_LOOK } from '../engine/gpu/shaders/gallery.wgsl.ts';
 import { ROOT_LOAD } from '../engine/mesh/roots/root-load.ts';
@@ -1653,16 +1658,19 @@ export const SETTINGS = {
     CAVES_SEEN,
     CAVE_AIR,
     CAVE_CLIMATES,
+    CAVE_DAY,
     CAVE_DENS,
     CAVE_DRIPS,
     CAVE_ECHO,
     CAVE_FLOOR,
+    CAVE_LAWN,
     CAVE_LIGHT,
     CAVE_MEADOW,
     CAVE_MESH,
     CAVE_MIRROR,
     CAVE_MOSS,
     CAVE_MOUTH,
+    CAVE_PATCHES,
     CAVE_PLAY,
     CAVE_ROCK,
     CAVE_ROCK_LOOK,
