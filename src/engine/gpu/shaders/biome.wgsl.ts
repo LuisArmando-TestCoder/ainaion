@@ -1,12 +1,17 @@
-import type { Paint } from '../../world/meadow-paint.ts';
+import type { GroundTone, MeadowShades, Paint } from '../../world/meadow-paint.ts';
 import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, reshapedWgsl } from '../../world/planet-recipe.ts';
 
 const vec3 = (paint: Paint): string => `vec3f(${paint.join(', ')})`;
 const f = (value: number): string => value.toFixed(6);
 
-export function biomeWgsl({ recipe: { terrain, biome: B, cover, meadow }, seed }: PlanetPlan): string {
+const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(lush, mix(${vec3(shade)}, ${vec3(sunny)}, patches), ${where.called}(normalize(p)));
+`;
+
+const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
+
+export function biomeWgsl({ recipe: { terrain, biome: B, cover, meadow, grounds = [] }, seed }: PlanetPlan): string {
   return `
-${declaredWgsl([...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt], seed)}
+${declaredWgsl([...cover.bare, ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where)], seed)}
 const MEADOW = ${vec3(meadow.shade)};
 const MEADOW_SUN = ${vec3(meadow.sunny)};
 const STRAW = ${vec3(meadow.straw)};
@@ -57,8 +62,8 @@ fn biomeAt(p: vec3f, normal: vec3f) -> Biome {
 
 fn meadowColor(p: vec3f, biome: Biome) -> vec3f {
   let patches = smoothstep(-0.3, 0.5, gradientNoise3(p * 0.09, SEED + 15u) + 0.4 * gradientNoise3(p * 0.6, SEED + 16u));
-  let lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
-  return mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)));
+  ${grounds.length > 0 ? 'var' : 'let'} lush = mix(MEADOW, MEADOW_SUN, patches * 0.7 + 0.3 * smoothstep(0.2, 0.6, biome.dry));
+${grounds.map(laidWgsl).join('')}  return mix(lush, STRAW, smoothstep(0.0, 1.0, biome.straw * smoothstep(0.3, 0.7, biome.dry + 0.3)))${meadow.shades ? shadedWgsl(meadow.shades) : ''};
 }
 `;
 }

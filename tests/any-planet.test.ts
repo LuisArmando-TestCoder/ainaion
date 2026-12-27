@@ -11,7 +11,8 @@ import { FLOWERS } from '../src/engine/world/flora.ts';
 import { BLADES, layoutOf } from '../src/engine/world/grass-field.ts';
 import { createSimulation, planetGround } from '../src/engine/physics/index.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { buildPlanet, FACES, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius } from '../src/engine/world/index.ts';
+import { buildPlanet, FACES, FIRST_PLANET, firstPlan, heightOf, heightWgsl, mostOf, seaRadiusOf, surfaceRadius } from '../src/engine/world/index.ts';
+import { groundsUnder } from '../src/engine/world/woodland/grounds.ts';
 import { FIRST_PLANET_ONLY } from './support/first-planet-only.ts';
 import { LARGE } from './support/large-planet.ts';
 import { BOWL_FLOOR, IN_THE_BOWL, STRANGE } from './support/strange-planet.ts';
@@ -115,4 +116,14 @@ test('grass and flowers keep as far above the sea as the recipe says', () => {
     const [, metres] = /SEA_LEVEL \+ ([\d.]+)\)/.exec(scatter(plan, layoutOf(layer, STRANGE.shape.radius))) ?? [];
     assert.equal(Number(metres), STRANGE.growsOverSea, scatter.name);
   }
+});
+
+test('a meadow has shades and grounds of its own only where its recipe names them', () => {
+  const plain = biomeWgsl({ recipe: FIRST_PLANET, seed: 3 });
+  assert.doesNotMatch(plain, /SEED \+ 47u|under/);
+  const [ground] = groundsUnder(STRANGE.shape.radius);
+  const own = biomeWgsl({ recipe: { ...STRANGE, meadow: { ...STRANGE.meadow, shades: { metres: 40, finer: 10, deep: [0.5, 0.6, 0.7], light: [1.4, 1.2, 1] } }, grounds: [ground!] }, seed: 3 });
+  assert.match(own, /mix\(vec3f\(0\.5, 0\.6, 0\.7\), vec3f\(1\.4, 1\.2, 1\)/);
+  assert.match(own, /fn underValley\(/);
+  assert.match(own, /underValley\(normalize\(p\)\)/);
 });

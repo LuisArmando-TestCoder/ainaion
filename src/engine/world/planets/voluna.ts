@@ -7,6 +7,8 @@ import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
 import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
 import { gradientNoise3, smoothstep } from '../noise.ts';
 import { STORYBOOK_BIOMES } from '../woodland/biomes.ts';
+import { groundsUnder } from '../woodland/grounds.ts';
+import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { countryAt } from '../woodland/habitats.ts';
 import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
 import { planRoots } from '../roots/root-plan.ts';
@@ -223,6 +225,7 @@ export const VOLUNA_MEADOW = {
     sunnyClump: [1.2, 1.08, 0.95],
     glow: [1, 0.92, 0.34],
   },
+  shades: { metres: 46, finer: 11, deep: [0.52, 0.66, 0.78], light: [1.5, 1.32, 1] },
 } as const satisfies MeadowPaint;
 
 export const VOLUNA_SKY = {
@@ -283,6 +286,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     landforms: [level, salt.level],
     cover: { bare: [], dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
+    grounds: groundsUnder(VOLUNA_SHAPE.radius),
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,
     mechanics: { gravity: 9.8 },
@@ -293,6 +297,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     places: (seed) => ({ ...places, ...forestEdgeIn(rift, salt, level, seed) }),
+    layers: STORYBOOK_LAYERS,
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

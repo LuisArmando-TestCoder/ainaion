@@ -1,4 +1,4 @@
-/** @central The woods of a round planet, sown plot by plot from its recipe's `biomes`. Every plot is worked out from the seed alone, in any order, and still nothing collides, not even across the line between two plots: of two plants that want the same room the one of higher rank keeps it, and a rank belongs to the plant and not to the order of sowing. First comes what stands, the trees, stones and shrubs, and then what grows low between them. An old tree also learns how far its crown may reach on every side, half of the way to each neighbour less a gap. */
+/** @central The woods of a round planet, sown plot by plot from its recipe's `biomes`. Every plot is worked out from the seed alone, in any order, and still nothing collides, not even across the line between two plots: of two plants that want the same room the one of higher rank keeps it, and a rank belongs to the plant and not to the order of sowing. The recipe's `layers` thin each kind, and a kind that they leave out of a plot is not even proposed there. First comes what stands, the trees, stones and shrubs, and then what grows low between them. An old tree also learns how far its crown may reach on every side, half of the way to each neighbour less a gap. */
 import { add, anyPerpendicular, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { hurried, mappedPatiently, type Patient } from '../../math/patience.ts';
@@ -9,6 +9,7 @@ import { apartBy, type PlantRoom, roomBetween, roomReach } from '../plant-spacin
 import { type Planet, seaRadiusOf, surfaceRadius } from '../planet.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { FULL_TURN } from '../turns.ts';
+import { layerAt, shareBeside } from '../vegetation-layers.ts';
 import { OLD_TREE } from './biomes.ts';
 import { CROWN_ROOM } from './crown-room.ts';
 import { frontierAt } from './frontier.ts';
@@ -143,9 +144,10 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
 }
 
 export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
-  const { seed, recipe: { shape: { radius }, biomes = {}, woodsOpen } } = planet;
+  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
+  const pairs = Object.values(layers);
   const names = Object.keys(biomes).filter(isWoodName);
   const wooded = names.filter((name) => HABITAT[name].inside);
   const apart = Object.fromEntries(names.map((name) => [name, apartIn(biomes[name]!)])) as Readonly<Record<WoodName, ReturnType<typeof apartIn>>>;
@@ -216,7 +218,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
       const toTrunk = trunks.reduce<number>((least, trunk) => Math.min(least, apartBy(spot, trunk.spot) - trunk.room.stem), WOODS.sees);
       const green = greenAt(up);
       const shares = present.map((wood) => shareOf(wood, up)).map(({ share, size }) => ({ share: share * green, size }));
-      return [trailMetres(up), toTrunk, height < seaRadius ? 1 : 1 - smoothstep(0, HABITATS.shoreMetres, height - seaRadius), Math.hypot(beside(east), beside(cross(up, east))), ...shares.flatMap(({ share, size }) => [share, size])];
+      return [trailMetres(up), toTrunk, height < seaRadius ? 1 : 1 - smoothstep(0, HABITATS.shoreMetres, height - seaRadius), Math.hypot(beside(east), beside(cross(up, east))), ...shares.flatMap(({ share, size }) => [share, size]), ...pairs.map((pair) => layerAt(pair, up, radius, seed))];
     }, WOODS.stride);
     const read = (field: number, aside: number, down: number): number => {
       const [x, y] = [aside * WOODS.surveyed, down * WOODS.surveyed];
@@ -225,7 +227,11 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
       const [u, v] = [x - column, y - row];
       return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
     };
+    const firstPair = SURVEY.first + 2 * present.length;
+    const pairedShare = (kind: string, risenOf: (field: number) => number): number => pairs.reduce((share, pair, index) => (share > 0 ? share * shareBeside(pair, kind, risenOf(firstPair + index)) : 0), 1);
     return {
+      mostOf: (kind: string): number => spots.reduce((most, spot) => (most < 1 ? Math.max(most, pairedShare(kind, (field) => spot[field]!)) : 1), 0),
+      pairedAt: (kind: string, aside: number, down: number): number => pairedShare(kind, (field) => read(field, aside, down)),
       shareAt: (wood: WoodName, aside: number, down: number): number => read(SURVEY.first + 2 * present.indexOf(wood), aside, down),
       youngAt: (wood: WoodName, aside: number, down: number): number => read(SURVEY.first + 2 * present.indexOf(wood) + 1, aside, down),
       siteAt: ([x, y, z]: Vec3, aside: number, down: number): Site => {
@@ -239,12 +245,13 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     const cell = cells.get(plot)!;
     const reachesHere = (wood: WoodName): boolean => [[0.5, 0.5], [0, 0], [0, 1], [1, 0], [1, 1]].some(([aside, down]) => shareOf(wood, grid.pointIn(cell, aside!, down!)).share > WOODS.leastShare);
     const present = names.filter(reachesHere);
-    const { shareAt, youngAt, siteAt } = yield* surveyed(plot, present, storey === 'low' ? yield* gathered(around(plot), standingIn) : []);
+    const { mostOf, pairedAt, shareAt, youngAt, siteAt } = yield* surveyed(plot, present, storey === 'low' ? yield* gathered(around(plot), standingIn) : []);
     const sownParts = yield* mappedPatiently(parts[storey].filter(({ wood }) => present.includes(wood)), ({ wood, kind, rule, sown: { sizes: [least, most], perSquare, likes }, rank, salt }) => {
       const dice = diceOf(seed + salt, plot);
-      return Array.from({ length: Math.floor(perSquare * WOODS.plotMetres ** 2 + dice()) }).flatMap((): Hopeful[] => {
-        const [aside, down, keeps, grows, own] = [dice(), dice(), dice(), dice(), dice()] as const;
-        const share = shareAt(wood, aside, down);
+      const thickest = mostOf(kind);
+      return Array.from({ length: Math.floor(perSquare * thickest * WOODS.plotMetres ** 2 + dice()) }).flatMap((): Hopeful[] => {
+        const [aside, down, keeps, grows, own] = [dice(), dice(), dice() * thickest, dice(), dice()] as const;
+        const share = shareAt(wood, aside, down) * pairedAt(kind, aside, down);
         if (keeps > share) return [];
         const up = grid.pointIn(cell, aside, down);
         const site = siteAt(scale(up, radius), aside, down);

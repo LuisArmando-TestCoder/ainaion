@@ -1,4 +1,6 @@
-/** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. A recipe names its own paint. SUNNY_MEADOW is the paint of the first planet. */
+/** @central The colours of a meadow, for whatever planet has one. The ground is painted from a shade to a sunny tone in patches and turns to straw where it dries; a blade takes the colour of its ground and shifts it by its tuft and from root to tip, and glows with the sun behind it. Its `shades`, where it has them, are a second and wider noise that lets one green pass into others: cool and deep where it falls, warm and light where it rises. A recipe names its own paint, and may lay another `GroundTone` under each of its biomes. SUNNY_MEADOW is the paint of the first planet. */
+import type { Reading } from './planet-recipe.ts';
+
 export type Paint = readonly [number, number, number];
 
 export interface BladePaint {
@@ -9,11 +11,25 @@ export interface BladePaint {
   readonly glow: Paint;
 }
 
+export interface MeadowShades {
+  readonly metres: number;
+  readonly finer: number;
+  readonly deep: Paint;
+  readonly light: Paint;
+}
+
+export interface GroundTone {
+  readonly where: Reading;
+  readonly shade: Paint;
+  readonly sunny: Paint;
+}
+
 export interface MeadowPaint {
   readonly shade: Paint;
   readonly sunny: Paint;
   readonly straw: Paint;
   readonly blades: BladePaint;
+  readonly shades?: MeadowShades;
 }
 
 export const SUNNY_MEADOW = {

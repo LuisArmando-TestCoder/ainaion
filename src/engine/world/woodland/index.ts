@@ -11,3 +11,5 @@ export * from './trail.ts';
 export * from './waterfall.ts';
 export * from './habitats.ts';
 export * from './planet-woods.ts';
+export * from './layers.ts';
+export * from './grounds.ts';

@@ -1,8 +1,9 @@
 /** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written. `openings` lists where the ground is not drawn, because something else is shown through it. `sky` holds what hangs over the planet, `sunlight` the colour of its sun above the air, and `places` names the spots where a menu may set one down: on the ground, or `above` metres over the height that counts as zero when there are storeys to choose from. The recipes themselves stand in planets/, one file to a planet. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { Cloudscape } from './cloudscape.ts';
-import type { MeadowPaint } from './meadow-paint.ts';
+import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
+import type { VegetationLayers } from './vegetation-layers.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import type { BiomeTable, PlanetShape, TerrainTable } from './terrain-params.ts';
 import { type Field, terrainOf } from './terrain.ts';
@@ -54,6 +55,7 @@ export interface PlanetRecipe {
   readonly landforms: readonly Reshape[];
   readonly cover: GroundCover;
   readonly meadow: MeadowPaint;
+  readonly grounds?: readonly GroundTone[];
   readonly growsOverSea: number;
   readonly mechanics: Mechanics;
   readonly hasGardens: boolean;
@@ -65,6 +67,7 @@ export interface PlanetRecipe {
   readonly sunlight: Tint;
   readonly places: (seed: number) => NamedPlaces;
   readonly woodsOpen?: Reading;
+  readonly layers?: VegetationLayers;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 
