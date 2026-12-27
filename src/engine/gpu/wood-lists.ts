@@ -1,11 +1,11 @@
-/** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. Every plant is judged by the ball its own model was measured to fill, with room for its largest leaves and the wind; `CROWNS` only says how large a crown is when its leaves are thinned. The bushes in `FINE` are all small leaves, and thick: they show them as plain ones almost from the start, for a narrow leaf looks the same plain. */
+/** @central Which plants of the woods a lens sees, and how many of its leaves each one shows. Plants of one model that show about as many leaves are drawn together; from `coarseFrom` on such a run has plain leaves and a coarse trunk, and a lens that only casts shade sees every plant that way. Every plant is judged by the ball its own model was measured to fill, with room for its largest leaves and the wind; `CROWNS` only says how large a crown is when its leaves are thinned. The bushes in `FINE` are all small leaves, and thick: they show them as plain ones almost from the start, for a narrow leaf looks the same plain. Trees and stones stand firm when the being passes, and every other plant bends. */
 import { modelOf, WOOD_MODELS, type WoodKind, type WoodModel } from '../mesh/woodland/models.ts';
 import { sphereTouches, type Plane } from '../math/frustum.ts';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import type { WoodPlant, WoodPlot } from '../world/woodland/index.ts';
 import { FULL_TURN } from '../world/turns.ts';
-import { CROWN_FLOATS, WOOD_INSTANCE_FLOATS, WOOD_PAINT } from './shaders/wood-plants.wgsl.ts';
+import { CROWN_FLOATS, CROWNLESS, WOOD_INSTANCE_FLOATS, WOOD_PAINT } from './shaders/wood-plants.wgsl.ts';
 
 export const WOOD_SEEN = { wholeWithin: 4.8, thinsBy: 1.45, smallWhole: 2.2, fewest: 0.012, perHalving: 2, steps: 13, coarseFrom: 3, sways: 1.12, lowUntil: 46, lowFades: 0.7, fine: { keeps: 0.95, casts: 0.6, coarseFrom: 1 } } as const;
 
@@ -34,6 +34,7 @@ export interface WoodLists {
 
 const CROWNS: Partial<Record<string, number>> = { oldTree: 11, golden: 12, conifer: 8, autumn: 6, stack: 26, bottlebrush: 5.5, threadleaf: 5, goldenCane: 4, dewdrop: 3.4, bougainvillea: 3.4 };
 
+const STANDS_FIRM: ReadonlySet<string> = new Set(['oldTree', 'golden', 'conifer', 'autumn', 'ivy', 'stone', 'wetStone', 'boulder', 'stack']);
 const FINE: ReadonlySet<string> = new Set(['bottlebrush', 'threadleaf', 'dewdrop', 'bougainvillea']);
 
 export const leavesShown = (metres: number, size: number, detail: number): number => Math.max(WOOD_SEEN.fewest, Math.min(1, ((WOOD_SEEN.wholeWithin * size * detail) / Math.max(metres, 0.1)) ** WOOD_SEEN.thinsBy));
@@ -90,7 +91,7 @@ export function createWoodLists(): WoodLists {
         const model = models[Math.floor(key / WOOD_SEEN.steps)]!;
         const first = count;
         plants = larger(plants, (count + seen.length) * WOOD_INSTANCE_FLOATS);
-        seen.forEach(({ plant: { foot, up, size, own, crown }, share }) => {
+        seen.forEach(({ plant: { kind, foot, up, size, own, crown }, share }) => {
           const east = anyPerpendicular(up);
           const north = cross(up, east);
           const turn = crown ? 0 : own * WOOD_MODELS.variants * FULL_TURN;
@@ -99,7 +100,7 @@ export function createWoodLists(): WoodLists {
             crowns = larger(crowns, (crowned + 1) * CROWN_FLOATS);
             crowns.set(crown, crowned * CROWN_FLOATS);
           }
-          plants.set([...foot, size, ...ahead, own, share, crown ? crowned : -1, model.firstLeaf, Math.max(1, model.leaves)], count * WOOD_INSTANCE_FLOATS);
+          plants.set([...foot, size, ...ahead, own, share, crown ? crowned : CROWNLESS[STANDS_FIRM.has(kind) ? 'firm' : 'yields'], model.firstLeaf, Math.max(1, model.leaves)], count * WOOD_INSTANCE_FLOATS);
           crowned += crown ? 1 : 0;
           count += 1;
         });

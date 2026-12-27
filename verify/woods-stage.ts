@@ -30,6 +30,9 @@ interface Sight {
   readonly wood: 'storybook forest' | 'golden valley' | 'misty coast';
   readonly shows?: 'thicket' | 'nursery';
   readonly beingAhead?: number;
+  readonly beingBeside?: number;
+  readonly kinds?: readonly string[];
+  readonly away?: number;
   readonly metresIn: number;
   readonly metresUp: number;
   readonly turn: number;
@@ -87,11 +90,10 @@ function steppedBack(middle: Vec3): Vec3 {
   return Array.from({ length: 24 }, (_, way) => normalize(add(middle, scale(rotateAround(east, middle, way * 0.2618), across)))).reduce((best, spot) => (rises(spot) < rises(best) ? spot : best));
 }
 
-function nurseryAt(up: Vec3, forward: Vec3, side: Vec3): Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> {
+function nurseryAt(up: Vec3, forward: Vec3, side: Vec3, kinds: readonly string[], away: number): Pick<PlanetWoods, 'isAround' | 'plotsNear' | 'grownAt'> {
   const { radius } = planet.recipe.shape;
-  const kinds = Object.keys(BUSHES);
   const plants = kinds.map((kind, index) => {
-    const spot = normalize(add(scale(up, radius), add(scale(forward, NURSERY.away + (index % 2) * 2), scale(side, (index - (kinds.length - 1) / 2) * NURSERY.apart * 0.62))));
+    const spot = normalize(add(scale(up, radius), add(scale(forward, away + (index % 2) * 2), scale(side, (index - (kinds.length - 1) / 2) * NURSERY.apart * 0.62))));
     return { wood: 'flowering thicket' as const, kind, size: 1, own: NURSERY.own, up: spot, foot: scale(spot, surfaceRadius(planet, spot)) };
   });
   return { isAround: () => true, plotsNear: () => [0], grownAt: (_, storey) => (storey === 'standing' ? { middle: scale(up, radius), reach: 60, plants } : undefined) };
@@ -105,7 +107,7 @@ let stage: ReturnType<typeof setTheStage> | undefined;
 const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
 const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
 
-export async function photograph({ metresUp, turn, pitch, beingAhead, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
+export async function photograph({ metresUp, turn, pitch, beingAhead, beingBeside = 0, kinds = Object.keys(BUSHES), away = NURSERY.away, ...place }: Sight, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly errors: readonly string[]; readonly sown: number }> {
   const { device, world, terrain, pass: woodPass, shade, errors } = await (stage ??= setTheStage());
   const middle = place.shows === 'thicket' ? thickestNear(placeIn(place)) : undefined;
   const up = middle ? steppedBack(middle) : placeIn(place);
@@ -115,11 +117,11 @@ export async function photograph({ metresUp, turn, pitch, beingAhead, ...place }
   const flatWay = middle ? normalize(tangentPart(sub(middle, up), up)) : add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
   const forward = normalize(add(flatWay, scale(up, Math.tan(pitch))));
   const side = normalize([forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]]);
-  shownWoods = place.shows === 'nursery' ? nurseryAt(up, forward, side) : woods;
+  shownWoods = place.shows === 'nursery' ? nurseryAt(up, flatWay, side, kinds, away) : woods;
   const { frame, viewProjection } = bareSight({ camera, forward, up, aspect: width / height, size: [width, height], seed: SEED });
   const sun = [...frame.subarray(FRAME.offsets.sun!, FRAME.offsets.sun! + 3)] as unknown as Vec3;
   if (beingAhead !== undefined) {
-    const stands = normalize(add(camera, scale(forward, beingAhead)));
+    const stands = normalize(add(camera, add(scale(flatWay, beingAhead), scale(side, beingBeside))));
     frame.set(scale(stands, surfaceRadius(planet, stands)), FRAME.offsets.walker!);
   }
   device.queue.writeBuffer(world.frame, 0, frame);
