@@ -1,12 +1,11 @@
 /** @central Draws the stones with clues in the ground pass, and their writing right on them. A stone behind the eye, over the horizon or farther than CLUES_SEEN costs nothing, and its text is drawn only from where it can be made out. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, distanceBetween, scale } from '../math/vec3.ts';
 import { clueStoneMesh, STONE_VERTEX_FLOATS, writeOnStone } from '../mesh/clue-stone-mesh.ts';
 import { WRITING_VERTEX_FLOATS } from '../mesh/cave/writing-mesh.ts';
 import { layFlat } from '../mesh/script/flat-ink.ts';
 import { BY_NIGHT, type ClueStone, stoneSize } from '../world/clues/clue-stones.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { ClueName } from '../world/script/clue-messages.ts';
 import { INK_BLEND, INK_CORNER, type SignsShown, signsLayout } from './clue-ink.ts';
 import { renderPipeline } from './late-pipeline.ts';
@@ -80,12 +79,12 @@ export function createCluePass(device: GPUDevice, world: WorldResources, plan: P
       device.queue.writeBuffer(rows, 0, new Float32Array(stones.flatMap(({ clue, root, up, across, out }) => [...root, BY_NIGHT.has(clue) ? 1 : 0, ...across, 0, ...up, 0, ...out, 0])));
     },
     draw: (pass, { viewProjection, camera }) => {
-      const planes = sidePlanes(viewProjection);
+      const sees = seenBy({ viewProjection, camera });
       const shown = stones
         .map(({ clue, root, up }, index) => {
           const { half, tall } = stoneSize(clue);
           const [middle, reach] = [add(root, scale(up, tall / 2)), Math.hypot(half, tall / 2) + 0.3];
-          return { index, clue, metres: distanceBetween(middle, camera), isShown: distanceBetween(middle, camera) < CLUES_SEEN.stone && sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach) };
+          return { index, clue, metres: distanceBetween(middle, camera), isShown: distanceBetween(middle, camera) < CLUES_SEEN.stone && sees(middle, reach) };
         })
         .filter(({ isShown }) => isShown);
       if (shown.length === 0) return 0;

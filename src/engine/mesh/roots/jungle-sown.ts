@@ -16,7 +16,6 @@ export interface JungleRun {
   readonly kind: JungleKind;
   readonly form: number;
   readonly centre: Spot;
-  readonly radius: number;
   readonly first: number;
   readonly count: number;
 }
@@ -93,8 +92,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
     const [name, form] = key.split(',');
     const kind = name as JungleKind;
     const centre = [0, 1, 2].map((axis) => group.reduce((sum, row) => sum + row[axis]!, 0) / group.length) as unknown as Spot;
-    const radius = Math.max(...group.map((row) => Math.hypot(row[0]! - centre[0], row[1]! - centre[1], row[2]! - centre[2]) + (isGiant(kind) ? JUNGLE_TREES[kind].tall * 1.05 : 7) * row[4]!));
-    const run = { kind, form: Number(form), centre, radius, first, count: group.length };
+    const run = { kind, form: Number(form), centre, first, count: group.length };
     first += group.length;
     return run;
   });

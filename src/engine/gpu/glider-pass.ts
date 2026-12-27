@@ -1,17 +1,17 @@
 /** @central Draws the staff glider in the ground pass: one shape, placed by one row. Its points are sent again only while it opens or shuts; in flight the shader alone moves the cloth. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { farthestFrom } from '../mesh/measured.ts';
 import { createGliderShape, GLIDER_VERTEX_FLOATS } from '../mesh/glider-mesh.ts';
 import { GLIDER_ROW, GLIDER_ROW_FLOATS } from '../world/glider.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { gliderWgsl } from './shaders/glider.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const GLIDER_SEEN = { reach: 3.1, within: 420 } as const;
+export const GLIDER_SEEN = { billows: 1.1, within: 420 } as const;
 
 export interface GliderPass {
   readonly upload: (row: Float32Array | undefined) => void;
@@ -20,6 +20,7 @@ export interface GliderPass {
 
 export function createGliderPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GliderPass {
   const shape = createGliderShape();
+  const reach = farthestFrom([0, 0, 0], createGliderShape(1).vertices, GLIDER_VERTEX_FLOATS) * GLIDER_SEEN.billows;
   const vertices = device.createBuffer({ label: 'glider', size: shape.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   const indices = device.createBuffer({ label: 'glider', size: shape.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, shape.vertices);
@@ -53,7 +54,7 @@ export function createGliderPass(device: GPUDevice, world: WorldResources, plan:
     },
     draw: (pass, view) => {
       if (!middle || distanceBetween(middle, view.camera) > GLIDER_SEEN.within) return 0;
-      if (!sphereTouches(sidePlanes(view.viewProjection), middle, GLIDER_SEEN.reach) || !isOverHorizon(view.camera, middle, GLIDER_SEEN.reach)) return 0;
+      if (!seenBy(view)(middle, reach)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);

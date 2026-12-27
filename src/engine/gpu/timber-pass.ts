@@ -1,8 +1,7 @@
 /** @central Draws the stairs and rope bridges in the ground pass, and into the shade pictures beside the rocks. A stair or bridge that is behind the eye, over the horizon or far off costs nothing, and its small parts are left out from some way away. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { TIMBER, type TimberSite } from '../world/timberwork.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -34,9 +33,9 @@ export function createTimberPass(device: GPUDevice, world: WorldResources, plan:
     draw: (pass, view) => {
       const near = sites.map((site) => ({ site, metres: distanceBetween(site.middle, view.camera) - site.reach })).filter(({ metres }) => metres < TIMBER_SEEN.within);
       if (near.length === 0) return 0;
-      const planes = sidePlanes(view.viewProjection);
-      const shown = near.filter(({ site }) => sphereTouches(planes, site.middle, site.reach) && isOverHorizon(view.camera, site.middle, site.reach));
-      const strewn = near.filter(({ site, metres }) => metres < TIMBER_SEEN.boardsWithin && site.endBoard > site.firstBoard && sphereTouches(planes, site.middle, site.reach + TIMBER_SEEN.boardsFall));
+      const sees = seenBy(view);
+      const shown = near.filter(({ site }) => sees(site.middle, site.reach));
+      const strewn = near.filter(({ site, metres }) => metres < TIMBER_SEEN.boardsWithin && site.endBoard > site.firstBoard && sees(site.middle, site.reach + TIMBER_SEEN.boardsFall));
       if (shown.length + strewn.length === 0) return 0;
       let drawn = 0;
       pass.setPipeline(pipeline.now);

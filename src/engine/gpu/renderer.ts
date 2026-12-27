@@ -86,6 +86,7 @@ import { createWendigoPass, type WendigoMesh } from './wendigo-pass.ts';
 import { createBreaPass } from './brea-pass.ts';
 import { createNightwingPass } from './nightwing-pass.ts';
 import { createEmberPass } from './ember-pass.ts';
+import { activeViews } from './active-views.ts';
 import { createMedusaPass } from './medusa-pass.ts';
 import type { Medusa } from '../world/medusa.ts';
 import { createGiantPass } from './giant-pass.ts';
@@ -460,7 +461,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
         if (runs('sand')) sands[view.sandBedPressed]!.step(encoder, view.sand);
         if (runs('whales')) whales.stir(encoder, view.seconds);
         giantAloft?.blow(view.seconds);
-        if (runs('medusas')) medusas.step(encoder, around);
+        if (runs('medusas')) medusas.step(encoder, around, activeViews(around, seed));
         if (runs('glow tree')) glowTree.shine(view.seconds, view.detail, view.treeRage);
       }, veil);
     },

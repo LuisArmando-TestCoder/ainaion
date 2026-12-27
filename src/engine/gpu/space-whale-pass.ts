@@ -1,10 +1,9 @@
 /** @central Draws what swims and drifts above the air. The meteorites come first and are laid straight into the space layer. Then the space whales, in two steps: first the skin alone, hung on this moment's bones and see-through where it dissolves. Then one box of gas per whale, farthest first, which marches through the nebula and lays the skin inside it at its own depth. The result is a layer of light and cover that the composite sets among the stars. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { DUAL_QUATERNION_FLOATS } from '../math/dual-quaternion.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { FrameView } from './view.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { farthestFirst, NEBULA, packSparks, packWhale, SPARK_FLOATS, TWILIGHT_SHINE, whaleAt, type Whale, WHALE_FLOATS, WHALES } from '../world/space-whale.ts';
 import { WHALE_BONES, WHALE_VERTEX_BYTES, type WhaleAsset } from '../world/whale-rig.ts';
@@ -195,8 +194,8 @@ export function createSpaceWhalePass(device: GPUDevice, world: WorldResources, n
     },
     settle: fluid.settle,
     draw: (encoder, view, scene, layer, region) => {
-      const planes = sidePlanes(view.viewProjection);
-      const shown = placed.flatMap(({ at, reach }, slot) => (isOverHorizon(view.camera, at, reach) && sphereTouches(planes, at, reach) ? [slot] : []));
+      const sees = seenBy(view);
+      const shown = placed.flatMap(({ at, reach }, slot) => (sees(at, reach) ? [slot] : []));
       const skin = skinFor(scene);
       meteorites.draw(encoder, view, scene, skin, region);
       encoder.copyTextureToTexture({ texture: skin.color }, { texture: layer }, [layer.width, layer.height]);

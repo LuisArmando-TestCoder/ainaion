@@ -1,6 +1,7 @@
 import tseslint from 'typescript-eslint';
 import { frameRateSmoothing } from './lint/frame-rate-smoothing.js';
 import { noComments } from './lint/no-comments.js';
+import { wholeView } from './lint/whole-view.js';
 
 const FULLY_OPEN = { selector: 'BinaryExpression[operator=/^(>=|===|<)$/][right.value=1]:has([name=/^openness/])', message: 'Nobody waits for a door to open fully. Ask isPassable or letsThrough in engine/world/portal-crossing.ts.' };
 const RETIRED_TERRAIN = {
@@ -42,7 +43,7 @@ export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
   ...tseslint.configs.strict,
   {
-    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing } } },
+    plugins: { ainaion: { rules: { 'no-comments': noComments, 'frame-rate-smoothing': frameRateSmoothing, 'whole-view': wholeView } } },
     rules: {
       ...neverWritten(),
       'ainaion/no-comments': 'error',
@@ -63,6 +64,10 @@ export default tseslint.config(
         { name: 'setInterval', message: 'No timers: time flows from the fixed-step loop.' },
       ],
     },
+  },
+  {
+    files: ['src/app/**', 'src/engine/gpu/**', 'src/engine/world/**', 'src/engine/physics/**', 'src/engine/mesh/**'],
+    rules: { 'ainaion/whole-view': 'error' },
   },
   {
     files: ['src/engine/clock/**'],

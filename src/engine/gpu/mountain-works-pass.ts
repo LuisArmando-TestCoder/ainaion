@@ -1,10 +1,10 @@
 /** @central Draws what stands on the mountains: the fences of the coloured ranges, and the shade that the temple casts. Each work is one still mesh, drawn whole or not at all by its distance, the view and the horizon; the same works cast into the shade pictures beside the trees and rocks. WORKS_SEEN holds how far off each is drawn. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, scale, type Vec3 } from '../math/vec3.ts';
+import { slicedAlong, type Standing, standingBall, uprightBall } from '../mesh/measured.ts';
 import { trailWorks } from '../mesh/mountain-works.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { SierraTrail } from '../world/sierra-trails.ts';
 import type { Temple } from '../world/temple.ts';
 import { PLANET } from '../world/terrain-params.ts';
@@ -19,7 +19,7 @@ import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const WORKS_SEEN = { trail: { within: 130, reach: 62 }, castsWithin: 90 } as const;
+export const WORKS_SEEN = { trail: { within: 130 }, castsWithin: 90, slice: 48 } as const;
 
 export interface TempleMasses extends Pick<Temple, 'foot' | 'ahead' | 'shrine'> {
   readonly shell: Float32Array<ArrayBuffer>;
@@ -86,10 +86,15 @@ export function shelveWorks(device: GPUDevice, label: string, standing: readonly
 }
 
 export function createWorksShelf(device: GPUDevice, { temple, trails }: MountainWorks): WorksShelf {
-  const casting = (mesh: TempleMasses['shell'], { foot, ahead, own, reach }: Pick<StandingWork, 'foot' | 'ahead' | 'own' | 'reach'>): StandingWork => ({ mesh, foot, ahead, own, middle: foot, within: 0, reach, onlyCasts: true });
+  const casting = (whole: TempleMasses['shell'], standing: Standing, own: number): readonly StandingWork[] =>
+    slicedAlong(whole, WORK_VERTEX_FLOATS, WORKS_SEEN.slice).map((mesh) => ({ mesh, ...standing, ...standingBall(mesh, WORK_VERTEX_FLOATS, standing), own, within: 0, onlyCasts: true }));
   return shelveWorks(device, 'mountain works', [
-    ...(temple ? [casting(temple.shell, { foot: temple.shrine.floor, ahead: temple.shrine.front, own: 0, reach: 20 }), ...[temple.courts, temple.statue].map((mesh) => casting(mesh, { foot: temple.foot, ahead: temple.ahead, own: 1, reach: 60 }))] : []),
-    ...trails.map((trail): StandingWork => ({ mesh: trailWorks(trail), foot: scale(trail.sierra.up, PLANET.radius), ahead: trail.sierra.ahead, own: 0, middle: scale(trail.sierra.up, PLANET.radius + 12), ...WORKS_SEEN.trail })),
+    ...(temple ? [...casting(temple.shell, { foot: temple.shrine.floor, ahead: temple.shrine.front }, 0), ...[temple.courts, temple.statue].flatMap((mesh) => casting(mesh, { foot: temple.foot, ahead: temple.ahead }, 1))] : []),
+    ...trails.map((trail): StandingWork => {
+      const mesh = trailWorks(trail);
+      const { height, reach } = uprightBall([{ data: mesh, floats: WORK_VERTEX_FLOATS }]);
+      return { mesh, foot: scale(trail.sierra.up, PLANET.radius), ahead: trail.sierra.ahead, own: 0, middle: scale(trail.sierra.up, PLANET.radius + height), reach, ...WORKS_SEEN.trail };
+    }),
   ]);
 }
 
@@ -119,8 +124,8 @@ export function createMountainWorksPass(device: GPUDevice, world: WorldResources
   const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: shelf.placed } }] });
   return {
     draw: (pass, view) => {
-      const planes = sidePlanes(view.viewProjection);
-      const isShown = ({ middle, within, reach, onlyCasts }: Work): boolean => !onlyCasts && distanceBetween(middle, view.camera) - reach < within && sphereTouches(planes, middle, reach) && isOverHorizon(view.camera, middle, reach);
+      const sees = seenBy(view);
+      const isShown = ({ middle, within, reach, onlyCasts }: Work): boolean => !onlyCasts && distanceBetween(middle, view.camera) - reach < within && sees(middle, reach);
       if (!shelf.works.some(isShown)) return 0;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);

@@ -1,6 +1,7 @@
-/** @central Draws the jungle of the planetoid, square by square: the full body of a plant close by, a sparer one far off, each giant near the eyes by its own distance, and nothing for the squares behind the eyes or past where the kind is seen. From deep in the rift only the trees along its lip are drawn. */
+/** @central Draws the jungle of the planetoid, square by square: the full body of a plant close by, a sparer one far off, each giant near the eyes by its own distance, and nothing for the squares that no part of the picture can show, by the ball their plants were measured to reach (jungle-reach.ts), or past where the kind is seen. From deep in the rift only the trees along its lip are drawn. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
+import type { UprightBall } from '../mesh/measured.ts';
 import { growSmallPlant } from '../mesh/roots/jungle-plants.ts';
 import { growJungleTree } from '../mesh/roots/jungle-trees.ts';
 import { JUNGLE_VERTEX_FLOATS, type PlantBody } from '../mesh/roots/plant-body.ts';
@@ -11,11 +12,19 @@ import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../world/roots/jungle.ts'
 import { isGiant, JUNGLE_TREES } from '../world/roots/jungle-trees.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import type { RootSpace } from '../world/roots/root-space.ts';
+import { bodyBall, plantReach, runReach } from './jungle-reach.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
 
-export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 115, spreads: 18 }, sunk: 40, fromBelow: 300 } as const;
+export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 115 }, sunk: 40, fromBelow: 300 } as const;
+
+type Bodies<Shape> = Readonly<Record<TreeDetail, Shape>>;
+
+interface Form {
+  readonly bodies: Bodies<Body>;
+  readonly ball: UprightBall;
+}
 
 interface Body {
   readonly vertices: GPUBuffer;
@@ -60,20 +69,27 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
     return buffer;
   };
   const stored = ({ vertices, triangles }: PlantBody): Body => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), triangles: filled(triangles, GPUBufferUsage.INDEX), count: triangles.length });
-  const bodiesOf = (kind: JungleKind, form: number): Readonly<Record<TreeDetail, Body>> => {
-    if (isGiant(kind)) return { whole: stored(growJungleTree(kind, form, 'whole')), spare: stored(growJungleTree(kind, form, 'spare')), far: stored(growJungleTree(kind, form, 'far')) };
-    const far = stored(growSmallPlant(kind, false));
-    return { whole: stored(growSmallPlant(kind, true)), spare: far, far };
+  const grownAs = (kind: JungleKind, form: number): Bodies<PlantBody> => {
+    if (isGiant(kind)) return { whole: growJungleTree(kind, form, 'whole'), spare: growJungleTree(kind, form, 'spare'), far: growJungleTree(kind, form, 'far') };
+    const far = growSmallPlant(kind, false);
+    return { whole: growSmallPlant(kind, true), spare: far, far };
   };
-  const bodies = new Map(JUNGLE_KINDS.map((kind) => [kind, Array.from({ length: isGiant(kind) ? JUNGLE_TREES[kind].forms : 1 }, (_, form) => bodiesOf(kind, form))]));
+  const formOf = (kind: JungleKind, form: number): Form => {
+    const { whole, spare, far } = grownAs(kind, form);
+    const plain = stored(far);
+    return { bodies: { whole: stored(whole), spare: spare === far ? plain : stored(spare), far: plain }, ball: bodyBall([whole, spare, far]) };
+  };
+  const forms = new Map(JUNGLE_KINDS.map((kind) => [kind, Array.from({ length: isGiant(kind) ? JUNGLE_TREES[kind].forms : 1 }, (_, form) => formOf(kind, form))]));
+  const formFor = ({ kind, form }: JungleRun): Form => forms.get(kind)![form]!;
+  const reaching = runs.map((run) => ({ run, reach: runReach(rows, run, formFor(run).ball) }));
   const sown = filled(rows, GPUBufferUsage.VERTEX);
   return {
     draw: (pass, eye, planes) => {
       const { whole, sunk, fromBelow } = JUNGLE_SEEN;
       const farthest = eye[1] < GORGE.rim - sunk ? fromBelow : Infinity;
-      const wanted = runs
-        .map((run) => ({ run, metres: distanceBetween(run.centre, eye) - run.radius }))
-        .filter(({ run: { kind, centre, radius }, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && sphereTouches(planes, space.worldOf(centre), radius))
+      const wanted = reaching
+        .map(({ run, reach }) => ({ run, reach, metres: distanceBetween(run.centre, eye) - reach }))
+        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && sphereTouches(planes, space.worldOf(centre), reach))
         .sort((a, b) => a.metres - b.metres);
       if (!wanted.length) return 0;
       let triangles = 0;
@@ -84,18 +100,19 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
         pass.drawIndexed(body.count, count, 0, 0, first);
         triangles += (body.count / 3) * count;
       };
-      const putEach = ({ kind, form, first, count }: JungleRun): void => {
-        for (let index = first; index < first + count; index++) {
-          const [x, y, z, , size] = rows.subarray(index * JUNGLE_ROW_FLOATS, index * JUNGLE_ROW_FLOATS + 5) as unknown as [number, number, number, number, number];
-          const { spreads, whole: near, spare } = JUNGLE_SEEN.tree;
-          const middle = isGiant(kind) ? JUNGLE_TREES[kind].tall / 2 : 0;
-          const metres = distanceBetween([x, y, z], eye);
-          if (sphereTouches(planes, space.worldOf([x, y + middle * size, z]), (middle + spreads) * size)) put(bodies.get(kind)![form]![metres < near ? 'whole' : metres < spare ? 'spare' : 'far'], index, 1);
+      const putEach = (run: JungleRun): void => {
+        const { bodies, ball } = formFor(run);
+        const { whole: near, spare } = JUNGLE_SEEN.tree;
+        for (let index = run.first; index < run.first + run.count; index++) {
+          const { middle, reach } = plantReach(rows, index, ball);
+          const at = index * JUNGLE_ROW_FLOATS;
+          const metres = distanceBetween([rows[at]!, rows[at + 1]!, rows[at + 2]!], eye);
+          if (sphereTouches(planes, space.worldOf(middle), reach)) put(bodies[metres < near ? 'whole' : metres < spare ? 'spare' : 'far'], index, 1);
         }
       };
       const draws = (isTree: boolean): void => wanted.filter(({ run }) => isGiant(run.kind) === isTree).forEach(({ run, metres }) => {
         if (isTree && metres < JUNGLE_SEEN.tree.spare) putEach(run);
-        else put(bodies.get(run.kind)![run.form]![metres < whole ? 'whole' : 'far'], run.first, run.count);
+        else put(formFor(run).bodies[metres < whole ? 'whole' : 'far'], run.first, run.count);
       });
       pass.setPipeline(pipelines.trees.now);
       draws(true);

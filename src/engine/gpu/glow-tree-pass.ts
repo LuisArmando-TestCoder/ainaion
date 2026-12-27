@@ -1,6 +1,5 @@
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, scale } from '../math/vec3.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 import { filamentsShown, GLOW_TREE, glowGain, treeLines, type TreeSite } from '../world/glow-tree.ts';
 import { confine, type SceneTargets } from './scene-targets.ts';
@@ -63,7 +62,7 @@ export function createGlowTreePass(device: GPUDevice, frame: GPUBuffer, site: Tr
   };
   let shown = filamentsShown(1);
   const middle = add(site.base, scale(site.up, reach.middle));
-  const showsIn = ({ camera, viewProjection }: Pick<FrameView, 'camera' | 'viewProjection'>): boolean => isOverHorizon(camera, middle, reach.radius) && sphereTouches(sidePlanes(viewProjection), middle, reach.radius);
+  const showsIn = (view: Pick<FrameView, 'camera' | 'viewProjection'>): boolean => seenBy(view)(middle, reach.radius);
   return {
     shine: (seconds, detail, rage) => {
       shown = filamentsShown(detail);

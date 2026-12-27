@@ -1,8 +1,7 @@
 /** @central Draws the rivers of a planet over the land that is already there. A piece that is behind the eye, too far off or under the horizon costs nothing, and a planet without rivers draws none. */
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
 import { RIVER_MESH, riverBody, type RiverPiece } from '../mesh/river-mesh.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { INK_BLEND } from './clue-ink.ts';
 import { renderPipeline } from './late-pipeline.ts';
@@ -39,8 +38,8 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
   });
   return {
     draw: (pass, { viewProjection, camera }) => {
-      const planes = sidePlanes(viewProjection);
-      const isShown = ({ middle, reach }: RiverPiece): boolean => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach);
+      const sees = seenBy({ viewProjection, camera });
+      const isShown = ({ middle, reach }: RiverPiece): boolean => distanceBetween(middle, camera) - reach < RIVERS_SEEN.within && sees(middle, reach);
       const shown = pieces.filter(isShown);
       if (shown.length === 0) return 0;
       pass.setPipeline(pipeline.now);

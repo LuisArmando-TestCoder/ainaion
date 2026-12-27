@@ -1,5 +1,6 @@
-/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, visibility past the horizon and terrain. A portal is a flat door, or the round mouth of a wormhole (`mouth`, its radius): then its plane stands that far in front of its middle, and the pair is turned so that it always faces whoever asks, because a ball can be entered from every side. How light bends around a mouth is in wormhole.ts. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. What lets a body through is decided by portal-crossing.ts. */
+/** @central The geometry of portals, shared by physics, the camera and the renderer: frames, passage between a pair, crossing tests, clip planes, whether any part of a door can show in a picture, rim and all: no line of sight is asked, because a door half behind a hill still shows its other half. A portal is a flat door, or the round mouth of a wormhole (`mouth`, its radius): then its plane stands that far in front of its middle, and the pair is turned so that it always faces whoever asks, because a ball can be entered from every side. How light bends around a mouth is in wormhole.ts. Where portals stand is decided by garden-portals.ts. PORTAL holds every portal dimension. What lets a body through is decided by portal-crossing.ts. */
 import { add, cross, distanceBetween, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../math/vec3.ts';
+import { seenBy, type ViewingLens } from './in-view.ts';
 import { solidAt, type Planet } from './planet.ts';
 import type { Sight } from './voxel-sight.ts';
 import type { Solid } from './voxel-volume.ts';
@@ -208,11 +209,6 @@ export function clipPlaneOf(portal: Portal): Plane {
   return [portal.normal[0], portal.normal[1], portal.normal[2], -dot(portal.normal, portal.origin) - aheadOf(portal)];
 }
 
-export function portalProbes(portal: Portal): Vec3[] {
-  const reach = [-0.9, 0, 0.9];
-  return reach.flatMap((y) => reach.map((x) => placeIn(portal, [(x * portal.width) / 2, (y * portal.height) / 2, 0])));
-}
-
 export function projected(viewProjection: ArrayLike<number>, point: Vec3): Projected {
   const along = (row: number): number => viewProjection[row]! * point[0] + viewProjection[4 + row]! * point[1] + viewProjection[8 + row]! * point[2] + viewProjection[12 + row]!;
   return [along(0), along(1), along(3)];
@@ -253,24 +249,21 @@ export function screenRegionOf(portal: Portal, viewProjection: ArrayLike<number>
   };
 }
 
-const MOUTH_FILLS_THE_VIEW = 2;
 const MOUTH_BENDS_WITHIN = 1.6;
 
-function mouthInFrustum({ origin, mouth = 0 }: Portal, eye: Vec3, viewProjection: ArrayLike<number>): boolean {
-  const row = (index: number): Vec3 => [viewProjection[index]!, viewProjection[4 + index]!, viewProjection[8 + index]!];
-  const ahead = row(3);
-  const offset = sub(origin, eye);
-  const reach = mouth * MOUTH_BENDS_WITHIN;
-  const edges = [row(0), row(1)].flatMap((side) => [add(ahead, side), sub(ahead, side)]);
-  return [ahead, ...edges].every((edge) => dot(edge, offset) > -reach * Math.sqrt(dot(edge, edge)));
+export const portalReach = ({ width, height, mouth }: Pick<Portal, 'width' | 'height' | 'mouth'>): number => (mouth === undefined ? Math.hypot(width, height) / 2 + PORTAL.rim : mouth * MOUTH_BENDS_WITHIN);
+
+export function portalSeen(portal: Portal, { viewProjection, camera }: ViewingLens): boolean {
+  if (!facesViewer(portal, camera) || distanceBetween(portal.origin, camera) > PORTAL.farthestSeen) return false;
+  const isInView = seenBy({ viewProjection, camera })(portal.origin, portalReach(portal));
+  return isInView && (portal.mouth !== undefined || inFrustum(viewProjection, portalCorners(portal)));
 }
 
-export function portalSeen(portal: Portal, eye: Vec3, viewProjection: ArrayLike<number>, sight: Sight): boolean {
-  if (!facesViewer(portal, eye) || distanceBetween(portal.origin, eye) > PORTAL.farthestSeen) return false;
-  const probes = portalProbes(portal);
-  if (!(portal.mouth === undefined ? inFrustum(viewProjection, probes) : mouthInFrustum(portal, eye, viewProjection))) return false;
-  if (portal.mouth !== undefined && distanceBetween(portal.origin, eye) < portal.mouth * MOUTH_FILLS_THE_VIEW) return true;
-  return probes.some((probe) => projected(viewProjection, probe)[2] > 0 && sight.clear(eye, add(probe, scale(portal.normal, PORTAL.sightClearance))));
+const PROBES = [-0.9, 0, 0.9];
+
+export function clearLinesTo(portal: Portal, eye: Vec3, sight: Pick<Sight, 'clear'>): number {
+  const probes = PROBES.flatMap((y) => PROBES.map((x) => placeIn(portal, [(x * portal.width) / 2, (y * portal.height) / 2, PORTAL.sightClearance])));
+  return probes.filter((probe) => sight.clear(eye, probe)).length;
 }
 
 export function eyeHasLeft(exit: Portal, eye: Vec3): boolean {

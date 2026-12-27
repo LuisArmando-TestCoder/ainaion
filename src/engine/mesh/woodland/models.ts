@@ -3,6 +3,7 @@ import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { normalize, type Vec3 } from '../../math/vec3.ts';
 import { type Dice, diceOf } from '../../world/sanctuary-plan.ts';
 import { OLD_TREE } from '../../world/woodland/index.ts';
+import { type UprightBall, uprightBall } from '../measured.ts';
 import { GROWN_BUSHES } from './bushes.ts';
 import { createParts, LEAF_FLOATS, type Parts, SOLID_FLOATS } from './parts.ts';
 import { GROW, PAINTS, type PlantName } from './plants.ts';
@@ -58,6 +59,8 @@ export interface WoodModel {
   readonly indices: number;
   readonly coarseIndices: number;
   readonly firstCorner: number;
+  readonly ball: UprightBall;
+  readonly longestLeaf: number;
 }
 
 export interface WoodModels {
@@ -88,6 +91,14 @@ function joined<Data extends Float32Array | Uint32Array>(pieces: readonly Data[]
   return empty;
 }
 
+const LONG_AT = 3;
+
+function longestOf(leaves: Float32Array): number {
+  let most = 0;
+  for (let at = LONG_AT; at < leaves.length; at += LEAF_FLOATS) most = Math.max(most, leaves[at]!);
+  return most;
+}
+
 const lengthOf = (pieces: readonly { readonly length: number }[]): number => pieces.reduce((sum, { length }) => sum + length, 0);
 
 export function* woodModelsPatiently(): Patient<WoodModels> {
@@ -97,10 +108,10 @@ export function* woodModelsPatiently(): Patient<WoodModels> {
     BUILDS[WOOD_KINDS[Math.floor(model / WOOD_MODELS.variants)]!](parts, dice);
     return { leaves: shuffled(parts.leaves(), dice), ...parts.solids() };
   }, 1);
-  const models = grown.reduce<WoodModel[]>((laid, { leaves, triangles, coarse }) => {
+  const models = grown.reduce<WoodModel[]>((laid, { leaves, corners, triangles, coarse }) => {
     const last = laid.at(-1);
     const cornersBefore = laid.length ? last!.firstCorner + grown[laid.length - 1]!.corners.length / SOLID_FLOATS : 0;
-    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices + last.coarseIndices : 0, indices: triangles.length, coarseIndices: coarse.length, firstCorner: cornersBefore }];
+    return [...laid, { firstLeaf: last ? last.firstLeaf + last.leaves : 0, leaves: leaves.length / LEAF_FLOATS, firstIndex: last ? last.firstIndex + last.indices + last.coarseIndices : 0, indices: triangles.length, coarseIndices: coarse.length, firstCorner: cornersBefore, ball: uprightBall([{ data: leaves, floats: LEAF_FLOATS, longAt: LONG_AT }, { data: corners, floats: SOLID_FLOATS }]), longestLeaf: longestOf(leaves) }];
   }, []);
   return {
     leaves: joined(grown.map(({ leaves }) => leaves), new Float32Array(lengthOf(grown.map(({ leaves }) => leaves)))),

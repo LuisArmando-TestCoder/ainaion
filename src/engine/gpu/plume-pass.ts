@@ -2,9 +2,8 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { PLUME, type Puff, PUFF_KINDS } from '../life/plumes.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import type { FrameView } from './view.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
@@ -33,11 +32,11 @@ export function packPuffs(puffs: readonly Puff[], eye: Vec3, out: Float32Array):
 
 export function puffsInView(puffs: Float32Array, count: number, { camera, viewProjection }: Lens): boolean {
   if (count === 0) return false;
-  const planes = sidePlanes(viewProjection);
+  const sees = seenBy({ viewProjection, camera });
   for (let at = 0; at < count * PUFF_FLOATS; at += PUFF_FLOATS) {
     const middle: Vec3 = [puffs[at]!, puffs[at + 1]!, puffs[at + 2]!];
     const reach = 1.5 * puffs[at + 3]! + Math.hypot(puffs[at + 4]!, puffs[at + 5]!, puffs[at + 6]!) + PIXEL_SLACK * distanceBetween(middle, camera);
-    if (sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach)) return true;
+    if (sees(middle, reach)) return true;
   }
   return false;
 }

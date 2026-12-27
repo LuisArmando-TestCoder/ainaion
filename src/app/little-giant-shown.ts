@@ -9,7 +9,6 @@ import { createInBetween } from './in-between.ts';
 
 export const LITTLE_SHOWN = {
   farthest: 160,
-  seenWithin: 0.5,
   gone: 0.55,
   whole: 1.05,
   farthestMove: 60,

@@ -1,7 +1,7 @@
 /** @central Draws the flocks of night butterflies, each flock from its own stretch of one buffer. They are laid over the finished view, after the midnight inks, so every flock keeps its own colour at any hour. What a wing covers is marked with an alpha above one, which tells the finish to trust this frame there and not the last ones, so a beating wing stays sharp; the scene's depth hides what stands behind things. A flock is sent to the graphics card only when it has moved, and a view that sees none opens no pass. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
+import { inPicture } from '../world/in-view.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { NIGHTWINGS } from '../world/nightwings.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -34,8 +34,8 @@ const GLOWING_COVER: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'on
 export function nightwingsInView(flocks: readonly NightwingsShown[], { camera, viewProjection }: Lens): readonly NightwingsShown[] {
   const near = flocks.filter(({ middle, reach }) => distanceBetween(middle, camera) - reach < NIGHTWING_LOOK.fadeEnd);
   if (near.length === 0) return near;
-  const sides = sidePlanes(viewProjection);
-  return near.filter(({ middle, reach }) => sphereTouches(sides, middle, reach));
+  const sees = inPicture(viewProjection);
+  return near.filter(({ middle, reach }) => sees(middle, reach));
 }
 
 export function createNightwingPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): NightwingPass {

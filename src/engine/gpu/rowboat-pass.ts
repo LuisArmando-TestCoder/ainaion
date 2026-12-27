@@ -1,17 +1,17 @@
 /** @central Draws the rowing boats in the ground pass. A boat is three placed things: the hull and its two oars. Boats behind the eye, over the horizon or too far to make out cost nothing, and a boat some way off is drawn from a plain shape. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { BOAT_DETAIL, BOAT_VERTEX_FLOATS, oarMesh, rowboatMesh } from '../mesh/rowboat-mesh.ts';
+import { farthestFrom } from '../mesh/measured.ts';
 import type { SolidMesh } from '../mesh/solid-mesh.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { rowboatWgsl } from './shaders/rowboat.wgsl.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, reach: 2.9, plainFrom: 26, oarsWithin: 90, within: 260 } as const;
+export const ROWBOATS_SEEN = { most: 40, rowsEach: 3, rowFloats: 8, plainFrom: 26, oarsWithin: 90, within: 260 } as const;
 
 export interface RowboatPass {
   readonly upload: (rows: Float32Array) => void;
@@ -32,9 +32,12 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, plan
     device.queue.writeBuffer(indices, 0, mesh.indices as Uint32Array<ArrayBuffer>);
     return { vertices, indices, count: mesh.indices.length };
   };
-  const hull = shelve('rowboat', rowboatMesh(BOAT_DETAIL.near));
+  const whole = rowboatMesh(BOAT_DETAIL.near);
+  const oars = oarMesh();
+  const reach = farthestFrom([0, 0, 0], whole.vertices, BOAT_VERTEX_FLOATS) + farthestFrom([0, 0, 0], oars.vertices, BOAT_VERTEX_FLOATS);
+  const hull = shelve('rowboat', whole);
   const plainHull = shelve('plain rowboat', rowboatMesh(BOAT_DETAIL.far));
-  const oar = shelve('oar', oarMesh());
+  const oar = shelve('oar', oars);
   const module = device.createShaderModule({ label: 'rowboats', code: rowboatWgsl(plan) });
   const rowsLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }] });
   const placed = device.createBuffer({ label: 'placed rowboats', size: ROWBOATS_SEEN.most * ROWBOATS_SEEN.rowsEach * ROWBOATS_SEEN.rowFloats * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -61,10 +64,10 @@ export function createRowboatPass(device: GPUDevice, world: WorldResources, plan
       if (count > 0) device.queue.writeBuffer(placed, 0, rows as Float32Array<ArrayBuffer>, 0, count * stride);
     },
     draw: (pass, view) => {
-      const planes = sidePlanes(view.viewProjection);
+      const sees = seenBy(view);
       const shown = middles
         .map((middle, boat) => ({ boat, middle, metres: distanceBetween(middle, view.camera) }))
-        .filter(({ middle, metres }) => metres < ROWBOATS_SEEN.within && sphereTouches(planes, middle, ROWBOATS_SEEN.reach) && isOverHorizon(view.camera, middle, ROWBOATS_SEEN.reach));
+        .filter(({ middle, metres }) => metres < ROWBOATS_SEEN.within && sees(middle, reach));
       if (shown.length === 0) return 0;
       let points = 0;
       const lay = ({ vertices, indices, count }: Shelved, copies: number, first: number): void => {

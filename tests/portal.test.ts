@@ -22,6 +22,8 @@ import {
   passageThrough,
   PORTAL,
   portalOn,
+  inFrustum,
+  placeIn,
   portalSeen,
   screenRegionOf,
   WHOLE_SCREEN,
@@ -90,30 +92,34 @@ test('the far side is cut at the exit portal so nothing behind it hides the view
 
 test('a portal is seen only from its front, inside the view, and within reach', () => {
   const eye = eyeFrom(near, 0, 0.2, 8);
-  assert.ok(portalSeen(near, eye, looking(eye, near.origin), ball));
-  assert.ok(!portalSeen(near, eye, looking(eye, add(eye, scale(near.normal, 5))), ball), 'looking away');
+  assert.ok(portalSeen(near, { viewProjection: looking(eye, near.origin), camera: eye }));
+  assert.ok(!portalSeen(near, { viewProjection: looking(eye, add(eye, scale(near.normal, 5))), camera: eye }), 'looking away');
   const behind = eyeFrom(near, 0, 0.2, -8);
-  assert.ok(!facesViewer(near, behind) && !portalSeen(near, behind, looking(behind, near.origin), ball));
+  assert.ok(!facesViewer(near, behind) && !portalSeen(near, { viewProjection: looking(behind, near.origin), camera: behind }));
   const tooFar = eyeFrom(near, 0, 80, PORTAL.farthestSeen + 50);
-  assert.ok(!portalSeen(near, tooFar, looking(tooFar, near.origin), ball));
+  assert.ok(!portalSeen(near, { viewProjection: looking(tooFar, near.origin), camera: tooFar }));
 });
 
 test('the curve of the planet hides a portal that is inside the view but beyond the horizon', () => {
-  const angle = 0.5;
+  const angle = 0.7;
   const eye: Vec3 = [0, (R + 1.7) * Math.cos(angle), (R + 1.7) * Math.sin(angle)];
   const view = looking(eye, near.origin);
   assert.ok(distanceBetween(eye, near.origin) < PORTAL.farthestSeen);
   assert.ok(!ball.clear(eye, near.origin));
-  assert.ok(!portalSeen(near, eye, view, ball), 'the planet is in the way');
+  assert.ok(!portalSeen(near, { viewProjection: view, camera: eye }), 'the planet is in the way');
   const high: Vec3 = scale(normalize(eye), R + 60);
-  assert.ok(portalSeen(near, high, looking(high, near.origin), ball), 'from high enough it clears the horizon');
+  assert.ok(portalSeen(near, { viewProjection: looking(high, near.origin), camera: high }), 'from high enough it clears the horizon');
 });
 
-test('a hill between the viewer and the portal hides it', () => {
-  const eye = eyeFrom(near, 0, 0.2, 30);
-  const hill = sightThrough((point) => solidBall(point) || distanceBetween(point, eyeFrom(near, 0, 0, 15)) < 6);
-  assert.ok(portalSeen(near, eye, looking(eye, near.origin), ball));
-  assert.ok(!portalSeen(near, eye, looking(eye, near.origin), hill));
+test('a portal of which only the rim reaches into the picture is still seen', () => {
+  const eye = eyeFrom(near, 0, 0.2, 8);
+  const across = placeIn(near, [near.width / 2 + PORTAL.rim / 2, 0, 0]);
+  const turned = (share: number): Float32Array => looking(eye, add(eye, add(scale(near.normal, -1), scale(near.right, share))));
+  const shares = Array.from({ length: 400 }, (_, step) => step / 100);
+  const isRimIn = (share: number): boolean => inFrustum(turned(share), [across]);
+  const last = shares.filter(isRimIn).at(-1)!;
+  assert.ok(last > 0.5 && !inFrustum(turned(last), [near.origin]), 'the middle has left the picture');
+  assert.ok(portalSeen(near, { viewProjection: turned(last), camera: eye }));
 });
 
 test('every garden on dry land holds a portal standing on its centre and facing its north gate', () => {
@@ -260,7 +266,7 @@ test('a portal shows its window from behind as well as from the front', () => {
     const eye = eyeFrom(near, 0, 0.2, ahead);
     const camera = { eye, target: near.origin, up: near.up, fieldOfView: 1 };
     const view = { ...lensOf(camera, 1.6), portals: [near, far], walker: eyeFrom(near, 0, 0, ahead) } as unknown as FrameView;
-    const shown = withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair, arches: [near, far], sight: { clear: () => true } as unknown as Sight });
+    const shown = withPortals(view, { camera, body: {} as BodyPose, aspect: 1.6, blend: 1, span: 1 / 60, detail: 1, lag: null, emergingFrom: null, ownBodyShown: 1 }, { pair, arches: [near, far], sight: { clear: () => true } });
     assert.equal(shown.window?.portal, 0, `no window seen from ${ahead} m`);
   }
 });

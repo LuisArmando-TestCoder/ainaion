@@ -1,7 +1,7 @@
-/** @central Draws the temple on the great mountain in four parts, each by its own distance: the masses of the hall and of the courts from afar, their carved and painted trim once the eye comes near, and the inside of the hall from close by. The trim and the inside are built in small chores, one a frame, while someone climbs the stairway, so walking in never stalls the picture. The stained glass is painted once, before the temple is first drawn. TEMPLES_SEEN holds the distances. */
+/** @central Draws the temple on the great mountain in four parts, each by its own distance: the masses of the hall and of the courts from afar, their carved and painted trim once the eye comes near, and the inside of the hall from close by. The courts and their long stairway are cut into slices, and every slice is judged by its own measured ball, so the lowest steps stay while any of them shows in any picture. The trim and the inside are built in small chores, one a frame, while someone climbs the stairway, so walking in never stalls the picture. The stained glass is painted once, before the temple is first drawn. TEMPLES_SEEN holds the distances. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
-import { add, distanceBetween, scale } from '../math/vec3.ts';
+import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { slicedAlong, type Standing, standingBall } from '../mesh/measured.ts';
 import { courtTrim } from '../mesh/temple-courts.ts';
 import { mossCushions } from '../mesh/temple-moss.ts';
 import { GIANT_STATUE, gardenGiant, type GiantSkin } from '../mesh/giant-statue.ts';
@@ -9,7 +9,7 @@ import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
 import { shellTrim } from '../mesh/temple-shell.ts';
 import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { hallOutlook } from '../world/hall-outlook.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { OPEN_SPACE, type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { glassPictures } from '../world/shrine.ts';
 import type { Medusa } from '../world/medusa.ts';
@@ -29,8 +29,17 @@ import { createHallVeils } from './hall-veils.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 190, trimWithin: 125, hallWithin: 85, hall: { reach: 24, middle: 7 }, courts: { reach: 62, middle: 6 }, stair: { reach: 130 } } as const;
+export const TEMPLES_SEEN = { within: 620, depthFirstWithin: 70, buildsWithin: 190, trimWithin: 125, hallWithin: 85, slice: 48, sway: 0.02 } as const;
 const GLASS_FORMAT = 'rgba8unorm-srgb';
+
+interface TemplePart {
+  readonly buffer: GPUBuffer;
+  readonly count: number;
+  readonly index: number;
+  readonly middle: Vec3;
+  readonly reach: number;
+  readonly within: number;
+}
 
 export interface TemplePass {
   readonly air: HallAir;
@@ -124,46 +133,52 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
     return { buffer, count: data.length / WORK_VERTEX_FLOATS };
   };
   if (!temple) return { air: createHallAir(device), light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
-  const { shrine, foot, up } = temple;
-  const { hall, courts, stair } = TEMPLES_SEEN;
-  const atHall = add(shrine.floor, scale(shrine.up, hall.middle));
-  const atCourts = add(foot, scale(up, courts.middle));
-  const masses = [{ ...filled(temple.shell), index: 0 }, { ...filled(temple.courts), index: 1 }];
-  const farStatue = { ...filled(temple.statue), index: 1 };
-  let nearStatue: typeof farStatue | undefined;
-  const trims: { readonly buffer: GPUBuffer; readonly count: number; readonly index: number }[] = [];
-  const trimWork = [(): void => void trims.push({ ...filled(shellTrim()), index: 0 }), (): void => void trims.push({ ...filled(courtTrim(temple)), index: 1 }), (): void => {
+  const { shrine } = temple;
+  const stands: readonly Standing[] = [{ foot: shrine.floor, ahead: shrine.front }, { foot: temple.foot, ahead: temple.ahead }];
+  const { slice, sway, within, trimWithin, hallWithin, buildsWithin } = TEMPLES_SEEN;
+  const standing = (data: Float32Array<ArrayBuffer>, index: number, until: number): TemplePart => {
+    const { middle, reach } = standingBall(data, WORK_VERTEX_FLOATS, stands[index]!);
+    return { ...filled(data), index, within: until, middle, reach: reach + sway };
+  };
+  const alongStair = (data: Float32Array<ArrayBuffer>, until: number): readonly TemplePart[] => slicedAlong(data, WORK_VERTEX_FLOATS, slice).map((part) => standing(part, 1, until));
+  const metresTo = ({ middle, reach }: TemplePart, eye: Vec3): number => distanceBetween(middle, eye) - reach;
+  const hall = standing(temple.shell, 0, within);
+  const courts = alongStair(temple.courts, within);
+  const farStatue = standing(temple.statue, 1, within);
+  let nearStatue: TemplePart | undefined;
+  const trims: TemplePart[] = [];
+  const trimWork = [(): void => void trims.push(standing(shellTrim(), 0, trimWithin)), (): void => void trims.push(...alongStair(courtTrim(temple), trimWithin)), (): void => {
     const works = { data: [] };
     mossCushions(works, temple);
-    trims.push({ ...filled(finished(works)), index: 1 });
+    trims.push(...alongStair(finished(works), trimWithin));
   }, (): void => {
-    nearStatue = { ...filled(gardenGiant(giant, GIANT_STATUE.near)), index: 1 };
+    nearStatue = standing(gardenGiant(giant, GIANT_STATUE.near), 1, trimWithin);
   }];
   let building: HallWork | undefined;
   let built = 0;
-  let inside: ReturnType<typeof filled> | undefined;
-  const buildSome = (metres: number): void => {
-    if (metres > TEMPLES_SEEN.buildsWithin) return;
+  let inside: TemplePart | undefined;
+  const buildSome = (toHall: number, toAny: number): void => {
+    if (toAny > buildsWithin) return;
     while (trimWork.length > 0) {
       trimWork.shift()!();
-      if (metres > TEMPLES_SEEN.trimWithin) return;
+      if (toAny > trimWithin) return;
     }
     if (inside) return;
     building ??= hallWork(giant, temple.cloths);
-    const until = metres < TEMPLES_SEEN.hallWithin ? building.chores.length : built + 1;
+    const until = toHall < hallWithin ? building.chores.length : built + 1;
     while (built < until) building.chores[built++]!();
     if (built < building.chores.length) return;
-    inside = filled(building.finished());
+    inside = standing(building.finished(), 0, hallWithin);
     building = undefined;
   };
   return {
     air: createHallAir(device, { shrine, sampler, day, lens: shafts.lens, map: shafts.map }),
     light: (pass, { camera, sun, medusas: poses }) => {
-      const metres = distanceBetween(atHall, camera);
-      if (metres > TEMPLES_SEEN.within) return;
+      const metres = distanceBetween(hall.middle, camera);
+      if (metres > within) return;
       glass.paint();
       shafts.follow(pass, shrine, sun);
-      veils.follow(pass, shrine, metres < TEMPLES_SEEN.hallWithin ? poses : []);
+      veils.follow(pass, shrine, metres < hallWithin ? poses : []);
       pass.setPipeline(daylight.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, dayGroup);
@@ -171,18 +186,17 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
     },
     outlook: ({ clip, camera, viewProjection }) => (inside && clip === OPEN_SPACE ? hallOutlook(shrine, camera, viewProjection) : WHOLE_SCREEN),
     draw: (pass, view, outlook) => {
-      const metres = distanceBetween(atHall, view.camera);
-      const fromCourts = distanceBetween(atCourts, view.camera);
-      buildSome(view.revealing ? Math.min(metres, TEMPLES_SEEN.buildsWithin) : metres);
-      const planes = sidePlanes(view.viewProjection);
-      const seesHall = metres < TEMPLES_SEEN.within && sphereTouches(planes, atHall, hall.reach) && isOverHorizon(view.camera, atHall, hall.reach);
-      const seesCourts = outlook !== null && fromCourts < TEMPLES_SEEN.within && sphereTouches(planes, atCourts, stair.reach) && isOverHorizon(view.camera, atCourts, courts.reach);
-      if (!seesHall && !seesCourts) return 0;
+      const metres = distanceBetween(hall.middle, view.camera);
+      const nearest = Math.min(metres, ...courts.map((part) => metresTo(part, view.camera)));
+      buildSome(metres, view.revealing ? Math.min(nearest, buildsWithin) : nearest);
+      const sees = seenBy(view);
+      const isShown = (part: TemplePart): boolean => (part.index === 0 || outlook !== null) && metresTo(part, view.camera) < part.within && sees(part.middle, part.reach);
+      const statue = nearStatue && metresTo(nearStatue, view.camera) < trimWithin ? nearStatue : farStatue;
+      const shown = [...(inside && metres < hallWithin ? [inside] : []), hall, ...courts, statue, ...trims].filter(isShown);
+      if (shown.length === 0) return 0;
       glass.paint();
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, group);
-      const parts = [...(inside && metres < TEMPLES_SEEN.hallWithin ? [{ ...inside, index: 0 }] : []), ...masses, (fromCourts < TEMPLES_SEEN.trimWithin && nearStatue) || farStatue, ...(fromCourts < TEMPLES_SEEN.trimWithin ? trims : [])];
-      const shown = parts.filter(({ index }) => (index === 0 ? seesHall : seesCourts));
       const drawAll = (): void => shown.forEach(({ buffer, count, index }) => {
         pass.setVertexBuffer(0, buffer);
         pass.draw(count, 1, 0, index);

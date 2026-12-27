@@ -154,9 +154,9 @@ test('a medusa is moved and drawn only while the player or a portal looks its wa
   const towards = lookingAt(camera, nudged, poses, aside);
   const awayFrom = lookingAt(camera, sub(scale(camera, 2), nudged), poses, aside);
   assert.ok(medusasInView(shoal.medusas, towards).length > 0);
-  assert.equal(medusasWatched(shoal.medusas, awayFrom).size, 0);
-  const window = { portal: 0, share: 0.5, region: { left: 0, top: 0, right: 1, bottom: 1 }, beyond: towards } as never;
-  assert.deepEqual([...medusasWatched(shoal.medusas, { ...awayFrom, window })], medusasInView(shoal.medusas, towards).map(({ slot }) => slot));
+  assert.equal(medusasWatched(shoal.medusas, [{ view: awayFrom }]).size, 0);
+  const region = { left: 0, top: 0, right: 1, bottom: 1 };
+  assert.deepEqual([...medusasWatched(shoal.medusas, [{ view: awayFrom }, { view: towards, region }])], medusasInView(shoal.medusas, towards).map(({ slot }) => slot));
   const byDay = { ...towards, sun: normalize(middle) };
   assert.equal(medusasInView(shoal.medusas, byDay).length, 0);
 });

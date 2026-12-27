@@ -1,9 +1,8 @@
 /** @central Which meteorites a picture needs, and how finely. Rocks travel in families, so each family is judged whole, by one ball around all of its rocks: families below the horizon or beside the picture are not drawn, and only those that look large get a finer mesh. */
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween, type Vec3 } from '../math/vec3.ts';
 import { type FarRock, farRocks } from '../world/far-rocks.ts';
 import { alongAt, METEORITE_COUNT, METEORITES, strandPlace } from '../world/meteorites.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { HIDDEN, type Run, runsWhere } from './runs.ts';
 
 export const METEORITE_DETAIL = { finerFrom: [0.012, 0.05], bridges: 3, keepsWithin: 300, partedWithin: 1350, bulges: 2.5 } as const;
@@ -44,10 +43,10 @@ export interface Outlook {
 }
 
 export function meteoritesSeen(families: readonly RockFamily[], { camera, viewProjection, seconds }: Outlook): readonly Run[] {
-  const planes = sidePlanes(viewProjection);
+  const sees = seenBy({ viewProjection, camera });
   const levelAt = (index: number): number => {
     const family = families[index]!;
-    const seen = familyPlaces(family, seconds).filter((at) => sphereTouches(planes, at, family.reach) && isOverHorizon(camera, at, family.reach));
+    const seen = familyPlaces(family, seconds).filter((at) => sees(at, family.reach));
     if (seen.length === 0) return HIDDEN;
     if (!family.isBoulders) return 0;
     const looks = family.radius / Math.max(1, Math.min(...seen.map((at) => distanceBetween(at, camera))) - family.reach);

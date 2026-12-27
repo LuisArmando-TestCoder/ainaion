@@ -105,7 +105,7 @@ async function open(): Promise<void> {
     stopwatch.wind(true);
     const encoder = stopwatch.time(device.createCommandEncoder());
     stopwatch.part('strands');
-    medusas.step(encoder, view);
+    medusas.step(encoder, view, [{ view }]);
     stopwatch.part('night');
     encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: scene.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } }).end();
     backdrop.run(encoder, night, picture.createView());

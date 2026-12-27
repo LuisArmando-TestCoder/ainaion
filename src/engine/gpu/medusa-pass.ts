@@ -1,10 +1,9 @@
 /** @central Moves and draws the medusas. Only a medusa that some view can see, the player's own or one through a portal, has its strands moved, once per frame on the graphics card, and for a little while after it was last seen; one that comes back into view is settled first. The drawing adds see-through layers onto a composited view, farthest medusa first, and each from its far side to its near one: glow, the inside of the bell, arms, threads, motes, the outside of the bell. The smaller one looks, the more corners are skipped and the fewer threads and motes it has, where small means few points of the picture, so a coarser picture thins them only as much as it shows less. The one medusa that is near and looked at has the finest body of all, however slow the frames are, and what shows through it takes the colour of its jelly. */
 import { computePipeline, type Late, renderPipeline } from './late-pipeline.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { stridedGridIndices } from '../mesh/strided-grid.ts';
 import { MEDUSA, MEDUSA_KINDS, type Medusa, type MedusaPose } from '../world/medusa.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { projected, type ScreenRegion } from '../world/portal.ts';
 import type { HallAir } from './hall-air.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -13,6 +12,7 @@ import { confine, DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-
 import { STRANDS } from './shaders/medusa-body.wgsl.ts';
 import { MEDUSA_WATER, medusaStepWgsl } from './shaders/medusa-step.wgsl.ts';
 import { BELL_GRID, BELL_LAYERS, medusaWgsl, QUAD_VERTICES, THREAD_GRID, WING_GRID } from './shaders/medusa.wgsl.ts';
+import type { ActiveView } from './active-views.ts';
 import type { FrameView } from './view.ts';
 
 export const MEDUSA_DETAIL = {
@@ -46,10 +46,10 @@ export const MEDUSA_LEVELS = {
 } as const satisfies Readonly<Record<string, MedusaLevel>>;
 
 type Watching = Pick<FrameView, 'camera' | 'viewProjection' | 'medusas' | 'sun'>;
-type Watched = Watching & Pick<FrameView, 'seconds' | 'window'>;
+type Watched = Watching & Pick<FrameView, 'seconds'>;
 
 export interface MedusaPass {
-  readonly step: (encoder: GPUCommandEncoder, view: Watched) => number;
+  readonly step: (encoder: GPUCommandEncoder, view: Watched, views: readonly ActiveView<Watching>[]) => number;
   readonly draw: (encoder: GPUCommandEncoder, view: Watching, scene: SceneTargets, output: GPUTexture, region?: ScreenRegion) => void;
 }
 
@@ -107,22 +107,19 @@ export interface MedusaInView {
 }
 
 export function medusasInView(shoal: readonly Medusa[], { camera, viewProjection, medusas, sun }: Watching, region?: ScreenRegion): readonly MedusaInView[] {
-  const planes = sidePlanes(viewProjection, region);
+  const sees = seenBy({ viewProjection, camera }, region);
   return medusas
     .map((pose, slot) => {
       const { at, axis } = pose;
       const { radius } = shoal[slot]!;
       return { slot, shown: shownOf(pose, sun), away: distanceBetween(at, camera), middle: sub(at, scale(axis, radius * MEDUSA.hangs)), reach: radius * MEDUSA.farthestReach };
     })
-    .filter(({ shown, middle, reach }) => shown > 0 && sphereTouches(planes, middle, reach) && isOverHorizon(camera, middle, reach))
+    .filter(({ shown, middle, reach }) => shown > 0 && sees(middle, reach))
     .sort((one, other) => other.away - one.away);
 }
 
-export function medusasWatched(shoal: readonly Medusa[], view: Watched): ReadonlySet<number> {
-  const slots = medusasInView(shoal, view).map(({ slot }) => slot);
-  const beyond = view.window ? medusasInView(shoal, view.window.beyond, view.window.region).map(({ slot }) => slot) : [];
-  return new Set([...slots, ...beyond]);
-}
+export const medusasWatched = (shoal: readonly Medusa[], views: readonly ActiveView<Watching>[]): ReadonlySet<number> =>
+  new Set(views.flatMap(({ view, region }) => medusasInView(shoal, view, region).map(({ slot }) => slot)));
 
 export interface Moment {
   readonly seconds: number;
@@ -238,14 +235,14 @@ export function createMedusaPass(device: GPUDevice, frame: GPUBuffer, noise: Clo
   };
 
   return {
-    step: (encoder, view) => {
+    step: (encoder, view, views) => {
       const { medusas, seconds, sun } = view;
       const passed = Math.abs(seconds - steppedTo);
       const isLeap = passed > LONGEST_PASS;
       const before = isLeap || shown.length === 0 ? medusas : shown;
       const speeds = medusas.map(({ at }, slot) => (passed > 0 && !isLeap ? scale(sub(at, before[slot]!.at), 1 / passed) : NOWHERE));
       const isAwake = (slot: number): boolean => !isLeap && steppedTo - lastSeen[slot]! <= MEDUSA_DETAIL.staysAwake;
-      const watched = medusasWatched(shoal, view);
+      const watched = medusasWatched(shoal, views);
       const moving = medusas.map((_, slot) => slot).filter((slot) => watched.has(slot) || (!isLeap && seconds - lastSeen[slot]! <= MEDUSA_DETAIL.staysAwake));
       const waking = moving.filter((slot) => !isAwake(slot));
       const moment = { seconds, passed: isLeap ? 0 : passed, sun };

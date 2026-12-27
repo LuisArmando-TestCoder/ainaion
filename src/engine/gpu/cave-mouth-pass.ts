@@ -1,11 +1,10 @@
 /** @central Draws the torn outcrop the rift opens in, and lets it cast into the shade pictures beside the trees and rocks. It holds nothing until the rift has been worked out. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { CAVE_VERTEX_BYTES } from '../mesh/cave/cave-mesh.ts';
 import type { RockSkin } from '../mesh/cave/cave-load.ts';
 import type { CaveSpace } from '../world/cave/cave-space.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
@@ -86,7 +85,7 @@ export function createCaveMouthPass(device: GPUDevice, world: WorldResources, no
   const groups = shelves.map(({ placed }) => device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) }] }));
   return {
     draw: (pass, view) => shelves.reduce((triangles, shelf, which) => triangles + shelf.draw(pass, (middle, reach) => {
-      if (distanceBetween(middle, view.camera) - reach > MOUTH_SEEN.within || !isOverHorizon(view.camera, middle, reach) || !sphereTouches(sidePlanes(view.viewProjection), middle, reach)) return false;
+      if (distanceBetween(middle, view.camera) - reach > MOUTH_SEEN.within || !seenBy(view)(middle, reach)) return false;
       pass.setPipeline(pipeline.now);
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groups[which]!);

@@ -3,11 +3,10 @@ import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
 import type { Capsule } from '../math/capsule.ts';
-import { sidePlanes, sphereTouches } from '../math/frustum.ts';
 import type { Pose } from '../math/pose.ts';
 import { add, length, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { GREAT_PIECES } from '../world/great-ship.ts';
-import { isOverHorizon } from '../world/over-horizon.ts';
+import { seenBy } from '../world/in-view.ts';
 import { PRISM_SIDES, type PrismForm } from '../world/prism.ts';
 import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -60,10 +59,10 @@ export function ballsOf(pieces: Float32Array): readonly Capsule[] {
   });
 }
 
-export function anyInView(balls: readonly Capsule[], { camera, viewProjection }: Lens): boolean {
+export function anyInView(balls: readonly Capsule[], lens: Lens): boolean {
   if (balls.length === 0) return false;
-  const planes = sidePlanes(viewProjection);
-  return balls.some(({ from, radius }) => sphereTouches(planes, from, radius) && isOverHorizon(camera, from, radius));
+  const sees = seenBy(lens);
+  return balls.some(({ from, radius }) => sees(from, radius));
 }
 
 export function createGreatShipPass(device: GPUDevice, world: WorldResources, skin: ShipSkin, plan: PlanetPlan): GreatShipPass {

@@ -2,6 +2,7 @@
 import { distanceBetween, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { coldnessAt } from './biome.ts';
+import type { SeesBall } from './in-view.ts';
 import { warmedByMount } from './mount.ts';
 import { BIOME, PLANET, TERRAIN } from './terrain-params.ts';
 import { northOf, PREVAILING, WIND, WIND_CELL_FLOATS, type WindAnchor, windCellOf } from './wind-params.ts';
@@ -107,8 +108,6 @@ const HALF_DIAGONAL = Math.sqrt(3) / 2;
 export function flakesInCell({ flakesPerCell }: FlakeLayer, detail: number): number {
   return Math.ceil(flakesPerCell * (SNOWFALL.leastShare + (1 - SNOWFALL.leastShare) * detail));
 }
-
-export type SeesBall = (centre: Vec3, radius: number) => boolean;
 
 function placesAlong(start: number, side: number, half: number): readonly number[] {
   const middle = start - side * Math.round(start / side);
