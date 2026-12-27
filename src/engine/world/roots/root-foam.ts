@@ -1,7 +1,8 @@
 /** @central The stone foam the land of roots is made of, like the inside of a bone or a cheese. Bubbles stand round scattered middles, and the stone is what is left between them: walls where two bubbles meet, filaments where three do. `holes` is the one knob, from 0 to 1. Every step along it opens the walls by the same factor, from closed bubbles to bare filaments. The filaments have a girth of their own that the knob never touches, so however far it is turned they stay whole and joined. The foam is drawn out downward and wound about the heart, so from afar the filaments run down like roots. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { smoothMax } from '../noise.ts';
-import { GORGE, gorgeStone, intoWall, saltShare } from './gorge.ts';
+import { GORGE, gorgeStone, intoWall } from './gorge.ts';
+import { saltShare } from './salar.ts';
 
 export const ROOT_FOAM = {
   heart: [0, 118],

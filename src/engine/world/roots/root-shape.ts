@@ -1,5 +1,6 @@
 /** @central The stone of the roots as one formula: above zero in stone, below in air, about a metre for every metre. Each root is a round line cut level on top where one can walk, neighbours flow into one another, and the land over every broad root is kept open so that nothing blocks the way. The skin, the ground under the feet and the planting all come from this formula. */
-import { GORGE, saltShare } from './gorge.ts';
+import { GORGE } from './gorge.ts';
+import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';

@@ -5,7 +5,7 @@ import type { CaveSpace } from '../world/cave/cave-space.ts';
 import { CAVE_SPACE } from '../world/cave/cave-space.ts';
 import { renderPipeline } from './late-pipeline.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
-import { ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK } from './shaders/roots.wgsl.ts';
+import { CAVE_GRASS_WGSL, ROOTS_FRAME, ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export interface CaveMeadowPass {
@@ -25,7 +25,7 @@ export function createCaveMeadowPass(device: GPUDevice, world: WorldResources, s
   const ownLayout = device.createBindGroupLayout({ label, entries: [...[0, 1].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' as const } })), { binding: 5, visibility: VERTEX, texture: { sampleType: 'unfilterable-float' as const } }] });
   const tuftLayout = device.createBindGroupLayout({ label, entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 5, resource: world.wind }] });
-  const module = device.createShaderModule({ label, code: ROOTS_GRASS_WGSL });
+  const module = device.createShaderModule({ label, code: CAVE_GRASS_WGSL });
   const grass = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [ownLayout, tuftLayout] }),

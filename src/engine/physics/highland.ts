@@ -8,7 +8,7 @@ import { layTrunks, type Trunks } from '../world/roots/trunks.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
-import { FAR_PLAIN } from '../world/roots/gorge.ts';
+import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
 export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, canopy: 215, edge: 1.5, wall: 60 } as const;
 
@@ -28,6 +28,8 @@ export interface Highland {
   readonly holdsRock: (point: Vec3) => boolean;
   readonly raise: () => void;
 }
+
+const ON_PLAIN = 1;
 
 function riftTopAt(x: number, z: number): number {
   const { startsAt, headroom, step, halvings, top } = HIGHLAND.outcrop;
@@ -90,12 +92,22 @@ export function createHighland(space: RootSpace): Highland {
     const up = normalize(direction);
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
-    if (isPast(x, z)) return { radius: radius + FAR_PLAIN };
+    if (isPast(x, z)) return { radius: radius + saltLevel(FAR_PLAIN, x, z) };
     const [fromX, , fromZ] = space.localOf(standing);
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const isUnderfoot = dot(up, normalize(standing)) > nearby;
     const top = ground?.topUnder(x, z, level, isUnderfoot ? underfoot : ROOT_GROUND.headroom);
     return { radius: radius + (top ?? (z < 1.5 ? 0 : min[1])) };
+  };
+
+  const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;
+  const filmOver = (standing: Vec3): number => {
+    const [x, y, z] = space.localOf(standing);
+    return isOnPlain(y) && filmDeepAt(x, z) > 0 ? radius + FAR_PLAIN : -Infinity;
+  };
+  const isOnSalt = (direction: Vec3): boolean => {
+    const [x, , z] = space.localOf(scale(normalize(direction), radius));
+    return isOnPlain(length(here) - radius) && saltShare(x, z) > 0.5;
   };
 
   return {
@@ -125,12 +137,12 @@ export function createHighland(space: RootSpace): Highland {
       return {
         ...land,
         get sea() {
-          return isHere() ? -Infinity : (land.sea ?? -Infinity);
+          return isHere() ? filmOver(standing?.() ?? here) : (land.sea ?? -Infinity);
         },
         under: (direction) => (isHere() ? under(direction, standing?.() ?? here) : { radius: landUnder(direction, land.under(direction).radius) }),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         kindAt: (direction) => {
-          if (isHere()) return 'grass';
+          if (isHere()) return isOnSalt(direction) ? 'rock' : 'grass';
           const bare = land.under(direction).radius;
           return landUnder(direction, bare) > bare ? 'rock' : (land.kindAt?.(direction) ?? 'rock');
         },

@@ -1,6 +1,7 @@
 /** @central The titanic rift in the planetoid, before any root fills it. Two walls wander along it, bulge and step back in ledges, and are folded into great upright ribs. Above the rim lies the surface of the planetoid itself, a rolling plain. Lengths are metres, above zero in stone. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3, smoothMin } from '../noise.ts';
+import { FAR_PLAIN, saltLevel } from './salar.ts';
 
 export const GORGE = {
   rim: 168,
@@ -18,16 +19,8 @@ export const GORGE = {
   levels: { across: [380, 480], near: [-520, -420], far: [720, 820] },
 } as const;
 
-export const SALAR = { level: 167, film: 0.03, reach: { middle: [900, 1300], from: 1700, to: 2300 }, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
-
 const TURN = 2 * Math.PI;
 export const wave = (at: number, metres: number, from: number): number => 0.65 * Math.sin((at / metres) * TURN + from) + 0.35 * Math.sin((at / metres) * TURN * 2.3 + from * 1.7);
-
-export const saltShare = (x: number, z: number): number => (x > 0 ? smoothstep(SALAR.from, SALAR.from + SALAR.over, z + SALAR.shore.by * Math.sin((x / SALAR.shore.metres) * TURN)) : 0);
-
-export const saltReach = (x: number, z: number): number => 1 - smoothstep(SALAR.reach.from, SALAR.reach.to, Math.hypot(x - SALAR.reach.middle[0], z - SALAR.reach.middle[1]));
-
-export const FAR_PLAIN = SALAR.level + SALAR.film;
 
 export const rollingShare = (x: number, z: number): number => (1 - smoothstep(...GORGE.levels.across, Math.abs(x))) * (1 - smoothstep(...GORGE.levels.far, z)) * smoothstep(...GORGE.levels.near, z);
 
@@ -35,8 +28,7 @@ export const riftShuts = (z: number): number => smoothstep(...GORGE.ends.far, z)
 
 export function plainAt(x: number, z: number): number {
   const rolling = rollingShare(x, z);
-  const hills = FAR_PLAIN + (GORGE.rim - FAR_PLAIN + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1)) * rolling;
-  return hills + (SALAR.level - hills) * saltShare(x, z);
+  return saltLevel(FAR_PLAIN + (GORGE.rim - FAR_PLAIN + GORGE.hills.by * wave(x, GORGE.hills.metres, 0.4) * wave(z, GORGE.hills.metres * 1.3, 2.1)) * rolling, x, z);
 }
 
 const SIDES = [0, 2.4] as const;

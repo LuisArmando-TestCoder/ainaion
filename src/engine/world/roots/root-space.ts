@@ -5,10 +5,11 @@ import type { Portal, PortalPair } from '../portal.ts';
 import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
 import { mouthOn } from '../wormhole.ts';
 import { RIFT } from './rift.ts';
+import { PLATEAU_BALL } from './salar.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
-export const ROOT_SPACE = { radius: 4600, room: 190, sky: 26000, round: [0.3, 0.65] } as const;
+export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, sky: 26000, round: [0.3, 0.65] } as const;
 
 const [FLAT_WITHIN, ROUND_FROM] = ROOT_SPACE.round;
 const FLAT_REACH = Math.tan(FLAT_WITHIN);

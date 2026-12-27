@@ -4,13 +4,7 @@ function f32(value: number): string {
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
 }
 
-export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `
-const PLANET_RADIUS = ${f32(shape.radius)};
-const ATMOSPHERE_RADIUS = ${f32(shape.radius + shape.atmosphereHeight)};
-const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
-const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
-
-fn hash3(c: vec3i, seed: u32) -> u32 {
+export const GRADIENT_NOISE_WGSL = `fn hash3(c: vec3i, seed: u32) -> u32 {
   var h = (bitcast<u32>(c.x) * 0x8da6b343u) ^ (bitcast<u32>(c.y) * 0xd8163841u) ^ (bitcast<u32>(c.z) * 0xcb1ab31fu) ^ (seed * 0x165667b1u);
   h = h ^ (h >> 16u);
   h = h * 0x7feb352du;
@@ -39,7 +33,15 @@ fn gradientNoise3(p: vec3f, seed: u32) -> f32 {
   let x01 = mix(corner3(c + vec3i(0, 0, 1), f - vec3f(0.0, 0.0, 1.0), seed), corner3(c + vec3i(1, 0, 1), f - vec3f(1.0, 0.0, 1.0), seed), u.x);
   let x11 = mix(corner3(c + vec3i(0, 1, 1), f - vec3f(0.0, 1.0, 1.0), seed), corner3(c + vec3i(1, 1, 1), f - vec3f(1.0, 1.0, 1.0), seed), u.x);
   return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
-}
+}`;
+
+export const worldWgsl = ({ shape, terrain: T }: { readonly shape: PlanetShape; readonly terrain: TerrainTable }): string => `
+const PLANET_RADIUS = ${f32(shape.radius)};
+const ATMOSPHERE_RADIUS = ${f32(shape.radius + shape.atmosphereHeight)};
+const SEA_RADIUS = ${f32(shape.radius + T.seaLevel)};
+const WIND = vec3f(${f32(T.windX)}, ${f32(T.windY)}, ${f32(T.windZ)});
+
+${GRADIENT_NOISE_WGSL}
 
 fn fbm3(p: vec3f, seed: u32, octaves: u32) -> f32 {
   var sum = 0.0;

@@ -12,7 +12,7 @@ const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const MOTES = { chambers: 7, sweptMetresPerSecond: 0.35 };
 const SEEDS = [7, 1, 2024];
-const PLANETS = ['first', 'strange', 'large'];
+const PLANETS = ['first', 'strange', 'large', 'voluna'];
 const LEAP = { seconds: 360, whale: 2, from: [0.4, -1, -0.1], neonShare: 0.02 };
 
 const NOON = { places: ['opening', 'grass', 'sand', 'canyon'], leastGlow: 0.05, mostGlow: 0.35, whiteShare: 0.01 };

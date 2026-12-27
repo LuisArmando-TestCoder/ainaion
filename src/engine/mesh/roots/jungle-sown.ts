@@ -44,6 +44,7 @@ export function* sowJunglePatiently({ corners, normals, triangles }: RootSolid, 
       for (let plant = 0; plant < wanted; plant++) {
         const [u, v] = [Math.sqrt(dice()), dice()];
         const [x, y, z] = [0, 1, 2].map((axis) => corners[a + axis]! * (1 - u) + corners[b + axis]! * u * (1 - v) + corners[c + axis]! * u * v) as unknown as Spot;
+        if (jungleShare(x, z) <= 0) continue;
         const dwarfed = windDwarfs(x, y, z);
         if (minds === 'wind' && dwarfed < 0.8) continue;
         const room = trunk === undefined ? 0 : trunk;

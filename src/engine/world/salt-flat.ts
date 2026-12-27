@@ -1,10 +1,10 @@
-/** @central The one salt flat of a planet, after the Salar de Uyuni in the rains: a plain of white salt under a film of still water no deeper than a finger, so that by day the sky lies on the ground and by night the stars do. It is a place of its own and a planet never has a second one. The first planet has none (saltFlatOf answers undefined for the seeds in WITHOUT_SALT, and everything that asks then leaves the land, the water and the picture as they are); every other world has one. Where it lies is found from the world seed alone: away from gardens, sanctuaries, the great mountain, the tree of light, the coloured ranges and home, out of the snow, where the land is lowest and most even already. The bed lies just under the level of the sea, so the sea itself is the film; towards its shore the salt rises out of the water as a dry crust, and past that the land is given back to its own shape. ground.ts joins it into the height that everything reads, biome.ts keeps all that grows off the salt, terrain.wgsl.ts paints the crust and composite.wgsl.ts the mirror. SALT_FLAT holds the measures, in metres along the ground from the middle. */
+/** @central The one salt flat of a planet, after the Salar de Uyuni in the rains: a plain of white salt under a film of still water no deeper than a finger, so that by day the sky lies on the ground and by night the stars do. It is a place of its own and a planet never has a second one. The first planet has none (saltFlatOf answers undefined for the seeds in WITHOUT_SALT, and everything that asks then leaves the land, the water and the picture as they are); every other world has one. Where it lies is found from the world seed alone: away from gardens, sanctuaries, the great mountain, the tree of light, the coloured ranges and home, out of the snow, where the land is lowest and most even already. How the salt, its film and its shore are shaped is told in salt-land.ts, for any planet; here the sea itself is the film. ground.ts joins it into the height that everything reads, biome.ts keeps all that grows off the salt, terrain.wgsl.ts paints the crust and composite.wgsl.ts the mirror. SALT_FLAT holds the measures, in metres along the ground from the middle. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import { gardenSites, liesInWater } from './garden-sites.ts';
 import { MOUNT, mountOf } from './mount.ts';
-import { gradientNoise3, smoothstep } from './noise.ts';
 import { type Reading, type Reshape, twin } from './planet-recipe.ts';
 import { ringAround } from './rings.ts';
+import { metresOver, saltLand, type SaltLand, type SaltSite } from './salt-land.ts';
 import { SIERRA, sierrasOf } from './sierra.ts';
 import { FIRST_HOME } from './sky.ts';
 import { wildHeight } from './terrain.ts';
@@ -33,20 +33,13 @@ export const SALT_FLAT = {
   viewFrom: 30,
 } as const;
 
-export interface SaltFlat {
-  readonly up: Vec3;
-  readonly ahead: Vec3;
-  readonly aside: Vec3;
-}
+export type SaltFlat = SaltSite;
 
 const S = SALT_FLAT;
-const SALT = 330;
 const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 const SEA_RADIUS = PLANET.radius + TERRAIN.seaLevel;
-const BED = TERRAIN.seaLevel - S.filmDeep;
-const FARTHEST = S.reach + S.wanders;
 
-const metresBetween = (a: Vec3, b: Vec3): number => 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))) * SEA_RADIUS;
+const metresBetween = (a: Vec3, b: Vec3): number => metresOver(SEA_RADIUS, a, b);
 
 function findSaltFlat(seed: number): SaltFlat | undefined {
   const mount = mountOf(seed);
@@ -107,33 +100,20 @@ export function saltView(seed: number): { readonly at: Vec3; readonly toward: Ve
   return flat && { at: normalize(add(flat.up, scale(flat.ahead, S.viewFrom / SEA_RADIUS))), toward: flat.up };
 }
 
-const REACHES = Math.cos(FARTHEST / SEA_RADIUS);
+const lands = new Map<SaltFlat, SaltLand>();
 
-export function flattenedToSalt(height: number, direction: Vec3, seed: number): number {
+function saltLandOf(seed: number): SaltLand | undefined {
   const flat = saltFlatOf(seed);
-  if (!flat || dot(direction, flat.up) < REACHES) return height;
-  const metres = metresBetween(flat.up, direction);
-  const [x, y] = [dot(direction, flat.ahead) * SEA_RADIUS, dot(direction, flat.aside) * SEA_RADIUS];
-  const shore = metres + S.wanders * gradientNoise3(x / S.wanderMetres, y / S.wanderMetres, 0.5, SALT);
-  const bed = BED + (S.filmDeep + S.crustRises) * smoothstep(S.filmTo, S.crustFrom, shore);
-  return bed + (height - bed) * smoothstep(S.saltEnds, S.reach, metres);
+  if (!flat) return undefined;
+  if (!lands.has(flat)) lands.set(flat, saltLand(flat, S, { radius: SEA_RADIUS, level: TERRAIN.seaLevel }));
+  return lands.get(flat);
 }
 
-export function saltAt(direction: Vec3, seed: number): number {
-  const flat = saltFlatOf(seed);
-  if (!flat || dot(direction, flat.up) < REACHES) return 0;
-  const [x, y] = [dot(direction, flat.ahead) * SEA_RADIUS, dot(direction, flat.aside) * SEA_RADIUS];
-  const frayed = metresBetween(flat.up, direction) + S.wanders * gradientNoise3(x / S.wanderMetres, y / S.wanderMetres, 0.5, SALT) + S.frays * gradientNoise3(x / S.frayMetres, y / S.frayMetres, 1.5, SALT + 1);
-  return 1 - smoothstep(S.saltEnds, S.saltEnds + S.softensOver, frayed);
-}
+export const flattenedToSalt = (height: number, direction: Vec3, seed: number): number => saltLandOf(seed)?.level.measure(height, direction, seed) ?? height;
 
-const f = (value: number): string => value.toFixed(7);
-const vector = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
+export const saltAt = (direction: Vec3, seed: number): number => saltLandOf(seed)?.cover.measure(direction, seed) ?? 0;
 
-export function saltFlatWgsl(seed: number): string {
-  const flat = saltFlatOf(seed);
-  if (!flat) {
-    return `
+const NO_SALT_WGSL = `
 fn flattenedToSalt(height: f32, direction: vec3f) -> f32 {
   return height;
 }
@@ -146,41 +126,8 @@ fn saltPlace(direction: vec3f) -> vec2f {
   return vec2f(0.0);
 }
 `;
-  }
-  return `
-const SALT_UP = ${vector(flat.up)};
 
-fn saltPlace(direction: vec3f) -> vec2f {
-  return vec2f(dot(direction, ${vector(flat.ahead)}), dot(direction, ${vector(flat.aside)})) * SEA_RADIUS;
-}
-
-fn saltMetres(direction: vec3f) -> f32 {
-  return 2.0 * asin(min(1.0, 0.5 * distance(direction, SALT_UP))) * SEA_RADIUS;
-}
-
-fn saltShore(place: vec2f) -> f32 {
-  return ${f(S.wanders)} * gradientNoise3(vec3f(place / ${f(S.wanderMetres)}, 0.5), ${SALT}u);
-}
-
-fn flattenedToSalt(height: f32, direction: vec3f) -> f32 {
-  if (dot(direction, SALT_UP) < ${f(REACHES)}) {
-    return height;
-  }
-  let metres = saltMetres(direction);
-  let bed = ${f(BED)} + ${f(S.filmDeep + S.crustRises)} * smoothstep(${f(S.filmTo)}, ${f(S.crustFrom)}, metres + saltShore(saltPlace(direction)));
-  return bed + (height - bed) * smoothstep(${f(S.saltEnds)}, ${f(S.reach)}, metres);
-}
-
-fn saltOn(direction: vec3f) -> f32 {
-  if (dot(direction, SALT_UP) < ${f(REACHES)}) {
-    return 0.0;
-  }
-  let place = saltPlace(direction);
-  let frayed = saltMetres(direction) + saltShore(place) + ${f(S.frays)} * gradientNoise3(vec3f(place / ${f(S.frayMetres)}, 1.5), ${SALT + 1}u);
-  return 1.0 - smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds + S.softensOver)}, frayed);
-}
-`;
-}
+export const saltFlatWgsl = (seed: number): string => saltLandOf(seed)?.wgsl ?? NO_SALT_WGSL;
 
 export const SALT_LEVEL: Reshape = twin('flattenedToSalt', flattenedToSalt, saltFlatWgsl);
 export const SALT_COVER: Reading = twin('saltOn', saltAt, saltFlatWgsl);

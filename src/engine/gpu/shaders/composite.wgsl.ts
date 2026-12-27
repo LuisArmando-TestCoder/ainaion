@@ -10,7 +10,7 @@ import { commonWgsl } from './common.wgsl.ts';
 import { HEAVENS_WGSL, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
-import { saltFlatWgsl } from '../../world/salt-flat.ts';
+import { saltCoverWgsl } from '../../world/salt-land.ts';
 import { SALT_BED_WGSL } from './salt-mirror.wgsl.ts';
 import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
@@ -190,7 +190,7 @@ ${eveningOver(plan)}
 ${SCREEN_WGSL}
 ${SEA_WGSL}
 ${HEAVENS_WGSL}
-${saltFlatWgsl(plan.seed)}
+${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
 ${RINGS_WGSL}
 fn openness(pixel: vec2i, limit: f32) -> f32 {

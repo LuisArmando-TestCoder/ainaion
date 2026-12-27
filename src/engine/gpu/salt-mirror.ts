@@ -4,7 +4,7 @@ import { invert, type Mat4, mirrorOver, multiply } from '../math/mat4.ts';
 import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../world/noise.ts';
 import { metresFromSaltFlat, SALT_FLAT, saltFlatOf } from '../world/salt-flat.ts';
-import { SALAR } from '../world/roots/gorge.ts';
+import { FAR_PLAIN, pastShore } from '../world/roots/salar.ts';
 import type { Spot } from '../world/roots/root-plan.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
@@ -30,11 +30,11 @@ export function mirrorShare(view: Pick<FrameView, 'camera' | 'viewProjection' | 
   return 1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above);
 }
 
-const VOLUNA_FILM = ROOT_SPACE.radius + SALAR.level + SALAR.film;
+const VOLUNA_FILM = ROOT_SPACE.radius + FAR_PLAIN;
 
 export function volunaMirror([x, y, z]: Spot): { readonly share: number; readonly radius: number } {
-  const above = y - SALAR.level - SALAR.film;
-  const ashore = Math.max(SALAR.from - z, -x, 0);
+  const above = y - FAR_PLAIN;
+  const ashore = Math.max(pastShore(x, z), 0);
   const share = above <= 0 ? 0 : (1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above)) * (1 - smoothstep(...MIRROR_SEEN.ashore, ashore));
   return { share, radius: VOLUNA_FILM };
 }

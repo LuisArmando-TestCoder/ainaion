@@ -1,11 +1,24 @@
 /** @central The recipe of the first planet. Everything that makes it that planet and no other is chosen here: its size, its terrain, what is laid over the wild ground and in which order, what the ground is covered with, and how things fall. `FIRST_PLANET_BEFORE_THE_MOUNT` is the same land before the great mountain and the salt flat came; only the giants' road is planned on it. */
-import { MOUNT_FORM, MOUNT_GREEN, MOUNT_STRIPES, MOUNT_WARMTH } from '../mount.ts';
-import type { PlanetPlan, PlanetRecipe } from '../planet-recipe.ts';
-import { SALT_COVER, SALT_LEVEL } from '../salt-flat.ts';
+import { MOUNT, MOUNT_FORM, MOUNT_GREEN, MOUNT_STRIPES, MOUNT_WARMTH, mountOf } from '../mount.ts';
+import { add, normalize, scale, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import type { NamedPlaces, PlanetPlan, PlanetRecipe } from '../planet-recipe.ts';
+import { SALT_COVER, SALT_LEVEL, saltView } from '../salt-flat.ts';
 import { CLEARINGS, GARDEN_MESAS } from '../sanctuary-ground.ts';
 import { SIERRA_AND_MOUNT } from '../sierra-stripes.ts';
 import { SIERRA_STRIPES, SIERRAS } from '../sierra.ts';
 import { BIOME, PLANET, TERRAIN } from '../terrain-params.ts';
+
+const LOOKS_UP = { mount: 0.2, salt: 0.05 } as const;
+
+const seenFrom = (at: Vec3, toward: Vec3, pitch: number): NamedPlaces[string] => ({ up: at, toward: normalize(tangentPart(toward, at)), pitch });
+
+export function placesOnFirst(seed: number): NamedPlaces {
+  const [mount, salt] = [mountOf(seed), saltView(seed)];
+  return {
+    ...(mount && { mount: seenFrom(normalize(add(mount.up, scale(mount.ahead, MOUNT.approach.to / PLANET.radius))), mount.up, LOOKS_UP.mount) }),
+    ...(salt && { salt: seenFrom(salt.at, salt.toward, LOOKS_UP.salt) }),
+  };
+}
 
 export const FIRST_PLANET: PlanetRecipe = {
   name: 'first planet',
@@ -17,6 +30,7 @@ export const FIRST_PLANET: PlanetRecipe = {
   mechanics: { gravity: 9.8 },
   hasGardens: true,
   stripes: SIERRA_AND_MOUNT,
+  places: placesOnFirst,
 };
 
 export const FIRST_PLANET_BEFORE_THE_MOUNT: PlanetRecipe = {
@@ -24,6 +38,7 @@ export const FIRST_PLANET_BEFORE_THE_MOUNT: PlanetRecipe = {
   name: 'first planet before the mount',
   landforms: [SIERRAS, CLEARINGS, GARDEN_MESAS],
   cover: { bare: [SIERRA_STRIPES], dryness: [], cold: [], salt: [] },
+  places: () => ({}),
 };
 
 export const firstPlan = (seed: number): PlanetPlan => ({ recipe: FIRST_PLANET, seed });

@@ -1,0 +1,220 @@
+/** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. */
+import { dot, normalize, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+import type { Cloudscape } from '../cloudscape.ts';
+import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
+import { type Frame, type PlanetSky, skyIn } from '../planet-sky.ts';
+import { type NamedPlaces, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
+import { smoothstep } from '../noise.ts';
+import { JUNGLE, JUNGLE_KINDS, type JungleKind } from '../roots/jungle.ts';
+import { planRoots } from '../roots/root-plan.ts';
+import { PLATEAU_BALL, SALAR, salarIn, wayTo } from '../roots/salar.ts';
+import { SURFACE_VIEWS } from '../roots/surface-views.ts';
+import { ROOT_STONE } from '../roots/root-shape.ts';
+import type { BiomeTable, PlanetShape, TerrainTable } from '../terrain-params.ts';
+
+export const VOLUNA_SHAPE: PlanetShape = {
+  radius: PLATEAU_BALL + SALAR.level,
+  terrainCeiling: 64,
+  chunksPerFace: 128,
+  chunkQuads: 32,
+  skirtDepth: 2,
+  atmosphereHeight: 95,
+};
+
+export const VOLUNA_TERRAIN: TerrainTable = {
+  baseHeight: 9,
+  continentFrequency: 0.0016,
+  continentOctaves: 4,
+  continentAmplitude: 8,
+  basinFloor: -0.3,
+  basinSmoothing: 0.35,
+  mountainFrequency: 0.006,
+  mountainOctaves: 5,
+  mountainAmplitude: 46,
+  mountainErosion: 1.2,
+  mountainMaskFrequency: 0.0011,
+  mountainMaskLow: 0.12,
+  mountainMaskHigh: 0.5,
+  craterCell: 34,
+  craterChance: 0,
+  craterMinRadius: 4,
+  craterMaxRadius: 12,
+  craterDepth: 0.28,
+  craterFloor: -0.55,
+  craterRimWidth: 0.35,
+  craterRimSteepness: 0.6,
+  craterSmoothing: 0.3,
+  warpFrequency: 0.006,
+  warpAmplitude: 30,
+  duneFrequency: 0.021,
+  duneAmplitude: 0,
+  duneStretch: 1.9,
+  duneDetailWeight: 0.25,
+  duneWindwardSharpness: 1.2,
+  duneLeeSharpness: 2.2,
+  duneSideSoftness: 0.9,
+  ridgeSharpness: 1.6,
+  ridgeExponent: 1.7,
+  swellFrequency: 0.05,
+  swellAmplitude: 1,
+  swellOctaves: 3,
+  moistureFrequency: 0.0032,
+  moistureOctaves: 3,
+  moistureNoise: 0.25,
+  desertBeltInner: 0.3,
+  desertBeltOuter: 0.62,
+  desertBeltDryness: 0,
+  wetEdge: 0.12,
+  dryEdge: 0.72,
+  hillFrequency: 0.018,
+  hillOctaves: 4,
+  hillAmplitude: 4.5,
+  seaLevel: SALAR.filmDeep,
+  snowLatitude: 2,
+  snowLapse: 0.004,
+  windX: 0.62,
+  windY: 0.35,
+  windZ: 0.7,
+};
+
+export const VOLUNA_COVER: BiomeTable = {
+  rockSteepStart: 0.22,
+  rockSteepEnd: 0.62,
+  slopeSpan: 4,
+  rockNoise: 0.14,
+  rockNoiseFrequency: 0.2,
+  meadowDryStart: 0.3,
+  meadowDryEnd: 1.2,
+  edgeNoise: 0.22,
+  edgeNoiseFrequency: 0.035,
+  edgeDetail: 0.3,
+  edgeDetailFrequency: 0.08,
+  snowBand: 0.14,
+  snowNoise: 0.06,
+  snowNoiseFrequency: 0.15,
+  snowReferenceHeight: 8,
+  snowSteepStart: 0.3,
+  snowSteepEnd: 0.55,
+  screeBand: 0.16,
+  tundraBand: 0.22,
+  tundraGap: 0.03,
+};
+
+export const PLATEAU = { overWater: 0.05, rises: 2, risesOver: 120, wildFrom: 300, wildAt: 1800, opensWithin: 2 } as const;
+
+const { min, max } = ROOT_STONE.bounds;
+const MIDDLE = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2] as const;
+const HALF = [(max[0] - min[0]) / 2, (max[2] - min[2]) / 2] as const;
+const FAR_SIDE = 1e6;
+
+const f = (value: number): string => value.toFixed(7);
+const written = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
+
+interface Plateau {
+  readonly level: Reshape;
+  readonly opening: Reading;
+}
+
+function plateauIn({ across, up, inward }: Frame): Plateau {
+  const metresOut = (direction: Vec3): number => {
+    const rise = dot(direction, up);
+    if (rise < 0.5) return FAR_SIDE;
+    const [x, z] = [across, inward].map((axis, index) => Math.abs((dot(direction, axis) / rise) * PLATEAU_BALL - MIDDLE[index]!) - HALF[index]!) as [number, number];
+    return Math.max(x, z);
+  };
+  const { overWater, rises, risesOver, wildFrom, wildAt, opensWithin } = PLATEAU;
+  const levelled = (height: number, direction: Vec3): number => {
+    const out = metresOut(direction);
+    const plain = SALAR.filmDeep + overWater + rises * smoothstep(0, risesOver, out);
+    return plain + (height - plain) * smoothstep(wildFrom, wildAt, out);
+  };
+  const wgsl = `
+fn metresFromRoots(direction: vec3f) -> f32 {
+  let rise = dot(direction, ${written(up)});
+  if (rise < 0.5) {
+    return ${f(FAR_SIDE)};
+  }
+  let spot = vec2f(dot(direction, ${written(across)}), dot(direction, ${written(inward)})) / rise * ${f(PLATEAU_BALL)};
+  let out = abs(spot - vec2f(${MIDDLE.map(f).join(', ')})) - vec2f(${HALF.map(f).join(', ')});
+  return max(out.x, out.y);
+}
+
+fn ontoPlateau(height: f32, direction: vec3f) -> f32 {
+  let out = metresFromRoots(direction);
+  let plain = ${f(SALAR.filmDeep + overWater)} + ${f(rises)} * smoothstep(0.0, ${f(risesOver)}, out);
+  return plain + (height - plain) * smoothstep(${f(wildFrom)}, ${f(wildAt)}, out);
+}
+
+fn overTheRoots(direction: vec3f) -> f32 {
+  return select(0.0, 1.0, metresFromRoots(direction) < ${f(-opensWithin)});
+}
+`;
+  return { level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl) };
+}
+
+const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
+const isByWater = ({ wet }: PlacedOn): boolean => wet < 0.45;
+const isLevel = ({ slope }: PlacedOn): boolean => slope < 0.5;
+const ON_LAND: ElementRule['suits'] = [isDryGround, isLevel];
+const ON_SHORE: ElementRule['suits'] = [isByWater, isLevel];
+
+const ruled = (kinds: readonly JungleKind[], suits: ElementRule['suits']): Record<string, ElementRule> => Object.fromEntries(kinds.map((kind) => [kind, { room: JUNGLE[kind].room, suits }]));
+
+export const VOLUNA_BIOMES: Readonly<Record<string, BiomeRules>> = {
+  jungle: { borders: ['shore', 'rift'], elements: ruled(JUNGLE_KINDS, ON_LAND) },
+  shore: { borders: ['jungle', 'salt', 'rift'], elements: ruled(['funnel', 'spike'], ON_SHORE) },
+  salt: { borders: ['shore'], elements: {} },
+  rift: { borders: ['jungle', 'shore'], elements: {} },
+};
+
+export const VOLUNA_SKY = {
+  hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
+  globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
+  spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
+  haze: { gain: 0.34, tall: 0.09 },
+  cream: [1.5, 1.22, 0.9],
+  ochre: [0.86, 0.5, 0.25],
+  salmon: [0.98, 0.55, 0.4],
+  umber: [0.42, 0.22, 0.13],
+} as const satisfies PlanetSky;
+
+export const VOLUNA_CLOUDS: Cloudscape = {
+  bottom: 260,
+  top: 700,
+  towers: { apart: 620, share: 0.56, tall: [160, 420], stout: [70, 120], leans: 0.35 },
+  deck: { apart: 210, share: 1.1, tall: [40, 100], stout: [80, 130] },
+  thickness: 0.09,
+};
+
+export const CAVE_VIEW = { before: 12, pitch: 0.04 } as const;
+
+function placesIn(rift: Frame): NamedPlaces {
+  const surface = Object.entries(SURFACE_VIEWS).map(([name, { stands: [x, z], faces: [toX, toZ], looksUp }]) => {
+    const up = wayTo(rift, x, z);
+    return [name, { up, toward: normalize(tangentPart(sub(wayTo(rift, toX, toZ), up), up)), pitch: looksUp }] as const;
+  });
+  const [x, y, z] = planRoots().pass;
+  const up = wayTo(rift, x, z - CAVE_VIEW.before);
+  return { ...Object.fromEntries(surface), cave: { up, toward: normalize(tangentPart(rift.inward, up)), pitch: CAVE_VIEW.pitch, above: y - SALAR.level } };
+}
+
+export function volunaAt(rift: Frame): PlanetRecipe {
+  const salt = salarIn(rift, SALAR.filmDeep);
+  const places = placesIn(rift);
+  const { level, opening } = plateauIn(rift);
+  return {
+    name: 'Voluna',
+    shape: VOLUNA_SHAPE,
+    terrain: VOLUNA_TERRAIN,
+    biome: VOLUNA_COVER,
+    landforms: [level, salt.level],
+    cover: { bare: [], dryness: [], cold: [], salt: [salt.cover] },
+    mechanics: { gravity: 9.8 },
+    hasGardens: false,
+    openings: [opening],
+    clouds: VOLUNA_CLOUDS,
+    sky: skyIn(rift, VOLUNA_SKY),
+    places: () => places,
+    biomes: VOLUNA_BIOMES,
+  };
+}

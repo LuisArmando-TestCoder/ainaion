@@ -37,6 +37,7 @@ export const LARGE: PlanetRecipe = {
   cover: { bare: [], dryness: [], cold: [], salt: [SALT] },
   mechanics: { gravity: 7 },
   hasGardens: false,
+  places: () => ({}),
   openings: [OPENING],
 };
 

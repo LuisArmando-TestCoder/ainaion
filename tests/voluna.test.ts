@@ -1,0 +1,101 @@
+/** @central Voluna is a planet of the common engine, and its salt is the salt of the first planet, only wider. These tests hold that its recipe meets the stone roots without a step, that both frames read one and the same coast, that the coast is as torn as a real one, that water lies on salt alone, that whoever walks there wades in a film of water and nowhere else, and that the rules of its biomes agree. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
+import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
+import { createHighland } from '../src/engine/physics/index.ts';
+import { buildPlanet, CAVE_VIEW, FAR_PLAIN, filmDeepAt, FIRST_PLANET, heapsOf, isOpenAt, JUNGLE_KINDS, mostOf, plainAt, planRoots, problemsOf, ROOT_SPACE, rootSpace, SALAR, saltLevel, saltShare, seaRadiusOf, SURFACE_VIEWS, surfaceRadius, surfaceView, VOLUNA_BIOMES, VOLUNA_CLOUDS, VOLUNA_SKY, volunaAt, wayTo } from '../src/engine/world/index.ts';
+import { LARGE } from './support/large-planet.ts';
+import { STRANGE } from './support/strange-planet.ts';
+
+const SEED = 7;
+const up = normalize([0.3, 0.8, -0.5]);
+const inward = normalize(cross(up, [0, 0, 1]));
+const RIFT = { up, inward, across: cross(up, inward) };
+const recipe = volunaAt(RIFT);
+const plan = { recipe, seed: SEED };
+const planet = buildPlanet(SEED, recipe);
+const heightAt = (x: number, z: number): number => surfaceRadius(planet, wayTo(RIFT, x, z)) - recipe.shape.radius;
+
+const spots = (step: number): (readonly [number, number])[] => Array.from({ length: Math.floor(1100 / step) }, (_, i) => -300 + i * step).flatMap((x) => Array.from({ length: Math.floor(1300 / step) }, (_, k) => [x, -300 + k * step] as const));
+
+test('the ground of the recipe meets the stone roots at the edge of the opening, and stays open over them', () => {
+  for (const [x, z] of [[-521, 0], [521, 100], [521, 700], [300, 861], [0, -561]] as const) {
+    assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), false);
+    assert.ok(Math.abs(heightAt(x, z) + SALAR.level - plainAt(x, z)) < 0.12, `${x} ${z}`);
+  }
+  for (const [x, z] of [[0, 0], [510, 100], [-510, 850]] as const) assert.equal(isOpenAt(plan, wayTo(RIFT, x, z)), true);
+});
+
+test('the frame of the rift and the frame of the world read one coast', () => {
+  for (const [x, z] of spots(37)) {
+    const way = wayTo(RIFT, x, z);
+    assert.ok(Math.abs(mostOf(recipe.cover.salt, way, SEED) - saltShare(x, z)) < 1e-6);
+    if (saltShare(x, z) === 1) assert.ok(Math.abs(heightAt(x, z) + SALAR.level - saltLevel(FAR_PLAIN, x, z)) < 0.01);
+  }
+});
+
+test('the sea of Voluna is the film on its salt', () => {
+  assert.ok(Math.abs(seaRadiusOf(planet) - ROOT_SPACE.radius - FAR_PLAIN) < 1e-9);
+  assert.ok(Math.abs(heightAt(900, 900)) < 1e-9);
+});
+
+test('the coast wanders like a real one, and water lies on salt alone', () => {
+  const shoreAt = (z: number): number => {
+    let x = 700;
+    while (filmDeepAt(x, z) > 0) x -= 0.5;
+    return x;
+  };
+  const shore = Array.from({ length: 200 }, (_, index) => shoreAt(300 + index));
+  const walked = shore.slice(1).reduce((sum, x, index) => sum + Math.hypot(1, x - shore[index]!), 0);
+  const straight = Math.hypot(199, shore.at(-1)! - shore[0]!);
+  assert.ok(walked / straight > 1.04, `${(walked / straight).toFixed(3)} times as long as a straight one`);
+  for (const [x, z] of spots(11)) if (filmDeepAt(x, z) > 0) assert.ok(saltShare(x, z) > 0.98, `${x} ${z}`);
+});
+
+test('whoever stands on the salt wades in its film, and in the jungle and down in the rift there is no water', () => {
+  const space = rootSpace({ foot: scale(up, 420), inward });
+  const highland = createHighland(space);
+  const [[saltX, saltZ], [jungleX, jungleZ]] = [SURFACE_VIEWS.salt.stands, SURFACE_VIEWS.jungle.stands];
+  const seaAt = (at: Vec3): number => {
+    highland.arrive(at);
+    return highland.withRoots({ under: () => ({ radius: 420 }), sea: 425 }).sea!;
+  };
+  const onSalt = space.worldOf([saltX, plainAt(saltX, saltZ), saltZ]);
+  assert.ok(Math.abs(seaAt(onSalt) - length(onSalt) - SALAR.filmDeep) < 1e-6);
+  assert.equal(seaAt(space.worldOf([jungleX, plainAt(jungleX, jungleZ), jungleZ])), -Infinity);
+  assert.equal(seaAt(space.worldOf([0, 0, 40])), -Infinity);
+});
+
+test('the rules of its biomes agree with each other and name every plant of the jungle', () => {
+  assert.deepEqual(problemsOf(VOLUNA_BIOMES), []);
+  assert.deepEqual(Object.keys(VOLUNA_BIOMES.jungle!.elements), [...JUNGLE_KINDS]);
+});
+
+test('its named places lie where the menu sets one down, and its sky hangs over the rift as it is painted there', () => {
+  const space = rootSpace({ foot: scale(up, 420), inward });
+  for (const name of ['jungle', 'salt'] as const) {
+    const { at, facing } = surfaceView(name, space);
+    const place = recipe.places(SEED)[name]!;
+    assert.ok(distanceBetween(normalize(at), place.up) < 1e-9 && dot(facing, place.toward) > 0.98, name);
+  }
+  const { up: before, above } = recipe.places(SEED).cave!;
+  const [passX, passY, passZ] = planRoots().pass;
+  assert.ok(distanceBetween(scale(before, recipe.shape.radius + above!), space.worldOf([passX, passY, passZ - CAVE_VIEW.before])) < 0.01);
+  const [x, y, z] = VOLUNA_SKY.globe.toward;
+  const { toward } = recipe.sky!.globe;
+  assert.ok([dot(toward, RIFT.across) - x, dot(toward, RIFT.up) - y, dot(toward, RIFT.inward) - z].every((apart) => Math.abs(apart) < 1e-9));
+});
+
+test('its sea of clouds is few enough to be heaped while one waits', () => {
+  const heaps = heapsOf(VOLUNA_CLOUDS, recipe.shape.radius, SEED);
+  assert.ok(heaps.length > 20000 && heaps.length < 260000, `${heaps.length} balls`);
+});
+
+test('no shader of the ground, the sea or the film declares a name twice, whichever planet it paints', () => {
+  for (const { name, code } of [recipe, FIRST_PLANET, STRANGE, LARGE].flatMap((each) => [terrainWgsl, saltFilmWgsl].map((write) => ({ name: `${each.name}, ${write.name}`, code: write({ recipe: each, seed: SEED }) })))) {
+    const names = [...code.matchAll(/^(?:fn|const|struct) (\w+)/gm)].map(([, declared]) => declared);
+    assert.deepEqual(names.filter((declared, index) => names.indexOf(declared) !== index), [], name);
+  }
+});

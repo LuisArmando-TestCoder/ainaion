@@ -1,0 +1,173 @@
+/** @central Salt under a film of still water, for any planet: after the Salar de Uyuni in the rains. `saltLand` takes where the flat lies, how high its water stands and its measures, and gives the two twins a recipe needs, `level` for the land and `cover` for the salt, and `filmDeep`, the water over the bed. `from` holds only the part that reads salt and water from a distance to the shore, for whoever has that distance baked. The bed lies a finger under the water; towards the coast the salt rises out of it as a dry crust, and past that the land is given back to its own shape. The coast wanders by `wanders`, its edge is torn by `frays`, and `bays` move the whole coast in and out, land and all, which a wide flat needs to look like one. Measures are metres along the ground from the middle. */
+import { dot, type Vec3 } from '../math/vec3.ts';
+import { gradientNoise3, smoothstep } from './noise.ts';
+import { declaredWgsl, mostOfWgsl, type PlanetPlan, type PlanetRecipe, type Reading, type Reshape, twin } from './planet-recipe.ts';
+
+export interface SaltSite {
+  readonly up: Vec3;
+  readonly ahead: Vec3;
+  readonly aside: Vec3;
+}
+
+export interface Bay {
+  readonly by: number;
+  readonly metres: number;
+}
+
+export interface SaltMeasures {
+  readonly filmTo: number;
+  readonly crustFrom: number;
+  readonly saltEnds: number;
+  readonly softensOver: number;
+  readonly reach: number;
+  readonly filmDeep: number;
+  readonly crustRises: number;
+  readonly wanders: number;
+  readonly wanderMetres: number;
+  readonly frays: number;
+  readonly frayMetres: number;
+  readonly bays?: readonly Bay[];
+}
+
+export interface SaltWater {
+  readonly radius: number;
+  readonly level: number;
+}
+
+export interface SaltLand {
+  readonly level: Reshape;
+  readonly cover: Reading;
+  readonly filmDeep: Reading;
+  readonly metresFrom: (direction: Vec3) => number;
+  readonly across: number;
+  readonly saltEnds: number;
+  readonly wgsl: string;
+  readonly from: string;
+}
+
+const SALT = 330;
+const BAY_SALT = SALT + 2;
+const f = (value: number): string => value.toFixed(7);
+const vector = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
+
+const SALT_ON = 'saltOn';
+
+export const hasSaltLand = ({ cover }: Pick<PlanetRecipe, 'cover'>): boolean => cover.salt.some(({ called }) => called === SALT_ON);
+
+export const saltCoverWgsl = ({ recipe, seed }: PlanetPlan): string => `${declaredWgsl(recipe.cover.salt, seed)}${hasSaltLand(recipe) ? '' : `
+fn ${SALT_ON}(direction: vec3f) -> f32 {
+  return ${mostOfWgsl(recipe.cover.salt, 'direction')};
+}
+`}`;
+
+export const metresOver = (radius: number, a: Vec3, b: Vec3): number => 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))) * radius;
+
+export function saltLand({ up, ahead, aside }: SaltSite, S: SaltMeasures, water: SaltWater): SaltLand {
+  const { bays = [] } = S;
+  const bed = water.level - S.filmDeep;
+  const sways = S.wanders + bays.reduce((sum, { by }) => sum + by, 0);
+  const reaches = Math.cos((S.reach + sways) / water.radius);
+  const deepWithin = Math.cos(Math.max(0, S.filmTo - sways - S.frays) / water.radius);
+  const isDeep = (direction: Vec3): boolean => dot(direction, up) > deepWithin;
+  const isFar = (direction: Vec3): boolean => dot(direction, up) < reaches;
+  const placeOf = (direction: Vec3): readonly [number, number] => [dot(direction, ahead) * water.radius, dot(direction, aside) * water.radius];
+  const metresFrom = (direction: Vec3): number => metresOver(water.radius, up, direction);
+  const inBays = (metres: number, x: number, y: number): number => bays.reduce((sum, { by, metres: wide }, index) => sum + by * gradientNoise3(x / wide, y / wide, 0.5, BAY_SALT + index), metres);
+  const shoreAt = (x: number, y: number): number => S.wanders * gradientNoise3(x / S.wanderMetres, y / S.wanderMetres, 0.5, SALT);
+  const bedAt = (metres: number, x: number, y: number): number => bed + (S.filmDeep + S.crustRises) * smoothstep(S.filmTo, S.crustFrom, metres + shoreAt(x, y));
+
+  const flattened = (height: number, direction: Vec3): number => {
+    if (isFar(direction)) return height;
+    if (isDeep(direction)) return bed;
+    const [x, y] = placeOf(direction);
+    const metres = inBays(metresFrom(direction), x, y);
+    const low = bedAt(metres, x, y);
+    return low + (height - low) * smoothstep(S.saltEnds, S.reach, metres);
+  };
+  const saltOn = (direction: Vec3): number => {
+    if (isFar(direction)) return 0;
+    if (isDeep(direction)) return 1;
+    const [x, y] = placeOf(direction);
+    const frayed = inBays(metresFrom(direction), x, y) + shoreAt(x, y) + S.frays * gradientNoise3(x / S.frayMetres, y / S.frayMetres, 1.5, SALT + 1);
+    return 1 - smoothstep(S.saltEnds, S.saltEnds + S.softensOver, frayed);
+  };
+  const deepOn = (direction: Vec3): number => {
+    if (isFar(direction)) return 0;
+    if (isDeep(direction)) return S.filmDeep;
+    const [x, y] = placeOf(direction);
+    return Math.max(0, water.level - bedAt(inBays(metresFrom(direction), x, y), x, y));
+  };
+
+  const from = `
+const SALT_UP = ${vector(up)};
+const SALT_RADIUS = ${f(water.radius)};
+
+fn saltPlace(direction: vec3f) -> vec2f {
+  return vec2f(dot(direction, ${vector(ahead)}), dot(direction, ${vector(aside)})) * SALT_RADIUS;
+}
+
+fn saltDirection(place: vec2f) -> vec3f {
+  let across = place / SALT_RADIUS;
+  return ${vector(ahead)} * across.x + ${vector(aside)} * across.y + SALT_UP * sqrt(max(1.0 - dot(across, across), 0.0));
+}
+
+fn isBySalt(direction: vec3f) -> bool {
+  return dot(direction, SALT_UP) >= ${f(reaches)};
+}
+
+fn saltBedFrom(shored: f32) -> f32 {
+  return ${f(bed)} + ${f(S.filmDeep + S.crustRises)} * smoothstep(${f(S.filmTo)}, ${f(S.crustFrom)}, shored);
+}
+
+fn saltFilmFrom(shored: f32) -> f32 {
+  return max(${f(water.level)} - saltBedFrom(shored), 0.0);
+}
+
+fn saltFrom(frayed: f32) -> f32 {
+  return 1.0 - smoothstep(${f(S.saltEnds)}, ${f(S.saltEnds + S.softensOver)}, frayed);
+}
+`;
+  const wgsl = `${from}
+fn saltMetres(direction: vec3f, place: vec2f) -> f32 {
+  let half = 0.5 * min(distance(direction, SALT_UP), 1.0);
+  let square = half * half;
+  let arc = 2.0 * half * (1.0 + square * (0.16666667 + square * (0.075 + square * (0.04464286 + square * 0.03038194))));
+  return arc * SALT_RADIUS${bays.map(({ by, metres }, index) => ` + ${f(by)} * gradientNoise3(vec3f(place / ${f(metres)}, 0.5), ${BAY_SALT + index}u)`).join('')};
+}
+
+fn saltShore(place: vec2f) -> f32 {
+  return ${f(S.wanders)} * gradientNoise3(vec3f(place / ${f(S.wanderMetres)}, 0.5), ${SALT}u);
+}
+
+fn saltFrays(place: vec2f) -> f32 {
+  return ${f(S.frays)} * gradientNoise3(vec3f(place / ${f(S.frayMetres)}, 1.5), ${SALT + 1}u);
+}
+
+fn flattenedToSalt(height: f32, direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return height;
+  }
+  let place = saltPlace(direction);
+  let metres = saltMetres(direction, place);
+  let bed = saltBedFrom(metres + saltShore(place));
+  return bed + (height - bed) * smoothstep(${f(S.saltEnds)}, ${f(S.reach)}, metres);
+}
+
+fn saltOn(direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return 0.0;
+  }
+  let place = saltPlace(direction);
+  return saltFrom(saltMetres(direction, place) + saltShore(place) + saltFrays(place));
+}
+
+fn saltFilmDeep(direction: vec3f) -> f32 {
+  if (!isBySalt(direction)) {
+    return 0.0;
+  }
+  let place = saltPlace(direction);
+  return saltFilmFrom(saltMetres(direction, place) + saltShore(place));
+}
+`;
+  return { level: twin('flattenedToSalt', flattened, () => wgsl), cover: twin(SALT_ON, saltOn, () => wgsl), filmDeep: twin('saltFilmDeep', deepOn, () => wgsl), metresFrom, across: 2 * (S.reach + sways), saltEnds: S.saltEnds, wgsl, from };
+}

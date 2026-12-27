@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRng } from '../src/engine/rng/rng.ts';
-import { type BiomeRules, type Candidate, collisionsIn, FIRST_PLANET, type Placed, problemsOf, sowBiome, sowingOrder } from '../src/engine/world/index.ts';
+import { type BiomeRules, type Candidate, collisionsIn, FIRST_PLANET, type Placed, problemsOf, RIFT_FRAME, sowBiome, sowBiomePatiently, sowingOrder, volunaAt } from '../src/engine/world/index.ts';
 import { STRANGE, STRANGE_BIOMES } from './support/strange-planet.ts';
 
 const GROVE: BiomeRules = STRANGE_BIOMES.grove;
@@ -17,6 +17,11 @@ test('nothing in a sown biome collides, stands on wrong ground or loses its host
   for (const seed of [1, 7, 2024]) {
     const placed = sowBiome(GROVE, candidates(seed));
     assert.deepEqual(collisionsIn(GROVE, placed), []);
+    const patient = sowBiomePatiently(GROVE, candidates(seed));
+    let [step, pauses] = [patient.next(), 0];
+    for (; !step.done; step = patient.next()) pauses += 1;
+    assert.ok(pauses > 20);
+    assert.deepEqual(step.value, placed);
     for (const kind of Object.keys(GROVE.elements)) assert.ok(placed.some((each) => each.kind === kind), `${kind} grows somewhere`);
   }
 });
@@ -47,5 +52,5 @@ test('rules that contradict each other are named', () => {
 });
 
 test('the rules of every planet agree with themselves', () => {
-  for (const { biomes = {} } of [FIRST_PLANET, STRANGE]) assert.deepEqual(problemsOf(biomes), []);
+  for (const { biomes = {} } of [FIRST_PLANET, STRANGE, volunaAt(RIFT_FRAME)]) assert.deepEqual(problemsOf(biomes), []);
 });

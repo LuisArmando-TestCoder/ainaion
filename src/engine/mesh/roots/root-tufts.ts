@@ -1,7 +1,8 @@
 /** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a tile seen from afar can draw only its first ones. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
-import { GORGE, saltShare } from '../../world/roots/gorge.ts';
+import { GORGE } from '../../world/roots/gorge.ts';
+import { saltShare } from '../../world/roots/salar.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Room, roomHolding } from '../../world/roots/rooms.ts';
 

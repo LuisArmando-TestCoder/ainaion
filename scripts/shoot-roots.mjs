@@ -10,7 +10,7 @@ const [folder, chosen, width = '960', height = '540', frames = '6'] = process.ar
 const html = await readFile('dist/index.html');
 const server = createServer((_, r) => r.end(html));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 300000 });
+const browser = await puppeteer.launch({ executablePath: browserPath(), headless: 'new', args: browserArgs, protocolTimeout: 1500000 });
 const quit = (code) => { browser.process().kill(); process.exit(code); };
 process.on('uncaughtException', (e) => { console.log(e.stack); quit(1); });
 process.on('unhandledRejection', (e) => { console.log(e?.stack ?? e); quit(1); });
@@ -79,10 +79,10 @@ const sceneOf = (name) => {
     { eye: inRoots([235, 180, 118]), target: inRoots([100, 176, 200]) },
   ][Number(n)] };
   if (kind === 'wood' || kind === 'salt') {
-    const [[x, z], [tx, tz], high = 0] = { wood: [[[235, 118], [330, 180]], [[300, 60], [360, 0]], [[-230, 100], [-330, 160]], [[250, 200], [340, 330], 22], [[205, 122], [260, 60]]], salt: [[[300, 440], [240, 700]], [[330, 400], [330, 200]], [[260, 300], [330, 460], 9]] }[kind][Number(n)];
+    const [[x, z], [tx, tz], high = 0] = { wood: [[[235, 118], [330, 180]], [[300, 60], [360, 0]], [[-230, 100], [-330, 160]], [[250, 200], [340, 330], 22], [[205, 122], [260, 60]]], salt: [[[300, 440], [240, 700]], [[330, 400], [330, 200]], [[260, 300], [330, 460], 9], [[262, 440], [330, 330], 26], [[262, 440], [215, 400]]] }[kind][Number(n)];
     const face = normalize([tx - x, 0, tz - z]);
     const stand = [x, plainAt(x, z) + 0.6, z];
-    return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12), [0, high ? -2 : 3.2, 0]))) };
+    return { stand, face, eye: inRoots(add(stand, add(scale(face, -3.6), [0, 1.9 + high, 0]))), target: inRoots(add(stand, add(scale(face, 12 + 2 * Math.max(0, high - 20) * 4), [0, high ? -2 : 3.2, 0]))) };
   }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };

@@ -2,7 +2,8 @@
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { PlantRoom } from '../plant-spacing.ts';
 import { gradientNoise3 } from '../noise.ts';
-import { intoWall, saltShare } from './gorge.ts';
+import { intoWall } from './gorge.ts';
+import { saltShare } from './salar.ts';
 
 export type JungleKind = 'umbrella' | 'spire' | 'gnarled' | 'fern' | 'parasol' | 'funnel' | 'spike';
 

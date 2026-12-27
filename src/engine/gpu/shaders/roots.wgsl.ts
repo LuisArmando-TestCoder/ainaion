@@ -1,17 +1,20 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
 import { BLACK_HOLE, BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
-import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
-import { GORGE, SALAR } from '../../world/roots/gorge.ts';
+import { GORGE } from '../../world/roots/gorge.ts';
+import { FAR_PLAIN, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
+import { WORLD_WGSL } from '../../world/world.wgsl.ts';
+import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
 import { ALOFT } from '../../world/roots/surface-light.ts';
-import { mirroredRayWgsl } from './salt-mirror.wgsl.ts';
+import { FILM_WGSL, mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
+import { VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -21,7 +24,7 @@ import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl
 import { SKY_WGSL } from './common.wgsl.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
-import { SKY } from './sea-surface.wgsl.ts';
+import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const ROOTS_FRAME = defineStruct('RootsFrame', [
@@ -49,22 +52,13 @@ export const ROOTS_LOOK = {
   mossTo: 0.72,
   mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
-  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, mirrors: [0.84, 0.995], wet: 0.6, seams: 70 },
+  salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70 },
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
-  jove: {
-    hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
-    globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
-    spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
-    haze: { gain: 0.34, tall: 0.09 },
-    cream: [1.5, 1.22, 0.9],
-    ochre: [0.86, 0.5, 0.25],
-    salmon: [0.98, 0.55, 0.4],
-    umber: [0.42, 0.22, 0.13],
-  },
+  jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
   underground: { dim: 0.32, lit: 3.4, day: 1.5 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 7 },
@@ -78,7 +72,14 @@ export const HOLE_SEEN_FROM_JOVE = (BLACK_HOLE.distance * jove.hole.horizonKilom
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
-export const ROOTS_COMMON_WGSL = `
+const BY_THE_SALT_WGSL = coastReadWgsl(RIFT_SALT, 'saltCoast', 'grainSampler');
+const NO_SALT_WGSL = `
+fn saltOn(direction: vec3f) -> f32 {
+  return 0.0;
+}
+`;
+
+const rootsCommonWgsl = (salt: string): string => `
 ${FRAME.wgsl}
 ${ROOTS_FRAME.wgsl}
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -87,7 +88,9 @@ ${ROOTS_FRAME.wgsl}
 @group(0) @binding(3) var grainSampler: sampler;
 @group(0) @binding(4) var carved: texture_2d<f32>;
 @group(0) @binding(5) var windField: texture_2d<f32>;
+@group(0) @binding(6) var saltCoast: texture_2d<f32>;
 ${CUT_WGSL}
+${salt}
 ${WIND_WGSL}
 fn rootsWind(local: vec3f) -> vec3f {
   let centre = frame.windCentre.xyz;
@@ -196,7 +199,7 @@ fn caveGlow(local: vec3f) -> vec3f {
 }
 
 fn saltAt(spot: vec2f) -> f32 {
-  return select(0.0, smoothstep(${f(SALAR.from)}, ${f(SALAR.from + SALAR.over)}, spot.y + ${f(SALAR.shore.by)} * sin(spot.x / ${f(SALAR.shore.metres)} * 6.2831853)), spot.x > 0.0);
+  return saltOn(normalize(vec3f(spot.x, roots.up.w, spot.y)));
 }
 
 fn underBeing(local: vec3f) -> f32 {
@@ -204,6 +207,8 @@ fn underBeing(local: vec3f) -> f32 {
   return 1.0 - 0.55 * exp(-dot(apart.xz, apart.xz) * 7.0) * (1.0 - smoothstep(0.0, 1.4, abs(apart.y)));
 }
 `;
+
+export const ROOTS_COMMON_WGSL = rootsCommonWgsl(BY_THE_SALT_WGSL);
 
 export const rootsStoneWgsl = (rooms: string): string => `
 ${ROOTS_COMMON_WGSL}
@@ -291,8 +296,8 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
 }
 `;
 
-export const ROOTS_GRASS_WGSL = `
-${ROOTS_COMMON_WGSL}
+const grassWgsl = (salt: string): string => `
+${rootsCommonWgsl(salt)}
 struct Tuft {
   at: vec4f,
   own: vec4f,
@@ -352,6 +357,9 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
 }
 `;
 
+export const ROOTS_GRASS_WGSL = grassWgsl(BY_THE_SALT_WGSL);
+export const CAVE_GRASS_WGSL = grassWgsl(NO_SALT_WGSL);
+
 export const ROOTS_AIR_WGSL = `
 ${ROOTS_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
@@ -373,7 +381,9 @@ ${INTERLEAVED_WGSL}
 ${STARS_WGSL}
 ${BLACK_HOLE_WGSL}
 
-const FILM_RADIUS = ${f(ROOT_SPACE.radius + SALAR.level + SALAR.film)};
+const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
+${FILM_WGSL}
+${RINGS_WGSL}
 ${mirroredRayWgsl('FILM_RADIUS')}
 const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
 
@@ -417,8 +427,7 @@ fn plainToward(direction: vec3f, sky: vec3f, aloft: f32) -> Plain {
   let over = smoothstep(40.0, 220.0, length(frame.camera.xyz) - FILM_RADIUS);
   let place = normalize(frame.camera.xyz + direction * metres);
   let spot = rootsLocal(place).xz;
-  let toMiddle = length(spot - vec2f(${SALAR.reach.middle.map(f).join(', ')})) + 900.0 * (grainAt(vec3f(spot.x, 5.0, spot.y) * 0.00042) - 0.5);
-  let salt = saltAt(spot) * (1.0 - smoothstep(${f(SALAR.reach.from)}, ${f(SALAR.reach.to)}, toMiddle));
+  let salt = saltOn(rootsWay(place));
   let tone = grainAt(vec3f(spot.x, 0.0, spot.y) * 0.0021) * 0.6 + grainAt(vec3f(spot.y, 3.0, spot.x) * 0.011) * 0.4;
   let broad = billows(place * 2.7);
   let patches = billows(place * 11.0 + 0.3);
@@ -646,23 +655,30 @@ fn beltOver(direction: vec3f, metres: f32, jitter: f32) -> vec4f {
 fn overSalt(seen: vec3f, world: vec3f, local: vec3f, direction: vec3f) -> vec3f {
   let far = distance(frame.camera.xyz, world);
   let isBeing = distance(local.xz, roots.being.xz) < 1.1 && local.y > roots.being.y + 0.035;
-  let wet = smoothstep(0.62, 0.95, saltAt(local.xz)) * (1.0 - smoothstep(0.12 + far * 0.0012, 0.3 + far * 0.0024, abs(local.y - ${f(SALAR.level)})));
-  if (wet <= 0.0 || isBeing || isMirrored()) {
+  let up = normalize(world);
+  let onLevel = 1.0 - smoothstep(0.12 + far * 0.0012, 0.3 + far * 0.0024, abs(local.y - ${f(SALAR.level)}));
+  if (onLevel <= 0.0 || isBeing || isMirrored()) {
     return seen;
   }
-  let up = normalize(world);
-  let facing = max(-dot(direction, up), 0.0);
-  let mirrored = reflect(direction, up);
-  let toward = normalize(mirrored + up * max(0.002 - dot(mirrored, up), 0.0));
-  let share = wet * mix(${f(ROOTS_LOOK.salt.mirrors[1])}, ${f(ROOTS_LOOK.salt.mirrors[0])}, facing) * (1.0 - aloftShare());
+  let wet = onLevel * filmWet(saltFilmDeep(rootsWay(up)), 1.0);
+  if (wet <= 0.0) {
+    return seen;
+  }
+  let p = up * FILM_RADIUS;
+  let rings = rippleWave(p, up);
+  let n = normalize(up - rings.slope * ${f(SALT_MIRROR.ringStrength)});
+  let mirrored = reflect(direction, n);
+  let toward = normalize(mirrored + up * max(${f(SALT_MIRROR.liftsOffSalt)} - dot(mirrored, up), 0.0));
+  let share = wet * filmShare(max(-dot(direction, n), 0.0)) * (1.0 - aloftShare());
   var shown = vec3f(0.0);
   if (frame.mirror.z < 1.0) {
     shown = atMidnight(heavenToward(toward), toward, 4000.0, true, false) * (1.0 - frame.mirror.z);
   }
   if (frame.mirror.z > 0.0) {
-    shown += mirroredAlong(up * FILM_RADIUS, toward) * frame.mirror.z;
+    shown += mirroredAlong(p, toward) * frame.mirror.z;
   }
-  return mix(seen * mix(1.0, ${f(ROOTS_LOOK.salt.wet)}, wet), shown, share);
+  let glint = (roots.sunlight.rgb * max(roots.sunWay.y, 0.0) + roots.skyFill.rgb) * max(rings.crest, 0.0) * ${f(SALT_MIRROR.ringLight)} * wet;
+  return mix(seen * mix(vec3f(1.0), ${f(SALT_MIRROR.wetSalt)} * ${vec3([...SALT_MIRROR.waterTint])}, wet), shown, share) + glint;
 }
 
 fn landSeen(direction: vec3f, way: vec3f, behind: vec3f, jitter: f32, aloft: f32) -> vec4f {
@@ -715,7 +731,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let misted = mix(mix(scene.rgb, bank.rgb, bank.a), mist.rgb, mist.a);
   let seen = misted + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
-  let isFilm = saltAt(local.xz) > 0.8 && abs(local.y - ${f(SALAR.level)}) < 0.2;
+  let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   var finished = overSalt(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines), world, local, direction);
   let isLevel = local.y > ${f(GORGE.rim - 12)} && local.y < ${f(GORGE.rim + 9)};
   var toPlain = max(smoothstep(0.02, ${f(ROOTS_LOOK.far.solidsUntil)}, aloft) * step(local.y, ${f(GORGE.rim + 40)}), smoothstep(${f(ROOTS_LOOK.far.landFrom)}, ${f(ROOTS_LOOK.far.landTo)}, metres) * select(0.0, 1.0, isLevel));

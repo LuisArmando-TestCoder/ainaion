@@ -12,8 +12,11 @@ import { CAVE_ROCK_WGSL } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { ROOM_CHISEL_WGSL, roomLampWgsl, roomsWgsl, roomWritingWgsl } from '../src/engine/gpu/shaders/rooms.wgsl.ts';
+import { coastBakeWgsl } from '../src/engine/gpu/coast-bake.ts';
+import { RIFT_SALT } from '../src/engine/world/roots/salar.ts';
+import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
-import { ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
+import { CAVE_GRASS_WGSL, ROOTS_AIR_WGSL, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
@@ -126,11 +129,13 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'held book': heldBookWgsl(plan),
   'cave growth': CAVE_GROWTH_WGSL,
   'cave air': CAVE_AIR_WGSL,
+  'salt coast': coastBakeWgsl(GRADIENT_NOISE_WGSL, RIFT_SALT),
   'stone roots': rootsStoneWgsl(roomsWgsl(ROOMS_PLANNED)),
   'room lamps': roomLampWgsl(ROOMS_PLANNED),
   'room writing': roomWritingWgsl(clueOnRoot(planRoots()).at),
   'room chisel': ROOM_CHISEL_WGSL,
   'root grass': ROOTS_GRASS_WGSL,
+  'cave grass': CAVE_GRASS_WGSL,
   jungle: JUNGLE_WGSL,
   floating: FLOATING_WGSL,
   halos: FLOATING_HALO_WGSL,

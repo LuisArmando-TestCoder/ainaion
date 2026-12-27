@@ -18,33 +18,41 @@ import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { worldWgsl } from '../src/engine/world/world.wgsl.ts';
+import { RIFT_FRAME, wayTo } from '../src/engine/world/roots/salar.ts';
 import { ALONG_THE_FLAT, LARGE, ON_THE_FLAT } from '../tests/support/large-planet.ts';
+import { COMPARED } from './compared-planets.ts';
 
 const SEED = 7;
 const SAMPLES = 4096;
 const CLOSE_METRES = 45;
 const EXPOSURE = 0.2;
 
+const PLANETS = { large: buildPlanet(SEED, COMPARED.large), voluna: buildPlanet(SEED, COMPARED.voluna) } as const;
+type Stood = keyof typeof PLANETS;
+
 export interface Sight {
+  readonly on: Stood;
   readonly from: Vec3;
   readonly metresUp: number;
   readonly toward: Vec3;
   readonly pitch: number;
 }
 
-const planet = buildPlanet(SEED, LARGE);
 const beside = (metres: number): Vec3 => normalize(add(ON_THE_FLAT, scale(ALONG_THE_FLAT, metres / LARGE.shape.radius)));
 
 export const SIGHTS: Readonly<Record<string, Sight>> = {
-  'beside the opening': { from: beside(-150), metresUp: 14, toward: ALONG_THE_FLAT, pitch: -0.16 },
-  'open land': { from: beside(1500), metresUp: 2, toward: ALONG_THE_FLAT, pitch: -0.05 },
-  'from a hill': { from: normalize([0.2, 0.9, 0.35]), metresUp: 60, toward: [1, 0.1, -0.2], pitch: -0.15 },
-  'far above': { from: beside(0), metresUp: 6000, toward: ALONG_THE_FLAT, pitch: -1.2 },
+  'beside the opening': { on: 'large', from: beside(-150), metresUp: 14, toward: ALONG_THE_FLAT, pitch: -0.16 },
+  'open land': { on: 'large', from: beside(1500), metresUp: 2, toward: ALONG_THE_FLAT, pitch: -0.05 },
+  'from a hill': { on: 'large', from: normalize([0.2, 0.9, 0.35]), metresUp: 60, toward: [1, 0.1, -0.2], pitch: -0.15 },
+  'far above': { on: 'large', from: beside(0), metresUp: 6000, toward: ALONG_THE_FLAT, pitch: -1.2 },
+  'the coast of voluna': { on: 'voluna', from: wayTo(RIFT_FRAME, 1500, -60), metresUp: 14, toward: [-1, 0, 0.35], pitch: -0.2 },
+  'the hills of voluna': { on: 'voluna', from: wayTo(RIFT_FRAME, -2600, 400), metresUp: 30, toward: [-1, 0, 0.35], pitch: -0.1 },
 };
 
-const eyeOf = ({ from, metresUp }: Sight): Vec3 => scale(from, surfaceRadius(planet, from) + metresUp);
+const eyeOf = ({ on, from, metresUp }: Sight): Vec3 => scale(from, surfaceRadius(PLANETS[on], from) + metresUp);
 
-async function setTheStage() {
+async function setTheStage(on: Stood) {
+  const planet = PLANETS[on];
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize } });
@@ -58,8 +66,12 @@ async function setTheStage() {
 }
 
 type Stage = Awaited<ReturnType<typeof setTheStage>>;
-let stage: Promise<Stage> | undefined;
-const standOn = (): Promise<Stage> => (stage ??= setTheStage());
+const stages = new Map<Stood, Promise<Stage>>();
+const standOn = (on: Stood): Promise<Stage> => {
+  const stage = stages.get(on) ?? setTheStage(on);
+  stages.set(on, stage);
+  return stage;
+};
 
 async function readBack(device: GPUDevice, size: number, copy: (encoder: GPUCommandEncoder, into: GPUBuffer) => void): Promise<ArrayBuffer> {
   const into = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
@@ -71,18 +83,20 @@ async function readBack(device: GPUDevice, size: number, copy: (encoder: GPUComm
 }
 
 export async function measureTiles(name: string): Promise<{ readonly close: number; readonly farthest: number; readonly tiles: number }> {
-  const { device, world } = await standOn();
   const sight = SIGHTS[name]!;
+  const planet = PLANETS[sight.on];
+  const { recipe } = planet;
+  const { device, world } = await standOn(sight.on);
   world.ground.attend(scale(sight.from, surfaceRadius(planet, sight.from) + 2));
   const dice = createRng(SEED);
   const spread = (reach: number): Vec3 => normalize(add(sight.from, scale([dice() - 0.5, dice() - 0.5, dice() - 0.5], reach)));
-  const directions = Array.from({ length: SAMPLES }, (_, index) => spread(index % 2 === 0 ? CLOSE_METRES / LARGE.shape.radius : 3));
+  const directions = Array.from({ length: SAMPLES }, (_, index) => spread(index % 2 === 0 ? CLOSE_METRES / recipe.shape.radius : 3));
   const points = device.createBuffer({ size: SAMPLES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const read = device.createBuffer({ size: SAMPLES * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   device.queue.writeBuffer(points, 0, new Float32Array(directions.flatMap((direction) => [...direction, 0])));
   const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }] });
-  const module = device.createShaderModule({ code: `${worldWgsl(LARGE)}
-${cubeSphereWgsl(LARGE.shape)}
+  const module = device.createShaderModule({ code: `${worldWgsl(recipe)}
+${cubeSphereWgsl(recipe.shape)}
 @group(0) @binding(1) var<storage, read> heights: array<f32>;
 ${terrainFieldWgsl(planet)}
 @group(1) @binding(0) var<storage, read> points: array<vec4f>;
@@ -101,7 +115,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     pass.end();
     encoder.copyBufferToBuffer(read, 0, into, 0, SAMPLES * 4);
   }));
-  const apart = directions.map((direction, index) => Math.abs(heights[index]! - (surfaceRadius(planet, direction) - LARGE.shape.radius)));
+  const apart = directions.map((direction, index) => Math.abs(heights[index]! - (surfaceRadius(planet, direction) - recipe.shape.radius)));
   const most = (parity: number): number => apart.reduce((sofar, metres, index) => (index % 2 === parity ? Math.max(sofar, metres) : sofar), 0);
   return { close: most(0), farthest: most(1), tiles: world.ground.pieces().length };
 }
@@ -110,8 +124,8 @@ const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * 
 const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
 
 export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly drawn: number; readonly errors: readonly string[] }> {
-  const { device, world, terrain, errors } = await standOn();
   const sight = SIGHTS[name]!;
+  const { device, world, terrain, errors } = await standOn(sight.on);
   const camera = eyeOf(sight);
   const forward = normalize(add(normalize(tangentPart(sight.toward, sight.from)), scale(sight.from, Math.tan(sight.pitch))));
   const { frame, viewProjection } = bareSight({ camera, forward, up: sight.from, aspect: width / height, size: [width, height], seed: SEED });

@@ -82,3 +82,13 @@ test('no further engine file leans on the first planet', () => {
   assert.deepEqual(leaning.filter((file) => !FIRST_PLANET_ONLY.includes(file)), [], 'take the planet as an argument, or put this into its recipe');
   assert.deepEqual(FIRST_PLANET_ONLY.filter((file) => !leaning.includes(file)), [], 'these are free of the first planet now: take them off the list');
 });
+
+test('the first planet names the places that its seed gives it, and each lies on dry land beside what it is called after', () => {
+  const planet = buildPlanet(7);
+  const places = Object.entries(planet.recipe.places(7));
+  assert.ok(places.length > 0);
+  for (const [name, { up, toward }] of places) {
+    assert.ok(surfaceRadius(planet, up) > seaRadiusOf(planet), name);
+    assert.ok(Math.abs(length(toward) - 1) < 1e-9);
+  }
+});

@@ -1,4 +1,5 @@
-/** @central What may stand where and beside what, declared for each biome of a planet, so that nothing in it ever collides. An element has the room it takes, the conditions of the ground it `suits` (a list of functions, all of which must agree), the kinds it `touches` and so may grow into, how many metres it `keepsFrom` others beyond their own room, and a kind it `needs` close by, like a vine its tree. A biome names the biomes it may border. `sowBiome` places by these rules, hosts before their guests and the largest first; `problemsOf` finds rules that contradict each other; `collisionsIn` checks whatever was placed, also by other hands. Every biome belongs under a test with the last two. */
+/** @central What may stand where and beside what, declared for each biome of a planet, so that nothing in it ever collides. An element has the room it takes, the conditions of the ground it `suits` (a list of functions, all of which must agree), the kinds it `touches` and so may grow into, how many metres it `keepsFrom` others beyond their own room, and a kind it `needs` close by, like a vine its tree. A biome names the biomes it may border. `sowBiome` places by these rules, hosts before their guests and the largest first, and `sowBiomePatiently` does the same with a pause after every `PAUSE_EVERY` candidates; `problemsOf` finds rules that contradict each other; `collisionsIn` checks whatever was placed, also by other hands. Every biome belongs under a test with the last two. */
+import { hurried, type Patient } from '../math/patience.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import { apartBy, createSpacing, type PlantRoom, roomReach, roomBetween } from './plant-spacing.ts';
 
@@ -38,6 +39,7 @@ type Elements = BiomeRules['elements'];
 type KindRoom = PlantRoom & { readonly kind: string };
 
 const TOLERANCE = 1e-6;
+const PAUSE_EVERY = 256;
 
 const roomOf = (elements: Elements, kind: string, size: number): KindRoom => {
   const { stem, spread, from, to } = elements[kind]!.room;
@@ -66,14 +68,25 @@ export function sowingOrder(elements: Elements): readonly string[] {
   return largestFirst.reduce(placedAfterHost, []);
 }
 
-export function sowBiome({ elements }: BiomeRules, candidatesOf: (kind: string) => Iterable<Candidate>): readonly Placed[] {
+type CandidatesOf = (kind: string) => Iterable<Candidate>;
+
+export function* sowBiomePatiently({ elements }: BiomeRules, candidatesOf: CandidatesOf): Patient<readonly Placed[]> {
   const spacing = createSpacing<KindRoom>({ between: metresApart(elements), widestGap: widestGapIn(elements) });
-  return sowingOrder(elements).flatMap((kind) => {
+  const placed: Placed[] = [];
+  let looked = 0;
+  for (const kind of sowingOrder(elements)) {
     const { suits, needs } = elements[kind]!;
     const hasHost = (spot: Vec3): boolean => needs === undefined || spacing.around(spot, needs.within).some(({ room }) => room.kind === needs.kind);
-    return [...candidatesOf(kind)].flatMap(({ spot, ground, size = 1 }) => (suits.every((agrees) => agrees(ground)) && hasHost(spot) && spacing.claims(spot, roomOf(elements, kind, size)) ? [{ kind, spot, ground, size }] : []));
-  });
+    for (const { spot, ground, size = 1 } of candidatesOf(kind)) {
+      looked += 1;
+      if (looked % PAUSE_EVERY === 0) yield;
+      if (suits.every((agrees) => agrees(ground)) && hasHost(spot) && spacing.claims(spot, roomOf(elements, kind, size))) placed.push({ kind, spot, ground, size });
+    }
+  }
+  return placed;
 }
+
+export const sowBiome = (rules: BiomeRules, candidatesOf: CandidatesOf): readonly Placed[] => hurried(sowBiomePatiently(rules, candidatesOf));
 
 export function collisionsIn({ elements }: BiomeRules, placed: readonly Placed[]): readonly string[] {
   const apart = metresApart(elements);
