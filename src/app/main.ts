@@ -107,7 +107,7 @@ const CAMERA_SIDE_ANGLE = -0.75;
 const START_ZOOM = 1;
 const RESTING_SPEED = 0.05;
 const PORTAL_VIEW_METRES = 7;
-const PAIR_IN_PLAY = { beside: 9, seen: 260, within: 0.6 } as const;
+const PAIR_IN_PLAY = { beside: 9, touching: 3.5, seen: 260, within: 0.6 } as const;
 const metresToPair = ({ near, far }: PortalPair, from: Vec3): number => Math.min(distanceBetween(near.origin, from), distanceBetween(far.origin, from));
 const isFaced = ({ near, far }: PortalPair, eye: Vec3, gaze: Vec3): boolean => [near, far].some(({ origin }) => {
   const away = distanceBetween(origin, eye);
@@ -505,9 +505,10 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const here = simulation.walker().position;
     const pairs = [gardenPairNear(doors, here), sanctuaries.pair(), wendigosDoor(), making.pair(), cavesDoor(), riftDoor()];
     const beside = nearestPair(here, pairs);
-    if (beside && metresToPair(beside, here) < PAIR_IN_PLAY.beside) return beside;
     const { eye, target } = camera.pose();
     const faced = pairs.filter((each) => each && isFaced(each, eye, normalize(sub(target, eye))));
+    const away = beside ? metresToPair(beside, here) : Infinity;
+    if (beside && (away < PAIR_IN_PLAY.touching || (away < PAIR_IN_PLAY.beside && (faced.length === 0 || faced.includes(beside))))) return beside;
     return nearestPair(here, faced.length > 0 ? faced : pairs);
   };
   const archesInPlay = (): readonly Portal[] => (isInRoom || arrival) ? (pair ? [pair.near, pair.far] : []) : archesNear(doors, simulation.walker().position, pair, sanctuaries.pair(), making.pair(), riftDoor());
