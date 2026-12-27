@@ -292,7 +292,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const carving = createCarving(carvingWallIn(planRoots().rooms.find(({ name }) => name === 'window')!));
   const rootsView = createRootsView(rootsRoom, carving);
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
-  await built('rivers and paths', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
+  await built('voluna ways', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true, pathMetres: () => GROUND_MAP.reach });
   const fallenOaks = createFallenOaks({ near: volunaWoods.fallenNear, lieOf: (oak) => volunaWoods.lyingOf(oak)!, lay: volunaWoods.lay }, { groundAt: (up) => surfaceRadius(voluna, up), isBlocked: (up) => volunaWoods.trunkAt(up) !== undefined });
   const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up), fallenOaks.topAt(up)), voluna.recipe.trails?.groundOf(seed));
