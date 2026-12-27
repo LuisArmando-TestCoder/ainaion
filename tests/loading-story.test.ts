@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { keyframesOf, writeScores } from '../scripts/flicker.mjs';
 import { lettersOf, loadingStory } from '../scripts/loading-story.mjs';
+import { rowsRisen, shareOfSize } from '../scripts/receding.mjs';
 import { LINE_SECONDS, LOADING_STORY, mayEnd, showingOf, STORY_SECONDS } from '../src/app/loading-story.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
@@ -60,6 +61,18 @@ test('a line is whole before the next one begins, and stays', () => {
     assert.equal(score.at(-1)!.shows, 'letter');
     assert.ok(score.at(-1)!.at < LINE_SECONDS);
     assert.match(keyframesOf('x', score)[1], /100% \{ opacity: 1; \} \}$/);
+  }
+});
+
+test('told lines shrink and rise ever less, to one half at the first row, and never touch', () => {
+  const cellsInRow = Number(readFileSync('src/app/loading-story.css', 'utf8').match(/--row: calc\(([\d.]+) \* var\(--cell\)\)/)![1]);
+  assert.equal(shareOfSize(0), 1);
+  assert.ok(Math.abs(shareOfSize(1) - 0.5) < 1e-9);
+  const rise = (row: number): number => rowsRisen(row + 1) - rowsRisen(row);
+  const shrinks = (row: number): number => shareOfSize(row) - shareOfSize(row + 1);
+  for (let row = 0; row < LOADING_STORY.length - 1; row++) {
+    assert.ok(rise(row + 1) < rise(row) && shrinks(row + 1) < shrinks(row));
+    assert.ok(rise(row) * cellsInRow > (shareOfSize(row) + shareOfSize(row + 1)) / 2, `lines ${row} and ${row + 1} rows away touch`);
   }
 });
 

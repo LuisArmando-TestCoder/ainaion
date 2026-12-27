@@ -1,4 +1,4 @@
-  #story { --stitch: 1px; --cell: min(22 * var(--stitch), (100vw - 2 * var(--edge)) / var(--cells)); --row: calc(2.1 * var(--cell)); position: fixed; z-index: 1; inset: 0; container-type: size; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; outline: none; color: #10131c; }
+  #story { --stitch: 1px; --cell: min(22 * var(--stitch), (100vw - 2 * var(--edge)) / var(--cells)); --row: calc(2.6 * var(--cell)); position: fixed; z-index: 1; inset: 0; container-type: size; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; outline: none; color: #10131c; }
   #story::-webkit-scrollbar { display: none; }
   @media (min-resolution: 2dppx) { #story { --stitch: 1.5px; } }
   #story > svg { display: none; }
@@ -18,7 +18,7 @@
   #story p:last-child i:nth-child(5n + 2) { --late: 4.4s; }
   #story p:last-child i:nth-child(7n + 3) { --late: 5.7s; }
   @supports (animation-timeline: view()) {
-    #story p > span { animation: story-recedes linear both; animation-timeline: view(block calc(50% - var(--row) + var(--cell) / 2)); }
+    #story p > span { animation: story-recedes linear both; animation-timeline: view(block calc(50% - var(--farthest) * var(--row) + var(--cell) / 2)); }
   }
   body[data-story="over"] #story { display: none; pointer-events: none; transition: display 0s 0.7s allow-discrete; }
   body[data-story="over"] #story i > * { animation-play-state: paused; }
@@ -28,7 +28,6 @@
   body[data-story="over"] #story p i:nth-child(5n + 2) { animation-delay: 0.21s; }
   body[data-story="over"] #story p i:nth-child(7n + 3) { animation-delay: 0.4s; }
   body:is([data-state="running"], [data-state="failed"]) #story { display: none; transition: none; }
-  @keyframes story-recedes { 0%, 100% { opacity: 0.5; scale: 0.5; } 50% { opacity: 1; scale: 1; } }
   @keyframes story-can-be-returned-to { from, to { scroll-snap-align: center; } }
   @keyframes story-waits { 0% { opacity: 1; } 2% { opacity: 0; } 3% { opacity: 1; } 4% { opacity: 0; } 5%, 100% { opacity: 1; } }
   @keyframes story-goes { 0% { opacity: 1; } 14% { opacity: 0; } 38% { opacity: 1; } 62% { opacity: 0; } 78% { opacity: 1; } 92%, 100% { opacity: 0; } }

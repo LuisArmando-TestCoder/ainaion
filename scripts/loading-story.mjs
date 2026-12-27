@@ -4,12 +4,15 @@ import { LINE_SECONDS, LOADING_STORY, STORY_SECONDS } from '../src/app/loading-s
 import { createRng } from '../src/engine/rng/rng.ts';
 import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 import { keyframesOf, writeScores } from './flicker.mjs';
+import { recedingKeyframes } from './receding.mjs';
 
 const SEED = 20;
 const SCORES = 16;
 const STITCHES = 20;
 const JITTER_SECONDS = 0.07;
-const RISE_SECONDS = 1;
+const RISE_SECONDS = 1.4;
+const RISE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const FARTHEST_ROWS = LOADING_STORY.length - 1;
 
 export const lettersOf = (text) => [...new Set(text.replaceAll(' ', ''))];
 
@@ -53,9 +56,9 @@ function growing() {
   const tall = (lines) => `height: calc(100cqh + ${lines} * var(--row));`;
   const rises = LOADING_STORY.slice(1).flatMap((_, index) => {
     const begins = (index + 1) * LINE_SECONDS;
-    return [`${at(begins)} { ${tall(index)} animation-timing-function: ease-in-out; }`, `${at(begins + RISE_SECONDS)} { ${tall(index + 1)} }`];
+    return [`${at(begins)} { ${tall(index)} animation-timing-function: ${RISE_EASE}; }`, `${at(begins + RISE_SECONDS)} { ${tall(index + 1)} }`];
   });
-  return `@keyframes story-grows { 0% { ${tall(0)} } ${rises.join(' ')} 100% { ${tall(LOADING_STORY.length - 1)} } }`;
+  return `@keyframes story-grows { 0% { ${tall(0)} } ${rises.join(' ')} 100% { ${tall(FARTHEST_ROWS)} } }`;
 }
 
 function styleOf(scores) {
@@ -63,6 +66,7 @@ function styleOf(scores) {
     ...scores.map((_, index) => `#story [data-score="${index}"] { --sign: score-${index}-sign; --letter: score-${index}-letter; }`),
     ...scores.flatMap((score, index) => keyframesOf(`score-${index}`, score)),
     growing(),
+    recedingKeyframes('story-recedes', FARTHEST_ROWS),
   ].join('\n');
 }
 
@@ -72,6 +76,6 @@ export async function loadingStory() {
   const look = (await readFile('src/app/loading-story.css', 'utf8')).trimEnd();
   return {
     style: `${look}\n${styleOf(writeScores(SEED, SCORES))}`,
-    markup: `<div id="story" tabindex="0" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--story-seconds:${STORY_SECONDS}s"><svg>${signs}</svg><div><u></u>${linesOf(createRng(SEED)).join('')}</div></div>`,
+    markup: `<div id="story" tabindex="0" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--story-seconds:${STORY_SECONDS}s;--farthest:${FARTHEST_ROWS}"><svg>${signs}</svg><div><u></u>${linesOf(createRng(SEED)).join('')}</div></div>`,
   };
 }

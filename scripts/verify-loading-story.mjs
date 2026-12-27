@@ -70,7 +70,7 @@ const linesSeen = (page) => page.evaluate(() => {
   const isSeen = (part) => getComputedStyle(part).opacity === '1';
   return [...document.querySelectorAll('#story p > span')].filter((line) => [...line.querySelectorAll('svg, b')].some(isSeen)).map((line) => {
     const { left, right, top, bottom } = line.getBoundingClientRect();
-    return { text: line.textContent, left, aside: (left + right - innerWidth) / 2, down: (top + bottom - innerHeight) / 2, opacity: Number(getComputedStyle(line).opacity) };
+    return { text: line.textContent, left, top, bottom, aside: (left + right - innerWidth) / 2, down: (top + bottom - innerHeight) / 2, opacity: Number(getComputedStyle(line).opacity) };
   });
 });
 
@@ -85,7 +85,8 @@ async function readsWell(screen) {
     const newest = seen.at(-1);
     insist(newest.left >= 0, `${screen.width} wide: "${newest.text}" does not fit on one line`);
     insist(isInTheMiddle(newest), `${screen.width} wide: "${newest.text}" is ${newest.aside}, ${newest.down} pixels off the middle, at opacity ${newest.opacity}`);
-    insist(seen.slice(0, -1).every(({ opacity }) => opacity === 0.5), `${screen.width} wide: a line before "${newest.text}" is not at half`);
+    insist(seen.every(({ opacity }, at) => at === 0 || opacity > seen[at - 1].opacity), `${screen.width} wide: the lines before "${newest.text}" do not fade with distance`);
+    insist(seen.every(({ top }, at) => at === 0 || top > seen[at - 1].bottom), `${screen.width} wide: two lines touch while "${newest.text}" is told`);
   }
   await page.evaluate(() => document.getElementById('story').scrollTo({ top: 0, behavior: 'instant' }));
   await pause(SETTLES_MILLISECONDS);
