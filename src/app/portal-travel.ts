@@ -23,7 +23,7 @@ export interface PortalTravel {
   readonly beingMoved: (before: Vec3, after: Vec3) => void;
   readonly followed: (walker: WalkerState, heading: Vec3) => Followed;
   readonly catchUp: () => void;
-  readonly squeezedEye: (pose: CameraPose, seconds: number) => Vec3;
+  readonly squeezedEye: (pose: CameraPose, seconds: number, held?: number) => Vec3;
   readonly cameraMoved: (eye: Vec3, being: Vec3) => void;
   readonly inBeingSpace: (pose: CameraPose) => CameraPose;
 }
@@ -102,9 +102,10 @@ export function createPortalTravel(pairNow: () => PortalPair | null, travellers:
       const back = passageThrough(lag.exit, lag.entry);
       return { walker: carriedWalker(walker, back), heading: back.direction(heading) };
     },
-    squeezedEye: (pose, seconds) => {
+    squeezedEye: (pose, seconds, held = 1) => {
       squeeze = lag ? sub(eyeThroughOpening(lag.entry, pose.target, pose.eye), pose.eye) : scale(squeeze, Math.exp(-PORTAL.eyeReleaseRate * seconds));
       if (!lag && !emerging) squeeze = sub(besideMouths(add(pose.eye, squeeze), pose.target), pose.eye);
+      squeeze = scale(squeeze, held);
       return add(pose.eye, squeeze);
     },
     cameraMoved: (eye, being) => {

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFollowCamera } from '../src/app/follow-camera.ts';
 import { createPortalTravel } from '../src/app/portal-travel.ts';
-import { MOUTH_VIEW } from '../src/app/mouth-views.ts';
 import { lensOf, withPortals } from '../src/app/portal-views.ts';
 import type { BodyPose } from '../src/engine/body/anatomy.ts';
 import type { FigureShot, FrameView } from '../src/engine/gpu/view.ts';
@@ -116,7 +115,7 @@ function fateOf({ view, isBeyond }: Shot, part: Vec3): Fate {
   if (isStraight && chord && beyond.figure && isKept(beyond.figure.clip, part) && isKept(beyond.clip, part)) {
     const [here, there] = [pixelOf(figure.viewProjection, part), pixelOf(beyond.figure.viewProjection, part)];
     const isOnScreen = Math.max(...here.map(Math.abs)) <= 1;
-    const isAligned = [0, 1].every((axis) => Math.abs(there[axis]! * MOUTH_VIEW.spareStraight - here[axis]!) < 0.02);
+    const isAligned = [0, 1].every((axis) => Math.abs(there[axis]! * mouth.fineness - here[axis]!) < 0.02);
     if (!isOnScreen || isAligned) return 'drawn';
   }
   return isBeyond ? 'gone' : 'behind the ball';

@@ -1148,7 +1148,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     camera.look(readingEye.view(camera.pose(), simulation.book, followed.walker, { turned: controls.turned, zoom: controls.zoom }));
     input.settlePitch(camera.reach(), isMoving(followed.walker), seconds);
     if (!adventure.isSeated()) {
-      camera.aim(travel.squeezedEye(camera.pose(), seconds));
+      camera.aim(travel.squeezedEye(camera.pose(), seconds, 1 - pointOfView.atTheEyes()));
       if (arrival) camera.aim(arrival.eyeBefore(camera.pose().target, camera.pose().eye, metresSeenPast));
       travel.cameraMoved(camera.pose().eye, followed.walker.position);
     }

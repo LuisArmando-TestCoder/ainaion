@@ -2,13 +2,15 @@
 import { type BodyPose, type HandsPose } from '../engine/body/index.ts';
 import { type Ball, type FrameView, type PortalWindow, type WhiteSide } from '../engine/gpu/index.ts';
 import { add, anyPerpendicular, dot, invert, lookAt, multiply, normalize, perspectiveReversedInfinite, scale, type Vec3 } from '../engine/math/index.ts';
-import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isPassable, movedAhead, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight } from '../engine/world/index.ts';
+import { clipPlaneOf, type Crossing, doorwaysOf, flipped, footOf, inDoorway, inPortal, isPassable, movedAhead, OPEN_SPACE, opened, passageThrough, PORTAL, type Portal, type PortalPair, portalSeen, screenRegionOf, type Sight, turnedToward } from '../engine/world/index.ts';
 import { type CameraPose, carriedCamera } from './follow-camera.ts';
 import { windowIntoMouth } from './mouth-views.ts';
 
 export const NEAR = 0.05;
 const ROOM_SUN_ASIDE = 0.7;
 const WHOLE_WITHIN = 1.2;
+const JUST_OUTSIDE = 0.002;
+const DRAWN_BETWEEN_STEPS = 0.4;
 
 export interface RoomSeen extends Pick<WhiteSide, 'floor' | 'seconds'> {
   readonly holdsCamera: boolean;
@@ -102,7 +104,7 @@ function togetherView({ here: view, there }: Sides, shot: Shot, gateways: Gatewa
   const isPassing = doorway !== null && sameFace(doorway.entry, seen.entry);
   if (seen.entry.mouth !== undefined) {
     const whole = { ...lens, clip: OPEN_SPACE, ball: ballOf(seen.entry) };
-    return { ...view, clip: OPEN_SPACE, figure: whole, window: windowIntoMouth({ view: { ...view, figure: whole }, there, seen, passing: isPassing ? doorway : null, door: doorFacing(view, seen), camera: shot.camera, aspect: shot.aspect, being: view.walker, isBeingBeyond: false }) };
+    return { ...view, clip: OPEN_SPACE, figure: whole, window: windowIntoMouth({ view: { ...view, figure: whole }, there, seen, passing: isPassing ? doorway : null, door: doorFacing(view, seen), camera: shot.camera, aspect: shot.aspect, being: view.walker, isBeingBeyond: false, ownEyes: 1 - shot.ownBodyShown }) };
   }
   const window = windowThrough({ here: view, there }, shot, seen, {
     walker: isPassing ? passageThrough(seen.entry, seen.exit).point(view.walker) : view.walker,
@@ -120,7 +122,7 @@ function laggingView({ here: view, there }: Sides, shot: Shot, lag: Crossing, ga
   if (lag.entry.mouth !== undefined) {
     const middle = passageThrough(lag.entry, lag.exit).point(lag.entry.origin);
     const figure = { ...lens, clip: movedAhead(flipped(clipPlaneOf(lag.exit)), -WHOLE_WITHIN), ball: ballOf({ ...lag.entry, origin: middle }) };
-    return { ...behind, figure, window: windowIntoMouth({ view: { ...behind, figure }, there, seen: { entry: lag.entry, exit: lag.exit }, passing: null, door: lag, camera: shot.camera, aspect: shot.aspect, being: real, isBeingBeyond: true }) };
+    return { ...behind, figure, window: windowIntoMouth({ view: { ...behind, figure }, there, seen: { entry: lag.entry, exit: lag.exit }, passing: null, door: lag, camera: shot.camera, aspect: shot.aspect, being: real, isBeingBeyond: true, ownEyes: 1 - shot.ownBodyShown }) };
   }
   if (!portalSeen(lag.entry, shot.camera.eye, view.viewProjection, gateways.sight)) return behind;
   return { ...behind, window: windowThrough({ here: behind, there }, shot, lag, { walker: real, centre: real, figure: { ...lens, clip: clipPlaneOf(lag.exit) } }) };
@@ -136,7 +138,23 @@ function sidesOf(view: FrameView, room: RoomSeen | undefined): Sides {
   return room.holdsCamera ? { here: inTheRoom(view, room, false), there: view } : { here: view, there: inTheRoom(view, room, true) };
 }
 
-export function withPortals(view: FrameView, shot: Shot, gateways: Gateways): FrameView {
+function beforeTheSurface(camera: CameraPose, mouths: readonly Portal[]): CameraPose {
+  const out = mouths.reduce<Vec3>((moved, mouth) => {
+    const door = turnedToward(mouth, add(camera.eye, moved));
+    const deep = -inPortal(door, add(camera.eye, moved))[2];
+    return mouth.mouth !== undefined && deep > -JUST_OUTSIDE && deep < DRAWN_BETWEEN_STEPS ? add(moved, scale(door.normal, deep + JUST_OUTSIDE)) : moved;
+  }, [0, 0, 0]);
+  return { ...camera, eye: add(camera.eye, out), target: add(camera.target, out) };
+}
+
+function fromOwnEyes(view: FrameView, shot: Shot, { pair }: Gateways): { readonly view: FrameView; readonly shot: Shot } {
+  if (shot.ownBodyShown > 0 || !pair || !isPassable(pair)) return { view, shot };
+  const camera = beforeTheSurface(shot.camera, shot.lag ? [shot.lag.entry] : [pair.near, pair.far]);
+  return { view: { ...view, ...lensOf(camera, shot.aspect) }, shot: { ...shot, camera } };
+}
+
+export function withPortals(plain: FrameView, taken: Shot, gateways: Gateways): FrameView {
+  const { view, shot } = fromOwnEyes(plain, taken, gateways);
   const sides = sidesOf(view, gateways.room);
   return shot.lag ? laggingView(sides, shot, shot.lag, gateways) : togetherView(sides, shot, gateways);
 }

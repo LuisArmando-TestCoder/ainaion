@@ -1,7 +1,7 @@
 /** @central What has to be drawn to look into a wormhole. The look through the middle of the ball is one wide view beyond, drawn for the bent rays that need it; everything the rim gathers, from both worlds, comes from two globes: six square views around each mouth. mouth-pass.ts decides which one of these views is drawn in a frame, so a mouth never costs more than one view beyond, like any other portal. The globes stand still while somebody steps through, so the wide view opens up then and holds the whole being. While the being is close, the wide view becomes that of a flat door (`straightness`): an eye standing as far behind the other mouth as the real one stands before this one, with the land between cut away. */
 import { type FrameView, type MouthShown, type PortalWindow } from '../engine/gpu/index.ts';
 import { add, distanceBetween, invert, lookAt, type Mat4, mix, multiply, normalize, perspectiveReversedInfinite, scale, smoothstep, sub, type Vec3 } from '../engine/math/index.ts';
-import { bendingTable, clipPlaneOf, type Crossing, type FarLook, farLook, flipped, footOf, inPortal, metresAwayFrom, movedAhead, nearOpened, OPEN_SPACE, opened, openingAt, type Passage, passageThrough, PORTAL, reachOf, ringShown, straightness, WHOLE_SCREEN } from '../engine/world/index.ts';
+import { bendingTable, clipPlaneOf, type Crossing, type FarLook, farLook, flipped, footOf, inPortal, metresAwayFrom, movedAhead, nearOpened, OPEN_SPACE, opened, openingAt, type Passage, passageThrough, PORTAL, reachOf, ringShown, straightForOwnEyes, straightness, WHOLE_SCREEN } from '../engine/world/index.ts';
 import type { CameraPose } from './follow-camera.ts';
 
 export const MOUTH_VIEW = { spareStraight: 1.25, spareOpen: 1.01, near: 0.05, widest: 0.9, narrowest: 0.5, wideBelow: 3, narrowFrom: 8, spare: 1.06, whileCrossing: 1.3, crossingWithin: 1, crossingFrom: 2.5 } as const;
@@ -52,6 +52,7 @@ export interface LooksInto {
   readonly aspect: number;
   readonly being: Vec3;
   readonly isBeingBeyond: boolean;
+  readonly ownEyes: number;
 }
 
 const blended = (bent: number, straight: number, share: number): number => (share === 0 ? bent : share === 1 ? straight : bent + (Math.min(straight, 2) - bent) * share);
@@ -64,15 +65,15 @@ function straightened(look: FarLook, { point, direction }: Passage, eye: Vec3, f
 
 let table: Float32Array<ArrayBuffer> | undefined;
 
-export function windowIntoMouth({ view, there, seen, passing, door, camera, aspect, being, isBeingBeyond }: LooksInto): PortalWindow {
+export function windowIntoMouth({ view, there, seen, passing, door, camera, aspect, being, isBeingBeyond, ownEyes }: LooksInto): PortalWindow {
   table ??= bendingTable();
   const { eye, target, fieldOfView } = camera;
   const [entry, exit] = [opened(seen.entry), opened(seen.exit)];
   const radius = Math.max(entry.mouth ?? 0, 0.01);
   const beingAway = Math.min(...[entry, exit].map(({ origin }) => distanceBetween(origin, being)));
   const onward = passageThrough(door.entry, door.exit);
-  const share = straightness(door.entry, eye, isBeingBeyond ? 'beyond' : middleOf(being));
-  const opening = isBeingBeyond ? share * openingAt(metresAwayFrom(exit, middleOf(being)), metresAwayFrom(entry, eye)) : 0;
+  const share = Math.max(straightness(door.entry, eye, isBeingBeyond ? 'beyond' : middleOf(being)), ownEyes * straightForOwnEyes(metresAwayFrom(entry, eye)));
+  const opening = isBeingBeyond ? (1 - ownEyes) * share * openingAt(metresAwayFrom(exit, middleOf(being)), metresAwayFrom(entry, eye)) : 0;
   const reach = (1 - share) * reachOf(Math.min(metresAwayFrom(entry, eye), BEING_COUNTS * (beingAway - radius)));
   const span = sub(target, eye);
   const forward = add([0, 0, 0], span.map((value) => value / Math.hypot(...span)) as unknown as Vec3);

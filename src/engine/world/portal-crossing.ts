@@ -1,5 +1,5 @@
 /** @central Who gets through a door, and when. A door lets a body through as soon as its hole is wide enough for the shoulders and low enough for the feet to step over its sill. letsThrough is the only place that decides it, for every door in the world, and the hole it reads is the one that is drawn. */
-import { add, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { add, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { holeOf } from './portal-opening.ts';
 import { type Crossing, doorwaysOf, inDoorway, inOpening, inPortal, type DoorOpening, PORTAL, type Portal, type PortalPair, reachesOut, steppedThrough } from './portal.ts';
 
@@ -36,14 +36,18 @@ export function widened(held: PortalPair | null, now: PortalPair | null): Portal
 
 const waistOf = (feet: Vec3): Vec3 => add(feet, scale(normalize(feet), PORTAL.walkerMiddle));
 
+const OWN_EYES_WITHIN = 1;
+
 export function eyeLeading(pair: PortalPair, eye: Vec3, feet: Vec3): Crossing | null {
   if (!isPassable(pair)) return null;
   const waist = waistOf(feet);
-  return doorwaysOf(pair, eye).find(({ entry }) => {
+  const led = doorwaysOf(pair, eye).find(({ entry }) => {
     const ahead = inPortal(entry, eye)[2];
     const beingAhead = inPortal(entry, waist)[2];
     return inDoorway(opened(entry), waist) && inHole(entry, eye) && beingAhead > ahead && ahead > reachesOut(entry) - PORTAL.thickness && ahead <= reachesOut(entry);
-  }) ?? null;
+  });
+  const isHisOwn = distanceBetween(eye, waist) < OWN_EYES_WITHIN;
+  return (led?.entry.mouth === undefined || !isHisOwn ? led : doorwaysOf(pair, waist).find(({ entry }) => entry.origin === led.entry.origin)) ?? null;
 }
 
 function isInMouth(portal: Portal, point: Vec3): boolean {
