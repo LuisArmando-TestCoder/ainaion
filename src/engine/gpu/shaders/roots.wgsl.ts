@@ -27,6 +27,7 @@ import { standaloneWgsl } from './standalone.wgsl.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
+import { BARK_LOOK } from './jungle-bark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
@@ -59,6 +60,7 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
 export const ROOTS_LOOK = {
   stone: [0.058, 0.074, 0.086],
   seam: [0.1, 0.132, 0.15],
+  wood: { ...BARK_LOOK.wood, frays: 0.7, ridges: [0.34, 0.006], plates: [0.95, 0.022], fibres: [2.8, 0.045], greys: 0.045, relief: 0.5, alongZ: [0.3, 0.7] },
   moss: [0.024, 0.08, 0.042],
   lawn: PLATEAU_LAWN.ground,
   tips: PLATEAU_LAWN.tips,
@@ -310,12 +312,26 @@ fn fibresAt(p: vec3f, close: f32) -> f32 {
   return cords * cords * 1.1 + threads * threads * 0.5 * close;
 }
 
-fn reliefAt(p: vec3f, close: f32) -> f32 {
-  let bent = p + (grainAt(p * 0.013) - 0.5) * vec3f(5.0, 2.0, 5.0);
-  let beds = grainAt(bent * vec3f(0.018, 0.075, 0.018));
-  let bowed = p.zxy + (grainAt(p * 0.05) - 0.5) * vec3f(3.0, 4.0, 2.0);
-  let runs = grainAt(bowed * vec3f(0.12, 0.09, 0.016));
-  return beds * 0.5 + fibresAt(p, close) + grainAt(p * 0.031 + 0.4) * 0.4 + (runs * 0.34 + grainAt(bowed * vec3f(0.23, 0.31, 0.17)) * 0.16) * close;
+fn grainedAlong(q: vec3f, close: f32) -> f32 {
+  let frayed = q + (grainAt(q * vec3f(0.04, 0.04, 0.006)) - 0.5) * vec3f(${f(ROOTS_LOOK.wood.frays)}, ${f(ROOTS_LOOK.wood.frays)}, 0.0);
+  let ridge = 1.0 - abs(2.0 * grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[0])}, ${f(ROOTS_LOOK.wood.ridges[1])})) - 1.0);
+  if (close <= 0.0) {
+    return ridge * ridge + 0.4;
+  }
+  let plate = 1.0 - abs(2.0 * grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[0])}, ${f(ROOTS_LOOK.wood.plates[1])}) + 0.3) - 1.0);
+  let fibre = grainAt(frayed * vec3f(${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[0])}, ${f(ROOTS_LOOK.wood.fibres[1])}) + 0.7);
+  return ridge * ridge + mix(0.4, plate * 0.55 + fibre * 0.3, close);
+}
+
+fn reliefAt(p: vec3f, alongZ: f32, close: f32) -> f32 {
+  var wood = 0.0;
+  if (alongZ < 0.99) {
+    wood += grainedAlong(p.zyx, close) * (1.0 - alongZ);
+  }
+  if (alongZ > 0.01) {
+    wood += grainedAlong(p, close) * alongZ;
+  }
+  return wood + grainAt(p * 0.031 + 0.4) * 0.5 + 0.1;
 }
 
 @fragment
@@ -334,18 +350,19 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let close = 1.0 - smoothstep(12.0, 55.0, away);
   let smoothed = normalize(in.normal);
   var n = smoothed;
-  let relief = reliefAt(in.local, close);
+  let alongZ = smoothstep(${f(ROOTS_LOOK.wood.alongZ[0])}, ${f(ROOTS_LOOK.wood.alongZ[1])}, smoothed.x * smoothed.x / (smoothed.x * smoothed.x + smoothed.z * smoothed.z + 0.04));
+  let relief = reliefAt(in.local, alongZ, close);
   if (close > 0.0) {
     let e = 0.09 + away * 0.006;
-    let slope = vec3f(reliefAt(in.local + vec3f(e, 0.0, 0.0), close), reliefAt(in.local + vec3f(0.0, e, 0.0), close), reliefAt(in.local + vec3f(0.0, 0.0, e), close)) - relief;
-    n = normalize(smoothed - (slope - smoothed * dot(slope, smoothed)) / e * 0.42 * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
+    let slope = vec3f(reliefAt(in.local + vec3f(e, 0.0, 0.0), alongZ, close), reliefAt(in.local + vec3f(0.0, e, 0.0), alongZ, close), reliefAt(in.local + vec3f(0.0, 0.0, e), alongZ, close)) - relief;
+    n = normalize(smoothed - (slope - smoothed * dot(slope, smoothed)) / e * ${f(ROOTS_LOOK.wood.relief)} * close * (1.0 - 0.8 * smoothstep(0.5, 0.85, smoothed.y)));
   }
   let ragged = (relief - 1.1) * 0.34;
   let salt = smoothstep(0.35, 0.65, saltAt(in.local.xz) + (grainAt(in.local * 0.11) - 0.5) * 0.3) * smoothstep(${f(GORGE.rim - 6)}, ${f(GORGE.rim - 2.5)}, in.local.y);
   let green = (1.0 - salt) * smoothstep(${f(ROOTS_LOOK.mossFrom)}, ${f(ROOTS_LOOK.mossTo)}, smoothed.y + ragged);
   let level = smoothstep(0.8, 0.93, smoothed.y + ragged * 0.3);
   let speckle = (grainAt(in.local * 0.9) * 0.5 + grainAt(in.local.zxy * 2.7 + 0.2) * 0.5) * close + 0.5 * (1.0 - close);
-  let stone = mix(${vec3([...ROOTS_LOOK.stone])}, ${vec3([...ROOTS_LOOK.seam])}, smoothstep(0.9, 1.5, relief));
+  let stone = mix(${vec3([...ROOTS_LOOK.wood.deep])}, mix(${vec3([...ROOTS_LOOK.wood.lit])}, ${vec3([...ROOTS_LOOK.wood.grey])}, smoothstep(0.35, 0.75, grainAt(in.local * ${f(ROOTS_LOOK.wood.greys)}))), smoothstep(0.55, 1.75, relief)) * 1.05;
   let plants = turfAt(in.local, level, speckle);
   let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;

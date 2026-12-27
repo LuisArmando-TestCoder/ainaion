@@ -10,7 +10,7 @@ import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
 import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
-import { ROOTS, type Spot } from '../src/engine/world/roots/root-plan.ts';
+import { ROOTS, spans, type Spot } from '../src/engine/world/roots/root-plan.ts';
 import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
 import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
@@ -170,6 +170,12 @@ test('the skin has no open seam: wherever one piece of it ends, a hem goes down 
   const open = loose.filter(([from, to]) => !deep(from) && !deep(to));
   assert.equal(solid.parts!.at(-1)!.rank, -1);
   assert.ok(loose.length > 1000 && open.length === 0, `${open.length} of ${loose.length} loose edges lie open at the skin`);
+});
+
+test('when the great spans find no room, the plan says so instead of trying for ever', () => {
+  const everywhere = { kind: 'way', lawn: undefined, points: Array.from({ length: 4000 }, (_, index) => ({ at: [0, -100 + (index % 40) * 7, -260 + Math.floor(index / 40) * 9] as Spot, girth: 1 })) } as const;
+  let turn = 0;
+  assert.throws(() => spans(() => (turn = (turn * 16807 + 11) % 2147483647) / 2147483647, [everywhere], shape.plan.pass), /great spans found room/);
 });
 
 test('a place in the roots goes out to the world and back unchanged', () => {

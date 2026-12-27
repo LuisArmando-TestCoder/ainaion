@@ -39,7 +39,7 @@ import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: 125, wholeOutside: 280, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
+export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: 125, wholeOutside: 280, afarLaps: 42, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
 
 const [LEAST, MOST] = [ROOT_STONE.bounds.min, ROOT_STONE.bounds.max];
 const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] + MOST[2]) / 2] as Vec3, radius: Math.hypot(MOST[0] - LEAST[0], MOST[2] - LEAST[2]) / 2 } as const;
@@ -263,7 +263,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
           triangles += tile.count / 3;
         }
       };
-      drawPieces(shown.afar, (tile) => distanceBetween(tile.centre, eye) >= (isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole) && !isPainted(tile));
+      drawPieces(shown.afar, (tile) => distanceBetween(tile.centre, eye) >= (isOutside(tile) ? ROOTS_SEEN.wholeOutside : ROOTS_SEEN.whole) - ROOTS_SEEN.afarLaps && !isPainted(tile));
       drawPieces(shown.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
       triangles += shown.jungle.draw(pass, eye, planes);
       triangles += floating.draw(pass, eye, planes);

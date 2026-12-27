@@ -27,7 +27,7 @@ export const ROOTS = {
   hall: { from: 26, to: 214, half: 17, tall: 46, every: 17, girth: [2.6, 4.4], sinks: 7 },
   bowl: { along: 70, from: 54, to: 150, rises: 52, steep: 1.7 },
   end: 219,
-  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7, clearOfWays: 12, clearOfPass: 42 },
+  spans: { count: 54, girth: 4.8, along: [-240, 560], low: -92, high: 150, drifts: 80, rises: 70, inWall: 9, step: 7, clearOfWays: 12, clearOfPass: 42, triesEach: 40 },
 } as const;
 
 export interface RootPoint {
@@ -282,12 +282,13 @@ function wallAt(side: number, y: number, z: number): number | undefined {
   return side * stone;
 }
 
-function spans(dice: Dice, ways: readonly Root[], pass: Spot): Root[] {
-  const { count, girth, along, low, high, drifts, rises, inWall, step, clearOfWays, clearOfPass } = ROOTS.spans;
+export function spans(dice: () => number, ways: readonly Root[], pass: Spot): Root[] {
+  const { count, triesEach, girth, along, low, high, drifts, rises, inWall, step, clearOfWays, clearOfPass } = ROOTS.spans;
   const walked = ways.flatMap(({ points }) => points.map(({ at }) => at));
   const isClear = ({ at }: RootPoint): boolean => apartFrom(at, pass) > clearOfPass && walked.every((spot) => apartFrom(at, spot) > clearOfWays);
   const made: Root[] = [];
-  while (made.length < count) {
+  for (let tries = 0; made.length < count; tries++) {
+    if (tries >= count * triesEach) throw new Error(`only ${made.length} of ${count} great spans found room clear of the ways after ${tries} tries`);
     const side = dice() < 0.5 ? -1 : 1;
     const [fromZ, fromY] = [between(along, dice()), between([low, high], dice())];
     const [toZ, toY] = [fromZ + (2 * dice() - 1) * drifts, Math.max(low, Math.min(high, fromY + (2 * dice() - 1) * rises))];

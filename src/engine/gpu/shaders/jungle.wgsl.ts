@@ -2,6 +2,7 @@
 import { makesRoomWgsl, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
 import { GROUND_SAMPLES, JUNGLE_LAND } from '../../world/roots/jungle.ts';
+import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK, BARK_WGSL } from './jungle-bark.wgsl.ts';
 import { FOLIAGE, FOLIAGE_WGSL } from './jungle-light.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
@@ -34,6 +35,7 @@ const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${
 
 export const JUNGLE_WGSL = `
 ${ROOTS_COMMON_WGSL}
+${SIGHT_VEIL_WGSL}
 ${FOLIAGE_WGSL}
 ${BARK_WGSL}
 struct PlantIn {
@@ -132,7 +134,7 @@ fn caneSwell(ring: f32) -> f32 {
 
 @fragment
 fn plantFragment(in: PlantOut) -> @location(0) vec4f {
-  if (cutAway(in.world)) {
+  if (cutAway(in.world) || hidesBeing(in.local, roots.eye.xyz, roots.being.xyz, vec3f(0.0, 1.0, 0.0), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0);
   }

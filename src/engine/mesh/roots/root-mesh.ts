@@ -6,7 +6,7 @@ import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 
-export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 1.25, crumb: 7000, skirt: 2.4 } as const;
+export const ROOT_MESH = { voxel: 1.75, farVoxel: 3.5, afar: { voxel: 3.5, crumb: 500, outside: 7 }, farCrumb: 60, laps: 10, ownsFrom: 3.5, rooms: { voxel: 1.25, round: 9, laps: 4.5, ownsFrom: 2.5, lattice: -44, crumb: 60 }, cells: 15, coarse: 3, looksNear: 2, crumb: 7000, skirt: 2.4 } as const;
 
 const NOWHERE = { min: [0, 0, 0], max: [0, 0, 0] } as const;
 const EVERYWHERE = { min: [-Infinity, -Infinity, -Infinity], max: [Infinity, Infinity, Infinity] } as const;

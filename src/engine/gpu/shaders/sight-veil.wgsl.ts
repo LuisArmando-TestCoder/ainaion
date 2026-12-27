@@ -1,0 +1,32 @@
+/** @central Whatever stands between the eye and the being thins out in dots, so the being is never lost behind a plant. One formula for every growth that may hide the being: it gives the share of a place that is kept, one away from the line of sight and nought on it, and the caller throws away the pixels whose dot is above that share. The line runs from the eye to the being's body, from the feet to the head, and whatever touches the lens itself thins out too. */
+import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
+import { f } from './wgsl-values.ts';
+
+export const SIGHT_VEIL = {
+  wide: 0.55,
+  clearsBy: 1.5,
+  body: [0.1, 1.75],
+  chest: 0.95,
+  before: 0.96,
+  goneByLens: 0.35,
+  clearOfLens: 1.3,
+} as const;
+
+export const SIGHT_VEIL_WGSL = `
+${INTERLEAVED_WGSL}
+fn sightKeeps(place: vec3f, eye: vec3f, feet: vec3f, up: vec3f) -> f32 {
+  let toFeet = feet - eye;
+  let away = place - eye;
+  let middle = toFeet + up * ${f(SIGHT_VEIL.chest)};
+  let toward = away / max(dot(away, middle) / max(dot(middle, middle), 1e-3), 0.05);
+  let way = toFeet + up * clamp(dot(toward - toFeet, up), ${f(SIGHT_VEIL.body[0])}, ${f(SIGHT_VEIL.body[1])});
+  let share = dot(away, way) / max(dot(way, way), 1e-3);
+  let aside = length(away - way * clamp(share, 0.0, 1.0));
+  let opened = select(1.0, smoothstep(${f(SIGHT_VEIL.wide)}, ${f(SIGHT_VEIL.clearsBy)}, aside), share > 0.0 && share < ${f(SIGHT_VEIL.before)});
+  return opened * smoothstep(${f(SIGHT_VEIL.goneByLens)}, ${f(SIGHT_VEIL.clearOfLens)}, length(away));
+}
+
+fn hidesBeing(place: vec3f, eye: vec3f, feet: vec3f, up: vec3f, pixel: vec2f, frameIndex: f32) -> bool {
+  return sightKeeps(place, eye, feet, up) < interleaved(pixel, frameIndex % 64.0);
+}
+`;
