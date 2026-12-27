@@ -14,6 +14,8 @@ import { SKY_FRAME } from '../world/sky.ts';
 import { sunThroughAir } from '../world/sky-light.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
+import { SALAR } from '../world/roots/gorge.ts';
+import { ALOFT } from '../world/roots/surface-light.ts';
 import { planRoots } from '../world/roots/root-plan.ts';
 import { CARVING } from '../world/roots/carving.ts';
 import type { RootsSeen, RootsView } from '../world/roots/root-view.ts';
@@ -26,6 +28,7 @@ import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
 import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
+import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
 import type { WorldResources } from './world-resources.ts';
 
@@ -44,6 +47,7 @@ export interface RootsPass {
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen) => number;
   readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
   readonly drawOpeningMist: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined) => void;
+  readonly mirrorIn: (held: MirrorHeld | undefined) => void;
   readonly forget: (scene: SceneTargets) => void;
 }
 
@@ -72,7 +76,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   let carvedRevision = -1;
   const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
-  const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
+  const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
   const [stoneModule, grassModule, airModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms))], ['root grass', ROOTS_GRASS_WGSL], ['root air', ROOTS_AIR_WGSL]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule];
   const depthStencil: GPUDepthStencilState = { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' };
   const stone = renderPipeline(device, {
@@ -136,12 +140,15 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     fragment: { module: airModule, entryPoint: 'openingFragment', targets: [{ format: SCENE_FORMAT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
     primitive: { topology: 'triangle-list' },
   });
-  const screens = new WeakMap<SceneTargets, GPUBindGroup>();
+  const blank = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'no mirror', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+  const noMirror = { picture: blank(SCENE_FORMAT), depth: blank(DEPTH_FORMAT) };
+  let mirrored: MirrorHeld | undefined;
+  const screens = new WeakMap<SceneTargets, { readonly group: GPUBindGroup; readonly mirrored: MirrorHeld | undefined }>();
   const screenOf = (scene: SceneTargets): GPUBindGroup => {
     const known = screens.get(scene);
-    if (known) return known;
-    const group = device.createBindGroup({ label: 'root air', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: luts.transmittance.createView() }, { binding: 3, resource: luts.multiScattering.createView() }, { binding: 4, resource: luts.sampler }] });
-    screens.set(scene, group);
+    if (known && known.mirrored === mirrored) return known.group;
+    const group = device.createBindGroup({ label: 'root air', layout: screenLayout, entries: [{ binding: 0, resource: scene.color.createView() }, { binding: 1, resource: scene.depth.createView() }, { binding: 2, resource: luts.transmittance.createView() }, { binding: 3, resource: luts.multiScattering.createView() }, { binding: 4, resource: luts.sampler }, { binding: 5, resource: (mirrored?.picture ?? noMirror.picture).createView() }, { binding: 6, resource: (mirrored?.scene.depth ?? noMirror.depth).createView() }] });
+    screens.set(scene, { group, mirrored });
     return group;
   };
   const filled = (bytes: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer => {
@@ -157,6 +164,9 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
 
   return {
     isFilled: () => shown !== undefined,
+    mirrorIn: (held) => {
+      mirrored = held;
+    },
     forget: (scene) => screens.delete(scene),
     fill: ({ vertices, skin, tiles, signs, writing: laid, strands, afar, jungle: sown }) => {
       const signed = new Int8Array(vertices);
@@ -211,6 +221,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && (isOutside(tile) || distanceBetween(tile.centre, eye) < ROOTS_SEEN.whole) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
+      if (smoothstep(...ALOFT, eye[1] - SALAR.level) > ROOTS_LOOK.far.solidsUntil) return floating.draw(pass, eye, planes);
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');

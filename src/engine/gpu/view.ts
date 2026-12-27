@@ -98,6 +98,7 @@ export interface FrameView {
 export interface MirrorSeen {
   readonly isMirrored: boolean;
   readonly share: number;
+  readonly radius?: number | undefined;
 }
 
 export interface WhiteSide {

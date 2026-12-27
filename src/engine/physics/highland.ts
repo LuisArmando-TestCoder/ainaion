@@ -9,7 +9,7 @@ import type { Sight } from '../world/voxel-sight.ts';
 import type { Caverns, Underground } from './caverns.ts';
 import type { Ground, WalkerState } from './walker.ts';
 
-export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, canopy: 215, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -146,6 +146,7 @@ export function createHighland(space: RootSpace): Highland {
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;
+          if (y > HIGHLAND.canopy && b[1] >= y) return 1;
           if (trunks.holds([a[0] + (b[0] - a[0]) * share, y, a[2] + (b[2] - a[2]) * share])) return (step - 1) / steps;
           if (ground.storeys(a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share).some(({ bottom, top }) => y > bottom && y < top)) return (step - 1) / steps;
         }

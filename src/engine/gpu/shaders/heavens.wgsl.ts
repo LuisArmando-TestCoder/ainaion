@@ -6,22 +6,8 @@ import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
 import { f } from './wgsl-values.ts';
 
-export const LUT_BINDINGS_WGSL = `
-@group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var sceneDepth: texture_depth_2d;
-@group(0) @binding(2) var transmittanceLut: texture_2d<f32>;
-@group(0) @binding(3) var multiScatteringLut: texture_2d<f32>;
-@group(0) @binding(4) var lutSampler: sampler;
-`;
-
-export const HEAVENS_WGSL = `
-const STAR_GAIN = 1.0;
+export const STARS_WGSL = `
 const STAR_CELLS = 260.0;
-${AURORA_WGSL}
-${SATURN_WGSL}
-${RUBBLE_WGSL}
-${SATURN_SKY_WGSL}
-${BLACK_HOLE_WGSL}
 fn stars(direction: vec3f) -> vec3f {
   let cell = vec3i(floor(direction * STAR_CELLS));
   let h = hash3(cell, 99u);
@@ -40,7 +26,24 @@ fn stars(direction: vec3f) -> vec3f {
   let tint = mix(vec3f(0.8, 0.85, 1.0), vec3f(1.0, 0.9, 0.75), f32((h >> 16u) & 0xffu) / 255.0);
   return tint * brightness * brightness * point;
 }
+`;
 
+export const LUT_BINDINGS_WGSL = `
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var sceneDepth: texture_depth_2d;
+@group(0) @binding(2) var transmittanceLut: texture_2d<f32>;
+@group(0) @binding(3) var multiScatteringLut: texture_2d<f32>;
+@group(0) @binding(4) var lutSampler: sampler;
+`;
+
+export const HEAVENS_WGSL = `
+const STAR_GAIN = 1.0;
+${AURORA_WGSL}
+${SATURN_WGSL}
+${RUBBLE_WGSL}
+${SATURN_SKY_WGSL}
+${BLACK_HOLE_WGSL}
+${STARS_WGSL}
 fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   let hit = raySphere(origin - frame.moon.xyz, direction, frame.moon.w);
   if (hit.x < 0.0 || hit.x > 1e8) {

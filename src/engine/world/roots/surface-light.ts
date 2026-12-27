@@ -1,11 +1,13 @@
 /** @central What the light of the planetoid needs to know about a pair of eyes: how open the sky is over them, how much salt lies round them, and how high they stand above the plateau. With it the finish and the midnight look treat the planetoid like any other land. */
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { LandShares } from '../midnight-look.ts';
-import { GORGE, plainAt, saltShare } from './gorge.ts';
+import { GORGE, plainAt, SALAR, saltShare } from './gorge.ts';
 import { planRoots, type Spot } from './root-plan.ts';
 import { distanceBetween } from '../../math/vec3.ts';
 
 export const SURFACE_LIGHT = { opensFrom: 110, opensTo: 14, saltAsWater: 0.7 } as const;
+
+export const ALOFT = [500, 3000] as const;
 
 export interface SurfaceLight {
   readonly open: number;
@@ -17,11 +19,13 @@ export interface SurfaceLight {
 
 const HOLLOWS = planRoots().hollows;
 
+export const overFilm = ([x, y, z]: Spot): Spot => [x, 2 * SALAR.level - y, z];
+
 export function surfaceLight(eye: Spot): SurfaceLight {
   const [x, y, z] = eye;
   const { opensFrom, opensTo, saltAsWater } = SURFACE_LIGHT;
   const open = smoothstep(GORGE.rim - opensFrom, GORGE.rim - opensTo, y);
   const outdoors = HOLLOWS.reduce((least, { heart, radius }) => Math.min(least, smoothstep(radius * 0.6, radius * 1.1, distanceBetween(heart, eye))), 1);
   const salt = saltShare(x, z) * smoothstep(GORGE.rim - GORGE.lip, GORGE.rim, y);
-  return { open, outdoors, salt, metresUp: Math.max(0, y - plainAt(x, z)), lands: { meadow: 1 - salt, water: salt * saltAsWater, snow: salt * (1 - saltAsWater), sand: 0, rock: 0 } };
+  return { open, outdoors: outdoors * (1 - smoothstep(...ALOFT, y - SALAR.level)), salt, metresUp: Math.max(0, y - plainAt(x, z)), lands: { meadow: 1 - salt, water: salt * saltAsWater, snow: salt * (1 - saltAsWater), sand: 0, rock: 0 } };
 }

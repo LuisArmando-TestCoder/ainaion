@@ -4,12 +4,15 @@ import { invert, type Mat4, mirrorOver, multiply } from '../math/mat4.ts';
 import { add, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../world/noise.ts';
 import { metresFromSaltFlat, SALT_FLAT, saltFlatOf } from '../world/salt-flat.ts';
+import { SALAR } from '../world/roots/gorge.ts';
+import type { Spot } from '../world/roots/root-plan.ts';
+import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { PLANET, TERRAIN } from '../world/terrain-params.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import { SALT_MIRROR } from './shaders/salt-mirror.wgsl.ts';
 import type { FrameView, PassName } from './view.ts';
 
-export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240 } as const;
+export const MIRROR_SEEN = { fullBelow: 60, goneBy: 120, forgetsAfter: 240, ashore: [60, 130] } as const;
 
 export const MIRRORED: ReadonlySet<PassName> = new Set(['fog', 'terrain', 'trees', 'rocks', 'figure', 'creatures', 'wendigo', 'giants', 'boats', 'mountain works', 'glider', 'held book', 'great ship', 'sky', 'glow tree', 'whales', 'ships', 'composite', 'nightwings', 'medusas', 'plumes', 'embers', 'brea']);
 
@@ -27,24 +30,33 @@ export function mirrorShare(view: Pick<FrameView, 'camera' | 'viewProjection' | 
   return 1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above);
 }
 
+const VOLUNA_FILM = ROOT_SPACE.radius + SALAR.level + SALAR.film;
+
+export function volunaMirror([x, y, z]: Spot): { readonly share: number; readonly radius: number } {
+  const above = y - SALAR.level - SALAR.film;
+  const ashore = Math.max(SALAR.from - z, -x, 0);
+  const share = above <= 0 ? 0 : (1 - smoothstep(MIRROR_SEEN.fullBelow, MIRROR_SEEN.goneBy, above)) * (1 - smoothstep(...MIRROR_SEEN.ashore, ashore));
+  return { share, radius: VOLUNA_FILM };
+}
+
 export interface MirrorLens {
   readonly viewProjection: Mat4;
   readonly inverseViewProjection: Mat4;
   readonly camera: Vec3;
 }
 
-export function mirrorLens({ viewProjection, camera }: Pick<FrameView, 'viewProjection' | 'camera'>): MirrorLens {
+export function mirrorLens({ viewProjection, camera }: Pick<FrameView, 'viewProjection' | 'camera'>, radius: number = SEA_RADIUS): MirrorLens {
   const up = normalize(camera);
   const wide = SALT_MIRROR.widens;
   const turned = new Float32Array([-wide, 0, 0, 0, 0, wide, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  const lens = multiply(turned, multiply(viewProjection, mirrorOver(up, SEA_RADIUS)));
-  return { viewProjection: lens, inverseViewProjection: invert(lens), camera: add(camera, scale(up, 2 * (SEA_RADIUS - dot(up, camera)))) };
+  const lens = multiply(turned, multiply(viewProjection, mirrorOver(up, radius)));
+  return { viewProjection: lens, inverseViewProjection: invert(lens), camera: add(camera, scale(up, 2 * (radius - dot(up, camera)))) };
 }
 
 export function mirroredView(view: FrameView): FrameView {
-  const lens = mirrorLens(view);
+  const lens = mirrorLens(view, view.mirror?.radius);
   const isOwnLens = view.figure?.viewProjection === view.viewProjection;
-  return { ...view, ...lens, figure: isOwnLens && view.figure ? { ...lens, clip: view.clip } : undefined, ownBodyShown: 1, window: undefined, portals: [], mirror: { isMirrored: true, share: 0 } };
+  return { ...view, ...lens, figure: isOwnLens && view.figure ? { ...lens, clip: view.clip } : undefined, ownBodyShown: 1, window: undefined, portals: [], mirror: { isMirrored: true, share: 0, radius: view.mirror?.radius } };
 }
 
 export interface MirrorHeld {

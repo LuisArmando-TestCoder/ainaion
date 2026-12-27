@@ -37,38 +37,11 @@ fn filmWet(column: f32, facing: f32) -> f32 {
 }
 `;
 
-export const SALT_BED_WGSL = `
-${SHARE_WGSL}
-fn saltUnderFilm(p: vec3f, direction: vec3f, bed: vec3f, column: f32, sun: vec3f) -> vec3f {
-  let up = normalize(p);
-  let facing = max(-dot(direction, up), 0.0);
-  let salt = bed * ${f(M.wetSalt)} * ${vec3(M.waterTint)};
-  let share = filmShare(facing);
-  let guessed = share * (1.0 - frame.mirror.z) / (1.0 - share * frame.mirror.z + 1e-4);
-  return mix(bed, mix(salt, unseenSky(p, reflect(direction, up), sun), guessed), filmWet(column, facing));
-}
-`;
-
-export function saltFilmWgsl(seed: number): string {
-  return `
-${commonWgsl(seed)}
-${LUT_BINDINGS_WGSL}
-${EVENING_SKY_WGSL}
-@group(0) @binding(5) var sceneColor: texture_2d<f32>;
-@group(0) @binding(6) var skyLight: texture_2d<f32>;
-@group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
-@group(0) @binding(9) var mirrorPicture: texture_2d<f32>;
-@group(0) @binding(10) var mirrorDepth: texture_depth_2d;
-${SCREEN_WGSL}
-${SEA_WGSL}
-${saltFlatWgsl(seed)}
-${SKY_AT_WGSL}
-${RINGS_WGSL}
-${SHARE_WGSL}
+export const mirroredRayWgsl = (radius: string): string => `
 const MIRROR_WIDENS = ${f(M.widens)};
 
 fn overMirror(p: vec3f, up: vec3f) -> vec3f {
-  return p - 2.0 * (dot(p, up) - SEA_RADIUS) * up;
+  return p - 2.0 * (dot(p, up) - ${radius}) * up;
 }
 
 fn mirrorPlace(p: vec3f, up: vec3f) -> vec2f {
@@ -121,6 +94,37 @@ fn mirroredAlong(p: vec3f, toward: vec3f) -> vec3f {
   let place = mirrorPlace(p + toward * far, up);
   return textureSampleLevel(mirrorPicture, lutSampler, clamp(place, vec2f(0.001), vec2f(0.999)), 0.0).rgb;
 }
+`;
+
+export const SALT_BED_WGSL = `
+${SHARE_WGSL}
+fn saltUnderFilm(p: vec3f, direction: vec3f, bed: vec3f, column: f32, sun: vec3f) -> vec3f {
+  let up = normalize(p);
+  let facing = max(-dot(direction, up), 0.0);
+  let salt = bed * ${f(M.wetSalt)} * ${vec3(M.waterTint)};
+  let share = filmShare(facing);
+  let guessed = share * (1.0 - frame.mirror.z) / (1.0 - share * frame.mirror.z + 1e-4);
+  return mix(bed, mix(salt, unseenSky(p, reflect(direction, up), sun), guessed), filmWet(column, facing));
+}
+`;
+
+export function saltFilmWgsl(seed: number): string {
+  return `
+${commonWgsl(seed)}
+${LUT_BINDINGS_WGSL}
+${EVENING_SKY_WGSL}
+@group(0) @binding(5) var sceneColor: texture_2d<f32>;
+@group(0) @binding(6) var skyLight: texture_2d<f32>;
+@group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
+@group(0) @binding(9) var mirrorPicture: texture_2d<f32>;
+@group(0) @binding(10) var mirrorDepth: texture_depth_2d;
+${SCREEN_WGSL}
+${SEA_WGSL}
+${saltFlatWgsl(seed)}
+${SKY_AT_WGSL}
+${RINGS_WGSL}
+${SHARE_WGSL}
+${mirroredRayWgsl('SEA_RADIUS')}
 
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {

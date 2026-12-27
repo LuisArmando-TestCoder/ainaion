@@ -7,7 +7,7 @@ import { RIFT } from './rift.ts';
 import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
-export const ROOT_SPACE = { radius: 4600, room: 190 } as const;
+export const ROOT_SPACE = { radius: 4600, room: 190, sky: 26000 } as const;
 
 export interface RiftSite {
   readonly foot: Vec3;

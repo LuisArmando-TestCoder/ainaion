@@ -4,7 +4,7 @@ import type { Way } from '../ways.ts';
 import type { LineModel } from './line-models.ts';
 
 const WAY_PICTURES = { last: 'key portal', garden: 'place garden', wood: 'place wood', sand: 'place sand', snow: 'place snow', canyon: 'place canyon', mountain: 'place mountain', temple: 'place temple', sierra: 'place sierra', water: 'place boat', tree: 'place tree' } as const satisfies Record<Way, string>;
-const SLIDE_PICTURES = { ainaion: 'picture world', land: 'place wood', built: 'place garden', living: 'place monster', time: 'hour dusk', world: 'cheat wind', speed: 'picture speedometer', keys: 'key jump' } as const;
+const SLIDE_PICTURES = { ainaion: 'picture world', land: 'place wood', voluna: 'place jungle', built: 'place garden', living: 'place monster', time: 'hour dusk', world: 'cheat wind', speed: 'picture speedometer', keys: 'key jump' } as const;
 
 export function menuPictures(models: ReadonlyMap<string, LineModel>): PictureGroups {
   const groups: Record<string, Record<string, LineModel>> = {};

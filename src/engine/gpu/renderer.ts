@@ -26,7 +26,7 @@ import type { CaveLoad } from '../mesh/cave/cave-load.ts';
 import type { CaveView } from '../world/cave/cave-view.ts';
 import type { RootLoad } from '../mesh/roots/root-load.ts';
 import type { RootsView } from '../world/roots/root-view.ts';
-import { surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
+import { overFilm, surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf } from './mountain-works-pass.ts';
@@ -267,7 +267,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('lightTint', [...impression.light, impression.veil]);
     put('shadeTint', [...impression.shade, impression.snow]);
     const among = hasArrived('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
-    const midnight = among ? rootsMidnight(surfaceLight(among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
+    const midnight = among ? rootsMidnight(surfaceLight(view.mirror?.isMirrored ? overFilm(among.eye) : among.eye), view) : midnightOver(view.camera, view.centre, view.sun, planet.seed);
     put('midnightDark', [...midnight.dark, midnight.strength * (1 - shareInHall(shrines, view.camera))]);
     put('midnightMiddle', [...midnight.middle, midnight.flare]);
     put('midnightPale', [...midnight.pale, 0]);
@@ -306,7 +306,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('windEast', [...view.windAnchor.east, 0]);
     put('clip', view.clip);
     put('dug', [...view.dug.origin, view.dug.windowCells]);
-    put('mirror', [view.mirror?.isMirrored ? 1 : 0, SEA_RADIUS, view.mirror?.share ?? 0, 0]);
+    put('mirror', [view.mirror?.isMirrored ? 1 : 0, view.mirror?.radius ?? SEA_RADIUS, view.mirror?.share ?? 0, 0]);
     device.queue.writeBuffer(world.frame, 0, frameData);
   };
 

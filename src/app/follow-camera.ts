@@ -1,7 +1,7 @@
 import { CAMERA_PROFILES, type CameraPose, createCameraRig, createCameraStack, DISTANCE_UNIT, type PitchReach, pitchReach } from '../engine/camera/index.ts';
 import { add, normalize, scale, type Vec3 } from '../engine/math/index.ts';
 import { type WalkerState } from '../engine/physics/index.ts';
-import { type Passage, PLANET, type Sight } from '../engine/world/index.ts';
+import { type Passage, PLANET, ROOT_SPACE, type Sight } from '../engine/world/index.ts';
 
 export type { CameraPose };
 
@@ -36,6 +36,8 @@ const zoomAbovePlanet = (radiiAboveGround: number): number => (PLANET.radius * r
 export const FARTHEST_ZOOM = zoomAbovePlanet(3.2);
 export const NEAREST_ZOOM = 0.5;
 const SPACE_ENTER_ZOOM = 12;
+const VOLUNA_ZOOMS_BY = (ROOT_SPACE.radius / PLANET.radius) * 0.9;
+export const zoomOverVoluna = (zoom: number): number => (zoom <= SPACE_ENTER_ZOOM ? zoom : SPACE_ENTER_ZOOM + (zoom - SPACE_ENTER_ZOOM) * VOLUNA_ZOOMS_BY);
 const AIRBORNE_SECONDS = 0.25;
 const LANDING_SECONDS = 0.7;
 const ZOOM_RATE = 0.9;

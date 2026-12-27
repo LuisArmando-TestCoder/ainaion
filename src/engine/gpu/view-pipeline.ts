@@ -12,7 +12,7 @@ import type { FinishPass, FinishShot } from './finish-pass.ts';
 import { isReady, partLater } from './late-pipeline.ts';
 import type { LampLightPass } from './lamp-light-pass.ts';
 import type { HaloPass } from './halo-pass.ts';
-import { createSaltMirror, MIRRORED, mirroredView, mirrorShare } from './salt-mirror.ts';
+import { createSaltMirror, MIRRORED, mirroredView, mirrorShare, volunaMirror } from './salt-mirror.ts';
 import type { FigurePass } from './figure-pass.ts';
 import type { WendigoPass } from './wendigo-pass.ts';
 import type { BreaPass } from './brea-pass.ts';
@@ -431,7 +431,25 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (beyond) roots.drawOpeningMist(encoder(), scene, output, region);
     return {};
   };
-  const inRoots = (seen: RootsSeen): readonly Stage[] => [hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen)), traveller, onward, mist, blackness, portals, mistInOpening];
+  const rootsAhead = (seen: RootsSeen): Stage => hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen));
+  const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
+    if (!view.mirror?.share) {
+      roots.mirrorIn(undefined);
+      return {};
+    }
+    const held = mirror.heldFor(output);
+    const mirrored = mirroredView(view);
+    const seen = view.roots?.seenFrom(mirrored.camera, mirrored.walker);
+    if (!seen) return {};
+    describe(mirrored, held.picture);
+    roots.mirrorIn(undefined);
+    const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
+    [rootsAhead(seen), mist].forEach((stage) => stage(shot));
+    describe(view, output);
+    roots.mirrorIn(held);
+    return {};
+  };
+  const inRoots = (seen: RootsSeen): readonly Stage[] => [mirrorOfRoots, rootsAhead(seen), traveller, onward, mist, blackness, portals, mistInOpening];
 
   const LAND: readonly Stage[] = [ground, traveller, onward, lamplight, mirroring, atmosphere, film, lampGlow, blackness, burning, drifting, portals, aboard];
 
@@ -450,8 +468,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const open = window?.mouth;
     if (window && open) drawMouthsTurn(window, open, output, runsAnywhere, depth + 1);
     else if (window) drawAt(window.beyond, level.portal.windowFor(output), window.region, runsAnywhere, depth + 1);
-    const share = runsOutside('sky') && !isRushing(view.rush) ? mirrorShare(view, seed) : 0;
-    const shown: FrameView = { ...view, window, mirror: { isMirrored: false, share } };
+    const isMirrorSeen = runsOutside('sky') && !isRushing(view.rush);
+    const overSalt = runs('stone roots') ? view.roots?.seenFrom(view.camera, view.walker) : undefined;
+    const film = overSalt ? volunaMirror(overSalt.eye) : { share: mirrorShare(view, seed) };
+    const shown: FrameView = { ...view, window, mirror: { isMirrored: false, ...film, share: isMirrorSeen ? film.share : 0 } };
     describe(shown, output);
     if (runs('portal')) level.portal.place(open ? shown.portals.filter((_, index) => index !== window?.portal) : shown.portals, open ? undefined : window?.portal, shown.camera);
     if (open) wormhole.place(open, shown.seconds);

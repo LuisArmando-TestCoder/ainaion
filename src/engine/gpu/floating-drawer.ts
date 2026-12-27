@@ -64,7 +64,7 @@ export function createFloatingDrawer(device: GPUDevice, layout: GPUBindGroupLayo
       if (!shining.length) return;
       pass.setPipeline(halos.now);
       pass.setVertexBuffer(0, afloat);
-      for (const { first, count } of shining) pass.draw(12, count, 0, first);
+      for (const { first, count } of shining) pass.draw(6, count, 0, first);
     },
     draw: (pass, eye, planes) => {
       const isBelow = eye[1] < GORGE.rim - FLOATING_SEEN.sunk;

@@ -16,7 +16,7 @@ export const GORGE = {
   solid: 24,
 } as const;
 
-export const SALAR = { level: 167, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
+export const SALAR = { level: 167, film: 0.03, reach: { middle: [900, 1300], from: 1500, to: 2300 }, from: 318, over: 46, shore: { by: 17, metres: 128 } } as const;
 
 const TURN = 2 * Math.PI;
 export const wave = (at: number, metres: number, from: number): number => 0.65 * Math.sin((at / metres) * TURN + from) + 0.35 * Math.sin((at / metres) * TURN * 2.3 + from * 1.7);
