@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { planRoots } from '../src/engine/world/index.ts';
+import { planRoots, RIFT, WORMHOLE } from '../src/engine/world/index.ts';
 
 const [folder] = process.argv.slice(2);
 const SIZE = folder ? { width: 640, height: 360 } : { width: 160, height: 90 };
@@ -12,6 +12,7 @@ const EYES_ASIDE = 0.75;
 const STEP_SECONDS = 0.4;
 const MOST_STEPS = 24;
 const DARKEST = 40;
+const BEFORE_BALL = WORMHOLE.radius + 3;
 const LOADING_MILLISECONDS = 300000;
 const PLACES = { land: [0, 1000], caves: [2800, 3700], roots: [4000, 5000] };
 
@@ -77,9 +78,9 @@ try {
   };
   const onLand = (x, y, z) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
   const inRoots = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
-  await stand(onLand(0, 0.2, -5), 1);
+  await stand(onLand(0, 0.2, RIFT.ball.onLand - BEFORE_BALL), 1);
   await walkInto('in', 'roots');
-  await stand(inRoots([0, 0.3, 4]), -1);
+  await stand(inRoots([0, 0.3, RIFT.ball.inRoots + BEFORE_BALL]), -1);
   await walkInto('out', 'land');
   const [x, y, z] = planRoots().pass;
   await stand(inRoots([x, y + 0.4, z - 5]), 1);
