@@ -72,7 +72,8 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
   let aside = partFrom(roots.being.xyz + vec3f(0.0, 0.9, 0.0), in.place.xyz + spun, vec3f(0.0, 1.0, 0.0));
-  let yields = max(min(in.normal.w * 3.0, 1.0), select(clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, 1.0), 0.0, matter == ${JUNGLE_MATTER.bark}u));
+  let isStem = matter == ${JUNGLE_MATTER.bark}u || matter == ${JUNGLE_MATTER.cane}u;
+  let yields = max(min(in.normal.w * 3.0, 1.0), select(clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, 1.0), 0.0, isStem));
   let sightTo = roots.being.xyz + vec3f(0.0, 0.9, 0.0) - roots.eye.xyz;
   let along = dot(in.place.xz - roots.eye.xz, sightTo.xz) / max(dot(sightTo.xz, sightTo.xz), 1e-3);
   let onSight = roots.eye.xyz + sightTo * clamp(along, 0.0, 1.0);
