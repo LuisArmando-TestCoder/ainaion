@@ -50,7 +50,7 @@ test('a door that is closing takes nobody in once it has begun to narrow', () =>
 
 test('whoever opens a door and walks or runs on goes through it without stopping', () => {
   for (const speed of [PACES.walk, PACES.jog, PACES.sprint].map((pace) => pace * WALK_SPEED)) {
-    const making = createPortalMaking({ footing: { under: () => ({ radius: GROUND }), waterRadius: SEA_RADIUS }, others: () => [], isClear: () => true, ready: () => new Map([['garden', far]]), keep: openPortalKeep(7, () => undefined as unknown as Storage) });
+    const making = createPortalMaking({ footingAt: () => ({ under: () => ({ radius: GROUND }), waterRadius: SEA_RADIUS }), others: () => [], isClear: () => true, ready: () => new Map([['garden', far]]), keep: openPortalKeep(7, () => undefined as unknown as Storage) });
     making.give();
     const maker = { forward, mayAct: true, isPassing: false };
     making.step({ ...maker, feet }, { toggles: true, turns: 0, picks: undefined }, STEP);

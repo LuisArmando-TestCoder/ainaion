@@ -39,7 +39,7 @@ export const nudgeOf = (top: number): number => Math.round(top) - top;
 const nameOf = (entry: Element): string => [...entry.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent?.trim() ?? '').join('');
 
 function fit(entries: HTMLElement, width: number, height: number): void {
-  const each = [...entries.children];
+  const each = [...entries.children].filter((entry) => !(entry instanceof HTMLElement && entry.hidden));
   const letter = parseFloat(getComputedStyle(entries).fontSize);
   const pad = Math.round(PICTURE_GRID.padEms * letter);
   const line = 2 * Math.round((PICTURE_GRID.lineEms / 2) * letter);
@@ -60,10 +60,20 @@ function fit(entries: HTMLElement, width: number, height: number): void {
   });
 }
 
-export function bindGrids(root: ParentNode, signal: AbortSignal): void {
+export interface Grids {
+  readonly refit: () => void;
+}
+
+export function bindGrids(root: ParentNode, signal: AbortSignal): Grids {
+  const grids = [...root.querySelectorAll<HTMLElement>('.entries')];
   const rooms = new ResizeObserver((changes) => {
     for (const { target, borderBoxSize: [box] } of changes) if (target instanceof HTMLElement && box && box.inlineSize > 0) fit(target, box.inlineSize, box.blockSize);
   });
-  root.querySelectorAll('.entries').forEach((entries) => rooms.observe(entries, { box: 'border-box' }));
+  grids.forEach((entries) => rooms.observe(entries, { box: 'border-box' }));
   signal.addEventListener('abort', () => rooms.disconnect(), { once: true });
+  return {
+    refit: () => {
+      for (const entries of grids) if (entries.offsetWidth > 0) fit(entries, entries.offsetWidth, entries.offsetHeight);
+    },
+  };
 }

@@ -443,6 +443,8 @@ import { CHEAT_SUN } from '../app/cheats.ts';
 import { ENDING } from '../app/ending.ts';
 import { MENU_MOTION } from '../app/menu-motion.ts';
 import { SLIDES } from '../app/slides.ts';
+import { GALLERY_SWAY } from '../app/sway.ts';
+import { FOUND_LANDS } from '../app/ways.ts';
 import { LIVE_PICTURES } from '../app/pictures/live-pictures.ts';
 import { PICTURE_GRID } from '../app/pictures/picture-grid.ts';
 import { GLASS_PANELS } from '../app/pictures/glass-panels.ts';
@@ -576,7 +578,7 @@ export const SETTINGS = {
   music: { SONGS, EMOTIONS, COLOURS, RAGAS, SINGER, LED, FLOW, SINGING, VOWELS, PHRASE, SCORE, CONDUCTOR, MOOD, SWAYS, TUNING, LISTENING, MOMENTS, MOMENT_SWELL, MIX, MUSIC, INSTRUMENTS, WAVE_SHAPES, GRAINS, BLEND, VOICES, VIBRATO, DUET, DUET_SOUND, OLD_PIECES, PRESSED, PROGRAMME },
   laboratory: { ASSEMBLY, SHAPE, TRAIT_LIMITS, ROCK_MAKEUP, STONE_PARTS, BENCH, CHEMIST, CHEMISTRY, MOLECULE_PICTURE, MOLECULE_VIEW, LEAVES, ATOM_PICKER, INKS, WIRE_FORMS },
   classroom: { CLASSROOM, FIRST_LESSON, LESSON_PLACE, STONE, THROWING, STONE_CAMERA, STONE_TRACES, TRACE_LOOK },
-  controls: { SANCTUARY_PLAY, STEERING, WAY_KEEPING, LIFE_KEEP, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, ENDING },
+  controls: { SANCTUARY_PLAY, STEERING, WAY_KEEPING, LIFE_KEEP, LATCH, CHEAT_SUN, POINT_OF_VIEW, MENU_MOTION, SLIDES, GALLERY_SWAY, FOUND_LANDS, ENDING },
   menuPictures: { LIVE_PICTURES, PICTURE_GRID, LINE_LOOK, GLASS_PANELS, GLASS },
 } as const;
 

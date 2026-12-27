@@ -1,6 +1,7 @@
-/** @central The row of glass tiles that offers the ways of a portal while the being stands before it. It appears and goes with the choosing, shows only the ways there are, and gives back the one that was pressed. The words that help with portals live here too. */
+/** @central The gallery of glass tiles that offers the ways of a portal while the being stands before it: every place visited, on either planet, and the portal before this one. It appears and goes with the choosing, shows only the ways there are, sways sideways with the chosen one in the middle, and gives back the one that came to rest there or was pressed. The words that help with portals live here too. */
 import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
 import type { PortalHelp } from './portal-making.ts';
+import { bindSway } from './sway.ts';
 import { isWay, type Way } from './ways.ts';
 
 const SHOWS_RATE = 7;
@@ -26,9 +27,14 @@ export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, pres
   const tiles = [...row.querySelectorAll<HTMLElement>('[data-way]')];
   const { shown: glass } = bindGlass(row);
   let strength = 0;
+  let middle = '';
+  const pickTile = ({ dataset: { way } }: HTMLElement): void => {
+    if (isWay(way)) pick(way);
+  };
+  const sway = bindSway(row, pickTile, signal);
   row.addEventListener('click', (event) => {
     const tile = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-way]') : null;
-    if (isWay(tile?.dataset.way)) pick(tile.dataset.way);
+    if (tile && !sway.wasDragged()) pickTile(tile);
     tile?.blur();
   }, { signal });
   words.addEventListener('click', () => {
@@ -42,6 +48,14 @@ export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, pres
       if ((tile.getAttribute('aria-pressed') === 'true') !== isChosen) tile.setAttribute('aria-pressed', String(isChosen));
     }
   };
+  const keepChosenInTheMiddle = ({ offered, chosen }: ChooserShown): void => {
+    const shown = `${offered.join()} ${chosen}`;
+    if (shown === middle) return;
+    const isSameRow = middle.startsWith(`${offered.join()} `);
+    middle = shown;
+    const tile = tiles.find(({ dataset }) => dataset.way === chosen);
+    if (tile) sway.centre(tile, isSameRow ? 'smooth' : 'instant');
+  };
   const say = (help: PortalHelp): void => {
     if (words.dataset.help === help) return;
     words.dataset.help = help;
@@ -54,6 +68,8 @@ export function bindWayChooser(page: HTMLElement, pick: (way: Way) => void, pres
       if (!shown.isChoosing && strength < LEAST_SHOWN) strength = 0;
       if (shown.isChoosing) markTiles(shown);
       if (row.hidden !== (strength === 0)) row.hidden = strength === 0;
+      if (row.hidden) middle = '';
+      else if (shown.isChoosing) keepChosenInTheMiddle(shown);
       if (strength > 0) row.style.opacity = strength.toFixed(3);
     },
     strength: () => strength,

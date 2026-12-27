@@ -1,8 +1,10 @@
-/** @central The menu on the page. It lays every option out on slides, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
+/** @central The menu on the page. It lays every option out on slides, opens on the places of the planet the being stands on, turns clicks and keys into actions, and says whether it is open. How the world slows and splits into colours while it is open is decided by menu-motion.ts. */
 import { type CheatHour, type CheatPlace, isCheatHour, isCheatPlace } from './cheats.ts';
 import { bindGlass, type GlassPanels } from './pictures/glass-panels.ts';
 import { bindPictures, type LivePictures, type PictureGroups } from './pictures/live-pictures.ts';
 import { bindGrids } from './pictures/picture-grid.ts';
+import { isPlanetName, type PlanetName } from './planets.ts';
+import { showPlanet } from './planet-switch.ts';
 import { bindSlides } from './slides.ts';
 
 export const MENU_KEYS = ['Escape', 'Backquote'] as const;
@@ -12,6 +14,7 @@ const SWITCH_KEYS: Readonly<Record<string, Switch>> = { KeyV: 'eyes', KeyM: 'sou
 const NOT_FOUND = 'Nulle in le vicinitate';
 
 export interface MenuActions {
+  readonly planetHere: () => PlanetName;
   readonly goTo: (place: CheatPlace) => boolean;
   readonly setHour: (hour: CheatHour) => void;
   readonly restart: () => void;
@@ -41,14 +44,24 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
   const status = part('[data-status]');
   const isCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pictures = bindPictures(page, pictured, isCalm, signal);
-  bindGrids(menu, signal);
+  const grids = bindGrids(menu, signal);
   const glass = bindGlass(page);
 
   const isOpen = (): boolean => page.dataset.menu === 'open';
+  const names = [...page.querySelectorAll<HTMLElement>('[data-slide]')];
+  const slides = bindSlides({ track: part('[data-slides]'), names, isShown: isOpen, isCalm, lengths: () => names.map(({ hidden }) => Number(!hidden)) }, signal);
+  const turnToPlanet = (planet: PlanetName): void => {
+    showPlanet(menu, planet);
+    grids.refit();
+    slides.settle();
+  };
   const show = (open: boolean): void => {
     page.dataset.menu = open ? 'open' : 'closed';
     menu.inert = !open;
-    if (open) menu.focus({ preventScroll: true });
+    if (open) {
+      turnToPlanet(actions.planetHere());
+      menu.focus({ preventScroll: true });
+    }
     else {
       status.textContent = '';
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -66,7 +79,6 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     else status.textContent = NOT_FOUND;
   };
 
-  bindSlides({ track: part('[data-slides]'), names: [...page.querySelectorAll<HTMLElement>('[data-slide]')], isShown: isOpen, isCalm }, signal);
   window.addEventListener(
     'keydown',
     (event) => {
@@ -82,7 +94,8 @@ export function bindMenu(page: HTMLElement, pictured: PictureGroups, actions: Me
     (event) => {
       const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('button') : null;
       if (!button) return;
-      const { place, hour, cheat, act, closes } = button.dataset;
+      const { place, hour, cheat, act, closes, world } = button.dataset;
+      if (isPlanetName(world)) turnToPlanet(world);
       if (isCheatPlace(place)) closeIf(actions.goTo(place));
       if (isCheatHour(hour)) actions.setHour(hour);
       if (isSwitch(cheat)) flip(cheat);

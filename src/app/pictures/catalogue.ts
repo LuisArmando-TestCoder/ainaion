@@ -1,10 +1,12 @@
 /** @central Which picture stands for which entry of the menu. An entry carries its group and name in the page, such as data-place="snow", and scripts/lines/pictures.ts holds a picture under the same group and name; an entry without a picture stops the menu from being built and does not pass the tests. */
 import type { PictureGroups } from './live-pictures.ts';
+import type { PlanetName } from '../planets.ts';
 import type { Way } from '../ways.ts';
 import type { LineModel } from './line-models.ts';
 
-const WAY_PICTURES = { last: 'key portal', garden: 'place garden', wood: 'place wood', sand: 'place sand', snow: 'place snow', canyon: 'place canyon', mountain: 'place mountain', temple: 'place temple', sierra: 'place sierra', water: 'place boat', tree: 'place tree' } as const satisfies Record<Way, string>;
-const SLIDE_PICTURES = { ainaion: 'picture world', land: 'place wood', voluna: 'place jungle', built: 'place garden', living: 'place monster', time: 'hour dusk', world: 'cheat wind', speed: 'picture speedometer', keys: 'key jump' } as const;
+const WAY_PICTURES = { last: 'key portal', grass: 'place grass', garden: 'place garden', wood: 'place wood', sand: 'place sand', snow: 'place snow', canyon: 'place canyon', mountain: 'place mountain', temple: 'place temple', sierra: 'place sierra', water: 'place boat', tree: 'place tree', ruins: 'place ruins', pillars: 'place pillars', jungle: 'place jungle', 'giant-forest': 'place giant-forest', salt: 'place salt', cave: 'place cave' } as const satisfies Record<Way, string>;
+const PLANET_PICTURES = { terra: 'place wood', voluna: 'place jungle' } as const satisfies Record<PlanetName, string>;
+const SLIDE_PICTURES = { ainaion: 'picture world', places: 'place path', built: 'place garden', living: 'place monster', time: 'hour dusk', world: 'cheat wind', speed: 'picture speedometer', keys: 'key jump' } as const;
 
 export function menuPictures(models: ReadonlyMap<string, LineModel>): PictureGroups {
   const groups: Record<string, Record<string, LineModel>> = {};
@@ -21,5 +23,6 @@ export function menuPictures(models: ReadonlyMap<string, LineModel>): PictureGro
   };
   borrow('slide', SLIDE_PICTURES);
   borrow('way', WAY_PICTURES);
+  borrow('world', PLANET_PICTURES);
   return groups;
 }

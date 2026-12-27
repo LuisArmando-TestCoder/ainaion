@@ -15,6 +15,7 @@ const whole: Life = {
   giants: { travelled: 120, little: 'friend', parent: null },
   boats: { moved: [{ index: 2, up: [0, 1, 0], bow: [1, 0, 0] }], aboard: 2 },
   switches: { sprint: false, wind: true, rays: true, eyes: true, sound: false, speed: false },
+  visits: [{ way: 'sand', from: HOME }],
 };
 
 function storeOf(entries = new Map<string, string>()): { readonly entries: Map<string, string>; readonly open: () => Storage } {

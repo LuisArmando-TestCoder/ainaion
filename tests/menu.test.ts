@@ -14,7 +14,8 @@ import { ELEMENTS, elementOf } from '../src/engine/matter/index.ts';
 import { LINE_LOOK, middleOf, packLineModels, seenAt, unpackLineModels } from '../src/app/pictures/line-models.ts';
 import { pictureOf } from '../src/app/pictures/live-pictures.ts';
 import { bestGrid, nudgeOf } from '../src/app/pictures/picture-grid.ts';
-import { createWheelTurn, slideAt, SLIDES } from '../src/app/slides.ts';
+import { PLANET_NAMES } from '../src/app/planets.ts';
+import { createWheelTurn, indexOfLeaf, slideAt, SLIDES } from '../src/app/slides.ts';
 import { GLASS_FLOATS, packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 
@@ -204,10 +205,20 @@ test('pictures share any room without leaving it, and grow with it', () => {
 });
 
 test('every slide has its name in the row that turns to it, in the same order', () => {
-  const slides = [...page.matchAll(/class="slide" aria-label="([^"]+)"/g)].map(([, name]) => name);
-  const names = [...page.matchAll(/<button data-slide="[^"]+"><span>([^<]+)</g)].map(([, name]) => name);
+  const slides = [...page.matchAll(/class="slide" (?:data-planet="[a-z]+" )?aria-label="([^"]+)"/g)].map(([, name]) => name);
+  const names = [...page.matchAll(/<button (?:data-planet="[a-z]+" )?data-slide="[^"]+"><span>([^<]+)</g)].map(([, name]) => name);
   assert.ok(slides.length > 1);
   assert.deepEqual(names, slides);
+});
+
+test('the menu shows the places of one planet at a time, and Terra is written as the one shown', () => {
+  const placesOf = (planet: string): readonly (string | undefined)[] => [...page.matchAll(new RegExp(`<button data-planet="${planet}"( hidden)? data-place="([^"]+)"`, 'g'))].map(([, hidden, place]) => `${place}${hidden ?? ''}`);
+  assert.ok(placesOf('terra').includes('sand') && placesOf('terra').every((place) => !place!.endsWith('hidden')));
+  assert.deepEqual(placesOf('voluna'), ['jungle hidden', 'giant-forest hidden', 'salt hidden', 'cave hidden', 'gallery hidden']);
+  for (const planet of PLANET_NAMES) assert.match(page, new RegExp(`<button data-world="${planet}"`));
+  const [names, hidden] = [3, [1, 0, 1]];
+  assert.equal(indexOfLeaf(names - 1, 0, hidden), 1);
+  assert.equal(indexOfLeaf(1, 0, hidden), 1, 'a slide that went away gives way to the next');
 });
 
 test('one push of the wheel turns one slide, however long it rolls out', () => {

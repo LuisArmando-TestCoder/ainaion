@@ -471,6 +471,7 @@ lithium
 livermorium
 lo
 local
+locos
 longe
 lontan
 lor

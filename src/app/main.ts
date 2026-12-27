@@ -49,7 +49,7 @@ import { openPortalKeep } from './portal-keep.ts';
 import { createHallMeeting } from './hall-meeting.ts';
 import { createRevealing } from './revealing.ts';
 import { bindWayChooser } from './way-chooser.ts';
-import { createWays, outlookFrom, type Viewpoint, type Way } from './ways.ts';
+import { createWays, FOUND_LANDS, type FoundWay, outlookFrom, type Viewpoint, type Way } from './ways.ts';
 import type { Footing } from '../engine/world/index.ts';
 import { createShipAdventure } from './ship-adventure.ts';
 import { createCabinet } from './laboratory/cabinet.ts';
@@ -510,11 +510,18 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const footingAt = (place: Vec3): Footing => ({ under: simulation.groundUnder(() => place).under, waterRadius: SEA_RADIUS });
   const lookingOut = (at: Vec3 | null | undefined): Viewpoint | undefined => (at ? outlookFrom(at, footingAt(at)) : undefined);
   const seenFrom = (view: { readonly at: Vec3; readonly toward: Vec3 } | undefined): Viewpoint | undefined => view && { at: view.at, toward: sub(view.toward, view.at) };
+  const beyondRiftAt = (place: FoundWay) => () => atOnce((): Viewpoint | undefined => {
+    const named = beyondRift[place];
+    if (!named) return undefined;
+    const { at, facing } = standpointOn(named);
+    return { at, toward: facing };
+  });
   const ways = createWays({
     home,
     footingAt,
     plantAround: forest.plantAround,
-    isFree: (direction, way) => (way === 'temple' || freeGround(direction, VIEW_ROOM.portals)) && !rocks.near(direction, VIEW_ROOM.portals) && clearOfTrees(trunkAt, direction, VIEW_ROOM.portals) && clearOfSnow(direction, VIEW_ROOM.portals) && clues.isClear(direction, VIEW_ROOM.portals),
+    isLandOpen: (planet) => planet === 'terra' || areRootsOpen(),
+    isFree: (direction, way) => FOUND_LANDS[way].planet === 'voluna' || ((way === 'temple' || freeGround(direction, VIEW_ROOM.portals)) && !rocks.near(direction, VIEW_ROOM.portals) && clearOfTrees(trunkAt, direction, VIEW_ROOM.portals) && clearOfSnow(direction, VIEW_ROOM.portals) && clues.isClear(direction, VIEW_ROOM.portals)),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],
     find: {
       garden: (from) => atOnce(() => {
@@ -524,6 +531,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
       wood: function* (from) {
         return lookingOut(yield* mossyWoodPatiently(forest, from));
       },
+      grass: (from) => atOnce(() => lookingOut(nearestPlace(planet, 'grass', from, SWIM.depth))),
       sand: (from) => atOnce(() => lookingOut(nearestPlace(planet, 'sand', from, SWIM.depth))),
       snow: (from) => atOnce(() => lookingOut(nearestPlace(planet, 'snow', from, SWIM.depth))),
       canyon: (from) => atOnce(() => seenFrom(rocks.viewOf('canyon', from))),
@@ -539,10 +547,19 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
         const at = treeViewOn(planet, treeSite);
         return { at, toward: sub(treeSite.up, at) };
       }),
+      ruins: (from) => atOnce(() => {
+        const wayIn = sanctuaries.wayIn(from, radiusUnder);
+        return wayIn && { at: wayIn.at, toward: wayIn.facing };
+      }),
+      pillars: (from) => atOnce(() => lookingOut(nearestPillarField(from, planet.seed))),
+      jungle: beyondRiftAt('jungle'),
+      'giant-forest': beyondRiftAt('giant-forest'),
+      salt: beyondRiftAt('salt'),
+      cave: beyondRiftAt('cave'),
     },
   });
   const making = createPortalMaking({
-    footing,
+    footingAt: (place) => (highland.holds(place) ? footingAt(place) : footing),
     others: () => [...doors.map(({ portal }) => portal), ...sanctuaries.portals],
     isClear: (from, to) => sight.clear(from, to) && revealing.isOffRoots(to),
     ready: ways.ready,
@@ -550,11 +567,11 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   });
   const revealing = createRevealing(survey.revealingTree, sanctuaries.treeSeed, making);
   trunkTop = revealing.trunkTop;
-  let arePrepared = false;
-  const prepareWays = (): void => {
-    if (arePrepared || !(making.isOwned() || revealing.isNear())) return;
-    arePrepared = true;
-    void lay(ways.prepare());
+  const tendWays = (): void => {
+    const { position: at } = simulation.walker();
+    const isOnLand = !caverns.holds(at) && !adventure.isSeated();
+    const work = ways.workWanted(isOnLand ? { at, planet: highland.holds(at) ? 'voluna' : 'terra' } : undefined, making.isOwned() || revealing.isNear());
+    if (work) lay(work).catch(failed);
   };
   const hallMeeting = createHallMeeting({
     gate: temple ? treeGateOf(temple) : null,
@@ -816,6 +833,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     document.body,
     menuPictures(unpackLineModels(lineModelBytes)),
     {
+      planetHere: () => (beneath.holds(simulation.walker().position) ? 'voluna' : 'terra'),
       goTo: (place) => {
         awaitedPlace = ((leadsIntoCaves(place) || place === 'little-giant') && !caverns.isOpen()) || (isBeyondRift(place) && !highland.isOpen()) ? place : undefined;
         ending.release();
@@ -955,7 +973,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   SWITCHES.forEach((name) => menu.press(name, atFirst[name]));
   isPageOpen = () => menu.isOpen() || laboratory.isOpen();
   const lifeRecorder = createLifeRecorder({
-    simulation, planetTurn, giants, littleGiant, sanctuaries, boating, timbers, dug, adventure, input, menu,
+    simulation, planetTurn, giants, littleGiant, sanctuaries, boating, timbers, dug, adventure, input, menu, ways,
     parent: { get: () => parent, set: (index) => (parent = index) },
     heading: () => heading,
     stand: (at, forward, faced) => {
@@ -1300,9 +1318,11 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
     const isFreeOnFoot = !isCarried && !isFlying && ending.phase() === 'free' && !arrival && !adventure.isLed();
     const { position: feet, forward, grounded } = simulation.walker();
     revealing.step({ feet, forward, eye: seen.eye }, isFreeOnFoot, seconds);
-    prepareWays();
+    tendWays();
     if (controls.portal && making.isOwned()) travel.catchUp();
     making.step({ feet, forward, eye: seen.eye, mayAct: isFreeOnFoot && grounded, isPassing: travel.lag() !== null }, { toggles: controls.portal, turns: controls.turns, picks: picked }, seconds);
+    const made = making.pair();
+    rootsRoom.keepDoors(made ? [made.near.origin, made.far.origin] : []);
     picked = undefined;
     pair = travel.lag() ? widened(pair, pairInPlay()) : pairInPlay();
     arches = travel.lag() ? arches.map((arch) => [pair?.near, pair?.far].find((door) => door?.origin === arch.origin) ?? arch) : archesInPlay();

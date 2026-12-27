@@ -48,7 +48,7 @@ export function bindGlass(root: ParentNode, chosen: string = ON_PAGE): GlassPane
   const paneOf = (element: HTMLElement): Pane => {
     const kind = element.dataset.glass ?? 'tile';
     if (!isKind(kind)) throw new Error(`There is no glass called "${kind}".`);
-    return { element, kind, track: element.closest('.slides'), worn: element.dataset.sign === undefined ? [] : stylesOver(element), lit: 0 };
+    return { element, kind, track: element.closest('.slides, [data-sways]'), worn: element.dataset.sign === undefined ? [] : stylesOver(element), lit: 0 };
   };
   const renew = (): void => {
     const known = new Map(panes.map((pane) => [pane.element, pane]));

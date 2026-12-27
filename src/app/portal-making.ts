@@ -20,7 +20,7 @@ export interface MakerNow extends Maker {
 }
 
 export interface MakingWorld {
-  readonly footing: Footing;
+  readonly footingAt: (place: Vec3) => Footing;
   readonly others: () => readonly Portal[];
   readonly isClear: (from: Vec3, to: Vec3) => boolean;
   readonly ready: () => ReadonlyMap<FoundWay, Portal>;
@@ -48,7 +48,7 @@ interface Opened {
   readonly far: Portal;
 }
 
-export function createPortalMaking({ footing, others, isClear, ready, keep }: MakingWorld): PortalMaking {
+export function createPortalMaking({ footingAt, others, isClear, ready, keep }: MakingWorld): PortalMaking {
   const saved = keep.read();
   let isOwned = saved !== undefined;
   let entrance = saved?.entrance;
@@ -93,7 +93,7 @@ export function createPortalMaking({ footing, others, isClear, ready, keep }: Ma
     if (help !== 'given') say('choose');
   };
   const metresTo = (portal: Portal, being: Vec3): number => distanceBetween(footOf(portal), being);
-  const placeBefore = (maker: Maker): Portal | undefined => portalBefore(maker, footing, others(), isClear);
+  const placeBefore = (maker: Maker): Portal | undefined => portalBefore(maker, footingAt(maker.feet), others(), isClear);
   const press = (maker: Maker): void => {
     if (!isOwned) return say('not-yet');
     const isBeside = opened && Math.min(metresTo(opened.near, maker.feet), metresTo(opened.far, maker.feet)) < PORTAL_MAKING.closesWithin;

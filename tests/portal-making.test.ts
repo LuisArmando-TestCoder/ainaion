@@ -7,7 +7,8 @@ import { openPortalKeep, type PortalKeep } from '../src/app/portal-keep.ts';
 import { createPortalTravel } from '../src/app/portal-travel.ts';
 import { createRevealing, REVEALING } from '../src/app/revealing.ts';
 import { createSanctuaries } from '../src/app/sanctuaries.ts';
-import { createWays, FOUND_WAYS, type FoundWay, outlookFrom, WAYS } from '../src/app/ways.ts';
+import { nearestTo } from '../src/app/sway.ts';
+import { createWays, FOUND_LANDS, FOUND_WAYS, type FoundWay, outlookFrom, type Ways, WAYS } from '../src/app/ways.ts';
 import { STEP_SECONDS } from '../src/engine/clock/fixed-step.ts';
 import { packGlass } from '../src/engine/gpu/glass-pass.ts';
 import { buildOrder, loneTreePlot } from '../src/engine/gpu/sanctuary-pass.ts';
@@ -47,7 +48,7 @@ function shelf(): Pick<Storage, 'getItem' | 'setItem'> & { readonly kept: Map<st
   return { kept, getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => void kept.set(name, value) };
 }
 const keepOn = (store = shelf()): PortalKeep => openPortalKeep(7, () => store as unknown as Storage);
-const makingWith = (keep = keepOn(), ready: ReadonlyMap<FoundWay, Portal> = READY, footing = flat): PortalMaking => createPortalMaking({ footing, others: () => [], isClear: open, ready: () => ready, keep });
+const makingWith = (keep = keepOn(), ready: ReadonlyMap<FoundWay, Portal> = READY, footing = flat): PortalMaking => createPortalMaking({ footingAt: () => footing, others: () => [], isClear: open, ready: () => ready, keep });
 const standing = (at: Vec3 = feet, changes: Partial<MakerNow> = {}): MakerNow => ({ feet: at, forward, mayAct: true, isPassing: false, ...changes });
 function wait(making: PortalMaking, seconds: number, maker = standing()): void {
   for (let spent = 0; spent < seconds; spent += STEP_SECONDS) making.step(maker, STILL, STEP_SECONDS);
@@ -363,7 +364,7 @@ test('without the power a press only says who gives it, and without room it says
   making.step(standing(), { ...STILL, toggles: true }, STEP_SECONDS);
   assert.equal(making.pair(), null);
   assert.equal(making.help(), 'not-yet');
-  const walled = createPortalMaking({ footing: flat, others: () => [], isClear: () => false, ready: () => READY, keep: keepOn() });
+  const walled = createPortalMaking({ footingAt: () => flat, others: () => [], isClear: () => false, ready: () => READY, keep: keepOn() });
   walled.give();
   walled.step(standing(), { ...STILL, toggles: true }, STEP_SECONDS);
   assert.equal(walled.help(), 'no-room');
@@ -387,14 +388,54 @@ test('the power lasts between visits, and a browser that keeps nothing does no h
   assert.equal(owned(refused).isOwned(), true);
 });
 
-test('every way is found from home, kept apart, and skipped when its place has no room', () => {
+const LANDS_OPEN = { isLandOpen: open };
+function visitedEverywhere(ways: Ways): Ways {
+  ways.resume(FOUND_WAYS.map((way) => ({ way, from: up })));
+  hurried(ways.workWanted(undefined, true)!);
+  return ways;
+}
+
+test('only a place the being came near is offered, it stays offered, and it is remembered between visits', () => {
+  const sandAt = away(200);
+  const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'sand' ? { at: sandAt, toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
+  const parts = { home: up, find, plantAround: function* () {}, footingAt: () => flat, isFree: open, others: () => [], ...LANDS_OPEN };
+  const ways = createWays(parts);
+  const walkTo = (metres: number): void => {
+    const work = ways.workWanted({ at: scale(away(metres), GROUND), planet: 'terra' }, true);
+    if (work) hurried(work);
+  };
+  [0, 60, 120, 200 - FOUND_LANDS.sand.reach - 5].forEach(walkTo);
+  assert.deepEqual([...ways.ready().keys()], []);
+  walkTo(198);
+  walkTo(0);
+  assert.deepEqual([...ways.ready().keys()], ['sand']);
+  const later = createWays(parts);
+  later.resume(ways.record());
+  hurried(later.workWanted(undefined, true)!);
+  assert.deepEqual([...later.ready()], [...ways.ready()]);
+});
+
+test('a place on a planet that is not there yet waits, and is made ready once it is', () => {
+  let isThere = false;
+  const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => ({ at: away(140), toward: forward }))])) as unknown as Parameters<typeof createWays>[0]['find'];
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: () => flat, isFree: open, others: () => [], isLandOpen: (planet) => planet === 'terra' || isThere });
+  ways.resume([{ way: 'salt', from: up }]);
+  assert.equal(ways.workWanted(undefined, true), undefined);
+  isThere = true;
+  hurried(ways.workWanted(undefined, true)!);
+  assert.deepEqual([...ways.ready().keys()], ['salt']);
+});
+
+test('the tile that comes to rest nearest the middle of the gallery is the one chosen', () => {
+  assert.deepEqual([-50, 40, 160, 999].map((middle) => nearestTo(middle, [50, 150, 250])), [0, 0, 1, 2]);
+});
+
+test('every way is found from where it was visited, kept apart, and skipped when its place has no room', () => {
   const view = (metres: number, bearing: number) => () => atOnce(() => ({ at: away(metres, bearing), toward: forward }));
   const find = Object.fromEntries(FOUND_WAYS.map((way, index) => [way, view(100 + 30 * index, index)])) as unknown as Parameters<typeof createWays>[0]['find'];
   const others = [farPortal(0, 0)];
-  const parts = { home: up, find: { ...find, snow: () => atOnce(() => undefined) }, plantAround: function* () {}, footingAt: () => flat, isFree: open, others: () => others };
-  const [one, two] = [createWays(parts), createWays(parts)];
-  hurried(one.prepare());
-  hurried(two.prepare());
+  const parts = { home: up, find: { ...find, snow: () => atOnce(() => undefined) }, plantAround: function* () {}, footingAt: () => flat, isFree: open, others: () => others, ...LANDS_OPEN };
+  const [one, two] = [createWays(parts), createWays(parts)].map(visitedEverywhere) as [Ways, Ways];
   assert.deepEqual([...one.ready()], [...two.ready()]);
   assert.deepEqual([...one.ready().keys()], FOUND_WAYS.filter((way) => way !== 'snow'));
   const origins = [...one.ready().values(), ...others].map(({ origin }) => origin);
@@ -411,8 +452,8 @@ test('ground that is kept free of portals can still let in the one way that stan
   const place = away(140);
   const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'temple' || way === 'mountain' ? { at: place, toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
   const isFree = (direction: Vec3, way: FoundWay): boolean => way === 'temple' || distanceBetween(scale(direction, GROUND), scale(place, GROUND)) > 60;
-  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: () => flat, isFree, others: () => [] });
-  hurried(ways.prepare());
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: () => flat, isFree, others: () => [], ...LANDS_OPEN });
+  visitedEverywhere(ways);
   assert.deepEqual([...ways.ready().keys()], ['temple']);
   assert.ok(distanceBetween(ways.ready().get('temple')!.origin, scale(place, GROUND)) < 5);
 });
@@ -507,8 +548,8 @@ test('the paint of a tree is mixed once, not for every picture', () => {
 test('a way stands on the ground of its own place, whatever ground the being walks on', () => {
   const find = Object.fromEntries(FOUND_WAYS.map((way) => [way, () => atOnce(() => (way === 'garden' ? { at: away(140), toward: forward } : undefined))])) as unknown as Parameters<typeof createWays>[0]['find'];
   const asked: Vec3[] = [];
-  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: (place) => (asked.push(place), flat), isFree: open, others: () => [] });
-  hurried(ways.prepare());
+  const ways = createWays({ home: up, find, plantAround: function* () {}, footingAt: (place) => (asked.push(place), flat), isFree: open, others: () => [], ...LANDS_OPEN });
+  visitedEverywhere(ways);
   assert.deepEqual(asked, [away(140)]);
   assert.ok(ways.ready().has('garden'));
 });

@@ -6,6 +6,7 @@ import type { Input } from '../input.ts';
 import type { MenuPanel, Switch } from '../menu-panel.ts';
 import type { Sanctuaries } from '../sanctuaries.ts';
 import type { ShipAdventure } from '../ship-adventure.ts';
+import type { Ways } from '../ways.ts';
 import type { Life } from './life.ts';
 
 export interface LifeParts {
@@ -21,6 +22,7 @@ export interface LifeParts {
   readonly adventure: Pick<ShipAdventure, 'record' | 'resume'>;
   readonly input: Pick<Input, 'looks' | 'lookTo' | 'setZoom'>;
   readonly menu: Pick<MenuPanel, 'press' | 'pressed'>;
+  readonly ways: Pick<Ways, 'record' | 'resume'>;
   readonly heading: () => Vec3;
   readonly stand: (at: Vec3, forward: Vec3, heading: Vec3) => void;
 }
@@ -32,7 +34,7 @@ export interface LifeRecorder {
 }
 
 export function createLifeRecorder(parts: LifeParts): LifeRecorder {
-  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu } = parts;
+  const { simulation, planetTurn, giants, littleGiant, parent, sanctuaries, boating, timbers, dug, adventure, input, menu, ways } = parts;
   const hasBook = (): boolean => simulation.book.stage() !== 'none' && simulation.book.stage() !== 'taking';
   const hasGlider = (): boolean => !['none', 'waiting', 'taking'].includes(simulation.gliding.stage());
   return {
@@ -50,10 +52,12 @@ export function createLifeRecorder(parts: LifeParts): LifeRecorder {
         dug: dug.record(),
         ...(ship && { ship }),
         switches: menu.pressed(),
+        visits: ways.record(),
       };
     },
     resume: (life) => {
       const { at, forward, heading, orbit, pitch, zoom } = life.being;
+      if (life.visits) ways.resume(life.visits);
       if (life.sanctuaries) sanctuaries.resume(life.sanctuaries);
       if (life.boards) timbers.resume(life.boards);
       if (life.dug) dug.resume(life.dug, at);

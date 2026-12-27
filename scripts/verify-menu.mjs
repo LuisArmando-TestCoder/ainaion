@@ -2,6 +2,7 @@
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { mkdir, readFile } from 'node:fs/promises';
+import { PLANET_NAMES } from '../src/app/planets.ts';
 import { speedLines } from '../src/app/readout.ts';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { lineModels } from './line-models.mjs';
@@ -30,12 +31,17 @@ const { outputFiles } = await build({
   stdin: {
     contents: `import bytes from './assets/line-models.bin';
 import { menuPictures } from './src/app/pictures/catalogue.ts';
+import { showPlanet } from './src/app/planet-switch.ts';
 import { unpackLineModels } from './src/app/pictures/line-models.ts';
 import { bindPictures } from './src/app/pictures/live-pictures.ts';
 import { bindGrids } from './src/app/pictures/picture-grid.ts';
 const { signal } = new AbortController();
 const pictures = bindPictures(document, menuPictures(unpackLineModels(bytes)), () => false, signal);
-bindGrids(document, signal);
+const grids = bindGrids(document, signal);
+window.showPlanet = (planet) => {
+  showPlanet(document, planet);
+  grids.refit();
+};
 window.paintPictures = () => pictures.paint(1, 15);`,
     resolveDir: process.cwd(),
   },
@@ -86,7 +92,7 @@ async function reportsOf(sizes) {
         const frame = document.querySelector('[data-slides]').getBoundingClientRect();
         const name = (element) => element.closest('[data-slide], .entries > *, .corner')?.textContent.trim() ?? 'a picture';
         const isIn = (box) => box.right > frame.left + slack && box.left < frame.right - slack;
-        const entries = [...document.querySelectorAll('#menu .entries > *, #menu [data-slide], #sky')].filter((entry) => !entry.closest('.slide') || isIn(entry.getBoundingClientRect()));
+        const entries = [...document.querySelectorAll('#menu .entries > *, #menu [data-slide], #sky')].filter((entry) => !entry.closest('[hidden]') && (!entry.closest('.slide') || isIn(entry.getBoundingClientRect())));
         const pictures = entries.flatMap((entry) => [...entry.querySelectorAll('canvas')]);
         const boxes = pictures.map((canvas) => ({ canvas, box: canvas.getBoundingClientRect() }));
         const words = [...document.querySelectorAll('#menu :is(h1, p, kbd, #clock, [data-speed], [data-status])')].map((element) => ({ canvas: element, box: element.getBoundingClientRect() })).filter(({ canvas, box }) => !canvas.closest('.slide') || isIn(box));
@@ -141,7 +147,7 @@ async function reportsOf(sizes) {
           measures.push({ what, before, after, allowed: Math.max(pixels, slack * size) });
         };
         const frame = document.querySelector('[data-slides]').getBoundingClientRect();
-        const tiles = [...document.querySelectorAll('.entries > *')].filter((tile) => {
+        const tiles = [...document.querySelectorAll('.entries > :not([hidden])')].filter((tile) => {
           const { left, right } = tile.getBoundingClientRect();
           return left >= frame.left - 1 && right <= frame.right + 1;
         });
@@ -164,7 +170,7 @@ async function reportsOf(sizes) {
           compare(`"${pill.textContent.trim()}", up and down,`, ink.top - box.top, box.bottom - ink.bottom, box.height);
         }
         const dock = document.querySelector('.slide-names').getBoundingClientRect();
-        for (const button of document.querySelectorAll('[data-slide]')) {
+        for (const button of document.querySelectorAll('[data-slide]:not([hidden])')) {
           const { left, right } = button.getBoundingClientRect();
           const ink = inkIn({ left, right, top: dock.top, bottom: dock.bottom });
           compare(`"${button.textContent}" in the row of slides`, ink.top - dock.top, dock.bottom - ink.bottom, dock.height, dockShare);
@@ -199,7 +205,7 @@ async function reportsOf(sizes) {
         document.querySelector('[data-slides]').scrollLeft = 0;
         for (let frame = 0; frame < frames; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
         for (let paint = 0; paint < paints; paint++) window.paintPictures();
-        return [...document.querySelectorAll('#menu canvas')].filter((canvas) => !canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0)).map((canvas) => `the picture of "${canvas.parentElement.textContent.trim()}" is not ready before its slide comes`);
+        return [...document.querySelectorAll('#menu canvas')].filter((canvas) => !canvas.closest('[hidden]') && !canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0)).map((canvas) => `the picture of "${canvas.parentElement.textContent.trim()}" is not ready before its slide comes`);
       },
       SETTLING_FRAMES,
       READYING_PAINTS,
@@ -229,15 +235,16 @@ async function reportsOf(sizes) {
     );
 
   const reports = [];
-  const slides = await page.$$eval('.slide', (each) => each.length);
-  for (const [width, height] of sizes) {
+  for (const [width, height, planet] of sizes.flatMap(([wide, high]) => PLANET_NAMES.map((name) => [wide, high, name]))) {
     await page.setViewport({ width, height });
     await show(true);
+    await page.evaluate((name) => window.showPlanet(name), planet);
+    const slides = await page.$$eval('.slide:not([hidden])', (each) => each.length);
     const problems = await unreadyPictures();
     let pieces = 0;
     for (let slide = 0; slide < slides; slide++) {
       await turnTo(slide);
-      await page.evaluate((at) => document.querySelectorAll('[data-slide]').forEach((name, each) => name.setAttribute('aria-current', String(each === at))), slide);
+      await page.evaluate((at) => document.querySelectorAll('[data-slide]:not([hidden])').forEach((name, each) => name.setAttribute('aria-current', String(each === at))), slide);
       await settle();
       if (slide === 0) problems.push(...(await tilesOverFigure()));
       problems.push(...(await picturesNow()), ...(await offCentre()));
@@ -245,7 +252,7 @@ async function reportsOf(sizes) {
       pieces += count;
       problems.push(...shared, ...cut);
       if (count < LEAST_PIECES) problems.push(`slide ${slide + 1} shows hardly any names`);
-      if (PICTURES) await page.screenshot({ path: `${PICTURES}/${width}x${height}-${slide + 1}.png` });
+      if (PICTURES) await page.screenshot({ path: `${PICTURES}/${width}x${height}-${planet}-${slide + 1}.png` });
       if (slide === slides - 1) continue;
       await turnTo(slide + 0.5);
       problems.push(...(await wordsNow()).shared);
@@ -253,7 +260,7 @@ async function reportsOf(sizes) {
     await show(false);
     const closed = await wordsNow();
     problems.push(...closed.shared, ...closed.cut);
-    reports.push(`${problems.length ? 'FAIL' : 'ok'} menu at ${width} x ${height}, ${slides} slides, ${pieces} pieces of text${[...new Set(problems)].map((problem) => `\n  ${problem}`).join('')}`);
+    reports.push(`${problems.length ? 'FAIL' : 'ok'} menu of ${planet} at ${width} x ${height}, ${slides} slides, ${pieces} pieces of text${[...new Set(problems)].map((problem) => `\n  ${problem}`).join('')}`);
   }
   await browser.close();
   return reports;

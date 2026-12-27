@@ -86,6 +86,15 @@ Every entry of the menu is a tile of glass that holds a slowly turning picture i
 - Another page uses its own table with `bindPictures(root, groups, isCalm, signal)` and `bindGrids(root, signal)`, and calls `renew()` after it writes its entries anew. `lineModel(name, form)` in `src/app/pictures/line-form.ts` makes a picture from any points, faces and lines while the page runs; `ballsAndEdges(balls, edges)` makes the form of a molecule or a graph.
 - The glass is drawn by the engine, in `src/engine/gpu/glass-pass.ts` and `shaders/glass.wgsl.ts`. Every tile is glass; anything else becomes glass with `data-glass="pill"` or `data-glass="slab"`.
 
+## Places, planets and the ways of the T menu
+
+The menu has one page of places. Its switch turns it between the planets in `src/app/planets.ts`, and it opens on the planet the being is on.
+
+- To add a place to a planet, put its button inside the slide or the `.entries` that carries `data-planet="terra"` or `data-planet="voluna"` in `src/app/index.html`. A slide with `data-planet` is there only while the menu shows that planet; `showPlanet` in `planet-switch.ts` is the only code that hides and shows them.
+- T opens one gallery with the places the being has visited on every planet, and its latest portals at the end. `src/app/ways.ts` notices a visit; `FOUND_LANDS` holds the planet of each kind of place and how near counts as a visit. Visits are kept with the life.
+- The gallery sways sideways by finger, mouse, wheel and arrow keys, and what rests in the middle is chosen. `bindSway` in `src/app/sway.ts` does it for any row of tiles.
+- `tests/portal-making.test.ts` and `tests/menu.test.ts` hold these rules, and `npm run verify:menu` measures both planets at every size.
+
 ## Staff glider
 
 A staff stands on the last canyon of the bridge route, at `survey.timber.lastCanyon`. G takes it, opens it, and later opens and folds it anywhere; J moves it between the back and the hand. Run off any edge with the wing open and it flies: A and D bank, W dives, S pulls up, Space flares. Forward held from the run does not count as a dive until it is let go once.

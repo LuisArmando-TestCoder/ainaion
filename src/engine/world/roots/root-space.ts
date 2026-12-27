@@ -1,5 +1,5 @@
-/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. */
-import { add, cross, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
+/** @central Where the land of stone roots is. It hangs in a space of its own, straight above the rift and far past the caves, bent to a wide ball so that a lawn is level wherever one stands. The rest of the planet reaches far past the stone and shares its heights with whoever flies over the first planet, so it counts as here only while the being is on it, or around a door that stands open there. */
+import { add, cross, distanceBetween, dot, length, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import type { Portal, PortalPair } from '../portal.ts';
 import { CAVE_MOUTH } from '../cave/cave-mouth.ts';
@@ -10,6 +10,8 @@ import { ROOT_STONE } from './root-shape.ts';
 import type { Spot } from './root-plan.ts';
 
 export const ROOT_SPACE = { radius: PLATEAU_BALL, room: 190, sky: 26000, round: [0.3, 0.65] } as const;
+
+const SEEN_AROUND_DOORS = 120;
 
 const [FLAT_WITHIN, ROUND_FROM] = ROOT_SPACE.round;
 const FLAT_REACH = Math.tan(FLAT_WITHIN);
@@ -44,6 +46,7 @@ export interface RootSpace {
   readonly holds: (world: Vec3) => boolean;
   readonly stay: (isHere: boolean) => void;
   readonly settle: (world: Vec3) => void;
+  readonly keepDoors: (doors: readonly Vec3[]) => void;
   readonly worldOf: (at: Spot) => Vec3;
   readonly localOf: (world: Vec3) => Spot;
   readonly riftLocalOf: (world: Vec3) => Spot;
@@ -72,6 +75,7 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
     return [x * spread, far - radius, z * spread];
   };
   let isHere = false;
+  let kept: readonly Vec3[] = [];
   const isInShell = (world: Vec3): boolean => {
     const high = length(world) - radius;
     return high > ROOT_STONE.bounds.min[1] - room && high < ROOT_STONE.bounds.max[1] + room;
@@ -103,10 +107,14 @@ export function rootSpace({ foot, inward: toward }: RiftSite): RootSpace {
     },
     holds: (world) => {
       if (!isInShell(world)) return false;
-      return isHere || (dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room));
+      if (isHere || kept.some((door) => distanceBetween(door, world) < SEEN_AROUND_DOORS)) return true;
+      return dot(world, up) > radius / 2 && localOf(world).every((metres, axis) => metres > min[axis]! - room && metres < max[axis]! + room);
     },
     settle: (world) => {
       isHere = isInShell(world);
+    },
+    keepDoors: (doors) => {
+      kept = doors;
     },
     stay: (stays) => {
       isHere = stays;

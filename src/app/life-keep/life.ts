@@ -5,6 +5,7 @@ import type { BoatsRecord, Craft, FallenBoard, Waking } from '../../engine/physi
 import type { DugBrick, Landing } from '../../engine/world/index.ts';
 import type { CockpitRecord } from '../cockpit.ts';
 import type { Switch } from '../menu-panel.ts';
+import { FOUND_WAYS, type Visit } from '../ways.ts';
 import type { AdventureRecord } from '../ship-adventure.ts';
 import type { JourneyRecord, PieceRecord } from '../ship-journey.ts';
 import { either, type Guard, isBoolean, isDirection, isNull, isNumber, isPlace, isQuaternion, isText, isVec3, listOf, oneOf, orNull, shapeOf } from './guards.ts';
@@ -41,6 +42,7 @@ export interface Life {
   readonly dug?: readonly DugBrick[];
   readonly ship?: AdventureRecord;
   readonly switches?: Readonly<Record<Switch, boolean>>;
+  readonly visits?: readonly Visit[];
 }
 
 const isPose = shapeOf<Pose>({ at: isVec3, turn: isQuaternion, size: isNumber });
@@ -72,6 +74,7 @@ const PARTS: { readonly [Name in keyof Required<Omit<Life, 'being'>>]: Guard<Req
   dug: listOf(shapeOf<DugBrick>({ at: isVec3, cells: isText })),
   ship: shapeOf<AdventureRecord>({ now: isNumber, journey: isJourney, ship: orNull(isCockpit), company: isCompany }),
   switches: shapeOf<Readonly<Record<Switch, boolean>>>({ sprint: isBoolean, wind: isBoolean, rays: isBoolean, eyes: isBoolean, sound: isBoolean, speed: isBoolean }),
+  visits: listOf(shapeOf<Visit>({ way: oneOf(...FOUND_WAYS), from: isDirection })),
 };
 
 export function lifeFrom(read: unknown): Life | undefined {

@@ -1,4 +1,4 @@
-/** @central How pages laid side by side are turned: by name, by arrow key, by wheel, by dragging with the mouse and by the browser's own swipe. A name may stand for one slide or for several in a row. It works on any track of slides, so the menu and other full pages move alike; how they look is look.css. */
+/** @central How pages laid side by side are turned: by name, by arrow key, by wheel, by dragging with the mouse and by the browser's own swipe. A name may stand for one slide, for several in a row, or for none while its slide is away. It works on any track of slides, so the menu and other full pages move alike; how they look is look.css. */
 export const SLIDES = { quietMilliseconds: 140, againMilliseconds: 700, leastWheel: 4, leastDrag: 48 } as const;
 
 export interface Leaf {
@@ -51,7 +51,7 @@ export function leafAt(index: number, lengths: readonly number[]): Leaf {
   return { name: last, within: lengths[last]! - 1, of: lengths[last]! };
 }
 
-export const indexOfLeaf = (name: number, within: number, lengths: readonly number[]): number => slidesIn(lengths.slice(0, name)) + Math.min(within, (lengths[name] ?? 1) - 1);
+export const indexOfLeaf = (name: number, within: number, lengths: readonly number[]): number => slidesIn(lengths.slice(0, name)) + Math.max(0, Math.min(within, (lengths[name] ?? 1) - 1));
 
 export function bindSlides({ track, names, isShown, isCalm, lengths = () => names.map(() => 1), turned }: SlideParts, signal: AbortSignal): Slides {
   const wheelTurn = createWheelTurn();
