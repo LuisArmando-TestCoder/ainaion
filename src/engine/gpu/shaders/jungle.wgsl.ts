@@ -25,7 +25,7 @@ export const JUNGLE_LOOK = {
   sways: 3.2,
   stirs: 0.1,
   room: { clearsBeing: 0, clearedBy: 0.05, goneByLens: 0.7, clearOfLens: 2.4, looksFor: 30, behindBeing: 1.6 },
-  parts: { fullBy: 1.1, bows: 0.45, sightWide: 2.1, sightFrom: 0.06, sidesFrom: [0.1, 0.7], giantsSeenFrom: 200 },
+  parts: { fullBy: 1.1, bendsUpTo: 1.3, softSeenUnder: 100, bows: 0.45, sightWide: 2.1, sightFrom: 0.06, sidesFrom: [0.1, 0.7], giantsSeenFrom: 200 },
 } as const;
 
 const { shines, folds, glows, leaf, petal, turned, rooted, wet, cane } = JUNGLE_LOOK;
@@ -102,9 +102,9 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
-  let aside = partFrom(roots.being.xyz + vec3f(0.0, 0.9, 0.0), in.place.xyz + spun, vec3f(0.0, 1.0, 0.0));
-  let isStem = isBark || matter == ${JUNGLE_MATTER.cane}u;
-  let yields = max(min(in.normal.w * 3.0, 1.0), select(clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, 1.0), 0.0, isStem || isTree));
+  let aside = partFrom(vec3f(roots.being.x, in.place.y, roots.being.z), in.place.xyz, vec3f(0.0, 1.0, 0.0));
+  let rise = clamp(upright.y / ${f(JUNGLE_LOOK.parts.fullBy)}, 0.0, ${f(JUNGLE_LOOK.parts.bendsUpTo)});
+  let yields = rise * rise * select(0.0, 1.0, in.own.w < ${f(JUNGLE_LOOK.parts.softSeenUnder)} && !isTree);
   let sightTo = roots.being.xyz + vec3f(0.0, 0.9, 0.0) - roots.eye.xyz;
   let along = dot(in.place.xz - roots.eye.xz, sightTo.xz) / max(dot(sightTo.xz, sightTo.xz), 1e-3);
   let onSight = roots.eye.xyz + sightTo * clamp(along, 0.0, 1.0);
