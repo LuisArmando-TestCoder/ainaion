@@ -36,7 +36,7 @@ try {
     console.log(moment, `${process.uptime().toFixed(0)} s`);
   };
   const view = (zoom, orbit, pitch = 0) => page.evaluate((...look) => window.ainaion.setView(...look), zoom, orbit, pitch);
-  await choose('[data-hour="noon"]');
+  await choose('[data-hour="noon"]:not([data-place])');
   await choose(`[data-place="${place}"]`);
   await view(0.6, 2.6);
   await pass(3);
