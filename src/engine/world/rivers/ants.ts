@@ -1,8 +1,9 @@
 /** @central Finds a way the way ants do (Dorigo's ant system), for rivers and for paths alike. Every round a troop sets out from `from`. Each ant prefers steps that are cheap, that lead nearer to a goal, counted by what the rest of the way will cost and not as the crow flies, and that smell of earlier ants; whoever arrives marks its way, the cheaper the stronger, and old scent fades. The best way of all rounds is kept. The ground says what a step costs, and `Infinity` closes it, so the same ants avoid a climb as water and avoid water as walkers. The answer depends on the seed alone. */
 import { createMinHeap } from '../../math/min-heap.ts';
+import type { Patient } from '../../math/patience.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 
-export const ANTS = { troop: 14, rounds: 16, scentPower: 1, easePower: 2.4, fades: 0.3, firstScent: 1, marks: 3, homing: 5, longest: 6 } as const;
+export const ANTS = { troop: 14, rounds: 16, scentPower: 1, easePower: 2.4, fades: 0.3, firstScent: 1, marks: 3, homing: 5, longest: 6, stride: 128 } as const;
 
 export interface AntGround {
   readonly places: number;
@@ -18,7 +19,7 @@ export interface AntWay {
 
 const FINEST = 1e-9;
 
-function costsToGoal({ places, beside, cost, goals }: AntGround): readonly number[] {
+function* costsToGoal({ places, beside, cost, goals }: AntGround): Patient<readonly number[]> {
   const least = Array.from({ length: places }, () => Infinity);
   const open = createMinHeap<number>();
   const reach = (place: number, spent: number): void => {
@@ -32,14 +33,15 @@ function costsToGoal({ places, beside, cost, goals }: AntGround): readonly numbe
     const here = open.pop()!;
     if (settled.has(here)) continue;
     settled.add(here);
+    if (settled.size % ANTS.stride === 0) yield;
     beside(here).forEach((from) => reach(from, least[here]! + cost(from, here)));
   }
   return least;
 }
 
-export function antsFind(ground: AntGround, from: number, seed: number): AntWay | undefined {
+export function* antsFindPatiently(ground: AntGround, from: number, seed: number): Patient<AntWay | undefined> {
   const { places, beside, cost, goals } = ground;
-  const toGoal = costsToGoal(ground);
+  const toGoal = yield* costsToGoal(ground);
   if (toGoal[from] === Infinity) return undefined;
   const ends = new Set(goals);
   const dice = diceOf(seed, from);
@@ -77,7 +79,12 @@ export function antsFind(ground: AntGround, from: number, seed: number): AntWay 
 
   let best: AntWay | undefined;
   for (let round = 0; round < ANTS.rounds; round++) {
-    const arrived = Array.from({ length: ANTS.troop }, walked).filter((way) => way !== undefined);
+    const troop: (AntWay | undefined)[] = [];
+    for (let ant = 0; ant < ANTS.troop; ant++) {
+      troop.push(walked());
+      yield;
+    }
+    const arrived = troop.filter((way) => way !== undefined);
     best = arrived.reduce<AntWay | undefined>((least, way) => (!least || way.cost < least.cost ? way : least), best);
     if (!best) continue;
     for (const [key, held] of scent) scent.set(key, ANTS.firstScent + (held - ANTS.firstScent) * (1 - ANTS.fades));

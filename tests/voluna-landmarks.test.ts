@@ -1,15 +1,14 @@
 /** @central Every landmark of the menu is found in the world and can be stood before. These tests hold that each spot is dry, open and looks along the ground at what it is named for, that every bridge and fall of the world is among them, and that the same world always gives the same ones. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { distanceBetween, dot, hurried, length, normalize, scale, sub, tangentPart, type Patient, type Vec3 } from '../src/engine/math/index.ts';
-import { elapsedMilliseconds } from '../src/engine/clock/index.ts';
-import { hostFactor } from '../scripts/host-speed.mjs';
-import { buildPlanet, createWoods, heightOf, VOLUNA_LANDMARKS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { distanceBetween, dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { buildPlanet, createWoods, heightOf, volunaAt, VOLUNA_LANDMARKS, WORLD_SEED } from '../src/engine/world/index.ts';
+import { assertShortSteps } from './support/short-steps.ts';
 import { RIFT_OF_THE_WORLD, VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 import { FREE_SPOT, freeSpotNear, isFreeSpot, landmarksPatiently } from '../src/app/voluna-outlooks.ts';
 
 const DRY_METRES = 1;
-const BUDGET = { stepMilliseconds: 8, wholeMilliseconds: 250, rounds: 3 } as const;
+const BUDGET = { landmarks: 250, riversAndPaths: 1800 } as const;
 const recipe = VOLUNA_OF_THE_WORLD;
 const foot = RIFT_OF_THE_WORLD.up;
 const plan = { recipe, seed: WORLD_SEED };
@@ -63,17 +62,7 @@ test('the same world always holds the same landmarks', () => {
   assert.deepEqual(hurried(landmarksPatiently(plan)), landmarks);
 });
 
-function stepsOf(work: Patient<unknown>): readonly number[] {
-  const spent: number[] = [];
-  for (let isDone = false; !isDone; ) spent.push(elapsedMilliseconds(() => (isDone = work.next().done === true)));
-  return spent;
-}
-
-test('the landmarks are found in steps so short that no picture waits for them', () => {
-  const rounds = Array.from({ length: BUDGET.rounds }, () => stepsOf(landmarksPatiently(plan)));
-  const steps = rounds[0]!.map((_, step) => Math.min(...rounds.map((round) => round[step]!)));
-  const [longest, whole] = [Math.max(...steps), steps.reduce((sum, step) => sum + step, 0)];
-  const allowed = hostFactor();
-  assert.ok(longest < BUDGET.stepMilliseconds * allowed, `step ${steps.indexOf(longest)} of ${steps.length} took ${longest.toFixed(1)} ms`);
-  assert.ok(whole < BUDGET.wholeMilliseconds * allowed, `finding them all took ${whole.toFixed(0)} ms`);
+test('the landmarks, the rivers and the paths are found in steps so short that no picture waits for them', () => {
+  assertShortSteps('landmarks', () => landmarksPatiently(plan), BUDGET.landmarks);
+  assertShortSteps('rivers and paths', () => volunaAt(RIFT_OF_THE_WORLD).trails!.layPatiently(WORLD_SEED), BUDGET.riversAndPaths);
 });

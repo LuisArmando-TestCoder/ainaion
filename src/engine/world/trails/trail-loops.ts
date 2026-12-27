@@ -1,4 +1,5 @@
 /** @central The paths of a country, walked and not drawn. A walker sets out from an older path and chases one point after another. Every new point lies a little further round, in the heart of a clearing if the wood opens near it, and the walker swings from side to side on the way. So it cannot help coming back: once it sees the start of its own path it chases that, and the path runs into itself, like a snake that bites its tail. The first walker who finds no way round from its start tries again a little further off. The next one starts from any path that is already there, so all of them hang together. A walker keeps to its side of a river, and only when the next point lies on the other side does it go straight across: there a bridge is laid. The low banks of a river are no sea, so a walker may tread them. */
+import type { Patient } from '../../math/patience.ts';
 import { gradientNoise3 } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import type { Flat } from '../woodland/stream.ts';
@@ -8,6 +9,7 @@ export const TRAIL_LOOPS = {
   tries: 520,
   strays: { after: 12, metres: 5 },
   strides: 2,
+  rests: 8,
   keeps: 3,
   leg: [46, 104],
   around: [0.85, 1.3],
@@ -109,7 +111,7 @@ function drawnToClearing(point: Flat, clearedAt: TrailGround['clearedAt']): Flat
   return open >= least ? at : point;
 }
 
-function walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: TrailGround, trodden: Trodden, start: Flat, bearing: number, own: number, dice: () => number): TrailLoop | undefined {
+function* walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: TrailGround, trodden: Trodden, start: Flat, bearing: number, own: number, dice: () => number): Patient<TrailLoop | undefined> {
   const between = ([least, most]: readonly [number, number]): number => least + (most - least) * dice();
   const hand = dice() < 0.5 ? -1 : 1;
   const line: Flat[] = [start];
@@ -165,11 +167,12 @@ function walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: TrailG
     const isTooSteep = toWater > T.bridge.stands && Math.abs(height - before) > T.steepest * T.strides;
     if (isInTheSea || isTooSteep) return undefined;
     line.push(next);
+    if (line.length % T.rests === 0) yield;
   }
   return undefined;
 }
 
-export function walkTrails(ground: TrailGround): TrailWeb {
+export function* walkTrailsPatiently(ground: TrailGround): Patient<TrailWeb> {
   const { start, gapAt, heightAt, falls, seed } = ground;
   const loops: TrailLoop[] = [];
   const crossings: TrailCrossing[] = [];
@@ -185,7 +188,8 @@ export function walkTrails(ground: TrailGround): TrailWeb {
     const from = parent ? parent[place]! : ahead(start, attempt * 2.4, Math.max(0, attempt - T.strays.after) * T.strays.metres);
     const bearing = parent ? bearingOf(parent[place - 1]!, parent[place + 1]!) + (dice() < 0.5 ? -1 : 1) * (0.9 + 0.5 * dice()) : dice() * TURN;
     if ((gapAt(from)?.toEdge ?? Infinity) < T.shuns) continue;
-    const loop = walked(ground, trodden, from, bearing, attempt, dice);
+    const loop = yield* walked(ground, trodden, from, bearing, attempt, dice);
+    yield;
     if (!loop) continue;
     const wet = crossingsOf(loop.line, gapAt);
     if (!wet.every(isBridgeable) || wet.some(({ from }, index) => wet.slice(index + 1).some((other) => apart(other.from, from) < T.bridge.apart))) continue;

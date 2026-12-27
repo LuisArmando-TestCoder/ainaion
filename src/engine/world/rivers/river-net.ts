@@ -1,8 +1,9 @@
 /** @central The rivers of a country. Each one springs from the highest ground that is still free, and ants look for its way to the sea or into a river that is already there. The way is found once and then kept. On level ground it swings from side to side as real rivers do, a tight swing about twelve widths long (Leopold and Wolman 1960) upon a slow and wide one, and it runs straight where it is steep. Width and depth grow with the water a river carries and vary along it, and the current follows from both: where the same water has less room it runs faster (Leopold and Maddock 1953). For long stretches it has carved a `channel` into the land, up to `deep` metres down between steep walls. The surface never rises downstream. Where the ground drops more than `falls.from` metres within `falls.within`, the drop is taken in one leap, and on a high flank in several of many heights, one pool above the other: that is a waterfall, and a small pool is dug under it, which lies level to its end before the river may fall again. The higher it is, the farther out its water lands, so the rock behind it is a slope that the grid of the ground can still draw. `leaves` rises to 1 where a river runs out into the sea or into another. */
+import { mappedPatiently, type Patient } from '../../math/patience.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { gradientNoise3 } from '../noise.ts';
 import type { Flat } from '../woodland/stream.ts';
-import { type AntGround, antsFind } from './ants.ts';
+import { type AntGround, antsFindPatiently } from './ants.ts';
 import { type Country, netOver } from './country.ts';
 
 export const RIVERS = {
@@ -27,6 +28,7 @@ export const RIVERS = {
   falls: { from: 3, tallest: [8, 26], within: 15, goesOn: 0.18, leaps: { least: 1.5, perMetre: 0.4, most: 7.5 }, rapidFrom: 0.05, rapidFull: 0.2 },
   pool: { metres: 17, clearOfFoot: 2.5, widens: 0.9, deepens: 1.5 },
   salt: 530,
+  stride: 64,
 } as const;
 
 export interface RiverPoint {
@@ -87,23 +89,23 @@ export const alongAt = (line: readonly Flat[], index: number): Flat => {
   return [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
 };
 
-function swung(line: readonly Flat[], { heightAt, seed }: RiverGround): readonly Flat[] {
+function* swung(line: readonly Flat[], { heightAt, seed }: RiverGround): Patient<readonly Flat[]> {
   const { calmOver, startsAfter, waves, climbs, halvings } = RIVERS.swings;
   const reach = Math.round(24 / RIVERS.pointMetres);
-  const shares = line.map((_, index) => {
+  const shares = yield* mappedPatiently(line, (_, index) => {
     const [before, after] = [line[Math.max(0, index - reach)]!, line[Math.min(line.length - 1, index + reach)]!];
     const grade = Math.abs(heightAt(before) - heightAt(after)) / Math.max(apart(before, after), 1);
     const ends = Math.min(index, line.length - 1 - index) * RIVERS.pointMetres;
     return smoothstep(0, startsAfter, ends) * (1 - smoothstep(0, calmOver, grade));
-  });
+  }, RIVERS.stride);
   const asideAt = (index: number): number => waves.reduce((sum, { metres, by }, turn) => sum + by * Math.sin((index * RIVERS.pointMetres * 2 * Math.PI) / metres + 2.6 * Math.PI * gradientNoise3((index * RIVERS.pointMetres) / (metres * 1.7), turn + 0.5, line.length, seed + RIVERS.salt)), 0);
-  const eased = shares.map((share, index) => {
+  const eased = yield* mappedPatiently(shares, (share, index) => {
     const [ax, az] = alongAt(line, index);
     const [x, z] = line[index]!;
     let kept = share * asideAt(index);
     for (let halving = 0; halving < halvings && heightAt([x - az * kept, z + ax * kept]) > heightAt([x, z]) + climbs; halving++) kept /= 2;
     return kept;
-  });
+  }, RIVERS.stride);
   const swings = eased.map((_, index) => {
     const near = eased.slice(Math.max(0, index - 4), index + 5);
     return near.reduce((sum, aside) => sum + aside, 0) / near.length;
@@ -114,10 +116,10 @@ function swung(line: readonly Flat[], { heightAt, seed }: RiverGround): readonly
   }), 4), RIVERS.pointMetres);
 }
 
-export function growRivers(ground: RiverGround): RiverNet {
+export function* growRiversPatiently(ground: RiverGround): Patient<RiverNet> {
   const { country, heightAt, isOpen, seaLevel, seed } = ground;
   const net = netOver(country);
-  const heights = Array.from({ length: net.places }, (_, place) => (isOpen(net.flatOf(place)) ? heightAt(net.flatOf(place)) : RIVERS.closed));
+  const heights = yield* mappedPatiently(Array.from({ length: net.places }, (_, place) => net.flatOf(place)), (at) => (isOpen(at) ? heightAt(at) : RIVERS.closed), RIVERS.stride);
   const sea = heights.flatMap((height, place) => (height <= seaLevel ? [place] : []));
   const lines: (readonly RiverPoint[])[] = [];
   const falls: RiverFall[] = [];
@@ -145,11 +147,11 @@ export function growRivers(ground: RiverGround): RiverNet {
     }, undefined);
   };
 
-  const flowing = (path: readonly Flat[]): { readonly points: readonly RiverPoint[]; readonly falls: readonly RiverFall[] } => {
+  function* flowing(path: readonly Flat[]): Patient<{ readonly points: readonly RiverPoint[]; readonly falls: readonly RiverFall[] }> {
     const river = lines.length;
     const joined = lines.flatMap((line) => line).reduce<RiverPoint | undefined>((nearest, point) => (apart(point.at, path.at(-1)!) < Math.min(RIVERS.joinsCloser, nearest ? apart(nearest.at, path.at(-1)!) : Infinity) ? point : nearest), undefined);
     const course = joined ? [...path, joined.at] : path;
-    const line = swung(evenly(rounded(evenly(course, RIVERS.pointMetres), RIVERS.smooths), RIVERS.pointMetres), ground);
+    const line = yield* swung(evenly(rounded(evenly(course, RIVERS.pointMetres), RIVERS.smooths), RIVERS.pointMetres), ground);
     const lowest = joined?.level ?? seaLevel;
     const { from, tallest, within, goesOn, leaps, rapidFrom, rapidFull } = RIVERS.falls;
     const window = Math.round(within / RIVERS.pointMetres);
@@ -159,7 +161,8 @@ export function growRivers(ground: RiverGround): RiverNet {
       const metres = index * RIVERS.pointMetres;
       return smoothstep(...opens, gradientNoise3(metres / channelMetres, river + 0.5, 0.5, seed + RIVERS.salt + 3)) * smoothstep(...startsAfter, metres) * smoothstep(...endsBefore, whole - metres);
     });
-    const surface = line.reduce<number[]>((levels, at, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? Infinity, heightAt(at) - RIVERS.cuts - channelDeep * channels[index]!))], []);
+    const lands = yield* mappedPatiently(line, heightAt, RIVERS.stride);
+    const surface = lands.reduce<number[]>((levels, land, index) => [...levels, Math.max(lowest, Math.min(levels.at(-1) ?? Infinity, land - RIVERS.cuts - channelDeep * channels[index]!))], []);
     const calm = Math.round(RIVERS.pool.metres / RIVERS.pointMetres);
     const lips: number[] = [];
     const end = surface.length - 1;
@@ -206,7 +209,7 @@ export function growRivers(ground: RiverGround): RiverNet {
       return drop >= from ? [{ river, lip, drop }] : [];
     });
     return { points, falls: leapt };
-  };
+  }
 
   const tried = new Set<number>();
   while (lines.length < RIVERS.most) {
@@ -214,12 +217,13 @@ export function growRivers(ground: RiverGround): RiverNet {
     if (spring === undefined) break;
     tried.add(spring);
     springs.push(net.flatOf(spring));
-    const way = antsFind(antGround(), spring, seed + RIVERS.salt + lines.length);
+    const way = yield* antsFindPatiently(antGround(), spring, seed + RIVERS.salt + lines.length);
     if (!way) continue;
-    const found = flowing(way.places.map(net.flatOf));
+    const found = yield* flowing(way.places.map(net.flatOf));
     if (found.points[0]!.level - found.points.at(-1)!.level < RIVERS.leastFall) continue;
     lines.push(found.points);
     falls.push(...found.falls);
+    yield;
   }
   return { lines, falls };
 }

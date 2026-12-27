@@ -73,11 +73,11 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       return trails.bridgesOf(seed).filter(({ level }) => level.name === name).toSorted((one, other) => other.long - one.long).map(before);
     };
 
-    const waterfalls = (): readonly NamedPlace[] => rivers.fallsOf(seed).toSorted((one, other) => other.drop - one.drop).map(({ lip, toward, drop, pool }) => {
+    const waterfalls = yield* mappedPatiently(rivers.fallsOf(seed).toSorted((one, other) => other.drop - one.drop), ({ lip, toward, drop, pool }) => {
       const below = moved(normalize(lip), toward, V.fall.back + V.fall.perDrop * drop);
       const up = bankBeside(below, toward, pool.level);
       return standing({ up, toward: headingTo(up, normalize(lip)) }, V.fall.pitch);
-    });
+    }, 1);
 
     const lines = rivers.netOf(seed).lines.toSorted((one, other) => other.length - one.length);
     const byRiver = (line: (typeof lines)[number], index: number): NamedPlace => {
@@ -126,7 +126,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       'arched-bridge': () => bridges('arched'),
       'railed-bridge': () => bridges('railed'),
       'plank-bridge': () => bridges('planks'),
-      waterfall: waterfalls,
+      waterfall: () => waterfalls,
       spring: () => lines.map((line) => byRiver(line, 0)),
       river: () => lines.map((line) => byRiver(line, widestOf(line))),
       estuary: () => lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),

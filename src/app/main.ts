@@ -291,6 +291,7 @@ async function begin({ signal, keep, comeBack, restart }: Playthrough): Promise<
   const carving = createCarving(carvingWallIn(planRoots().rooms.find(({ name }) => name === 'window')!));
   const rootsView = createRootsView(rootsRoom, carving);
   const voluna = buildPlanet(seed, volunaAt(rootsRoom));
+  await built('rivers and paths', voluna.recipe.trails?.layPatiently(seed) ?? atOnce(() => undefined));
   const volunaWoods = createWoods(voluna, { isClear: (direction, metres) => voluna.recipe.trails?.isClearOfBridges(direction, metres, seed) ?? true, pathMetres: () => GROUND_MAP.reach });
   const highland = createHighland(rootsRoom, (up) => Math.max(surfaceRadius(voluna, up), volunaWoods.topAt(up)), voluna.recipe.trails?.groundOf(seed));
   const caveShape = await built('cave shape', atOnce(() => shapeCave(planCave())));
