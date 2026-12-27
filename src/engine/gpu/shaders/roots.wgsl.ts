@@ -1,5 +1,5 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
-import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { BLACK_HOLE, BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
@@ -56,7 +56,7 @@ export const ROOTS_LOOK = {
   far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: {
-    hole: { toward: [0.2, 0.53, 0.82], grows: 1.5, gain: 0.9 },
+    hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
     globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
     spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
     haze: { gain: 0.34, tall: 0.09 },
@@ -73,6 +73,8 @@ export const ROOTS_LOOK = {
 const { mist, grass, jove } = ROOTS_LOOK;
 const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
+
+export const HOLE_SEEN_FROM_JOVE = (BLACK_HOLE.distance * jove.hole.horizonKilometres) / jove.hole.awayKilometres;
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
@@ -501,10 +503,13 @@ fn holeToward(way: vec3f, seconds: f32) -> HoleSky {
   }
   let aside = normalize(cross(vec3f(0.0, 1.0, 0.0), middle));
   let over = cross(middle, aside);
-  let spread = vec2f(dot(way, aside), dot(way, over)) / ahead / ${f(jove.hole.grows)};
+  let off = vec2f(dot(way, aside), dot(way, over)) / ahead;
+  let spread = off / ${HOLE_SEEN_FROM_JOVE.toFixed(7)};
   let across = normalize(cross(DISK_NORMAL, TO_BLACK_HOLE));
   let rising = cross(TO_BLACK_HOLE, across);
-  return holeSky(normalize(TO_BLACK_HOLE + across * spread.x + rising * spread.y), seconds);
+  let seen = holeSky(normalize(TO_BLACK_HOLE + across * spread.x + rising * spread.y), seconds);
+  let glint = ${vec3([...jove.hole.glint.tint])} * ${f(jove.hole.glint.gain)} * exp(-dot(off, off) / ${(jove.hole.glint.wide ** 2).toFixed(9)});
+  return HoleSky(seen.light + glint, seen.passes, seen.direction);
 }
 
 fn directionAt(ndc: vec2f) -> vec3f {
