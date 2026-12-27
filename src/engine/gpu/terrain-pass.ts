@@ -1,12 +1,12 @@
 import { gridIndices } from '../mesh/indexed.ts';
 import { buildLodIndices, LOD_STRIDES } from '../mesh/chunk-indices.ts';
 import { sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
-import { type Vec3 } from '../math/vec3.ts';
+import { add, cross, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { cubeSphereOf } from '../world/cube-sphere.ts';
 import { GIANT_PRINT, giantPrintHeight, giantPrintPlace, giantPrintsIn } from '../world/giant-print.ts';
 import { isOverHorizon } from '../world/over-horizon.ts';
 import { isTiled } from '../world/ground-tiles.ts';
-import type { PlanetPlan } from '../world/planet-recipe.ts';
+import { isOpenAt, type PlanetPlan } from '../world/planet-recipe.ts';
 import type { PlanetShape } from '../world/terrain-params.ts';
 import type { GroundPiece } from './ground-bake.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
@@ -43,6 +43,18 @@ function inView({ radius, terrainCeiling }: PlanetShape, chunk: GroundPiece, pla
   const middle = radius + terrainCeiling / 2;
   const center: Vec3 = [chunk.center[0] * middle, chunk.center[1] * middle, chunk.center[2] * middle];
   return sphereTouches(planes, center, chunk.angularRadius * (radius + terrainCeiling) + terrainCeiling / 2);
+}
+
+const RIM_POINTS = 8;
+
+function rimOf({ center, angularRadius }: GroundPiece): readonly Vec3[] {
+  const aside = normalize(cross(center, Math.abs(center[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  const over = cross(center, aside);
+  const reach = Math.tan(angularRadius);
+  return [center, ...Array.from({ length: RIM_POINTS }, (_, index): Vec3 => {
+    const turn = (index / RIM_POINTS) * 2 * Math.PI;
+    return normalize(add(center, add(scale(aside, reach * Math.cos(turn)), scale(over, reach * Math.sin(turn)))));
+  })];
 }
 
 function lodLevel(quad: number, distanceToChunk: number): number {
@@ -100,6 +112,16 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
 
+  const open = new WeakMap<GroundPiece, boolean>();
+  const isWhollyOpen = (piece: GroundPiece): boolean => {
+    if (!plan.recipe.openings?.length) return false;
+    const known = open.get(piece);
+    if (known !== undefined) return known;
+    const whole = rimOf(piece).every((up) => isOpenAt(plan, up));
+    open.set(piece, whole);
+    return whole;
+  };
+
   return {
     draw: (pass, camera, viewProjection, giantPrints) => {
       world.ground.attend(camera);
@@ -109,7 +131,7 @@ export function createTerrainPass(device: GPUDevice, world: WorldResources, plan
       pass.setIndexBuffer(indices, 'uint32');
       const distance = Math.hypot(...camera);
       const nearestFirst = world.ground.pieces()
-        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes))
+        .filter((piece) => visible(shape, piece, camera, distance) && inView(shape, piece, planes) && !isWhollyOpen(piece))
         .map((piece) => ({ index: piece.index, gap: distanceToChunk(shape, piece, camera) }))
         .sort((a, b) => a.gap - b.gap);
       let triangles = 0;

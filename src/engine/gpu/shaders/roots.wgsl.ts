@@ -8,6 +8,8 @@ import { FAR_PLAIN, RIFT_SALT, SALAR } from '../../world/roots/salar.ts';
 import { WORLD_WGSL } from '../../world/world.wgsl.ts';
 import { coastReadWgsl } from '../coast-bake.ts';
 import { ROOT_SPACE } from '../../world/roots/root-space.ts';
+import { ROOT_STONE } from '../../world/roots/root-shape.ts';
+import { PLATEAU } from '../../world/planets/voluna.ts';
 import { ALOFT } from '../../world/roots/surface-light.ts';
 import { FILM_WGSL, mirroredRayWgsl, SALT_MIRROR } from './salt-mirror.wgsl.ts';
 import { HAZE_BELT } from '../../world/roots/floating.ts';
@@ -67,6 +69,8 @@ export const ROOTS_LOOK = {
 const { mist, grass, jove } = ROOTS_LOOK;
 const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
+
+const STONE = ROOT_STONE.bounds;
 
 export const HOLE_SEEN_FROM_JOVE = (BLACK_HOLE.distance * jove.hole.horizonKilometres) / jove.hole.awayKilometres;
 
@@ -740,6 +744,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     toPlain = max(toPlain, levelledAt(rootsLocal(frame.camera.xyz + direction * toLand).xz) * smoothstep(0.4, 2.5, metres - toLand));
   }
   toPlain *= 1.0 - shines;
+  let outOfStone = abs(local.xz - vec2f(${f((STONE.min[0] + STONE.max[0]) / 2)}, ${f((STONE.min[2] + STONE.max[2]) / 2)})) - vec2f(${f((STONE.max[0] - STONE.min[0]) / 2)}, ${f((STONE.max[2] - STONE.min[2]) / 2)});
+  toPlain *= step(max(outOfStone.x, outOfStone.y), ${f(-PLATEAU.opensWithin)});
   if (toPlain > 0.0 && !isMirrored()) {
     let land = landSeen(direction, way, seen, jitter, aloft);
     finished = mix(finished, land.rgb, toPlain * land.a);

@@ -53,6 +53,7 @@ import type { RockPass } from './rock-pass.ts';
 import type { SnowfallPass } from './snowfall-pass.ts';
 import type { StormDebrisPass } from './storm-debris-pass.ts';
 import type { TerrainPass } from './terrain-pass.ts';
+import { GORGE } from '../world/roots/gorge.ts';
 import { type ScreenRegion, WHOLE_SCREEN } from '../world/portal.ts';
 import { castsMeadowShade } from './passing-shade.ts';
 import type { Stopwatch } from './stopwatch.ts';
@@ -65,6 +66,7 @@ export type Runs = (name: PassName) => boolean;
 
 export interface ScenePasses {
   readonly terrain: TerrainPass;
+  readonly beyondRoots: TerrainPass;
   readonly sanctuaries: SanctuaryPass;
   readonly pits: PitPass;
   readonly debris: StormDebrisPass;
@@ -153,8 +155,11 @@ type Stage = (shot: Shot) => Partial<RenderStats>;
 
 const NOTHING_DRAWN: RenderStats = { chunksDrawn: 0, triangles: 0 };
 
+const NO_PRINTS = new Float32Array(0);
+const BEYOND_ROOTS = { seenFromUnder: 6 } as const;
+
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -431,7 +436,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     if (beyond) roots.drawOpeningMist(encoder(), scene, output, region);
     return {};
   };
-  const rootsAhead = (seen: RootsSeen): Stage => hollow('stone roots', (view) => roots.look(view, seen), (pass) => roots.drawSolids(pass, seen));
+  const rootsAhead = (seen: RootsSeen, hasLandBeyond = true): Stage => hollow('stone roots', (view) => roots.look(view, seen), (pass, view) => roots.drawSolids(pass, seen) + (hasLandBeyond && seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder ? beyondRoots.draw(pass, view.camera, view.viewProjection, NO_PRINTS).triangles : 0));
   const mirrorOfRoots: Stage = ({ view, level, output, runs, encoder }) => {
     if (!view.mirror?.share) {
       roots.mirrorIn(undefined);
@@ -444,7 +449,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     describe(mirrored, held.picture);
     roots.mirrorIn(undefined);
     const shot: Shot = { view: mirrored, level, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs, encoder };
-    [rootsAhead(seen), mist].forEach((stage) => stage(shot));
+    [rootsAhead(seen, false), mist].forEach((stage) => stage(shot));
     describe(view, output);
     roots.mirrorIn(held);
     return {};

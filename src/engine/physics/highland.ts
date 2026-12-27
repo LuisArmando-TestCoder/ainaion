@@ -53,7 +53,7 @@ function riftTopAt(x: number, z: number): number {
   return -Infinity;
 }
 
-export function createHighland(space: RootSpace): Highland {
+export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
   const { near, underfoot, tall, falls, lookStep, edge, wall } = HIGHLAND;
@@ -92,7 +92,7 @@ export function createHighland(space: RootSpace): Highland {
     const up = normalize(direction);
     const level = length(standing) - radius;
     const [x, , z] = space.localOf(scale(up, radius));
-    if (isPast(x, z)) return { radius: radius + saltLevel(FAR_PLAIN, x, z) };
+    if (isPast(x, z)) return { radius: beyond?.(up) ?? radius + saltLevel(FAR_PLAIN, x, z) };
     const [fromX, , fromZ] = space.localOf(standing);
     if (trunks.stops([fromX, level, fromZ], [x, level, z])) return { radius: radius + level + wall };
     const isUnderfoot = dot(up, normalize(standing)) > nearby;
