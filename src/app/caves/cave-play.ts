@@ -1,9 +1,9 @@
-/** @central How the caves are played: how far the camera may stand off under the rock and in the white rooms, and the places the menu leads to, the first cave, the first white hall and the farthest hall, where the little giant waits before the far wall. Whoever asks for a place that is not laid yet waits before the rift. */
+/** @central How the caves are played: how far the camera may stand off under the rock and in the white rooms, and the places the menu leads to, the first cave, the first white hall and the last cave, where the little giant waits under the medusas. The book floats at the end of the farthest hall. Whoever asks for a place that is not laid yet waits before the rift. */
 import { add, scale, type Vec3 } from '../../engine/math/index.ts';
 import type { Caverns } from '../../engine/physics/index.ts';
-import { type CaveShape, type CaveSpace, FAR_HALL, type Spot, wayPoints } from '../../engine/world/index.ts';
+import { type CaveShape, type CaveSpace, type Spot, wayPoints } from '../../engine/world/index.ts';
 
-export const CAVE_PLAY = { zoom: 1, before: { pass: 12, gallery: 15, little: 22 }, littleFromWall: 6, lookUp: 0.04 } as const;
+export const CAVE_PLAY = { zoom: 1, before: { pass: 12, gallery: 15, little: 9 }, lookUp: 0.04 } as const;
 
 export interface Standpoint {
   readonly at: Vec3;
@@ -32,7 +32,8 @@ export function createCavePlay({ plan }: CaveShape, caverns: Caverns): CavePlay 
       return at && { at, facing: space.inward };
     },
     littleOnesPlace: (space) => {
-      const at = caverns.placeAt([plan.gallery[0], plan.gallery[2] + FAR_HALL.to - CAVE_PLAY.littleFromWall]);
+      const [x, , z] = plan.places.at(-1)!.at;
+      const at = caverns.placeAt([x, z]);
       return at && { at, facing: scale(space.inward, -1) };
     },
   };

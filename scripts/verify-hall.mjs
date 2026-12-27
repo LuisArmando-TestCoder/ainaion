@@ -1,4 +1,4 @@
-/** @central Plays the farthest white hall with a visitor's own keys: whoever waits comes into view, the Wendigo rises before it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, the Wendigo leaves the resting being its view, and the little white giant has come along. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures] [--hurried]. Hurried, the being walks at the door as soon as it begins to open, and must get through in one go, ahead of the Wendigo. */
+/** @central Plays the farthest white hall with a visitor's own keys: the floating book comes into view, the Wendigo rises before it and gives it, opens its door and leaves, the being follows it to the tree in the great temple, the door closes, the Wendigo leaves the resting being its view, and the being has the book. Fails when a step does not happen in time: node scripts/verify-hall.mjs [folder for pictures] [--hurried]. Hurried, the being walks at the door as soon as it begins to open, and must get through in one go, ahead of the Wendigo. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import puppeteer from 'puppeteer-core';
@@ -10,7 +10,6 @@ const LOADING_MILLISECONDS = 900000;
 const CAVES = 3000;
 const STARTS_BEFORE = 22;
 const BETWEEN = 1;
-const COMES_WITHIN = 15;
 const KEEPS_AWAY = 2.5;
 const RESTS = 25;
 const COMES_NEARER = 4;
@@ -35,7 +34,7 @@ try {
   let seconds = 0;
   const until = async (name, isSo, most) => {
     for (const began = seconds; ; seconds += BETWEEN) {
-      const seen = await page.evaluate(() => ({ ...window.ainaion.state().monster, little: window.ainaion.state().littleGiant, height: Math.hypot(...window.ainaion.state().position), failure: document.body.dataset.state === 'failed' && document.getElementById('notice').textContent }));
+      const seen = await page.evaluate(() => ({ ...window.ainaion.state().monster, book: window.ainaion.state().book.stage, height: Math.hypot(...window.ainaion.state().position), failure: document.body.dataset.state === 'failed' && document.getElementById('notice').textContent }));
       if (seen.failure) throw new Error(seen.failure);
       if (folder) {
         const image = await page.evaluate(({ width, height }) => window.ainaion.capture(width, height), SIZE);
@@ -70,7 +69,7 @@ try {
     if (openness > 0) throw new Error('a door opened beside the resting being');
     return seconds >= rested;
   }, RESTS + BETWEEN);
-  await until('comes-along', ({ little, height }) => little.isFriend && little.at !== null && Math.abs(Math.hypot(...little.at) - height) < COMES_WITHIN, 20);
+  await until('has-the-book', ({ book }) => book === 'hand' || book === 'hip', 5);
 } catch (error) {
   console.error(`FAIL ${error.message}`);
   process.exitCode = 1;

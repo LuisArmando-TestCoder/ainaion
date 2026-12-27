@@ -1,11 +1,13 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in chapters. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, and after them the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
+import { DIARY_CHAPTERS } from './diary-text.ts';
+
 export interface Chapter {
   readonly opensWith: string;
   readonly title: string;
   readonly paragraphs: readonly string[];
 }
 
-export const BOOK_CHAPTERS: readonly Chapter[] = [
+export const THOUGHT_CHAPTERS: readonly Chapter[] = [
   {
     opensWith: 'i',
     title: 'Existentia e thermodynamica',
@@ -85,3 +87,5 @@ export const BOOK_CHAPTERS: readonly Chapter[] = [
     ],
   },
 ];
+
+export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, ...DIARY_CHAPTERS];

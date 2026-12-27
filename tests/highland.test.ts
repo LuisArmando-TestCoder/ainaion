@@ -4,7 +4,7 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
-import { CAVE_SITE, layRootGround, PLANET, RIFT, rootSpace, shapeRoots, WORMHOLE } from '../src/engine/world/index.ts';
+import { CAVE_SITE, greatFloor, layRootGround, passageAt, PLANET, RIFT, rootSpace, shapeRoots, WORMHOLE } from '../src/engine/world/index.ts';
 
 const shape = shapeRoots();
 const ground = layRootGround(hurried(skinRootsPatiently(shape)));
@@ -52,7 +52,12 @@ const starting = (at: Vec3, toward: Vec3) => startingOn(land, at, toward);
 
 test('the being walks the whole broad root from the rift down to the deep on the drawn stone', () => walkAlong([[0, 0, 2], ...wayPoints.filter(([, , z]) => z > 4)], 0.4));
 
-test('the being walks the hall of the deep to the pass', () => walkAlong([...[215, 235, 255, 275, 295, 315].map((z) => [0, 0, z] as const), shape.plan.pass], -140));
+test('the being walks the great cave from the foot of the vine to the pass', () => {
+  const [, , foot] = shape.plan.descent.points.at(-1)!.at;
+  const [passX, , end] = shape.plan.pass;
+  const stations = Array.from({ length: Math.floor((end - foot) / 6) }, (_, index) => foot + 4 + index * 6).filter((z) => z < end - 3);
+  walkAlong([...stations.map((z) => [passageAt(z).x, 0, z] as const), [passX, 0, end]], greatFloor(passageAt(foot + 4).x, foot + 4) + 1);
+});
 
 test('a fall into the deep is borne by the mist and ends gently on its floor', () => {
   let place: readonly [number, number] | undefined;

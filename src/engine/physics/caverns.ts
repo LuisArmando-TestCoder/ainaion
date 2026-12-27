@@ -1,6 +1,6 @@
 /** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
 import { normalize, scale, type Vec3 } from '../math/vec3.ts';
-import { BOOK, bookHome, isInBook } from '../world/cave/cave-book.ts';
+import { bookHome, isInBook } from '../world/cave/cave-book.ts';
 import { caveFloorAt, caveRoofAt, type CaveFloor, shareInAir } from '../world/cave/cave-floor.ts';
 import type { Spot } from '../world/cave/cave-plan.ts';
 import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
@@ -62,9 +62,9 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const heightUnder = (x: number, z: number): number => {
     const room = inRooms(x, z);
     const wall = plan.gallery[1] + CAVERN.wallRises;
-    if (room) return galleryClearance(gallery, room[0], room[2]) < CAVERN.shoulder ? wall : plan.gallery[1];
+    if (room) return galleryClearance(gallery, room[0], room[2]) < CAVERN.shoulder || isBookAt(x, z) ? wall : plan.gallery[1];
     const under = floor && caveFloorAt(floor, x, z);
-    if (under !== undefined) return isBookAt(x, z) ? under + CAVERN.wallRises : under;
+    if (under !== undefined) return under;
     return z < 1.5 ? 0 : (shape.column(x, z)?.floor ?? 0) + CAVERN.wallRises;
   };
 
@@ -83,7 +83,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     if (room) return y > plan.gallery[1] && y < plan.gallery[1] + ceilingOver(room[2]) && galleryClearance(gallery, room[0], room[2]) > 0;
     if (z < 0.6) return true;
     const low = floor && caveFloorAt(floor, x, z);
-    return low !== undefined && y >= low && y <= caveRoofAt(floor!, x, z)! && !(y < low + BOOK.blocks.height && isBookAt(x, z));
+    return low !== undefined && y >= low && y <= caveRoofAt(floor!, x, z)!;
   };
 
   return {

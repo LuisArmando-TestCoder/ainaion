@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { planCave, shapeCave, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK, FAR_HALL, planCave, shapeCave, writeOnDome, writeOnWalls } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 
 const [folder = 'shots', chosen = 'cliff,room0,room4,rooms', width = '960', height = '540', frames = '8'] = process.argv.slice(2);
@@ -24,6 +24,7 @@ const caves = await page.evaluate(() => window.ainaion.caves());
 const { foot, up, across, inward, radius, places, way, gallery } = caves;
 const inCave = ([x, y, z]) => scale(normalize(add(scale(up, radius), add(scale(across, x), scale(inward, z)))), radius + y);
 const onLand = ([x, y, z]) => add(foot, add(scale(across, x), add(scale(up, y), scale(inward, z))));
+const underBook = add(gallery, [0, 0, FAR_HALL.to - BOOK.fromWall]);
 const chamber = (index) => places.find((place) => place.chamber === index);
 const nooks = places.filter((place) => place.nook !== undefined);
 const nearWay = (at) => way.reduce((best, point, index) => (Math.hypot(point[0] - at[0], point[2] - at[2]) < Math.hypot(way[best][0] - at[0], way[best][2] - at[2]) ? index : best), 0);
@@ -66,9 +67,9 @@ const sceneOf = (name) => {
     const stand = index % 2 ? doors.at(-1) : doors[0];
     return { stand, face: scale(toward(stand, dome.at), index > 1 ? -1 : 1) };
   }
-  if (kind === 'shut') { const at = places.at(-1).at; return { stand: add(at, [0, 0, -9.5]), face: [0, 0, 1], eye: inCave(add(at, [Math.sin(index) * 1.3, 1.6, Math.cos(index) * 1.3])), target: inCave(add(at, [0, 1.3, 0])), settle: 0.2 }; }
-  if (kind === 'leaf') { const at = places.at(-1).at; return { stand: add(at, [0, 0, 1.7]), face: [0, 0, -1], eye: inCave(add(at, [0.75, 1.9, 0.95])), target: inCave(add(at, [0, 1.3, 0])), settle: 1.3 + index / 10 }; }
-  if (kind === 'book') { const { at } = places.at(-1); const angle = index; return { stand: add(at, [Math.sin(angle) * 1.7, 0, Math.cos(angle) * 1.7]), face: [-Math.sin(angle), 0, -Math.cos(angle)], eye: inCave(add(at, [Math.sin(angle) * 1.25, 1.95, Math.cos(angle) * 1.25])), target: inCave(add(at, [0, 1.3, 0])), settle: 6 }; }
+  if (kind === 'shut') { const at = underBook; return { stand: add(at, [0, 0, -9.5]), face: [0, 0, 1], eye: inCave(add(at, [Math.sin(index) * 1.3, 1.6, Math.cos(index) * 1.3])), target: inCave(add(at, [0, 1.3, 0])), settle: 0.2 }; }
+  if (kind === 'leaf') { const at = underBook; return { stand: add(at, [0, 0, 1.7]), face: [0, 0, -1], eye: inCave(add(at, [0.75, 1.9, 0.95])), target: inCave(add(at, [0, 1.3, 0])), settle: 1.3 + index / 10 }; }
+  if (kind === 'book') { const at = underBook; const angle = index; return { stand: add(at, [Math.sin(angle) * 1.7, 0, Math.cos(angle) * 1.7]), face: [-Math.sin(angle), 0, -Math.cos(angle)], eye: inCave(add(at, [Math.sin(angle) * 1.25, 1.95, Math.cos(angle) * 1.25])), target: inCave(add(at, [0, 1.3, 0])), settle: 6 }; }
   if (kind === 'words') return words(index);
   if (kind === 'hall') return { stand: sub(gallery, [0, 0, 16 - index]), face: [0, 0, 1] };
   if (kind === 'art') return { stand: add(gallery, [0, 0, 2 + index]), face: [0, 0, 1] };

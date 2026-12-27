@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { smoothstep } from '../src/engine/math/index.ts';
-import { BOOK, BOOK_CHAPTERS, bookHome, type CaveCreature, MEDUSA_SWIRL, MEDUSA_TOWER, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, WALL_MESSAGES, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK_CHAPTERS, type CaveCreature, LITTLE_ONES_ROOM, MEDUSA_SWIRL, MEDUSA_TOWER, medusasOf, planCave, shapeCave, SIGNS, type Spot, swirlOf, TOWER_PHRASES, WALL_MESSAGES, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const middle = shape.plan.places.at(-1)!.at;
@@ -45,8 +45,7 @@ test('the phrases climb the whole wall, stand apart, and face whoever stands by 
   }
 });
 
-test('medusas hang from above the head to the ceiling, and none comes into the clear space of the book', () => {
-  const home = bookHome(shape);
+test('medusas hang from above the head to the ceiling, and none comes into the clear space of the little giant', () => {
   const heights = medusas.map((medusa) => medusa.home[1] - middle[1]);
   assert.ok(medusas.length > 50 && Math.max(...heights) > 34);
   for (let up = 5; up < 34; up += 5) assert.ok(heights.some((height) => Math.abs(height - up) < 2.5), `no medusa near ${up} m`);
@@ -54,7 +53,7 @@ test('medusas hang from above the head to the ceiling, and none comes into the c
     for (let seconds = 0; seconds < 400; seconds += 5) {
       const [x, y, z] = placeAt(medusa, seconds, seconds);
       assert.ok(y - medusa.size * 1.25 > middle[1] + 0.2, 'a medusa sweeps the floor');
-      assert.ok(Math.hypot(x - home[0], z - home[2]) > BOOK.clear || y - medusa.size * 1.25 > home[1] + 1.5, 'a medusa hangs over the book');
+      assert.ok(Math.hypot(x - middle[0], z - middle[2]) > LITTLE_ONES_ROOM.clear || y - medusa.size * 1.25 > middle[1] + 2.8, 'a medusa hangs over the little giant');
     }
   }
 });

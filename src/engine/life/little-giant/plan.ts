@@ -1,4 +1,4 @@
-/** @central Every knob of the little white giant, the companion that waits at the end of the gallery. It wears the skin of the great ones at the size of a big dog, a head shorter than the being. Its legs work like theirs, but it is quick and light: it walks when its friend walks, trots and runs when he runs. LITTLE_GAIT says how its feet go, HEEL and TOGETHER how it follows its friend, GIANT_MEETING when it and a great one meet, HOMECOMING how it goes with the great one afterwards, as a child behind its parent. */
+/** @central Every knob of the little white giant, the companion that waits in the last cave before the gallery. It wears the skin of the great ones at the size of a big dog, a head shorter than the being. Its legs work like theirs, but it is quick and light: it walks when its friend walks, trots and runs when he runs. LITTLE_GAIT says how its feet go, HEEL and TOGETHER how it follows its friend, GIANT_MEETING when it and a great one meet, HOMECOMING how it goes with the great one afterwards, as a child behind its parent. */
 
 export const LITTLE_GIANT = {
   height: 1.8,

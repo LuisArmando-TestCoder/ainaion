@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { browserArgs, browserPath } from './browser-path.mjs';
 import { add, dot, normalize, scale, sub } from '../src/engine/math/vec3.ts';
-import { FAR_PLAIN, carvingWallIn, createCarving, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
+import { FAR_PLAIN, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
 const [folder, chosen, width = '960', height = '540', frames = '6'] = process.argv.slice(2);
 const html = await readFile('dist/index.html');
@@ -92,6 +92,21 @@ const sceneOf = (name) => {
     const out = [Math.sign(x) * (Math.abs(x) === 520), Math.sign(z) * (Math.abs(x) !== 520)];
     const beyond = (metres, on, high) => [x + out[0] * metres + out[1] * on, plainAt(x, z) + high, z + out[1] * metres + out[0] * on];
     return { stand: beyond(12, 0, 0.6), face: [out[1], 0, out[0]], eye: inRoots(beyond(14, 0, 5)), target: inRoots(beyond(-4, 60, 1)) };
+  }
+  if (kind === 'great') {
+    const spot = (z, high = 0, aside = 0) => { const x = passageAt(z).x + aside; return [x, greatFloor(x, z) + high, z]; };
+    const winding = (share, high) => { const { points } = planRoots().descent; const i = Math.floor(share * (points.length - 2)); return [points[i], points[i + 1]].map(({ at, girth }) => add(at, [0, girth * 0.3 + high, 0])); };
+    const { stand, eye, target } = [
+      { stand: winding(0.2, 0.5)[0], eye: [25, -121, 109], target: [0, -190, 122] },
+      { stand: winding(0.55, 0.5)[0], eye: add(winding(0.47, 5)[0], [0, 0, 0]), target: winding(0.6, 1)[0] },
+      { stand: spot(128, 0.4, 12), eye: spot(88, 7, -6), target: spot(150, 34) },
+      { stand: spot(176, 0.4), eye: spot(162, 5, -3), target: spot(214, 14) },
+      { stand: spot(214, 0.4, 4), eye: spot(190, 5), target: spot(262, 22, -6) },
+      { stand: spot(256, 0.4), eye: spot(236, 5, 4), target: spot(290, 26) },
+      { stand: spot(318, 0.4), eye: spot(303, 4, 2), target: spot(337, 3) },
+      { stand: spot(120, 0.4, 14), eye: spot(120, 2.4, 20), target: [0, -150, 114] },
+    ][Number(n)];
+    return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };
   if (kind === 'land') return { eye: onLand([6, 4, -24]), target: onLand([0, 5, 0]), land: true };

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { signFrame } from '../src/engine/mesh/index.ts';
-import { BOOK, BOOK_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, spotIn, textWidth, typeset, WALL_MESSAGES, WOVEN, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
+import { BOOK, BOOK_CHAPTERS, THOUGHT_CHAPTERS, brokenInto, canWrite, CHAMBERS, EMBLEM, KNITTED, KNITTED_SIGNS, LATIN, knitField, MARKS, pagesOf, planCave, shapeCave, SIGNS, signOf, spotIn, textWidth, typeset, WALL_MESSAGES, WOVEN, WRITTEN_CHAMBER, writeOnWalls } from '../src/engine/world/index.ts';
 
 const shape = shapeCave(planCave());
 const signs = writeOnWalls(shape);
@@ -153,4 +154,9 @@ test('every chapter opens with a great sign of its own on a left page, beside it
 test('a letter the alphabet does not know is refused, not left out', () => {
   assert.throws(() => typeset(WOVEN, ['ĉu']));
   assert.ok(textWidth(WOVEN, 'stellas') > textWidth(WOVEN, 'stella'));
+});
+
+test('the book keeps every word of its first six chapters, whatever is written after them', () => {
+  assert.deepEqual(BOOK_CHAPTERS.slice(0, THOUGHT_CHAPTERS.length), THOUGHT_CHAPTERS);
+  assert.equal(createHash('sha256').update(JSON.stringify(THOUGHT_CHAPTERS)).digest('hex'), 'e5d4283ac35c7b4063446380d27ea4cb4a26482a1da17319e1f729d42cd040f9');
 });

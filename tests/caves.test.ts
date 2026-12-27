@@ -115,10 +115,9 @@ test('the orange cave is a hallway for a giant, with cushions as far as one sees
   assert.ok(climateAt(chamberNamed('spores')).density === densest[0] && densest[0]! > 4 * densest[1]!);
 });
 
-test('the green cave is round and white, and lizards walk its walls and its roof', () => {
+test('the green cave is round and dark, and lizards walk its walls and its roof', () => {
   const { look, creatures, place } = caveOf('mossy');
-  const [red, green, blue] = linearOf(look.stone);
-  assert.ok(look.shape === 'bore' && Math.min(red, green, blue) > 0.85);
+  assert.ok(look.shape === 'bore' && look.bright === 0 && Math.max(...linearOf(look.stone)) < 0.5);
   const climbers = creatures.filter(({ kind, out }) => kind === 'newt' && out[1] < 0.5);
   assert.ok(climbers.filter(({ out }) => Math.abs(out[1]) < 0.7).length >= 5, 'none on the walls');
   assert.ok(climbers.filter(({ out }) => out[1] < -0.7).length >= 5, 'none on the roof');
@@ -355,7 +354,7 @@ test('the floating book is walked around, and once it is taken its place is open
   const halls = createCaverns(space, shape, gallery, () => isFloating);
   halls.open(floor);
   const home = bookHome(shape);
-  const heightAt = (x: number): number => space.localOf(halls.placeAt([home[0] + x, home[2]])!)[1] - caveFloorAt(floor, home[0] + x, home[2])!;
+  const heightAt = (x: number): number => space.localOf(halls.placeAt([home[0] + x, home[2]])!)[1] - plan.gallery[1];
   assert.ok(heightAt(0) > 5, 'nobody walks through the book');
   assert.ok(Math.abs(heightAt(1)) < 0.01, 'the floor beside it is free');
   isFloating = false;

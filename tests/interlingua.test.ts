@@ -9,6 +9,7 @@ import { LABORATORY } from '../src/app/laboratory/page.ts';
 import { TRAIT_WORDS, whyText } from '../src/app/laboratory/wording.ts';
 import { PART_WORDS } from '../src/app/part-words.ts';
 import { type Moment, toldBy, turned, untoldStory } from '../src/engine/life/ship-story.ts';
+import { DIARY_CHAPTERS } from '../src/engine/world/index.ts';
 import { chemicalName, ELEMENTS } from '../src/engine/matter/index.ts';
 
 const known = new Set(readFileSync('tests/interlingua-words.txt', 'utf8').trim().split('\n'));
@@ -44,6 +45,7 @@ function shipText(): string {
 const SPOKEN: Readonly<Record<string, string>> = {
   page: readIn(page.slice(page.indexOf('<body'), page.indexOf('<script'))),
   'the loading story': LOADING_STORY.join(' '),
+  'the diary of the book': DIARY_CHAPTERS.flatMap(({ title, paragraphs }) => [title, ...paragraphs]).join(' '),
   lesson: lessonText(),
   'the story of the ship': shipText(),
   laboratory: readIn(LABORATORY),

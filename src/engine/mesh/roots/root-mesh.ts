@@ -2,6 +2,7 @@
 import type { Patient } from '../../math/patience.ts';
 import { metresInside, ROOT_STONE, type RootShape } from '../../world/roots/root-shape.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
+import { GREAT_CAVE } from '../../world/roots/great-cave.ts';
 import type { RootSkin, SkinPart } from '../../world/roots/root-ground.ts';
 import { surfaceNet } from '../cave/surface-net.ts';
 
@@ -14,14 +15,24 @@ export interface RootSolid extends RootSkin {
   readonly normals: Float32Array;
 }
 
-function* rawSkinPatiently({ stone, bounds: { min, max } }: RootShape, voxel: number): Patient<{ corners: number[]; normals: number[]; triangles: number[] }> {
+type Box = RootShape['bounds'];
+
+const caveBelow = (voxel: number): Box => {
+  const cube = ROOT_MESH.cells * voxel;
+  const { min: core } = ROOT_STONE.core;
+  const { min, max } = GREAT_CAVE.box;
+  const onLattice = (metres: number, axis: number): number => core[axis]! + Math.floor((metres - core[axis]!) / cube) * cube;
+  return { min: [onLattice(min[0], 0), onLattice(min[1], 1), onLattice(min[2], 2)], max: [max[0], core[1], max[2]] };
+};
+
+function* rawSkinPatiently({ stone, bounds }: RootShape, voxel: number, beside: readonly Box[] = []): Patient<{ corners: number[]; normals: number[]; triangles: number[] }> {
   const { cells, coarse, looksNear } = ROOT_MESH;
   const size = cells + 2;
   const cube = cells * voxel;
   const [corners, normals, triangles]: [number[], number[], number[]] = [[], [], []];
   const known = new Map<string, number>();
   const values = new Float32Array(size ** 3);
-  for (let z = min[2]; z < max[2]; z += cube) {
+  for (const { min, max } of [bounds, ...beside]) for (let z = min[2]; z < max[2]; z += cube) {
     for (let y = min[1]; y < max[1]; y += cube) {
       for (let x = min[0]; x < max[0]; x += cube) {
         let filled = 0;
@@ -140,11 +151,11 @@ function skirted({ corners, normals, triangles }: RootSolid): RootSolid {
   return { corners: places, normals: facing, triangles: all };
 }
 
-const columnsIn = ({ min, max }: RootShape['bounds'], inset: number): NonNullable<SkinPart['within']> => ({ min: [min[0] + inset, -Infinity, min[2] + inset], max: [max[0] - inset, Infinity, max[2] - inset] });
+const columnsIn = ({ min, max }: Box, inset: number, lowest = -Infinity): NonNullable<SkinPart['within']> => ({ min: [min[0] + inset, lowest, min[2] + inset], max: [max[0] - inset, Infinity, max[2] - inset] });
 
 export function* skinAfarPatiently(shape: RootShape): Patient<RootSolid> {
   const { voxel, crumb, outside } = ROOT_MESH.afar;
-  const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), crumb);
+  const core = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, [caveBelow(voxel)]), crumb);
   return skirted(joined(core, onlyOutside(withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, outside), ROOT_MESH.farCrumb)), ROOT_STONE.core, ROOT_MESH.laps)));
 }
 
@@ -154,7 +165,7 @@ export function* skinPatchPatiently(shape: RootShape): Patient<RootSolid> {
 }
 
 export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.voxel): Patient<RootSolid> {
-  const near = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel), ROOT_MESH.crumb);
+  const near = withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: ROOT_STONE.core }, voxel, [caveBelow(voxel)]), ROOT_MESH.crumb);
   const far = withoutOverhang(withoutCrumbs(yield* rawSkinPatiently(shape, ROOT_MESH.farVoxel), ROOT_MESH.farCrumb));
   let whole = near;
   const parts: SkinPart[] = [{ first: 0, rank: 1, within: columnsIn(ROOT_STONE.core, ROOT_MESH.ownsFrom) }];
@@ -166,7 +177,7 @@ export function* skinRootsPatiently(shape: RootShape, voxel: number = ROOT_MESH.
     const min: Spot = [Math.floor((low[0]! - round) / fine) * fine, ROOT_STONE.core.min[1], Math.floor((low[2]! - round - lattice) / fine) * fine + lattice];
     const cube = ROOT_MESH.cells * fine;
     const max = [high[0]! + round, ROOT_STONE.core.max[1], high[2]! + round].map((end, axis) => min[axis]! + Math.ceil((end - min[axis]!) / cube) * cube) as unknown as Spot;
-    parts.push({ first: whole.corners.length / 3, rank: parts.length + 1, within: columnsIn({ min, max }, ownsFrom) });
+    parts.push({ first: whole.corners.length / 3, rank: parts.length + 1, within: columnsIn({ min, max }, ownsFrom, min[1]) });
     whole = joined(onlyOutside(whole, { min, max }, laps), withoutCrumbs(yield* rawSkinPatiently({ ...shape, bounds: { min, max } }, fine), crumb));
   }
   parts.push({ first: whole.corners.length / 3, rank: 0, within: EVERYWHERE });

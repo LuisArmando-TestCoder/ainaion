@@ -317,7 +317,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('pool', seen.pool ? [...seen.pool.at, seen.pool.radius] : [0, 0, 0, 0]);
       put('film', [seen.pool?.isFilm ? 1 : 0, 0, 0, 0]);
       put('fall', [stirred.fallen, stirred.drift, climate.stretch, climate.size]);
-      put('swirl', [...swirlsRound, view.bookTakenAt === undefined ? 0 : Math.max(0, view.seconds - view.bookTakenAt)]);
+      put('swirl', [...swirlsRound, view.medusasStirredAt === undefined ? 0 : Math.max(0, view.seconds - view.medusasStirredAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
@@ -339,7 +339,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
           triangles += count / 3;
         }
       }
-      if (!seesCaves(seen)) return triangles + script.draw(pass, undefined, (centre, radius, within) => isInRooms(centre) && isShown(seen, centre, radius, within));
+      if (!seesCaves(seen)) return triangles + script.draw(pass, view.book, (centre, radius, within) => isInRooms(centre) && isShown(seen, centre, radius, within));
       const near = skin.tiles.filter(({ centre, radius }) => isShown(seen, centre, radius, CAVES_SEEN.rock)).sort((a, b) => metresOff(seen, a.centre, a.radius) - metresOff(seen, b.centre, b.radius));
       pass.setPipeline(rock.now);
       pass.setVertexBuffer(0, skin.vertices);

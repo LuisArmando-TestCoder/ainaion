@@ -8,6 +8,7 @@ import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.t
 import { PLATEAU } from '../src/engine/world/planets/voluna.ts';
 import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
+import { GREAT_CAVE } from '../src/engine/world/roots/great-cave.ts';
 import { RIFT } from '../src/engine/world/roots/rift.ts';
 import { ROOTS, type Spot } from '../src/engine/world/roots/root-plan.ts';
 import { metresInside, shapeRoots } from '../src/engine/world/roots/root-shape.ts';
@@ -20,6 +21,7 @@ const shape = shapeRoots();
 const solid = hurried(skinRootsPatiently(shape));
 const ground = layRootGround(solid);
 const PACE = 0.5;
+const WELDS = 200;
 const JUMP_UP = PARKOUR.jump.speed ** 2 / (2 * GRAVITY);
 
 interface Stand { readonly i: number; readonly k: number; readonly level: number }
@@ -104,6 +106,28 @@ test('on all four sides the drawn skin ends level with the land beyond it, so th
   ]);
   const steps = rim.map(([x, z]) => Math.abs((ground.storeys(x, z)[0]?.top ?? -Infinity) - plainAt(x, z)));
   assert.ok(Math.max(...steps) < 0.1, `a step of ${Math.max(...steps)} m`);
+});
+
+test('the rock of the great cave is drawn without a gap one could see the sky through', () => {
+  const { box: { min, max }, deep } = GREAT_CAVE;
+  const met = new Map<string, number>();
+  const welded = Array.from({ length: solid.corners.length / 3 }, (_, corner) => {
+    const place = [0, 1, 2].map((axis) => Math.round(solid.corners[corner * 3 + axis]! * WELDS)).join();
+    if (!met.has(place)) met.set(place, corner);
+    return met.get(place)!;
+  });
+  const isInCave = (corner: number): boolean => [0, 1, 2].every((axis) => solid.corners[corner * 3 + axis]! > min[axis]! + 2 && solid.corners[corner * 3 + axis]! < Math.min(max[axis]!, axis === 1 ? deep - 4 : Infinity) - 2);
+  const open = new Set<string>();
+  for (let at = 0; at < solid.triangles.length; at += 3) {
+    const face = [0, 1, 2].map((turn) => welded[solid.triangles[at + turn]!]!);
+    if (new Set(face).size < 3) continue;
+    for (const turn of [0, 1, 2]) {
+      const edge = [face[turn]!, face[(turn + 1) % 3]!].sort((a, b) => a - b).join();
+      if (!open.delete(edge)) open.add(edge);
+    }
+  }
+  const rims = [...open].map((edge) => edge.split(',').map(Number)).filter(([from, to]) => [from!, to!].every(isInCave));
+  assert.ok(rims.length === 0, `${rims.length} open edges, such as ${rims.slice(0, 12).map(([from]) => [0, 1, 2].map((axis) => Math.round(solid.corners[from! * 3 + axis]!)).join()).join('  ')}`);
 });
 
 test('the ground is the drawn skin, and the drawn skin is the stone', () => {

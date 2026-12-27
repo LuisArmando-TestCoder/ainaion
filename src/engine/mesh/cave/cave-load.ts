@@ -12,8 +12,9 @@ import { riftMesh } from '../roots/rift-mesh.ts';
 import { bakeSignsPatiently, type SignAtlas } from '../script/sign-atlas.ts';
 import { clearOfWriting, mossBesideWriting, writeInHallway, writeOnWalls } from '../../world/cave/cave-writing.ts';
 import { writeOnDome } from '../../world/cave/dome-writing.ts';
-import { BOOK, bookHome, isClearOfBook } from '../../world/cave/cave-book.ts';
-import { layShadow, layWriting, type WritingMesh } from './writing-mesh.ts';
+import { isClearOfLittleOne } from '../../world/cave/medusa-tower.ts';
+import { BOOK, bookHome } from '../../world/cave/cave-book.ts';
+import { shadowOnFlat, layWriting, type WritingMesh } from './writing-mesh.ts';
 import { joinedWriting, layFlat } from '../script/flat-ink.ts';
 import { planGallery } from '../../world/cave/gallery-plan.ts';
 import { writeInGallery } from '../../world/clues/clue-walls.ts';
@@ -127,7 +128,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const home = bookHome(shape);
   const written = [...writeOnWalls(shape), ...writeInHallway(shape), ...writeOnDome(shape)];
   const moss = mossBesideWriting(spread, written);
-  const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfBook(at, home));
+  const plants = clearOfWriting(grown, written).filter(({ at }) => isClearOfLittleOne(shape, at));
   yield;
   const deepest = CHAMBERS.length - 1;
   const near = gathered(moss);
@@ -153,7 +154,7 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const dens = layDens(creatures, rock, floor);
   yield;
   const writing = joinedWriting([layWriting(written, rock), layFlat(writeInGallery(planGallery(), shape.plan.gallery))]);
-  const bookShadow = layShadow([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow, rock);
+  const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow);
   const signs = yield* bakeSignsPatiently();
   return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }

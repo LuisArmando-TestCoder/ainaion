@@ -4,6 +4,7 @@ import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { passAir, RIFT, riftAir, riftIntoRoots } from './rift.ts';
+import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
 import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } from './root-plan.ts';
 
@@ -24,7 +25,7 @@ export const ROOT_STONE = {
   core: { min: [-212, -172, -62], max: [212, 188, 352] },
   meetsLand: [42, 86],
   dam: 74,
-  approach: { half: 7, long: 50 },
+  approach: { half: 7, long: 30 },
 } as const;
 
 const FLOATS = 11;
@@ -90,9 +91,9 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
   const { approach } = ROOT_STONE;
   const endAt = ROOTS.heart[1] + ROOTS.end;
 
-  const metresFrom = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
+  const metresFrom = (x: number, y: number, z: number, rugged: number, lawnRugged: number, torn: number): number => {
     const near = cells.get(keyOf(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)));
-    const foamed = -walls(x, y, z, rugged);
+    const foamed = torn > -far ? smoothMax(-walls(x, y, z, rugged), torn, GREAT_CAVE.blends.stone) : -walls(x, y, z, rugged);
     if (!near) return Math.min(far, foamed);
     let [broad, other, open, great]: [number, number, number, number] = [far, Math.min(far, foamed), far, far];
     let index = 0;
@@ -127,12 +128,14 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
   const openAt = (x: number, z: number): boolean => Math.abs(x) < 9 && z < RIFT.opensTo + 6;
   const outlineOf = (x: number, y: number, z: number, rugged: number, lawnRugged: number): number => {
     const floor = floorUnder(x, z);
-    const met = metresFrom(x, y, z, rugged, lawnRugged);
-    const clear = z > endAt - approach.long ? Math.min(approach.half - Math.hypot(x - plan.pass[0], Math.max(0, y - floor - approach.half / 2)), z - endAt + approach.long) : -far;
+    const torn = greatAir(x, y, z);
+    const met = metresFrom(x, y, z, rugged, lawnRugged, torn + rugged);
+    const clear = z > endAt - approach.long ? Math.min(approach.half - Math.hypot(x - plan.pass[0], y - plan.pass[1] - approach.half / 2), z - endAt + approach.long) : -far;
     const roots = clear > -4 ? smoothMax(met, clear, 2) : met;
     const ground = (y - floor) * 0.86 + lawnRugged * 2 + 0.5 * rugged * smoothstep(floor + 6, floor + 20, y);
     const wall = z > endAt - 24 ? Math.max(endAt + 2 - z, z - endAt - dam) + 3 * rugged + Math.max(0, y - floor - 34) * 0.4 : far;
-    const whole = smoothMin(roots, smoothMin(ground, wall, 6), 5.5);
+    const earth = smoothMin(ground, wall, 6);
+    const whole = smoothMin(roots, torn > -far ? smoothMax(earth, torn + 0.5 * rugged, GREAT_CAVE.blends.stone) : earth, 5.5);
     if (openAt(x, z)) return riftIntoRoots(x, y, z, smoothMax(whole, riftAir(x, y, z), 0.5));
     return z > endAt - 12 && z < endAt + 20 ? smoothMax(whole, passAir(x, y - plan.pass[1], z - plan.pass[2]), 0.5) : whole;
   };

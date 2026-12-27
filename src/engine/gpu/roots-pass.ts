@@ -13,6 +13,7 @@ import { NIGHT_SKY } from '../world/atmosphere.ts';
 import { SKY_FRAME } from '../world/sky.ts';
 import { sunThroughAir } from '../world/sky-light.ts';
 import { ROOT_STONE } from '../world/roots/root-shape.ts';
+import { GREAT_CAVE } from '../world/roots/great-cave.ts';
 import { ROOT_SPACE } from '../world/roots/root-space.ts';
 import { GORGE } from '../world/roots/gorge.ts';
 import { RIFT_SALT, SALAR } from '../world/roots/salar.ts';
@@ -173,7 +174,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   const keptIn = ({ vertices, triangles, tiles }: Strands): Pieces => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles });
   let shown: { readonly meadow: RootMeadow; readonly jungle: JungleDrawer; readonly strands: Pieces; readonly afar: Pieces; readonly vertices: GPUBuffer; readonly indices: GPUBuffer; readonly tufts: GPUBindGroup; readonly tiles: readonly RootTile[]; readonly signs: GPUBindGroup; readonly written: GPUBuffer; readonly runs: readonly WritingRun[] } | undefined;
   let planes: readonly Plane[] = [];
-  const { min, max } = ROOT_STONE.core;
+  const { min: { 0: left, 2: front }, max } = ROOT_STONE.core;
+  const min = [left, GREAT_CAVE.box.min[1] - ROOTS_SEEN.seam, front];
   const isOutside = ({ centre }: Pick<RootTile, 'centre'>): boolean => centre.some((metres, axis) => metres < min[axis]! + ROOTS_SEEN.seam || metres > max[axis]! - ROOTS_SEEN.seam);
 
   return {

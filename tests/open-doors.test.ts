@@ -93,9 +93,9 @@ test('in a ruin the trunk leaves the way free at the very moment its door lets t
   assert.ok(freeAt! < 0.65 && AWAKENING.opensSeconds > 0);
 });
 
-test('the little one is a friend before the door of the Wendigo lets the being through, and the Wendigo fits when he sets out', () => {
+test('the book is given before the door of the Wendigo lets the being through, and the Wendigo fits when he sets out', () => {
   const spot = { ground: feet, facing: forward };
   const passes = (openness: number): boolean => isPassable(doorPair({ here: spot, there: { ground: far.origin, facing: far.normal }, openness }));
-  assert.ok(!passes(HALL_MEETING.befriendsAt));
+  assert.ok(!passes(HALL_MEETING.givesAt));
   assert.ok(passes(MONSTER.entersAt));
 });

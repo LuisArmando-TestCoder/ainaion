@@ -1,4 +1,4 @@
-/** @central The medusas of the last white cave. They hang calm in three rings, one inside the other, from above the book to the ceiling. Taking the book sets them going: seconds after, the lowest begin to circle its place, then the higher ones, each ring at one pace so that none ever meets another. MEDUSA_TOWER says where they hang and MEDUSA_SWIRL how the turning begins and how fast it gets; the shader reads the same numbers. */
+/** @central The medusas of the last white cave. They hang calm in three rings, one inside the other, from above the little white giant that waits there to the ceiling. Making a friend of it sets them going: seconds after, the lowest begin to circle its place, then the higher ones, each ring at one pace so that none ever meets another. MEDUSA_TOWER says where they hang and MEDUSA_SWIRL how the turning begins and how fast it gets; the shader reads the same numbers. */
 import { smoothstep } from '../noise.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import type { CaveCreature } from './cave-life.ts';
@@ -22,7 +22,14 @@ export const MEDUSA_TOWER = {
   shines: { every: 3, power: 1.1 },
 } as const;
 
+export const LITTLE_ONES_ROOM = { clear: 3 } as const;
+
 export const MEDUSA_SWIRL = { perSecond: 0.1, gathers: 16, spreads: 3.2, wave: 0.45, trails: 0.32 } as const;
+
+export const isClearOfLittleOne = ({ plan }: Pick<CaveShape, 'plan'>, [x, , z]: Spot): boolean => {
+  const [middleX, , middleZ] = plan.places.at(-1)!.at;
+  return Math.hypot(x - middleX, z - middleZ) > LITTLE_ONES_ROOM.clear;
+};
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const DIRECTIONS = 32;

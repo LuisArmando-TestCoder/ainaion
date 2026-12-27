@@ -1,9 +1,10 @@
-/** @central The floating book: where it hovers in the last cave, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
+/** @central The floating book: where it hovers at the end of the farthest white hall, how large it is, and how its text falls onto pages. Every chapter opens with one great sign on a left page and its title on the right; the sign of the first chapter is the last page, because the leaves go round and it lies beside the first. BOOK holds the measures in metres; what it says is BOOK_CHAPTERS in script/book-text.ts. */
 import { KNITTED, signOf, SIGNS, WOVEN } from '../script/lettering.ts';
 import type { Chapter } from '../script/book-text.ts';
 import { brokenAt, typeset } from '../script/typeset.ts';
 import type { Spot } from './cave-plan.ts';
 import type { CaveShape } from './cave-shape.ts';
+import { FAR_HALL } from './gallery-plan.ts';
 
 export const BOOK = {
   page: { wide: 0.52, tall: 0.72 },
@@ -11,6 +12,7 @@ export const BOOK = {
   cover: 0.012,
   overhang: 0.014,
   hovers: 1.32,
+  fromWall: 6,
   clear: 3,
   blocks: { radius: 0.6, height: 3 },
   shadow: 1.1,
@@ -26,9 +28,8 @@ export interface PageSign {
   readonly size: number;
 }
 
-export function bookHome({ plan, column }: CaveShape): Spot {
-  const [x, y, z] = plan.places.at(-1)!.at;
-  return [x, (column(x, z)?.floor ?? y) + BOOK.hovers, z];
+export function bookHome({ plan: { gallery: [x, floor, z] } }: Pick<CaveShape, 'plan'>): Spot {
+  return [x, floor + BOOK.hovers, z + FAR_HALL.to - BOOK.fromWall];
 }
 
 interface Line {
@@ -89,7 +90,5 @@ function toldPages(chapter: Chapter): readonly Page[] {
 export function pagesOf(chapters: readonly Chapter[]): readonly Page[] {
   return chapters.flatMap((chapter, index) => [...toldPages(chapter), openingPage(chapters[(index + 1) % chapters.length]!)]);
 }
-
-export const isClearOfBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) > BOOK.clear;
 
 export const isInBook = ([x, , z]: Spot, home: Spot): boolean => Math.hypot(x - home[0], z - home[2]) < BOOK.blocks.radius;

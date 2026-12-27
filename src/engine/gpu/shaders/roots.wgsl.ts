@@ -19,6 +19,7 @@ import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
+import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
 import { bareLandWgsl } from './bare-land.wgsl.ts';
@@ -240,6 +241,8 @@ fn turfAt(local: vec3f, level: f32, speckle: f32) -> vec3f {
   return mix(${vec3([...ROOTS_LOOK.moss])}, ${vec3([...ROOTS_LOOK.lawn])}, level) * (0.45 + 1.1 * speckle) * (0.6 + 0.8 * grainAt(local * 0.03 + 0.3));
 }
 
+${GREAT_CAVE_WGSL}
+
 fn saltAt(spot: vec2f) -> f32 {
   return saltOn(normalize(vec3f(spot.x, roots.up.w, spot.y)));
 }
@@ -346,7 +349,9 @@ fn stoneFragment(in: StoneOut) -> @location(0) vec4f {
   let paint = mix(mix(stone * (0.75 + 0.5 * speckle), plants, green), ${vec3([...ROOTS_LOOK.salt.white])} * (0.8 + 0.25 * speckle + 0.35 * saltRidge(in.local.xz, away)), salt);
   let lit = litByMist(mix(n, smoothed, green * 0.6), in.open) + vec3f(0.42, 0.31, 0.24) * max(n.y, 0.0) * in.open * roots.across.w;
   let above = litFromAbove(mix(n, smoothed, green * 0.6), in.local, in.open) * mix(1.0, ${f(ROOTS_LOOK.sun.onSalt)}, salt);
-  let outside = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
+  let under = greatShare(in.local);
+  let aboveGround = paint * (mix(lit, vec3f(0.95, 0.9, 0.88) * roots.across.w + 0.02, salt * 0.6) + above + caveGlow(in.local) * (0.4 + 0.6 * in.open)) * underBeing(in.local) * 1.15;
+  let outside = mix(aboveGround, (greatStone(in.local, smoothed, n, relief, in.open, normalize(rootsWay(frame.camera.xyz - in.world)), close) + paint * caveGlow(in.local) * in.open) * underBeing(in.local), under);
   let flame = ${vec3([...LAMP_COLOUR])};
   let room = roomAt(in.local);
   if (room.which < 0) {
@@ -377,10 +382,10 @@ const CAVE_GRASS_LIGHT: GrassLight = {
 };
 
 const JUNGLE_GRASS_LIGHT: GrassLight = {
-  glow: 'caveGlow(tuft.at.xyz)',
-  day: '1.0',
+  glow: 'caveGlow(tuft.at.xyz) + (greatLit(tuft.at.xyz, vec3f(0.0, 1.0, 0.0), 1.0) + greatLamp(tuft.at.xyz, vec3f(0.0, 1.0, 0.0))) * greatShare(tuft.at.xyz)',
+  day: '1.0 - greatShare(tuft.at.xyz)',
   painting: `${FOLIAGE_WGSL}${LAWN_PAINT_WGSL}`,
-  painted: `lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y) + turfAt(in.local, 1.0, 0.5) * in.glow`,
+  painted: `lawnPaint(in.local, normalize(in.side), in.tone.x, in.tone.y) * in.day + turfAt(in.local, 1.0, 0.5) * in.glow`,
 };
 
 const grassWgsl = (salt: string, { glow, day, painting, painted }: GrassLight): string => `
@@ -629,13 +634,35 @@ fn sunkenShare(way: vec3f, metres: f32) -> f32 {
   return (1.0 - smoothstep(0.12, 0.45, way.y)) * smoothstep(${f(GORGE.rim - 10)}, ${f(GORGE.rim - 70)}, there.y) * (1.0 - smoothstep(${f(GORGE.half + 40)}, ${f(GORGE.half + 110)}, abs(there.x))) * smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, there.z) * (1.0 - smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, there.z)) * (1.0 - smoothstep(${f(GORGE.half + 60)}, ${f(GORGE.half + 160)}, abs(roots.eye.x)));
 }
 
+${GREAT_MIST_WGSL}
 fn mistOver(direction: vec3f, metres: f32) -> vec4f {
+  let way = rootsWay(direction);
+  let level = ${f(GREAT_CAVE_LOOK.shows[0])};
+  let toLevel = (level - roots.eye.y) / select(way.y, -1e-5, abs(way.y) < 1e-5);
+  let isBelow = roots.eye.y < level;
+  let crosses = toLevel > 0.0 && toLevel < metres;
+  if (!isBelow && !(crosses && greatShare(roots.eye.xyz + way * toLevel - vec3f(0.0, 21.0, 0.0)) > 0.5)) {
+    return riftMist(direction, 0.0, metres);
+  }
+  let turns = select(select(0.0, metres, isBelow), toLevel, crosses);
+  let jitter = fract(52.9829189 * fract(dot(direction, vec3f(671.1, 583.7, 412.9))));
+  let near = select(riftMist(direction, 0.0, turns), greatMist(roots.eye.xyz, way, 0.0, turns, jitter), isBelow);
+  let above = riftMist(direction, turns, metres);
+  let far = select(greatMist(roots.eye.xyz, way, turns, metres, jitter), vec4f(mix(above.rgb, greatDay() * ${f(GREAT_CAVE_LOOK.mist.mouth.light)}, ${f(GREAT_CAVE_LOOK.mist.mouth.share)}), max(above.a, ${f(GREAT_CAVE_LOOK.mist.mouth.covers)} * step(turns + 1.0, metres))), isBelow);
+  let share = 1.0 - (1.0 - near.a) * (1.0 - far.a);
+  return vec4f((near.rgb * near.a + far.rgb * far.a * (1.0 - near.a)) / max(share, 1e-4), share);
+}
+
+fn riftMist(direction: vec3f, begins: f32, metres: f32) -> vec4f {
+  if (metres <= begins) {
+    return vec4f(0.0);
+  }
   let way = rootsWay(direction);
   let shell = belowShell(direction);
   if (shell < 0.0) {
     return vec4f(0.0);
   }
-  let start = max(entryMetres(frame.camera.xyz, direction), shell);
+  let start = max(max(entryMetres(frame.camera.xyz, direction), shell), begins);
   let gone = max(metres - start, 0.0);
   let eye = roots.eye.xyz + way * start;
   let rise = way.y / ${f(mist.thickens)};
@@ -800,7 +827,9 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let clear = heavenToward(direction);
     let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
     seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
-    veils.sunken = max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft);
+    let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};
+    veils.sunken = select(max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft), 0.0, isUnder);
+    veils.mist = select(sinks, 1.0, isUnder);
   } else {
     metres = dot(unproject(ndc, depth) - frame.camera.xyz, direction);
     let local = rootsLocal(frame.camera.xyz + direction * metres);

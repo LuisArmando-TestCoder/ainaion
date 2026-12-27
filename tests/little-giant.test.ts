@@ -266,7 +266,7 @@ test('he can be led through the whole gallery with it at his heels, and it never
   const shape = shapeCave(plan);
   const gallery = planGallery();
   const space = caveSpace(caveSiteNear(FIRST_HOME, { radiusAt: () => PLANET.radius, sea: 0, mountains: [], rockAt: () => 0, isFree: () => true }), shape.bounds);
-  const caverns = createCaverns(space, shape, gallery);
+  const caverns = createCaverns(space, shape, gallery, () => false);
   caverns.open(hurried(layCaveFloorPatiently(shape)));
   const end = { at: [0, FAR_HALL.to - 6], facing: [0, -1] } as const;
   const roomAt = ([x, z]: readonly [number, number]): Vec3 => caverns.placeAt([plan.gallery[0] + x, plan.gallery[2] + z])!;

@@ -90,8 +90,9 @@ function signOnRock({ sign, at, across, up, out, size, phase }: WallSign, rock: 
   return cutFromRock(frame, rock, (share, down) => [left + (right - left) * share, top + (bottom - top) * down, phase]);
 }
 
-export function layShadow([x, y, z]: Spot, reach: number, rock: RockSkin): Float32Array<ArrayBuffer> {
-  return new Float32Array(cutFromRock({ at: [x, y, z], across: [1, 0, 0], up: [0, 0, -1], out: [0, 1, 0], half: reach, bottom: -reach, top: reach }, rock, (share, down) => [share, down, 0]));
+export function shadowOnFlat([x, y, z]: Spot, reach: number): Float32Array<ArrayBuffer> {
+  const corners = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const;
+  return Float32Array.from(corners.flatMap(([share, down]) => [x + (2 * share - 1) * reach, y + WRITING_MESH.proud, z + (2 * down - 1) * reach, share, down, 0]));
 }
 
 export function layWriting(signs: readonly WallSign[], rock: RockSkin): WritingMesh {

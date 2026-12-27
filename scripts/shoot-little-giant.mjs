@@ -1,4 +1,4 @@
-/** @central Pictures of the little white giant in the built page: waiting in its hall, beside him on the land, running with him, going through a portal and meeting a great one. Each picture is named after its scene; pass the scenes wanted, comma apart. */
+/** @central Pictures of the little white giant in the built page: waiting in its cave, beside him on the land, running with him, going through a portal and meeting a great one. Each picture is named after its scene; pass the scenes wanted, comma apart. */
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
