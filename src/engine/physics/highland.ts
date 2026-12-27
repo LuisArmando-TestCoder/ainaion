@@ -221,7 +221,7 @@ export function withHighland(caverns: Caverns, highland: Highland): Underground 
     holdsRock: highland.holdsRock,
     isBeneath: () => caverns.isBeneath() || highland.isInside(),
     withCaves: (land, standing) => highland.withRoots(caverns.withCaves(land, standing), standing),
-    kept: highland.kept,
+    kept: (walker) => highland.kept(caverns.kept?.(walker) ?? walker),
     sight: (open) => highland.sight(caverns.sight(open)),
     landOf: (position) => (caverns.holds(position) ? highland.foot : highland.landOf(position)),
   };

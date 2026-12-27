@@ -17,6 +17,7 @@ export const CAVERN = {
   shoulder: 0.28,
   lookStep: 0.3,
   poolWithin: 5,
+  mouth: { behind: 0.6, half: 1.5 },
 } as const;
 
 export interface Drip {
@@ -99,6 +100,14 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
       isBeneath = false;
     },
     holds: space.holds,
+    kept: (walker) => {
+      if (!floor || !space.holds(walker.position)) return walker;
+      const [x, y, z] = space.localOf(walker.position);
+      const { behind, half } = CAVERN.mouth;
+      if (z >= -behind) return walker;
+      const at: Spot = [Math.max(-half, Math.min(half, x)), z < -behind - 1 ? 0 : Math.max(0, y), -behind];
+      return { ...walker, position: space.worldOf(at) };
+    },
     isBeneath: () => isBeneath,
     dripped: (being, seconds) => (isBeneath && drips ? drips.step(space.localOf(being), seconds) : []).map(({ at, ...landing }) => ({ ...landing, position: space.worldOf(at) })),
     falling: (sinceStep) => (isBeneath ? drips?.falling(sinceStep) : undefined),

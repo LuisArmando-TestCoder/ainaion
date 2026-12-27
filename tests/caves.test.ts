@@ -7,8 +7,8 @@ import { GALLERY_PIECES } from '../src/app/gallery/pieces.ts';
 import { dot, hurried, length, normalize, scale, sub, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
 import { MOST_WORKS } from '../src/engine/gpu/index.ts';
 import { caveGrowths, GROWTH_FLOATS } from '../src/engine/mesh/index.ts';
-import { createCaverns, createWalker, type Ground, stepWalker } from '../src/engine/physics/index.ts';
-import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
+import { CAVERN, createCaverns, createSimulation, createWalker, type Ground, PACES, stepWalker } from '../src/engine/physics/index.ts';
+import { bookHome, CAVE_SPACE, CAVE_WILD, caveFloorAt, caveRoofAt, caveShelter, caveSiteNear, cavePools, caveSpace, chamberNamed, CHAMBERS, climateAt, type ClimateName, createCaveView, crossingOf, FIRST_HOME, metresToAxis, metresToWay, GALLERY, GALLERY_DEEP, GALLERY_METRES, GALLERY_ROWS, galleryClearance, growCaveLife, isCaveAir, isGalleryCell, layCaveFloorPatiently, PLANT_KINDS, planCave, planGallery, PLANET, POOL_SHORE, shapeCave, spotIn, stirredAfter, toOklab, linearOf, wayPoints } from '../src/engine/world/index.ts';
 
 const TICK = 1 / 60;
 const plan = planCave();
@@ -371,4 +371,27 @@ test('the menu sets one down in the first cave, on its floor and looking along i
   assert.ok(Math.hypot(x - first!.at[0], z - first!.at[2]) <= first!.long + first!.radius);
   assert.ok(isCaveAir(floor, x, y + 1.7, z));
   assert.ok(dot(facing, sub(space.worldOf(first!.at), at)) > 0);
+});
+
+test('nobody can stand outside the rock of the caves: the mouth holds the being that walks out of it, and one that was already outside is brought back into it', () => {
+  const outward = scale(space.inward, -1);
+  for (const z of [6, -18]) {
+    const start = space.worldOf([0, 0, z]);
+    const walked = createSimulation({ under: () => ({ radius: PLANET.radius }), sea: 0 }, start, tangentPart(outward, normalize(start)), undefined, undefined, undefined, undefined, caverns);
+    for (let tick = 0; tick < 60 * 8; tick++) walked.step({ forward: PACES.jog, turn: 0 }, 1 / 60);
+    const [x, y, deep] = space.localOf(walked.walker().position);
+    assert.ok(deep > -CAVERN.mouth.behind - 0.01 && deep < 0 && Math.abs(x) < 2 && Math.abs(y) < 1, `from ${z} he ends at ${[x, y, deep].map((metres) => metres.toFixed(1))}`);
+  }
+});
+
+test('the hold at the mouth lies behind the door, so whoever walks out while it is open is still carried through', () => {
+  const start = space.worldOf([0, 0, 6]);
+  const walked = createSimulation({ under: () => ({ radius: PLANET.radius }), sea: 0 }, start, tangentPart(scale(space.inward, -1), normalize(start)), undefined, undefined, undefined, undefined, caverns);
+  const pass = { ...space.door, origin: scale(space.door.origin, 2) };
+  const isCarried = Array.from({ length: 60 * 8 }).some(() => {
+    const before = walked.walker().position;
+    walked.step({ forward: PACES.sprint, turn: 0 }, 1 / 60);
+    return crossingOf({ near: pass, far: space.door }, before, walked.walker().position) !== null;
+  });
+  assert.ok(isCarried);
 });
