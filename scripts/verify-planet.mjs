@@ -9,6 +9,8 @@ import { browserArgs, browserPath } from './browser-path.mjs';
 const LIMITS = { closeMetres: 5e-3, farMetres: 25, triangles: 900000 };
 const SIZE = [640, 360];
 const folder = process.argv[2];
+const ALOFT = [{ on: 'voluna', thing: 'giant', narrowed: 1 }, { on: 'voluna', thing: 'hole', narrowed: 12 }];
+const LEAST_LIGHT = 0.2;
 
 const bundle = await build({ entryPoints: ['verify/planet-stage.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
 const server = createServer((_, response) => response.end(`<!doctype html><script type="module">${bundle.outputFiles[0].text}</script>`));
@@ -31,6 +33,11 @@ for (const sight of await page.evaluate(() => window.planetStage.sights)) {
   if (!folder) continue;
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, `${sight.replaceAll(' ', '-')}.png`), Buffer.from(png.split(',')[1], 'base64'));
+}
+for (const { on, thing, narrowed } of ALOFT) {
+  const { png, brightest, errors } = await page.evaluate((...asked) => window.planetStage.photographHeavens(...asked), on, thing, narrowed, ...SIZE);
+  report(errors.length === 0 && brightest > LEAST_LIGHT, `the ${thing} over ${on} shines ${brightest.toFixed(2)} at its brightest${errors.map((error) => `\n  ${error}`).join('')}`);
+  if (folder) await writeFile(join(folder, `the-${thing}-over-${on}.png`), Buffer.from(png.split(',')[1], 'base64'));
 }
 await browser.close();
 server.closeAllConnections();

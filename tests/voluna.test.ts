@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cross, distanceBetween, dot, length, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { compositeWgsl } from '../src/engine/gpu/shaders/composite.wgsl.ts';
+import { ROOTS_LOOK } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { saltFilmWgsl } from '../src/engine/gpu/shaders/salt-mirror.wgsl.ts';
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 import { createHighland } from '../src/engine/physics/index.ts';
@@ -93,8 +95,31 @@ test('its sea of clouds is few enough to be heaped while one waits', () => {
   assert.ok(heaps.length > 20000 && heaps.length < 260000, `${heaps.length} balls`);
 });
 
+test('its clouds part over the mist of the roots, fray around it and close farther out', () => {
+  const heaps = heapsOf(recipe.clouds!, recipe.shape.radius, SEED);
+  const standing = (from: number, to: number): number => {
+    const stood = Array.from({ length: 600 }, (_, index) => {
+      const turn = index * 2.399963;
+      const out = from + (to - from) * Math.sqrt(index / 600);
+      return wayTo(RIFT, Math.cos(turn) * out, Math.sin(turn) * out);
+    });
+    const near = heaps.filter(({ at }) => dot(normalize(at), RIFT.up) > 0.5);
+    return stood.filter((way) => near.some(({ at, radius }) => distanceBetween(scale(way, dot(way, at)), at) < radius)).length / stood.length;
+  };
+  const [over, farOff] = [standing(0, 500), standing(3000, 4000)];
+  assert.equal(over, 0);
+  assert.ok(farOff > 0.55, `clouds cover ${farOff.toFixed(2)} of the land farther out`);
+  assert.equal(VOLUNA_CLOUDS.bottom, ROOTS_LOOK.far.mistFrom);
+});
+
+test('a planet with a giant in its recipe sees that sky, and any other the sky of the first planet', () => {
+  const [volunas, firsts] = [recipe, FIRST_PLANET].map((each) => compositeWgsl({ recipe: each, seed: SEED })) as [string, string];
+  assert.ok(volunas.includes('fn giantGlobe(') && !volunas.includes('saturnHit'));
+  assert.ok(firsts.includes('saturnHit') && !firsts.includes('giantGlobe') && !firsts.includes('grainSampler'));
+});
+
 test('no shader of the ground, the sea or the film declares a name twice, whichever planet it paints', () => {
-  for (const { name, code } of [recipe, FIRST_PLANET, STRANGE, LARGE].flatMap((each) => [terrainWgsl, saltFilmWgsl].map((write) => ({ name: `${each.name}, ${write.name}`, code: write({ recipe: each, seed: SEED }) })))) {
+  for (const { name, code } of [recipe, FIRST_PLANET, STRANGE, LARGE].flatMap((each) => [terrainWgsl, saltFilmWgsl, compositeWgsl].map((write) => ({ name: `${each.name}, ${write.name}`, code: write({ recipe: each, seed: SEED }) })))) {
     const names = [...code.matchAll(/^(?:fn|const|struct) (\w+)/gm)].map(([, declared]) => declared);
     assert.deepEqual(names.filter((declared, index) => names.indexOf(declared) !== index), [], name);
   }

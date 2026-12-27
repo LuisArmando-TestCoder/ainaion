@@ -1,4 +1,4 @@
-/** @central Towering clouds a planet can ask for in its recipe, under `clouds`. A cumulus is a heap of balls that carry smaller balls, so it is built that way: towers of heaps that lean and narrow upwards, puffs budding on their upper sides, and a low rolling deck between them. `heapsOf` places them from the seed and `depthsIn` measures them once into a shell around the whole planet: at every spot, how many metres inside a cloud it lies, or how many metres of clear air there are before the next one. The graphics card adds the finest curls and the light. Without `clouds` a planet keeps the thin layer of clouds.wgsl.ts. */
+/** @central Towering clouds a planet can ask for in its recipe, under `clouds`. A cumulus is a heap of balls that carry smaller balls, so it is built that way: towers of heaps that lean and narrow upwards, puffs budding on their upper sides, and a low rolling deck between them. `heapsOf` places them from the seed and `depthsIn` measures them once into a shell around the whole planet: at every spot, how many metres inside a cloud it lies, or how many metres of clear air there are before the next one. The graphics card adds the finest curls and the light. Where `partsOver` says one, no cloud stands, and towards it they grow fewer. Without `clouds` a planet keeps the thin layer of clouds.wgsl.ts. */
 import type { Patient } from '../math/patience.ts';
 import { add, anyPerpendicular, cross, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { gradientNoise3, hash3, smoothstep } from './noise.ts';
@@ -9,6 +9,7 @@ export interface Cloudscape {
   readonly towers: { readonly apart: number; readonly share: number; readonly tall: readonly [number, number]; readonly stout: readonly [number, number]; readonly leans: number };
   readonly deck: { readonly apart: number; readonly share: number; readonly tall: readonly [number, number]; readonly stout: readonly [number, number] };
   readonly thickness: number;
+  readonly partsOver?: (up: Vec3) => number;
 }
 
 export const SUNSET_TOWERS: Cloudscape = {
@@ -93,12 +94,12 @@ function heaped(foot: Vec3, up: Vec3, tall: number, stout: number, leans: number
   return balls;
 }
 
-export function heapsOf({ bottom, top, towers, deck }: Cloudscape, planetRadius: number, seed: number): readonly Ball[] {
+export function heapsOf({ bottom, top, towers, deck, partsOver = () => 0 }: Cloudscape, planetRadius: number, seed: number): readonly Ball[] {
   const shell = planetRadius + bottom;
   const grown = (kind: Cloudscape['deck'], leans: number, salt: number): readonly Ball[] => sites(shell, kind.apart, seed + SALT + salt).flatMap(({ up, chance }) => {
     const threshold = 1 - kind.share;
     const strength = smoothstep(threshold - GATHERING.softness, threshold + GATHERING.softness, gathered(up, shell, seed + SALT));
-    if (chance(2) > strength) return [];
+    if (chance(2) > strength * (1 - partsOver(up))) return [];
     const stout = within(kind.stout, chance(3));
     const tall = Math.min(within(kind.tall, chance(4) * (0.35 + 0.65 * strength)), top - bottom - 2);
     return heaped(scale(up, shell), up, tall, stout, leans, chance);

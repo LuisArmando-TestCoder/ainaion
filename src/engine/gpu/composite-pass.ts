@@ -8,6 +8,7 @@ import type { ScreenRegion } from '../world/portal.ts';
 import type { SunRays } from './sun-rays-pass.ts';
 import { type Late, renderPipeline } from './late-pipeline.ts';
 import { compositeWgsl, skyWgsl } from './shaders/composite.wgsl.ts';
+import { GRAIN_BINDINGS } from './shaders/heavens.wgsl.ts';
 import { SKY_DOWNSCALE } from './shaders/sea-surface.wgsl.ts';
 import { saltFilmWgsl } from './shaders/salt-mirror.wgsl.ts';
 import { GLOW_DOWNSCALE } from './shaders/glow-tree.wgsl.ts';
@@ -62,7 +63,8 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }, texture(8, '3d'), ...(shell ? [texture(9, '3d'), { binding: 10, visibility, sampler: { type: 'filtering' as const } }] : [])] });
-  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11)] });
+  const hasGiant = plan.recipe.sky !== undefined;
+  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11), ...(hasGiant ? [texture(GRAIN_BINDINGS.grain, '3d'), { binding: GRAIN_BINDINGS.sampler, visibility, sampler: { type: 'filtering' } } as const] : [])] });
   const filmLayout = device.createBindGroupLayout({ label: 'salt film', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), { binding: 10, visibility, texture: { sampleType: 'depth' } }] });
   const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): Late<GPURenderPipeline> => {
     const module = device.createShaderModule({ label, code });
@@ -108,7 +110,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,
-        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }, { binding: 11, resource: space.createView() }],
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }, { binding: 11, resource: space.createView() }, ...(hasGiant ? [{ binding: GRAIN_BINDINGS.grain, resource: clouds.shape.createView() }, { binding: GRAIN_BINDINGS.sampler, resource: cloudSampler }] : [])],
       }),
       filmGroupWith: ({ picture, depth }) => device.createBindGroup({
         layout: filmLayout,

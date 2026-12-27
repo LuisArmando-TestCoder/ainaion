@@ -7,7 +7,7 @@ import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
 import { cloudscapeWgsl } from './cloudscape.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
-import { HEAVENS_WGSL, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
+import { airBeforeHeavensWgsl, heavensWgsl, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
 import { OCCLUSION } from './occlusion.wgsl.ts';
 import { saltCoverWgsl } from '../../world/salt-land.ts';
@@ -189,7 +189,7 @@ ${eveningOver(plan)}
 @group(0) @binding(11) var spaceLayer: texture_2d<f32>;
 ${SCREEN_WGSL}
 ${SEA_WGSL}
-${HEAVENS_WGSL}
+${heavensWgsl(plan)}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
 ${RINGS_WGSL}
@@ -511,7 +511,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   var sky = skyAt(pixel, limit);
   let swimmer = textureLoad(spaceLayer, pixel, 0);
   if (depth <= 0.0 && !submerged) {
-    sky.light *= airInItsShade(swimmer.a, direction, sun);
+    sky.light *= ${airBeforeHeavensWgsl(plan, 'airInItsShade(swimmer.a, direction, sun)')};
   }
   let behindAir = swimmer * underClouds();
   color = color * (1.0 - behindAir.a) + behindAir.rgb;

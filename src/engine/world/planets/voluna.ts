@@ -1,4 +1,4 @@
-/** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. */
+/** @central The recipe of Voluna, the planetoid behind the rift, for the same engine that draws the first planet. It is eleven times as wide and green all over: a cloud forest on low hills, a plateau around the rift, and the great salt flat, whose film is the sea itself, lying at the level of the bed as on any salt flat of this engine. Over the stone roots the ground is left open, because they bring their own. Height zero is the plain at the head of the rift. A recipe is asked for with the frame of the rift, for where that opens is not Voluna's to choose. The biomes say what may stand where, with the very rooms the jungle is sown by, and nothing grows on wet salt. The clouds are ten times as wide as over a small planet, for the shell that holds them has as many cells on any. They part over the roots, whose own mist settles under them, and fray as they near it. */
 import { dot, normalize, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { Cloudscape } from '../cloudscape.ts';
 import type { MeadowPaint } from '../meadow-paint.ts';
@@ -115,6 +115,7 @@ const written = (values: readonly number[]): string => `vec3f(${values.map(f).jo
 interface Plateau {
   readonly level: Reshape;
   readonly opening: Reading;
+  readonly overMist: (up: Vec3) => number;
 }
 
 export const WOODS_BEYOND = { from: 12, full: 90 } as const;
@@ -163,7 +164,8 @@ fn overTheRoots(direction: vec3f) -> f32 {
   return select(0.0, 1.0, metresFromRoots(direction) < ${f(-opensWithin)});
 }
 `;
-  return { level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl) };
+  const overMist = (direction: Vec3): number => 1 - smoothstep(...MIST.partsClouds, metresOut(direction));
+  return { overMist, level: twin('ontoPlateau', levelled, () => wgsl), opening: twin('overTheRoots', (direction) => Number(metresOut(direction) < -opensWithin), () => wgsl) };
 }
 
 const isDryGround = ({ wet }: PlacedOn): boolean => wet < 0.1;
@@ -197,6 +199,7 @@ export const VOLUNA_MEADOW = {
 } as const satisfies MeadowPaint;
 
 export const VOLUNA_SKY = {
+  upright: [0, 1, 0],
   hole: { toward: [0.2, 0.53, 0.82], horizonKilometres: 60268, awayKilometres: 646e6, gain: 0.9, glint: { wide: 0.0035, gain: 0.5, tint: [0.75, 0.85, 1] } },
   globe: { toward: [-0.55, 0.24, 0.8], reach: 0.56, axis: [0.3, 0.93, -0.2], sun: [-0.62, 0.5, -0.6], turns: 0.0024, gain: 0.95, showsByDay: 0.62, brighterByDay: 2.2 },
   spot: { across: 0.35, up: -0.36, wide: 0.27, tall: 0.13 },
@@ -207,11 +210,13 @@ export const VOLUNA_SKY = {
   umber: [0.42, 0.22, 0.13],
 } as const satisfies PlanetSky;
 
+export const MIST = { settlesUnder: 260, partsClouds: [420, 1500] } as const;
+
 export const VOLUNA_CLOUDS: Cloudscape = {
-  bottom: 260,
+  bottom: MIST.settlesUnder,
   top: 700,
   towers: { apart: 620, share: 0.56, tall: [160, 420], stout: [70, 120], leans: 0.35 },
-  deck: { apart: 210, share: 1.1, tall: [40, 100], stout: [80, 130] },
+  deck: { apart: 140, share: 1.1, tall: [40, 100], stout: [80, 130] },
   thickness: 0.09,
 };
 
@@ -230,7 +235,7 @@ function placesIn(rift: Frame): NamedPlaces {
 export function volunaAt(rift: Frame): PlanetRecipe {
   const salt = salarIn(rift, SALAR.filmDeep);
   const places = placesIn(rift);
-  const { level, opening } = plateauIn(rift);
+  const { level, opening, overMist } = plateauIn(rift);
   return {
     name: 'Voluna',
     shape: VOLUNA_SHAPE,
@@ -242,7 +247,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     mechanics: { gravity: 9.8 },
     hasGardens: false,
     openings: [opening],
-    clouds: VOLUNA_CLOUDS,
+    clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     places: () => places,
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },

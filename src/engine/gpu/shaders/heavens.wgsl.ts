@@ -1,10 +1,13 @@
-/** @central Everything beyond the air, seen along one direction: stars, the moon, Saturn and its rings, the black hole, the sun's disc and the aurora. The composite looks along the plain way, the hyperdrive along ways bent by its speed, so both show one sky. `pixel` is how wide one pixel is there, in radians. */
+/** @central Everything beyond the air, seen along one direction: stars, the moon, Saturn and its rings, the black hole, the sun's disc and the aurora. The composite looks along the plain way, the hyperdrive along ways bent by its speed, so both show one sky. That is the sky of the first planet; a planet whose recipe has a `sky` circles a giant and sees that one instead, painted by giant-sky.wgsl.ts, and `airBeforeHeavensWgsl` lets its giant show through the blue of day. `pixel` is how wide one pixel is there, in radians. */
 import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
-import { f } from './wgsl-values.ts';
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import type { PlanetSky } from '../../world/planet-sky.ts';
+import { giantSkyWgsl } from './giant-sky.wgsl.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const STARS_WGSL = `
 const STAR_CELLS = 260.0;
@@ -36,6 +39,25 @@ export const LUT_BINDINGS_WGSL = `
 @group(0) @binding(4) var lutSampler: sampler;
 `;
 
+const LOOKING_OUT_WGSL = `const SUN_HIDES_BEHIND_WHALES = 5.0;
+
+const AIR_IN_WHALE_SHADE = 0.8;
+
+fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
+  return 1.0 - AIR_IN_WHALE_SHADE * cover * smoothstep(0.75, 0.97, dot(direction, sun));
+}
+
+fn pixelSpread(origin: vec3f) -> f32 {
+  return 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
+}
+
+struct Heavens {
+  light: vec3f,
+  faint: vec3f,
+}
+
+`;
+
 export const HEAVENS_WGSL = `
 const STAR_GAIN = 1.0;
 ${AURORA_WGSL}
@@ -56,24 +78,7 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
 }
 
-const SUN_HIDES_BEHIND_WHALES = 5.0;
-
-const AIR_IN_WHALE_SHADE = 0.8;
-
-fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
-  return 1.0 - AIR_IN_WHALE_SHADE * cover * smoothstep(0.75, 0.97, dot(direction, sun));
-}
-
-fn pixelSpread(origin: vec3f) -> f32 {
-  return 2.0 * length(unproject(vec2f(0.0, 1.0), 0.5) - unproject(vec2f(0.0, 0.0), 0.5)) / (frame.screen.y * length(unproject(vec2f(0.0, 0.0), 0.5) - origin));
-}
-
-struct Heavens {
-  light: vec3f,
-  faint: vec3f,
-}
-
-fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, uncovered: f32) -> Heavens {
+${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, uncovered: f32) -> Heavens {
   let sunLight = SUN_COLOR * frame.sun.w;
   let saturn = saturnHit(origin, direction);
   var beyond = vec3f(0.0);
@@ -107,3 +112,45 @@ fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncove
   return far;
 }
 `;
+
+export const GRAIN_BINDINGS = { grain: 12, sampler: 13 } as const;
+
+const DAYLIGHT = [-0.15, 0.25] as const;
+
+const skyOfGiantWgsl = (sky: PlanetSky, airTall: number): string => `
+const STAR_GAIN = 1.0;
+@group(0) @binding(${GRAIN_BINDINGS.grain}) var grain: texture_3d<f32>;
+@group(0) @binding(${GRAIN_BINDINGS.sampler}) var grainSampler: sampler;
+fn grainAt(p: vec3f) -> f32 {
+  return textureSampleLevel(grain, grainSampler, p, 0.0).r;
+}
+
+${BLACK_HOLE_WGSL}
+${STARS_WGSL}
+${giantSkyWgsl(sky)}
+${LOOKING_OUT_WGSL}
+fn airGivesWay(direction: vec3f, origin: vec3f) -> f32 {
+  let globe = giantGlobe(direction, frame.camera.w, frame.sun.xyz);
+  return 1.0 - ${f(sky.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, dot(direction, normalize(origin)));
+}
+
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncovered: f32, clip: vec2f) -> Heavens {
+  let up = normalize(origin);
+  let day = smoothstep(${f(DAYLIGHT[0])}, ${f(DAYLIGHT[1])}, dot(up, sun));
+  let hole = holeToward(direction, frame.camera.w);
+  let globe = giantGlobe(direction, frame.camera.w, sun);
+  let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
+  let evening = eveningShare(origin, sun);
+  let sunk = transmittanceToSpace(origin, sun);
+  let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
+  let beyond = hole.light * ${f(sky.hole.gain)} + SUN_COLOR * disk * mix(vec3f(1.0), reddened * reddened, evening) * hole.passes;
+  let inAir = 1.0 - smoothstep(0.0, ${f(airTall)}, length(origin) - PLANET_RADIUS);
+  let haze = ${vec3(sky.salmon)} * ${f(sky.haze.gain)} * exp(-abs(dot(direction, up)) / ${f(sky.haze.tall)}) * day * (1.0 - 0.7 * day) * inAir;
+  let faint = stars(direction) * STAR_GAIN * hole.passes * mix(1.0, ${f(EVENING_SKY.starsKept)}, evening);
+  return Heavens(mix(beyond, globe.rgb * mix(1.0, ${f(sky.globe.brighterByDay)}, day), globe.a) + haze, faint * (1.0 - globe.a));
+}
+`;
+
+export const heavensWgsl = ({ recipe: { sky, shape } }: PlanetPlan): string => (sky ? skyOfGiantWgsl(sky, shape.atmosphereHeight) : HEAVENS_WGSL);
+
+export const airBeforeHeavensWgsl = ({ recipe: { sky } }: PlanetPlan, factor: string): string => (sky ? `${factor} * mix(1.0, airGivesWay(direction, origin), dot(sky.transmittance, vec3f(0.2126, 0.7152, 0.0722)))` : factor);

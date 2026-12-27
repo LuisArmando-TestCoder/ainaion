@@ -1,5 +1,5 @@
 /** @central The look of the land of stone roots. All light comes from the mist, brightest below and far ahead, so stone stands dark before it and every farther arch is paler than the one in front. Moss and lawns take the faces that look up. Close up the stone has grain; far off the mist has already taken it. */
-import { BLACK_HOLE, BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
+import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { FRAME } from '../frame-layout.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { planRoots } from '../../world/roots/root-plan.ts';
@@ -16,7 +16,7 @@ import { HAZE_BELT } from '../../world/roots/floating.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
-import { PLATEAU_LAWN, VOLUNA_SKY } from '../../world/planets/voluna.ts';
+import { MIST, PLATEAU_LAWN, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { BEING_MARK } from './being-mark.wgsl.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
@@ -24,6 +24,7 @@ import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { ATMOSPHERE_LOOKUP_WGSL, ATMOSPHERE_MEDIA_WGSL } from './atmosphere.wgsl.ts';
 import { SKY_WGSL } from './common.wgsl.ts';
+import { giantSkyWgsl } from './giant-sky.wgsl.ts';
 import { STARS_WGSL } from './heavens.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
@@ -58,7 +59,7 @@ export const ROOTS_LOOK = {
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
   sun: { canopy: 184, gaps: 7, archGaps: 27, archesHide: 0.75, lowest: 0.14, onSalt: 0.55, onGrass: 0.62, opens: [110, 10] },
   rays: { steps: 10, reach: 150, settlesOver: 172, tall: 15, thick: 0.0062, below: 0.0036, around: 0.05, toward: 0.95, narrow: 7 },
-  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: 260, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
+  far: { glows: 1.6, cloud: [0.8, 0.84, 0.9], air: [0.24, 0.5, 1], airTall: 130, mistFrom: MIST.settlesUnder, solidsUntil: 0.4, landFrom: 200, landTo: 320 },
   belt: { steps: 9, thick: 0.0085, dark: [0.018, 0.03, 0.07], glows: [[0.05, 0.42, 0.5], [0.42, 0.1, 0.55]], gain: 0.5, sunlit: 0.035, grain: 0.0062 },
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
@@ -71,8 +72,6 @@ const PASS = planRoots().pass;
 const PASS_AHEAD = PASS[2];
 
 const STONE = ROOT_STONE.bounds;
-
-export const HOLE_SEEN_FROM_JOVE = (BLACK_HOLE.distance * jove.hole.horizonKilometres) / jove.hole.awayKilometres;
 
 export const LAMP_COLOUR = [1, 0.56, 0.2] as const;
 
@@ -384,25 +383,13 @@ ${MIDNIGHT_WGSL}
 ${INTERLEAVED_WGSL}
 ${STARS_WGSL}
 ${BLACK_HOLE_WGSL}
+${giantSkyWgsl(jove)}
 
 const FILM_RADIUS = ${f(ROOT_SPACE.radius + FAR_PLAIN)};
 ${FILM_WGSL}
 ${RINGS_WGSL}
 ${mirroredRayWgsl('FILM_RADIUS')}
 const SKY_FARTHEST = ${SKY.farthest.toFixed(1)};
-
-fn billows(p: vec3f) -> f32 {
-  let warp = vec3f(grainAt(p * 0.31), grainAt(p.zxy * 0.31 + 0.4), grainAt(p.yzx * 0.31 + 0.7)) - 0.5;
-  let q = p + warp * 0.9;
-  return grainAt(q) * 0.55 + grainAt(q * 2.3 + 0.2) * 0.28 + grainAt(q * 5.1 + 0.6) * 0.17;
-}
-
-fn bandAt(across: f32) -> vec3f {
-  let wide = 0.5 + 0.5 * sin(across * 6.283);
-  let thin = 0.5 + 0.5 * sin(across * 17.9 + 1.3);
-  let warm = mix(${vec3([...jove.ochre])}, ${vec3([...jove.salmon])}, thin);
-  return mix(mix(warm, ${vec3([...jove.cream])}, smoothstep(0.32, 0.68, wide)), ${vec3([...jove.umber])}, 0.55 * smoothstep(0.75, 0.98, 1.0 - wide) * thin);
-}
 
 struct Plain {
   color: vec3f,
@@ -478,53 +465,6 @@ fn belowShell(direction: vec3f) -> f32 {
   return metresToBall(direction, shell);
 }
 
-fn joveGlobe(way: vec3f, seconds: f32) -> vec4f {
-  let middle = normalize(${vec3([...jove.globe.toward])});
-  let ahead = dot(way, middle);
-  let aside = way - middle * ahead;
-  let out = length(aside) / ${f(jove.globe.reach)};
-  if (ahead <= 0.0 || out >= 1.0) {
-    return vec4f(0.0);
-  }
-  let normal = aside / ${f(jove.globe.reach)} - middle * sqrt(1.0 - out * out);
-  let axis = normalize(${vec3([...jove.globe.axis])});
-  let east = normalize(cross(axis, middle));
-  let up = dot(normal, axis);
-  let around = atan2(dot(normal, east), -dot(normal, cross(east, axis)));
-  let turned = around + seconds * ${f(jove.globe.turns)};
-  let swirl = billows(vec3f(turned * 1.6, up * 7.0, 0.3)) - 0.5;
-  let fine = billows(vec3f(turned * 5.0 + swirl * 2.0, up * 24.0, 0.8)) - 0.5;
-  let off = vec2f(around - ${f(jove.spot.across)}, up - ${f(jove.spot.up)}) / vec2f(${f(jove.spot.wide)}, ${f(jove.spot.tall)});
-  let eye = length(off) + fine * 0.35;
-  let bends = 0.05 * exp(-dot(off, off) * 0.35) * sign(off.y);
-  let belt = up + swirl * 0.075 + fine * 0.03 + bends;
-  let bands = bandAt(belt * 2.7 + 0.12) * (0.82 + 0.75 * fine + 0.3 * swirl);
-  let poles = mix(bands, ${vec3([...jove.umber])} * 1.3, smoothstep(0.62, 0.95, abs(up)));
-  let ringed = mix(poles, ${vec3([...jove.cream])}, 0.7 * smoothstep(1.45, 1.1, eye));
-  let spotted = mix(ringed, vec3f(0.72, 0.22, 0.1) * (1.0 + fine), smoothstep(1.02, 0.8, eye));
-  let sun = dot(normal, normalize(roots.sunWay.xyz + 0.9 * normalize(${vec3([...jove.globe.sun])})));
-  let lit = smoothstep(-0.08, 0.75, sun) + 0.012;
-  let limb = pow(max(1.0 - out * out, 0.0), 0.22);
-  return vec4f(max(spotted, vec3f(0.0)) * lit * limb * ${f(jove.globe.gain)}, smoothstep(1.0, 0.992, out));
-}
-
-fn holeToward(way: vec3f, seconds: f32) -> HoleSky {
-  let middle = normalize(${vec3([...jove.hole.toward])});
-  let ahead = dot(way, middle);
-  if (ahead < 0.3) {
-    return HoleSky(vec3f(0.0), 1.0, way);
-  }
-  let aside = normalize(cross(vec3f(0.0, 1.0, 0.0), middle));
-  let over = cross(middle, aside);
-  let off = vec2f(dot(way, aside), dot(way, over)) / ahead;
-  let spread = off / ${HOLE_SEEN_FROM_JOVE.toFixed(7)};
-  let across = normalize(cross(DISK_NORMAL, TO_BLACK_HOLE));
-  let rising = cross(TO_BLACK_HOLE, across);
-  let seen = holeSky(normalize(TO_BLACK_HOLE + across * spread.x + rising * spread.y), seconds);
-  let glint = ${vec3([...jove.hole.glint.tint])} * ${f(jove.hole.glint.gain)} * exp(-dot(off, off) / ${(jove.hole.glint.wide ** 2).toFixed(9)});
-  return HoleSky(seen.light + glint, seen.passes, seen.direction);
-}
-
 fn directionAt(ndc: vec2f) -> vec3f {
   return normalize(unproject(ndc, 0.0001) - frame.camera.xyz);
 }
@@ -575,7 +515,7 @@ fn heavenToward(direction: vec3f) -> vec3f {
   let up = normalize(frame.camera.xyz);
   let rise = dot(direction, up);
   let hole = holeToward(way, frame.camera.w);
-  let globe = joveGlobe(way, frame.camera.w);
+  let globe = giantGlobe(way, frame.camera.w, roots.sunWay.xyz);
   let place = up * (PLANET_RADIUS + 2.0);
   let toward = normalize(direction + up * max(0.004 - rise, 0.0));
   let evening = eveningShare(place, frame.sun.xyz);

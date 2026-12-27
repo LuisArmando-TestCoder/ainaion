@@ -1,6 +1,11 @@
 /** @central The bare ground of any planet, on a real graphics card, without the rest of the world: `standOn` bakes it round the eyes, `measureTiles` compares what the shaders read there with what the being walks on, and `photograph` draws it. */
 import { bareSight } from './planet-sight.ts';
 import { cubeSphereWgsl, terrainFieldWgsl } from '../src/engine/gpu/shaders/terrain-field.wgsl.ts';
+import { commonWgsl } from '../src/engine/gpu/shaders/common.wgsl.ts';
+import { GRAIN_BINDINGS, heavensWgsl, LUT_BINDINGS_WGSL } from '../src/engine/gpu/shaders/heavens.wgsl.ts';
+import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
+import { EVENING_SKY_WGSL } from '../src/engine/world/evening-sky.ts';
+import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
@@ -18,6 +23,7 @@ import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { worldWgsl } from '../src/engine/world/world.wgsl.ts';
+import type { PlanetSky } from '../src/engine/world/planet-sky.ts';
 import { RIFT_FRAME, wayTo } from '../src/engine/world/roots/salar.ts';
 import { ALONG_THE_FLAT, LARGE, ON_THE_FLAT } from '../tests/support/large-planet.ts';
 import { COMPARED } from './compared-planets.ts';
@@ -140,6 +146,10 @@ export async function photograph(name: string, width: number, height: number): P
     pass.end();
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));
+  return { png: pictureOf(halves, bytesPerRow, width, height), triangles: drawn.triangles, drawn: drawn.chunks, errors };
+}
+
+function pictureOf(halves: Uint16Array, bytesPerRow: number, width: number, height: number): string {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d')!;
   const picture = pen.createImageData(width, height);
@@ -148,13 +158,66 @@ export async function photograph(name: string, width: number, height: number): P
     picture.data.set([shown(wide(halves[from]!)), shown(wide(halves[from + 1]!)), shown(wide(halves[from + 2]!)), 255], at * 4);
   }
   pen.putImageData(picture, 0, 0);
-  return { png: canvas.toDataURL('image/png'), triangles: drawn.triangles, drawn: drawn.chunks, errors };
+  return canvas.toDataURL('image/png');
+}
+
+const THINGS_ALOFT = {
+  giant: ({ globe }: PlanetSky): Vec3 => globe.toward,
+  hole: ({ hole }: PlanetSky): Vec3 => hole.toward,
+} as const;
+
+export async function photographHeavens(on: Stood, thing: keyof typeof THINGS_ALOFT, narrowed: number, width: number, height: number): Promise<{ readonly png: string; readonly brightest: number; readonly errors: readonly string[] }> {
+  const planet = PLANETS[on];
+  const { sky } = planet.recipe;
+  if (!sky) throw new Error(`${on} has no sky of its own`);
+  const { device, errors } = await standOn(on);
+  const up = RIFT_FRAME.up;
+  const camera = scale(up, surfaceRadius(planet, up) + 2);
+  const { frame } = bareSight({ camera, forward: normalize(THINGS_ALOFT[thing](sky)), up, aspect: width / height, size: [width, height], seed: SEED });
+  const buffer = device.createBuffer({ size: frame.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, frame);
+  const module = device.createShaderModule({ code: `${commonWgsl(planet)}
+${LUT_BINDINGS_WGSL}
+${EVENING_SKY_WGSL}
+${SCREEN_WGSL}
+${heavensWgsl(planet)}
+@fragment
+fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let ndc = vec2f(clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - clip.y / frame.screen.y * 2.0) / ${narrowed.toFixed(3)};
+  let origin = frame.camera.xyz;
+  let seen = farthestLight(origin, normalize(unproject(ndc, 0.0001) - origin), frame.sun.xyz, pixelSpread(origin), 1.0, clip.xy);
+  return vec4f(seen.light + seen.faint, 1.0);
+}` });
+  const pipeline = await device.createRenderPipelineAsync({ layout: 'auto', vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'heavensFragment', targets: [{ format: SCENE_FORMAT }] } });
+  const luts = createAtmosphereLuts(device);
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer } },
+      { binding: 2, resource: luts.transmittance.createView() },
+      { binding: 4, resource: luts.sampler },
+      { binding: GRAIN_BINDINGS.grain, resource: createCloudNoise(device, SEED).shape.createView() },
+      { binding: GRAIN_BINDINGS.sampler, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' }) },
+    ],
+  });
+  const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store' }] });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+    encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
+  }));
+  const brightest = halves.reduce((most, half, index) => (index % 4 === 3 ? most : Math.max(most, wide(half))), 0);
+  return { png: pictureOf(halves, bytesPerRow, width, height), brightest, errors };
 }
 
 declare global {
   interface Window {
-    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph };
+    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph; readonly photographHeavens: typeof photographHeavens };
   }
 }
 
-window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph };
+window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph, photographHeavens };
