@@ -97,6 +97,7 @@ export interface PlanetRecipe {
   readonly places: (seed: number) => NamedPlaces;
   readonly landmarks?: (seed: number) => Patient<Readonly<Record<string, readonly NamedPlace[]>>>;
   readonly woodsOpen?: Reading;
+  readonly skyUnderCrowns?: number;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
   readonly grasslands?: Reading;

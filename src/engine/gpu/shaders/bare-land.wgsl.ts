@@ -18,7 +18,7 @@ ${biomeWgsl(withoutRivers(plan))}
 fn bareLand(place: vec3f, salted: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(place);
   let turf = meadowColor(place, biomeAt(place, up)) * ${f(TURF_SHADE.far)};
-  return groundLit(place, up, mix(turf, ${vec3(salt)}, salted), 1.0, metresPerPixel);
+  return groundLit(place, up, mix(turf, ${vec3(salt)}, salted), 1.0, 1.0, metresPerPixel);
 }
 `)}
 `;

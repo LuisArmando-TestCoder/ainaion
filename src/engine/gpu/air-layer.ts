@@ -1,4 +1,4 @@
-/** @central Lays one more kind of air, such as the mist of a coast or the pollen of a wood, over a picture in the very pass that draws its own air, so it costs no pass of its own. The shader that it is given paints with `mistFragment` and reads the depth of the picture. It covers the screen once, or draws as many small pieces as it is asked for; without a shader the air stays clear. */
+/** @central Lays one more kind of air, such as the mist of a coast or the motes of a wood, over a picture in the very pass that draws its own air, so it costs no pass of its own. The shader that it is given paints with `mistFragment` and reads the depth of the picture. It covers the screen once, or draws as many small pieces as it is asked for; without a shader the air stays clear. */
 import { renderPipeline } from './late-pipeline.ts';
 import { SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { WorldResources } from './world-resources.ts';

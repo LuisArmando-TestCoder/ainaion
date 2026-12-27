@@ -23,6 +23,7 @@ import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { CAVE_GRASS_WGSL, rootsAirWgsl, ROOTS_GRASS_WGSL, rootsStoneWgsl } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { FLOATING_WGSL, HALO_WGSL as FLOATING_HALO_WGSL } from '../src/engine/gpu/shaders/floating.wgsl.ts';
+import { JUNGLE_CAST_WGSL } from '../src/engine/gpu/shaders/jungle-cast.wgsl.ts';
 import { JUNGLE_WGSL } from '../src/engine/gpu/shaders/jungle.wgsl.ts';
 import { CAVE_AIR_WGSL } from '../src/engine/gpu/shaders/cave-air.wgsl.ts';
 import { caveMouthWgsl } from '../src/engine/gpu/shaders/cave-mouth.wgsl.ts';
@@ -104,7 +105,7 @@ import { medusaWgsl } from '../src/engine/gpu/shaders/medusa.wgsl.ts';
 import { medusaStepWgsl } from '../src/engine/gpu/shaders/medusa-step.wgsl.ts';
 import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { fallMistWgsl } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
-import { pollenWgsl } from '../src/engine/gpu/shaders/pollen.wgsl.ts';
+import { motesWgsl } from '../src/engine/gpu/shaders/motes.wgsl.ts';
 import { woodMistPassWgsl } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
 import { WOOD_CAST_WGSL, woodDrawWgsl, woodStateWgsl } from '../src/engine/gpu/shaders/wood-plants.wgsl.ts';
 import { forestDrawWgsl, forestStateWgsl } from '../src/engine/gpu/shaders/forest.wgsl.ts';
@@ -171,6 +172,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'root grass': ROOTS_GRASS_WGSL,
   'cave grass': CAVE_GRASS_WGSL,
   jungle: JUNGLE_WGSL,
+  'jungle cast': JUNGLE_CAST_WGSL,
   floating: FLOATING_WGSL,
   halos: FLOATING_HALO_WGSL,
   'root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: false }),
@@ -224,7 +226,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'woods state': woodStateWgsl(plan),
   'woods cast': WOOD_CAST_WGSL,
   'fall mist': fallMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
-  pollen: pollenWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
+  motes: motesWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'wood mist': woodMistPassWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'forest state': forestStateWgsl(plan),
   'tree cast': TREE_CAST_WGSL,

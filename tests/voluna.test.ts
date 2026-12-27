@@ -202,12 +202,13 @@ const bodyOf = (shader: string, called: string): string => {
 
 test('no surface among the roots wears the shade of crowns that do not stand over it', () => {
   const plan = buildPlanet(SEED, recipe);
-  assert.equal(bodyOf(rootsStoneWgsl('', plan), 'sunAt').split('return ')[1], 'sunUnder(local, 0.0);');
+  assert.match(bodyOf(rootsStoneWgsl('', plan), 'sunAt'), /return sunInGorge\(local\) \* treeShade\(/);
+  assert.doesNotMatch(bodyOf(rootsStoneWgsl('', plan), 'sunInGorge'), /canopy|crowns/);
 });
 
 test('the air of the roots passes over a pixel once', () => {
   const air = bodyOf(rootsAirWgsl(buildPlanet(SEED, recipe), { isClosing: true }), 'airFragment');
-  for (const called of ['plainToward', 'heavenToward', 'cloudsFar', 'mistOver', 'bankOver', 'raysThrough', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
+  for (const called of ['plainToward', 'heavenToward', 'cloudsFar', 'mistOver', 'bankOver', 'underCrowns', 'overSalt']) assert.equal(air.split(`${called}(`).length - 1, 1, called);
 });
 
 test('the air of the roots asks for nothing its pass does not bind', async () => {

@@ -4,7 +4,8 @@ import { fallsWithinHearing, FALLS_HEARD } from '../src/app/audio/fall-voices.ts
 import { FALL_MIST, fallMistWgsl, mistScaleOf } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { add, distanceBetween, normalize, scale } from '../src/engine/math/index.ts';
 import { buildPlanet, createWoods, FIRST_PLANET, WORLD_SEED } from '../src/engine/world/index.ts';
-import { banksOf, FALL_BANKS } from '../src/engine/world/rivers/index.ts';
+import { assertShortSteps } from './support/short-steps.ts';
+import { banksOf, banksPatiently, FALL_BANKS } from '../src/engine/world/rivers/index.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const FAR = 99;
@@ -58,4 +59,8 @@ test('only the nearest falls are heard, and one that sounds is kept a little lon
   const between = (FALLS_HEARD.within + FALLS_HEARD.leftAt) / 2;
   assert.equal(fallsWithinHearing([first!], far(between), () => false).length, 0);
   assert.equal(fallsWithinHearing([first!], far(between), () => true).length, 1);
+});
+
+test('what grows beside the falls is worked out in steps so short that no picture waits for them', () => {
+  assertShortSteps('banks of the falls', () => banksPatiently(rivers, WORLD_SEED), 900);
 });

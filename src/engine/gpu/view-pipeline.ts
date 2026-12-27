@@ -81,7 +81,7 @@ export interface ScenePasses {
   readonly beyondBridges: MountainWorksPass;
   readonly beyondRivers: RiverPass;
   readonly beyondMist: AirLayer;
-  readonly beyondPollen: AirLayer;
+  readonly beyondMotes: AirLayer;
   readonly beyondFalls: AirLayer;
   readonly seesCoast: ReturnType<typeof createCoastSeen>;
   readonly sanctuaries: SanctuaryPass;
@@ -185,7 +185,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondPollen, beyondFalls, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondMotes, beyondFalls, seesCoast, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -465,7 +465,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (runs('rivers')) beyondFalls.draw(pass, scene);
       if (!runs('woods')) return;
       if (seesCoast(view.camera, sidePlanes(view.viewProjection))) beyondMist.draw(pass, scene);
-      beyondPollen.draw(pass, scene);
+      beyondMotes.draw(pass, scene);
     });
     return {};
   };

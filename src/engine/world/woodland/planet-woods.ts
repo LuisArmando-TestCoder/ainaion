@@ -11,7 +11,7 @@ import { apartBy, type PlantRoom, roomBetween, roomGrown, roomReach } from '../p
 import { type Planet, seaRadiusOf, surfaceRadius } from '../planet.ts';
 import type { PlanetPlan } from '../planet-recipe.ts';
 import { diceOf } from '../sanctuary-plan.ts';
-import { banksOf, type OnBank } from '../rivers/index.ts';
+import { banksPatiently, type OnBank } from '../rivers/index.ts';
 import { FULL_TURN } from '../turns.ts';
 import { layerAt, shareBeside } from '../vegetation-layers.ts';
 import { OLD_TREE } from './biomes.ts';
@@ -311,28 +311,30 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   });
 
   let banks: ReadonlyMap<number, readonly OnBank[]> | undefined;
-  const banksByPlot = (): ReadonlyMap<number, readonly OnBank[]> => {
+  function* banksByPlot(): Patient<ReadonlyMap<number, readonly OnBank[]>> {
     if (banks) return banks;
-    const all = rivers && bankParts.size > 0 ? banksOf(rivers, seed) : [];
-    const sorted = all.reduce((plots, one) => {
+    const sorted = new Map<number, OnBank[]>();
+    for (const one of rivers && bankParts.size > 0 ? yield* banksPatiently(rivers, seed) : []) {
       const plot = indexOf(grid.cellOf(one.up));
-      return plots.set(plot, [...(plots.get(plot) ?? []), one]);
-    }, new Map<number, readonly OnBank[]>());
+      sorted.set(plot, [...(sorted.get(plot) ?? []), one]);
+    }
     banks = sorted;
     return sorted;
+  }
+  const bankedIn = function* (plot: number, storey: Storey): Patient<readonly Hopeful[]> {
+    return ((yield* banksByPlot()).get(plot) ?? []).flatMap(({ kind, up, size: wanted, own }): Hopeful[] => {
+      const part = bankParts.get(`${storey} ${kind}`);
+      if (!part) return [];
+      const { wood, rule, rank } = part;
+      const size = wanted * shareBesideWay(kind, rule.room, { tall: wanted, wide: wanted }, wayMetres(up));
+      const room = roomGrown(rule.room, size);
+      return size > 0 && isClear(up, room.stem) ? [{ wood, kind, size, wide: size, full: 1, up, spot: scale(up, radius), room, rule, rank: rank + own, own }] : [];
+    });
   };
-  const bankedIn = (plot: number, storey: Storey): readonly Hopeful[] => (banksByPlot().get(plot) ?? []).flatMap(({ kind, up, size: wanted, own }): Hopeful[] => {
-    const part = bankParts.get(`${storey} ${kind}`);
-    if (!part) return [];
-    const { wood, rule, rank } = part;
-    const size = wanted * shareBesideWay(kind, rule.room, { tall: wanted, wide: wanted }, wayMetres(up));
-    const room = roomGrown(rule.room, size);
-    return size > 0 && isClear(up, room.stem) ? [{ wood, kind, size, wide: size, full: 1, up, spot: scale(up, radius), room, rule, rank: rank + own, own }] : [];
-  });
 
   const hopefulIn = (plot: number, storey: Storey): Patient<readonly Hopeful[]> => remembered(known[storey].hopeful, plot, function* () {
     const cell = cells.get(plot)!;
-    if (presentIn(cell).length === 0) return bankedIn(plot, storey);
+    if (presentIn(cell).length === 0) return yield* bankedIn(plot, storey);
     const { present, mostOf, pairedAt, shareAt, youngAt, siteAt } = storey === 'low' ? yield* underTrees(plot) : yield* surveyed(plot, presentIn(cell), [], ARRIVES.standing);
     const sownParts = yield* mappedPatiently(parts[storey].filter(({ wood }) => present.includes(wood)), ({ wood, kind, rule, sown: { sizes: [least, most], perSquare, likes }, rank, salt }) => {
       const dice = diceOf(seed + salt, plot);
@@ -356,7 +358,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
         return isClear(up, room.stem) ? [{ wood, kind, size: grown * tall, wide: grown * wide, full, up, spot, room, rule, rank: rank + yields, own }] : [];
       });
     }, 1);
-    return [...bankedIn(plot, storey), ...sownParts.flat()];
+    return [...(yield* bankedIn(plot, storey)), ...sownParts.flat()];
   });
 
   const metresApart = (a: Hopeful, b: Hopeful): number => (a.wood === b.wood ? apart[a.wood](a, b) : roomBetween(a.room, b.room));

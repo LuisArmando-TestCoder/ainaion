@@ -1,23 +1,21 @@
 /** @central How the plants of the jungle stand, move and are painted. The feet of the giants bend to the ground that was measured round each of them, so a root follows the hill it grows on. Giants and tree ferns stand firm; a low plant turns over on its stem when the being passes, and nothing shrinks or folds. Bark and moss come from jungle-bark.wgsl.ts, the light on leaves from jungle-light.wgsl.ts. What grows glowing shines more in the dark and where the being passes. */
 import { BOW_WGSL, PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
-import { JUNGLE_MATTER, MATTER_STEP } from '../../mesh/roots/plant-body.ts';
-import { GROUND_SAMPLES, JUNGLE_LAND } from '../../world/roots/jungle.ts';
+import { JUNGLE_MATTER } from '../../mesh/roots/plant-body.ts';
 import { SIGHT_VEIL_WGSL } from './sight-veil.wgsl.ts';
 import { BARK_LOOK, BARK_WGSL } from './jungle-bark.wgsl.ts';
 import { FOLIAGE, FOLIAGE_WGSL } from './jungle-light.wgsl.ts';
 import { ROOTS_COMMON_WGSL } from './roots.wgsl.ts';
+import { JUNGLE_STANDS_WGSL } from './jungle-stands.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const JUNGLE_LOOK = {
   turned: { hues: [[0.5, 0.13, 0.02], [0.55, 0.3, 0.035], [0.3, 0.045, 0.02]], from: 0.8 },
   mossClimbsLess: 9,
-  rooted: { full: 1, none: 10 },
   leaf: { tipShare: [0.15, 0.7] },
   fern: { tipShare: 0.45 },
   greenGlow: 0.9,
   cane: { rings: 30, tilts: 0.7, wanders: 1.7, relief: 1.6, scar: [0.035, 0.028, 0.018], old: [0.13, 0.1, 0.05], young: [0.1, 0.14, 0.04] },
   wet: { darkens: 0.8, sheen: 0.07, glint: 0.25, tight: 64, rim: 4, atMost: 0.1 },
-  bouquet: { straight: 0.16, curved: 0.045, sinks: 0.25 },
   beard: [0.088, 0.1, 0.058],
   petal: [[0.5, 0.16, 0.03], [0.42, 0.05, 0.03]],
   glows: [[0.9, 0.55, 0.12], [1.1, 0.4, 0.08], [1.0, 0.2, 0.08]],
@@ -28,7 +26,7 @@ export const JUNGLE_LOOK = {
   stirs: 0.1,
 } as const;
 
-const { shines, glows, leaf, petal, turned, rooted, wet, cane } = JUNGLE_LOOK;
+const { shines, glows, leaf, petal, turned, wet, cane } = JUNGLE_LOOK;
 const isMatter = (which: keyof typeof JUNGLE_MATTER): string => `in.matter == ${JUNGLE_MATTER[which]}u`;
 
 export const JUNGLE_WGSL = `
@@ -36,20 +34,7 @@ ${ROOTS_COMMON_WGSL}
 ${SIGHT_VEIL_WGSL}
 ${FOLIAGE_WGSL}
 ${BARK_WGSL}
-struct PlantIn {
-  @location(0) at: vec3f,
-  @location(1) out: vec3f,
-  @location(2) normal: vec4f,
-  @location(3) paint: vec4f,
-  @location(4) place: vec4f,
-  @location(5) own: vec4f,
-  @location(6) bouquet: vec4f,
-  @location(7) lies: vec4f,
-  @location(8) liesOn: vec4f,
-  @location(9) farLies: vec4f,
-  @location(10) farLiesOn: vec4f,
-}
-
+${JUNGLE_STANDS_WGSL}
 struct PlantOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -65,38 +50,18 @@ struct PlantOut {
 ${plantMotionWgsl(PLANT_GAITS.frond)}
 ${BOW_WGSL}
 const UPWARD = vec3f(0.0, 1.0, 0.0);
-override isTree: bool = false;
-
-fn heightOnRing(round: f32, lies: vec4f, liesOn: vec4f) -> f32 {
-  let heights = array<f32, 8>(lies.x, lies.y, lies.z, lies.w, liesOn.x, liesOn.y, liesOn.z, liesOn.w);
-  let before = u32(round) % 8u;
-  return mix(heights[before], heights[(before + 1u) % 8u], fract(round));
-}
-
-fn groundUnder(spot: vec2f, in: PlantIn) -> f32 {
-  let round = fract(atan2(spot.y, spot.x) / 6.2831853 + 1.0) * 8.0;
-  let out = length(spot) / (${f(JUNGLE_LAND.rootsReach)} * max(in.own.x, 0.01));
-  let near = heightOnRing(round, in.lies, in.liesOn);
-  let far = heightOnRing(round, in.farLies, in.farLiesOn);
-  return select(mix(near, far, min((out - ${f(GROUND_SAMPLES.rings[0])}) / ${f(GROUND_SAMPLES.rings[1] - GROUND_SAMPLES.rings[0])}, 1.4)), near * out / ${f(GROUND_SAMPLES.rings[0])}, out < ${f(GROUND_SAMPLES.rings[0])});
-}
 
 @vertex
 fn plantVertex(in: PlantIn) -> PlantOut {
-  let matter = u32(round(in.paint.x * 255.0)) / ${MATTER_STEP}u;
+  let matter = matterOf(in);
   let away = distance(in.place.xyz, roots.eye.xyz);
   let size = in.own.x * (1.0 - smoothstep(in.own.w * 0.82, in.own.w, away));
   let turned = vec2f(cos(in.place.w), sin(in.place.w));
   let isBark = matter == ${JUNGLE_MATTER.bark}u;
-  let body = (in.at + select(in.out, vec3f(0.0), isBark)) * size;
-  let upright = vec3f(body.x * turned.x - body.z * turned.y, body.y, body.x * turned.y + body.z * turned.x);
-  let tall = max(upright.y, 0.0);
-  let leant = in.bouquet.z * (${f(JUNGLE_LOOK.bouquet.straight)} * tall + ${f(JUNGLE_LOOK.bouquet.curved)} * tall * tall);
-  let spun = upright + vec3f(in.bouquet.x * leant, -${f(JUNGLE_LOOK.bouquet.sinks)} * leant * in.bouquet.z, in.bouquet.y * leant);
-  var sunk = 0.0;
-  if (isTree) {
-    sunk = groundUnder(upright.xz, in) * (1.0 - smoothstep(${f(rooted.full)}, ${f(rooted.none)}, in.at.y));
-  }
+  let stands = standsAt(in, size);
+  let upright = stands.upright;
+  let spun = stands.spun;
+  let sunk = stands.sunk;
   let beat = frame.camera.w * 0.7 + in.place.x * 0.05 + in.place.z * 0.04;
   let stir = vec3f(sin(beat + spun.y * 0.3), 0.35 * sin(beat * 1.7 + spun.x), cos(beat * 0.8 + spun.z * 0.4)) * ${f(JUNGLE_LOOK.stirs)};
   let blown = leanInWind(rootsWind(in.place.xyz), frame.camera.w, in.own.y, windWave(in.place.xyz, frame.camera.w)) * ${f(JUNGLE_LOOK.sways)};
@@ -106,7 +71,7 @@ fn plantVertex(in: PlantIn) -> PlantOut {
   let gust = (stir + blown) * abs(in.bouquet.w) * loose * min(size, 1.0);
   let local = in.place.xyz + bowAt(spun + gust, bend, UPWARD, supple) + vec3f(0.0, sunk, 0.0);
   let world = rootsWorld(local);
-  let normal = turnedAt(vec3f(in.normal.x * turned.x - in.normal.z * turned.y, in.normal.y, in.normal.x * turned.y + in.normal.z * turned.x), bend, UPWARD, supple, tall);
+  let normal = turnedAt(vec3f(in.normal.x * turned.x - in.normal.z * turned.y, in.normal.y, in.normal.x * turned.y + in.normal.z * turned.x), bend, UPWARD, supple, max(upright.y, 0.0));
   return PlantOut(frame.viewProjection * vec4f(world, 1.0), world, local, normal, in.paint.yzw, in.own.xyz, matter, in.at.y * size * select(${f(JUNGLE_LOOK.mossClimbsLess)}, 1.0, isTree), select(vec3f(0.0), in.out * size + in.own.y * 41.0, isBark));
 }
 

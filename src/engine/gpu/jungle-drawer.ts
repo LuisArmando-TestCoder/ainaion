@@ -20,6 +20,13 @@ import { JUNGLE_WGSL } from './shaders/jungle.wgsl.ts';
 
 export const JUNGLE_SEEN = { whole: 22, tree: { whole: 25, spare: 80, far: 170, distant: 260 }, sunk: 40, fromBelow: 300 } as const;
 
+export const JUNGLE_CAST = { layers: [{ trees: 95, plants: 26, detail: 'spare' }, { trees: 290, plants: 0, detail: 'distant' }] } as const;
+
+export const JUNGLE_BUFFERS: GPUVertexBufferLayout[] = [
+  { arrayStride: JUNGLE_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'snorm8x4' }, { shaderLocation: 3, offset: 28, format: 'unorm8x4' }] },
+  { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }, { shaderLocation: 8, offset: 64, format: 'float32x4' }, { shaderLocation: 9, offset: 80, format: 'float32x4' }, { shaderLocation: 10, offset: 96, format: 'float32x4' }] },
+];
+
 type Bodies<Shape> = Readonly<Record<TreeDetail, Shape>>;
 
 interface Form {
@@ -35,6 +42,7 @@ interface Body {
 
 export interface JungleDrawer {
   readonly draw: (pass: GPURenderPassEncoder, eye: Spot, planes: readonly Plane[]) => number;
+  readonly cast: (pass: GPURenderPassEncoder, pipelines: JunglePipelines, layer: number, eye: Spot) => void;
 }
 
 export interface JunglePipelines {
@@ -51,10 +59,7 @@ export function createJunglePipelines(device: GPUDevice, layout: GPUBindGroupLay
       module,
       entryPoint: 'plantVertex',
       constants: { isTree: Number(isTree) },
-      buffers: [
-        { arrayStride: JUNGLE_VERTEX_FLOATS * 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'snorm8x4' }, { shaderLocation: 3, offset: 28, format: 'unorm8x4' }] },
-        { arrayStride: JUNGLE_ROW_FLOATS * 4, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }, { shaderLocation: 6, offset: 32, format: 'float32x4' }, { shaderLocation: 7, offset: 48, format: 'float32x4' }, { shaderLocation: 8, offset: 64, format: 'float32x4' }, { shaderLocation: 9, offset: 80, format: 'float32x4' }, { shaderLocation: 10, offset: 96, format: 'float32x4' }] },
-      ],
+      buffers: JUNGLE_BUFFERS,
     },
     fragment: { module, entryPoint: 'plantFragment', targets: [{ format: SCENE_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -86,6 +91,20 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
   const reaching = runs.map((run) => ({ run, reach: runReach(rows, run, formFor(run).ball) }));
   const sown = filled(rows, GPUBufferUsage.VERTEX);
   return {
+    cast: (pass, { trees, plants }, layer, eye) => {
+      const within = JUNGLE_CAST.layers[layer]!;
+      const casting = reaching.filter(({ run, reach }) => distanceBetween(run.centre, eye) - reach < within[isGiant(run.kind) ? 'trees' : 'plants']);
+      pass.setVertexBuffer(1, sown);
+      for (const isTree of [true, false]) {
+        pass.setPipeline((isTree ? trees : plants).now);
+        casting.filter(({ run }) => isGiant(run.kind) === isTree).forEach(({ run }) => {
+          const { vertices, triangles, count } = formFor(run).bodies[within.detail];
+          pass.setVertexBuffer(0, vertices);
+          pass.setIndexBuffer(triangles, 'uint32');
+          pass.drawIndexed(count, run.count, 0, 0, run.first);
+        });
+      }
+    },
     draw: (pass, eye, planes) => {
       const { whole, sunk, fromBelow } = JUNGLE_SEEN;
       const farthest = eye[1] < GORGE.rim - sunk ? fromBelow : Infinity;

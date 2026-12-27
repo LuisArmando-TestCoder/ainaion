@@ -51,7 +51,7 @@ ${SUN_LOOKUP_WGSL}
 ${LOW_SUN_WGSL}
 ${GROUND_PALETTE_WGSL}
 ${BROKEN_GROUND_WGSL}
-fn groundLit(p: vec3f, normal: vec3f, base: vec3f, shadow: f32, metresPerPixel: f32) -> vec3f {
+fn groundLit(p: vec3f, normal: vec3f, base: vec3f, shadow: f32, hollow: f32, metresPerPixel: f32) -> vec3f {
   let sun = frame.sun.xyz;
   let up = normalize(p);
   let viewDistance = distance(frame.camera.xyz, p);
@@ -63,7 +63,6 @@ fn groundLit(p: vec3f, normal: vec3f, base: vec3f, shadow: f32, metresPerPixel: 
   let snow = 0.0;
   let salt = 0.0;
   let meadow = 1.0;
-  let hollow = 1.0;
   let tended = vec4f(0.0);
   let grassColor = base;
   let albedo = base;

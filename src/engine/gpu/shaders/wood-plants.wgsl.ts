@@ -11,7 +11,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { BOW_WGSL, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
-import { TREE_SHADE, TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { TREE_SHADE, TREE_SHADE_LENS, skyLeftWgsl } from './tree-shade.wgsl.ts';
 import { LEAF_OUTLINE_WGSL, LEAF_POINTS } from './leaf-outline.wgsl.ts';
 import { SPRIG, SPRIG_WGSL } from './sprig.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
@@ -278,7 +278,7 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let reaches = treeShadeWithin(in.world + sun * 0.2, ${f(P.shadeWide)}) * passingShade(in.world, sun);
   let sunLight = in.sunLight * reaches * mix(${f(P.deepSun)}, 1.0, own);
   let light = sunLight * (paint * wrapped(dot(n, sun)) + warmed * behind * ${f(P.behind)} + glowing * through + sheen + paint * bouncedLight(dot(n, up), dot(up, sun)));
-  return vec4f(light + openSky(n, up) * paint * (${f(P.openSky[0])} + ${f(P.openSky[1])} * own * own), 1.0);
+  return vec4f(light + openSky(n, up)${skyLeftWgsl(plan.recipe, 'in.world')} * paint * (${f(P.openSky[0])} + ${f(P.openSky[1])} * own * own), 1.0);
 }
 
 const STONE = ${MATTER.stone}u;
@@ -330,7 +330,7 @@ fn solidLight(in: SolidOut) -> @location(0) vec4f {
   let rim = select(vec3f(0.0), barkRim(n, toEye, sun, rough), isBark) * (1.0 - mossed);
   let reaches = treeShade(in.world + smoothed * 0.06) * passingShade(in.world, sun);
   let light = in.sunLight * (reaches * (clamp((dot(n, sun) + 0.12) / 1.12, 0.0, 1.0) + rim) + bouncedLight(dot(n, up), dot(up, sun)));
-  return vec4f(paint * (light + openSky(n, up) * hollow * (0.65 + 0.35 * dot(n, up))), 1.0);
+  return vec4f(paint * (light + openSky(n, up)${skyLeftWgsl(plan.recipe, 'in.world')} * hollow * (0.65 + 0.35 * dot(n, up))), 1.0);
 }
 `;
 }

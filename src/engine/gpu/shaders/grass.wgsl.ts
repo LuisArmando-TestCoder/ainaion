@@ -15,6 +15,7 @@ import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
+import { skyLeftWgsl, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
 export const BLADE_VERTICES = BLADE_SEGMENTS * 2 + 1;
@@ -277,6 +278,7 @@ export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${PASSING_SHADE_WGSL}
+${TREE_SHADE_WGSL}
 ${BLADE_STRUCT}
 ${SAND_WGSL}
 ${WIND_WGSL}
@@ -415,7 +417,7 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let albedo = mix(base * 0.8, shaded, smoothstep(0.0, 0.6, in.fade));
   let wrap = clamp((dot(n, sun) + 0.3) / 1.3, 0.0, 1.0);
   let translucency = ${dress.backlight};
-  let ambient = skyAmbient(in.ground, sun) * (0.3 + 0.5 * rise) * (1.0 - ${f(M.shadeOnSky)} * hidden);
+  let ambient = skyAmbient(in.ground, sun) * (0.3 + 0.5 * rise) * (1.0 - ${f(M.shadeOnSky)} * hidden)${skyLeftWgsl(plan.recipe, 'in.world')};
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;
 ${dress.clumped ? `  let along = dot(normalize(in.strand.xyz), normalize(sun + view));

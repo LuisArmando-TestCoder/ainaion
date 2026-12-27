@@ -87,6 +87,7 @@ import {
   VOLUNA_CLIFFS,
   VOLUNA_CLOUDS,
   VOLUNA_COVER,
+  VOLUNA_CROWNS,
   VOLUNA_GRASSLANDS,
   VOLUNA_MEADOW,
   VOLUNA_RANGES,
@@ -137,7 +138,8 @@ import {
 } from '../engine/world/plant-bending.ts';
 import { WOOD_BARK } from '../engine/gpu/shaders/bark.wgsl.ts';
 import { SPRIG } from '../engine/gpu/shaders/sprig.wgsl.ts';
-import { POLLEN } from '../engine/gpu/shaders/pollen.wgsl.ts';
+import { MOTES } from '../engine/gpu/shaders/motes.wgsl.ts';
+import { JUNGLE_STANDS } from '../engine/gpu/shaders/jungle-stands.wgsl.ts';
 import { FUNGI } from '../engine/mesh/woodland/fungi.ts';
 import { WOOD_PAINT } from '../engine/gpu/shaders/wood-plants.wgsl.ts';
 import {
@@ -275,7 +277,10 @@ import {
   JUNGLE_LAWN,
 } from '../engine/gpu/shaders/jungle-light.wgsl.ts';
 import { JUNGLE_SOWN } from '../engine/mesh/roots/jungle-sown.ts';
-import { JUNGLE_SEEN } from '../engine/gpu/jungle-drawer.ts';
+import {
+  JUNGLE_CAST,
+  JUNGLE_SEEN,
+} from '../engine/gpu/jungle-drawer.ts';
 import { JUNGLE_LOOK } from '../engine/gpu/shaders/jungle.wgsl.ts';
 import { ROOT_GROUND } from '../engine/world/roots/root-ground.ts';
 import { ROOTS } from '../engine/world/roots/root-plan.ts';
@@ -1740,13 +1745,13 @@ export const SETTINGS = {
     MIST_HOURS,
     MIST_POOLS,
     MIST_SPELLS,
+    MOTES,
     OAK_BODY,
     OLD_TREE,
     PAINTS,
     PINE_TWIGS,
     PLANT_AGE,
     PLANT_BENDING,
-    POLLEN,
     SPRIG,
     STIFF,
     STORYBOOK_BIOMES,
@@ -1847,12 +1852,14 @@ export const SETTINGS = {
     HIGHLAND,
     HOLLOW,
     JUNGLE,
+    JUNGLE_CAST,
     JUNGLE_LAND,
     JUNGLE_LAWN,
     JUNGLE_LOOK,
     JUNGLE_MATTER,
     JUNGLE_SEEN,
     JUNGLE_SOWN,
+    JUNGLE_STANDS,
     JUNGLE_TREES,
     LAND_CLOSES,
     LIMBS,
@@ -1892,6 +1899,7 @@ export const SETTINGS = {
     VOLUNA_BIOMES,
     VOLUNA_CLOUDS,
     VOLUNA_COVER,
+    VOLUNA_CROWNS,
     VOLUNA_MEADOW,
     VOLUNA_SHAPE,
     VOLUNA_SKY,

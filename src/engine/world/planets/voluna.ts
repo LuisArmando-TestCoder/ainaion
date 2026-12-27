@@ -168,6 +168,8 @@ export const FOREST_VIEW = { edge: 42, deep: 80, step: 12, pitch: 0.06, overGrou
 
 export const PRAIRIE_VIEW = { reach: 1800, step: 100, around: 160, looks: 8, pitch: -0.04, overGround: 0.1 } as const;
 
+export const VOLUNA_CROWNS = { sky: 0.36 } as const;
+
 export const WOODS_BEYOND = { from: 0, full: 105, wanders: 46, patch: 38, noise: 97 } as const;
 
 function metresOutOf({ across, up, inward }: Frame): (direction: Vec3) => number {
@@ -453,6 +455,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     openings: [opening],
     closing: { from: PLATEAU_BALL + FAR_PLAIN + LAND_CLOSES_FROM, shut: PLATEAU_BALL + FAR_PLAIN + SEEN_UNTIL, called: 'landClosesOver' },
     woodsOpen,
+    skyUnderCrowns: VOLUNA_CROWNS.sky,
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,

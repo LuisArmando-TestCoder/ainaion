@@ -1,4 +1,5 @@
 /** @central The shade of the meadow trees: two pictures of their depth seen from the sun, a sharp one around the being and a wide one for the wood beyond. They hold only trees at rest, so they may be stored, and are drawn again only when the sun has turned or the being has moved. TREE_SHADE holds their size and reach. */
+import type { PlanetRecipe } from '../../world/planet-recipe.ts';
 import { defineStruct } from '../struct-layout.ts';
 
 export const TREE_SHADE = {
@@ -18,6 +19,7 @@ export const TREE_SHADE = {
   stirSeconds: 3.1,
   handsOver: 0.86,
   darkest: 0.05,
+  crowns: { spread: 5.5, closes: [0.15, 0.85], sunFrom: [0, 0.16], within: [100, 150] },
 } as const;
 
 export const TREE_SHADE_LENS = defineStruct('TreeShadeLens', [
@@ -29,6 +31,8 @@ export const TREE_SHADE_LENS = defineStruct('TreeShadeLens', [
 
 const f = (value: number): string => value.toFixed(4);
 const [CLOSE, WIDE] = TREE_SHADE.reaches;
+
+export const skyLeftWgsl = ({ skyUnderCrowns }: PlanetRecipe, at: string): string => (skyUnderCrowns === undefined ? '' : ` * skyUnderCrowns(${at}, ${f(skyUnderCrowns)})`);
 
 export const TREE_SHADE_WGSL = `
 fn treeShadeTap(flat: vec2f, depth: f32, layer: i32, reach: f32, wide: f32) -> f32 {
@@ -70,5 +74,45 @@ fn openAround(p: vec3f, spread: f32) -> f32 {
   let right = treeShadeLens.right.xyz * spread;
   let over = treeShadeLens.over.xyz * spread;
   return 0.25 * (treeShade(p + right) + treeShade(p - right) + treeShade(p + over) + treeShade(p - over));
+}
+
+struct SunLensSpot {
+  uv: vec2f,
+  depth: f32,
+  edge: f32,
+}
+
+fn sunLensSpot(p: vec3f) -> SunLensSpot {
+  let away = p - treeShadeLens.middle.xyz;
+  let flat = vec2f(dot(away, treeShadeLens.right.xyz), dot(away, treeShadeLens.over.xyz));
+  return SunLensSpot(flat / ${f(WIDE)} * vec2f(0.5, -0.5) + 0.5, 0.5 + (dot(away, treeShadeLens.sun.xyz) + ${f(TREE_SHADE.bias)}) / ${f(2 * TREE_SHADE.deep)}, max(abs(flat.x), abs(flat.y)));
+}
+
+fn sunPierces(p: vec3f) -> f32 {
+  let spot = sunLensSpot(p);
+  if (treeShadeLens.middle.w == 0.0 || spot.edge >= ${f(WIDE)}) {
+    return 1.0;
+  }
+  return textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv, 1, spot.depth);
+}
+
+fn crownsOver(p: vec3f) -> f32 {
+  let spot = sunLensSpot(p);
+  let high = dot(normalize(p), treeShadeLens.sun.xyz);
+  let counts = smoothstep(${TREE_SHADE.crowns.sunFrom.map(f).join(', ')}, high) * (1.0 - smoothstep(${TREE_SHADE.crowns.within.map(f).join(', ')}, spot.edge));
+  if (treeShadeLens.middle.w == 0.0 || counts <= 0.0) {
+    return 0.0;
+  }
+  let apart = ${f(TREE_SHADE.crowns.spread / (2 * WIDE))};
+  var open = textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv + vec2f(apart, apart * 0.4), 1, spot.depth);
+  open += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv + vec2f(-apart * 0.4, apart), 1, spot.depth);
+  open += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv + vec2f(-apart, -apart * 0.4), 1, spot.depth);
+  open += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv + vec2f(apart * 0.4, -apart), 1, spot.depth);
+  open += textureSampleCompareLevel(treeShadeMap, treeShadeSampler, spot.uv, 1, spot.depth);
+  return counts * smoothstep(${TREE_SHADE.crowns.closes.map(f).join(', ')}, 1.0 - open / 5.0);
+}
+
+fn skyUnderCrowns(p: vec3f, least: f32) -> f32 {
+  return mix(1.0, least, crownsOver(p));
 }
 `;

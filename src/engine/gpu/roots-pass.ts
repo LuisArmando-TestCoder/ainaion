@@ -38,6 +38,9 @@ import { PAINTED } from './book-drawer.ts';
 import { signPicture } from './sign-picture.ts';
 import type { MirrorHeld } from './salt-mirror.ts';
 import type { FrameView } from './view.ts';
+import { createJungleShade } from './jungle-shade.ts';
+import type { ShadeCaster } from './rock-shade.ts';
+import type { TreeShadeMap } from './tree-shade.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const ROOTS_SEEN = { stone: 1500, plain: { under: 22, paintedFrom: 330 }, whole: { clear: 125, sunken: 92 }, wholeOutside: { clear: 280, sunken: 150 }, afarLaps: 42, seam: 24, strands: 80, fewerBlades: [[24, 2], [10, 3], [5, 5]], fromAfar: { metres: 60, blades: 3 }, rooms: 34, dayFrom: -0.25, dayTo: 0.3, sunRises: [-0.03, 0.05], skyFill: [0.3, 0.36, 0.5] } as const;
@@ -55,6 +58,7 @@ export interface RootsPass {
   readonly isInhabited: boolean;
   readonly fill: (load: RootLoad) => void;
   readonly isFilled: () => boolean;
+  readonly shade: ShadeCaster;
   readonly look: (view: FrameView, seen: RootsSeen) => void;
   readonly drawSolids: (pass: GPURenderPassEncoder, seen: RootsSeen) => number;
   readonly drawAir: (encoder: GPUCommandEncoder, scene: SceneTargets, output: GPUTexture, region: ScreenRegion | undefined, more: (pass: GPURenderPassEncoder) => void) => void;
@@ -63,7 +67,7 @@ export interface RootsPass {
   readonly forget: (scene: SceneTargets) => void;
 }
 
-export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView, dayAtMouth: (sun: Vec3) => readonly number[]): RootsPass {
+export function createRootsPass(device: GPUDevice, world: WorldResources, noise: CloudNoise, luts: AtmosphereLuts, clouds: Pick<CloudShell, 'view' | 'sampler'>, giant: GiantWeather, beyond: PlanetPlan, { space, carving }: RootsView, dayAtMouth: (sun: Vec3) => readonly number[], crownShade: TreeShadeMap): RootsPass {
   const label = 'stone roots';
   const plan = planRoots();
   const { rooms } = plan;
@@ -86,13 +90,16 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       { binding: 8, visibility: FRAGMENT, buffer: { type: 'uniform' } },
       { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } },
+      { binding: 11, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 12, visibility: VERTEX | FRAGMENT, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+      { binding: 13, visibility: VERTEX | FRAGMENT, sampler: { type: 'comparison' } },
     ],
   });
   const coast = createCoastPicture(device, GRADIENT_NOISE_WGSL, RIFT_SALT);
   const [columns, rows] = CARVING.cells;
   const carved = device.createTexture({ label: 'room carving', size: [columns, rows], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   let carvedRevision = -1;
-  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }] });
+  const own = device.createBindGroup({ label, layout: ownLayout, entries: [{ binding: 0, resource: { buffer: world.frame } }, { binding: 1, resource: { buffer: frame } }, { binding: 2, resource: noise.shape.createView() }, { binding: 3, resource: repeating }, { binding: 4, resource: carved.createView() }, { binding: 6, resource: coast.view }, { binding: 8, resource: { buffer: world.ripples } }, { binding: 9, resource: luts.transmittance.createView() }, { binding: 10, resource: luts.sampler }, { binding: 5, resource: world.wind }, { binding: 11, resource: { buffer: crownShade.lens } }, { binding: 12, resource: crownShade.view }, { binding: 13, resource: crownShade.sampler }] });
   const tuftLayout = device.createBindGroupLayout({ label: 'root grass', entries: [{ binding: 0, visibility: VERTEX, buffer: { type: 'read-only-storage' } }] });
   const screenLayout = device.createBindGroupLayout({ label: 'root air', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 4, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 5, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 6, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 7, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } }, { binding: 8, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 9, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 10, visibility: FRAGMENT, sampler: { type: 'filtering' } }] });
   const [stoneModule, grassModule, airModule, closingModule] = [['stone roots', rootsStoneWgsl(roomsWgsl(rooms), beyond)], ['root grass', ROOTS_GRASS_WGSL], ['root air', rootsAirWgsl(beyond, { isClosing: false })], ['closing air', rootsAirWgsl(beyond, { isClosing: true })]].map(([name, code]) => device.createShaderModule({ label: name!, code: code! })) as [GPUShaderModule, GPUShaderModule, GPUShaderModule, GPUShaderModule];
@@ -186,6 +193,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
   return {
     isInhabited,
     isFilled: () => shown !== undefined,
+    shade: createJungleShade(device, crownShade, space, () => shown?.jungle),
     mirrorIn: (held) => {
       mirrored = held;
     },
