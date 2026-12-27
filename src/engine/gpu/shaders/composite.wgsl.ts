@@ -172,7 +172,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);
   let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
-  return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, 1.0));
+  return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, clouds.transmittance));
 }
 `;
 }
@@ -479,7 +479,8 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
     let planetHit = raySphere(origin + direction * entryMetres(origin, direction), direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
     if (!blocked && !inWater && frame.rush.w <= 0.0) {
-      let far = farthestLight(origin, direction, sun, pixelSpread(origin), 1.0 - textureLoad(spaceLayer, pixel, 0).a, clip.xy);
+      let shownSun = sunShown(1.0 - textureLoad(spaceLayer, pixel, 0).a, skyAt(pixel, limit).pastClouds);
+      let far = farthestLight(origin, direction, sun, pixelSpread(origin), shownSun, clip.xy);
       color = far.light;
       faint = far.faint;
     }

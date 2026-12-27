@@ -81,6 +81,7 @@ export * from './height-grid.ts';
 export * from './home.ts';
 export * from './ember-dusk.ts';
 export * from './evening-sky.ts';
+export * from './sun-disc.ts';
 export * from './evening-view.ts';
 export * from './midnight-look.ts';
 export * from './moorings.ts';

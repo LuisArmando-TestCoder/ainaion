@@ -4,6 +4,7 @@ import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import { RUBBLE_WGSL } from '../../world/meteorites.ts';
 import { SATURN_SKY_WGSL, SATURN_WGSL } from '../../world/saturn.ts';
+import { SUN_DISC_WGSL } from '../../world/sun-disc.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { PlanetSky } from '../../world/planet-sky.ts';
 import { giantSkyWgsl } from './giant-sky.wgsl.ts';
@@ -40,8 +41,7 @@ export const LUT_BINDINGS_WGSL = `
 @group(0) @binding(4) var lutSampler: sampler;
 `;
 
-const LOOKING_OUT_WGSL = `const SUN_HIDES_BEHIND_WHALES = 5.0;
-
+const LOOKING_OUT_WGSL = `${SUN_DISC_WGSL}
 const AIR_IN_WHALE_SHADE = 0.8;
 
 fn airInItsShade(cover: f32, direction: vec3f, sun: vec3f) -> f32 {
@@ -79,7 +79,7 @@ fn moonColor(origin: vec3f, direction: vec3f, sun: vec3f) -> vec4f {
   return vec4f(vec3f(0.72, 0.7, 0.68) * craters * (lit + 0.003), hit.x);
 }
 
-${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, uncovered: f32) -> Heavens {
+${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, seconds: f32, pixel: f32, shownSun: f32) -> Heavens {
   let sunLight = SUN_COLOR * frame.sun.w;
   let saturn = saturnHit(origin, direction);
   var beyond = vec3f(0.0);
@@ -88,7 +88,7 @@ ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, sec
     beyond = saturnSurface(origin, direction, saturn, sun, sunLight, pixel);
   } else {
     let hole = holeSky(direction, seconds);
-    let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
+    let disk = sunDisc(direction, sun, shownSun);
     let evening = eveningShare(origin, sun);
     let sunk = transmittanceToSpace(origin, sun);
     let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};
@@ -99,8 +99,8 @@ ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, sec
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
 }
 
-fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncovered: f32, clip: vec2f) -> Heavens {
-  var far = heavensAt(origin, direction, sun, frame.camera.w, pixel, uncovered);
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32, clip: vec2f) -> Heavens {
+  var far = heavensAt(origin, direction, sun, frame.camera.w, pixel, shownSun);
   let moon = moonColor(origin, direction, sun);
   if (moon.w > 0.0) {
     far = Heavens(moon.rgb, vec3f(0.0));
@@ -137,12 +137,12 @@ fn airGivesWay(direction: vec3f, origin: vec3f) -> f32 {
   return 1.0 - ${f(sky.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, dot(direction, normalize(origin)));
 }
 
-fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, uncovered: f32, clip: vec2f) -> Heavens {
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32, clip: vec2f) -> Heavens {
   let up = normalize(origin);
   let day = smoothstep(${f(DAYLIGHT[0])}, ${f(DAYLIGHT[1])}, dot(up, sun));
   let hole = holeToward(direction, frame.camera.w);
   let globe = giantGlobe(direction, frame.camera.w, sun);
-  let disk = smoothstep(0.99955, 0.9998, dot(direction, sun)) * 60.0 * frame.sun.w * pow(max(uncovered, 0.0), SUN_HIDES_BEHIND_WHALES);
+  let disk = sunDisc(direction, sun, shownSun);
   let evening = eveningShare(origin, sun);
   let sunk = transmittanceToSpace(origin, sun);
   let reddened = sunk / max(max(sunk.r, max(sunk.g, sunk.b)), 1e-4) * ${f(EVENING_SKY.discDims)};

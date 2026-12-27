@@ -41,6 +41,7 @@ export const SKY_AT_WGSL = `
 struct Sky {
   light: vec3f,
   transmittance: vec3f,
+  pastClouds: f32,
 }
 
 fn skyAt(pixel: vec2i, limit: f32) -> Sky {
@@ -48,7 +49,7 @@ fn skyAt(pixel: vec2i, limit: f32) -> Sky {
   let position = (vec2f(pixel) + vec2f(0.5)) / ${SKY_DOWNSCALE}.0 - vec2f(0.5);
   let base = vec2i(floor(position));
   let blend = position - floor(position);
-  var sky = Sky(vec3f(0.0), vec3f(0.0));
+  var sky = Sky(vec3f(0.0), vec3f(0.0), 0.0);
   var total = 0.0;
   for (var k = 0; k < 4; k++) {
     let corner = vec2i(k & 1, k >> 1);
@@ -58,10 +59,12 @@ fn skyAt(pixel: vec2i, limit: f32) -> Sky {
     let down = mix(1.0 - blend.y, blend.y, f32(corner.y));
     let weight = (across * down + 1e-3) / (0.02 + abs(light.a - limit) / max(limit, 1e-3));
     sky.light += light.rgb * weight;
-    sky.transmittance += textureLoad(skyTransmittance, texel, 0).rgb * weight;
+    let passes = textureLoad(skyTransmittance, texel, 0);
+    sky.transmittance += passes.rgb * weight;
+    sky.pastClouds += passes.a * weight;
     total += weight;
   }
-  return Sky(sky.light / total, sky.transmittance / total);
+  return Sky(sky.light / total, sky.transmittance / total, sky.pastClouds / total);
 }
 
 `;
