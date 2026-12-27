@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildLodIndices, SKIRT_OFFSET } from '../src/engine/mesh/chunk-indices.ts';
+import { buildLodIndices } from '../src/engine/mesh/chunk-indices.ts';
 import { CHUNK_COUNT, chunkCenter, FACES, faceDirection, GRID_SIDE, gridDirection, unwarp, warp } from '../src/engine/world/cube-sphere.ts';
 import { createRng } from '../src/engine/rng/rng.ts';
+import { PLANET } from '../src/engine/world/terrain-params.ts';
 
+const SKIRT_OFFSET = GRID_SIDE * GRID_SIDE;
 const dot = (a: readonly number[], b: readonly number[]): number => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 test('every face basis is orthonormal', () => {
@@ -47,7 +49,7 @@ test('the chunks cover the sphere: every direction lies near some chunk centre',
 });
 
 test('surface triangles of every lod face outward and skirts only touch edges', () => {
-  for (const { stride, indices } of buildLodIndices()) {
+  for (const { stride, indices } of buildLodIndices(PLANET.chunkQuads)) {
     for (let t = 0; t < indices.length; t += 3) {
       const ids = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
       if (ids.some((id) => id >= SKIRT_OFFSET)) {

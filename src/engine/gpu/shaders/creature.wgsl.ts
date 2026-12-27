@@ -1,7 +1,7 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const CREATURE_GROUND_SHADE = { depth: 0.12, darkest: 0.45 };
 
@@ -9,7 +9,7 @@ export function creatureWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 
 struct Capsule {

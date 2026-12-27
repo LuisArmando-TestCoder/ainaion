@@ -1,11 +1,11 @@
 /** @central Scatters and draws the fireflies on the GPU. The scatter pass picks which lattice cells near the being hold one; the draw pass moves each around its spot, blinks it and draws it as a small glowing disc that faces the viewer. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { FIREFLIES } from '../../world/fireflies.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const TAU = 2 * Math.PI;
@@ -26,8 +26,8 @@ export function fireflyScatterWgsl(plan: PlanetPlan, layout: GrassLayout): strin
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
-${GARDEN_WGSL}
+${terrainFieldWgsl(plan)}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${FIREFLY_STRUCT}
 @group(1) @binding(0) var<uniform> params: FireflyParams;
@@ -80,7 +80,7 @@ export function fireflyDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 ${FIREFLY_STRUCT}
 @group(1) @binding(0) var<storage, read> fireflies: array<Firefly, ${layout.maxBlades}>;

@@ -6,7 +6,7 @@ import { EMBER_DUSK } from '../../world/ember-dusk.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -22,7 +22,7 @@ import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { mossFlowers } from '../../mesh/temple-moss.ts';
 import { buildPlanet } from '../../world/planet.ts';
 import { templeOn } from '../../world/temple.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const FLOWER_FLOATS = 12;
 const FLOWER_DETAILS = 2;
@@ -93,11 +93,11 @@ export function flowerScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
 ${FLOWER_STRUCT}

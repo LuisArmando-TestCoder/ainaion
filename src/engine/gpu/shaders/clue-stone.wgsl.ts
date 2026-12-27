@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { clueInkWgsl } from './clue-ink.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const STONE_LOOK = { stone: [0.38, 0.375, 0.36], dark: [0.23, 0.23, 0.222], moss: [0.07, 0.1, 0.035], mossTo: 0.75, shineByDay: 0.8, shineByNight: 0.45, night: [-0.08, 0.06] } as const;
@@ -14,7 +14,7 @@ export function clueStoneWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 
 struct Stone {

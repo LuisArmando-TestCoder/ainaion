@@ -1,7 +1,8 @@
 import { createRng } from '../src/engine/rng/rng.ts';
 import { GARDENS, gardenSites } from '../src/engine/world/garden-sites.ts';
 import { GARDEN_GROUNDS, gardenAt } from '../src/engine/world/garden.ts';
-import { GARDEN_WGSL } from '../src/engine/world/garden.wgsl.ts';
+import { FIRST_PLANET } from '../src/engine/world/planets/first-planet.ts';
+import { gardenWgsl } from '../src/engine/world/garden.wgsl.ts';
 import { PLANET } from '../src/engine/world/terrain-params.ts';
 import { WORLD_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { runOverPoints } from './run-points.ts';
@@ -36,7 +37,7 @@ export async function measureGardenAgreement(seed: number): Promise<GardenAgreem
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice();
   const points = pointsInGardens(seed);
-  const gpu = await runOverPoints(device, `${WORLD_WGSL}\nconst SEED: u32 = ${seed >>> 0}u;\n${GARDEN_WGSL}`, 'vec4f(gardenAt(point.xyz), 0.0, 0.0)', points);
+  const gpu = await runOverPoints(device, `${WORLD_WGSL}\nconst SEED: u32 = ${seed >>> 0}u;\n${gardenWgsl(FIRST_PLANET)}`, 'vec4f(gardenAt(point.xyz), 0.0, 0.0)', points);
   const samples = points.length / 4;
   let disagreeing = 0;
   let inGardens = 0;

@@ -5,7 +5,7 @@ import { GLIDER_MATTERS } from '../../mesh/glider-mesh.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const GLIDER_LOOK = {
   madder: [0.27, 0.017, 0.02],
@@ -30,7 +30,7 @@ export function gliderWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 
 ${INTERLEAVED_WGSL}

@@ -8,7 +8,7 @@ import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { PRISM_SHAPE_WGSL } from './prism-shape.wgsl.ts';
 import { SHIP_SKIN_WGSL, SKIN_WEAR } from './ship-skin.wgsl.ts';
 import { spaceLightWgsl } from './space-light.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const GREAT_LOOK = { ownShadowFrom: 1.5, sweepWide: 0.7, sweepLight: 9, sweepReach: 11, soot: 0.8, embers: 7, hotLight: 7, jetLeast: 0.3, shine: 2.2, sheen: 1.5 } as const;
@@ -22,7 +22,7 @@ export function greatShipWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${spaceLightWgsl()}
 ${PRISM_SHAPE_WGSL}

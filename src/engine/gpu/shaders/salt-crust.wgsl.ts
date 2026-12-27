@@ -1,4 +1,6 @@
 /** @central The salt itself: a white floor that dried into many-sided plates, each edged by a low ridge of fresh crystals, as on the Salar de Uyuni. Under the film it shows faintly where one looks straight down, and on the dry shore it is bare. */
+import type { PlanetRecipe } from '../../world/planet-recipe.ts';
+import { SALT_COVER } from '../../world/salt-flat.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const SALT_CRUST = {
@@ -13,7 +15,15 @@ export const SALT_CRUST = {
 
 const C = SALT_CRUST;
 
-export const SALT_CRUST_WGSL = `
+const PLACE_ON_FACE_WGSL = `
+fn saltPlace(direction: vec3f) -> vec2f {
+  let face = dominantFace(direction);
+  return vec2f(dot(direction, FACE_RIGHTS[face]), dot(direction, FACE_DOWNS[face])) / dot(direction, FACE_NORMALS[face]) * PLANET_RADIUS;
+}
+`;
+
+export const saltCrustWgsl = ({ cover }: Pick<PlanetRecipe, 'cover'>): string => `
+${cover.salt.includes(SALT_COVER) ? '' : PLACE_ON_FACE_WGSL}
 const SALT_SHADE = ${f(C.shade)};
 
 fn plateMiddle(cell: vec2f) -> vec2f {

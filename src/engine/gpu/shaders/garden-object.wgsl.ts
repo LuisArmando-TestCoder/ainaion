@@ -4,7 +4,7 @@ import type { Vec3 } from '../../math/vec3.ts';
 import { drownedStreetWgsl, streetPostsOn } from '../../world/drowned-street.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind } from '../../world/garden-objects.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { dominantFace } from '../../world/cube-sphere.ts';
 import { cellOf, type GrassLayout, projectOntoFace } from '../../world/grass-field.ts';
 import { buildPlanet, type Planet } from '../../world/planet.ts';
@@ -13,7 +13,7 @@ import { biomeWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { solidScatterWgsl } from './solid-scatter.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const O = GARDEN_OBJECTS;
@@ -67,9 +67,9 @@ export function gardenObjectScatterWgsl(plan: PlanetPlan, layout: GrassLayout): 
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${biomeWgsl(plan)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, GARDEN_FURNITURE, O.aboveSea)}
 ${KINDS}

@@ -12,6 +12,7 @@ const GARDEN_EDGE_SHARE = 0.01;
 const LAMP_TOLERANCE = 0.01;
 const MOTES = { chambers: 7, sweptMetresPerSecond: 0.35 };
 const SEEDS = [7, 1, 2024];
+const PLANETS = ['first', 'strange', 'large'];
 const LEAP = { seconds: 360, whale: 2, from: [0.4, -1, -0.1], neonShare: 0.02 };
 
 const NOON = { places: ['opening', 'grass', 'sand', 'canyon'], leastGlow: 0.05, mostGlow: 0.35, whiteShare: 0.01 };
@@ -63,9 +64,9 @@ const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
 await tab.waitForFunction(() => typeof window.measureAgreement === 'function' && typeof window.compileShaders === 'function' && typeof window.measureBiomeAgreement === 'function' && typeof window.measureGardenAgreement === 'function' && typeof window.measureFloatingLanternAgreement === 'function' && typeof window.measureMoteAgreement === 'function' && typeof window.measureGiantPrintAgreement === 'function' && typeof window.measureSaturnAgreement === 'function');
 let failed = false;
-for (const { shader, errors } of await tab.evaluate(() => window.compileShaders())) {
+for (const planet of PLANETS) for (const { shader, errors } of await tab.evaluate((which) => window.compileShaders(which), planet)) {
   failed ||= errors.length > 0;
-  console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
+  console.log(`${errors.length ? 'FAIL' : 'ok'} shader ${shader} compiles for the ${planet} planet${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 }
 const relativity = await tab.evaluate(() => window.measureRelativityAgreement());
 const relativityOk = relativity.waysApart < 1e-3 && relativity.lightApart < 2e-3;
@@ -87,7 +88,7 @@ const prints = await tab.evaluate(() => window.measureGiantPrintAgreement());
 const printsOk = prints.metresApart <= PRINT_TOLERANCE && prints.pressed > prints.samples / 20;
 failed ||= !printsOk;
 console.log(`${printsOk ? 'ok' : 'FAIL'} ${prints.samples} places in a giant's prints, ${prints.pressed} of them pressed in, ${prints.metresApart.toExponential(2)} m apart`);
-for (const [seed, planet] of SEEDS.flatMap((each) => [[each, 'first'], [each, 'strange']])) {
+for (const [seed, planet] of SEEDS.flatMap((each) => PLANETS.map((planet) => [each, planet]))) {
   const report = await tab.evaluate((s, which) => window.measureAgreement(s, which), seed, planet);
   const ok = report.heightError <= HEIGHT_TOLERANCE && report.noiseError <= NOISE_TOLERANCE;
   failed ||= !ok;

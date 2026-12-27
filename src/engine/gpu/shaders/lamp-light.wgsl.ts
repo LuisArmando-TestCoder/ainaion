@@ -7,7 +7,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -20,7 +20,7 @@ export function lampLightWgsl(plan: PlanetPlan, set: SolidSet): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 ${SOLID_STRUCT_WGSL}
 ${SCREEN_WGSL}

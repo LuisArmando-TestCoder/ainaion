@@ -1,5 +1,5 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
@@ -11,7 +11,7 @@ import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const BLADE_SEGMENTS = 4;
@@ -135,11 +135,11 @@ export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string 
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
 ${SAND_GRASS_WGSL}

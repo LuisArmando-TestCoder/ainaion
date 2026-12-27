@@ -3,7 +3,7 @@ import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { DUAL_QUATERNION_WGSL } from './figure-skin.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const GIANT_BONES = 216;
 export const GIANT_COUNT = 4;
@@ -33,7 +33,7 @@ export function giantWgsl(plan: PlanetPlan, tallest: number): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${DUAL_QUATERNION_WGSL}
 

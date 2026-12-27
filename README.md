@@ -39,15 +39,19 @@ The engine knows no planet by name. A planet is one file of code in `src/engine/
 - `shape`, `terrain` and `biome` are tables of numbers.
 - `landforms` is a list of functions laid over the wild ground, in the order in which they are written. `cover` holds lists for bare rock, dryness, cold and salt.
 - Each function is a `twin(name, measure, wgsl)`: `measure` for walking, `wgsl` for drawing. A form only one planet has lives beside that planet's recipe, and no other planet loads it.
+- `openings` lists places where the ground is not drawn, because something else is shown through it. `isOpenAt` asks the same for walking. `stripes` and `hasGardens` are paint that only some planets have.
 - `mechanics` says how things fall. `planetGround` hands gravity, sea level and size to whatever moves.
 
 `buildPlanet(seed, recipe)` grows the planet, and every pass and shader takes a `PlanetPlan` (`{ recipe, seed }`). To make a new planet, write its recipe and give it to `buildPlanet`; `tests/support/strange-planet.ts` is a small whole one.
+
+A planet with more than `GROUND_TILES.wholeUpTo` chunks along a face (a power of two) is too large to keep whole. It is drawn in tiles that are fine near the eyes and broad far away (`src/engine/world/ground-tiles.ts`), and `src/engine/gpu/ground-bake.ts` bakes only the tiles that are new. Nothing else changes: shaders still ask `terrainHeight` and the being still walks on `surfaceRadius`. `world.onto(plan, texels)` in the renderer makes the ground of a second planet and shares everything else with the first.
 
 What plants share stands apart from any planet: `plantMotionWgsl(gait)` (wind, and stepping aside for the being), `makesRoomWgsl(look)` (leaves that open between the eyes and the being), and `createSpacing()` (no plant or tree stands in another).
 
 Every biome declares its rules before anything is placed (`BiomeRules` in `src/engine/world/placement-rules.ts`, under `biomes` in the recipe): which biomes it `borders`, and for each element its `room`, the ground that `suits` it, what it `touches`, what it `keepsFrom` and which host it `needs`. `sowBiome` places by them, `problemsOf` names rules that contradict each other, and `collisionsIn` names whatever collides, also when other code placed it. A new biome gets a test with the last two, like `tests/placement-rules.test.ts`.
 
 - `npm run verify:same -- <commit> --gpu` proves that a change left the first planet alone: its ground, cover, movement and shaders against that commit.
+- `npm run verify:planet -- <folder>` stands on a planet eleven times as wide, compares the ground drawn with the ground walked on, and keeps pictures of it.
 - `tests/any-planet.test.ts` grows a planet unlike the first, and fails when one more engine file leans on the first planet's numbers. `tests/support/first-planet-only.ts` lists those that still do; it may only shrink.
 
 ## Words on the screen

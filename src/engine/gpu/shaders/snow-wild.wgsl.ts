@@ -1,14 +1,14 @@
 /** @central Scatters the open snow on the GPU: thickets of trees and bushes that gather and thin out with a slow noise, and now and then a fire and a street lamp beside it, on ground kept clear around it. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import type { GrassLayout } from '../../world/grass-field.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { SNOW_BUSHES, SNOW_TREES, SNOW_WILD, SNOW_WILD_SOLIDS, type SnowWildKind } from '../../world/snow-flora.ts';
 import { FLORA_BIOMES } from '../../world/palettes.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { solidScatterWgsl } from './solid-scatter.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const W = SNOW_WILD;
@@ -19,10 +19,10 @@ export function snowWildScatterWgsl(plan: PlanetPlan, layout: GrassLayout): stri
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, SNOW_WILD_SOLIDS, W.aboveSea)}
 

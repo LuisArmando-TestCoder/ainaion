@@ -4,7 +4,7 @@ import { WORK_MATTERS } from '../../mesh/work-shapes.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
 import { WIND, windBend } from '../../world/wind-params.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
@@ -28,7 +28,7 @@ export function mountainWorksWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${WIND_WGSL}

@@ -9,7 +9,7 @@ import { FOG } from './fog-look.ts';
 import { STANDING_SHADOW_WGSL } from './casters.wgsl.ts';
 import { CLOUD_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 export const FOG_LOOKUP_WGSL = `
@@ -39,7 +39,7 @@ ${WORLD_BINDINGS_WGSL}
 @group(1) @binding(1) var valleyLids: texture_2d_array<f32>;
 ${SCREEN_WGSL}
 ${INTERLEAVED_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${CLOUD_SHADE_WGSL}
 ${EVENING_SKY_WGSL}

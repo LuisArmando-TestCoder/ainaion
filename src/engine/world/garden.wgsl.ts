@@ -1,17 +1,18 @@
 /** @central The garden layout of garden.ts written again for the GPU, from the same GARDENS table, so the shaders find the same paths, beds and ponds the CPU does. verify/garden-agreement.ts holds the two to each other. */
 import { GARDENS } from './garden-sites.ts';
 import { GARDEN_GROUNDS, ROOM_PLANTINGS } from './garden.ts';
-import { PLANET } from './terrain-params.ts';
+import type { PlanetRecipe } from './planet-recipe.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const G = GARDENS;
+const NOWHERE = -1;
 const PLANTING_KINDS = ['lawn', 'pond', 'bed', 'arcs', 'ticks', 'dots'] as const;
 const ground = (name: (typeof GARDEN_GROUNDS)[number]): string => `${GARDEN_GROUNDS.indexOf(name)}.0`;
 const planting = (name: (typeof PLANTING_KINDS)[number]): string => `${PLANTING_KINDS.indexOf(name)}u`;
 const RIM = G.radius - G.hedgeWidth;
 const INNER = RIM - G.rimWalk;
 
-export const GARDEN_WGSL = `
+export const gardenWgsl = ({ shape, hasGardens }: Pick<PlanetRecipe, 'shape' | 'hasGardens'>): string => `
 const GARDEN_OUTSIDE = ${ground('outside')};
 const GARDEN_LAWN = ${ground('lawn')};
 const GARDEN_PATH = ${ground('path')};
@@ -44,12 +45,12 @@ fn gardenSiteNear(flat: vec3f) -> GardenSite {
   let place = hash3(cell, SEED + 70u);
   let more = hash3(cell, SEED + 71u);
   site.id = hash3(vec3i(cell.z, 0, 0), hash3(vec3i(cell.y, 0, 0), hash3(vec3i(cell.x, 0, 0), SEED + 72u)));
-  if (gardenUnit(more >> 16u) > ${f(G.share)}) {
+  if (gardenUnit(more >> 16u) > ${f(hasGardens ? G.share : NOWHERE)}) {
     return site;
   }
   let inCell = (vec3f(cell) + vec3f(gardenJitter(gardenUnit(place)), gardenJitter(gardenUnit(place >> 16u)), gardenJitter(gardenUnit(more)))) * GARDEN_LATTICE;
   let up = normalize(inCell);
-  site.centre = up * ${f(PLANET.radius)};
+  site.centre = up * ${f(shape.radius)};
   let within = site.centre / GARDEN_LATTICE - vec3f(cell);
   if (any(within <= vec3f(GARDEN_WALL_MARGIN)) || any(within >= vec3f(1.0 - GARDEN_WALL_MARGIN))) {
     return site;

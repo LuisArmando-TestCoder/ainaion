@@ -5,7 +5,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { OLD_WOOD, OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const DRY_MARK = 2;
 
@@ -29,7 +29,7 @@ export function rowboatWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${OLD_WOOD_WGSL}
 

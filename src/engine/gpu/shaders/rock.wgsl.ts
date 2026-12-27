@@ -5,7 +5,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const ROCK_PAINT = {
   beds: [[0.82, 0.6, 0.41], [0.58, 0.25, 0.13], [0.72, 0.43, 0.24], [0.4, 0.13, 0.075], [0.78, 0.53, 0.35], [0.5, 0.19, 0.1], [0.66, 0.35, 0.18]],
@@ -105,7 +105,7 @@ export function rockWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${SCATTER_HELPERS_WGSL}
 ${MOSS_WGSL}

@@ -13,7 +13,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { MOSS_WGSL } from './moss.wgsl.ts';
 import { makesRoomWgsl } from './plant-motion.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const FOREST_WIND = {
   leans: 0.75,
@@ -112,7 +112,7 @@ export function forestStateWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${WIND_WGSL}
 ${TREE_PLACEMENT_WGSL}
@@ -147,7 +147,7 @@ export function forestDrawWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${PALETTE_BLEND_WGSL}
 ${BROKEN_COLOUR_WGSL}

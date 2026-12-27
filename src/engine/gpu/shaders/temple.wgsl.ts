@@ -12,7 +12,7 @@ import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { HALL_LIGHT, TEMPLE_LIGHT_WGSL } from './temple-light.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WORK_MATERIALS_WGSL } from './work-materials.wgsl.ts';
 
@@ -44,7 +44,7 @@ export function templeWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${INTERLEAVED_WGSL}

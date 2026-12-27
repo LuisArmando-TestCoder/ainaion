@@ -1,8 +1,10 @@
-/** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written. The recipes themselves stand in planets/, one file to a planet. */
+/** @central What a planet is made of, for an engine that knows no planet by name. A recipe is code, not data: tables of numbers beside lists of functions, so a planet can bring forms of land that no other has. Every such function is a twin, once for the CPU (`measure`) and once for the graphics card (`wgsl` declares it under the name in `called`), because walking and drawing must agree. A `Reshape` changes a value that is already there, a `Reading` gives one of its own; each list runs in the order in which it is written. `openings` lists where the ground is not drawn, because something else is shown through it. The recipes themselves stand in planets/, one file to a planet. */
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BiomeRules } from './placement-rules.ts';
 import type { BiomeTable, PlanetShape, TerrainTable } from './terrain-params.ts';
 import { type Field, terrainOf } from './terrain.ts';
+
+export const OPEN_FROM = 0.5;
 
 interface Twin<Measure> {
   readonly measure: Measure;
@@ -22,6 +24,12 @@ export interface GroundCover {
   readonly salt: readonly Reading[];
 }
 
+export interface Stripes {
+  readonly share: string;
+  readonly slants: string;
+  readonly wgsl: string;
+}
+
 export interface Mechanics {
   readonly gravity: number;
 }
@@ -34,6 +42,9 @@ export interface PlanetRecipe {
   readonly landforms: readonly Reshape[];
   readonly cover: GroundCover;
   readonly mechanics: Mechanics;
+  readonly hasGardens: boolean;
+  readonly stripes?: Stripes;
+  readonly openings?: readonly Reading[];
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 
@@ -64,3 +75,5 @@ fn surfaceHeight(p: vec3f) -> f32 {
   return ${reshapedWgsl(landforms, `wildHeight(p, ${seed >>> 0}u)`, 'direction')};
 }
 `;
+
+export const isOpenAt = ({ recipe: { openings = [] }, seed }: PlanetPlan, up: Vec3): boolean => mostOf(openings, up, seed) > OPEN_FROM;

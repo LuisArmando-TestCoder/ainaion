@@ -1,7 +1,7 @@
 /** @central Scatters and draws the stone pillars of the open sand on the GPU. The scatter pass decides per cell whether a pillar stands there; the draw pass sweeps five tubes per landmark along curves: shaft, base, capital and fallen drums. Colours come from the palette that rules the sand and melt through the day with it. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { toOklab } from '../../world/colour.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { PALETTE_BLEND_WGSL, roleOf } from '../../world/palette-blend.ts';
 import { FLORA_BIOMES, paintOf } from '../../world/palettes.ts';
@@ -13,7 +13,7 @@ import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { GROUND_MAP_WGSL, TREAD } from './ground-map.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const SAND = FLORA_BIOMES.indexOf('sand');
@@ -38,11 +38,11 @@ export function landmarkScatterWgsl(plan: PlanetPlan, layout: GrassLayout): stri
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${STANDING_SHADOW_WGSL}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${GROUND_MAP_WGSL}
 ${SAND_LAND_WGSL}

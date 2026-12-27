@@ -12,7 +12,7 @@ import { OLD_WOOD_WGSL } from './old-wood.wgsl.ts';
 import { PASSING_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { SOLID_STRUCT_WGSL } from './solid-scatter.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
@@ -26,7 +26,7 @@ export function solidDrawWgsl(plan: PlanetPlan, set: SolidSet): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
 ${SOLID_STRUCT_WGSL}
 ${PALETTE_BLEND_WGSL}

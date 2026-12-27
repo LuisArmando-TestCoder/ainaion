@@ -1,0 +1,146 @@
+/** @central The bare ground of any planet, on a real graphics card, without the rest of the world: `standOn` bakes it round the eyes, `measureTiles` compares what the shaders read there with what the being walks on, and `photograph` draws it. */
+import { bareSight } from './planet-sight.ts';
+import { cubeSphereWgsl, terrainFieldWgsl } from '../src/engine/gpu/shaders/terrain-field.wgsl.ts';
+import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
+import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
+import { FRAME } from '../src/engine/gpu/frame-layout.ts';
+import { compiled } from '../src/engine/gpu/late-pipeline.ts';
+import { createPassingShadeMaps } from '../src/engine/gpu/passing-shade.ts';
+import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
+import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
+import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
+import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
+import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
+import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
+import { add, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/index.ts';
+import { createRng } from '../src/engine/rng/rng.ts';
+import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
+import { createGroundMap } from '../src/engine/world/ground-map.ts';
+import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
+import { worldWgsl } from '../src/engine/world/world.wgsl.ts';
+import { ALONG_THE_FLAT, LARGE, ON_THE_FLAT } from '../tests/support/large-planet.ts';
+
+const SEED = 7;
+const SAMPLES = 4096;
+const CLOSE_METRES = 45;
+const EXPOSURE = 0.2;
+
+export interface Sight {
+  readonly from: Vec3;
+  readonly metresUp: number;
+  readonly toward: Vec3;
+  readonly pitch: number;
+}
+
+const planet = buildPlanet(SEED, LARGE);
+const beside = (metres: number): Vec3 => normalize(add(ON_THE_FLAT, scale(ALONG_THE_FLAT, metres / LARGE.shape.radius)));
+
+export const SIGHTS: Readonly<Record<string, Sight>> = {
+  'beside the opening': { from: beside(-150), metresUp: 14, toward: ALONG_THE_FLAT, pitch: -0.16 },
+  'open land': { from: beside(1500), metresUp: 2, toward: ALONG_THE_FLAT, pitch: -0.05 },
+  'from a hill': { from: normalize([0.2, 0.9, 0.35]), metresUp: 60, toward: [1, 0.1, -0.2], pitch: -0.15 },
+  'far above': { from: beside(0), metresUp: 6000, toward: ALONG_THE_FLAT, pitch: -1.2 },
+};
+
+const eyeOf = ({ from, metresUp }: Sight): Vec3 => scale(from, surfaceRadius(planet, from) + metresUp);
+
+async function setTheStage() {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter.');
+  const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize } });
+  const errors: string[] = [];
+  device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
+  const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
+  const terrain = createTerrainPass(device, world, planet);
+  device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
+  await compiled(device);
+  return { device, world, terrain, errors };
+}
+
+type Stage = Awaited<ReturnType<typeof setTheStage>>;
+let stage: Promise<Stage> | undefined;
+const standOn = (): Promise<Stage> => (stage ??= setTheStage());
+
+async function readBack(device: GPUDevice, size: number, copy: (encoder: GPUCommandEncoder, into: GPUBuffer) => void): Promise<ArrayBuffer> {
+  const into = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const encoder = device.createCommandEncoder();
+  copy(encoder, into);
+  device.queue.submit([encoder.finish()]);
+  await into.mapAsync(GPUMapMode.READ);
+  return into.getMappedRange().slice(0);
+}
+
+export async function measureTiles(name: string): Promise<{ readonly close: number; readonly farthest: number; readonly tiles: number }> {
+  const { device, world } = await standOn();
+  const sight = SIGHTS[name]!;
+  world.ground.attend(scale(sight.from, surfaceRadius(planet, sight.from) + 2));
+  const dice = createRng(SEED);
+  const spread = (reach: number): Vec3 => normalize(add(sight.from, scale([dice() - 0.5, dice() - 0.5, dice() - 0.5], reach)));
+  const directions = Array.from({ length: SAMPLES }, (_, index) => spread(index % 2 === 0 ? CLOSE_METRES / LARGE.shape.radius : 3));
+  const points = device.createBuffer({ size: SAMPLES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const read = device.createBuffer({ size: SAMPLES * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  device.queue.writeBuffer(points, 0, new Float32Array(directions.flatMap((direction) => [...direction, 0])));
+  const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } }, { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }] });
+  const module = device.createShaderModule({ code: `${worldWgsl(LARGE)}
+${cubeSphereWgsl(LARGE.shape)}
+@group(0) @binding(1) var<storage, read> heights: array<f32>;
+${terrainFieldWgsl(planet)}
+@group(1) @binding(0) var<storage, read> points: array<vec4f>;
+@group(1) @binding(1) var<storage, read_write> results: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  results[id.x] = terrainHeight(points[id.x].xyz);
+}` });
+  const pipeline = await device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }), compute: { module, entryPoint: 'main' } });
+  const heights = new Float32Array(await readBack(device, SAMPLES * 4, (encoder, into) => {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, world.group);
+    pass.setBindGroup(1, device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: points } }, { binding: 1, resource: { buffer: read } }] }));
+    pass.dispatchWorkgroups(SAMPLES / 64);
+    pass.end();
+    encoder.copyBufferToBuffer(read, 0, into, 0, SAMPLES * 4);
+  }));
+  const apart = directions.map((direction, index) => Math.abs(heights[index]! - (surfaceRadius(planet, direction) - LARGE.shape.radius)));
+  const most = (parity: number): number => apart.reduce((sofar, metres, index) => (index % 2 === parity ? Math.max(sofar, metres) : sofar), 0);
+  return { close: most(0), farthest: most(1), tiles: world.ground.pieces().length };
+}
+
+const wide = (half: number): number => (half >> 10 ? 2 ** ((half >> 10) - 15) * (1 + (half & 1023) / 1024) : (half & 1023) * 2 ** -24);
+const shown = (light: number): number => 255 * (1 - Math.exp(-light * EXPOSURE)) ** (1 / 2.2);
+
+export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly triangles: number; readonly drawn: number; readonly errors: readonly string[] }> {
+  const { device, world, terrain, errors } = await standOn();
+  const sight = SIGHTS[name]!;
+  const camera = eyeOf(sight);
+  const forward = normalize(add(normalize(tangentPart(sight.toward, sight.from)), scale(sight.from, Math.tan(sight.pitch))));
+  const { frame, viewProjection } = bareSight({ camera, forward, up: sight.from, aspect: width / height, size: [width, height], seed: SEED });
+  device.queue.writeBuffer(world.frame, 0, frame);
+  const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
+  let drawn = { chunks: 0, triangles: 0 };
+  const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.1, 1.7, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+    drawn = terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+    pass.end();
+    encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
+  }));
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const pen = canvas.getContext('2d')!;
+  const picture = pen.createImageData(width, height);
+  for (let at = 0; at < width * height; at++) {
+    const from = (Math.floor(at / width) * bytesPerRow) / 2 + (at % width) * 4;
+    picture.data.set([shown(wide(halves[from]!)), shown(wide(halves[from + 1]!)), shown(wide(halves[from + 2]!)), 255], at * 4);
+  }
+  pen.putImageData(picture, 0, 0);
+  return { png: canvas.toDataURL('image/png'), triangles: drawn.triangles, drawn: drawn.chunks, errors };
+}
+
+declare global {
+  interface Window {
+    planetStage?: { readonly sights: readonly string[]; readonly measureTiles: typeof measureTiles; readonly photograph: typeof photograph };
+  }
+}
+
+window.planetStage = { sights: Object.keys(SIGHTS), measureTiles, photograph };

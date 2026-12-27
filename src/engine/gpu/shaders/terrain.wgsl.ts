@@ -1,16 +1,16 @@
-import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
 import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
-import { meanQuadWidth } from '../../world/cube-sphere.ts';
+import { cubeSphereOf } from '../../world/cube-sphere.ts';
+import { isTiled } from '../../world/ground-tiles.ts';
+import { declaredWgsl, mostOfWgsl, OPEN_FROM, type PlanetPlan, type PlanetRecipe } from '../../world/planet-recipe.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
-import { GARDEN_WGSL } from '../../world/garden.wgsl.ts';
+import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
-import { PLANET } from '../../world/terrain-params.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -18,29 +18,50 @@ import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { DUNE_GRASS_LOOK } from './grass.wgsl.ts';
 import { GROUND_GRAIN_WGSL } from './ground-grain.wgsl.ts';
 import { GROUND_MAP_WGSL } from './ground-map.wgsl.ts';
-import { SALT_CRUST_WGSL } from './salt-crust.wgsl.ts';
+import { saltCrustWgsl } from './salt-crust.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
-import { LONG_SHADOWS, TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 const R = SAND_RIPPLE;
 
 const biomeIndex = (biome: FloraBiome): number => FLORA_BIOMES.indexOf(biome);
 
+const stripesWgsl = ({ stripes }: PlanetRecipe): string => (stripes ? `
+${stripes.wgsl}
+fn stripedShare(direction: vec3f) -> f32 {
+  return ${stripes.share}(direction);
+}
+
+fn stripesSlant(direction: vec3f) -> f32 {
+  return ${stripes.slants}(direction);
+}
+` : `
+fn stripedShare(direction: vec3f) -> f32 {
+  return 0.0;
+}
+
+fn stripesSlant(direction: vec3f) -> f32 {
+  return 1.0;
+}
+`);
+
 export function terrainWgsl(plan: PlanetPlan): string {
+  const { openings = [] } = plan.recipe;
   return `
 ${commonWgsl(plan)}
 ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${SUN_VISIBILITY_WGSL}
 ${biomeWgsl(plan)}
 ${broadNormalWgsl(plan.recipe)}
-${GARDEN_WGSL}
+${gardenWgsl(plan.recipe)}
 ${GROUND_PALETTE_WGSL}
 ${GROUND_MAP_WGSL}
 ${SAND_GRASS_WGSL}
 
+${declaredWgsl(openings, plan.seed)}
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
 const ROCK = vec3f(0.56, 0.37, 0.27);
@@ -58,8 +79,8 @@ const SNOW_LOOSENESS = 0.8;
 const SNOW_SPARKLE = 1.6;
 const SCREE = vec3f(0.6, 0.58, 0.55);
 const WET_SAND = vec3f(0.55, 0.43, 0.32);
-const QUAD_WIDTH = ${meanQuadWidth().toFixed(4)};
-const SKIRT_DEPTH = ${PLANET.skirtDepth.toFixed(2)};
+const QUAD_WIDTH = ${cubeSphereOf(plan.recipe.shape).meanQuadWidth().toFixed(4)};
+const SKIRT_DEPTH = ${plan.recipe.shape.skirtDepth.toFixed(2)};
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -88,16 +109,7 @@ fn sandGrassOn(direction: vec3f, weights: vec4f) -> f32 {
   return sandy * sandGrassAt(direction);
 }
 
-fn sierraOn(direction: vec3f) -> f32 {
-  if (mountNear(direction)) {
-    return max(bareAt(direction), mountBareAt(direction));
-  }
-  if (!sierraNear(direction)) {
-    return 0.0;
-  }
-  return bareAt(direction);
-}
-
+${stripesWgsl(plan.recipe)}
 @vertex
 fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk: u32) -> VertexOut {
   let gridVertices = GRID_SIDE * GRID_SIDE;
@@ -109,11 +121,11 @@ fn vertexMain(@builtin(vertex_index) vertex: u32, @builtin(instance_index) chunk
   let along = gridPoint(chunk, i, j + 1) - gridPoint(chunk, i, j - 1);
   let normal = normalize(cross(along, across));
   let direction = gridDirection(chunk, f32(i), f32(j));
-  let radius = PLANET_RADIUS + storedHeight(chunk, i, j) - select(0.0, SKIRT_DEPTH, skirt);
+  let radius = PLANET_RADIUS + storedHeight(chunk, i, j) - select(0.0, ${isTiled(plan.recipe.shape) ? 'SKIRT_DEPTH * tileOf(chunk).w' : 'SKIRT_DEPTH'}, skirt);
   let world = direction * radius;
   let slot = (chunk * HEIGHTS_PER_CHUNK + u32(j + 1) * HEIGHT_SIDE + u32(i + 1)) * 2u;
   let weights = unpack4x8unorm(surface[slot]);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights), sierraOn(direction), vec4f(0.0), 1.0);
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normal, weights, unpack4x8unorm(surface[slot + 1u]), sandGrassOn(direction, weights), stripedShare(direction), vec4f(0.0), 1.0);
 }
 
 ${IN_PICTURE_WGSL}
@@ -158,7 +170,7 @@ fn printVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let place = gridPlace(direction);
   let weights = surfaceAt(place, 0u);
   let coarse = pressField(world, direction);
-  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights), sierraOn(direction), vec4f(coarse.slope, coarse.depth), pressSelfShadow(world, direction, frame.sun.xyz, coarse.depth));
+  return VertexOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(cross(across, along)), weights, surfaceAt(place, 1u), sandGrassOn(direction, weights), stripedShare(direction), vec4f(coarse.slope, coarse.depth), pressSelfShadow(world, direction, frame.sun.xyz, coarse.depth));
 }
 
 fn randomUnit(cell: vec3i, salt: u32) -> vec3f {
@@ -294,7 +306,7 @@ fn pressSelfShadow(p: vec3f, up: vec3f, sun: vec3f, here: f32) -> f32 {
 }
 
 ${STRIPED_EARTH_WGSL}
-${SALT_CRUST_WGSL}
+${saltCrustWgsl(plan.recipe)}
 ${GROUND_GRAIN_WGSL}
 ${BROKEN_GROUND_WGSL}
 const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};
@@ -313,7 +325,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)) {
+  if (isPrintedOver || cutAway(p) || openedAt(p)${openings.length > 0 ? ` || ${mostOfWgsl(openings, 'normalize(p)')} > ${OPEN_FROM}` : ''}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -410,7 +422,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let mapped = groundMapAt(up);
   let grown = untrodden(up, mapped.x);
   if (in.sierra > 0.0) {
-    rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, select(1.0, 0.0, mountNear(up))), 0.25 + 0.75 * grown), in.sierra);
+    rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripedEarth(p, height, viewDistance, stripesSlant(up)), 0.25 + 0.75 * grown), in.sierra);
   }
   grassColor = mix(EARTH * (0.8 + 0.4 * tone), grassColor, grown) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, smoothstep(TURF_BARE_FROM, TURF_BARE_BY, distance(p, frame.centre.xyz)));
   let underGrass = in.sandGrass * grown * mix(${f(DUNE_GRASS_LOOK.groundNear)}, ${f(DUNE_GRASS_LOOK.groundFar)}, smoothstep(20.0, 60.0, viewDistance));
@@ -422,7 +434,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
     let scoured = smoothstep(-0.25, 0.45, streak) * (1.0 - smoothstep(0.5 * DETAIL_REACH, DETAIL_REACH, viewDistance));
     snowColor = mix(SNOW, SNOW_SCOURED, scoured);
   }
-  let salt = saltOn(up);
+  let salt = ${mostOfWgsl(plan.recipe.cover.salt, 'up')};
   let crust = saltCrust(up, salt, metresPerPixel, tone);
   let gardenCode = gardenAt(up * PLANET_RADIUS).x;
   let tended = gardenTint(gardenCode);

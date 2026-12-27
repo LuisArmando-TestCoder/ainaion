@@ -1,5 +1,5 @@
 import type { GroundMap } from '../world/ground-map.ts';
-import type { Planet } from '../world/planet.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { PassingShadeMaps } from './passing-shade.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
@@ -8,8 +8,7 @@ import type { WindTexture } from './wind-texture.ts';
 import { SHADE_VOLUME } from '../mesh/sanctuary/model.ts';
 import { CASTER_FLOATS } from './casters.ts';
 import { CASTERS } from './shaders/casters.wgsl.ts';
-import { bakeTerrainHeights } from './height-bake.ts';
-import { bakeSurface } from './surface-bake.ts';
+import { createGroundStore, type GroundStore } from './ground-bake.ts';
 import { GIANT_PRINT_FLOATS } from '../world/giant-print.ts';
 import { RIPPLE_SLOTS } from '../world/ripple-params.ts';
 import { DUG_WINDOW_CELLS } from '../world/dug-volume.ts';
@@ -25,6 +24,8 @@ export interface WorldResources {
   readonly casters: GPUBuffer;
   readonly giantPrints: GPUBuffer;
   readonly shade: GPUTexture;
+  readonly ground: Pick<GroundStore, 'attend' | 'pieces'>;
+  readonly onto: (plan: PlanetPlan, texels: GroundMap['texels']) => WorldResources;
 }
 
 function groundPicture(device: GPUDevice, texels: GroundMap['texels']): GPUBuffer {
@@ -33,16 +34,13 @@ function groundPicture(device: GPUDevice, texels: GroundMap['texels']): GPUBuffe
   return picture;
 }
 
-export function createWorldResources(device: GPUDevice, planet: Planet, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps, texels: GroundMap['texels']): WorldResources {
+export function createWorldResources(device: GPUDevice, planet: PlanetPlan, frameBytes: number, luts: AtmosphereLuts, sands: readonly SandPass[], wind: WindTexture, treeShade: TreeShadeMap, passing: PassingShadeMaps, texels: GroundMap['texels']): WorldResources {
   const frame = device.createBuffer({ label: 'frame', size: frameBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const heights = bakeTerrainHeights(device, planet);
-  const surface = bakeSurface(device, planet, heights);
   const ripples = device.createBuffer({ label: 'ripples', size: RIPPLE_SLOTS * 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const dug = device.createTexture({ label: 'dug volume', size: [DUG_WINDOW_CELLS, DUG_WINDOW_CELLS, DUG_WINDOW_CELLS], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   const casters = device.createBuffer({ label: 'shadow casters', size: CASTER_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const giantPrints = device.createBuffer({ label: 'giant prints', size: GIANT_PRINT_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shade = device.createTexture({ label: 'sanctuary shade', size: [SHADE_VOLUME.across, SHADE_VOLUME.high, SHADE_VOLUME.across * CASTERS.sanctuaries], dimension: '3d', format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-  const ground = groundPicture(device, texels);
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: 'world',
@@ -68,49 +66,56 @@ export function createWorldResources(device: GPUDevice, planet: Planet, frameByt
       { binding: 18, visibility, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
-    layout,
-    entries: [
-      { binding: 0, resource: { buffer: frame } },
-      { binding: 1, resource: { buffer: heights } },
-      { binding: 2, resource: { buffer: surface } },
-      { binding: 3, resource: sand.bed },
-      { binding: 4, resource: luts.transmittance.createView() },
-      { binding: 5, resource: luts.multiScattering.createView() },
-      { binding: 6, resource: luts.sampler },
-      { binding: 7, resource: sand.sampler },
-      { binding: 8, resource: wind.view },
-      { binding: 9, resource: dug.createView() },
-      { binding: 10, resource: { buffer: casters } },
-      { binding: 11, resource: shade.createView() },
-      { binding: 12, resource: { buffer: treeShade.lens } },
-      { binding: 13, resource: treeShade.view },
-      { binding: 14, resource: treeShade.sampler },
-      { binding: 15, resource: { buffer: giantPrints } },
-      { binding: 16, resource: meadow },
-      { binding: 17, resource: passing.clouds },
-      { binding: 18, resource: { buffer: ground } },
-    ],
-  });
-  const groups = sands.map((sand) => groupWith(sand, passing.meadow));
-  const castingGroups = sands.map((sand) => groupWith(sand, passing.blankMeadow));
-  let shown = 0;
-  return {
-    layout,
-    get group() {
-      return groups[shown]!;
-    },
-    get castingGroup() {
-      return castingGroups[shown]!;
-    },
-    showSandBed: (bed) => {
-      shown = bed;
-    },
-    frame,
-    ripples,
-    dug,
-    casters,
-    giantPrints,
-    shade,
+  const standingOn = (plan: PlanetPlan, texels: GroundMap['texels']): WorldResources => {
+    const ground = createGroundStore(device, plan);
+    const map = groundPicture(device, texels);
+    const groupWith = (sand: SandPass, meadow: GPUTextureView): GPUBindGroup => device.createBindGroup({
+      layout,
+      entries: [
+        { binding: 0, resource: { buffer: frame } },
+        { binding: 1, resource: { buffer: ground.heights } },
+        { binding: 2, resource: { buffer: ground.surface } },
+        { binding: 3, resource: sand.bed },
+        { binding: 4, resource: luts.transmittance.createView() },
+        { binding: 5, resource: luts.multiScattering.createView() },
+        { binding: 6, resource: luts.sampler },
+        { binding: 7, resource: sand.sampler },
+        { binding: 8, resource: wind.view },
+        { binding: 9, resource: dug.createView() },
+        { binding: 10, resource: { buffer: casters } },
+        { binding: 11, resource: shade.createView() },
+        { binding: 12, resource: { buffer: treeShade.lens } },
+        { binding: 13, resource: treeShade.view },
+        { binding: 14, resource: treeShade.sampler },
+        { binding: 15, resource: { buffer: giantPrints } },
+        { binding: 16, resource: meadow },
+        { binding: 17, resource: passing.clouds },
+        { binding: 18, resource: { buffer: map } },
+      ],
+    });
+    const groups = sands.map((sand) => groupWith(sand, passing.meadow));
+    const castingGroups = sands.map((sand) => groupWith(sand, passing.blankMeadow));
+    let shown = 0;
+    return {
+      layout,
+      get group() {
+        return groups[shown]!;
+      },
+      get castingGroup() {
+        return castingGroups[shown]!;
+      },
+      showSandBed: (bed) => {
+        shown = bed;
+      },
+      frame,
+      ripples,
+      dug,
+      casters,
+      giantPrints,
+      shade,
+      ground,
+      onto: standingOn,
+    };
   };
+  return standingOn(planet, texels);
 }

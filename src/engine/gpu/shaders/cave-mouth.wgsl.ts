@@ -9,7 +9,7 @@ import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { CANYON_STONE_WGSL, ROCK_LOOK, ROCK_PLACEMENT_WGSL } from './rock.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const MOUTH_LOOK = { grain: 0.35 } as const;
@@ -20,7 +20,7 @@ export function caveMouthWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${ROCK_PLACEMENT_WGSL}
 ${SCATTER_HELPERS_WGSL}

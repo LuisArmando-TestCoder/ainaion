@@ -5,7 +5,7 @@ import { BOOK_LOOK, BOOK_SURFACE_WGSL } from './book-surface.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
-import { TERRAIN_FIELD_WGSL } from './terrain-field.wgsl.ts';
+import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const HELD_LOOK = { ownInTheOpen: 0.3, keyFromAbove: 0.8 } as const;
@@ -13,7 +13,7 @@ export const HELD_LOOK = { ownInTheOpen: 0.3, keyFromAbove: 0.8 } as const;
 export const heldBookWgsl = (plan: PlanetPlan): string => `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
-${TERRAIN_FIELD_WGSL}
+${terrainFieldWgsl(plan)}
 ${LIT_SURFACE_WGSL}
 ${INTERLEAVED_WGSL}
 fn stageWorld(local: vec3f) -> vec3f {

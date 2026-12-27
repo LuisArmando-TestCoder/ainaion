@@ -54,6 +54,7 @@ export const STRANGE: PlanetRecipe = {
   landforms: [TERRACES, GREAT_BOWL],
   cover: { bare: [], dryness: [], cold: [], salt: [BOWL_SALT] },
   mechanics: { gravity: 3.7 },
+  hasGardens: false,
   biomes: STRANGE_BIOMES,
 };
 
