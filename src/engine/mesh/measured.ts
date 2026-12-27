@@ -63,20 +63,28 @@ export function uprightBall(grown: readonly GrownPoints[]): UprightBall {
   return { height, reach };
 }
 
+export function joined(pieces: readonly Float32Array<ArrayBuffer>[]): Float32Array<ArrayBuffer> {
+  const whole = new Float32Array(pieces.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  pieces.forEach((piece) => {
+    whole.set(piece, at);
+    at += piece.length;
+  });
+  return whole;
+}
+
 export function slicedBy(mesh: Float32Array<ArrayBuffer>, floats: number, sliceOf: (triangleAt: number) => number): readonly Float32Array<ArrayBuffer>[] {
   const triangle = floats * CORNERS;
-  const slices = new Map<number, number[]>();
+  const slices = new Map<number, [from: number, to: number][]>();
   for (let at = 0; at < mesh.length; at += triangle) {
     const slice = sliceOf(at);
-    const held = slices.get(slice);
-    if (held) held.push(at);
-    else slices.set(slice, [at]);
+    const runs = slices.get(slice) ?? [];
+    const last = runs.at(-1);
+    if (last?.[1] === at) last[1] += triangle;
+    else runs.push([at, at + triangle]);
+    slices.set(slice, runs);
   }
-  return [...slices.values()].map((starts) => {
-    const part = new Float32Array(starts.length * triangle);
-    starts.forEach((at, index) => part.set(mesh.subarray(at, at + triangle), index * triangle));
-    return part;
-  });
+  return [...slices.values()].map((runs) => joined(runs.map(([from, to]) => mesh.subarray(from, to))));
 }
 
 export const slicedAlong = (mesh: Float32Array<ArrayBuffer>, floats: number, metres: number): readonly Float32Array<ArrayBuffer>[] => slicedBy(mesh, floats, (at) => Math.floor((mesh[at]! + mesh[at + floats]!) / 2 / metres));

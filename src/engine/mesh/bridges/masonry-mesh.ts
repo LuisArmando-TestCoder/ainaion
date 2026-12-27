@@ -1,7 +1,9 @@
 /** @central The parts of a stone bridge as triangles. Every kind of part has its own geometry and its own stone: wedges stand proud in the arches with a chamfer round each, windows are cut through the wall and splay inwards, treads wind round their well, and banners hang in folds. A corner holds its place, its normal, where it lies on its stone in metres, how much open sky reaches it, and one number for its stone and for the tower it is inside of (`stoneCode`). Beds run level through neighbouring parts, and on a sloping road they follow the road. What only a visitor inside a tower can see goes into `inside`. */
+import { hurried, type Patient } from '../../math/patience.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
 import { type Arch, type Bridge, type Flat, type Floor, FULL_TURN, type Opening, MASONRY, masonryPlan, openingHalf, openingTop, type Part, type Prism, type Seen, type Stair, type Stone, type Tube, turnBetween, turnFrom } from '../../world/bridges/index.ts';
 import { diceOf } from '../../world/sanctuary-plan.ts';
+import { joined } from '../measured.ts';
 
 export const STONE_ORDER = ['ashlar', 'bossed', 'dressed', 'paving', 'slate', 'banner', 'gold', 'iron'] as const satisfies readonly Stone[];
 export const STONE_TILE = 4;
@@ -319,18 +321,27 @@ function layTube(lay: Lay, part: Tube, layInside: Lay, layDetail: Lay): void {
 }
 
 const LOOK = MASONRY.arch;
+const SEEN = ['whole', 'detail', 'fine', 'inside'] as const satisfies readonly Seen[];
+const FLOATS_AT_ONCE = 24000;
 
-export function masonryMesh(bridge: Bridge, seed: number): MasonryMesh {
+export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<MasonryMesh> {
   const dice = diceOf(seed, 71);
-  const data: Record<Seen, number[]> = { whole: [], detail: [], fine: [], inside: [] };
+  const fresh: Record<Seen, number[]> = { whole: [], detail: [], fine: [], inside: [] };
+  const laid: Record<Seen, Float32Array<ArrayBuffer>[]> = { whole: [], detail: [], fine: [], inside: [] };
+  const setDown = (): void => SEEN.forEach((seen) => {
+    laid[seen].push(new Float32Array(fresh[seen]));
+    fresh[seen] = [];
+  });
   const layFor = (part: Part, seen: Seen, tower = 0): Lay => (corners, stone = part.stone) => {
     const code = stoneCode(stone, tower);
     for (const index of [0, 1, 2, 0, 2, 3]) {
       const { at, normal, on, sky } = corners[index]!;
-      data[seen].push(...at, ...normal, ...on, sky, code);
+      fresh[seen].push(...at, ...normal, ...on, sky, code);
     }
   };
-  masonryPlan(bridge).parts.forEach((part) => {
+  const { parts } = masonryPlan(bridge);
+  yield;
+  for (const part of parts) {
     const lay = layFor(part, part.seen, part.shape === 'tube' ? 0 : part.tower);
     if (part.shape === 'tube') layTube(lay, part, layFor(part, part.tower ? 'inside' : part.seen, part.tower), layFor(part, 'detail'));
     else if (part.shape === 'arch') layArch(lay, layFor(part, 'detail'), part, dice, LOOK);
@@ -338,6 +349,12 @@ export function masonryMesh(bridge: Bridge, seed: number): MasonryMesh {
     else if (part.shape === 'floor') layFloor(lay, layFor(part, part.seen, part.over), part);
     else if (part.stone === 'banner') layBanner(lay, part);
     else layPrism(lay, part, part.stone === 'dressed' ? Math.floor(dice() * 30) * 0.37 : 0);
-  });
-  return { whole: new Float32Array(data.whole), detail: new Float32Array(data.detail), fine: new Float32Array(data.fine), inside: new Float32Array(data.inside) };
+    if (SEEN.reduce((sum, seen) => sum + fresh[seen].length, 0) < FLOATS_AT_ONCE) continue;
+    setDown();
+    yield;
+  }
+  setDown();
+  return { whole: joined(laid.whole), detail: joined(laid.detail), fine: joined(laid.fine), inside: joined(laid.inside) };
 }
+
+export const masonryMesh = (bridge: Bridge, seed: number): MasonryMesh => hurried(masonryMeshPatiently(bridge, seed));

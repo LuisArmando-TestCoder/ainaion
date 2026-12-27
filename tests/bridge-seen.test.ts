@@ -1,17 +1,18 @@
 /** @central A part of a bridge leaves the picture only when none of it can be seen, whichever eye looks and however far its middle lies out of the view. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BRIDGES_SEEN, stoneWorks } from '../src/engine/gpu/bridge-works.ts';
+import { BRIDGES_SEEN, stoneWorksPatiently } from '../src/engine/gpu/bridge-works.ts';
 import { shownIn } from '../src/engine/gpu/mountain-works-pass.ts';
-import { add, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
+import { add, hurried, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
 import { WORK_VERTEX_FLOATS } from '../src/engine/mesh/work-shapes.ts';
 import { isMasonry, masonryPlan } from '../src/engine/world/bridges/index.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { assertShortSteps } from './support/short-steps.ts';
 import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const great = VOLUNA_OF_THE_WORLD.trails!.bridgesOf(WORLD_SEED).filter(isMasonry).at(-1)!;
-const works = stoneWorks(great, 1, 0);
+const works = hurried(stoneWorksPatiently(great, 1, 0));
 const { foot, ahead, up, aside } = great;
 const spot = (x: number, y: number, z: number): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
 
@@ -45,3 +46,5 @@ test('the inside of a tower is drawn only by an eye close to it', () => {
   const isShown = shownIn({ viewProjection: multiply(perspectiveReversedInfinite(1.05, 16 / 9, 0.05), lookAt(spot(-150, 6, 0), spot(0, 20, 0), up)), camera: spot(-150, 6, 0) });
   assert.ok(works.filter(isShown).length > 5 && !inside.some((work) => isShown(work) && Math.hypot(...work.middle.map((at, axis) => at - spot(-150, 6, 0)[axis]!)) > 100));
 });
+
+test('the great bridge is built in steps so short that no picture waits for one', () => assertShortSteps('the great bridge', () => stoneWorksPatiently(great, 1, 0), 900));

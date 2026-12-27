@@ -1,6 +1,6 @@
 /** @central The rivers, falls, paths and bridges of Voluna on a graphics card, with the ground under them and without the rest of the world. Every sight is found in the river net and in the paths themselves, so it follows them when they change: the tallest fall, a reach of the longest river, its mouth, and the longest bridge of every level. */
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
-import { createBridgeShelf, createMasonryShelf } from '../src/engine/gpu/bridge-works.ts';
+import { createBridgeShelf, createMasonryShelfPatiently } from '../src/engine/gpu/bridge-works.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
 import { FRAME } from '../src/engine/gpu/frame-layout.ts';
 import { compiled } from '../src/engine/gpu/late-pipeline.ts';
@@ -14,7 +14,7 @@ import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
-import { add, cross, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { add, cross, hurried, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import type { BridgeName } from '../src/engine/world/bridges/index.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
@@ -135,7 +135,7 @@ async function setTheStage() {
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const world = createWorldResources(device, planet, FRAME.floats * 4, createAtmosphereLuts(device), [createSandPass(device)], createWindTexture(device), createTreeShadeMap(device), createPassingShadeMaps(device), createGroundMap([], []).texels);
   const terrain = createTerrainPass(device, world, planet);
-  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED)), createMasonryPass(device, world, planet, createMasonryShelf(device, trails.bridgesOf(SEED), SEED))]);
+  const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), SEED)))]);
   const water = createRiverPass(device, world, planet);
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);

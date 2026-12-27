@@ -29,7 +29,7 @@ import type { RootsView } from '../world/roots/root-view.ts';
 import { overFilm, surfaceLight, type SurfaceLight } from '../world/roots/surface-light.ts';
 import { createRootsPass } from './roots-pass.ts';
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
-import { createBridgeShelf, createMasonryShelf } from './bridge-works.ts';
+import { createBridgeShelf, createMasonryShelfPatiently } from './bridge-works.ts';
 import { createMasonryPass } from './masonry-pass.ts';
 import { createRiverPass } from './river-pass.ts';
 import { createMountainWorksPass, createWorksShade, createWorksShelf, drawnTogether } from './mountain-works-pass.ts';
@@ -229,7 +229,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roads ?? [], seed);
   const beyondRivers = part('rivers', () => createRiverPass(device, onVoluna, ways.beyondRoots));
-  const masonryShelf = createMasonryShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], seed);
+  const masonryShelf = yield* createMasonryShelfPatiently(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], seed);
   const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf)]));
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), createWorksShade(device, treeShadeMap, worksShelf), createWorksShade(device, treeShadeMap, bridgeShelf), createWorksShade(device, treeShadeMap, masonryShelf), createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const works = part('mountain works', () => createMountainWorksPass(device, world, planet, worksShelf));
