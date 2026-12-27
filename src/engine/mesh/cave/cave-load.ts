@@ -5,6 +5,7 @@ import { blockWithPlants, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, 
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
+import { type CaveMeadow, sowMeadow } from './cave-meadow.ts';
 import { type CaveDens, layDens } from './cave-dens.ts';
 import { CAVE_TILE_METRES, CAVE_VERTEX_BYTES, type CaveTile, caveTilesPatiently, gathered, lightOn } from './cave-mesh.ts';
 import { riftMesh } from '../roots/rift-mesh.ts';
@@ -55,6 +56,7 @@ export interface CaveLoad {
   readonly floor: CaveFloor;
   readonly rock: RockSkin;
   readonly rift: RockSkin;
+  readonly meadow: CaveMeadow;
   readonly plants: LifeRows;
   readonly creatures: LifeRows;
   readonly torches: Float32Array<ArrayBuffer>;
@@ -140,6 +142,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const rift = joined([riftMesh()]);
   yield;
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
+  yield;
+  const meadow = sowMeadow(shape, rock);
   const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
   yield;
@@ -148,8 +152,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const writing = layWriting(written, rock);
   const bookShadow = layShadow([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow, rock);
   const signs = yield* bakeSignsPatiently();
-  return { floor, rock, rift, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
+  return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), torches };
 }
 
-export const buffersOf = ({ floor, rock, rift, plants, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
-  [floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];
+export const buffersOf = ({ floor, rock, rift, meadow, plants, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
+  [meadow.tufts.buffer, floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];

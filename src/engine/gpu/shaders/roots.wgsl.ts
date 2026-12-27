@@ -25,6 +25,7 @@ export const ROOTS_LOOK = {
   mist: { deep: [1.0, 1.42, 1.66], high: [0.3, 0.64, 0.98], night: 0.1, metres: 78, thickens: 90, clearNear: 18, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
+  underground: { dim: 0.32, lit: 3.4, day: 1.5 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 9 },
 } as const;
 
@@ -150,6 +151,10 @@ struct Tuft {
 }
 @group(1) @binding(0) var<storage, read> tufts: array<Tuft>;
 
+fn dayUnderground(packed: f32) -> f32 {
+  return min(sqrt(fract(packed)) * ${f(ROOTS_LOOK.underground.day)}, 1.0);
+}
+
 fn grassKept(away: f32) -> f32 {
   return clamp(${f(grass.whole)} / max(away, 0.1) + 0.06, 0.0, 1.0) * 1.35;
 }
@@ -159,6 +164,7 @@ struct BladeOut {
   @location(0) world: vec3f,
   @location(1) tone: vec2f,
   @location(2) glow: vec3f,
+  @location(3) @interpolate(flat) day: f32,
 }
 
 @vertex
@@ -183,7 +189,7 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
   let local = tuft.at.xyz + way * (${f(grass.apart)} * sqrt(own) + lean * tall) + side * corner.x * wide + bent + vec3f(0.0, corner.y * tall * (1.0 - 0.75 * pressed) - 0.02, 0.0);
   let world = rootsWorld(local);
-  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), caveGlow(tuft.at.xyz));
+  return BladeOut(frame.viewProjection * vec4f(world, 1.0), world, vec2f(corner.y, own), select(caveGlow(tuft.at.xyz), ${vec3([...ROOTS_LOOK.caveGlow.colour])} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * floor(tuft.own.z) / max(roots.inward.w, 1.0)), roots.inward.w > 0.0), select(1.0, dayUnderground(tuft.own.z), roots.inward.w > 0.0));
 }
 
 @fragment
@@ -193,7 +199,7 @@ fn grassFragment(in: BladeOut) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let paint = mix(${vec3([...ROOTS_LOOK.lawn])} * 0.7, ${vec3([...ROOTS_LOOK.tips])}, in.tone.x * in.tone.x) * (0.7 + 0.6 * in.tone.y);
-  return vec4f(paint * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 + in.glow), 1.0);
+  return vec4f(paint * (mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15 * in.day + in.glow), 1.0);
 }
 `;
 

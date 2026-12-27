@@ -1,5 +1,6 @@
 /** @central Draws the caves whenever a view's eyes are in them, in place of the whole land: the rock and its glowing moss, what grows and lives there, the white rooms with their works, then the water, which over the dome's flooded floor is a true mirror from cave-mirror.ts, the haze, the light around every moss patch and the weather of the climate. Only what stands near and in the picture is drawn, nearest first. CAVES_SEEN holds how far each kind of thing is drawn. */
 import { ROOTS_LOOK } from './shaders/roots.wgsl.ts';
+import { createCaveMeadowPass } from './cave-meadow-pass.ts';
 import { aheadPlane, sidePlanes, sphereTouches, type Plane } from '../math/frustum.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { distanceBetween, dot, type Vec3 } from '../math/vec3.ts';
@@ -106,6 +107,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   const mirrorCave = uniform(CAVE_FRAME.floats * 4, 'mirrored cave frame');
   put('up', [...space.up, CAVE_SPACE.radius]);
   put('gallery', [...gallery, 0]);
+  const meadow = createCaveMeadowPass(device, world, space);
   const swirlsRound = cave.swirlsRound;
 
   const repeating = device.createSampler({ label, addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
@@ -279,8 +281,9 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
   return {
     isFilled: () => skin !== undefined,
     forget: (scene) => screens.delete(scene),
-    fill: ({ rock: { vertices, triangles, tiles }, plants: grown, creatures: living, torches, dens, ...written }) => {
+    fill: ({ rock: { vertices, triangles, tiles }, meadow: sown, plants: grown, creatures: living, torches, dens, ...written }) => {
       script.open(written);
+      meadow.fill(sown);
       const newts = device.createBuffer({ label: 'cave newts', size: Math.max(1, dens.homes.length / DEN_HOME_FLOATS) * NEWT_ROW_FLOATS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       const rows = [grown.rows, living.rows, torches].map((row, index) => filled(['cave plants', 'cave creatures', 'cave torches'][index]!, row, GPUBufferUsage.STORAGE)) as [GPUBuffer, GPUBuffer, GPUBuffer];
       const pairOf = (first: GPUBuffer, second: GPUBuffer): GPUBindGroup => device.createBindGroup({ label: 'cave rows', layout: rowsLayout, entries: [{ binding: 0, resource: { buffer: first } }, { binding: 1, resource: { buffer: second } }, { binding: 2, resource: { buffer: newts } }] });
@@ -316,6 +319,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       put('swirl', [...swirlsRound, view.bookTakenAt === undefined ? 0 : Math.max(0, view.seconds - view.bookTakenAt)]);
       put('air', [climate.density, climate.shine, climate.hazeMetres, 1]);
       put('day', [...sky.toward.map((channel, axis) => ((channel + sky.away[axis]!) / 2) * (nightLight[axis]! + (CAVES_SEEN.daylight[axis]! - nightLight[axis]!) * share)), ROOTS_LOOK.mist.night + (1 - ROOTS_LOOK.mist.night) * share]);
+      meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
       bats.look(view.bats);
@@ -343,6 +347,8 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         pass.drawIndexed(count, 1, first, baseVertex);
         triangles += count / 3;
       }
+      triangles += meadow.draw(pass, seen.eye, (centre, radius, within) => isShown(seen, centre, radius, within));
+      pass.setBindGroup(0, caveGroup);
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
       pass.setIndexBuffer(growthIndices, 'uint32');

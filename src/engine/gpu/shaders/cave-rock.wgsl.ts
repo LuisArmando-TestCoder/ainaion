@@ -1,5 +1,6 @@
 /** @central The rock of the caves. Its light was baked when it was carved, so a pixel only adds grain, wet shine and the ragged edge of the moss, which glows in the colour of the light around it. Where the last hall squares itself the rock turns to clean white plaster in patches, until it is a wall of the gallery. */
 import { CAVE_COMMON_WGSL, CAVE_LIGHT } from './cave-common.wgsl.ts';
+import { CAVE_MEADOW } from '../../mesh/cave/cave-meadow.ts';
 import { CAVE_MESH } from '../../mesh/cave/cave-mesh.ts';
 import { ROOTS_LOOK } from './roots.wgsl.ts';
 import { f } from './wgsl-values.ts';
@@ -29,6 +30,7 @@ export const CAVE_ROCK_LOOK = {
   runsOn: 0.12,
   ownFrom: 5,
   ownTo: 14,
+  meadow: { from: -0.35, to: 0.45, share: 0.92, day: 1.6 },
   land: { from: 0.5, to: 10, share: 0.82, light: 0.8 },
 } as const;
 
@@ -136,6 +138,10 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   let landMoss = mix(${vecOf(ROOTS_LOOK.moss)}, ${vecOf(ROOTS_LOOK.lawn)}, tuft.b) * (0.5 + 1.1 * tuft.g);
   let landPaint = mix(landStone, landMoss, smoothstep(0.38, 0.72, n.y + (rough - 0.7) * 0.5 + 1.1 * (1.0 - smoothstep(0.1, 1.3, in.local.y + (tuft.g - 0.5) * 0.7)) * (1.0 - smoothstep(0.2, 1.4, in.local.z))));
   let landLight = cave.day.rgb * ${f(L.land.light)} * (0.35 + 0.65 * open) * dayFacing(n) + ${vecOf(ROOTS_LOOK.caveGlow.colour)} * (0.35 + 0.65 * open) * 0.8;
+  let sown = 1.0 - smoothstep(${f(CAVE_MEADOW.thinsFrom)}, ${f(CAVE_MEADOW.goneAt)}, depth + (rough - 0.7) * 0.35);
+  let climbs = smoothstep(${f(L.meadow.from)}, ${f(L.meadow.to)}, n.y + (rough - 0.7) * 1.6 + (tuft.g - 0.5) * 0.5);
+  let meadowLight = day * ${f(L.meadow.day)} + ${vecOf(ROOTS_LOOK.caveGlow.colour)} * (${f(ROOTS_LOOK.underground.dim)} + ${f(ROOTS_LOOK.underground.lit)} * brightest * 0.5) * (0.4 + 0.6 * open);
+  color = mix(color, landMoss * meadowLight, sown * climbs * (1.0 - moss) * ${f(L.meadow.share)});
   color = mix(color, landPaint * landLight, toLand);
   return vec4f(color, 1.0);
 }
