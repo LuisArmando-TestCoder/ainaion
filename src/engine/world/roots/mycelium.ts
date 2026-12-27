@@ -27,8 +27,8 @@ export const MYCELIUM = {
   rounded: 2,
   meets: 4,
   bends: 0.6,
-  strands: { kind: 'strand', salt: 11, food: 150, inAir: 0.6, smells: 150, eats: 20, step: 7, rounds: 90, keepsOn: 0.9, steepest: 0.36, startsEvery: 9, girth: { tip: 2.5, gathers: 2.6, most: 5.6 }, fuses: { within: 34, kin: 12 }, lawn: 0.34 },
-  hyphae: { kind: 'hypha', salt: 3, food: 1300, inAir: 0.3, smells: 95, eats: 13, step: 6, rounds: 140, keepsOn: 0.75, steepest: 2.5, startsEvery: 5, girth: { tip: 0.75, gathers: 2.05, most: 3.4 }, fuses: { within: 30, kin: 9 }, lawn: undefined },
+  strands: { kind: 'strand', salt: 11, food: 150, inAir: 0.6, smells: 150, eats: 20, step: 7, rounds: 90, keepsOn: 0.9, steepest: 0.36, startsEvery: 9, girth: { tip: 3.3, gathers: 2.6, most: 5.6 }, fuses: { within: 34, kin: 12 }, lawn: 0.34 },
+  hyphae: { kind: 'hypha', salt: 3, food: 1300, inAir: 0.3, smells: 95, eats: 13, step: 6, rounds: 140, keepsOn: 0.75, steepest: 2.5, startsEvery: 5, girth: { tip: 2.3, gathers: 2.05, most: 3.6 }, fuses: { within: 30, kin: 9 }, lawn: undefined },
 } as const satisfies Record<string, unknown> & { readonly strands: Growth; readonly hyphae: Growth };
 
 interface Node {

@@ -10,7 +10,7 @@ import { floorUnder, planRoots, type Root, type RootPlan, ROOTS, type Spot } fro
 
 export const ROOT_STONE = {
   cell: 8,
-  holes: 0.7,
+  holes: 1,
   joins: 4.2,
   fuses: 9,
   weaves: 1.6,

@@ -60,7 +60,7 @@ export const ROOTS_LOOK = {
   wind: { gain: 1.3, inRift: 0.25, sinks: 40 },
   mossFrom: 0.38,
   mossTo: 0.72,
-  mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
+  mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], dark: [0.07, 0.1, 0.11], darkFrom: [40, 260], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 140, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, seams: 70, mirrors: 0.93, swell: { metres: 3.2, slope: 0.008, drifts: 0.22, calmsBy: 140 }, rings: 2.4 },
   bank: { metres: 62, tall: 7, over: 165, colour: [0.56, 0.55, 0.52], veils: [{ at: 177, tall: 4.5, grain: [0.006, 0.05, 0.006], drift: [-0.5, 0.25], thick: 1.5 }, { at: 189, tall: 6, grain: [0.004, 0.035, 0.004], drift: [0.35, 0.55], thick: 1.1 }] },
@@ -564,6 +564,11 @@ fn ndcAt(at: vec4f) -> vec2f {
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 
+fn sunkenShare(way: vec3f, metres: f32) -> f32 {
+  let there = roots.eye.xyz + way * metres;
+  return (1.0 - smoothstep(0.12, 0.45, way.y)) * smoothstep(${f(GORGE.rim - 10)}, ${f(GORGE.rim - 70)}, there.y) * (1.0 - smoothstep(${f(GORGE.half + 40)}, ${f(GORGE.half + 110)}, abs(there.x))) * smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, there.z) * (1.0 - smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, there.z)) * (1.0 - smoothstep(${f(GORGE.half + 60)}, ${f(GORGE.half + 160)}, abs(roots.eye.x)));
+}
+
 fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   let way = rootsWay(direction);
   let shell = belowShell(direction);
@@ -586,7 +591,7 @@ fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   let veil = max(1.0 + wisps * ${f(mist.wisps)} * smoothstep(6.0, 50.0, gone), 0.2);
   let past = max(over, 0.0);
   let share = 1.0 - exp(-past * past / (past + ${f(mist.clearNear)}) * thick * veil / ${f(mist.metres)});
-  let light = mistToward(way) * (1.0 + wisps * 0.12);
+  let light = mix(mistToward(way) * (1.0 + wisps * 0.12), ${vec3([...mist.dark])} * roots.across.w, sunkenShare(way, metres) * smoothstep(${f(mist.darkFrom[0])}, ${f(mist.darkFrom[1])}, gone));
   return vec4f(light, share);
 }
 
@@ -723,7 +728,8 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let metres = select(900.0, toLand, toLand > 0.0);
     let mist = mistOver(direction, metres);
     let sunk = mist.a * smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - aloft);
-    let open = atMidnight(mix(sky, mist.rgb, sunk) + raysThrough(direction, metres, jitter), direction, metres, sunk < 0.5, false);
+    let unseen = sunkenShare(way, metres) * (1.0 - aloft);
+    let open = atMidnight(mix(mix(sky, mist.rgb, sunk), ${vec3([...mist.dark])} * roots.across.w, unseen) + raysThrough(direction, metres, jitter) * (1.0 - unseen), direction, metres, max(sunk, unseen) < 0.5, false);
     let land = landSeen(direction, way, sky, jitter, aloft);
     let belt = beltOver(direction, select(40000.0, metres, max(sunk, land.a) > 0.5), jitter);
     return vec4f(mix(open, land.rgb, land.a) * (1.0 - belt.a) + belt.rgb, scene.a);

@@ -11,6 +11,7 @@ export const GORGE = {
   leans: 0.13,
   ledge: { every: 37, by: 7 },
   ribs: { metres: 34, tall: 210, by: 13 },
+  vines: { girth: 5.6, every: [12.5, 17], slants: [0.34, -0.47], sways: { by: 6, metres: 71 } },
   hills: { by: 7, metres: 210 },
   lip: 16,
   noise: 907,
@@ -49,10 +50,21 @@ export function intoWall(x: number, y: number, z: number): number {
   return Math.abs(off) - level.widths[off < 0 ? 0 : 1];
 }
 
+function vinesOn(y: number, z: number): number {
+  const { girth, every, slants, sways } = GORGE.vines;
+  let most = 0;
+  for (let family = 0; family < 2; family++) {
+    const across = (z + slants[family]! * y + sways.by * wave(y + 40 * family, sways.metres, family * 1.9)) / every[family]!;
+    const aside = (across - Math.floor(across) - 0.5) * every[family]!;
+    most = Math.max(most, Math.sqrt(Math.max(0, girth * girth - aside * aside)));
+  }
+  return most;
+}
+
 export function gorgeStone(x: number, y: number, z: number, bare: number = intoWall(x, y, z)): number {
   const { ribs, lip, noise, solid } = GORGE;
   const under = (plainAt(x, z) - y) * 0.92;
   if (bare > solid + ribs.by || bare < -solid - ribs.by) return smoothMin(bare, under, lip);
   const fold = 1 - Math.min(1, 3 * Math.abs(gradientNoise3(x / ribs.metres, y / ribs.tall, z / ribs.metres, noise)));
-  return smoothMin(bare + ribs.by * (fold * fold - 0.25) * smoothstep(0, 40, under), under, lip);
+  return smoothMin(bare + (ribs.by * (fold * fold - 0.25) + vinesOn(y, z)) * smoothstep(0, 40, under), under, lip);
 }

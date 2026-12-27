@@ -13,7 +13,7 @@ export const ROOT_FOAM = {
   wall: 3.4,
   shut: 27,
   bare: 1.6,
-  girth: { thin: 1.25, thick: 8, metres: 95, ragged: 2.2 },
+  girth: { thin: 2.6, thick: 4.4, metres: 95, ragged: 1.4 },
   blend: 2.2,
   fuses: { by: 5, from: -95, to: -55 },
   joins: 7,
