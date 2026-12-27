@@ -8,7 +8,6 @@ export const FIRST_PLANET_ONLY: readonly string[] = [
   'gpu/sanctuary-pass.ts',
   'gpu/shaders/atmosphere-bake.wgsl.ts',
   'gpu/shaders/casters.wgsl.ts',
-  'gpu/shaders/cloud-shade.wgsl.ts',
   'gpu/shaders/ember.wgsl.ts',
   'gpu/shaders/firefly.wgsl.ts',
   'gpu/shaders/fog.wgsl.ts',

@@ -1,10 +1,11 @@
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
-import { EVENING_SKY, EVENING_SKY_WGSL } from '../../world/evening-sky.ts';
+import { EVENING_SKY, EVENING_SKY_WGSL, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { MIDNIGHT_WGSL } from '../../world/midnight-look.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { AIR_MARCH_WGSL } from './air-march.wgsl.ts';
 import { CLOUD_LAYER, CLOUDS_WGSL } from './clouds.wgsl.ts';
+import { cloudscapeWgsl } from './cloudscape.wgsl.ts';
 import { commonWgsl } from './common.wgsl.ts';
 import { HEAVENS_WGSL, LUT_BINDINGS_WGSL } from './heavens.wgsl.ts';
 import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
@@ -12,30 +13,15 @@ import { OCCLUSION } from './occlusion.wgsl.ts';
 import { saltFlatWgsl } from '../../world/salt-flat.ts';
 import { SALT_BED_WGSL } from './salt-mirror.wgsl.ts';
 import { RINGS_WGSL, SEA_WGSL, SKY, SKY_AT_WGSL, SKY_DOWNSCALE } from './sea-surface.wgsl.ts';
-import { SCREEN_WGSL } from './screen.wgsl.ts';
+import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { UNDERWATER_WGSL } from './underwater.wgsl.ts';
 import { SUN_RAYS_WGSL } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
-export function skyWgsl(plan: PlanetPlan): string {
-  return `
-${commonWgsl(plan)}
-const STAR_GAIN = 1.0;
-const STAR_CELLS = 260.0;
+const EVENING_LEAVES_WITHIN = 120;
 
-${LUT_BINDINGS_WGSL}
-${EVENING_SKY_WGSL}
-@group(0) @binding(5) var cloudShape: texture_3d<f32>;
-@group(0) @binding(6) var cloudDetail: texture_3d<f32>;
-@group(0) @binding(7) var cloudSampler: sampler;
-@group(0) @binding(8) var fogVolume: texture_3d<f32>;
-${SCREEN_WGSL}
-${SEA_WGSL}
-fn painted(touched: f32) -> vec3f {
-  return mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(touched, 0.0, 1.0));
-}
-
+const THIN_CLOUDS_WGSL = `
 fn cloudDab(p: vec3f) -> f32 {
   return (textureSampleLevel(cloudShape, cloudSampler, p * 0.013 + frame.clouds.xyz * 1.7, 0.0).g - 0.5) * ${IMPRESSION_REACH.cloudDab.toFixed(3)};
 }
@@ -96,6 +82,35 @@ fn marchClouds(origin: vec3f, direction: vec3f, limit: f32, sun: vec3f, jitter: 
   }
   return layer;
 }
+`;
+
+const cloudsOver = (plan: PlanetPlan): string => (plan.recipe.clouds ? cloudscapeWgsl(plan.recipe.clouds, plan) : THIN_CLOUDS_WGSL);
+
+const cloudsMarched = ({ recipe }: PlanetPlan): string => (recipe.clouds ? 'marchCloudscape(entry, toward, reach, sun, air.light, interleaved(clip.xy, frame.screen.z))' : 'marchClouds(entry, toward, reach, sun, jitter)');
+
+const eveningOver = ({ recipe: { clouds } }: PlanetPlan): string => (clouds ? eveningSkyWgsl({ leavesFromMetres: clouds.top, goneByMetres: clouds.top + EVENING_LEAVES_WITHIN }) : EVENING_SKY_WGSL);
+
+const layerOf = ({ recipe }: PlanetPlan): { readonly bottom: number; readonly top: number } => recipe.clouds ?? CLOUD_LAYER;
+
+export function skyWgsl(plan: PlanetPlan): string {
+  return `
+${commonWgsl(plan)}
+const STAR_GAIN = 1.0;
+const STAR_CELLS = 260.0;
+
+${LUT_BINDINGS_WGSL}
+${eveningOver(plan)}
+@group(0) @binding(5) var cloudShape: texture_3d<f32>;
+@group(0) @binding(6) var cloudDetail: texture_3d<f32>;
+@group(0) @binding(7) var cloudSampler: sampler;
+@group(0) @binding(8) var fogVolume: texture_3d<f32>;
+${SCREEN_WGSL}${plan.recipe.clouds ? INTERLEAVED_WGSL : ''}
+${SEA_WGSL}
+fn painted(touched: f32) -> vec3f {
+  return mix(frame.shadeTint.rgb, frame.lightTint.rgb, clamp(touched, 0.0, 1.0));
+}
+
+${cloudsOver(plan)}
 
 ${AIR_MARCH_WGSL}
 ${FOG_LOOKUP_WGSL}
@@ -151,7 +166,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   var air = marchAtmosphere(entry, toward, reach, sun, 0.5);
   let aired = select(1.0 - exp(-reach / ${f(EVENING_SKY.airMetres)}), 1.0, depth <= 0.0);
   air.light = mix(air.light, eveningSky(toward, normalize(origin), sun) * aired, eveningShare(origin, sun));
-  let clouds = marchClouds(entry, toward, reach, sun, jitter);
+  let clouds = ${cloudsMarched(plan)};
   let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);
   let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
@@ -165,7 +180,7 @@ export function compositeWgsl(plan: PlanetPlan): string {
 ${commonWgsl(plan)}
 ${VOID_MARK_WGSL}
 ${LUT_BINDINGS_WGSL}
-${EVENING_SKY_WGSL}
+${eveningOver(plan)}
 @group(0) @binding(5) var sceneColor: texture_2d<f32>;
 @group(0) @binding(6) var skyLight: texture_2d<f32>;
 @group(0) @binding(7) var skyTransmittance: texture_2d<f32>;
@@ -435,7 +450,7 @@ ${UNDERWATER_WGSL}
 ${MIDNIGHT_WGSL}
 ${EMBER_DUSK_WGSL}
 fn underClouds() -> f32 {
-  return 1.0 - smoothstep(PLANET_RADIUS + ${CLOUD_LAYER.bottom}.0, PLANET_RADIUS + ${CLOUD_LAYER.top}.0, length(frame.camera.xyz));
+  return 1.0 - smoothstep(PLANET_RADIUS + ${layerOf(plan).bottom}.0, PLANET_RADIUS + ${layerOf(plan).top}.0, length(frame.camera.xyz));
 }
 
 @fragment

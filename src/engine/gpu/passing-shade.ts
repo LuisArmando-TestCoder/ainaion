@@ -2,11 +2,13 @@
 import { distanceBetween, dot, normalize, type Vec3 } from '../math/vec3.ts';
 import { smoothstep } from '../math/smoothstep.ts';
 import { onWholeTexels, sunAxes } from '../world/sun-lens.ts';
+import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import type { CloudShell } from './cloudscape.ts';
 import type { FrameView } from './view.ts';
 import { DEPTH_FORMAT } from './scene-targets.ts';
 import { renderPipeline } from './late-pipeline.ts';
-import { CLOUD_SHADE_MAP_WGSL } from './shaders/cloud-shade.wgsl.ts';
+import { cloudShadeMapWgsl } from './shaders/cloud-shade.wgsl.ts';
 import { PASSING_SHADE } from './shaders/passing-shade-look.ts';
 
 const { meadow, clouds } = PASSING_SHADE;
@@ -59,11 +61,11 @@ export function hasSkyMoved(drawn: Sky | undefined, now: Sky): boolean {
   return distanceBetween(drawn.sun, now.sun) > sunTurns || distanceBetween(drawn.cloudDrift, now.cloudDrift) > drifts || Math.abs(drawn.cloudCoverage - now.cloudCoverage) > thickens;
 }
 
-export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView): CloudShadePass {
-  const module = device.createShaderModule({ label: 'cloud shade', code: CLOUD_SHADE_MAP_WGSL });
+export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise: CloudNoise, view: GPUTextureView, plan: PlanetPlan, shell: CloudShell | undefined): CloudShadePass {
+  const module = device.createShaderModule({ label: 'cloud shade', code: cloudShadeMapWgsl(plan) });
   const visibility = GPUShaderStage.FRAGMENT;
   const volume: GPUTextureBindingLayout = { sampleType: 'float', viewDimension: '3d' };
-  const layout = device.createBindGroupLayout({ label: 'cloud shade', entries: [{ binding: 0, visibility, buffer: { type: 'uniform' } }, { binding: 1, visibility, texture: volume }, { binding: 2, visibility, texture: volume }, { binding: 3, visibility, sampler: { type: 'filtering' } }] });
+  const layout = device.createBindGroupLayout({ label: 'cloud shade', entries: [{ binding: 0, visibility, buffer: { type: 'uniform' } }, { binding: 1, visibility, texture: volume }, { binding: 2, visibility, texture: volume }, { binding: 3, visibility, sampler: { type: 'filtering' } }, ...(shell ? [{ binding: 4, visibility, texture: volume }, { binding: 5, visibility, sampler: { type: 'filtering' as const } }] : [])] });
   const pipeline = renderPipeline(device, {
     label: 'cloud shade',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -74,7 +76,7 @@ export function createCloudShadePass(device: GPUDevice, frame: GPUBuffer, noise:
   const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
   const group = device.createBindGroup({
     layout,
-    entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }],
+    entries: [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: noise.shape.createView() }, { binding: 2, resource: noise.detail.createView() }, { binding: 3, resource: sampler }, ...(shell ? [{ binding: 4, resource: shell.view }, { binding: 5, resource: shell.sampler }] : [])],
   });
   let drawn: Sky | undefined;
   return (encoder, sky) => {

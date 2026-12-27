@@ -53,6 +53,8 @@
     "preview:whales": "node scripts/build-whale-preview.mjs",
     "preview:laboratory": "node scripts/build-laboratory.mjs",
     "preview:medusa": "node scripts/build-medusa-preview.mjs",
+    "preview:clouds": "node scripts/build-clouds-preview.mjs",
+    "shot:clouds": "node scripts/shoot-clouds.mjs",
     "shot:medusa": "node scripts/shoot-medusa.mjs",
     "shot:bats": "node scripts/shoot-bats.mjs",
     "shot:caves": "node scripts/shoot-caves.mjs",

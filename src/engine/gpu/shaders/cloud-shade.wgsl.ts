@@ -1,7 +1,8 @@
 /** @central Draws the shade of the clouds: each pixel is one sun ray, and holds how much of the sun is left after it crossed the cloud layer. */
 import { CLOUDS_WGSL } from './clouds.wgsl.ts';
+import { cloudscapeShadeWgsl } from './cloudscape.wgsl.ts';
 import { FRAME } from '../frame-layout.ts';
-import { PLANET } from '../../world/terrain-params.ts';
+import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { PASSING_SHADE } from './passing-shade-look.ts';
 import { RAY_SPHERE_WGSL } from './ray-sphere.wgsl.ts';
 import { COVER_WGSL } from './screen.wgsl.ts';
@@ -9,15 +10,15 @@ import { f } from './wgsl-values.ts';
 
 const { reach, pixels, steps, thickness } = PASSING_SHADE.clouds;
 
-export const CLOUD_SHADE_MAP_WGSL = `
+export const cloudShadeMapWgsl = ({ recipe: { shape, clouds } }: PlanetPlan): string => `
 ${FRAME.wgsl}
-const PLANET_RADIUS = ${f(PLANET.radius)};
+const PLANET_RADIUS = ${f(shape.radius)};
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var cloudShape: texture_3d<f32>;
 @group(0) @binding(2) var cloudDetail: texture_3d<f32>;
 @group(0) @binding(3) var cloudSampler: sampler;
 ${RAY_SPHERE_WGSL}
-${CLOUDS_WGSL}
+${clouds ? cloudscapeShadeWgsl(clouds, shape.radius) : CLOUDS_WGSL}
 ${COVER_WGSL}
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {

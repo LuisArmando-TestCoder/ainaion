@@ -1,6 +1,7 @@
 import type { PlanetPlan } from '../world/planet-recipe.ts';
 import type { AtmosphereLuts } from './atmosphere-luts.ts';
 import type { CloudNoise } from './cloud-noise.ts';
+import type { CloudShell } from './cloudscape.ts';
 import type { OcclusionPass } from './occlusion-pass.ts';
 import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
@@ -50,7 +51,7 @@ export function skySize(sceneSide: number): number {
   return Math.ceil(sceneSide / SKY_DOWNSCALE);
 }
 
-export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, rays: SunRays, fog: GPUTextureView, plan: PlanetPlan): CompositePass {
+export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass, frame: GPUBuffer, ripples: GPUBuffer, clouds: CloudNoise, luts: AtmosphereLuts, rays: SunRays, fog: GPUTextureView, plan: PlanetPlan, shell?: CloudShell): CompositePass {
   const visibility = GPUShaderStage.FRAGMENT;
   const sharedLayout: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility, buffer: { type: 'uniform' } },
@@ -60,7 +61,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
     { binding: 4, visibility, sampler: { type: 'filtering' } },
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
-  const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }, texture(8, '3d')] });
+  const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }, texture(8, '3d'), ...(shell ? [texture(9, '3d'), { binding: 10, visibility, sampler: { type: 'filtering' as const } }] : [])] });
   const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11)] });
   const filmLayout = device.createBindGroupLayout({ label: 'salt film', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), { binding: 10, visibility, texture: { sampleType: 'depth' } }] });
   const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): Late<GPURenderPipeline> => {
@@ -103,7 +104,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       space,
       skyGroup: device.createBindGroup({
         layout: skyLayout,
-        entries: [...shared(scene), { binding: 5, resource: clouds.shape.createView() }, { binding: 6, resource: clouds.detail.createView() }, { binding: 7, resource: cloudSampler }, { binding: 8, resource: fog }],
+        entries: [...shared(scene), { binding: 5, resource: clouds.shape.createView() }, { binding: 6, resource: clouds.detail.createView() }, { binding: 7, resource: cloudSampler }, { binding: 8, resource: fog }, ...(shell ? [{ binding: 9, resource: shell.view }, { binding: 10, resource: shell.sampler }] : [])],
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,

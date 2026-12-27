@@ -1,4 +1,6 @@
 import type { PlanetPlan } from '../src/engine/world/planet-recipe.ts';
+import { SUNSET_TOWERS } from '../src/engine/world/cloudscape.ts';
+import { cloudscapeLightWgsl } from '../src/engine/gpu/shaders/cloudscape.wgsl.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import { clueOnRoot } from '../src/engine/world/clues/clue-walls.ts';
 import { clueStoneWgsl } from '../src/engine/gpu/shaders/clue-stone.wgsl.ts';
@@ -50,7 +52,7 @@ import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { ALL_GRASS } from '../src/engine/world/sand-grass.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
-import { CLOUD_SHADE_MAP_WGSL } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
+import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
 import { fogWgsl } from '../src/engine/gpu/shaders/fog.wgsl.ts';
 import { lampLightWgsl } from '../src/engine/gpu/shaders/lamp-light.wgsl.ts';
 import { FLOWER_LAYOUT } from '../src/engine/gpu/flower-pass.ts';
@@ -103,6 +105,7 @@ import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts'
 import { terrainWgsl } from '../src/engine/gpu/shaders/terrain.wgsl.ts';
 
 const SEED = 7;
+const clouded = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, clouds: SUNSET_TOWERS } });
 const { rooms: ROOMS_PLANNED } = planRoots();
 
 export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> => ({
@@ -179,7 +182,11 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   forest: forestDrawWgsl(plan),
   'forest state': forestStateWgsl(plan),
   'tree cast': TREE_CAST_WGSL,
-  'cloud shade': CLOUD_SHADE_MAP_WGSL,
+  'cloud shade': cloudShadeMapWgsl(plan),
+  'cloudscape light': cloudscapeLightWgsl(SUNSET_TOWERS, plan.recipe.shape.radius),
+  'cloudscape sky': skyWgsl(clouded(plan)),
+  'cloudscape shade': cloudShadeMapWgsl(clouded(plan)),
+  'cloudscape composite': compositeWgsl(clouded(plan)),
   pits: pitWgsl(plan),
   portal: PORTAL_WGSL,
   mouth: MOUTH_WGSL,
