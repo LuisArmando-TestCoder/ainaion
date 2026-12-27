@@ -36,14 +36,14 @@ export const ROOTS_FRAME = defineStruct('RootsFrame', [
 ]);
 
 export const ROOTS_LOOK = {
-  stone: [0.082, 0.07, 0.07],
-  seam: [0.15, 0.125, 0.11],
-  moss: [0.036, 0.074, 0.03],
-  lawn: [0.066, 0.138, 0.034],
-  tips: [0.17, 0.27, 0.075],
+  stone: [0.058, 0.074, 0.086],
+  seam: [0.1, 0.132, 0.15],
+  moss: [0.024, 0.08, 0.042],
+  lawn: [0.036, 0.135, 0.052],
+  tips: [0.09, 0.27, 0.11],
   mossFrom: 0.38,
   mossTo: 0.72,
-  mist: { deep: [1.02, 0.7, 0.47], high: [0.4, 0.235, 0.2], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
+  mist: { deep: [0.74, 0.97, 1.06], high: [0.2, 0.34, 0.43], night: 0.1, moonlit: [0.42, 0.85, 1.15], metres: 175, thickens: 62, clearNear: 34, wisps: 0.75, wispMetres: 46 },
   light: [0.12, -0.62, 0.77],
   salt: { white: [0.98, 0.99, 1.04], plate: 1.7, ridge: 0.09, mirrors: [0.84, 0.995], wet: 0.6, seams: 70 },
   bank: { metres: 95, tall: 7, over: 165, colour: [0.5, 0.54, 0.58] },
