@@ -11,6 +11,7 @@ acrobatia
 actinium
 adde
 adjuta
+adjutar
 aere
 ainaion
 al
@@ -21,6 +22,7 @@ alimenta
 alimentar
 alimento
 alique
+alora
 alpha
 alte
 altere
@@ -32,11 +34,13 @@ ambe
 ambes
 ambular
 americium
+amico
 ancian
 ancora
 anellos
 anglese
 angulos
+anima
 anno
 annos
 ante
@@ -45,6 +49,7 @@ aperi
 aperir
 aperiva
 aperte
+appella
 appellar
 apporta
 approximate
@@ -52,6 +57,7 @@ aqua
 arbore
 arbores
 arde
+ardeva
 arena
 argento
 argon
@@ -69,6 +75,7 @@ asteroide
 atomic
 atomo
 atomos
+attaccava
 attende
 atterra
 atterrar
@@ -127,8 +134,10 @@ calme
 calor
 cambia
 cambiate
+cambiava
 cambio
 camera
+campo
 cannas
 canyon
 capta
@@ -204,7 +213,9 @@ corde
 corpore
 corrode
 costa
+creator
 creaturas
+crede
 crepusculo
 cresce
 creta
@@ -223,6 +234,7 @@ dar
 darmstadtium
 de
 debe
+debeva
 dece
 decide
 decollar
@@ -234,10 +246,12 @@ deposito
 descende
 descendite
 descension
+destruera
 detectores
 detra
 detrito
 deveni
+deveniva
 dextre
 dice
 die
@@ -301,6 +315,7 @@ extremitate
 face
 facer
 facerea
+facie
 facite
 fermium
 ferro
@@ -320,6 +335,7 @@ foco
 focos
 folios
 fonte
+foramine
 foras
 forma
 formation
@@ -367,6 +383,7 @@ hora
 horas
 horizontalmente
 horologios
+human
 humanos
 hydrogeno
 hypersalto
@@ -374,6 +391,7 @@ hyperspatio
 idea
 il
 illac
+ille
 illes
 illo
 illos
@@ -398,6 +416,7 @@ intra
 introductori
 inveloppa
 inviar
+inviava
 iodo
 iones
 ionisation
@@ -424,6 +443,7 @@ lanthano
 lasers
 lassa
 lassar
+lassava
 latere
 lawrencium
 le
@@ -434,6 +454,7 @@ leger
 legier
 lente
 lentes
+les
 leva
 levar
 libere
@@ -443,6 +464,7 @@ ligamines
 ligno
 linea
 lineas
+lingua
 liquide
 liquido
 lithium
@@ -457,8 +479,10 @@ luce
 lucer
 lumine
 luna
+lunas
 lutetium
 ma
+machina
 magnesium
 magnetes
 magnetic
@@ -484,6 +508,8 @@ medusas
 meitnerium
 melio
 memora
+memorar
+memoria
 mendeleev
 mendelevium
 menu
@@ -512,6 +538,7 @@ molle
 molybdeno
 monstrar
 montania
+mori
 moscovium
 motor
 motores
@@ -525,12 +552,15 @@ mundo
 mus
 muscose
 mutualmente
+nasce
+nasceva
 natrium
 natura
 natural
 nave
 naves
 nebula
+necuno
 negative
 nemo
 neodymium
@@ -541,6 +571,7 @@ netta
 neutrones
 newton
 nickel
+nigre
 nihil
 nihonium
 niobium
@@ -554,12 +585,15 @@ nominate
 nomine
 nomines
 non
+nove
 novo
 nubes
 nucleo
 nulle
 nunquam
 nutri
+oblida
+oblidate
 obra
 obras
 obscurava
@@ -592,10 +626,13 @@ palas
 palladium
 papiliones
 par
+pare
 pares
+parolas
 parte
 partes
 partir
+partira
 partite
 parve
 passa
@@ -607,6 +644,7 @@ pensava
 per
 percurrer
 perde
+perdeva
 perdite
 periodic
 permanente
@@ -627,6 +665,7 @@ pingite
 plan
 planator
 plantas
+plantava
 plasticos
 platino
 platte
@@ -656,6 +695,7 @@ prefere
 preferer
 preme
 prende
+presso
 prime
 primo
 pro
@@ -712,6 +752,7 @@ refresca
 reguardar
 regulas
 reimplacia
+religion
 remaneva
 remarca
 remo
@@ -752,6 +793,7 @@ salar
 salta
 saltar
 salto
+salva
 samarium
 sanctuario
 sanctuarios
@@ -765,6 +807,7 @@ scanners
 schermo
 schermos
 scintillas
+scopo
 scribite
 se
 seaborgium
@@ -892,13 +935,16 @@ verso
 verticalmente
 vertite
 vespere
+vetere
 via
+viage
 viagiava
 vias
 vice
 vices
 vide
 vider
+videva
 vidite
 violette
 vita
@@ -909,6 +955,7 @@ vivente
 volar
 volate
 vole
+voleva
 volumine
 vrikshavalliyam
 vulneres

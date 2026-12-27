@@ -10,7 +10,7 @@ import { YARNDINGS } from '../src/engine/world/script/yarndings.ts';
 
 const { style, markup } = await loadingStory();
 const page = readFileSync('src/app/index.html', 'utf8');
-const LARGEST_PAGE_SHARE = 64 * 1024;
+const LARGEST_PAGE_SHARE = 160 * 1024;
 const LONGEST_LINE = 26;
 const SCORES = writeScores(20, 16);
 

@@ -6,11 +6,11 @@ const NOTHING = 'nothing';
 const SIGN = 'sign';
 const LETTER = 'letter';
 
-const ARRIVES = { from: 0.3, to: 0.6 };
-const TURNS = { from: 1.1, to: 1.8 };
-const RELAPSES = { from: 2.52, to: 2.82 };
+const ARRIVES = { from: 0.2, to: 0.38 };
+const TURNS = { from: 0.7, to: 1.1 };
+const RELAPSES = { from: 1.6, to: 1.8 };
 const RELAPSE_SHARE = 0.4;
-const BLINK_SECONDS = { from: 0.034, to: 0.12 };
+const BLINK_SECONDS = { from: 0.034, to: 0.08 };
 
 const between = (rng, { from, to }) => from + (to - from) * rng();
 

@@ -9,8 +9,7 @@ import { recedingKeyframes } from './receding.mjs';
 const SEED = 20;
 const SCORES = 16;
 const STITCHES = 20;
-const JITTER_SECONDS = 0.07;
-const RISE_SECONDS = 1.4;
+const RISE_SECONDS = 1.1;
 const RISE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const FARTHEST_ROWS = LOADING_STORY.length - 1;
 
@@ -43,11 +42,9 @@ function linesOf(rng) {
     lettersOf(line).forEach((letter) => taught.add(letter));
     const cellOf = (letter) => {
       if (letter === ' ') return '<s></s>';
-      const starts = (index * LINE_SECONDS + JITTER_SECONDS * rng()).toFixed(2);
-      return `<i data-score="${scores.get(letter)}" style="--starts:${starts}s"><svg><use href="#sign-${letter}"/></svg><b>${letter}</b></i>`;
+      return `<i data-score="${scores.get(letter)}"><svg><use href="#sign-${letter}"/></svg><b>${letter}</b></i>`;
     };
-    const restsFrom = (index + 1) * LINE_SECONDS + RISE_SECONDS;
-    return `<p style="--rests-from:${restsFrom}s"><span>${[...line].map(cellOf).join('')}</span></p>`;
+    return `<p style="--begins:${index * LINE_SECONDS}s"><span>${[...line].map(cellOf).join('')}</span></p>`;
   });
 }
 
@@ -76,6 +73,6 @@ export async function loadingStory() {
   const look = (await readFile('src/app/loading-story.css', 'utf8')).trimEnd();
   return {
     style: `${look}\n${styleOf(writeScores(SEED, SCORES))}`,
-    markup: `<div id="story" tabindex="0" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--story-seconds:${STORY_SECONDS}s;--farthest:${FARTHEST_ROWS}"><svg>${signs}</svg><div><u></u>${linesOf(createRng(SEED)).join('')}</div></div>`,
+    markup: `<div id="story" tabindex="0" role="img" aria-label="${LOADING_STORY.join('. ')}" style="--cells:${widest};--line-seconds:${LINE_SECONDS}s;--rise-seconds:${RISE_SECONDS}s;--story-seconds:${STORY_SECONDS}s;--farthest:${FARTHEST_ROWS}"><svg>${signs}</svg><div><u></u>${linesOf(createRng(SEED)).join('')}</div></div>`,
   };
 }
