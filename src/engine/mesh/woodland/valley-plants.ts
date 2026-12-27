@@ -9,6 +9,8 @@ import { BARK } from './trees.ts';
 
 export const TINTS: Readonly<Record<'autumn' | 'conifer' | 'red' | 'green' | 'pink', readonly Paint[]>> = { autumn: [[0.3, 0.19, 0.035], [0.46, 0.21, 0.035], [0.48, 0.13, 0.025], [0.4, 0.075, 0.025], [0.27, 0.025, 0.035]], conifer: [[0.032, 0.066, 0.03], [0.048, 0.08, 0.034], [0.085, 0.105, 0.028]], red: [[0.5, 0.03, 0.05], [0.42, 0.05, 0.04]], green: [[0.09, 0.13, 0.025], [0.13, 0.14, 0.02]], pink: [[0.62, 0.16, 0.25], [0.55, 0.22, 0.24]] };
 
+export const PINE_TWIGS = { each: 34, long: 0.52, wide: 0.12, tilts: 1.2 } as const;
+
 export const picked = <T>(from: readonly T[], share: number): T => from[Math.max(0, Math.min(from.length - 1, Math.floor(share * from.length)))]!;
 export const toned = ([r, g, b]: Paint, by: number): Paint => [r * by, g * by, b * by];
 
@@ -75,10 +77,10 @@ export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: numbe
         const lean = add(add(bough(from + 0.5), scale(bough(from), -1)), scale(side, hand * reach * 0.34));
         parts.leaf({ at: bough(from), along: normalize(lean), normal: normalize(add([0, 1, 0], scale(side, dice() - 0.5))), long: reach * (hand ? 0.62 : 0.95), wide: reach * 0.3, paint: toned(paint, tone * (0.8 + 0.4 * dice())), open: hand ? 0.75 : 0.5, shape: 'blade', sways: 0.3 });
       });
-      else for (let twig = 0; twig < 34; twig++) {
-        const along = 0.12 + 0.88 * (twig / 34);
+      else for (let twig = 0; twig < PINE_TWIGS.each; twig++) {
+        const along = 0.12 + 0.88 * (twig / PINE_TWIGS.each);
         const hand = twig % 2 ? 1 : -1;
-        parts.leaf({ at: bough(along), along: normalize(add(scale(side, hand), add(scale(out, 0.9), [0, -0.35, 0]))), normal: normalize(add([0, 1, 0], scale(out, 0.3 * dice()))), long: reach * 0.42 * (1.15 - 0.75 * along), wide: 0.052, paint: toned(paint, tone * (0.85 + 0.3 * dice())), open: 0.25 + 0.7 * along * along, shape: 'blade', sways: 0.3 });
+        parts.leaf({ at: bough(along), along: normalize(add(scale(side, hand), add(scale(out, 0.9), [0, -0.35, 0]))), normal: normalize(add([0, 1, 0], scale(out, PINE_TWIGS.tilts * dice()))), long: reach * PINE_TWIGS.long * (1.15 - 0.75 * along), wide: PINE_TWIGS.wide, paint: toned(paint, tone * (0.85 + 0.3 * dice())), open: 0.25 + 0.7 * along * along, shape: 'blade', sways: 0.3 });
       }
     }
   },

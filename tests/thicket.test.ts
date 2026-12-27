@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
+import { BUSH_PAINTS } from '../src/engine/mesh/woodland/bushes.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
-import { MATTER, SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
+import { LEAF_FLOATS, MATTER, SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
 import { buildPlanet, createWoods, FIRST_PLANET, STORYBOOK_BIOMES, STORYBOOK_LAYERS, WORLD_SEED } from '../src/engine/world/index.ts';
-import { BUSHES, type BushName, risesAt, THICKETS } from '../src/engine/world/woodland/index.ts';
+import { BUSHES, type BushName, PINE_REACH, risesAt, THICKETS } from '../src/engine/world/woodland/index.ts';
 
 const FAR = 9;
 const NEIGHBOURS_WITHIN = 7;
+const REDDEST_BARK = 1.4;
+const PINE_TALL = 13;
 const { radius } = FIRST_PLANET.shape;
 const withoutThickets = Object.fromEntries(Object.entries(STORYBOOK_BIOMES).filter(([wood]) => wood !== 'flowering thicket'));
 const woodsOf = (biomes: NonNullable<typeof FIRST_PLANET.biomes>) => createWoods(buildPlanet(WORLD_SEED, { ...FIRST_PLANET, biomes, layers: STORYBOOK_LAYERS }), { isClear: () => true, pathMetres: () => FAR });
@@ -44,6 +47,19 @@ test('a thicket takes no place from what stands in the other woods', () => {
     const standing = (from: typeof woods) => from.plotsNear(up, NEIGHBOURS_WITHIN).flatMap((plot) => from.plotAt(plot, 'standing').plants).filter(({ kind }) => !isBush(kind));
     assert.deepEqual(standing(woods), standing(bare));
   });
+});
+
+test('the bark of a bush is the brown of wood, never brick red', () => {
+  const barks = Object.entries(BUSH_PAINTS).flatMap(([kind, paints]) => ('bark' in paints ? [{ kind, bark: paints.bark }] : []));
+  assert.ok(barks.length > 4);
+  barks.forEach(({ kind, bark: [red, green] }) => assert.ok(red / green < REDDEST_BARK, `${kind}: ${red / green}`));
+});
+
+test('a pine is clothed in needles, not a bare pole', () => {
+  const { models, leaves } = hurried(woodModelsPatiently());
+  const { firstLeaf, leaves: count } = models[WOOD_KINDS.indexOf('conifer') * WOOD_MODELS.variants]!;
+  const needles = Array.from({ length: count }, (_, leaf) => (firstLeaf + leaf) * LEAF_FLOATS).reduce((area, at) => area + leaves[at + 3]! * leaves[at + 7]!, 0);
+  assert.ok(needles > 6 * PINE_TALL * PINE_REACH, `${needles} square metres`);
 });
 
 test('the stems of a bush are cane, which yields to the being and clears the view of it', () => {
