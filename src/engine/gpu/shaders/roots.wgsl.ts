@@ -73,6 +73,7 @@ export const ROOTS_LOOK = {
   jove: VOLUNA_SKY,
   caveGlow: { colour: [0.42, 1.25, 0.82], softens: 7, until: 19 },
   underground: { dim: 0.32, lit: 3.4, day: 1.5 },
+  groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
   grass: { tall: 0.25, wide: 0.0062, widens: 0.13, apart: 0.17, blades: 7, seen: 80, whole: 7 },
 } as const;
 
@@ -592,6 +593,12 @@ fn ndcAt(at: vec4f) -> vec2f {
   return vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
 
+fn groundHaze(local: vec3f, metres: f32) -> f32 {
+  let lies = smoothstep(${f(GORGE.rim - 16)}, ${f(GORGE.rim - 9)}, local.y) * (1.0 - smoothstep(${f(GORGE.rim + ROOTS_LOOK.groundHaze.tall[0])}, ${f(GORGE.rim + ROOTS_LOOK.groundHaze.tall[1])}, local.y));
+  let drifts = 0.65 + 0.7 * grainAt(vec3f(local.x, frame.camera.w * 0.6, local.z) / ${f(ROOTS_LOOK.groundHaze.patch)});
+  return clamp(lies * drifts * smoothstep(${f(ROOTS_LOOK.groundHaze.from[0])}, ${f(ROOTS_LOOK.groundHaze.from[1])}, metres) * ${f(ROOTS_LOOK.groundHaze.most)}, 0.0, 1.0);
+}
+
 fn sunkenShare(way: vec3f, metres: f32) -> f32 {
   let there = roots.eye.xyz + way * metres;
   return (1.0 - smoothstep(0.12, 0.45, way.y)) * smoothstep(${f(GORGE.rim - 10)}, ${f(GORGE.rim - 70)}, there.y) * (1.0 - smoothstep(${f(GORGE.half + 40)}, ${f(GORGE.half + 110)}, abs(there.x))) * smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, there.z) * (1.0 - smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, there.z)) * (1.0 - smoothstep(${f(GORGE.half + 60)}, ${f(GORGE.half + 160)}, abs(roots.eye.x)));
@@ -781,7 +788,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     misted = mix(misted, bank.rgb, bank.a * smoothstep(0.0, ${f(EDGE.over)}, intoRoots) * overLand);
   }
   misted = mix(misted, mist.rgb, mist.a * overLand);
-  let seen = misted + raysThrough(direction, metres, jitter);
+  let seen = mix(misted, mistToward(way) * ${f(ROOTS_LOOK.groundHaze.light)}, groundHaze(local, metres) * overLand * (1.0 - aloft)) + raysThrough(direction, metres, jitter);
   let shines = clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0);
   let isFilm = saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   var finished = overSalt(mix(atMidnight(seen, direction, metres, false, isFilm), seen, shines), world, local, direction);
