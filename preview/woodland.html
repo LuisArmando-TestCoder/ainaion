@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storybook woods</title>
+<meta name="claude:search" content="A walk through three woods grown wholly by algorithm: a sunlit forest path with flowers, a golden valley of pines with a tiered waterfall and a rainbow, and a birdhouse city in dark misty pines. Pick a place, drag to look around, scroll to come nearer. Needs a browser with WebGPU; still pictures show without it.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500&family=Alegreya+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fdf6e6;--gold:#f0b45c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#14160f;color:var(--ink);font:16px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+canvas,img{position:fixed;inset:0;width:100%;height:100%}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+img{object-fit:cover;pointer-events:none}
+[hidden]{display:none}
+header{position:fixed;inset:0 0 auto;padding:18px 24px 40px;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline;justify-content:space-between;background:linear-gradient(#0f120acc,#0f120a00);pointer-events:none}
+h1{margin:0;font:500 clamp(30px,4.5vw,42px)/1.05 Alegreya,Georgia,serif}
+p{margin:0}
+nav{position:fixed;inset:auto 0 0;padding:44px 24px 18px;display:flex;gap:8px;overflow-x:auto;background:linear-gradient(#0f120a00,#0f120ad9)}
+a{flex:none;display:flex;align-items:center;min-height:44px;padding:6px 15px;border-radius:22px;background:#23281bd9;color:var(--ink);text-decoration:none;font-weight:700}
+a:hover{background:#3b442c}
+a[aria-current]{background:var(--gold);color:#251703}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+</style>
+</head>
+<body data-state="loading">
+<canvas></canvas>
+<img alt="" src="waterfall.jpg">
+<header><h1>Storybook woods</h1><p id="says">Waking up</p></header>
+<nav aria-label="Places"></nav>
+<script type="module">__BUNDLE__</script>
+</body>
+</html>

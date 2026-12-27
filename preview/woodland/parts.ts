@@ -1,0 +1,103 @@
+/** @central The two kinds of matter the wood study draws: leaves, which are one small folded blade set down many times, and solids, which are tubes, stones and boards baked into one mesh. */
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../src/engine/math/vec3.ts';
+
+export const LEAF_FLOATS = 16;
+export const SOLID_FLOATS = 12;
+export const MATTER = { bark: 0, stone: 1, soil: 2, board: 3, water: 4 } as const;
+export const SHAPE = { leaf: 0, blade: 1, petal: 2, spark: 3 } as const;
+
+export type Paint = readonly [number, number, number];
+
+export interface Leaf {
+  readonly at: Vec3;
+  readonly along: Vec3;
+  readonly normal: Vec3;
+  readonly long: number;
+  readonly wide: number;
+  readonly paint: Paint;
+  readonly open?: number;
+  readonly sways?: number;
+  readonly shape?: keyof typeof SHAPE;
+  readonly glow?: number;
+}
+
+export interface Parts {
+  readonly leaf: (leaf: Leaf) => void;
+  readonly tube: (points: readonly Vec3[], girthAt: (share: number, angle: number) => number, sides: number, paint: Paint, matter?: keyof typeof MATTER) => void;
+  readonly stone: (at: Vec3, reach: Vec3, turn: number, paint: Paint, lumps: (way: Vec3) => number) => void;
+  readonly board: (at: Vec3, along: Vec3, up: Vec3, size: Vec3, paint: Paint, glow?: number) => void;
+  readonly sheet: (columns: number, rows: number, at: (column: number, row: number) => Vec3, paint: (at: Vec3) => Paint, water?: { readonly foamAt: (column: number, row: number) => number }) => void;
+  readonly leaves: () => Float32Array<ArrayBuffer>;
+  readonly solids: () => { readonly corners: Float32Array<ArrayBuffer>; readonly triangles: Uint32Array<ArrayBuffer> };
+}
+
+const across = (way: Vec3): Vec3 => normalize(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+
+export function createParts(): Parts {
+  const leaves: number[] = [];
+  const corners: number[] = [];
+  const triangles: number[] = [];
+  const corner = (at: Vec3, normal: Vec3, paint: Paint, matter: number, round: number, along: number): number => corners.push(...at, matter, ...normal, round, ...paint, along) / SOLID_FLOATS - 1;
+  const face = (points: readonly Vec3[], normal: Vec3, paint: Paint, matter: number, glow: number): void => {
+    const [first, second, third, fourth] = points.map((at) => corner(at, normal, paint, matter, glow, 0)) as [number, number, number, number];
+    triangles.push(first, second, third, first, third, fourth);
+  };
+  return {
+    leaf: ({ at, along, normal, long, wide, paint, open = 1, sways = 0.3, shape = 'leaf', glow = 0 }) => leaves.push(...at, long, ...along, wide, ...normal, sways, ...paint, SHAPE[shape] + Math.min(0.99, glow > 0 ? glow : open * 0.99)),
+    tube: (points, girthAt, sides, paint, matter = 'bark') => {
+      let right = across(normalize(sub(points[1]!, points[0]!)));
+      let far = 0;
+      points.forEach((point, piece) => {
+        const way = normalize(sub(points[Math.min(points.length - 1, piece + 1)]!, points[Math.max(0, piece - 1)]!));
+        const flat = sub(right, scale(way, dot(right, way)));
+        right = length(flat) > 0.05 ? normalize(flat) : across(way);
+        const over = cross(way, right);
+        far += piece ? length(sub(point, points[piece - 1]!)) : 0;
+        for (let side = 0; side <= sides; side++) {
+          const angle = (side / sides) * 2 * Math.PI;
+          const out = add(scale(right, Math.cos(angle)), scale(over, Math.sin(angle)));
+          const here = corner(add(point, scale(out, girthAt(piece / (points.length - 1), angle))), out, paint, MATTER[matter], side / sides, far);
+          if (piece && side) triangles.push(here - sides - 2, here - sides - 1, here - 1, here - 1, here - sides - 1, here);
+        }
+      });
+    },
+    stone: (at, reach, turn, paint, lumps) => {
+      const [rows, columns] = [14, 22];
+      const place = (row: number, column: number): Vec3 => {
+        const [tilt, round] = [(row / rows) * Math.PI, (column / columns) * 2 * Math.PI];
+        const way: Vec3 = [Math.sin(tilt) * Math.cos(round), Math.cos(tilt), Math.sin(tilt) * Math.sin(round)];
+        const grown = lumps(way);
+        const [x, y, z] = [way[0] * reach[0] * grown, way[1] * reach[1] * grown, way[2] * reach[2] * grown];
+        return add(at, [x * Math.cos(turn) - z * Math.sin(turn), y, x * Math.sin(turn) + z * Math.cos(turn)]);
+      };
+      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+        const points = [place(row, column), place(row, column + 1), place(row + 1, column + 1), place(row + 1, column)];
+        const normal = cross(sub(points[2]!, points[0]!), sub(points[3]!, points[1]!));
+        if (length(normal) > 1e-9) face(points, scale(normalize(normal), dot(normal, sub(points[0]!, at)) < 0 ? -1 : 1), paint, MATTER.stone, 0);
+      }
+    },
+    board: (at, along, up, [long, tall, wide], paint, glow = 0) => {
+      const side = normalize(cross(along, up));
+      const axes = [scale(along, long / 2), scale(up, tall / 2), scale(side, wide / 2)] as const;
+      axes.forEach((out, axis) => [-1, 1].forEach((hand) => {
+        const [one, other] = [axes[(axis + 1) % 3]!, axes[(axis + 2) % 3]!];
+        const middle = add(at, scale(out, hand));
+        face([add(add(middle, one), other), add(sub(middle, one), other), sub(sub(middle, one), other), sub(add(middle, one), other)], normalize(scale(out, hand)), paint, MATTER.board, glow);
+      }));
+    },
+    sheet: (columns, rows, at, paint, water) => {
+      const first = corners.length / SOLID_FLOATS;
+      for (let row = 0; row <= rows; row++) for (let column = 0; column <= columns; column++) {
+        const here = at(column, row);
+        const normal = normalize(cross(sub(at(column, row + 1), at(column, row - 1)), sub(at(column + 1, row), at(column - 1, row))));
+        corner(here, normal, paint(here), water ? MATTER.water : MATTER.soil, water?.foamAt(column, row) ?? 0, row);
+        if (row && column) {
+          const index = first + row * (columns + 1) + column;
+          triangles.push(index, index - 1, index - columns - 1, index - 1, index - columns - 2, index - columns - 1);
+        }
+      }
+    },
+    leaves: () => Float32Array.from(leaves),
+    solids: () => ({ corners: Float32Array.from(corners), triangles: Uint32Array.from(triangles) }),
+  };
+}

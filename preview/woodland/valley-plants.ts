@@ -1,0 +1,80 @@
+/** @central The bodies of the valley's trees and shrubs, light enough to be drawn by the thousand: pines in whorls, autumn crowns that are either round or laid in flat tiers, and shrubs. Each body has a close and a far weight of leaves. */
+import { add, normalize, scale, type Vec3 } from '../../src/engine/math/vec3.ts';
+import { gradientNoise3 } from '../../src/engine/world/noise.ts';
+import type { Dice } from '../../src/engine/world/sanctuary-plan.ts';
+import type { Paint, Parts } from './parts.ts';
+import { GROW } from './plants.ts';
+import { BARK } from './trees.ts';
+
+export const TINTS: Readonly<Record<'autumn' | 'conifer' | 'red' | 'green' | 'pink', readonly Paint[]>> = { autumn: [[0.3, 0.19, 0.035], [0.46, 0.21, 0.035], [0.48, 0.13, 0.025], [0.4, 0.075, 0.025], [0.27, 0.025, 0.035]], conifer: [[0.032, 0.066, 0.03], [0.048, 0.08, 0.034], [0.085, 0.105, 0.028]], red: [[0.5, 0.03, 0.05], [0.42, 0.05, 0.04]], green: [[0.09, 0.13, 0.025], [0.13, 0.14, 0.02]], pink: [[0.62, 0.16, 0.25], [0.55, 0.22, 0.24]] };
+
+export const PINE_REACH = 1.9;
+
+export const picked = <T>(from: readonly T[], share: number): T => from[Math.max(0, Math.min(from.length - 1, Math.floor(share * from.length)))]!;
+export const toned = ([r, g, b]: Paint, by: number): Paint => [r * by, g * by, b * by];
+
+function roundCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): void {
+  const lobes = Array.from({ length: 6 }, (_, lobe): Vec3 => [Math.cos(lobe * 2.4) * wide * 0.52, (lobe / 5 - 0.35) * tall * 0.8, Math.sin(lobe * 2.4) * wide * 0.52]);
+  for (let index = 0; index < count; index++) {
+    const lobe = lobes[index % lobes.length]!;
+    const [turn, lift] = [dice() * 6.283, dice() * 1.8 - 0.8];
+    const flat = Math.sqrt(Math.max(0, 1 - lift * lift));
+    const out: Vec3 = [Math.cos(turn) * flat, lift, Math.sin(turn) * flat];
+    const spot = add(at, add(lobe, [out[0] * wide * 0.5, out[1] * tall * 0.36, out[2] * wide * 0.5]));
+    parts.leaf({ at: spot, along: normalize([out[0] + dice() - 0.5, dice() - 0.7, out[2] + dice() - 0.5]), normal: normalize([out[0] + dice() - 0.5, out[1] + 0.5, out[2] + dice() - 0.5]), long: long * (0.7 + 0.6 * dice()), wide: long * 0.62, paint: toned(paint, 0.7 + 0.6 * dice()), open: 0.35 + 0.6 * Math.max(0, 0.45 + 0.55 * lift) * (0.6 + 0.4 * dice()), sways: 0.5 });
+  }
+}
+
+function tieredCrown(parts: Parts, at: Vec3, wide: number, tall: number, count: number, long: number, paint: Paint, dice: Dice): void {
+  const tiers = Array.from({ length: 9 }, (_, tier) => {
+    const [share, turn] = [tier / 8, tier * 2.4 + dice()];
+    const out = wide * 0.45 * (1 - share * 0.8);
+    return { middle: add(at, [Math.cos(turn) * out, tall * (0.34 + 0.64 * share), Math.sin(turn) * out]), wide: wide * (0.62 - 0.36 * share) };
+  });
+  for (let index = 0; index < count; index++) {
+    const { middle, wide: reach } = tiers[index % tiers.length]!;
+    const [turn, far] = [dice() * 6.283, Math.sqrt(dice())];
+    const spot = add(middle, [Math.cos(turn) * far * reach, reach * 0.3 * (1 - far * far) * dice() - 0.12 * reach * far, Math.sin(turn) * far * reach]);
+    parts.leaf({ at: spot, along: normalize([Math.cos(turn), dice() * 0.5 - 0.5, Math.sin(turn)]), normal: normalize([dice() - 0.5, 1.2, dice() - 0.5]), long: long * (0.7 + 0.6 * dice()), wide: long * 0.62, paint: toned(paint, 0.7 + 0.6 * dice()), open: 0.45 + 0.5 * dice() * far, sways: 0.5 });
+  }
+}
+
+export const GROWN: Readonly<Record<string, (parts: Parts, at: Vec3, size: number, isClose: boolean, dice: Dice) => void>> = {
+  conifer: (parts, at, size, isClose, dice) => {
+    const [tall, paint] = [size * 13, picked(TINTS.conifer, dice())];
+    parts.tube([at, add(at, [0, tall * 0.5, 0]), add(at, [0, tall, 0])], (share) => 0.24 * size * (1.05 - share), 5, BARK);
+    const whorls = isClose ? 17 : 14;
+    for (let index = 0; index < whorls * 9; index++) {
+      const share = 0.07 + 0.92 * ((Math.floor(index / 9) + 0.6 * dice()) / whorls);
+      const turn = index * 2.399963;
+      const reach = PINE_REACH * size * (1 - share) ** 0.9 * (0.72 + 0.28 * dice());
+      const [out, side]: readonly [Vec3, Vec3] = [[Math.cos(turn), 0, Math.sin(turn)], [-Math.sin(turn), 0, Math.cos(turn)]];
+      const from = add(at, [0, share * tall, 0]);
+      const bough = (along: number): Vec3 => add(from, [out[0] * reach * along, reach * (0.12 * along - 0.5 * along * along), out[2] * reach * along]);
+      const tone = 0.7 + 0.6 * dice();
+      if (!isClose) [-1, 0, 1].forEach((hand) => {
+        const from = Math.abs(hand) * 0.22;
+        const lean = add(add(bough(from + 0.5), scale(bough(from), -1)), scale(side, hand * reach * 0.34));
+        parts.leaf({ at: bough(from), along: normalize(lean), normal: normalize(add([0, 1, 0], scale(side, dice() - 0.5))), long: reach * (hand ? 0.62 : 0.95), wide: reach * 0.17, paint: toned(paint, tone * (0.8 + 0.4 * dice())), open: hand ? 0.75 : 0.5, shape: 'blade', sways: 0.3 });
+      });
+      else for (let twig = 0; twig < 16; twig++) {
+        const along = 0.12 + 0.88 * (twig / 16);
+        const hand = twig % 2 ? 1 : -1;
+        parts.leaf({ at: bough(along), along: normalize(add(scale(side, hand), add(scale(out, 0.9), [0, -0.35, 0]))), normal: normalize(add([0, 1, 0], scale(out, 0.3 * dice()))), long: reach * 0.42 * (1.15 - 0.75 * along), wide: 0.075, paint: toned(paint, tone * (0.85 + 0.3 * dice())), open: 0.25 + 0.7 * along * along, shape: 'blade', sways: 0.3 });
+      }
+    }
+  },
+  autumn: (parts, at, size, isClose, dice) => {
+    const tall = size * 8.5;
+    const isTiered = dice() < 0.55;
+    parts.tube([at, add(at, [0.2, tall * 0.35, 0]), add(at, [0, tall * 0.75, 0.2])], (share) => 0.26 * size * (1.1 - share), 5, BARK);
+    const patch = 0.5 + 0.9 * gradientNoise3(at[0] / 26, 0.5, at[2] / 26, 44) + 0.35 * (dice() - 0.5);
+    const paint = picked(TINTS.autumn, Math.max(0, Math.min(0.99, patch)));
+    if (isTiered) tieredCrown(parts, at, size * 2.4, tall, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
+    else roundCrown(parts, add(at, [0, tall * 0.66, 0]), size * 2.45, size * 5, isClose ? 1900 : 190, isClose ? 0.23 : 0.8, paint, dice);
+  },
+  red: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.75, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.red, dice()), dice),
+  green: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.7, 0]), size * 1.1, size * 1.4, isClose ? 900 : 90, isClose ? 0.12 : 0.42, picked(TINTS.green, dice()), dice),
+  pink: (parts, at, size, isClose, dice) => roundCrown(parts, add(at, [0, size * 0.5, 0]), size * 0.8, size, isClose ? 600 : 60, isClose ? 0.1 : 0.34, picked(TINTS.pink, dice()), dice),
+  ivy: (parts, at, size, _, dice) => GROW.cover(parts, add(at, [0, 0.5 * size, 0]), 0.9, dice() * 6, dice),
+};

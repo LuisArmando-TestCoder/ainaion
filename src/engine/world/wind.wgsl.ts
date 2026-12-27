@@ -7,6 +7,14 @@ const f = (value: number): string => value.toFixed(5);
 const vec3 = (values: readonly number[]): string => `vec3f(${values.map(f).join(', ')})`;
 const ASIDE = cross(PREVAILING, [0, 1, 0]);
 
+export const WIND_WAVE_WGSL = `
+fn windWave(world: vec3f, seconds: f32) -> f32 {
+  let bow = sin(dot(world, ${vec3(ASIDE)}) * ${f(TURN / WIND_WAVES.asideMetres)} + seconds * 0.23);
+  let rolled = dot(world, ${vec3(PREVAILING)}) - seconds * ${f(WIND_WAVES.metresPerSecond)};
+  return 0.5 + 0.5 * sin(rolled * ${f(TURN / WIND_WAVES.metres)} + ${f(WIND_WAVES.bows)} * bow);
+}
+`;
+
 export const WIND_WGSL = `
 const WIND_CELLS = ${WIND.cells};
 const WIND_MIDDLE = ${WIND_MIDDLE.toFixed(1)};
@@ -36,12 +44,7 @@ fn windOver(world: vec3f) -> vec3f {
   return east * flow.x + cross(frame.windCentre.xyz, east) * flow.y;
 }
 
-fn windWave(world: vec3f, seconds: f32) -> f32 {
-  let bow = sin(dot(world, ${vec3(ASIDE)}) * ${f(TURN / WIND_WAVES.asideMetres)} + seconds * 0.23);
-  let rolled = dot(world, ${vec3(PREVAILING)}) - seconds * ${f(WIND_WAVES.metresPerSecond)};
-  return 0.5 + 0.5 * sin(rolled * ${f(TURN / WIND_WAVES.metres)} + ${f(WIND_WAVES.bows)} * bow);
-}
-
+${WIND_WAVE_WGSL}
 fn windBend(speed: f32) -> f32 {
   return speed / (speed + WIND_FLATTENING);
 }
