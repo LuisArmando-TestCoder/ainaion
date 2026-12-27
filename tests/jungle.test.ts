@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { growJunglePlant } from '../src/engine/mesh/roots/jungle-plants.ts';
-import { sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
+import { JUNGLE_ROW_FLOATS, sowJunglePatiently } from '../src/engine/mesh/roots/jungle-sown.ts';
+import { apartBy, roomBetween } from '../src/engine/world/plant-spacing.ts';
 import { JUNGLE, JUNGLE_KINDS, JUNGLE_LAND, layTrunks, plainAt, planRoots, SALAR, saltShare, shapeRoots } from '../src/engine/world/index.ts';
 import type { Spot } from '../src/engine/world/roots/root-plan.ts';
 
@@ -57,4 +58,15 @@ test('the salt lies level under its film', () => {
   for (const [x, z] of [[300, 460], [380, 520], [420, 700]] as const) {
     assert.ok(stone(x, SALAR.level - 1, z) > 0 && stone(x, SALAR.level + 1, z) < 0);
   }
+});
+
+test('no plant of the jungle grows through another', () => {
+  const plants = jungle.runs.flatMap(({ kind, first, count }) => Array.from({ length: count }, (_, index) => {
+    const at = (first + index) * JUNGLE_ROW_FLOATS;
+    const [x, y, z, size] = [jungle.rows[at]!, jungle.rows[at + 1]!, jungle.rows[at + 2]!, jungle.rows[at + 4]!];
+    const { stem, spread, from, to } = JUNGLE[kind].room;
+    return { spot: [x, y, z] as const, room: { stem: stem * size, spread: spread * size, from: from * size, to: to * size } };
+  }));
+  assert.ok(plants.length > 200);
+  plants.forEach((plant, index) => plants.slice(index + 1).forEach((other) => assert.ok(apartBy(plant.spot, other.spot) >= roomBetween(plant.room, other.room) - 1e-3)));
 });
