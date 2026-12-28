@@ -2,7 +2,7 @@
 import type { CaveShapeName } from './cave-look.ts';
 import { type CavePlan, type CaveTunnel, lookOf, metresToAxis, restLook, type Spot, spotIn } from './cave-plan.ts';
 import { CAVE_MOUTH, mouthAir, mouthRock } from './cave-mouth.ts';
-import { fbm3, gradientNoise3, smoothstep } from '../noise.ts';
+import { fbm3, gradientNoise3, smoothMax, smoothMin, smoothstep } from '../noise.ts';
 
 export const CAVE_ROCK = {
   bucket: 6,
@@ -146,13 +146,6 @@ export interface CaveShape {
   readonly wall: (column: CaveColumn, y: number) => number;
   readonly rock: (column: CaveColumn, y: number) => number;
 }
-
-function smoothMin(a: number, b: number, melts: number): number {
-  const near = Math.max(0, melts - Math.abs(a - b)) / melts;
-  return Math.min(a, b) - near * near * melts * 0.25;
-}
-
-const smoothMax = (a: number, b: number, melts: number): number => -smoothMin(-a, -b, melts);
 
 function sectionWall(section: Section, y: number): number {
   const waist = section.height * section.waist;

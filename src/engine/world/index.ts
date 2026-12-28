@@ -3,6 +3,7 @@ export * from './atmosphere.ts';
 export * from './biome.ts';
 export * from './snowfall.ts';
 export * from './cube-sphere.ts';
+export * from './density/index.ts';
 export * from './dug-volume.ts';
 export * from './footprint.ts';
 export * from './giant-print.ts';

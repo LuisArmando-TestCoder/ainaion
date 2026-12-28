@@ -5,6 +5,8 @@ import { saltShare } from './salar.ts';
 import { fbm3, gradientNoise3, smoothMax, smoothMin } from '../noise.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { RIFT, riftAir, riftIntoRoots } from './rift.ts';
+import { riftAdditions } from './rift-additions.ts';
+import { densityField } from '../density/density-field.ts';
 import { CAVE_MOUTH, mouthRock } from '../cave/cave-mouth.ts';
 import { GREAT_CAVE, greatAir } from './great-cave.ts';
 import { hollowed } from './hollow.ts';
@@ -175,5 +177,6 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
     const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
     return wild === 0 ? level : level + (roughStone(x, y, z) - level) * wild;
   };
-  return { plan, bounds, stone };
+  const { density } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, ...riftAdditions() });
+  return { plan, bounds, stone: density };
 }
