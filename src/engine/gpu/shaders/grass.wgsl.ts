@@ -419,8 +419,8 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;
 ${dress.clumped ? `  let along = dot(normalize(in.strand.xyz), normalize(sun + view));
-  let across = max(1.0 - along * along, 0.0);
-  let silk = (${f(M.sheen)} * pow(across, ${f(M.sheenTight)}) + ${f(M.gloss)} * pow(across, ${f(M.glossTight)})) * rise * rise * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};` : '  let silk = vec3f(0.0);'}
+  let across = 1.0 - along * along;
+  let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) + ${f(M.gloss)} * pow(max(across, 0.0), ${f(M.glossTight)})) * rise * rise * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};` : '  let silk = vec3f(0.0);'}
   let color = albedo * (sunLight * (wrap + translucency + glint) + ambient) + sunLight * silk * (0.25 + 0.75 * albedo);
   return vec4f(color, 1.0);
 }
