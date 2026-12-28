@@ -2,7 +2,7 @@
 import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BLOT_PART } from '../../mesh/wildflower-mesh.ts';
 import { linearOf } from '../../world/colour.ts';
-import { FEWEST_PETALS, FLOWER_FORMS, PETAL_TEXTURES, REVEALED, type Wildflower } from '../../world/wildflowers.ts';
+import { FEWEST_PETALS, FLOWER_FORMS, type FlowerField, PETAL_TEXTURES, type Wildflower } from '../../world/wildflowers.ts';
 import { f } from './wgsl-values.ts';
 
 const vec4 = (values: readonly number[]): string => `vec4f(${values.map(f).join(', ')})`;
@@ -11,9 +11,9 @@ const paint = (hex: string, last: number): string => vec4([...linearOf(hex), las
 const kindWgsl = ({ petals, long, wide, widestAt, cup, form, stem, petal, texture, tip, layers, heart, heartShare }: Wildflower): string =>
   `Wildflower(${vec4([petals, long, wide, widestAt])}, ${vec4([cup, FLOWER_FORMS.indexOf(form), ...stem])}, ${paint(petal, PETAL_TEXTURES.indexOf(texture))}, ${paint(tip, layers)}, ${paint(heart, heartShare)})`;
 
-export const REVEALED_WGSL = `
+export const revealedWgsl = (revealed: FlowerField['revealed']): string => `
 fn revealedShare(away: f32) -> f32 {
-  return min(pow(max(${f(REVEALED.within)} / max(away, ${f(REVEALED.within)}), 0.0), ${f(REVEALED.falls)}), 1.0);
+  return min(pow(max(${f(revealed.within)} / max(away, ${f(revealed.within)}), 0.0), ${f(revealed.falls)}), 1.0);
 }
 `;
 

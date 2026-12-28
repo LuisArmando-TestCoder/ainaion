@@ -47,6 +47,7 @@ export interface Deck {
   readonly across: readonly Vec3[];
   readonly half: number;
   readonly isStepped: boolean;
+  readonly isMeadow?: boolean;
   readonly keeps: { readonly right: readonly boolean[]; readonly left: readonly boolean[]; readonly start: boolean; readonly end: boolean };
   readonly sways: number;
 }

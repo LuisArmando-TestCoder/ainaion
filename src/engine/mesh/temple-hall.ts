@@ -1,5 +1,6 @@
-/** @central The inside of the great hall as triangles, in hall space: a brick floor, painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar where the white giant stands in gold between two golden spheres, like the stone spheres of Costa Rica, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. Timbers that cross never share a height, or they flicker where they meet; `tests/temple-ceiling.test.ts` looks up from the floor and the galleries and fails when two faces lie in one place or a timber is open from below. */
+/** @central The inside of the great hall as triangles, in hall space: a floor of flowering prairie (world/temple-meadow.ts), painted walls behind red columns, a gallery on three sides with two flights that lead to it, stacked brackets under painted beams, a coffered ceiling open in the middle to a high well and its wooden dome, lamps and grilles with the stepped lines of the twenties, the altar where the white giant stands in gold between two golden spheres, like the stone spheres of Costa Rica, benches at the windows, and what monks use there every day. It is made in steps, one part at a time, so that walking up to the temple never stalls the picture. HALL_THINGS holds where the small things stand. Timbers that cross never share a height, or they flicker where they meet; `tests/temple-ceiling.test.ts` looks up from the floor and the galleries and fails when two faces lie in one place or a timber is open from below. */
 import { add, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import { HALL_FLOOR_THINGS } from '../world/hall-floor-things.ts';
 import { isGlazed, SHRINE } from '../world/shrine.ts';
 import type { Drape } from '../world/hangings.ts';
 import { altarGiant, type GiantSkin } from './giant-statue.ts';
@@ -14,9 +15,9 @@ export const HALL_THINGS = {
   beam: { low: 9.2, tall: 0.55, half: 0.2 },
   ribs: { front: 0.12, side: 0.11, clear: 0.02 },
   brackets: { front: 9.27, side: 9.26 },
-  ledge: { beam: 0.1, gold: 0.13 },
-  posts: { side: [-9.2, -5.55, -1.85, 1.85, 5.55, 9.2], across: [-12.2, -7.5, -2.5, 2.5, 7.5, 12.2], reach: 0.24 },
-  props: { front: [-7.2, -3, 3.1, 6.45], side: [-6.6, -2.6, 2.6, 6.6] },
+  ledge: { beam: 0.1, gold: HALL_FLOOR_THINGS.edge },
+  posts: HALL_FLOOR_THINGS.posts,
+  props: HALL_FLOOR_THINGS.props,
   candles: [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4],
   domeRings: 9,
 } as const;
@@ -48,7 +49,7 @@ function brackets(works: Works, front: number, side: number, low: number): void 
 }
 
 function room(works: Works): void {
-  quad(works, [[-hall.front, 0, -hall.side], [hall.front + hall.wall + 0.3, 0, -hall.side], [hall.front + hall.wall + 0.3, 0, hall.side], [-hall.front, 0, hall.side]], WORK_PAINT.brick, 'brick', [0, 1, 0]);
+  quad(works, [[-hall.front, 0, -hall.side], [hall.front + hall.wall + 0.3, 0, -hall.side], [hall.front + hall.wall + 0.3, 0, hall.side], [-hall.front, 0, hall.side]], WORK_PAINT.deck, 'meadow', [0, 1, 0]);
   for (const wall of wallsOf(inHall)) {
     const { at, inner, half, panes, isLow, isFront } = wall;
     const inward = sub(at(0, 0, 0), at(1, 0, 0));
@@ -109,7 +110,7 @@ function galleries(works: Works): void {
   const { level, thick, front, side, rail } = gallery;
   const under = level - thick;
   const floor = (f0: number, f1: number, s0: number, s1: number): void => {
-    quad(works, [[f0, level, s0], [f1, level, s0], [f1, level, s1], [f0, level, s1]], WORK_PAINT.timber, 'wood', [0, 1, 0]);
+    quad(works, [[f0, level, s0], [f1, level, s0], [f1, level, s1], [f0, level, s1]], WORK_PAINT.deck, 'meadow', [0, 1, 0]);
     quad(works, [[f0, under, s0], [f1, under, s0], [f1, under, s1], [f0, under, s1]], WORK_PAINT.green, 'coffer', [0, -1, 0]);
   };
   floor(front, hall.front + hall.wall, -hall.side, hall.side);
@@ -147,7 +148,7 @@ function flights(works: Works, sign: number): void {
     for (const [side, facing] of [[near, -1], [far, 1]] as const) quad(works, [[a, 0, side], [b, 0, side], [b, top, side], [a, top, side]], WORK_PAINT.oxblood, 'lacquer', [0, 0, facing]);
   }
   block(works, inHall, { at: [(to + landing) / 2, 0, sign * (inner + outer) * 0.5], half: [(landing - to) / 2, (outer - inner) / 2], tall: gallery.level }, WORK_PAINT.oxblood, 'lacquer');
-  quad(works, [[to, gallery.level + 0.004, near], [landing, gallery.level + 0.004, near], [landing, gallery.level + 0.004, far], [to, gallery.level + 0.004, far]], WORK_PAINT.timber, 'wood', [0, 1, 0]);
+  quad(works, [[to, gallery.level + 0.004, near], [landing, gallery.level + 0.004, near], [landing, gallery.level + 0.004, far], [to, gallery.level + 0.004, far]], WORK_PAINT.deck, 'meadow', [0, 1, 0]);
   railing(works, inHall, [from, 0.1, sign * (inner - 0.05)], [to, gallery.level, sign * (inner - 0.05)]);
   railing(works, inHall, [to, gallery.level, sign * (inner - 0.05)], [landing, gallery.level, sign * (inner - 0.05)]);
   railing(works, inHall, [landing + 0.05, gallery.level, sign * inner], [landing + 0.05, gallery.level, sign * outer]);

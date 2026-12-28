@@ -13,7 +13,7 @@ export const DRAWING_LIMITS = {
   evening: { points: 4.8e6, passes: 49 },
   stairs: { points: 1.2e6, passes: 40, hour: 'noon' },
   mountain: { points: 2.9e6, passes: 39 },
-  temple: { points: 3e6, passes: 43 },
+  temple: { points: 3.2e6, passes: 43 },
   sierra: { points: 2e6, passes: 38 },
   cave: { points: 2e6, passes: 40, zoom: 1, opens: 'roots' },
   jungle: { points: 7e6, passes: 24, zoom: 1, opens: 'roots' },

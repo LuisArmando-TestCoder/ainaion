@@ -118,7 +118,7 @@ export function mossTufts(temple: Temple): readonly Tuft[] {
     if (data[index * 3 * WORK_VERTEX_FLOATS + 4]! < 0.55 || data[index * 3 * WORK_VERTEX_FLOATS + 1]! > TEMPLE_MOSS.highest) continue;
     const matter = matterOf(data[index * 3 * WORK_VERTEX_FLOATS + 9]!);
     const isRoof = matter === 'bark';
-    if (left[isRoof ? 'roof' : 'ground'] <= 0 || !(isRoof || matter === 'stone' || matter === 'paving' || matter === 'planks')) continue;
+    if (left[isRoof ? 'roof' : 'ground'] <= 0 || !(isRoof || matter === 'stone' || matter === 'paving' || matter === 'planks' || matter === 'meadow')) continue;
     if (data[index * 3 * WORK_VERTEX_FLOATS + 4]! < 0.95 && !isRoof) continue;
     const [a, b, c] = [cornerOf(index, 0), cornerOf(index, 1), cornerOf(index, 2)];
     const [u, v] = [Math.sqrt(chance(turn, 1)), chance(turn, 2)];

@@ -22,6 +22,8 @@ const CORNER_SQUEEZE = Math.SQRT2;
 const ROOM_FOR_CHANCE = 1.03;
 const RINGS = 200;
 
+export type Soil = 'open land' | 'temple floors';
+
 export interface Thinning {
   readonly from: number;
   readonly to: number;

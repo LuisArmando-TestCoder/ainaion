@@ -2,7 +2,7 @@ import { THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { type BladePaint, SUNNY_MEADOW, TURF } from '../../world/meadow-paint.ts';
 import { isOpenWgsl, type PlanetPlan, type Reading } from '../../world/planet-recipe.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
-import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-field.ts';
+import { GRASS, type GrassLayer, type GrassLayout, type Soil } from '../../world/grass-field.ts';
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
@@ -19,6 +19,9 @@ import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
+import { HALL_PLANT_LIGHT_WGSL } from './hall-plant-light.wgsl.ts';
+import { TEMPLE_BED_WGSL } from './temple-bed.wgsl.ts';
+import { TEMPLE_MEADOW } from '../../world/temple-meadow.ts';
 import { skyLeftWgsl, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 
 export const BLADE_SEGMENTS = 4;
@@ -126,9 +129,91 @@ const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }:
   }
 ` : '');
 
-export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
+interface Sowing {
+  readonly storeys: number;
+  readonly bed: string;
+  readonly isLeftOut: string;
+  readonly root: string;
+  readonly under: string;
+  readonly ground: string;
+  readonly grows: string;
+  readonly lush: string;
+}
+
+const sowingOn = (soil: Soil, plan: PlanetPlan, layer: GrassLayer): Sowing => (soil === 'temple floors'
+  ? {
+    storeys: TEMPLE_MEADOW.storeys,
+    bed: TEMPLE_BED_WGSL,
+    isLeftOut: `  let bed = bedAt(direction, storey, ${f(layer.width * 0.4)});
+  if (bed.x <= 0.0) {
+    return;
+  }`,
+    root: 'direction * bed.x',
+    under: '',
+    ground: `  let broad = direction;
+  let biome = Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+  let wild = vec3f(0.0);
+  let turf = 1.0;`,
+    grows: '1.0',
+    lush: ' * bed.y',
+  }
+  : {
+    storeys: 1,
+    bed: '',
+    isLeftOut: `  let tended = gardenAt(direction * PLANET_RADIUS).x;
+  if (tended != GARDEN_OUTSIDE && tended != GARDEN_LAWN) {
+    return;
+  }`,
+    root: 'groundPoint(direction)',
+    under: ` || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(plan.recipe.growsOverSea)}${isOpenWgsl(plan, 'direction')}`,
+    ground: `  let broad = broadNormal(root);
+  let biome = biomeAt(root, broad);
+  let wild = wildTurfOn(direction, biome.rock - biome.kept, biome.snow, biome.sand, 1.0 - dot(broad, direction), length(root) - PLANET_RADIUS) * smoothstep(0.05, 0.5, groundMapAt(direction).y);
+  let turf = biome.meadow + wildShare(wild);`,
+    grows: `smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, ${layer.isSpared ? 'biome.meadow' : 'turf'}) * bladesOn(untrodden(direction, pathMetresAt(direction, away)))`,
+    lush: '',
+  });
+
+interface Weather {
+  readonly light: string;
+  readonly air: string;
+  readonly sunned: string;
+  readonly sky: string;
+  readonly haze: { readonly carried: string; readonly worked: string; readonly seen: string };
+}
+
+const weatherOn = (soil: Soil): Weather => {
+  const open = { sunned: 'sunLightAt(root, frame.sun.xyz, frame.sun.w) * blade.look.w * passingShade(world, frame.sun.xyz)', sky: 'skyOver(root, blade.ground.xyz)' };
+  if (soil === 'open land') return { light: '', air: 'windOver(root)', ...open, haze: { carried: '', worked: '', seen: '' } };
+  return {
+    light: `${HALL_PLANT_LIGHT_WGSL}
+fn sunOnBlade(root: vec3f, world: vec3f, standing: f32) -> vec3f {
+  let p = hallPointOf(world);
+  if (isIndoors(p)) {
+    return shaftOnPlant(p, world);
+  }
+  return sunLightAt(root, frame.sun.xyz, frame.sun.w) * standing * passingShade(world, frame.sun.xyz);
+}
+
+fn skyOnBlade(root: vec3f, ground: vec3f) -> vec3f {
+  let p = hallPointOf(root);
+  if (isIndoors(p)) {
+    return roomLight(p);
+  }
+  return skyOver(root, ground);
+}
+`,
+    air: 'windOver(root) * breezeAt(root)',
+    sunned: 'sunOnBlade(root, world, blade.look.w)',
+    sky: 'skyOnBlade(root, blade.ground.xyz)',
+    haze: { carried: '\n  @location(11) haze: vec3f,', worked: '\n  out.haze = hazeBefore(world, fract(blade.ground.w * 3.7));', seen: ' + in.haze' },
+  };
+};
+
+export function grassScatterWgsl(plan: PlanetPlan, layout: GrassLayout, soil: Soil = 'open land'): string {
   const { layer } = layout;
   const dress = dressOf(plan);
+  const sowing = sowingOn(soil, plan, layer);
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
@@ -143,6 +228,7 @@ ${WILD_TURF_WGSL}
 ${stripedEarthWgsl(plan.recipe)}
 ${SILK_WGSL}
 ${BLADE_STRUCT}
+${sowing.bed}
 @group(1) @binding(0) var<uniform> params: GrassParams;
 @group(1) @binding(1) var<storage, read_write> blades: array<Blade, ${layout.maxBlades}>;
 @group(1) @binding(2) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
@@ -177,8 +263,7 @@ fn clumpAt(root: vec3f) -> vec2f {
   return vec2f(unitOf(chosen >> 5u), unitOf(chosen >> 14u));
 }
 
-@compute @workgroup_size(64)
-fn scatter(@builtin(global_invocation_id) id: vec3u) {
+fn sow(id: vec3u, storey: u32) {
   let perPatch = PATCH_SIDE * PATCH_SIDE;
   let patchIndex = id.x / perPatch;
   if (patchIndex >= u32(params.reference.w)) {
@@ -195,24 +280,18 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   if (dominantFace(direction) != face) {
     return;
   }
-  let tended = gardenAt(direction * PLANET_RADIUS).x;
-  if (tended != GARDEN_OUTSIDE && tended != GARDEN_LAWN) {
-    return;
-  }
+${sowing.isLeftOut}
   let traits = hash3(vec3i(cell, tile.x), SEED + 41u + SALT);
   let looks = hash3(vec3i(cell, tile.x), SEED + 42u + SALT);
   let rank = min(unitOf(looks >> 16u), 0.9999);
   let reference = params.reference.xyz;
-  let root = groundPoint(direction);
+  let root = ${sowing.root};
   let away = distance(root, reference);
-  if (away > FADED_BY * ${reachesWgsl(layer)} + SNAP || away < INNER * ${DRAWN_IN} || rank > scatteredShare(away) || length(root) - PLANET_RADIUS < SEA_LEVEL + ${f(plan.recipe.growsOverSea)}${isOpenWgsl(plan, 'direction')}) {
+  if (away > FADED_BY * ${reachesWgsl(layer)} + SNAP || away < INNER * ${DRAWN_IN} || rank > scatteredShare(away)${sowing.under}) {
     return;
   }
-  let broad = broadNormal(root);
-  let biome = biomeAt(root, broad);
-  let wild = wildTurfOn(direction, biome.rock - biome.kept, biome.snow, biome.sand, 1.0 - dot(broad, direction), length(root) - PLANET_RADIUS) * smoothstep(0.05, 0.5, groundMapAt(direction).y);
-  let turf = biome.meadow + wildShare(wild);
-  if (unitOf(traits) > smoothstep(${TURF.rootsIn[0]}, ${TURF.rootsIn[1]}, ${layer.isSpared ? 'biome.meadow' : 'turf'}) * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(layer)}) {
+${sowing.ground}
+  if (unitOf(traits) > ${sowing.grows} * ${sharedOutWgsl(layer)}) {
     return;
   }
   var shadow = 0.0;
@@ -231,15 +310,23 @@ ${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
   let lie = silkLie(flat, direction, broad);
   let comb = vec4f(combedWay(flat, direction) * mix(${f(M.combs[0])}, ${f(M.combs[1])}, lie.mound), lie.shade);
   let heaped = mix(${f(M.moundTall[0])}, ${f(M.moundTall[1])}, lie.mound);
-  let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped;
+  let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped${sowing.lush};
   let turn = fract(clump.x + (unitOf(looks) - 0.5) * ${f(1 - M.clumpRules)} * 2.0) * 2.0 * PI;
   let facing = turn + floor(rank * ${f(GRASS.ranks)}) * 2.0 * PI;
   blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), shadow), comb);
 }
+
+@compute @workgroup_size(64)
+fn scatter(@builtin(global_invocation_id) id: vec3u) {
+  for (var storey = 0u; storey < ${sowing.storeys}u; storey++) {
+    sow(id, storey);
+  }
+}
 `;
 }
 
-export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout): string {
+export function grassDrawWgsl(plan: PlanetPlan, layout: GrassLayout, soil: Soil = 'open land'): string {
+  const weather = weatherOn(soil);
   const { layer } = layout;
   const dress = dressOf(plan);
   const clumped = layer.tufts > 1;
@@ -279,7 +366,7 @@ struct BladeOut {
   @location(7) lean: vec4f,
   @location(8) strand: vec4f,
   @location(9) sunned: vec3f,
-  @location(10) @interpolate(flat) sky: vec3f,
+  @location(10) @interpolate(flat) sky: vec3f,${weather.haze.carried}
 }
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
@@ -291,6 +378,7 @@ fn skyOver(root: vec3f, ground: vec3f) -> vec3f {
   return skyAmbient(ground, frame.sun.xyz)${skyLeftWgsl(plan.recipe, 'root')};
 }
 
+${weather.light}
 fn gustOf(flow: vec3f) -> f32 {
   let calm = max(frame.windCentre.w, 0.5);
   return clamp((length(flow) - calm) / calm, 0.0, 1.0);
@@ -351,7 +439,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let side = select(select(-0.5, 0.5, (corner & 1u) == 1u), 0.0, tip);
   let east = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.9), up));
   let north = cross(up, east);
-  let flow = tangentPart(windOver(root), up);
+  let flow = tangentPart(${weather.air}, up);
   let toCamera = tangentPart(frame.camera.xyz - root, up);
   let turned = east * cos(blade.ground.w) + north * sin(blade.ground.w);
   let facing = ${clumped ? 'cardFacing(cross(up, toCamera), turned, dot(toEye, up))' : 'turned'};
@@ -376,8 +464,8 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   out.normal = normal;
   out.ground = blade.ground.xyz;
   out.look = blade.look.rgb;
-  out.sunned = sunLightAt(root, frame.sun.xyz, frame.sun.w) * blade.look.w * passingShade(world, frame.sun.xyz);
-  out.sky = skyOver(root, blade.ground.xyz);
+  out.sunned = ${weather.sunned};
+  out.sky = ${weather.sky};${weather.haze.worked}
   out.height = level;
   out.fade = fade;
   out.card = vec3f(side, level, blade.ground.w);
@@ -420,7 +508,7 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let gloss = pow(max(across, 0.0), ${f(M.glossTight)}) * rise * rise;
   let moonlit = ${f(M.moonSheen)} * gloss * moonUp * smoothstep(0.0, 0.2, dot(in.ground, moon));
   let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};
-  let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo);
+  let color = albedo * (sunLight * (wrap + translucency + glint) + ambient * byNight * (1.0 + moonlit)) + sunLight * silk * (0.25 + 0.75 * albedo)${weather.haze.seen};
   return vec4f(color, 1.0);
 }
 `;

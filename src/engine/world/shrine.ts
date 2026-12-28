@@ -166,7 +166,7 @@ export function hallDecks(shrine: Shrine): readonly Deck[] {
     const local = Array.from({ length: strides + 1 }, (_, index) => add(from, scale(sub(to, from), index / strides)));
     const turned = (v: Vec3): Vec3 => add(scale(shrine.front, v[0]), scale(shrine.side, v[2]));
     const middles = local.slice(1).map((at, index) => scale(add(at, local[index]!), 0.5));
-    return { kind: 'landing', at: local.map((at) => fromShrine(shrine, at)), along: local.map(() => turned(normalize(sub(to, from)))), across: local.map(() => turned(across)), half, isStepped: false, keeps: { right: middles.map(keeps.right), left: middles.map(keeps.left), start: keeps.ends, end: keeps.ends }, sways: -1 };
+    return { kind: 'landing', at: local.map((at) => fromShrine(shrine, at)), along: local.map(() => turned(normalize(sub(to, from)))), across: local.map(() => turned(across)), half, isStepped: false, isMeadow: true, keeps: { right: middles.map(keeps.right), left: middles.map(keeps.left), start: keeps.ends, end: keeps.ends }, sways: -1 };
   };
   const level = gallery.level;
   const never = (): boolean => false;

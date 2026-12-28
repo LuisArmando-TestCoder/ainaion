@@ -135,6 +135,7 @@ export interface LevelParts {
   readonly grass: (layer: (typeof GRASS_LAYERS)[number]) => GrassPass;
   readonly flowers: () => GrassPass;
   readonly wildflowers: readonly (() => GrassPass)[];
+  readonly templeMeadow: readonly (() => GrassPass)[];
   readonly landmarks: () => GrassPass;
   readonly fireflies: () => GrassPass;
   readonly sunwings: () => GrassPass;
@@ -159,6 +160,7 @@ const WINDOWS = 'windows';
 interface Level {
   readonly targets: (width: number, height: number) => SceneTargets;
   readonly blades: readonly GrassPass[];
+  readonly templeMeadow: readonly GrassPass[];
   readonly solids: readonly SolidPass[];
   readonly trees: ForestPass;
   readonly woods: WoodPass;
@@ -203,10 +205,10 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     roots.forget(scene);
   };
   const createLevel = function* (part: <Built>(name: PassName, build: () => Built) => Built): Patient<Level> {
-    const plants = function* (builds: readonly (() => GrassPass)[]): Patient<GrassPass[]> {
+    const plants = function* (builds: readonly (() => GrassPass)[], name: PassName = 'grass blades'): Patient<GrassPass[]> {
       const built: GrassPass[] = [];
       for (const build of builds) {
-        built.push(part('grass blades', build));
+        built.push(part(name, build));
         yield;
       }
       return built;
@@ -215,7 +217,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const solids = part('grass blades', parts.solids);
     yield;
     const winged = yield* plants([parts.fireflies, parts.sunwings]);
-    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
+    const templeMeadow = yield* plants(parts.templeMeadow, 'temple meadow');
+    return { targets: createSceneTargetCache(device, forget), blades: [...blades, ...solids, ...winged], templeMeadow, solids, trees: part('trees', parts.trees), woods: part('woods', parts.woods), rocks: part('rocks', parts.rocks), portal: part('portal', parts.portal) };
   };
   const levels: Level[] = [yield* createLevel((name, build) => partLater(device, name, build))];
   const wormhole = partLater(device, WINDOWS, parts.wormhole);
@@ -249,6 +252,8 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
   const prepare = ({ view, level, runs, encoder }: Shot): void => {
     const { centre } = view;
     if (runs('grass scatter')) level.blades.forEach((layer) => layer.scatter(encoder(), view.camera, centre, view.seconds));
+    const growsInTemple = runs('temple meadow');
+    if (growsInTemple) level.templeMeadow.forEach((layer) => layer.scatter(encoder(), view.camera, centre, view.seconds));
     if (runs('trees')) level.trees.sort(view);
     if (runs('woods')) level.woods.sort(view);
     if (runs('rocks')) level.rocks.sort(view);
@@ -259,6 +264,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     stopwatch.part('fog and choosing');
     const choosing = encoder().beginComputePass({ label: 'sight and fog' });
     if (looksForBlades) level.blades.forEach((layer) => layer.look(choosing, view.camera, centre));
+    if (growsInTemple) level.templeMeadow.forEach((layer) => layer.look(choosing, view.camera, centre));
     if (stirsTrees) level.trees.stir(choosing);
     if (runs('woods')) level.woods.stir(choosing);
     if (fillsFog) fog.fill(choosing);
@@ -321,6 +327,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       if (runs('butterflies')) butterflies.draw(pass);
       if (runs('storm debris')) debris.draw(pass, view.camera, view.detail);
     });
+    if (runs('temple meadow')) level.templeMeadow.forEach((layer) => layer.draw(pass, view.camera, view.centre));
     if (view.figure && sameLens(view, view.figure) && runs('figure')) figure.draw(pass);
     pass.end();
     return { chunksDrawn: land.chunks, triangles: land.triangles + built + temple + wooden + gliderTriangles + shipTriangles + interiorTriangles + giantTriangles };
@@ -372,7 +379,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const held = mirror.heldFor(output);
     const mirrored = mirroredView(view);
     describe(mirrored, held.picture);
-    const shot: Shot = { view: mirrored, level: { ...level, blades: [], solids: [] }, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs: (name) => MIRRORED.has(name) && runs(name), encoder };
+    const shot: Shot = { view: mirrored, level: { ...level, blades: [], templeMeadow: [], solids: [] }, scene: held.scene, output: held.picture, region: undefined, outlook: WHOLE_SCREEN, beyond: undefined, isMouthOpen: false, runs: (name) => MIRRORED.has(name) && runs(name), encoder };
     fillFog(shot);
     [solids, atmosphere, blackness, burning, drifting].forEach((stage) => stage(shot));
     describe(view, output);

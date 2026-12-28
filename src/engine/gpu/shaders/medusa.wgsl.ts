@@ -3,7 +3,7 @@ import { MEDUSA } from '../../world/medusa.ts';
 import { FRAME } from '../frame-layout.ts';
 import { CUT_WGSL } from './cut.wgsl.ts';
 import { MEDUSA_BODY_WGSL } from './medusa-body.wgsl.ts';
-import { SHAFT_LOOK_WGSL } from './temple-light.wgsl.ts';
+import { hallAirWgsl } from './temple-light.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const BELL_GRID = { along: 48, across: 288 } as const;
@@ -46,16 +46,7 @@ ${MEDUSA_BODY_WGSL}
 @group(0) @binding(2) var<storage, read> knots: array<Knot>;
 @group(0) @binding(3) var cells: texture_3d<f32>;
 @group(0) @binding(4) var cellSampler: sampler;
-@group(1) @binding(2) var clean: sampler;
-${SHAFT_LOOK_WGSL}
-struct HallPlace {
-  floor: vec4f,
-  front: vec4f,
-  up: vec4f,
-  side: vec4f,
-}
-@group(1) @binding(0) var<uniform> hallPlace: HallPlace;
-
+${hallAirWgsl(1)}
 
 const HIDDEN = vec4f(0.0, 0.0, -1.0, 1.0);
 const WINGS = ${MEDUSA.wings}u;
@@ -76,8 +67,7 @@ fn heartOf(i: u32) -> vec3f {
 }
 
 fn shaftOn(world: vec3f) -> vec3f {
-  let offset = world - hallPlace.floor.xyz;
-  let p = vec3f(dot(offset, hallPlace.front.xyz), dot(offset, hallPlace.up.xyz), dot(offset, hallPlace.side.xyz));
+  let p = hallPointOf(world);
   if (any(abs(p.xz) >= HALL_HALF.xz) || p.y <= 0.0 || p.y >= WELL_HALF.y) {
     return vec3f(0.0);
   }

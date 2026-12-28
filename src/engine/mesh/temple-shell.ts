@@ -158,7 +158,7 @@ export function hangingLamp(works: Works, place: Place, [x, low, z]: Vec3, cord:
 
 export function templeShell(): Float32Array<ArrayBuffer> {
   const works: Works = { data: [] };
-  slab(works, inHall, [-plinth.back, plinth.front], [-plinth.side, plinth.side], [-floor - 1.2, -0.01], WORK_PAINT.deck, 'planks', { paint: WORK_PAINT.darkWood, matter: 'wood' }, 30);
+  slab(works, inHall, [-plinth.back, plinth.front], [-plinth.side, plinth.side], [-floor - 1.2, -0.01], WORK_PAINT.deck, 'meadow', { paint: WORK_PAINT.darkWood, matter: 'wood' }, 30);
   for (let index = 0; index < step.count; index++) {
     const high = ((step.count - index) / (step.count + 1)) * floor;
     block(works, inHall, { at: [plinth.front + (index + 0.5) * step.deep, -floor - 0.5, 0], half: [step.deep / 2 + 0.02, step.side], tall: high + 0.5 }, WORK_PAINT.deck, 'planks');
@@ -198,7 +198,7 @@ export function templeShell(): Float32Array<ArrayBuffer> {
     block(works, inHall, { at: [(front + porch.front) / 2, hall.tall - 0.75, sign * porch.sides[4]], half: [(porch.front - front) / 2, 0.13], tall: 0.36 }, WORK_PAINT.vermilion, 'lacquer');
   }
   block(works, inHall, { at: [porch.front, hall.tall - 0.78, 0], half: [0.14, porch.sides[4] + 0.7], tall: 0.42 }, WORK_PAINT.vermilion, 'lacquer');
-  slab(works, inHall, [front, balcony.front], [-balcony.side, balcony.side], [gallery.level - gallery.thick, gallery.level], WORK_PAINT.deck, 'planks', { paint: WORK_PAINT.vermilion, matter: 'lacquer' }, 30);
+  slab(works, inHall, [front, balcony.front], [-balcony.side, balcony.side], [gallery.level - gallery.thick, gallery.level], WORK_PAINT.deck, 'meadow', { paint: WORK_PAINT.vermilion, matter: 'lacquer' }, 30);
   quad(works, [[front, gallery.level - gallery.thick, -balcony.side], [balcony.front, gallery.level - gallery.thick, -balcony.side], [balcony.front, gallery.level - gallery.thick, balcony.side], [front, gallery.level - gallery.thick, balcony.side]], WORK_PAINT.vermilion, 'rafters', [0, -1, 0]);
   for (const at of porch.sides) smoothTurned(works, inHall, [porch.front, at], [[-0.02, 0.36], [0.16, 0.36], [0.22, porch.reach], [gallery.level - gallery.thick, porch.reach * 0.92]], 14, [WORK_PAINT.granite, WORK_PAINT.granite, WORK_PAINT.vermilion], 'lacquer');
   return finished(works);

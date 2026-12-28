@@ -3,7 +3,7 @@ import { FLOWER_PART } from '../../mesh/flower-mesh.ts';
 import { BOUQUETS } from '../../world/bouquets.ts';
 import { ROOT_FLOWERS } from '../../world/root-flowers.ts';
 import { REVEALED, SMALLEST_DOT, SUN_TOUCH, WILDFLOWER_FIELD } from '../../world/wildflowers.ts';
-import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, REVEALED_WGSL } from './flower-shape.wgsl.ts';
+import { FLOWER_SHAPE_WGSL, flowerKindsWgsl, revealedWgsl } from './flower-shape.wgsl.ts';
 import { JUNGLE_LAWN } from './jungle-light.wgsl.ts';
 import { LAWN_SILK } from './lawn-silk.wgsl.ts';
 import { CAVE_GRASS_LIGHT, CAVE_LAWN_WGSL, CAVE_SKY, type GrassLight, JUNGLE_GRASS_LIGHT, RIFT_LAWN_WGSL } from './roots.wgsl.ts';
@@ -34,7 +34,7 @@ ${lawn}
 const PI = 3.14159265;
 ${flowerKindsWgsl(BOUQUETS.rift)}
 ${FLOWER_SHAPE_WGSL}
-${REVEALED_WGSL}
+${revealedWgsl(REVEALED)}
 struct FlowerOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,

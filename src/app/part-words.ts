@@ -16,6 +16,7 @@ const WORDS = {
   'embers': 'brasas',
   'whales': 'balenas',
   'grass blades': 'folios de herba',
+  'temple meadow': 'prato del templo',
   'storm debris': 'detrito del tempesta',
   'occlusion': 'occlusion',
   'sky': 'celo',

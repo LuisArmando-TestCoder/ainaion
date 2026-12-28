@@ -2,6 +2,7 @@
 import type { BodyPose } from '../body/anatomy.ts';
 import type { Quaternion } from '../math/dual-quaternion.ts';
 import { add, distanceBetween, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
+import type { GroundKind } from '../world/ground-kind.ts';
 import { PLANET } from '../world/terrain-params.ts';
 import { type Floor, timberFloors } from '../world/timber-floors.ts';
 import { type Deck, packPiece, PIECE_FLOATS, type Piece, TIMBER, type Timberwork } from '../world/timberwork.ts';
@@ -149,18 +150,21 @@ export function createTimbers(work: Timberwork): Timbers {
     if (!isGrounded) return TIMBER_PLAY.aloftReach;
     return dot(direction, here) > NEARBY ? STEP_UP : TIMBER_PLAY.headroom;
   };
-  const deckRadius = (direction: Vec3): { readonly radius: number; readonly isRail: boolean } | undefined => {
+  const deckRadius = (direction: Vec3): { readonly radius: number; readonly isRail: boolean; readonly kind: GroundKind } | undefined => {
     let best: number | undefined;
+    let kind: GroundKind = 'wood';
     let rail: number | undefined;
     for (const floor of floors.at(direction, liftOf)) {
       const deck = decks[floor.deck]!;
       const over = floor.radius - level;
       if (isInside(deck, floor)) {
-        if (over <= reachUp(direction) && (best === undefined || floor.radius > best)) best = floor.radius;
+        if (over > reachUp(direction) || (best !== undefined && floor.radius <= best)) continue;
+        best = floor.radius;
+        kind = deck.isMeadow ? 'grass' : 'wood';
       } else if (isOnDeck && Math.abs(over) < TIMBER_PLAY.keptReach && isKeptBeyond(deck, floor)) rail = floor.radius;
     }
-    if (best !== undefined) return { radius: best, isRail: false };
-    return rail === undefined ? undefined : { radius: rail, isRail: true };
+    if (best !== undefined) return { radius: best, isRail: false, kind };
+    return rail === undefined ? undefined : { radius: rail, isRail: true, kind: 'wood' };
   };
   const settled = (walker: WalkerState): WalkerState => {
     const isDropping = isOnDeck && !walker.grounded && walker.ledge === null && walker.hold === null && walker.feat === 'none' && walker.fallSpeed >= 0 && walker.fallSpeed < TIMBER_PLAY.followsDown.slowerThan;
@@ -280,7 +284,7 @@ export function createTimbers(work: Timberwork): Timbers {
       },
       kindAt: (direction) => {
         const deck = isOnDeck ? deckRadius(normalize(direction)) : undefined;
-        return deck && deck.radius >= land.under(direction).radius ? 'wood' : land.kindAt?.(direction) ?? 'rock';
+        return deck && deck.radius >= land.under(direction).radius ? deck.kind : land.kindAt?.(direction) ?? 'rock';
       },
     }),
     withDecksUnder: (land, standing) => ({

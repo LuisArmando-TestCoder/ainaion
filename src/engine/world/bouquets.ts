@@ -1,6 +1,6 @@
-/** @central Which little flowers grow on which ground, on every planet: those of the meadows on green grass, warm ones in the grass of the sand, cold and violet ones on the snow, deep bright ones on the rock of the tundra and the ranges, and pale, lantern-like ones among the stone roots of the rift and in the mouth of its caves. A bouquet only names kinds; how a flower grows, thins and glows is the same everywhere and stands in wildflowers.ts. SURFACE_KINDS holds the kinds of the open land one ground after another, and `bouquetSpans` says where each ground has its own. */
+/** @central Which little flowers grow on which ground, on every planet: those of the meadows on green grass, warm ones in the grass of the sand, cold and violet ones on the snow, deep bright ones on the rock of the tundra and the ranges, and pale, lantern-like ones among the stone roots of the rift and in the mouth of its caves. A bouquet only names kinds; how a flower grows, thins and glows is the same everywhere and stands in wildflowers.ts. SURFACE_KINDS holds the kinds of the open land one ground after another, `bouquetSpans` says where each ground has its own, and MEADOW_FIELD is how they are sown. */
 import { WILD_GROUNDS, type WildGround } from './wild-turf.ts';
-import { type Wildflower, WILDFLOWERS } from './wildflowers.ts';
+import { BLOOMS_AROUND, type FlowerField, REVEALED, type Wildflower, WILDFLOWER_FIELD, WILDFLOWERS } from './wildflowers.ts';
 
 export type FlowerGround = 'meadow' | WildGround;
 
@@ -43,6 +43,8 @@ export const BOUQUETS: Readonly<Record<FlowerGround | 'rift', readonly Wildflowe
 };
 
 export const SURFACE_KINDS: readonly Wildflower[] = FLOWER_GROUNDS.flatMap((ground) => BOUQUETS[ground]);
+
+export const MEADOW_FIELD: FlowerField = { ...WILDFLOWER_FIELD, soil: 'open land', kinds: SURFACE_KINDS, keepsOff: 0, revealed: REVEALED, bloomsAround: BLOOMS_AROUND, tilts: 0.28, heartsOnPetals: false, blots: { wide: 1, petals: 0 } };
 
 export interface BouquetSpan {
   readonly first: number;

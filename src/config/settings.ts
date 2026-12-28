@@ -589,6 +589,15 @@ import {
   HANGINGS,
 } from '../engine/world/hangings.ts';
 import { TEMPLE } from '../engine/world/temple.ts';
+import { TEMPLE_FLOWER_PLANTS } from '../engine/gpu/wildflower-pass.ts';
+import { HALL_FLOOR_THINGS } from '../engine/world/hall-floor-things.ts';
+import {
+  TEMPLE_FIELD,
+  TEMPLE_FLOWERS_NEAR,
+  TEMPLE_FLOWER_STAGES,
+} from '../engine/world/temple-flowers.ts';
+import { TEMPLE_MEADOW } from '../engine/world/temple-meadow.ts';
+import { HALL_PLANTS } from '../engine/gpu/shaders/hall-plant-light.wgsl.ts';
 import {
   PANE_PITCH,
   SHRINE,
@@ -1170,7 +1179,10 @@ import {
   WILDFLOWER_FIELD,
   WILDFLOWER_STAGES,
 } from '../engine/world/wildflowers.ts';
-import { BOUQUETS } from '../engine/world/bouquets.ts';
+import {
+  BOUQUETS,
+  MEADOW_FIELD,
+} from '../engine/world/bouquets.ts';
 import { ROOT_FLOWERS } from '../engine/world/root-flowers.ts';
 import { JOURNEY } from '../app/ship-journey.ts';
 import {
@@ -1284,6 +1296,7 @@ export const SETTINGS = {
     MATERIAL_BORDERS,
     MATTER,
     MAZE,
+    MEADOW_FIELD,
     MESA,
     METEORITES,
     METEORITE_DETAIL,
@@ -1412,7 +1425,9 @@ export const SETTINGS = {
     FENCE,
     GIANT_STATUE,
     GLASS_COLOURS,
+    HALL_FLOOR_THINGS,
     HALL_LIGHT,
+    HALL_PLANTS,
     HALL_THINGS,
     HALL_VEILS,
     HANGING,
@@ -1444,7 +1459,12 @@ export const SETTINGS = {
     SUN_SHAFTS,
     TEMPLE,
     TEMPLES_SEEN,
+    TEMPLE_FIELD,
+    TEMPLE_FLOWERS_NEAR,
+    TEMPLE_FLOWER_PLANTS,
+    TEMPLE_FLOWER_STAGES,
     TEMPLE_LOOK,
+    TEMPLE_MEADOW,
     TEMPLE_MOSS,
     TOWERS_KEEP_OFF,
     WAY_ROOM,

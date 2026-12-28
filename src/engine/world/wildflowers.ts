@@ -1,5 +1,5 @@
 /** @central The little flowers in the silky grass of every ground: few, small and of many colours, sizes and textures. A flower belongs to one cell of the ground and keeps its place at every distance, while it is drawn ever more simply: `bloom` has layered petals with veins or speckles, `simple` a few plain petals, and `blot` is one round patch of its mean colour, which `FLOWER_DOTS` carries on towards the horizon, thinner and thinner, and no flower is ever drawn smaller than SMALLEST_DOT allows. A distant field holds far more ground in the same piece of picture, so REVEALED lets fewer of the flowers show the farther they are: they never crowd towards the horizon, and more of them appear, each in its own place, as one comes near. WILDFLOWERS are the kinds of the meadows, and bouquets.ts names those of the other grounds. WILDFLOWER_STAGES says from how far each is seen and how many corners it may cost. It stands a little taller where the coarse clumps of the middle distance would hide it, and sinks to the land where no grass is drawn any more. A flower only takes the light of the sun until a ray finds it: a sunlit spot in the shade of trees or clouds, by the same rule as the light butterflies of SUNWINGS. Then it glows, and SUN_TOUCH says how. */
-import { CLUMPS, type GrassLayer } from './grass-field.ts';
+import { CLUMPS, type GrassLayer, type Soil } from './grass-field.ts';
 import { SUNWINGS } from './sunwings.ts';
 
 export type FlowerForm = 'open' | 'spike' | 'cluster';
@@ -107,6 +107,30 @@ export const WILDFLOWER_STAGES: Readonly<Record<StageName, FlowerStage>> = {
 
 export const BLOOMS_AROUND = 11;
 export const SMALLEST_DOT = { pixels: 0.8, grows: 3.5 } as const;
+
+export interface FlowerField {
+  readonly soil: Soil;
+  readonly kinds: readonly Wildflower[];
+  readonly sparsest: number;
+  readonly densest: number;
+  readonly driftMetres: number;
+  readonly drift: readonly [from: number, by: number];
+  readonly companyMetres: number;
+  readonly keepsCompany: number;
+  readonly sizes: readonly [least: number, most: number];
+  readonly followsMound: readonly [low: number, high: number];
+  readonly tallerInClearings: number;
+  readonly overClumps: { readonly from: number; readonly by: number; readonly times: number };
+  readonly onBareLand: { readonly from: number; readonly by: number; readonly times: number };
+  readonly roomToSpare: number;
+  readonly salt: number;
+  readonly keepsOff: number;
+  readonly revealed: { readonly within: number; readonly falls: number; readonly fadesOver: number };
+  readonly bloomsAround: number;
+  readonly tilts: number;
+  readonly heartsOnPetals: boolean;
+  readonly blots: { readonly wide: number; readonly petals: number };
+}
 
 export const SUN_TOUCH = {
   around: SUNWINGS.ray.spread,

@@ -156,7 +156,7 @@ function standOnPosts(works: Works, level: Level): void {
 function platform(works: Works, level: Level): void {
   const { x, z, top } = level;
   const isMassive = isSolid(level);
-  slab(works, onGround, x, z, [isMassive ? -1.2 : top - PLATFORM.thick, top], P.deck, 'planks', UNDER, 4, 'front');
+  slab(works, onGround, x, z, [isMassive ? -1.2 : top - PLATFORM.thick, top], P.deck, 'meadow', UNDER, 4, 'front');
   for (const [fromX, fromZ, toX, toZ, outX, outZ] of edgesOf(level)) {
     const metres = Math.hypot(toX - fromX, toZ - fromZ);
     const parts = baysAlong(metres);
@@ -196,8 +196,8 @@ function flights(works: Works): void {
 }
 
 function grounds(works: Works, stairs: TempleStairs): void {
-  slab(works, onGround, [court.to, rim.at - 0.4], [-stair.half - 1.5, stair.half + 1.5], [-0.3, laid], P.deck, 'planks', UNDER);
-  slab(works, onGround, [court.to, 38], [-13, 13], [-0.3, laid - 0.01], P.deck, 'planks', UNDER);
+  slab(works, onGround, [court.to, rim.at - 0.4], [-stair.half - 1.5, stair.half + 1.5], [-0.3, laid], P.deck, 'meadow', UNDER);
+  slab(works, onGround, [court.to, 38], [-13, 13], [-0.3, laid - 0.01], P.deck, 'meadow', UNDER);
   for (const level of levelsOf(stairs)) platform(works, level);
   flights(works);
   const round = (reach: number, height: number, paint: Paint, matter: 'gravel' | 'stone', from = 0): void => {
@@ -234,7 +234,7 @@ function walks(works: Works): void {
   const half = (walk.outer - walk.inner) / 2;
   const long = (walk.to - walk.from) / 2;
   for (const sign of [1, -1]) {
-    slab(works, onGround, [walk.from - 0.8, walk.to + 0.8], [sign * middle - half - 0.8, sign * middle + half + 0.8], [court.top - 0.1, court.top + walk.floor], P.deck, 'planks', { paint: P.vermilion, matter: 'lacquer' });
+    slab(works, onGround, [walk.from - 0.8, walk.to + 0.8], [sign * middle - half - 0.8, sign * middle + half + 0.8], [court.top - 0.1, court.top + walk.floor], P.deck, 'meadow', { paint: P.vermilion, matter: 'lacquer' });
     const place = movedTo(onGround, (walk.from + walk.to) / 2, court.top, sign * middle);
     gabledRoof(works, place, { half: [long + 0.6, half + 1.5], low: walk.tall + 0.1, tall: 2.3, over: 0.9, steps: 14 });
     for (const across of [half, -half]) {
@@ -304,7 +304,7 @@ function pagodaTower(works: Works): void {
 function stages(works: Works): void {
   const low = summitLevels.dance.top;
   const place = movedTo(onGround, dance.at[0], low, dance.at[1]);
-  for (let step = 0; step < 4; step++) slab(works, place, [-dance.half - 1.1 + step * 0.3, dance.half + 1.1 - step * 0.3], [-dance.half - 1.1 + step * 0.3, dance.half + 1.1 - step * 0.3], [-0.05, Math.min(dance.floor, (step + 1) * 0.175)], P.deck, 'planks', { paint: step === 3 ? P.vermilion : P.darkWood, matter: 'lacquer' }, 20);
+  for (let step = 0; step < 4; step++) slab(works, place, [-dance.half - 1.1 + step * 0.3, dance.half + 1.1 - step * 0.3], [-dance.half - 1.1 + step * 0.3, dance.half + 1.1 - step * 0.3], [-0.05, Math.min(dance.floor, (step + 1) * 0.175)], P.deck, step === 3 ? 'meadow' : 'planks', { paint: step === 3 ? P.vermilion : P.darkWood, matter: 'lacquer' }, 20);
   const high = dance.floor + dance.tall;
   for (const [x, z] of danceColumns) smoothTurned(works, onGround, [x, z], [[low + dance.floor, dance.column], [low + high, dance.column * 0.92]], 12, P.vermilion, 'lacquer');
   const edge = dance.half - 0.4;

@@ -63,6 +63,7 @@ import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { type GrassLayer, type GrassLayout, layoutOf } from '../src/engine/world/grass-field.ts';
 import { GRASS_LAYERS } from '../src/engine/world/grass-field.ts';
+import { TEMPLE_FIELD, TEMPLE_FLOWERS_NEAR, TEMPLE_GRASS, templeLayoutOf } from '../src/engine/world/temple-flowers.ts';
 import { butterflyWgsl } from '../src/engine/gpu/shaders/butterfly.wgsl.ts';
 import { grassDrawWgsl, grassScatterWgsl } from '../src/engine/gpu/shaders/grass.wgsl.ts';
 import { cloudShadeMapWgsl } from '../src/engine/gpu/shaders/cloud-shade.wgsl.ts';
@@ -94,7 +95,7 @@ import { fireflyDrawWgsl, fireflyScatterWgsl } from '../src/engine/gpu/shaders/f
 import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/sunwing.wgsl.ts';
 import { landmarkDrawWgsl, landmarkScatterWgsl } from '../src/engine/gpu/shaders/landmark.wgsl.ts';
 import { flowerDrawWgsl, flowerScatterWgsl } from '../src/engine/gpu/shaders/flower.wgsl.ts';
-import { FLOWER_FIELDS } from '../src/engine/gpu/wildflower-pass.ts';
+import { FLOWER_FIELDS, TEMPLE_FLOWER_PLANTS } from '../src/engine/gpu/wildflower-pass.ts';
 import { wildflowerDrawWgsl, wildflowerScatterWgsl } from '../src/engine/gpu/shaders/wildflower.wgsl.ts';
 import { wendigoWgsl } from '../src/engine/gpu/shaders/wendigo.wgsl.ts';
 import { GIANT } from '../src/engine/life/giant/plan.ts';
@@ -286,6 +287,12 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
     [`grass scatter ${layer.name}`, grassScatterWgsl(plan, laid(plan, layer))],
     [`grass ${layer.name}`, grassDrawWgsl(plan, laid(plan, layer))],
   ])),
+  ...Object.fromEntries(TEMPLE_GRASS.map((layer) => templeLayoutOf(layer, plan.recipe.shape.radius)).flatMap((layout) => [
+    [`${layout.layer.name} scatter`, grassScatterWgsl(plan, layout, 'temple floors')],
+    [layout.layer.name, grassDrawWgsl(plan, layout, 'temple floors')],
+  ])),
+  'temple flowers scatter': wildflowerScatterWgsl(plan, templeLayoutOf(TEMPLE_FLOWERS_NEAR, plan.recipe.shape.radius), TEMPLE_FLOWER_PLANTS.shapes.meshes.length, TEMPLE_FIELD),
+  'temple flowers': wildflowerDrawWgsl(plan, templeLayoutOf(TEMPLE_FLOWERS_NEAR, plan.recipe.shape.radius), TEMPLE_FIELD),
   butterflies: butterflyWgsl(plan),
   'flower scatter': flowerScatterWgsl(plan, laid(plan, FLOWERS)),
   ...Object.fromEntries(FLOWER_FIELDS.flatMap(({ layer, shapes }) => [
