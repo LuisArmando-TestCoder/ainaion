@@ -27,6 +27,7 @@ export interface ScatteredShape {
   readonly casts?: Casts;
   readonly boundMetres: number;
   readonly goneFrom?: number;
+  readonly fog?: GPUTextureView;
 }
 
 export interface Casts {
@@ -170,8 +171,14 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
     ],
   });
 
-  const drawLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }, ...(drawing.table ? [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' as const } }] : [])] });
-  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : [])] }));
+  const drawLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+      ...(drawing.table ? [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' as const } }] : []),
+      ...(shape.fog ? [{ binding: 2, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'float' as const, viewDimension: '3d' as const } }] : []),
+    ],
+  });
+  const groups = sight.stretches.map((chosen) => device.createBindGroup({ layout: drawLayout, entries: [{ binding: 0, resource: chosen }, ...(drawing.table ? [{ binding: 1, resource: { buffer: drawing.table } }] : []), ...(shape.fog ? [{ binding: 2, resource: shape.fog }] : [])] }));
   const drawModule = device.createShaderModule({ label: drawLabel, code: shape.drawWgsl });
   const { addsLight = false } = shape;
   const drawPipeline = renderPipeline(device, {

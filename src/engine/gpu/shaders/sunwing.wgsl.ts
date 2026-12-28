@@ -1,8 +1,10 @@
-/** @central Scatters and draws the white butterflies of the sun's rays. The scatter pass keeps the spots that a ray may reach; the draw pass lets each drift along its ray, beats its wings and lights it by the sun that arrives where it flies. */
+/** @central Scatters and draws the white butterflies of the sun's rays. The scatter pass keeps the spots that a ray may reach; the draw pass lets each drift along its ray, beats its wings and shows it only as much as the eye sees the beam it flies in. Where crowns make the haze, as on Voluna, a beam is seen under closed crowns and toward the sun; elsewhere the view's own fog tells. Both read the very shade that lights that haze. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { GRASS, type GrassLayout } from '../../world/grass-field.ts';
 import { SUNWINGS as S } from '../../world/sunwings.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
+import { FOG_LOOKUP_WGSL } from './fog.wgsl.ts';
+import { CLOUD_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { SCATTER_HELPERS_WGSL } from './scatter-helpers.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -24,14 +26,100 @@ struct SunwingParams {
 }
 `;
 
-const IN_RAY_WGSL = `
+const crownsMakeHaze = ({ recipe }: PlanetPlan): boolean => recipe.skyUnderCrowns !== undefined;
+
+const LEAF_SHADE_WGSL = `
+fn sunAt(p: vec3f) -> f32 {
+  return treeShadeWithin(p, ${f(S.beam.core)});
+}
+
+fn sunAround(p: vec3f, spread: f32) -> f32 {
+  return openAround(p, spread);
+}
+`;
+
+const CROWN_SHADE_WGSL = `
+fn piercedAround(p: vec3f, spread: f32) -> f32 {
+  let right = treeShadeLens.right.xyz * spread;
+  let over = treeShadeLens.over.xyz * spread;
+  return 0.25 * (sunPierces(p + right) + sunPierces(p - right) + sunPierces(p + over) + sunPierces(p - over));
+}
+
+fn sunAt(p: vec3f) -> f32 {
+  return 0.5 * (sunPierces(p) + piercedAround(p, ${f(S.beam.core)}));
+}
+
+fn sunAround(p: vec3f, spread: f32) -> f32 {
+  return piercedAround(p, spread);
+}
+`;
+
+const inRayWgsl = (plan: PlanetPlan): string => `
 ${TREE_SHADE_WGSL}
-fn inRay(p: vec3f) -> f32 {
-  let lit = smoothstep(${S.ray.lit.map(f).join(', ')}, treeShadeWithin(p, ${f(S.ray.soft)}));
+${crownsMakeHaze(plan) ? CROWN_SHADE_WGSL : LEAF_SHADE_WGSL}
+fn besideBeam(metres: f32) -> f32 {
+  return max(${f(S.ray.spread)}, metres * ${f(S.beam.besideShare)});
+}
+
+fn inRay(p: vec3f, spread: f32) -> f32 {
+  let lit = smoothstep(${S.ray.lit.map(f).join(', ')}, sunAt(p));
   if (lit <= 0.0) {
     return 0.0;
   }
-  return lit * smoothstep(${S.ray.darkAround.map(f).join(', ')}, 1.0 - openAround(p, ${f(S.ray.spread)}));
+  return lit * smoothstep(${S.ray.darkAround.map(f).join(', ')}, 1.0 - sunAround(p, spread));
+}
+`;
+
+const HAZE_BEAM_WGSL = `
+@group(1) @binding(2) var fogVolume: texture_3d<f32>;
+${FOG_LOOKUP_WGSL}
+fn hazeBefore(p: vec3f, metres: f32) -> f32 {
+  let clip = frame.viewProjection * vec4f(p, 1.0);
+  return fogWithin(clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5, metres).light.g;
+}
+
+fn beamStands(p: vec3f, up: vec3f, toward: vec3f, aside: vec3f) -> f32 {
+  let metres = length(toward) + ${f(S.beam.haze.beyond)};
+  let shine = hazeBefore(p, metres);
+  let over = shine - max(hazeBefore(p + aside, metres), hazeBefore(p - aside, metres));
+  return smoothstep(${S.beam.haze.stands.map(f).join(', ')}, over / max(shine, 0.0001)) * smoothstep(${S.beam.haze.againstSky.map(f).join(', ')}, over / max(skyAmbient(up, frame.sun.xyz).g, 0.0001));
+}
+`;
+
+const CROWN_BEAM_WGSL = `
+fn piercedAlong(p: vec3f, way: vec3f) -> f32 {
+  var pierced = 0.0;
+  for (var look = 0; look < ${S.beam.crowns.looks}; look++) {
+    pierced += sunPierces(p + way * ${f(S.beam.crowns.stretch)} * (2.0 * f32(look) / ${f(S.beam.crowns.looks - 1)} - 1.0));
+  }
+  return pierced / ${f(S.beam.crowns.looks)};
+}
+
+fn beamStands(p: vec3f, up: vec3f, toward: vec3f, aside: vec3f) -> f32 {
+  let way = normalize(toward);
+  let glows = smoothstep(${S.beam.crowns.towardSun.map(f).join(', ')}, dot(way, frame.sun.xyz)) * smoothstep(${S.beam.crowns.closed.map(f).join(', ')}, 0.5 * (crownsOver(p - toward * 0.33) + crownsOver(p - toward * 0.67)));
+  if (glows <= 0.0) {
+    return 0.0;
+  }
+  let over = piercedAlong(p, way) - min(piercedAlong(p + aside, way), piercedAlong(p - aside, way));
+  return glows * smoothstep(${S.beam.crowns.stands.map(f).join(', ')}, over);
+}
+`;
+
+const beamWgsl = (plan: PlanetPlan): string => `
+${inRayWgsl(plan)}
+${crownsMakeHaze(plan) ? CROWN_BEAM_WGSL : HAZE_BEAM_WGSL}
+fn beamSeen(p: vec3f, up: vec3f) -> f32 {
+  let toward = p - frame.camera.xyz;
+  if ((frame.viewProjection * vec4f(p, 1.0)).w <= ${f(S.hiddenNearEye[0])}) {
+    return 0.0;
+  }
+  let spread = besideBeam(length(toward));
+  let lit = inRay(p, spread) * cloudShade(p);
+  if (lit <= 0.0) {
+    return 0.0;
+  }
+  return lit * beamStands(p, up, toward, normalize(cross(toward, frame.sun.xyz) + vec3f(1e-5)) * spread);
 }
 `;
 
@@ -42,7 +130,7 @@ ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${biomeWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
-${IN_RAY_WGSL}
+${inRayWgsl(plan)}
 ${SUNWING_STRUCT}
 @group(1) @binding(0) var<uniform> params: SunwingParams;
 @group(1) @binding(1) var<storage, read_write> sunwings: array<Sunwing, ${layout.maxBlades}>;
@@ -75,7 +163,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let home = root + direction * mix(${f(S.lowestMetres)}, ${f(S.highestMetres)}, pow(unitOf(traits >> 16u), ${f(S.staysLow)}));
-  if (inRay(home) < ${f(S.ray.keptFrom)} || biomeAt(root, direction).meadow < ${f(S.greenest)}) {
+  if (inRay(home, besideBeam(distance(root, params.reference.xyz))) < ${f(S.ray.keptFrom)} || biomeAt(root, direction).meadow < ${f(S.greenest)}) {
     return;
   }
   let index = atomicAdd(&drawArgs[1], 1u);
@@ -95,7 +183,8 @@ ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
 ${SCATTER_HELPERS_WGSL}
-${IN_RAY_WGSL}
+${CLOUD_SHADE_WGSL}
+${beamWgsl(plan)}
 ${SUNWING_STRUCT}
 ${WING_CORNERS_WGSL}
 ${WING_SHAPE_WGSL}
@@ -130,7 +219,7 @@ fn sunwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   if (day * near <= 0.0 || cutAway(centre)) {
     return out;
   }
-  let shown = day * near * inRay(fly.home.xyz);
+  let shown = day * near * beamSeen(centre, up);
   if (shown <= 0.0) {
     return out;
   }
@@ -149,7 +238,7 @@ fn sunwingVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let world = centre + (ahead * corner.x * ${f(S.halfLength)} + outward) * size;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.wing = corner;
-  out.bright = mix(${f(S.outsideRay)}, 1.0, treeShadeWithin(centre, ${f(S.ray.soft)})) * day;
+  out.bright = shown * (1.0 + away * ${f(S.beam.throughHaze)});
   return out;
 }
 

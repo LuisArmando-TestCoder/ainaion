@@ -6,7 +6,7 @@ import { createScatteredPass, type GrassPass } from './scattered-pass.ts';
 import { sunwingDrawWgsl, sunwingScatterWgsl } from './shaders/sunwing.wgsl.ts';
 import type { WorldResources } from './world-resources.ts';
 
-export function createSunwingPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GrassPass {
+export function createSunwingPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, fog?: GPUTextureView): GrassPass {
   const layout = layoutOf(SUNWING_LAYER, plan.recipe.shape.radius);
   return createScatteredPass(device, world, {
     layout,
@@ -17,6 +17,7 @@ export function createSunwingPass(device: GPUDevice, world: WorldResources, plan
     topology: 'triangle-list',
     vertexEntry: 'sunwingVertex',
     fragmentEntry: 'sunwingFragment',
+    ...(fog && { fog }),
     boundMetres: SUNWINGS.drifts.along + SUNWINGS.drifts.aside * 2 + SUNWINGS.wingSpan * 4,
   });
 }

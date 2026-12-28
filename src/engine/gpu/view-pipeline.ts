@@ -78,6 +78,7 @@ export interface ScenePasses {
   readonly terrain: TerrainPass;
   readonly beyondRoots: TerrainPass;
   readonly beyondBlades: readonly GrassPass[];
+  readonly beyondWings: GrassPass;
   readonly beyondWoods: WoodPass;
   readonly beyondBridges: MountainWorksPass;
   readonly beyondRivers: RiverPass;
@@ -190,7 +191,7 @@ const metresInsideRoots = ([x, , z]: Spot): number => {
 };
 
 export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePasses, parts: LevelParts, meadowShade: GPUTextureView, seed: number, stopwatch: Stopwatch, writeFrame: (view: FrameView, output: GPUTexture) => void): Patient<ViewPipeline> {
-  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
+  const { butterflies, terrain, beyondRoots, beyondBlades, beyondWings, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, figure, fog, composite, glowTree, occlusion, halo, finish, ships, greatShip, interior, plumes, traces, hyperdrive, whiteSide } = passes;
   const forget = (scene: SceneTargets): void => {
     composite.forget(scene);
     ships.forget(scene);
@@ -483,12 +484,13 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     const showsLand = mirrors === undefined ? seen.eye[1] > GORGE.rim - BEYOND_ROOTS.seenFromUnder : mirrors !== 'rift';
     const showsBlades = !mirrors && showsLand && runs('grass blades') && metresInsideRoots(seen.eye) < BLADES_SEEN;
     const showsWoods = mirrors !== 'salt' && showsLand && runs('woods');
-    if (showsBlades) beyondBlades.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
+    const growing = [...(showsBlades ? beyondBlades : []), ...(!mirrors && showsLand && runs('grass blades') ? [beyondWings] : [])];
+    growing.forEach((layer) => layer.scatter(encoder(), view.camera, view.centre, view.seconds));
     if (showsWoods) beyondWoods.sort(view);
     const swaysWoods = !mirrors && showsWoods && beyondWoods.hasToStir() && metresInsideRoots(seen.eye) < BEYOND_ROOTS.swaySeenWithin;
-    if (showsBlades || swaysWoods) {
+    if (growing.length > 0 || swaysWoods) {
       const reckoning = encoder().beginComputePass({ label: 'sight beyond the roots' });
-      if (showsBlades) beyondBlades.forEach((layer) => layer.look(reckoning, view.camera, view.centre));
+      growing.forEach((layer) => layer.look(reckoning, view.camera, view.centre));
       if (swaysWoods) beyondWoods.stir(reckoning);
       reckoning.end();
     }
@@ -498,7 +500,7 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
       const built = beyondBridges.draw(pass, looking);
       if (!showsLand) return stone + built;
       const land = beyondRoots.draw(pass, looking.camera, looking.viewProjection, NO_PRINTS).triangles;
-      if (showsBlades) beyondBlades.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
+      growing.forEach((layer) => layer.draw(pass, looking.camera, looking.centre));
       return stone + grown + built + land + (mirrors ? 0 : beyondRivers.draw(pass, looking));
     }, roots.isInhabited)(shot);
   };

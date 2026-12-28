@@ -4,9 +4,12 @@ import { sunwingDrawWgsl, sunwingScatterWgsl } from '../src/engine/gpu/shaders/s
 import { layoutOf } from '../src/engine/world/grass-field.ts';
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import { SUNWING_FLOATS, SUNWING_LAYER, SUNWINGS, sunwingStrength } from '../src/engine/world/sunwings.ts';
+import { buildPlanet, volunaAt } from '../src/engine/world/index.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
+import { RIFT_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const plan = firstPlan(WORLD_SEED);
+const voluna = buildPlanet(WORLD_SEED, volunaAt(RIFT_OF_THE_WORLD));
 const layout = layoutOf(SUNWING_LAYER, plan.recipe.shape.radius);
 
 test('the white butterflies are out by day only and fade in as the sun climbs', () => {
@@ -22,8 +25,23 @@ test('they glow white and are smaller than a hand', () => {
   assert.ok(2 * SUNWINGS.wingSpan < 0.2);
 });
 
-test('only the shade of the trees decides where they are, in choosing and in drawing', () => {
-  for (const wgsl of [sunwingScatterWgsl(plan, layout), sunwingDrawWgsl(plan, layout)]) assert.match(wgsl, /(?<!fn )inRay\(/);
+test('the shade of the trees chooses their spots', () => {
+  assert.match(sunwingScatterWgsl(plan, layout), /(?<!fn )inRay\(home, /);
+});
+
+test('one is seen only as much as the beam it flies in is seen', () => {
+  for (const planet of [plan, voluna]) {
+    const wgsl = sunwingDrawWgsl(planet, layout);
+    assert.match(wgsl, /let shown = [^;]*beamSeen\(centre, up\);\s*if \(shown <= 0\.0\)/);
+    assert.match(wgsl, /out\.bright = shown \*/);
+    assert.equal(wgsl.split('fn beamStands(').length, 2);
+  }
+});
+
+test('the fog of the view tells where a beam is seen, and closed crowns tell on Voluna', () => {
+  assert.match(sunwingDrawWgsl(plan, layout), /beamStands[^]*hazeBefore\(p, metres\)/);
+  assert.match(sunwingDrawWgsl(voluna, layout), /beamStands[^]*crownsOver\(p - toward/);
+  assert.doesNotMatch(sunwingDrawWgsl(voluna, layout), /fogVolume/);
 });
 
 test('the scatter writes exactly the floats the draw reads for each of them', () => {
