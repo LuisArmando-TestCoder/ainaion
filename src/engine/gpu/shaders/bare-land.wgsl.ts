@@ -7,7 +7,7 @@ import { standaloneWgsl } from './standalone.wgsl.ts';
 import { TURF_SHADE } from './terrain.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-const withoutRivers = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, cover: { ...plan.recipe.cover, bare: [], mossed: [] } } });
+const withoutRivers = (plan: PlanetPlan): PlanetPlan => ({ ...plan, recipe: { ...plan.recipe, cover: { ...plan.recipe.cover, bare: [], mossed: [], shore: undefined } } });
 
 export const bareLandWgsl = (plan: PlanetPlan, salt: readonly [number, number, number]): string => `
 ${groundLitWgsl(plan)}

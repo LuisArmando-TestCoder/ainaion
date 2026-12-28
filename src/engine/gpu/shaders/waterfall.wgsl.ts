@@ -1,25 +1,28 @@
-/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1. */
+/** @central How falling water is painted, layer by layer, without solving any physics: strands that stretch as the water gains speed, clear as glass where it bends over the edge and white once the air has torn it, a pool that is white where the fall lands, calmer further out and white again at its rim, waves that spread in the shape of the landing line, spray that is thrown up and curls, and heavy mist that piles up and creeps outward. The caller brings `noise`, value noise from 0 to 1. */
 import { FALLING } from '../../world/woodland/waterfall.ts';
 import { f } from './wgsl-values.ts';
 
-export const WATERFALL_LOOK = { strands: 1.5, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.5, backlight: 1.5 } as const;
+export const WATERFALL_LOOK = { strands: 1.5, glassUntil: [0.6, 4.5], ropes: 0.9, threads: 5.5, pulses: 2.6, tears: 0.34, waves: 1.15, travels: 2.8, whiteFor: 7, rimFor: 2.2, curls: 0.22, risesFor: 9, heavyTall: 2.6, veilWide: 2.6, veilFrom: 0.12, edgeFrays: 1.5, backlight: 1.5 } as const;
 
 const L = WATERFALL_LOOK;
 
 export const WATERFALL_WGSL = `
-struct Falling { white: f32, covers: f32 }
+struct Falling { white: f32, covers: f32, body: f32 }
 
-fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32) -> Falling {
-  let since = sqrt(2.0 * max(fallen, 0.0) / ${f(FALLING.gravity)}) - seconds;
-  let sway = noise(vec3f(across * 0.4, since * 1.1, 4.0)) * 1.2;
-  let fold = noise(vec3f((across + sway * 1.6) * 0.55, since * 0.8, 2.0));
+fn fallFlow(across: f32, half: f32, fallen: f32, seconds: f32, sheet: f32) -> Falling {
+  let since = sqrt(2.0 * max(fallen, 0.0) / ${f(FALLING.gravity)}) - seconds + sheet * 3.7;
+  let sway = noise(vec3f(across * 0.4, since * 1.1, 4.0 + sheet)) * 1.2;
+  let fold = noise(vec3f((across + sway * 1.6) * 0.55, since * 0.8, 2.0 + sheet));
   let strand = noise(vec3f((across + sway) * ${f(L.strands)}, since * ${f(L.pulses)}, 0.0));
   let thread = noise(vec3f((across + sway * 0.5) * ${f(L.threads)}, since * ${f(L.pulses * 1.7)}, 9.0));
-  let body = fold * 0.45 + strand * 0.35 + thread * 0.2;
+  let rope = noise(vec3f(across * ${f(L.ropes)}, fallen * 0.05, 20.0 + sheet));
+  let body = fold * 0.36 + strand * 0.3 + thread * 0.18 + rope * 0.16;
   let age = smoothstep(1.0, 14.0, fallen);
   let frays = ${f(L.edgeFrays)} * (0.25 + age) * (0.4 + strand);
   let edge = smoothstep(0.0, frays, half - abs(across));
-  return Falling(smoothstep(0.24, 0.62, body), edge * mix(1.0, smoothstep(${f(L.tears * 0.62)}, ${f(L.tears * 1.35)}, body), 0.25 + 0.6 * age));
+  let torn = mix(1.0, smoothstep(${f(L.tears * 0.8)}, ${f(L.tears * 1.4)}, body), clamp(0.25 + 0.6 * age + 0.22 * sheet, 0.0, 1.0));
+  let white = smoothstep(0.3, 0.6, body) * mix(0.18, 1.0, smoothstep(${L.glassUntil.map(f).join(', ')}, fallen + 2.0 * (strand - 0.5)));
+  return Falling(white, edge * torn, body);
 }
 
 fn veilGlow(againstSun: f32) -> f32 {

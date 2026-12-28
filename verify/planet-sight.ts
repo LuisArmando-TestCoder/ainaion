@@ -6,7 +6,7 @@ import { impressionOver } from '../src/engine/world/impressionism.ts';
 import { skyLightOver } from '../src/engine/world/sky-light.ts';
 
 const LENS = { fovY: 1.05, near: 0.05 } as const;
-const SUN = { ahead: 0.35, up: 0.55, aside: 0.7, intensity: 20 } as const;
+const SUN = { ahead: 0.35, behind: -0.9, up: 0.55, aside: 0.7, intensity: 20 } as const;
 
 export interface BareSight {
   readonly camera: Vec3;
@@ -16,13 +16,14 @@ export interface BareSight {
   readonly size: readonly [number, number];
   readonly seed: number;
   readonly fovY?: number;
+  readonly isSunBehind?: boolean;
 }
 
-export function bareSight({ camera, forward, up, aspect, size, seed, fovY = LENS.fovY }: BareSight): { readonly frame: Float32Array<ArrayBuffer>; readonly viewProjection: Mat4 } {
+export function bareSight({ camera, forward, up, aspect, size, seed, fovY = LENS.fovY, isSunBehind = false }: BareSight): { readonly frame: Float32Array<ArrayBuffer>; readonly viewProjection: Mat4 } {
   const view = lookAt(camera, add(camera, forward), up);
   const viewProjection = multiply(perspectiveReversedInfinite(fovY, aspect, LENS.near), view);
   const right: Vec3 = [view[0]!, view[4]!, view[8]!];
-  const sun = normalize(add(add(scale(forward, SUN.ahead), scale(up, SUN.up)), scale(right, SUN.aside)));
+  const sun = normalize(add(add(scale(forward, isSunBehind ? SUN.behind : SUN.ahead), scale(up, SUN.up)), scale(right, SUN.aside)));
   const impression = impressionOver(camera, sun, seed);
   const sky = skyLightOver(camera, sun, seed);
   const frame = new Float32Array(FRAME.floats);

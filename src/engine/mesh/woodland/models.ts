@@ -52,6 +52,7 @@ export const BUILDS = {
   stone: stone(1, 0.7), wetStone: stone(1, 0.7), boulder: stone(1, 0.7), stack: stone(9, 24), bloom, fallenOak: fallen,
   ...GROWN_BUSHES,
   crimsonOak: growBroadOak(BLAZES.crimson), amberOak: growBroadOak(BLAZES.amber), litter: strewLitter,
+  reed: small('reed'),
 } as const satisfies Readonly<Record<string, Build>>;
 
 export type WoodKind = keyof typeof BUILDS;

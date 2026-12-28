@@ -31,7 +31,7 @@ export function createRiverPass(device: GPUDevice, world: WorldResources, plan: 
   const pipeline = renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout] }),
-    vertex: { module, entryPoint: 'riverVertex', buffers: [{ arrayStride: RIVER_MESH.floats * 4, attributes: [...[0, 1, 2].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })), { shaderLocation: 3, offset: 48, format: 'float32' }] }] },
+    vertex: { module, entryPoint: 'riverVertex', buffers: [{ arrayStride: RIVER_MESH.floats * 4, attributes: [...[0, 1, 2].map((slot) => ({ shaderLocation: slot, offset: slot * 16, format: 'float32x4' as const })), { shaderLocation: 3, offset: 48, format: 'float32x2' }] }] },
     fragment: { module, entryPoint: 'riverFragment', targets: [{ format: SCENE_FORMAT, blend: INK_BLEND }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },

@@ -39,6 +39,7 @@ export const HABITAT: Readonly<Record<WoodName, Habitat>> = {
       conifer: { sizes: [0.8, 1.2], perSquare: 0.3, likes: [OFF_TRAIL, leavesThickets] },
       stone: { sizes: [0.4, 1.1], perSquare: 0.03, likes: [OFF_TRAIL] },
       wetStone: { sizes: [0.25, 0.8], perSquare: 0.05, likes: [likes('wet', 0.95, 0.12)] },
+      reed: { sizes: [0.9, 1.7], perSquare: 0, likes: [likes('wet', 0.8, 0.12)] },
       red: { sizes: [0.6, 1.2], perSquare: 0.18, likes: [OFF_TRAIL, inDrifts(16, 0.3, 32)] },
       green: { sizes: [0.6, 1.2], perSquare: 0.2, likes: [OFF_TRAIL, inDrifts(14, 0.4, 33)] },
       pink: { sizes: [0.6, 1.1], perSquare: 0.1, likes: [OFF_TRAIL, inDrifts(13, 0.25, 34)] },

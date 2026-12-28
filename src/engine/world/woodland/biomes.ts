@@ -79,3 +79,7 @@ export const MEADOW_RULES: BiomeRules = {
     bloom: { room: { stem: 0.16, spread: 0.3, from: 0.2, to: 0.7 }, suits: [({ slope }) => slope < 1] },
   },
 };
+
+export const RIVERSIDE: BiomeRules['elements'] = {
+  reed: { room: { stem: 0.12, spread: 0.2, from: 0, to: 1 }, suits: [({ slope }) => slope < 0.8], touches: ['wetStone'] },
+};

@@ -9,7 +9,7 @@ const laidWgsl = ({ where, shade, sunny }: GroundTone): string => `  lush = mix(
 
 export const shadedWgsl = ({ metres, finer, deep, light }: MeadowShades): string => ` * mix(${vec3(deep)}, ${vec3(light)}, smoothstep(-0.42, 0.42, gradientNoise3(p * ${f(1 / metres)}, SEED + 47u) + 0.4 * gradientNoise3(p * ${f(1 / finer)}, SEED + 48u)))`;
 
-export const biomeReadings = ({ cover, grounds = [], clearings }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...(cover.mossed ?? []), ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : [])];
+export const biomeReadings = ({ cover, grounds = [], clearings }: PlanetRecipe): Parameters<typeof declaredWgsl>[0] => [...cover.bare, ...(cover.mossed ?? []), ...(cover.shore ? [cover.shore] : []), ...cover.dryness, ...cover.cold, ...cover.salt, ...grounds.map(({ where }) => where), ...(clearings ? [clearings] : [])];
 
 export function biomeWgsl({ recipe, seed }: PlanetPlan): string {
   const { terrain, biome: B, cover, meadow, grounds = [], driesToStraw } = recipe;

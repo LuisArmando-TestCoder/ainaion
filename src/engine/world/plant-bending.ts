@@ -42,6 +42,7 @@ export const PLANT_BENDING = {
   jade: { gives: 0.08, beats: 1.2, limber: 0.5, yields: true },
   goldleaf: { gives: 0.22, beats: 1.1, limber: 0.5, yields: true },
   strap: { gives: 0.36, beats: 1.4, limber: 0.25, yields: true },
+  reed: { gives: 0.62, beats: 1.6, limber: 0.24, yields: true },
   bloom: { gives: 0.72, beats: 1.35, limber: 0.18, yields: true },
 } as const satisfies Readonly<Record<string, Bending>>;
 

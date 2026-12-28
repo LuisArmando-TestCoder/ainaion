@@ -1,4 +1,4 @@
-/** @central How rivers lie in the land. `riversIn` finds them on the ground the other landforms leave, once for each seed, and gives a recipe what it needs: `level` digs the bed, lays a low bank beside the water and lets it rise gently until it is the land again, the farther the higher that land stands, but quickly beside a fall and in a carved channel, so their walls are cliffs, and beside the water every stretch nearby has a say in how high the bank lies, so the ground never jumps where one stretch hands over to the next; `cover` bares the bed and a frayed edge of it, and `dry` is 0 in and close to the water, for whatever must not grow there. `riverAt` answers for one place: how far the water is, how far the rim of its channel, how deep it is, and where it runs. */
+/** @central How rivers lie in the land. `riversIn` finds them on the ground the other landforms leave, once for each seed, and gives a recipe what it needs: `level` digs the bed, lays a low bank beside the water and lets it rise gently until it is the land again, the farther the higher that land stands, but quickly beside a fall and in a carved channel, so their walls are cliffs, and beside the water every stretch nearby has a say in how high the bank lies, so the ground never jumps where one stretch hands over to the next; `cover` bares the bed and a frayed edge of it, `shore` tells how far the water is, for the sand beside it, and `dry` is 0 in and close to the water, for whatever must not grow there. `riverAt` answers for one place: how far the water is, how far the rim of its channel, how deep it is, and where it runs. */
 import { add, cross, normalize, scale, type Vec3 } from '../../math/vec3.ts';
 import { hurried, type Patient } from '../../math/patience.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
@@ -6,9 +6,10 @@ import { gradientNoise3 } from '../noise.ts';
 import { heightOf, type PlanetRecipe, type Reading, type Reshape, twin } from '../planet-recipe.ts';
 import { type Country, countryWgsl, directionIn, flatIn } from './country.ts';
 import { type LineIndex, lineIndexOf, type LinePoint, type NearLine } from './line-index.ts';
+import { RIVER_SHORE } from './shore-look.ts';
 import { growRiversPatiently, type RiverNet } from './river-net.ts';
 
-export const RIVER_LAND = { reach: 46, bank: { rises: 0.35, over: 2.4, sharesOver: 0.6 }, blends: { from: 6, perMetre: 3.2, most: 44, byWalls: 0.5, fallsWithin: 26 }, round: 0.8, bare: { from: -1.6, to: 3.2, frays: 0.8, frayMetres: 7 }, mossed: { from: 3, to: 18 }, fallSteps: 5, keepsOff: [0.6, 1.8], rim: { share: 0.75, deep: [1.5, 3.5] } } as const;
+export const RIVER_LAND = { reach: 46, bank: { rises: 0.35, over: 2.4, sharesOver: 0.6 }, blends: { from: 6, perMetre: 3.2, most: 44, byWalls: 0.5, fallsWithin: 26 }, round: 1.35, bare: { from: -1.6, to: 3.2, frays: 0.8, frayMetres: 7 }, mossed: { from: 3, to: 18 }, fallSteps: 5, keepsOff: [0.6, 1.8], rim: { share: 0.75, deep: [1.5, 3.5] } } as const;
 
 export interface AtRiver {
   readonly toBank: number;
@@ -36,6 +37,7 @@ export interface RiverLand {
   readonly level: Reshape;
   readonly cover: Reading;
   readonly mossed: Reading;
+  readonly shore: Reading;
   readonly dry: Reading;
   readonly rowsOf: (seed: number) => Float32Array<ArrayBuffer>;
   readonly layPatiently: (seed: number) => Patient<unknown>;
@@ -157,6 +159,10 @@ fn mossedByWater(up: vec3f) -> f32 {
   return near.second.w * (1.0 - smoothstep(${f(L.mossed.from)}, ${f(L.mossed.to)}, near.metres));
 }
 
+fn metresToWater(up: vec3f) -> f32 {
+  return min(riverNear(up).metres, ${f(RIVER_SHORE.reach)});
+}
+
 fn offRivers(up: vec3f) -> f32 {
   return smoothstep(${L.keepsOff.map(f).join(', ')}, riverNear(up).metres);
 }
@@ -175,6 +181,7 @@ fn offRivers(up: vec3f) -> f32 {
       const near = nearTo(up, seed);
       return near ? near.at[FIELD.walled] * (1 - smoothstep(L.mossed.from, L.mossed.to, near.metres)) : 0;
     }, wgsl),
+    shore: twin('metresToWater', (up, seed) => Math.min(nearTo(up, seed)?.metres ?? RIVER_SHORE.reach, RIVER_SHORE.reach), wgsl),
     dry: twin('offRivers', (up, seed) => {
       const near = nearTo(up, seed);
       return near ? smoothstep(...L.keepsOff, near.metres) : 1;

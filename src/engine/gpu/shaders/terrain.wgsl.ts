@@ -22,7 +22,8 @@ import { cliffRockWgsl } from '../../world/cliff-rock.ts';
 import { materialBordersWgsl } from '../../world/material-borders.ts';
 import { groundMapWgsl, TREAD } from './ground-map.wgsl.ts';
 import { saltCrustWgsl } from './salt-crust.wgsl.ts';
-import { mossedRockWgsl } from './mossed-rock.wgsl.ts';
+import { mossedRockWgsl, wetSheenWgsl } from './mossed-rock.wgsl.ts';
+import { reliefKitWgsl, reliefTiltsWgsl, reliefWgsl } from './stone-relief.wgsl.ts';
 import { STRIPED_EARTH_WGSL } from './striped-earth.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { LONG_SHADOWS, terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -65,7 +66,7 @@ ${broadNormalWgsl(plan.recipe)}
 ${gardenWgsl(plan.recipe)}
 ${GROUND_PALETTE_WGSL}
 ${groundMapWgsl(plan)}
-${materialBordersWgsl(plan.recipe.borders)}${cliffRockWgsl(plan.recipe.cliffs)}
+${materialBordersWgsl(plan.recipe.borders)}${cliffRockWgsl(plan.recipe.cliffs)}${reliefKitWgsl(plan.recipe)}
 ${SAND_GRASS_WGSL}
 ${SILK_WGSL}
 
@@ -332,7 +333,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   let p = in.world;
   let metresPerPixel = min(length(dpdx(p)), length(dpdy(p)));
   let farField = smoothstep(QUAD_WIDTH / 4.0, QUAD_WIDTH / 1.5, length(fwidth(p)));
-  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz')}) {
+${reliefWgsl(plan.recipe)}  if (isPrintedOver || cutAway(p) || openedAt(p)${isStillOpenWgsl(plan, 'normalize(p)', 'frame.camera.xyz')}) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -397,7 +398,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
   }
   var n = normalize(geometric - rippleSlope - up * strata * 0.06 * filterFade * rock);
   n = normalize(n - prints.slope * soft - press.slope * (1.0 - TURF_ROUNDS * meadow));
-  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
+${reliefTiltsWgsl(plan.recipe)}  let hollow = clamp(1.0 + prints.depth * 9.0 * soft, 0.55, 1.12) * clamp(1.0 + press.depth * 0.5, 0.55, 1.12)${skyLeftWgsl(plan.recipe, 'p')};
   let smoothNormal = n;
 
   let grainStrength = 0.08 * (1.0 - smoothstep(1.0, 9.0, viewDistance));
@@ -418,7 +419,7 @@ fn groundLook(in: VertexOut, trodden: bool, isPrintedOver: bool) -> vec4f {
 ${GROUND_SUNNED_WGSL}  let tone = in.climate.w;
   var rockColor = mix(mix(ROCK_DARK, ROCK, clamp(tone + 0.3 * strata, 0.0, 1.0)), SCREE * (0.85 + 0.3 * tone), biome.scree * 0.8);
 ${plan.recipe.cliffs ? `  if (rock > 0.01) {
-    rockColor = cliffRock(p, up, dot(geometric, up), rockColor, metresPerPixel);
+    rockColor = cliffRock(p, up, dot(geometric, up), stoneStands, tone, ${plan.recipe.cover.shore ? 'bank.color' : 'rockColor'}, metresPerPixel);
   }
 ` : ''}${mossedRockWgsl(plan.recipe.cover)}  var grassColor = MEADOW;
   if (meadow > 0.01) {
@@ -465,7 +466,7 @@ ${groundFinishedWgsl(plan)}
 
   let sparkle = glintAt(p, halfway, metresPerPixel) * (1.0 - smoothstep(2.0, 12.0, viewDistance));
   color += sparkle * 2.0 * sunLight * shadow * (sand + snow * SNOW_SPARKLE);
-  if (gardenCode == GARDEN_POND) {
+${wetSheenWgsl(plan.recipe.cover)}  if (gardenCode == GARDEN_POND) {
     let pond = pondLook(p, up, tf.wind, tf.side, view, frame.camera.w);
     let mirrored = skyAmbient(reflect(-view, pond.normal), sun) * ${GARDENS.pondMirrors.toFixed(2)};
     let glint = pow(clamp(dot(pond.normal, halfway), 0.0, 1.0), ${GARDENS.pondGlintTightness.toFixed(1)}) * ${GARDENS.pondGlint.toFixed(2)} * sunLight * shadow;

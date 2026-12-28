@@ -1,4 +1,5 @@
 /** @central The rivers, falls, paths and bridges of Voluna on a graphics card, with the ground under them and without the rest of the world. Every sight is found in the river net and in the paths themselves, so it follows them when they change: the tallest fall, a reach of the longest river, its mouth, and the longest bridge of every level. */
+import { createAirLayer, FLAT_PIECE } from '../src/engine/gpu/air-layer.ts';
 import { createAtmosphereLuts } from '../src/engine/gpu/atmosphere-luts.ts';
 import { createBridgeShelf, createMasonryShelfPatiently } from '../src/engine/gpu/bridge-works.ts';
 import { CASTER_FLOATS } from '../src/engine/gpu/casters.ts';
@@ -12,15 +13,18 @@ import { createSandPass } from '../src/engine/gpu/sand-pass.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from '../src/engine/gpu/scene-targets.ts';
 import { createTerrainPass } from '../src/engine/gpu/terrain-pass.ts';
 import { createTreeShadeMap } from '../src/engine/gpu/tree-shade.ts';
+import { createWoodPass, createWoodShelf } from '../src/engine/gpu/wood-pass.ts';
 import { createWindTexture } from '../src/engine/gpu/wind-texture.ts';
+import { fallMistWgsl } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { createWorldResources } from '../src/engine/gpu/world-resources.ts';
-import { add, cross, hurried, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
+import { add, cross, distanceBetween, hurried, normalize, scale, sub, type Vec3 } from '../src/engine/math/index.ts';
 import type { BridgeName } from '../src/engine/world/bridges/index.ts';
 import { GIANT_PRINT_FLOATS } from '../src/engine/world/giant-print.ts';
 import { createGroundMap } from '../src/engine/world/ground-map.ts';
 import { buildPlanet, surfaceRadius } from '../src/engine/world/planet.ts';
 import { WORLD_SEED } from '../src/engine/world/terrain-params.ts';
-import { directionIn } from '../src/engine/world/rivers/index.ts';
+import { banksOf, directionIn } from '../src/engine/world/rivers/index.ts';
+import { createWoods, type PlanetWoods } from '../src/engine/world/woodland/index.ts';
 import { VOLUNA_OF_THE_WORLD } from '../tests/support/voluna-of-the-world.ts';
 import { bareSight } from './planet-sight.ts';
 import { pictureOf, readBack } from './read-back.ts';
@@ -30,12 +34,16 @@ const SECONDS = 3.7;
 const planet = buildPlanet(SEED, VOLUNA_OF_THE_WORLD);
 const rivers = planet.recipe.rivers!;
 const trails = planet.recipe.trails!;
+const PLANTED = { metres: 45, drift: 4 } as const;
+const woods = createWoods(planet, { isClear: (up, metres) => trails.isClearOfBridges(up, metres, SEED), pathMetres: () => PLANTED.metres });
 
 type Along = readonly [ahead: number, aside: number, high: number];
 
 interface Sight {
   readonly eye: Vec3;
   readonly target: Vec3;
+  readonly isSunBehind?: boolean;
+  readonly isPlanted?: boolean;
 }
 
 const level = (way: Vec3, at: Vec3): Vec3 => normalize(cross(cross(normalize(at), way), normalize(at)));
@@ -78,6 +86,16 @@ function onBridge(name: BridgeName, from: (long: number) => Along, to: Along): S
   return { eye, target: add(foot, add(scale(ahead, to[0]), scale(normalize(foot), to[2]))) };
 }
 
+function onReeds(from: Along, to: Along): Sight {
+  const { radius } = planet.recipe.shape;
+  const line = longestRiver();
+  const reeds = banksOf(rivers, SEED).filter(({ kind }) => kind === 'reed');
+  const middles = line.map(({ at }) => directionIn(rivers.country, at));
+  const drift = middles.map((up) => reeds.filter((reed) => distanceBetween(reed.up, up) * radius < PLANTED.drift).length);
+  const thickest = drift.reduce((best, count, index) => (count > drift[best]! ? index : best), 0);
+  return { ...onRiver(thickest / (line.length - 3), from, to), isPlanted: true };
+}
+
 const PEAKS = { across: 60, within: 1300, lower: 45 } as const;
 
 function onGreat([x, y, z]: Vec3, [tx, ty, tz]: Vec3): Sight {
@@ -90,8 +108,13 @@ const besideBridge = (long: number): Along => [-0.62 * long, 0.4 * long, 2 + 0.0
 
 const SIGHTS: Readonly<Record<string, () => Sight>> = {
   fall: () => onFall((drop) => [1.5 * drop + 9, 9, 2.2], (drop) => [0, 0, -0.45 * drop]),
+  wall: () => onFall((drop) => [0.55 * drop + 5, 11, 2], (drop) => [0, -1, -0.35 * drop]),
+  plunge: () => onFall((drop) => [0.5 * drop + 11, 5, 2], (drop) => [0, 0, 1 - drop]),
+  bow: () => ({ ...onFall((drop) => [0.9 * drop + 10, -5, 5], (drop) => [0, 0, 4 - drop]), isSunBehind: true }),
   lip: () => onFall(() => [-15, 5, 2.6], () => [10, 0, 0]),
-  source: () => onRiver(0.01, [-6, 5, 1.7], [10, 0, 0]),
+  source: () => onRiver(0, [-9, 5, 2.2], [12, 0, 0]),
+  shore: () => onRiver(0.3, [-7, 6, 1.7], [6, 0, 0]),
+  reeds: () => onReeds([-7, 4, 1.7], [3, 0, 0.2]),
   river: () => onRiver(0.7, [-10, 7, 1.8], [12, -1, 0]),
   mouth: () => onRiver(0.98, [-16, 10, 6], [22, 0, 0]),
   above: () => onRiver(0.5, [-150, 40, 130], [40, 0, 0]),
@@ -137,30 +160,47 @@ async function setTheStage() {
   const terrain = createTerrainPass(device, world, planet);
   const works = drawnTogether([createMountainWorksPass(device, world, planet, createBridgeShelf(device, trails.bridgesOf(SEED), trails.roads, SEED)), createMasonryPass(device, world, planet, hurried(createMasonryShelfPatiently(device, trails.bridgesOf(SEED), SEED)))]);
   const water = createRiverPass(device, world, planet);
+  const shelf = createWoodShelf(device);
+  hurried(shelf.fill());
+  const plants = createWoodPass(device, world, planet, shelf, shown);
+  const mist = createAirLayer(device, world, 'fall mist', fallMistWgsl(planet), { vertices: FLAT_PIECE, pieces: rivers.fallsOf(SEED).length });
   device.queue.writeBuffer(world.casters, 0, new Float32Array(CASTER_FLOATS));
   await compiled(device);
-  return { device, world, terrain, works, water, errors };
+  return { device, world, terrain, works, water, plants, mist, errors };
 }
+
+let showsPlants = false;
+const shown: PlanetWoods = { ...woods, isAround: (eye) => showsPlants && woods.isAround(eye) };
 
 let stage: ReturnType<typeof setTheStage> | undefined;
 
 export async function photograph(name: string, width: number, height: number): Promise<{ readonly png: string; readonly built: number; readonly wet: number; readonly errors: readonly string[] }> {
-  const { device, world, terrain, works, water, errors } = await (stage ??= setTheStage());
-  const { eye: camera, target } = SIGHTS[name]!();
-  const { frame, viewProjection } = bareSight({ camera, forward: normalize(sub(target, camera)), up: normalize(camera), aspect: width / height, size: [width, height], seed: SEED });
+  const { device, world, terrain, works, water, plants, mist, errors } = await (stage ??= setTheStage());
+  const { eye: camera, target, isSunBehind = false, isPlanted = false } = SIGHTS[name]!();
+  const { frame, viewProjection } = bareSight({ camera, forward: normalize(sub(target, camera)), up: normalize(camera), aspect: width / height, size: [width, height], seed: SEED, isSunBehind });
   frame[FRAME.offsets.camera! + 3] = SECONDS;
   device.queue.writeBuffer(world.frame, 0, frame);
   world.ground.attend(camera);
+  showsPlants = isPlanted;
+  if (isPlanted) (['standing', 'low'] as const).forEach((storey) => woods.plotsNear(normalize(target), PLANTED.metres).forEach((plot) => woods.plotAt(plot, storey)));
+  plants.sort({ camera, viewProjection, detail: 1 });
   const color = device.createTexture({ size: [width, height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
-  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  const depth = device.createTexture({ size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   const bytesPerRow = Math.ceil((width * 8) / 256) * 256;
   let [built, wet] = [0, 0];
   const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (encoder, into) => {
-    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.6, 2.1, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+    const stirring = encoder.beginComputePass();
+    plants.stir(stirring);
+    stirring.end();
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), clearValue: [1.6, 2.1, 2.6, 1], loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
     terrain.draw(pass, camera, viewProjection, new Float32Array(GIANT_PRINT_FLOATS));
+    plants.draw(pass);
     built = works.draw(pass, { camera, viewProjection });
     wet = water.draw(pass, { camera, viewProjection });
     pass.end();
+    const air = encoder.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'load', storeOp: 'store' }] });
+    mist.draw(air, { color, depth });
+    air.end();
     encoder.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height]);
   }));
   return { png: pictureOf(halves, bytesPerRow, width, height), built, wet, errors };

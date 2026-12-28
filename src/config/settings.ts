@@ -185,6 +185,7 @@ import {
   MIST_POOLS,
   MIST_SPELLS,
   OLD_TREE,
+  RIVERSIDE,
   STORYBOOK_BIOMES,
   STORYBOOK_LAYERS,
   STREAM,
@@ -198,7 +199,11 @@ import {
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
 import { FALL_MIST } from '../engine/gpu/shaders/fall-mist.wgsl.ts';
 import { MOSSED_ROCK } from '../engine/gpu/shaders/mossed-rock.wgsl.ts';
-import { FALL_BANKS } from '../engine/world/rivers/index.ts';
+import {
+  FALL_BANKS,
+  RIVER_BANKS,
+  RIVER_SHORE,
+} from '../engine/world/rivers/index.ts';
 import { RIVER_SOUND } from '../app/audio/river-voice.ts';
 import { BRIDGES_SEEN } from '../engine/gpu/bridge-works.ts';
 import { RIVERS_SEEN } from '../engine/gpu/river-pass.ts';
@@ -1853,11 +1858,14 @@ export const SETTINGS = {
     RIFT_LIGHT,
     RIFT_LIPS,
     RIVERS,
+    RIVERSIDE,
     RIVERS_SEEN,
+    RIVER_BANKS,
     RIVER_EARS,
     RIVER_LAND,
     RIVER_LOOK,
     RIVER_MESH,
+    RIVER_SHORE,
     RIVER_SOUND,
     ROAD,
     SPAN_HAZE,

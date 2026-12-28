@@ -93,8 +93,8 @@ export const VOLUNA_TERRAIN: TerrainTable = {
 };
 
 export const VOLUNA_COVER: BiomeTable = {
-  rockSteepStart: 0.3,
-  rockSteepEnd: 0.52,
+  rockSteepStart: 0.2,
+  rockSteepEnd: 0.36,
   slopeSpan: 4,
   rockNoise: 0.14,
   rockNoiseFrequency: 0.2,
@@ -120,9 +120,11 @@ export const PLATEAU = { overWater: 0.05, rises: 2, risesOver: 120, wildFrom: 30
 export const VOLUNA_RANGES = { tall: 130, countryMetres: 1100, countryFrom: [-0.2, 0.3], crestMetres: 460, round: 0.24, wornMetres: 210, worn: 0.32, salt: 500, risesFrom: [130, 760], sinksToSalt: 420, onPrairie: 0.2 } as const;
 
 export const VOLUNA_CLIFFS = {
-  layers: { metres: 2.6, bends: 3.2, bendMetres: 38, tints: [[0.9, 0.96, 1.04], [1.7, 1.62, 1.5]] },
-  cracks: { metres: 1.5, tall: 7, dark: 0.45 },
-  moss: { from: 0.5, full: 0.8, tint: [0.15, 0.23, 0.07], patchMetres: 5 },
+  stone: [[0.085, 0.09, 0.092], [0.2, 0.2, 0.19]],
+  beds: { metres: 1.9, blocks: 1.5, stand: 0.55, hollow: 0.4, seenWithin: [110, 200] },
+  layers: { metres: 2.6, bends: 3.2, bendMetres: 38, tints: [[0.78, 0.82, 0.88], [1.3, 1.26, 1.16]] },
+  cracks: { metres: 1.5, tall: 7, dark: 0.22 },
+  moss: { from: 0.5, full: 0.8, tint: [0.095, 0.15, 0.045], patchMetres: 5 },
   daylight: 2.5,
   endsAt: [0.88, 0.96],
 } as const satisfies CliffRock;
@@ -444,7 +446,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clearings: mostOfBoth('openToTheSky', glades, grasslands.share),
     rivers,
     trails,
-    cover: { bare: [rivers.cover], mossed: [rivers.mossed], dryness: [], cold: [], salt: [salt.cover] },
+    cover: { bare: [rivers.cover], mossed: [rivers.mossed], shore: rivers.shore, dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
     keepsPaths: VOLUNA_KEEPS_PATHS,

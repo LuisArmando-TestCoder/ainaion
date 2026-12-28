@@ -19,7 +19,7 @@ export const GROWN_BODIES: Readonly<Record<string, Stature>> = {
   bottlebrush: { aside: 3.84, tall: 6.09 }, threadleaf: { aside: 2.76, tall: 6.39 }, dewdrop: { aside: 2.58, tall: 3.36 }, bougainvillea: { aside: 2.41, tall: 3.03 },
   croton: { aside: 1.10, tall: 2.43 }, jade: { aside: 1.31, tall: 1.76 }, goldenCane: { aside: 3.12, tall: 4.07 }, goldleaf: { aside: 1.10, tall: 1.26 },
   crimsonOak: { aside: 6.2, tall: 11.4 }, amberOak: { aside: 6.2, tall: 11.4 }, litter: { aside: 0.7, tall: 0.2 },
-  strap: { aside: 0.73, tall: 0.85 },
+  strap: { aside: 0.73, tall: 0.85 }, reed: { aside: 0.46, tall: 1.04 },
 };
 
 export function shareBesideWay(kind: string, { stem, from }: Pick<PlantRoom, 'stem' | 'from'>, { tall, wide }: { readonly tall: number; readonly wide: number }, metresToWay: number): number {

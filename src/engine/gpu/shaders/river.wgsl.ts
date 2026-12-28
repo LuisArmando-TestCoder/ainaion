@@ -1,5 +1,6 @@
-/** @central The water of a river, running toward the next point of its net. Two copies of the ripples are carried along by the current and take turns, each fading out before the current has pulled it apart (Vlachos 2010), so the faster a reach is the faster and the longer its ripples run. Shallow water shows its bed and deep water hides it. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by waterfall.wgsl.ts. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
+/** @central The water of a river, running toward the next point of its net. Two copies of the ripples are carried along by the current and take turns, each fading out before the current has pulled it apart (Vlachos 2010), so the faster a reach is the faster and the longer its ripples run. Shallow water shows its bed and deep water hides it, and its edge wanders and thins out over `melts` metres, so no shore is a straight cut. Foam grows where the net says the water is white, in rapids and pools, and as a thin line that comes and goes along the banks. Falling water is painted by waterfall.wgsl.ts. Far away the ground is drawn more coarsely than a river is wide, so the water is moved toward the eye there: it stays in its place on the screen and only passes in front of that ground. RIVER_LOOK holds every knob. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { RIVER_LAND } from '../../world/rivers/index.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
@@ -7,23 +8,24 @@ import { WATERFALL_WGSL } from './waterfall.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
 export const RIVER_LOOK = {
-  shallow: [0.075, 0.24, 0.22],
-  deep: [0.014, 0.1, 0.13],
+  shallow: [0.05, 0.16, 0.13],
+  deep: [0.008, 0.052, 0.06],
   foam: [0.8, 0.85, 0.86],
-  sheet: [0.26, 0.38, 0.42],
-  hidesBedOver: 0.3,
+  sheet: [0.09, 0.2, 0.2],
+  falls: { probe: 0.12, folds: 6, hollows: 0.74, evenly: 0.24, facing: 0.42, sky: 1.7, landing: 1.7 },
+  hidesBedOver: 0.32,
   cycle: 2.6,
-  ripples: [{ metres: 1.7, stretch: 2.4, rises: 0.09 }, { metres: 0.55, stretch: 1.7, rises: 0.035 }],
+  ripples: [{ metres: 1.7, stretch: 2.4, rises: 0.11 }, { metres: 0.55, stretch: 1.7, rises: 0.05 }, { metres: 0.19, stretch: 1.3, rises: 0.012 }],
   probe: 0.07,
   livelier: [0.7, 0.55],
-  mirrors: 2.1,
+  mirrors: 1.7,
   glitter: { sharp: 260, gain: 2.2 },
   bankFoam: 0.35,
-  melts: 0.28,
+  melts: { over: 0.75, wanders: 0.4, metres: 1.3 },
   runsOut: [0.1, 0.85],
   tongue: 0.7,
   frays: 0.5,
-  streaks: { from: 0.5, full: 0.78, light: 0.3 },
+  streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
   seenThrough: { from: 45, full: 220, metres: 5 },
 } as const;
@@ -48,16 +50,16 @@ struct RiverOut {
   @location(2) place: vec2f,
   @location(3) water: vec3f,
   @location(4) half: f32,
-  @location(5) leaves: f32,
+  @location(5) ends: vec2f,
 }
 
 @vertex
-fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) water: vec4f, @location(3) leaves: f32) -> RiverOut {
+fn riverVertex(@location(0) at: vec4f, @location(1) along: vec4f, @location(2) water: vec4f, @location(3) ends: vec2f) -> RiverOut {
   let toEye = frame.camera.xyz - at.xyz;
   let away = length(toEye);
   let nearer = smoothstep(${f(L.seenThrough.from)}, ${f(L.seenThrough.full)}, away) * ${f(L.seenThrough.metres)};
   let drawn = at.xyz + toEye / max(away, 1e-3) * nearer;
-  return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w, leaves);
+  return RiverOut(frame.viewProjection * vec4f(drawn, 1.0), at.xyz, along.xyz, vec2f(at.w, along.w), water.xyz, water.w, ends);
 }
 
 fn ripplesAt(place: vec2f, carried: f32, turn: f32, seconds: f32) -> f32 {
@@ -103,10 +105,17 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let aside = normalize(cross(ahead, up));
   let sunLight = sunLightAt(in.world, sun, frame.sun.w) * sunVisibility(in.world + up * 0.3, sun, SHADOW_STEPS_FAR);
   if (in.water.z < 0.0) {
-    let flow = fallFlow(in.place.x, in.half, -in.water.z, seconds);
-    let through = veilGlow(dot(-toEye, sun)) * (0.35 + 0.65 * flow.white);
-    let paint = mix(${vec3(L.sheet)}, ${vec3(L.foam)}, flow.white);
-    return vec4f(paint * (sunLight * (0.35 + 0.3 * max(dot(normalize(ahead + up), sun), 0.0) + through) + skyAmbient(normalize(ahead + up), sun)), clamp(flow.covers * 1.1, 0.0, 1.0));
+    let fallen = -in.water.z;
+    let flow = fallFlow(in.place.x, in.half, fallen, seconds, in.ends.y);
+    let ridge = fallFlow(in.place.x + ${f(L.falls.probe)}, in.half, fallen, seconds, in.ends.y).body - flow.body;
+    let bends = in.place.x / in.half;
+    let n = normalize(ahead + up * 0.35 + aside * (bends * 0.7 - clamp(ridge * ${f(L.falls.folds)}, -1.4, 1.4)));
+    let through = veilGlow(dot(-toEye, sun)) * (0.25 + 0.5 * flow.white);
+    let paint = mix(${vec3(L.sheet)}, ${vec3(L.foam)}, flow.white) * mix(${f(L.falls.hollows)}, 1.0, smoothstep(0.3, 0.62, flow.body));
+    let glance = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 4.0) * (1.0 - flow.white);
+    let mirrored = skyAmbient(reflect(-toEye, n), sun) * ${f(L.mirrors)} + sunLight * pow(max(dot(reflect(-toEye, n), sun), 0.0), 60.0) * 0.6;
+    let falling = paint * (sunLight * (${f(L.falls.evenly)} + ${f(L.falls.facing)} * max(dot(n, sun), 0.0) + through) + skyAmbient(n, sun) * ${f(L.falls.sky)});
+    return vec4f(mix(falling, mirrored, glance), clamp(flow.covers * mix(0.72, 1.05, flow.white), 0.0, 1.0));
   }
   let speed = in.water.x;
   let current = currentAt(in.place, speed, seconds);
@@ -114,8 +123,8 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let far = 1.0 - smoothstep(30.0, 160.0, distance(frame.camera.xyz, in.world));
   let n = normalize(up - (aside * current.slope.x + ahead * current.slope.y) * lively * mix(0.35, 1.0, far));
   let across = abs(in.place.x) / in.half;
-  let depth = in.water.z * pow(max(1.0 - across * across, 0.0), 0.8);
-  let toBank = in.half - abs(in.place.x);
+  let depth = in.water.z * pow(max(1.0 - across * across, 0.0), ${f(RIVER_LAND.round)});
+  let toBank = in.half - abs(in.place.x) + ${f(L.melts.wanders)} * gradientNoise3(in.world / ${f(L.melts.metres)}, 597u);
   let breathing = 0.16 + 0.1 * sin(in.place.y * 0.7 - seconds * 1.3) + 0.35 * (current.froth - 0.5);
   let edge = ${f(L.bankFoam)} * (1.0 - smoothstep(0.0, max(breathing, 0.02), abs(toBank - 0.12))) * smoothstep(0.3, 1.2, speed);
   let foam = clamp(smoothstep(1.02 - in.water.y, 1.3 - in.water.y, current.froth + 0.25) * step(0.02, in.water.y) + edge, 0.0, 1.0);
@@ -127,9 +136,9 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let hides = 1.0 - exp(-depth / ${f(L.hidesBedOver)});
   let paint = mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth));
   let body = mix(paint, ${vec3(L.foam)}, streak) * lit;
-  let water = mix(mix(body, mirrored, glance), ${vec3(L.foam)} * lit, foam);
-  let stays = 1.0 - smoothstep(${L.runsOut.map(f).join(', ')}, in.leaves * (1.0 + ${f(L.tongue)} * across * across) + ${f(L.frays)} * (current.froth - 0.5));
-  let covers = max(max(0.3 + 0.7 * hides, glance), foam) * smoothstep(0.0, ${f(L.melts)}, toBank + 0.12) * stays;
+  let water = mix(mix(body, mirrored, glance), ${vec3(L.foam)} * (lit + skyAmbient(up, sun) * (${f(L.falls.landing)} - 1.0)), foam);
+  let stays = 1.0 - smoothstep(${L.runsOut.map(f).join(', ')}, in.ends.x * (1.0 + ${f(L.tongue)} * across * across) + ${f(L.frays)} * (current.froth - 0.5));
+  let covers = max(max(0.3 + 0.7 * hides, glance), foam) * smoothstep(${f(-L.melts.over / 2)}, ${f(L.melts.over / 2)}, toBank) * stays;
   return vec4f(water, covers);
 }
 `;
