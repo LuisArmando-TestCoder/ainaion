@@ -19,6 +19,8 @@ import { PLANET } from '../../world/terrain-params.ts';
 import { PLANT_GAITS, plantMotionWgsl } from './plant-motion.wgsl.ts';
 import { MIST, PLATEAU_LAWN, VOLUNA_CLOUDS, VOLUNA_SKY } from '../../world/planets/voluna.ts';
 import { type CloudShellPlaces, cloudscapeFarWgsl } from './cloudscape.wgsl.ts';
+import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
+import { RIFT_HAZE_WGSL } from './rift-haze.wgsl.ts';
 import { GREAT_CAVE_WGSL, GREAT_CAVE_LOOK, GREAT_MIST_WGSL } from './great-cave.wgsl.ts';
 import { groundLitWgsl, type SunLookupPlaces } from './ground-lit.wgsl.ts';
 import { shadedWgsl } from './biome.wgsl.ts';
@@ -684,6 +686,7 @@ fn sunkenShare(way: vec3f, metres: f32) -> f32 {
   return (1.0 - smoothstep(0.12, 0.45, way.y)) * smoothstep(${f(GORGE.rim - 10)}, ${f(GORGE.rim - 70)}, there.y) * (1.0 - smoothstep(${f(GORGE.half + 40)}, ${f(GORGE.half + 110)}, abs(there.x))) * smoothstep(${f(GORGE.ends.near[0])}, ${f(GORGE.ends.near[1])}, there.z) * (1.0 - smoothstep(${f(GORGE.ends.far[0])}, ${f(GORGE.ends.far[1])}, there.z)) * (1.0 - smoothstep(${f(GORGE.half + 60)}, ${f(GORGE.half + 160)}, abs(roots.eye.x)));
 }
 
+${RIFT_HAZE_WGSL}
 ${GREAT_MIST_WGSL}
 fn mistOver(direction: vec3f, metres: f32) -> vec4f {
   let way = rootsWay(direction);
@@ -861,9 +864,11 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var veils = Veils(sinks, 0.0, 0.0, 0.0, 0.0);
   var toPlain = 1.0;
   if (isSky) {
-    let clear = heavenToward(direction);
-    let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
-    seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
+    if (hazeBefore(rootsLocal(frame.camera.xyz + direction * metres)) < ${f(RIFT_HAZE.hidesFrom / (1 - RIFT_HAZE.uneven))}) {
+      let clear = heavenToward(direction);
+      let clouds = cloudsFar(frame.camera.xyz, direction, frame.sun.xyz, clear, roots.sunlight.rgb, roots.skyFill.rgb);
+      seen = mix(clear * clouds.a + clouds.rgb, clear, cloudsPartedAt(way, dot(direction, normalize(frame.camera.xyz))));
+    }
     let isUnder = roots.eye.y < ${f(GREAT_CAVE_LOOK.shows[0])};
     veils.sunken = select(max(sunkenShare(way, ${f(mist.darkFrom[1])}), sunkenShare(way, ${f(mist.darkFrom[1] * 0.4)})) * (1.0 - aloft), 0.0, isUnder);
     veils.mist = select(sinks, 1.0, isUnder);
@@ -914,7 +919,10 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let airMetres = select(metres, 4000.0, isSky && veils.film <= 0.0);
   let drifting = spanHaze(direction, airMetres, jitter);
   seen = mix(seen, drifting.rgb, drifting.a) + towerRays(direction, airMetres, jitter);
-  seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken) + raysThrough(direction, metres, jitter) * (1.0 - veils.sunken);
+  seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken);
+  let haze = riftHaze(local, way);
+  seen = mix(seen, haze.rgb, haze.a);
+  seen += raysThrough(direction, metres, jitter) * (1.0 - veils.sunken * (1.0 - haze.a));
   let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
   let isOpenSky = isSky && veils.film <= 0.0 && max(veils.mist, veils.sunken) < 0.5;
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
@@ -934,6 +942,9 @@ fn openingFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     discard;
     return vec4f(0.0);
   }
-  return mistOver(direction, metres);
+  let mist = mistOver(direction, metres);
+  let haze = riftHaze(roots.eye.xyz + way * metres, way);
+  let share = 1.0 - (1.0 - mist.a) * (1.0 - haze.a);
+  return vec4f((haze.rgb * haze.a + mist.rgb * mist.a * (1.0 - haze.a)) / max(share, 1e-4), share);
 }
 `;

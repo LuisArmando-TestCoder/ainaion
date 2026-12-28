@@ -1,6 +1,7 @@
 /** @central Draws the jungle of the planetoid, square by square: the full body of a plant close by, a sparer one far off, each giant near the eyes by its own distance, and nothing for the squares that no part of the picture can show, by the ball their plants were measured to reach (jungle-reach.ts), or past where the kind is seen. From deep in the rift only the trees along its lip are drawn. */
 import { type Plane, sphereTouches } from '../math/frustum.ts';
 import { distanceBetween } from '../math/vec3.ts';
+import { isHiddenByHaze } from '../world/roots/rift-haze.ts';
 import type { UprightBall } from '../mesh/measured.ts';
 import { growSmallPlant } from '../mesh/roots/jungle-plants.ts';
 import { growJungleTree } from '../mesh/roots/jungle-trees.ts';
@@ -90,7 +91,7 @@ export function createJungleDrawer(device: GPUDevice, pipelines: JunglePipelines
       const farthest = eye[1] < GORGE.rim - sunk ? fromBelow : Infinity;
       const wanted = reaching
         .map(({ run, reach }) => ({ run, reach, metres: distanceBetween(run.centre, eye) - reach }))
-        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && sphereTouches(planes, space.worldOf(centre), reach))
+        .filter(({ run: { kind, centre }, reach, metres }) => metres < Math.min(farthest, JUNGLE[kind].seen) && !isHiddenByHaze(eye, centre, reach) && sphereTouches(planes, space.worldOf(centre), reach))
         .sort((a, b) => a.metres - b.metres);
       if (!wanted.length) return 0;
       let triangles = 0;
