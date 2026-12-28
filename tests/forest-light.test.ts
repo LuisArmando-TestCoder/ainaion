@@ -52,4 +52,5 @@ test('a leaf seen against the sun shines in the colour of the sky it mirrors the
 
 test('the sky low before the sun has the hue of the sun, so no gap between far leaves shows as a blue speck', () => {
   assert.match(rootsAirWgsl(voluna, { isClosing: false }), /air\.light = mix\(air\.light, sunHued\(air\.light, way\), lowAir\)/);
+  assert.match(rootsAirWgsl(voluna, { isClosing: false }), /inSunHue\(seen, direction\), under\.over\), isSky\)/);
 });

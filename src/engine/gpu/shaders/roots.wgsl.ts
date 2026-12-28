@@ -1041,6 +1041,7 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
     seen = mix(seen, bank.rgb, bank.a * veils.bank);
   }
   let under = underCrowns(direction, metres, jitter);
+  seen = select(seen, mix(seen, inSunHue(seen, direction), under.over), isSky);
   if (veils.mist > 0.0) {
     let mist = mistOver(direction, metres);
     seen = mix(seen, inSunHue(mist.rgb, direction) * (1.0 - ${f(ROOTS_LOOK.crowns.haze.dims)} * under.over), mist.a * veils.mist * under.clears);
