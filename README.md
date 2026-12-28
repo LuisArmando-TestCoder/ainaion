@@ -271,6 +271,7 @@ lint                local ESLint rules
   - runs replay deterministically;
   - footprints conserve sand.
 - `verify:gpu` checks that the WGSL noise and surface twin match the CPU within 1e-4.
+- `dreams.md` lists past mistakes with the solution and the check for each: read it before starting, and add to it when finishing. `tests/dreams.test.ts` holds that every check it names exists.
 
 ## Commands
 
