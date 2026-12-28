@@ -342,6 +342,10 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let newtsGlide: InBetween | undefined;
   const book = createFloatingBook(bookHome(caveShape), seed);
   const bookGlide = createInBetween(BOOK_ROW.floats, BOOK_GLIDES.floating);
+  const dug = createDugVolume();
+  const standing = solidGround(planet);
+  const isFirm = (point: Vec3): boolean => standing(point) && !dug.dugAt(point);
+  const volume = createVolume((point) => isFirm(point) || rocks.holds(point) || beneath.holdsRock(point));
   const cavesLoading = workedOutBeside(caveThread, loadCavePatiently, lay, signal).then((load) => {
     signal.throwIfAborted();
     renderer.openCaves(load);
@@ -366,7 +370,6 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const openRootsNear = (position: Vec3): void => {
     if (!rootsLoading && (caverns.holds(position) || distanceBetween(position, rootsRoom.riftFoot) < RIFT.awakens)) openRoots().catch(failed);
   };
-  const dug = createDugVolume();
   const trodden = createTrodden();
   const clearOfSnow = clearOfSnowWild(seed);
   let trunkTop: (direction: Vec3) => number = () => -Infinity;
@@ -466,11 +469,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const gliderRow = newGliderRow();
   const gliderGlide = createInBetween(gliderRow.length, { stride: gliderRow.length, turnsAt: 0, farthestMove: 2 });
   let heading = simulation.walker().forward;
-  const standing = solidGround(planet);
-  const isFirm = (point: Vec3): boolean => standing(point) && !dug.dugAt(point);
   const isVolunaLand = highland.landWith(solidGround(voluna));
   const isLand = (point: Vec3): boolean => isFirm(point) || isVolunaLand(point);
-  const volume = createVolume((point) => isFirm(point) || rocks.holds(point) || beneath.holdsRock(point));
   const sight = beneath.sight(sightInShrines(sightInTemple(sightAmong(createSight(volume), sanctuaries.standing), temple), shrines));
   const cavePlay = createCavePlay(caveShape, caverns);
   const batPlay = createBatPlay(caveRoom, sight, (place) => {
