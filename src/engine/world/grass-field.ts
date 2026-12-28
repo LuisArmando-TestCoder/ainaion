@@ -38,6 +38,12 @@ export interface Slimming {
   readonly by: number;
 }
 
+export interface Swelling {
+  readonly from: number;
+  readonly to: number;
+  readonly widens: number;
+}
+
 export interface UnderCrowns {
   readonly keeps: number;
 }
@@ -63,6 +69,9 @@ export interface GrassLayer {
   readonly slims?: Slimming;
   readonly segments?: number;
   readonly underCrowns?: UnderCrowns;
+  readonly strays?: number;
+  readonly swells?: Swelling;
+  readonly staysWhole?: boolean;
 }
 
 export const BLADES: GrassLayer = {
@@ -122,6 +131,10 @@ export const CLUMPS: GrassLayer = {
   cameraFadeEnd: 95,
   visibleFrom: 150,
   salt: 7,
+  segments: 3,
+  strays: 0.6,
+  swells: { from: 12, to: 36, widens: 1.7 },
+  staysWhole: true,
 };
 
 export const STRANDS_MOST_CORNERS = 500_000;

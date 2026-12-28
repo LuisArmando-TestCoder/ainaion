@@ -1,4 +1,4 @@
-/** @central Stands in the prairie of Voluna and looks at its grass and little flowers from ever farther away. Fails when a shader or a draw is refused, or when a stage of the flowers or the strands of the grass cost more corners than they may, or when bare ground shows through the grass from any side: along the comb, across it, against it, from above and by night. `node scripts/verify-meadow.mjs [folder] [views] [width] [height]` keeps the pictures. */
+/** @central Stands in the prairie of Voluna and looks at its grass and little flowers from ever farther away. Fails when a shader or a draw is refused, or when a stage of the flowers or the strands of the grass cost more corners than they may, or when bare ground shows through the grass from any side: along the comb, across it, against it, from above and by night, near by and as far as the clumps reach, or when the ground between far clumps is of another colour than they are. `node scripts/verify-meadow.mjs [folder] [views] [width] [height]` keeps the pictures. */
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -14,8 +14,9 @@ const MOST_CORNERS = {
   [FLOWERS_NEAR.name]: [bloom.mostCorners, simple.mostCorners, simple.mostCorners, blot.mostCorners],
   [FLOWER_DOTS.name]: [dot.mostCorners],
 };
-const MOST_BALD = { whole: 0.12, patch: 0.35 };
+const MOST_BALD = { whole: 0.12, patch: 0.35, far: 0.07, farStain: 0.18 };
 const LOOKING_DOWN = { metresUp: 2.6, pitch: -0.6, walkerAhead: 3, wind: 4, detail: 0 };
+const FAR_BANDS = { metresUp: 4.5, pitch: -0.2, walkerAhead: 7, wind: 4, fromComb: 2.4, detail: 0, isFarJudged: true };
 const SIGHTS = {
   close: { metresUp: 0.75, turn: 0, pitch: -0.24, walkerAhead: 2, wind: 3 },
   near: { metresUp: 1.5, turn: 0, pitch: -0.28, walkerAhead: 3, wind: 4 },
@@ -30,6 +31,9 @@ const SIGHTS = {
   aerial: { metresUp: 7, pitch: -1.45, walkerAhead: 0, wind: 4, fromComb: 0 },
   night: { ...LOOKING_DOWN, pitch: -0.3, fromComb: 2, isNight: true },
   'night-aerial': { metresUp: 7, pitch: -1.1, walkerAhead: 2, wind: 4, fromComb: 1, isNight: true },
+  'far-day': { ...FAR_BANDS },
+  'far-night': { ...FAR_BANDS, isNight: true },
+  'far-along': { ...FAR_BANDS, metresUp: 7, pitch: -0.3, fromComb: 0.3, isNight: true, detail: 1 },
   ray: { metresUp: 1.6, turn: 0, pitch: -0.22, walkerAhead: 5.5, wind: 3, isUnderCanopy: true },
 };
 const [folder, asked, width = '800', height = '450'] = process.argv.slice(2);
@@ -43,12 +47,13 @@ page.on('pageerror', (error) => console.log(`page: ${error.message}`));
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.meadowStage !== undefined, { timeout: 240000 });
 for (const [name, sight] of Object.entries(SIGHTS).filter(([name]) => !asked || asked.split(',').includes(name))) {
-  const { png, corners, errors, bald, baldest } = await page.evaluate((from, size) => window.meadowStage.photograph(from, ...size), sight, [Number(width), Number(height)]);
+  const { png, corners, errors, bald, baldest, farBald, farStain } = await page.evaluate((from, size) => window.meadowStage.photograph(from, ...size), sight, [Number(width), Number(height)]);
   const overruns = Object.entries(MOST_CORNERS).flatMap(([layer, most]) => most.flatMap((limit, index) => (corners[layer][index] > limit ? [`${layer} ${index} draws ${corners[layer][index]} corners, ${limit} at most`] : [])));
-  const balding = sight.fromComb === undefined ? [] : [[bald, MOST_BALD.whole, 'of the grass near by'], [baldest, MOST_BALD.patch, 'of its worst patch']].filter(([share, most]) => share > most).map(([share, most, of]) => `${(share * 100).toFixed(1)}% ${of} is bald, ${most * 100}% at most`);
-  const complaints = [...balding, ...errors.slice(0, 3).map((error) => error.slice(0, 1500)), ...overruns];
+  const balding = sight.fromComb === undefined ? [] : [[bald, MOST_BALD.whole, 'of the grass near by'], [baldest, MOST_BALD.patch, 'of its worst patch'], ...(sight.isFarJudged ? [[farBald, MOST_BALD.far, 'of the grass far off']] : [])].filter(([share, most]) => share > most).map(([share, most, of]) => `${(share * 100).toFixed(1)}% ${of} is bald, ${most * 100}% at most`);
+  const stained = sight.isFarJudged && farStain > MOST_BALD.farStain ? [`the ground between far grass is ${(farStain * 100).toFixed(0)}% off its colour, ${MOST_BALD.farStain * 100}% at most`] : [];
+  const complaints = [...balding, ...stained, ...errors.slice(0, 3).map((error) => error.slice(0, 1500)), ...overruns];
   if (complaints.length > 0) process.exitCode = 1;
-  console.log([`${complaints.length > 0 ? 'FAIL' : 'ok'} ${name}, bald ${(bald * 100).toFixed(1)}%, worst patch ${(baldest * 100).toFixed(1)}%, after ${process.uptime().toFixed(0)} s: ${JSON.stringify(corners)}`, ...complaints].join('\n  '));
+  console.log([`${complaints.length > 0 ? 'FAIL' : 'ok'} ${name}, bald ${(bald * 100).toFixed(1)}%, worst patch ${(baldest * 100).toFixed(1)}%, far bald ${(farBald * 100).toFixed(1)}% stained ${(farStain * 100).toFixed(0)}%, after ${process.uptime().toFixed(0)} s: ${JSON.stringify(corners)}`, ...complaints].join('\n  '));
   if (!folder) continue;
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, `${name}.png`), Buffer.from(png.split(',')[1], 'base64'));

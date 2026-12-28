@@ -1083,6 +1083,7 @@ import {
   SILK,
   SILK_LAND,
   THATCH,
+  TURF_NIGHT,
 } from '../engine/world/silk.ts';
 import {
   FLOWERS_NEAR,
@@ -1719,6 +1720,7 @@ export const SETTINGS = {
   },
   skies: {
     GIANT_WEATHER,
+    TURF_NIGHT,
     TURF_SHADE,
   },
   woodland: {

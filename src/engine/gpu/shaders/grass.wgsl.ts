@@ -5,7 +5,7 @@ import { GRASS, type GrassDress, type GrassLayer, type GrassLayout } from '../..
 import { SAND_GRASS, SAND_GRASS_WGSL } from '../../world/sand-grass.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
-import { SILK, SILK_WGSL } from '../../world/silk.ts';
+import { SILK, SILK_WGSL, TURF_NIGHT, turfNightWgsl } from '../../world/silk.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
@@ -59,7 +59,6 @@ export const MEADOW_GRASS_LOOK = {
   sheenTight: 26,
   sheenTint: [1, 0.98, 0.78],
   moonSheen: 0.9,
-  nightTint: [1.1, 1.5, 2.1],
   gloss: 0.2,
   glossTight: 5,
   shadeHolds: 0.62,
@@ -145,6 +144,12 @@ fn thickness(away: f32) -> f32 {
 
 const dressOf = ({ recipe: { meadow, clearings, turf } }: PlanetPlan, { layer }: GrassLayout): Dress => dressesIn(meadow.blades, clearings, turf?.rootsIn)[layer.dress ?? 'meadow'];
 
+const strayedWgsl = ({ strays = 1 }: GrassLayer, chance: string): string => (strays === 1 ? chance : `0.5 + (${chance} - 0.5) * ${f(strays)}`);
+
+const sharedOutWgsl = ({ recipe: { turf } }: PlanetPlan, { staysWhole }: GrassLayer): string => (turf && staysWhole ? '1.0' : `max(${turf?.leastShare ?? GRASS.sparsestDetail}, frame.tree.w)`);
+
+const swollenWgsl = ({ swells }: GrassLayer): string => (swells ? ` * mix(1.0, ${f(swells.widens)}, smoothstep(${f(swells.from)}, ${f(swells.to)}, fromWalker))` : '');
+
 const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }: GrassLayer): string => (underCrowns && clearings ? `  if (unitOf(looks >> 8u) > mix(${f(underCrowns.keeps)}, 1.0, ${clearings.called}(direction))) {
     return;
   }
@@ -220,8 +225,8 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let face = u32(tile.x);
   let cell = vec2i(tile.y + i32(local % PATCH_SIDE), tile.z + i32(local / PATCH_SIDE));
   let h = hash3(vec3i(cell, tile.x), SEED + 40u + SALT);
-  let s = (f32(cell.x) + unitOf(h)) * CELL_UV - 1.0;
-  let t = (f32(cell.y) + unitOf(h >> 16u)) * CELL_UV - 1.0;
+  let s = (f32(cell.x) + ${strayedWgsl(layer, 'unitOf(h)')}) * CELL_UV - 1.0;
+  let t = (f32(cell.y) + ${strayedWgsl(layer, 'unitOf(h >> 16u)')}) * CELL_UV - 1.0;
   let direction = faceDirection(face, s, t);
   if (dominantFace(direction) != face) {
     return;
@@ -247,7 +252,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let ground = ${dress.ground};
   let biome = biomeAt(root, broad);
   let mapped = groundMapAt(direction);
-  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * max(${plan.recipe.turf?.leastShare ?? GRASS.sparsestDetail}, frame.tree.w)) {
+  if (unitOf(traits) > ${dress.share} * bladesOn(untrodden(direction, pathMetresAt(direction, away))) * ${sharedOutWgsl(plan, layer)}) {
     return;
   }
   var shadow = 0.0;
@@ -385,7 +390,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let shortening = 1.0 / (1.0 + 0.5 * dot(bend, bend));
   let curve = level * level * ${dress.clumped ? `mix(1.0, level, ${f(M.tipBows)})` : '1.0'};
   let spine = (up * (level${dress.clumped ? ` - ${f(M.tipsFall)} * level * curve * min(length(bend), 1.0)` : ''}) + bend * curve) * height * shortening;
-  let width = BLADE_WIDTH${clumped ? '' : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'}${plan.recipe.turf ? ` * mix(${f(plan.recipe.turf.widest)}, ${f(plan.recipe.turf.wide)}, frame.tree.w)` : ''}${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
+  let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (${dress.width}) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'}${plan.recipe.turf ? ` * mix(${f(plan.recipe.turf.widest)}, ${f(plan.recipe.turf.wide)}, frame.tree.w)` : ''}${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
   let world = root + spine + ${dress.clumped && !clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
@@ -431,11 +436,11 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   let ambient = skyAmbient(in.ground, sun) * (0.3 + 0.5 * rise) * (1.0 - ${f(M.shadeOnSky)} * hidden)${skyLeftWgsl(plan.recipe, 'in.world')};
   let tilted = normalize(in.ground + in.lean.xyz * GLINT_TILT);
   let glint = pow(clamp(dot(tilted, normalize(sun + view)), 0.0, 1.0), 18.0) * GLINT * (0.35 + 1.65 * in.lean.w) * rise * rise;
-${dress.clumped ? `  let moonUp = 1.0 - smoothstep(-0.2, 0.05, dot(in.ground, sun));
+${dress.clumped ? `  let moonUp = ${turfNightWgsl('in.ground')};
   let moon = normalize(frame.moon.xyz + in.ground * 1e-4);
   let along = dot(normalize(in.strand.xyz), normalize(select(sun, moon, moonUp > 0.0) + view));
   let across = 1.0 - along * along;
-  let byNight = mix(vec3f(1.0), ${vec3(M.nightTint)}, moonUp);
+  let byNight = mix(vec3f(1.0), ${vec3(TURF_NIGHT.tint)}, moonUp);
   let gloss = pow(max(across, 0.0), ${f(M.glossTight)}) * rise * rise;
   let moonlit = ${f(M.moonSheen)} * gloss * moonUp * smoothstep(0.0, 0.2, dot(in.ground, moon));
   let silk = (${f(M.sheen)} * pow(max(across, 0.0), ${f(M.sheenTight)}) * rise * rise + ${f(M.gloss)} * gloss) * wrap * (1.0 - hidden) * mix(0.35, 1.5, fract(in.card.z * 5.3)) * ${vec3(M.sheenTint)};` : '  let moonlit = 0.0;\n  let byNight = vec3f(1.0);\n  let silk = vec3f(0.0);'}

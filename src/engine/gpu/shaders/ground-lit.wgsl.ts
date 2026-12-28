@@ -10,20 +10,22 @@ import { ATMOSPHERE_MEDIA_WGSL, SUN_LOOKUP_WGSL } from './atmosphere.wgsl.ts';
 import { AMBIENT_WGSL, skyWgsl } from './common.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { LONG_SHADOWS, LOW_SUN_WGSL } from './terrain-field.wgsl.ts';
-import { f } from './wgsl-values.ts';
+import { TURF_NIGHT, turfNightWgsl } from '../../world/silk.ts';
+import { f, vec3 } from './wgsl-values.ts';
 
 export const TURF_WARMTH_WGSL = 'const TURF_KEEPS_WARM = 0.6;';
 export const GROUND_IMPRESSION_WGSL = `const GROUND_IMPRESSION = ${IMPRESSION_REACH.groundAwayFromSnow.toFixed(2)};`;
-export const TURF_SHADED_WGSL = `mix(ruledShadow(grassColor, ${FLORA_BIOMES.indexOf('meadow')}u, states), grassColor, TURF_KEEPS_WARM)`;
+export const TURF_SHADED_WGSL = `mix(mix(ruledShadow(grassColor, ${FLORA_BIOMES.indexOf('meadow')}u, states), grassColor, TURF_KEEPS_WARM), grassColor * ${vec3(TURF_NIGHT.tint)} * ${f(TURF_NIGHT.onGround)}, turfNight)`;
 
-export const GROUND_SUNNED_WGSL = `  let sunLight = sunLightAt(p, sun, frame.sun.w);
+export const GROUND_SUNNED_WGSL = `  let turfNight = ${turfNightWgsl('up')};
+  let sunLight = sunLightAt(p, sun, frame.sun.w);
   let flattened = smoothNormal - up * dot(smoothNormal, up) * 0.4 * powder;
   let grain = dot(n - smoothNormal, sun);
   let sharpness = mix(mix(4.0, 1.6, farField), 1.3, rock + meadow * 0.6);
   let contrast = clamp(sharpness * (1.0 + ${LONG_SHADOWS.lifts} * lowSunOver(p, sun)) * (dot(flattened, sun) + 0.25 * meadow) + grain, 0.0, 1.0) * shadow;
 `;
 
-export const groundFinishedWgsl = ({ recipe: { cliffs } }: PlanetPlan): string => `  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt));
+export const groundFinishedWgsl = ({ recipe: { cliffs } }: PlanetPlan): string => `  let tints = groundTints(p, viewDistance, (snow + (1.0 - snow) * GROUND_IMPRESSION) * (1.0 - tended.a) * (1.0 - salt) * (1.0 - meadow * turfNight));
   let ambient = mix(shaded, tended.rgb * 0.6, tended.a) * ${cliffs ? `(skyFacing(n, up, sun) * mix(${f(cliffs.daylight)}, 1.0, clamp(dot(n, up), 0.0, 1.0)) + groundLight(n, up, sun, sunLight))` : 'skyAmbient(n, sun)'} * hollow * tints.shade;
   let lit = albedo * sunLight * tints.light;
   var color = mix(ambient, lit + ambient, contrast);

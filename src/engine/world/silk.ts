@@ -1,4 +1,4 @@
-/** @central How meadow grass lies: combed along the prevailing wind into tresses that heap up and roll over each other. `silkMound` is how high a tress stands, 0 to 1; `combedWay` is where its blades lie down to; `silkLie` is what the light makes of it, the sun by day and the moon, far fainter, by night: the lit side of a mound tilts towards the light, and its far side and the hollow behind it lie in its shade. `heaps` is how many metres a full mound lifts them. Blades, clumps and the bare ground beyond them all ask here, so a mound keeps its place through every distance. `thatchAt` is the matted old grass on the ground between the blades, streaked the way they are combed. SILK and THATCH hold the measures. */
+/** @central How meadow grass lies: combed along the prevailing wind into tresses that heap up and roll over each other. `silkMound` is how high a tress stands, 0 to 1; `combedWay` is where its blades lie down to; `silkLie` is what the light makes of it, the sun by day and the moon, far fainter, by night: the lit side of a mound tilts towards the light, and its far side and the hollow behind it lie in its shade. `heaps` is how many metres a full mound lifts them. Blades, clumps and the bare ground beyond them all ask here, so a mound keeps its place through every distance. `thatchAt` is the matted old grass on the ground between the blades, streaked the way they are combed. `turfNightWgsl` is how far night has come to the grass, and TURF_NIGHT the tint that both the blades and the ground under them then take, so a gap between blades never shows as another colour. SILK and THATCH hold the measures. */
 import { PREVAILING } from './wind-params.ts';
 
 export const SILK = {
@@ -22,6 +22,10 @@ export const SILK = {
 export const THATCH = { acrossMetres: 0.035, alongMetres: 0.3, deep: 0.62, pale: 1.08, finest: 0.012, coarsest: 0.03 } as const;
 
 export const SILK_LAND = { finest: 0.25, coarsest: 1.1, crest: 1.15, hollow: 0.72 } as const;
+
+export const TURF_NIGHT = { tint: [1.1, 1.5, 2.1], from: -0.2, until: 0.05, onGround: 0.78 } as const;
+
+export const turfNightWgsl = (up: string): string => `(1.0 - smoothstep(${TURF_NIGHT.from.toFixed(2)}, ${TURF_NIGHT.until.toFixed(2)}, dot(${up}, sun)))`;
 
 const f = (value: number): string => value.toFixed(5);
 const [LOW, HIGH] = SILK.mound;

@@ -28,6 +28,8 @@ const EXPOSURE = 0.16;
 const SKY = [3.5, 4.5, 5.5, 1];
 const NIGHT = [0.12, 0.13, 0.22, 1];
 const JUDGED_METRES = 22;
+const FAR_METRES = [22, 38] as const;
+const SEEN_SHARE = 0.03;
 const NEAR_PLANE = 0.05;
 const NIGHT_EYES = 9;
 const PATCH_PIXELS = 60;
@@ -51,6 +53,8 @@ export interface MeadowPicture {
   readonly corners: Readonly<Record<string, readonly number[]>>;
   readonly bald: number;
   readonly baldest: number;
+  readonly farBald: number;
+  readonly farStain: number;
   readonly errors: readonly string[];
 }
 
@@ -172,6 +176,30 @@ function baldness(shownLight: Uint16Array, ground: Uint16Array, [width, height]:
   return { bald: total.bald / Math.max(total.land, 1), baldest: Math.max(0, ...all.filter(({ land }) => land > PATCH_PIXELS ** 2 / 2).map(({ land, bald }) => bald / land)) };
 }
 
+function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16Array, [width, height]: readonly [number, number], perRow: number, isFar: (x: number, y: number) => boolean): Pick<MeadowPicture, 'farBald' | 'farStain'> {
+  const patches = new Map<number, { readonly bald: number[]; readonly grown: number[] }>();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!isFar(x, y)) continue;
+      const at = y * perRow + x * 4;
+      const key = Math.floor(y / PATCH_PIXELS) * width + Math.floor(x / PATCH_PIXELS);
+      const patch = patches.get(key) ?? { bald: [0, 0, 0, 0], grown: [0, 0, 0, 0] };
+      const sums = [0, 1, 2].every((channel) => shownLight[at + channel] === ground[at + channel]) ? patch.bald : patch.grown;
+      [0, 1, 2, 3].forEach((channel) => (sums[channel]! += channel === 3 ? 1 : seen[(y * width + x) * 4 + channel]!));
+      patches.set(key, patch);
+    }
+  }
+  const all = [...patches.values()];
+  const counted = all.reduce((sum, { bald, grown }) => ({ bald: sum.bald + bald[3]!, land: sum.land + bald[3]! + grown[3]! }), { bald: 0, land: 0 });
+  const judged = all.filter(({ bald, grown }) => Math.min(bald[3]!, grown[3]!) > (bald[3]! + grown[3]!) * SEEN_SHARE);
+  const stainOf = ({ bald, grown }: { readonly bald: readonly number[]; readonly grown: readonly number[] }): number => {
+    const means = [bald, grown].map((sums) => sums.slice(0, 3).map((sum) => sum / sums[3]!));
+    return Math.hypot(...[0, 1, 2].map((channel) => means[0]![channel]! - means[1]![channel]!)) / Math.hypot(...means[1]!);
+  };
+  const weight = judged.reduce((sum, { bald }) => sum + bald[3]!, 0);
+  return { farBald: counted.bald / Math.max(counted.land, 1), farStain: judged.reduce((sum, patch) => sum + stainOf(patch) * patch.bald[3]!, 0) / Math.max(weight, 1) };
+}
+
 export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1 }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
   const set = await (stage ??= setTheStage());
   const { device, world, wind, terrain, plants, errors } = set;
@@ -240,6 +268,7 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   const ground = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyBufferToBuffer(bareLand, 0, into, 0, bytesPerRow * height)));
   const depths = new Float32Array(await readBack(device, depthRow * height, (copying, into) => copying.copyBufferToBuffer(landDepth, 0, into, 0, depthRow * height)));
   const isNear = (x: number, y: number): boolean => depths[(y * depthRow) / 4 + x]! * JUDGED_METRES > NEAR_PLANE;
+  const isFar = (x: number, y: number): boolean => FAR_METRES[0] <= NEAR_PLANE / depths[(y * depthRow) / 4 + x]! && NEAR_PLANE / depths[(y * depthRow) / 4 + x]! < FAR_METRES[1];
   const exposure = isNight ? EXPOSURE * NIGHT_EYES : EXPOSURE;
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const pen = canvas.getContext('2d')!;
@@ -249,7 +278,7 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
     picture.data.set([shown(wide(halves[first]!), exposure), shown(wide(halves[first + 1]!), exposure), shown(wide(halves[first + 2]!), exposure), 255], at * 4);
   }
   pen.putImageData(picture, 0, 0);
-  return { png: canvas.toDataURL('image/png'), corners, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear) };
+  return { png: canvas.toDataURL('image/png'), corners, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear), ...stains(picture.data, halves, ground, [width, height], bytesPerRow / 2, isFar) };
 }
 
 declare global {
