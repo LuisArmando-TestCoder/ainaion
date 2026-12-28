@@ -1,5 +1,6 @@
 /** @central The grass of the land of roots, sown one tile at a time as eyes come near, since the meadow is far too wide to be sown at once. The same tile always grows the same grass. Tufts are ranked, so that a stretch seen from afar can draw only its first ones. `plotsOf` lays a sown tile out in plots a few metres wide, each ranked in itself, so that the many blades of the nearest grass are drawn only right around the eyes and not over a whole tile. */
 import { diceOf } from '../../world/sanctuary-plan.ts';
+import { packedSlope, slopeOf } from '../../world/rooted.ts';
 import { smoothstep } from '../../math/smoothstep.ts';
 import { PLATEAU } from '../../world/planets/voluna.ts';
 import { isBuiltOn } from '../../world/planets/voluna-ways.ts';
@@ -66,12 +67,14 @@ export function sowTile(lawn: Lawn, { first, count }: LawnTile): Float32Array<Ar
     const square = lawnUnder(lawn, at);
     if (square === 0) continue;
     const [a, b, c] = [triangles[at]! * 3, triangles[at + 1]! * 3, triangles[at + 2]! * 3];
+    const spotAt = (corner: number): Spot => [corners[corner]!, corners[corner + 1]!, corners[corner + 2]!];
+    const slope = packedSlope(slopeOf(spotAt(a), spotAt(b), spotAt(c)));
     const wanted = Math.floor(square * perSquare + dice());
     for (let tuft = 0; tuft < wanted; tuft++) {
       const [u, v] = [Math.sqrt(dice()), dice()];
       const [one, other, third] = [1 - u, u * (1 - v), u * v];
       const place = (axis: number): number => corners[a + axis]! * one + corners[b + axis]! * other + corners[c + axis]! * third;
-      const row = Float32Array.of(place(0), place(1), place(2), dice() * 2 * Math.PI, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice());
+      const row = Float32Array.of(place(0), place(1), place(2), slope, 0.6 + 0.8 * dice() * dice(), dice(), levelAt(a / 3), dice());
       const isOnTop = row[1]! > GORGE.rim - GORGE.lip;
       const bunch = isOnTop ? tussockAt(row[0]!, row[2]!) : undefined;
       if (bunch) row[4]! *= bunch.taller;

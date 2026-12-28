@@ -138,11 +138,10 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
   let kind = min(u32(species * f32(KIND_COUNT)), KIND_COUNT - 1u);
   let size = mix(${F.sizes.map(f).join(', ')}, unitOf(looks >> 16u));
   let mound = silkMound(flat);
-  let stem = mix(KINDS[kind].form.z, KINDS[kind].form.w, unitOf(h >> 8u)) * mix(${F.followsMound.map(f).join(', ')}, mound)${recipe.clearings ? ` * mix(1.0, ${f(F.tallerInClearings)}, ${recipe.clearings.called}(direction))` : ''};
-  let foot = root + direction * mound * ${f(SILK.heaps)};
+  let stem = mix(KINDS[kind].form.z, KINDS[kind].form.w, unitOf(h >> 8u)) * mix(${F.followsMound.map(f).join(', ')}, mound)${recipe.clearings ? ` * mix(1.0, ${f(F.tallerInClearings)}, ${recipe.clearings.called}(direction))` : ''} + mound * ${f(SILK.heaps)};
   var lit = 0.0;
   if (dot(broad, frame.sun.xyz) > -0.1) {
-    lit = standingVisibility(foot + direction * stem, frame.sun.xyz, SHADOW_STEPS_NEAR);
+    lit = standingVisibility(root + direction * stem, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
   let mesh = ${meshes > 1 ? `select(1u, 0u, nearest < ${f(BLOOMS_AROUND)})` : '0u'};
   let counter = mesh * ${SOLID_ARGS}u + 1u;
@@ -151,7 +150,7 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     atomicSub(&drawArgs[counter], 1u);
     return;
   }
-  flowers[mesh * ROOM + index] = Flower(vec4f(foot, stem), vec4f(broad, unitOf(looks >> 12u) * 2.0 * PI), vec4f(f32(kind), size, lit, rank));
+  flowers[mesh * ROOM + index] = Flower(vec4f(root, stem), vec4f(broad, unitOf(looks >> 12u) * 2.0 * PI), vec4f(f32(kind), size, lit, rank));
 }
 `;
 }
@@ -269,7 +268,7 @@ fn floretOf(place: vec4f, kind: Wildflower, top: vec3f, foot: vec3f, axis: vec3f
   let radial = east * cos(angle) + cross(axis, east) * sin(angle);
   let isSpike = kind.form.y == SPIKE;
   let dome = radial * sqrt(share) * kind.shape.z + axis * kind.form.x * kind.shape.z * (1.0 - share) * 0.7;
-  let spire = radial * kind.shape.y * mix(0.25, 0.75, share) + (foot - top) * 0.36 * share;
+  let spire = radial * kind.shape.y * mix(0.25, 0.75, share) + normalize(foot - top - axis * 1e-4) * min(distance(foot, top), kind.form.w) * 0.36 * share;
   let middle = top + select(dome * size, spire, isSpike);
   let outward = normalize(select(axis + radial * sqrt(share) * 0.8, radial + axis * 0.5, isSpike));
   let toCamera = normalize(frame.camera.xyz - middle);

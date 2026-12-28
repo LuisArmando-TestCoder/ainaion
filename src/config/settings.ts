@@ -1135,6 +1135,10 @@ import {
 } from '../engine/world/index.ts';
 import { GRASS_LEAN } from '../engine/world/grass-lean.ts';
 import {
+  ROOTED,
+  TUFT_SPREAD,
+} from '../engine/world/rooted.ts';
+import {
   SILK,
   SILK_LAND,
   THATCH,
@@ -1281,6 +1285,7 @@ export const SETTINGS = {
     REVEALED,
     RING_GRAIN,
     RIPPLE,
+    ROOTED,
     RUBBLE,
     RUIN_PORTAL,
     SALT_FLAT,
@@ -1326,6 +1331,7 @@ export const SETTINGS = {
     TREE_ROOM,
     TREE_STORM,
     TREE_VIEW,
+    TUFT_SPREAD,
     TWILIGHT_SHINE,
     VINES,
     VOID_FIGURE,

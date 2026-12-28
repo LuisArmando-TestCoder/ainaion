@@ -51,6 +51,7 @@ import { RINGS_WGSL, SKY } from './sea-surface.wgsl.ts';
 import { FOLIAGE_WGSL, LAWN_PAINT_WGSL } from './jungle-light.wgsl.ts';
 import { LAWN_SILK, LAWN_SILK_WGSL } from './lawn-silk.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
+import { ROOTED, ROOTED_WGSL, TUFT_SPREAD_WGSL } from '../../world/rooted.ts';
 import { TREE_SHADE_LENSES, TREE_SHADE_WGSL } from './tree-shade.wgsl.ts';
 import { f, LUMA, vec3 } from './wgsl-values.ts';
 
@@ -95,7 +96,7 @@ export const ROOTS_LOOK = {
   underground: { day: 1.5 },
   lowAir: { upTo: [0.03, 0.4], toward: [0, 0.8] },
   groundHaze: { from: [45, 230], tall: [3, 13], patch: 38, most: 0.62, light: 0.85 },
-  grass: { tall: 0.52, wide: 0.0125, widens: 0.13, apart: 0.28, blades: 18, seen: 80, whole: 7, ownLean: [0.15, 0.45], slims: 0.76, slimsWithin: [2, 6], mistFrom: [0.12, 0.5, 0.77] },
+  grass: { tall: 0.52, wide: 0.0125, widens: 0.13, blades: 18, seen: 80, whole: 7, ownLean: [0.15, 0.45], slims: 0.76, slimsWithin: [2, 6], mistFrom: [0.12, 0.5, 0.77] },
 } as const;
 
 const { mist, grass, jove } = ROOTS_LOOK;
@@ -512,6 +513,8 @@ const grassWgsl = (salt: string, { from, glow, day, painting, painted }: GrassLi
 ${rootsCommonWgsl(salt)}
 ${GRASS_LEAN_WGSL}
 ${LAWN_SILK_WGSL}
+${ROOTED_WGSL}
+${TUFT_SPREAD_WGSL}
 ${painting}
 struct Tuft {
   at: vec4f,
@@ -553,9 +556,9 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let rung = nth / 6u + array<u32, 6>(0u, 0u, 1u, 1u, 0u, 1u)[nth % 6u];
   let level = f32(rung) / f32(LAWN_SEGMENTS);
   let corner = vec2f(array<f32, 6>(-1.0, 1.0, -1.0, -1.0, 1.0, 1.0)[nth % 6u] * (1.0 - level * level), level);
-  let turn = tuft.at.w + f32(blade) * 2.4;
+  let turn = bladeTurn(tuft.own.y, f32(blade));
   let way = vec3f(cos(turn), 0.0, sin(turn));
-  let own = fract(tuft.own.y + f32(blade) * 0.618);
+  let own = bladeOwn(tuft.own.y, f32(blade));
   let away = distance(tuft.at.xyz, roots.eye.xyz);
   let dry = (1.0 - ${offDryWgsl('saltInlandAt(tuft.at.xz)')}) * step(${f(GORGE.rim - GORGE.lip)}, tuft.at.y);
   let kept = grassKept(away);
@@ -574,7 +577,11 @@ fn grassVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inde
   let facing = normalize(cross(up, bend) + way * 0.35);
   let wide = ${f(grass.wide)} * (1.0 + away * ${f(grass.widens)}) * mix(${f(grass.slims)}, 1.0, smoothstep(${f(grass.slimsWithin[0])}, ${f(grass.slimsWithin[1])}, away)) * (0.8 + 0.5 * own) * widthSeen(toEye, up);
   let bent = vec3f(apart.x, 0.0, apart.y) * pressed * corner.y;
-  let foot = tuft.at.xyz + way * ${f(grass.apart)} * sqrt(own) + up * (lie.mound * ${f(LAWN_SILK.heaps)} * trodden * shown - 0.02);
+  let slope = slopeIn(tuft.at.w);
+  let aside = spreadOf(way, own);
+  let deep = rootsReach(length(slope), wide + length(aside) * ${f(ROOTED.sinksAside)});
+  let heap = lie.mound * ${f(LAWN_SILK.heaps)} * trodden * shown * (1.0 - 0.75 * pressed);
+  let foot = tuft.at.xyz + aside + up * (dot(slope, aside.xz) + rootedLift(corner.y, heap, deep * shown));
   let spine = bladeSpine(up, bend, corner.y) * tall * vec3f(1.0, 1.0 - 0.75 * pressed, 1.0);
   let local = foot + spine + flatToEye(facing, normalize(up + bend), toEye) * corner.x * wide + bent;
   let sheen = lawnSheen(up + bend * 2.0 * corner.y, toEye, light, corner.y) * (1.0 - lie.shade) * mix(0.5, 1.4, own);

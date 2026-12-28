@@ -6,6 +6,7 @@ import { GRASS, type GrassLayer, type GrassLayout } from '../../world/grass-fiel
 import { WILD_TURF_WGSL } from '../../world/wild-turf.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
+import { ROOTED_WGSL } from '../../world/rooted.ts';
 import { SILK, SILK_WGSL, TURF_NIGHT, turfNightWgsl } from '../../world/silk.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
@@ -93,6 +94,12 @@ fn thickness(away: f32) -> f32 {
 }
 `;
 }
+
+const HEAP_WGSL = `
+fn heapUnder(comb: vec3f) -> f32 {
+  return clamp((length(comb) - ${f(M.combs[0])}) / ${f(M.combs[1] - M.combs[0])}, 0.0, 1.0) * ${f(SILK.heaps)};
+}
+`;
 
 const dressOf = ({ recipe: { meadow, clearings } }: PlanetPlan): Dress => dressIn(meadow.blades, clearings);
 
@@ -217,11 +224,10 @@ ${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
   let lie = silkLie(flat, direction, broad);
   let comb = vec4f(combedWay(flat, direction) * mix(${f(M.combs[0])}, ${f(M.combs[1])}, lie.mound), lie.shade);
   let heaped = mix(${f(M.moundTall[0])}, ${f(M.moundTall[1])}, lie.mound);
-  let foot = root + direction * lie.mound * ${f(SILK.heaps)};
   let height = ${dress.height} * ${layer.tallness.toFixed(2)} * heaped;
   let turn = fract(clump.x + (unitOf(looks) - 0.5) * ${f(1 - M.clumpRules)} * 2.0) * 2.0 * PI;
   let facing = turn + floor(rank * ${f(GRASS.ranks)}) * 2.0 * PI;
-  blades[index] = Blade(vec4f(foot, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), shadow), comb);
+  blades[index] = Blade(vec4f(root, height), vec4f(lie.ground, facing), vec4f(turfColor(root, biome, wild, turf, stripes) * mix(${vec3(plan.recipe.meadow.blades.deepClump)}, ${vec3(plan.recipe.meadow.blades.sunnyClump)}, mix(clump.y, unitOf(traits >> 8u), 0.35)), shadow), comb);
 }
 `;
 }
@@ -271,6 +277,8 @@ struct BladeOut {
 
 ${plantMotionWgsl(PLANT_GAITS.blade)}
 ${GRASS_LEAN_WGSL}
+${ROOTED_WGSL}
+${HEAP_WGSL}
 ${thicknessWgsl(layer)}
 fn skyOver(root: vec3f, ground: vec3f) -> vec3f {
   return skyAmbient(ground, frame.sun.xyz)${skyLeftWgsl(plan.recipe, 'root')};
@@ -339,7 +347,9 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
   let spine = bladeSpine(up, bend, level) * height;
   let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * (1.0 - level * level * 0.9) * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromWalker))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
-  let world = root + spine + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
+  let heap = heapUnder(blade.comb.xyz) * min(height / max(blade.root.w, 1e-3), 1.0);
+  let deep = rootsReach(steepnessOf(blade.ground.xyz, up), 0.5 * width) * min(height, 1.0);
+  let world = root + spine + up * rootedLift(level, heap, deep) + ${!clumped ? 'flatToEye(facing, normalize(up + bend), toEye) * widthSeen(toEye, up)' : 'facing'} * side * width;
   let tangent = normalize(up + bend * 2.0 * level);
   let normal = normalize(cross(facing, tangent));
   var out: BladeOut;

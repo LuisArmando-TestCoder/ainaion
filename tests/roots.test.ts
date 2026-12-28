@@ -4,7 +4,7 @@ import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { looseEdges, ROOT_MESH, skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { growStrandsPatiently, ROOT_STRANDS, strandsOver } from '../src/engine/mesh/roots/root-strands.ts';
-import { ROOT_TUFT_FLOATS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
+import { type Lawn, ROOT_TUFT_FLOATS, ROOT_TUFTS, sowTile } from '../src/engine/mesh/roots/root-tufts.ts';
 import { PLATEAU, VOLUNA_CLOUDS } from '../src/engine/world/planets/voluna.ts';
 import { intoWall, plainAt } from '../src/engine/world/roots/gorge.ts';
 import { layRootGround, ROOT_GROUND } from '../src/engine/world/roots/root-ground.ts';
@@ -16,6 +16,7 @@ import { rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { WORMHOLE } from '../src/engine/world/wormhole.ts';
 import { PARKOUR } from '../src/engine/physics/parkour.ts';
 import { GRAVITY, STEP_UP } from '../src/engine/physics/walker.ts';
+import { hoveringShare, isRooted, JUDGED, trianglesOf } from './support/hovering.ts';
 
 const shape = shapeRoots();
 const solid = hurried(skinRootsPatiently(shape));
@@ -226,4 +227,27 @@ test('neither the stone nor its grass goes on past the land of the roots, and th
   const between = (from: number, to: number): number => insides.filter((metres) => metres >= from && metres < to).length;
   assert.ok(Math.min(...insides) > PLATEAU.opensWithin.least);
   assert.ok(between(20, 23) < between(23, 26) / 2 && between(23, 26) < between(40, 43) / 1.2);
+});
+
+test('in the land of roots the blades stand in the stone that is drawn, however steep it is', () => {
+  const { corners, normals, triangles } = solid;
+  const tiles = new Map<string, number[]>();
+  for (let at = 0; at < triangles.length; at += 3) {
+    const key = [0, 1, 2].map((axis) => Math.floor(corners[triangles[at]! * 3 + axis]! / JUDGED.tileMetres)).join(' ');
+    const tile = tiles.get(key);
+    if (tile) tile.push(at);
+    else tiles.set(key, [at]);
+  }
+  const levelAt = (corner: number): number => normals[corner * 3 + 1]!;
+  const lawnOver = (own: readonly number[]): Lawn => ({ corners, triangles: Uint32Array.from(own.flatMap((at) => [...triangles.subarray(at, at + 3)])), levelAt, rooms: [], clue: [0, 1e4, 0] });
+  const isGrassy = (own: readonly number[]): boolean => own.filter((at) => levelAt(triangles[at]!) > ROOT_TUFTS.levelFrom).length > 300;
+  const grassy = [...tiles.values()].filter(isGrassy);
+  const every = Math.ceil(grassy.length / JUDGED.tiles);
+  const shares = grassy.filter((_, index) => index % every === 0).map(lawnOver).flatMap((lawn) => {
+    const tufts = sowTile(lawn, { first: 0, count: lawn.triangles.length });
+    return tufts.length > 100 * ROOT_TUFT_FLOATS ? [hoveringShare(tufts, trianglesOf(corners, 3, lawn.triangles))] : [];
+  });
+  assert.ok(shares.length > JUDGED.tiles / 3, `${shares.length} tiles with grass`);
+  console.log(shares.map((s) => (s * 100).toFixed(2)).join(' '));
+  isRooted(shares.reduce((sum, share) => sum + share, 0) / shares.length, 'in the land of roots');
 });
