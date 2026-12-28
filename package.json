@@ -54,6 +54,7 @@
     "listen:whales": "node scripts/listen-whales.mjs",
     "listen:music": "node scripts/listen-music.mjs",
     "press:old-pieces": "node scripts/press-old-pieces.mjs",
+    "press:song": "node scripts/press-song.mjs",
     "listen:duet": "node scripts/listen-duet.mjs",
     "listen:giants": "node scripts/listen-giants.mjs",
     "preview:whales": "node scripts/build-whale-preview.mjs",

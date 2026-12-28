@@ -1,4 +1,4 @@
-/** @central When an old piece plays. A piece begins once its place has held for a moment, plays to its end, and then rests so that the song of the place is heard again. When he leaves its place it stops, and rests a little too, so nothing starts over and over at a border. */
+/** @central When an old piece plays. A piece begins once its place has held for a moment, plays to its end, and then rests so that the song of the place is heard again; one that goes round plays for as long as he stays. When he leaves its place it stops, and rests a little too, so nothing starts over and over at a border. */
 import { OLD_PIECES, type OldPiece } from '../engine/music/index.ts';
 
 export const PROGRAMME = { settlesSeconds: 3, restsSeconds: 75, returnsAfterSeconds: 20 } as const;
@@ -34,7 +34,8 @@ export function createProgramme(): Programme {
     if (playing) return;
     hoped = wanted && { piece: wanted, held: hoped?.piece === wanted ? hoped.held + seconds : 0 };
     if (!hoped || hoped.held < PROGRAMME.settlesSeconds || rests.has(hoped.piece)) return;
-    playing = { piece: hoped.piece, left: OLD_PIECES[hoped.piece].seconds };
+    const { seconds: lasts, goesRound } = OLD_PIECES[hoped.piece];
+    playing = { piece: hoped.piece, left: goesRound ? Infinity : lasts };
     hoped = null;
   };
 

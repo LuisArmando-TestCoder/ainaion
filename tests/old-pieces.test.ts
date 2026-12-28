@@ -10,12 +10,12 @@ import { normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { buildPlanet, DAY_SECONDS, mountOf, nearestPlace, sanctuariesOf, SKY_FRAME, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
 
 const STEP = 0.5;
-const PRESSED_BYTES_PER_SECOND = 7000;
+const BYTES_PER_KILOBIT = 125;
 const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const mount = mountOf(WORLD_SEED)!;
 const TREE = scale(mount.up, -surfaceRadius(planet, scale(mount.up, -1)));
-const ELSEWHERE = { song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
+const ELSEWHERE = { isInCaves: false, song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
 const LOOKING: Looking = { eye: [0, 0, 0], forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
 const AIR: Around = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [0], happened: [], passages: 0, isCameraBehind: false, meeting: null };
@@ -80,6 +80,33 @@ test('the cathedral rises once with a sanctuary and plays to its end', () => {
   assert.notEqual(heard[Math.round(8 / STEP)]!.piece, 'cathedral');
 });
 
+const inCave = (square: number, inward = 30): Partial<Whereabouts> => ({ cave: { inward, square, depth: 3, toGallery: 40 } });
+const HOME = onGround(normalize([0.5579, 0.1228, -0.8208]));
+
+test('the song of the caves goes round for as long as he stays, and begins only inside', () => {
+  const stay = heardAt(HOME, 3 * OLD_PIECES.caves.seconds, () => AIR, inCave(0));
+  const began = stay.findIndex(({ piece }) => piece === 'caves') * STEP;
+  assert.ok(began > 0 && began <= PROGRAMME.settlesSeconds + STEP, `${began}`);
+  assert.ok(stay.slice(began / STEP).every(({ piece, pieceLevel }) => piece === 'caves' && pieceLevel === 1));
+  assert.ok(heardAt(HOME, 10, () => AIR, inCave(0, 0)).every(({ piece }) => piece !== 'caves'));
+});
+
+test('the gallery takes the song of the caves away and gives it back', () => {
+  const hears = listener();
+  const levelIn = (square: number): number => Array.from({ length: 10 / STEP }, () => hears.step({ ...at(HOME), ...inCave(square) }, { ...LOOKING, eye: HOME }, AIR, STEP)).at(-1)!.pieceLevel;
+  assert.deepEqual([0, 1, 0].map(levelIn), [1, 0, 1]);
+});
+
+test('leaving the caves ends their song, and the Wendigo silences it', () => {
+  const hears = listener();
+  const pieceAfter = (where: Partial<Whereabouts>, looking: Partial<Looking> = {}): OldPiece | null => Array.from({ length: 10 / STEP }, () => hears.step({ ...at(HOME), ...where }, { ...LOOKING, eye: HOME, ...looking }, AIR, STEP)).at(-1)!.piece;
+  assert.equal(pieceAfter(inCave(0)), 'caves');
+  assert.notEqual(pieceAfter({}), 'caves');
+  assert.equal(listener().step({ ...at(HOME), ...inCave(0) }, LOOKING, AIR, STEP).silence, 0);
+  assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'cave-rain' }), 'caves');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'wendigo' }), null);
+});
+
 const programmed = (wanted: (now: number) => OldPiece | null, seconds: number): readonly (OldPiece | null)[] => {
   const programme = createProgramme();
   return Array.from({ length: seconds / STEP }, (_, step) => programme.step(wanted(step * STEP), STEP));
@@ -103,8 +130,9 @@ test('the song steps back completely for an old piece', () => {
 
 test('the recordings are as long as the table says', () => {
   OLD_PIECE_NAMES.forEach((name) => {
-    const { length } = readFileSync(`assets/old-pieces/${name}.mp3`);
-    assert.ok(Math.abs(length / PRESSED_BYTES_PER_SECOND - OLD_PIECES[name].seconds) < 0.5, `${name} ${length / PRESSED_BYTES_PER_SECOND}`);
+    const { seconds, kilobits } = OLD_PIECES[name];
+    const lasts = readFileSync(`assets/old-pieces/${name}.mp3`).length / (kilobits * BYTES_PER_KILOBIT);
+    assert.ok(Math.abs(lasts - seconds) < 0.5, `${name} ${lasts}`);
   });
 });
 

@@ -1,7 +1,7 @@
-/** @central Plays the old pieces from their recordings. A recording is unpacked only when its piece begins and let go when it ends, at the rate it was pressed in, so it costs little memory and next to nothing while it sounds. `isSounding` goes by the clock of the recording itself, because the world's own clock stops in the menu and falls behind on a slow machine; the song steps back only while it is true. */
+/** @central Plays the old pieces from their recordings. A recording is unpacked only when its piece begins and let go when it ends, at the rate it was pressed in, so it costs little memory and next to nothing while it sounds. One that goes round never ends by itself. `isSounding` goes by the clock of the recording itself, because the world's own clock stops in the menu and falls behind on a slow machine; the song steps back only while it is true. */
 import { OLD_PIECES, type OldPiece, type Told } from '../../../engine/music/index.ts';
 
-export const PRESSED = { hertz: 24000, followSeconds: 0.4, fadesSeconds: 1.2, letsGoSeconds: 7 } as const;
+export const PRESSED = { followSeconds: 0.4, fadesSeconds: 1.2, letsGoSeconds: 7 } as const;
 
 export type Recordings = Readonly<Record<OldPiece, Uint8Array<ArrayBuffer>>>;
 
@@ -18,21 +18,22 @@ interface Turning {
   isOver: boolean;
 }
 
-export const unpack = (packed: Uint8Array<ArrayBuffer>): Promise<AudioBuffer> => new OfflineAudioContext(2, 1, PRESSED.hertz).decodeAudioData(packed.slice().buffer);
+export const unpack = (packed: Uint8Array<ArrayBuffer>, hertz: number): Promise<AudioBuffer> => new OfflineAudioContext(2, 1, hertz).decodeAudioData(packed.slice().buffer);
 
 export function createOldPieces(context: BaseAudioContext, into: AudioNode, recordings: Recordings): OldPiecePlayer {
   let turning: Turning | null = null;
 
   const begin = (piece: OldPiece): Turning => {
+    const { hertz, goesRound } = OLD_PIECES[piece];
     const level = new GainNode(context, { gain: 0 });
     const made: Turning = { piece, level, source: null, endsAt: 0, isOver: false };
-    void unpack(recordings[piece]).then((buffer) => {
+    void unpack(recordings[piece], hertz).then((buffer) => {
       if (made.isOver) return;
-      made.source = new AudioBufferSourceNode(context, { buffer });
+      made.source = new AudioBufferSourceNode(context, { buffer, loop: goesRound });
       made.source.connect(level).connect(into);
       made.source.onended = () => level.disconnect();
       made.source.start();
-      made.endsAt = context.currentTime + buffer.duration;
+      made.endsAt = goesRound ? Infinity : context.currentTime + buffer.duration;
     });
     return made;
   };

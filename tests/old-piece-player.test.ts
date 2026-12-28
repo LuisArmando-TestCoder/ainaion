@@ -1,4 +1,4 @@
-/** @central The song steps back only while a recording really sounds. The world may still ask for a piece whose recording has ended, because its clock stops in the menu and falls behind on a slow machine; the ear's clock decides, so the music can never stay silent. */
+/** @central The song steps back only while a recording really sounds. The world may still ask for a piece whose recording has ended, because its clock stops in the menu and falls behind on a slow machine; the ear's clock decides, so the music can never stay silent. A piece that goes round sounds until the world lets it go. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createOldPieces, type Recordings } from '../src/app/audio/music/old-pieces.ts';
@@ -34,6 +34,17 @@ test('the song steps back from the first sound of a recording to its end, though
   assert.equal(player.isSounding(), true);
   context.currentTime = 10 + duration;
   player.hear(asked('flute'));
+  assert.equal(player.isSounding(), false);
+});
+
+test('a piece that goes round sounds on past its end', async () => {
+  context.currentTime = 10;
+  const player = createOldPieces(context, new Node() as unknown as AudioNode, recordings);
+  player.hear(asked('caves'));
+  await unpacked();
+  context.currentTime = 10 + 5 * OLD_PIECES.caves.seconds;
+  assert.equal(player.isSounding(), true);
+  player.hear(asked(null));
   assert.equal(player.isSounding(), false);
 });
 

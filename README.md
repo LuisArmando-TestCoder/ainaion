@@ -168,6 +168,7 @@ A rift in the foot of a cliff leads into a hollowed highland that floats in mist
 - `app/listening.ts` decides which song the world asks for, how fast it goes, and where music or world fall silent. `app/audio/music` plays it. Only high voices go to the echo.
 - Only the ship and the white giant may have drums. Everywhere else the type forbids them.
 - His breathing makes no sound. Its rhythm and depth reach the music as tiredness.
+- `engine/music/old-pieces.ts` lists the pieces that take the place of the song somewhere, with how loud each is and how it is pressed. In the caves that is O's own song; `npm run press:song -- <recording>` puts another recording in its place.
 - `npm run listen:music -- <folder> [names]` records every song and eight journeys to WAV files.
 - Tests: `tests/music`, `tests/singing` and `tests/listening`.
 

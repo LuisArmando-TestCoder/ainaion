@@ -1,4 +1,4 @@
-/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole and one of the two mountain pieces on the temple's stairs. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
+/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole, one of the two mountain pieces on the temple's stairs and O's own song in the caves. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OLD_PIECE_NAMES, OLD_PIECES } from '../src/engine/music/index.ts';
@@ -50,6 +50,7 @@ const VISITS = [
   ['the snow', () => pick('snow'), ['footsteps']],
   ['the dark pole', () => pick('tree'), ['steppe']],
   ['the temple stairs', ontoTheStairs, ['chant', 'steppe']],
+  ['the caves', () => pick('cave'), ['caves']],
 ];
 try {
   for (const [place, go, pieces] of VISITS) {
