@@ -233,7 +233,7 @@ test('the forest floor is as full everywhere as it is beside a trail', () => {
   assert.ok(far > 0.75 * near, `${far.toFixed(2)} far from the trails and ${near.toFixed(2)} beside them`);
 });
 
-test('the oak forest keeps its small trees and none of its big ones', () => {
+test('without tall groves the oak forest keeps its small trees and none of its big ones', () => {
   const TREES = ['oldTree', 'conifer', 'autumn'] as const;
   const heights = TREES.flatMap((name) => standingAround(deepest, 120).filter(({ kind }) => kind === name).map(({ size }) => size * FOREST_KINDS[name].room.to));
   assert.ok(heights.length > 60, `only ${heights.length} trees are left`);

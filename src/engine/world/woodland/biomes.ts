@@ -36,8 +36,10 @@ export const OLD_TREE = { tall: 17, crown: 5, trunkUntil: 0.42 } as const;
 
 export const TREES_KEPT = { tallest: 9 } as const;
 
+export const OAKS_KEPT = { ...TREES_KEPT, tallestInGroves: 23 } as const;
+
 export const FOREST_KINDS = {
-  oldTree: { room: { stem: 1, spread: 2.5, from: 7, to: OLD_TREE.tall }, habit: TREE_HABIT, ...TREES_KEPT, suits: [({ slope }) => slope < 0.9, ({ wet }) => wet < 0.9], sizes: [0.8, 1.1], perSquare: 0.26, likes: [awayFrom('toTrail', 2.2, 3)] },
+  oldTree: { room: { stem: 1, spread: 2.5, from: 7, to: OLD_TREE.tall }, habit: TREE_HABIT, ...OAKS_KEPT, suits: [({ slope }) => slope < 0.9, ({ wet }) => wet < 0.9], sizes: [0.8, 1.1], perSquare: 0.26, likes: [awayFrom('toTrail', 2.2, 3)] },
   conifer: { room: { stem: 0.4, spread: PINE_ROOM, from: 1, to: 14 }, habit: TREE_HABIT, ...TREES_KEPT, suits: [({ slope }) => slope < 1.1, ({ wet }) => wet < 0.9], sizes: [0.3, 0.55], perSquare: 0.12, likes: [leavesThickets, awayFrom('toTrail', 1.8, 2.8)] },
   autumn: { room: { stem: 0.4, spread: 2.5, from: 2.4, to: 9.5 }, habit: TREE_HABIT, ...TREES_KEPT, suits: [({ slope }) => slope < 1.1, ({ wet }) => wet < 0.9], sizes: [0.4, 0.75], perSquare: 0.08, likes: [leavesThickets, awayFrom('toTrail', 2, 3), inDrifts(26, 0.5, 38)] },
   fallenOak: { room: { stem: FALLEN_OAK.stem, spread: FALLEN_OAK.stem, from: 0, to: 1.2 }, suits: [({ slope }) => slope < 0.7, ({ wet }) => wet < 0.9], touches: Object.keys(UNDERGROWTH), sizes: [0.7, 1.1], perSquare: FALLEN_OAK.perSquare, likes: [awayFrom('toTrail', 2.2, 3.4)] },

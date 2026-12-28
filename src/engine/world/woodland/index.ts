@@ -16,6 +16,7 @@ export * from './planet-woods.ts';
 export * from './layers.ts';
 export * from './thicket.ts';
 export * from './grounds.ts';
+export * from './tall-groves.ts';
 export * from './fallen-oak.ts';
 export * from './wayside.ts';
 export * from './far-woods.ts';

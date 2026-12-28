@@ -6,6 +6,7 @@ import type { ElementRule } from '../placement-rules.ts';
 import { ageAt, GROWN_UP, statureAt } from '../plant-age.ts';
 import { diceOf } from '../sanctuary-plan.ts';
 import { HABITAT, type Sowing, type WoodName } from './habitats.ts';
+import { tallestAt } from './tall-groves.ts';
 import { pleases, type Site } from './sowing.ts';
 import { GROWN_BODIES } from './wayside.ts';
 
@@ -37,6 +38,7 @@ export interface FarFields {
   readonly shareOf: (wood: WoodName, up: Vec3) => number;
   readonly layeredAt: (kind: string, up: Vec3) => number;
   readonly opennessAt: (up: Vec3) => number;
+  readonly inGrove: (up: Vec3) => number;
   readonly trailMetres: (up: Vec3) => number;
   readonly groundAt: (up: Vec3) => number;
 }
@@ -50,7 +52,7 @@ export interface FarWoods {
 const isFarKind = (kind: string): kind is FarKind => (FAR_WOODS.kinds as readonly string[]).includes(kind);
 const farSown = (wood: WoodName): readonly (readonly [FarKind, Sowing])[] => Object.entries(HABITAT[wood].sown).filter((entry): entry is [FarKind, Sowing] => isFarKind(entry[0]));
 
-export function createFarWoods({ seed, radius, wooded, ruleOf, shareOf, layeredAt, opennessAt, trailMetres, groundAt }: FarFields): FarWoods {
+export function createFarWoods({ seed, radius, wooded, inGrove, ruleOf, shareOf, layeredAt, opennessAt, trailMetres, groundAt }: FarFields): FarWoods {
   const { plotMetres, across, within, salt, leastShare, offTrail, remembers, stride, surveys, placesKept } = FAR_WOODS;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / plotMetres)));
   const cells = new Map<number, Cell>();
@@ -88,7 +90,7 @@ export function createFarWoods({ seed, radius, wooded, ruleOf, shareOf, layeredA
     const stature = rule.habit ? statureAt(rule.habit, ageAt(spot, own, seed)) : GROWN_UP;
     const size = least + (most - least) * grows;
     const body = GROWN_BODIES[kind]!;
-    return { kind, up, foot: scale(up, groundAt(up)), tall: body.tall * Math.min(size * stature.tall, (rule.tallest ?? Number.POSITIVE_INFINITY) / rule.room.to), wide: body.aside * size * stature.wide, crownFrom: rule.room.from / rule.room.to, own };
+    return { kind, up, foot: scale(up, groundAt(up)), tall: body.tall * Math.min(size * stature.tall, tallestAt(rule, () => inGrove(up)) / rule.room.to), wide: body.aside * size * stature.wide, crownFrom: rule.room.from / rule.room.to, own };
   };
 
   function* grown(plot: number): Patient<FarPlot> {

@@ -1,6 +1,5 @@
 /** @central Fog with depth. The space in front of the lens is cut into columns and slices; each piece is lit by the sunlight that trees, stone, hills, clouds and bodies let through, so gaps become beams. A column is summed from the lens outward, and FOG_LOOKUP_WGSL reads what lies between the lens and any distance. FOG in fog-look.ts holds the measures. */
 import { mistPhaseWgsl } from '../../techniques/index.ts';
-import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { IMPRESSION_REACH } from '../../world/impressionism.ts';
 import { eveningSkyOn } from '../../world/evening-sky.ts';
 import { VALLEY_LID_WGSL } from '../valley-mist.ts';
@@ -13,6 +12,7 @@ import { CLOUD_SHADE_WGSL } from './passing-shade.wgsl.ts';
 import { INTERLEAVED_WGSL, SCREEN_WGSL } from './screen.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { f } from './wgsl-values.ts';
+import { declaredWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
 
 export const FOG_LOOKUP_WGSL = `
 struct Fog {
@@ -33,6 +33,15 @@ fn fogWithin(uv: vec2f, metres: f32) -> Fog {
 }
 `;
 
+const groveHazeWgsl = ({ recipe: { tallGroves }, seed }: PlanetPlan): string => (tallGroves ? `${declaredWgsl([tallGroves], seed)}
+fn groveHaze(p: vec3f, height: f32, wooded: f32, elevation: f32) -> f32 {
+  let low = smoothstep(${f(FOG.inGroves.highestSun)}, ${f(FOG.inGroves.fullBelow)}, elevation) * smoothstep(${f(FOG.lowestSun)}, 0.0, elevation);
+  if (low * wooded <= 0.0) {
+    return 0.0;
+  }
+  return ${f(FOG.inGroves.density)} * low * wooded * ${tallGroves.called}(normalize(p)) * exp(-height / ${f(FOG.inGroves.settlesWithin)});
+}` : '');
+
 export function fogWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
@@ -47,6 +56,7 @@ ${CLOUD_SHADE_WGSL}
 ${eveningSkyOn(plan.recipe.shape.radius)}
 ${VALLEY_LID_WGSL}
 ${woodMistWgsl(plan)}
+${groveHazeWgsl(plan)}
 const FOG_SLICES = ${FOG.slices};
 
 fn sliceMetres(slice: f32) -> f32 {
@@ -106,7 +116,7 @@ fn fillColumns(@builtin(global_invocation_id) id: vec3u) {
     let billow = 0.65 + 0.7 * gradientNoise3(p * 0.045 + frame.clouds.xyz * 6.0, 61u);
     let wooded = below * woodedAt(p, near);
     let pooled = select(0.0, pooling * pooledAt(origin + direction * 0.5 * (near + far), entered + near, billow), pooling > 0.0);
-    let density = pooled * max(billow, 0.0) + (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0) + woodMistAt(p, entered + near) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
+    let density = pooled * max(billow, 0.0) + (strength + ${f(FOG.woodDensity)} * wooded) * exp(-height / ${f(FOG.settlesWithin)}) * max(billow, 0.0)${plan.recipe.tallGroves ? ' + groveHaze(p, height, wooded, elevation) * max(billow, 0.0)' : ''} + woodMistAt(p, entered + near) + veil * exp(-height / ${f(IMPRESSION_REACH.settlesWithin)});
     let kept = exp(-density * (far - near));
     if (transmittance * (1.0 - kept) > 0.0002) {
       let leaves = leavesPassed(origin, direction, near, far, offset);

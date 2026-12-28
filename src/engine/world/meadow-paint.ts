@@ -3,6 +3,8 @@ import type { Reading } from './planet-recipe.ts';
 
 export type Paint = readonly [number, number, number];
 
+export const TRODDEN_EARTH: Paint = [1, 0.68, 0.42];
+
 export interface BladePaint {
   readonly root: Paint;
   readonly tip: Paint;

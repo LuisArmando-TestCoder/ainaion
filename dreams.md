@@ -16,6 +16,7 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Grass and flowers floated above the ground.** The combed waves lifted whole blades, by up to 30 cm, and tufts ignored the slope under them. Keep the foot in the ground and lift only the tip. Check: `tests/rooted.test.ts`.
 - **Things stood on posts that ended in mid-air.** The temple's posts had a fixed length on a slope. Measure down to the ground. Check: `tests/temple-posts.test.ts`.
 - **Far trees showed in front of a portal's exit.** The new shader did not cut at the exit plane, as every shader that draws the world must. Check: `tests/portal-view.test.ts`.
+- **A tree without a height limit got no height at all.** Blending from one endless limit to another gives no number, and far trees would have vanished. Blend only where a second limit exists. Check: `tests/tall-groves.test.ts`.
 
 ## Sound and story
 

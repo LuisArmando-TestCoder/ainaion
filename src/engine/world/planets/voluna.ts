@@ -17,6 +17,7 @@ import { erodedRanges, softRanges } from '../../techniques/index.ts';
 import { STORYBOOK_BIOMES } from '../woodland/storybook.ts';
 import { type Grasslands, type GrasslandPlan, grasslandsIn } from '../grasslands.ts';
 import { groundsUnder, underCrown } from '../woodland/grounds.ts';
+import { TALL_GROVES, tallGrovesOn } from '../woodland/tall-groves.ts';
 import { STORYBOOK_LAYERS } from '../woodland/layers.ts';
 import { landmarksIn } from './voluna-landmarks.ts';
 import { volunaTrails } from './voluna-ways.ts';
@@ -399,6 +400,8 @@ export const VOLUNA_MEADOW = {
 
 export const VOLUNA_KEEPS_PATHS = [0.05, 0.35] as const;
 
+export const VOLUNA_PATH_EARTH = [0.2, 0.122, 0.055] as const;
+
 export const FALLING_LEAVES = [[0.42, 0.05, 0.02], [0.3, 0.026, 0.018], [0.5, 0.16, 0.028], [0.5, 0.25, 0.04], [0.46, 0.085, 0.022]] as const;
 
 export const VOLUNA_SKY = {
@@ -497,6 +500,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   const prairie = (seed: number): NamedPlaces => prairieIn({ rift, offSwells: grasslands.offSwells, roughHeight: heightWith(wild), heightAt: heightWith(landforms) }, seed);
   const forestEdge = (seed: number): NamedPlaces => forestEdgeIn(rift, salt, level, seed);
   const glades = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
+  const tallGroves = tallGrovesOn(VOLUNA_SHAPE.radius);
   const trails = volunaTrails({ rift, clearings: glades, metresOut, rivers, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
   const settled = heightOf({ terrain: VOLUNA_TERRAIN, landforms });
   const settledAt = (up: Vec3, seed: number): number => settled(...scale(up, VOLUNA_SHAPE.radius), seed);
@@ -521,6 +525,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     landforms,
     grasslands: grasslands.share,
     clearings: mostOfBoth('openToTheSky', glades, grasslands.share),
+    tallGroves,
     rivers,
     trails,
     towns,
@@ -528,7 +533,8 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
     keepsPaths: VOLUNA_KEEPS_PATHS,
-    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), ...grasslands.tones, ...shore, { where: mouth, ...MOUTH.haze, isBare: true }, { where: crossing, ...MOUTH.roots, isBare: true }],
+    pathEarth: VOLUNA_PATH_EARTH,
+    grounds: [...groundsUnder(VOLUNA_SHAPE.radius), { where: tallGroves, ...TALL_GROVES.ground }, ...grasslands.tones, ...shore, { where: mouth, ...MOUTH.haze, isBare: true }, { where: crossing, ...MOUTH.roots, isBare: true }],
     cliffs: VOLUNA_CLIFFS,
     growsOverSea: PLATEAU.overWater / 2,
     sunlight: VOLUNA_SUN.light,

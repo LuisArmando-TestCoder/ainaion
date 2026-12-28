@@ -6,6 +6,7 @@ import { FLORA_BIOMES, type FloraBiome } from '../../world/palettes.ts';
 import { cubeSphereOf } from '../../world/cube-sphere.ts';
 import { isTiled } from '../../world/ground-tiles.ts';
 import { isStillOpenWgsl, mostOfWgsl, type PlanetPlan } from '../../world/planet-recipe.ts';
+import { TRODDEN_EARTH } from '../../world/meadow-paint.ts';
 import { GIANT_PRINT } from '../../world/giant-print.ts';
 import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
@@ -87,7 +88,7 @@ const SNOW = vec3f(0.3, 0.34, 0.42);
 const TURF_SHADE_NEAR = ${TURF_SHADE.near.toFixed(2)};
 ${TURF_WARMTH_WGSL}
 const TURF_SHADE_FAR = ${TURF_SHADE.far.toFixed(2)};
-const EARTH = vec3f(1.0, 0.68, 0.42);
+const EARTH = vec3f(${(plan.recipe.pathEarth ?? TRODDEN_EARTH).map(f).join(', ')});
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
 const SNOW_LOOSENESS = 0.8;

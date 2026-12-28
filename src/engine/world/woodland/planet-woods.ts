@@ -21,6 +21,7 @@ import { frontierAt } from './frontier.ts';
 import { GROUND_MAP } from '../ground-map.ts';
 import { countryAt, HABITAT, HABITATS, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
+import { tallestAt } from './tall-groves.ts';
 import { shareBesideWay, WAYSIDE } from './wayside.ts';
 
 export const CARPET = { apart: 0.62, fits: 0.24, fullest: 0.94, lavish: 3, salt: 900 } as const;
@@ -188,7 +189,7 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
 }
 
 export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
-  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings, trails } } = planet;
+  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings, tallGroves, trails } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
   const bankParts = new Map(([['standing', parts.standing], ['low', [...parts.low, ...parts.carpet]]] as const).flatMap(([storey, all]) => all.map((part) => [`${storey} ${part.kind}`, part] as const)).reverse());
@@ -259,9 +260,10 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   };
   const openAt = (up: Vec3): number => woodsOpen?.measure(up, seed) ?? 1;
 
+  const inGrove = (up: Vec3): number => tallGroves?.measure(up, seed) ?? 0;
   const thickness = (up: Vec3): number => (wooded.length === 0 ? 0 : wooded.reduce((most, wood) => Math.max(most, shareOf(wood, up).share), 0) * greenAt(up) * openAt(up));
 
-  const far = createFarWoods({ seed, radius, wooded, ruleOf: (wood, kind) => biomes[wood]!.elements[kind], shareOf: (wood, up) => shareOf(wood, up).share, layeredAt: (kind, up) => pairs.reduce((share, pair) => share * shareBeside(pair, kind, layerAt(pair, up, radius, seed)), 1), opennessAt: (up) => (isClear(up, FAR_WOODS.offBuilt) ? greenAt(up) * openAt(up) : 0), trailMetres: toTrail, groundAt: (up) => surfaceRadius(planet, up) });
+  const far = createFarWoods({ seed, radius, wooded, inGrove, ruleOf: (wood, kind) => biomes[wood]!.elements[kind], shareOf: (wood, up) => shareOf(wood, up).share, layeredAt: (kind, up) => pairs.reduce((share, pair) => share * shareBeside(pair, kind, layerAt(pair, up, radius, seed)), 1), opennessAt: (up) => (isClear(up, FAR_WOODS.offBuilt) ? greenAt(up) * openAt(up) : 0), trailMetres: toTrail, groundAt: (up) => surfaceRadius(planet, up) });
 
   function* surveyed(plot: number, present: readonly WoodName[], trunks: readonly Hopeful[], { fullAt, smallest, surveyed: squares }: Arrival): Patient<Survey> {
     const cell = cells.get(plot)!;
@@ -358,7 +360,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
         const grown = wanted * shareBesideWay(kind, rule.room, { tall: wanted * tall, wide: wanted * wide }, wayMetres(up));
         if (grown <= 0) return [];
         const room = roomGrown(rule.room, grown * tall, grown * wide);
-        if (room.to > (rule.tallest ?? Infinity)) return [];
+        if (room.to > tallestAt(rule, () => inGrove(up))) return [];
         const yields = rule.habit ? (1 - wide / rule.habit.wide[1]) * (1 - own * WOODS.luck) : own;
         return isClear(up, room.stem) ? [{ wood, kind, size: grown * tall, wide: grown * wide, full, up, spot, room, rule, rank: rank + yields, own }] : [];
       });

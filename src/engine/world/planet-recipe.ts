@@ -6,7 +6,7 @@ import type { CliffRock } from './cliff-rock.ts';
 import type { TownsOf } from './towns.ts';
 import type { Film } from '../techniques/film.ts';
 import type { Cloudscape } from './cloudscape.ts';
-import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
+import type { GroundTone, MeadowPaint, Paint } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
 import type { VegetationLayers } from './vegetation-layers.ts';
 import type { RiverLand } from './rivers/river-land.ts';
@@ -90,6 +90,7 @@ export interface PlanetRecipe {
   readonly meadow: MeadowPaint;
   readonly driesToStraw?: boolean;
   readonly keepsPaths?: readonly [number, number];
+  readonly pathEarth?: Paint;
   readonly grounds?: readonly GroundTone[];
   readonly borders?: Partial<Readonly<Record<BorderedMaterial, MaterialBorder>>>;
   readonly cliffs?: CliffRock;
@@ -115,6 +116,7 @@ export interface PlanetRecipe {
   readonly wingVapour?: true;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
+  readonly tallGroves?: Reading;
   readonly grasslands?: Reading;
   readonly rivers?: RiverLand;
   readonly trails?: TrailLand;

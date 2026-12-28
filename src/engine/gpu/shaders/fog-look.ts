@@ -9,6 +9,7 @@ export const FOG = {
   woodDensity: 0.01,
   woodWithin: 90,
   woodSpread: 3.5,
+  inGroves: { density: 0.03, highestSun: 0.75, fullBelow: 0.45, settlesWithin: 14 },
   highestSun: 0.42,
   fullBelow: 0.12,
   lowestSun: -0.06,

@@ -9,6 +9,7 @@ import { GRASS_LEAN_WGSL } from '../../world/grass-lean.ts';
 import { ROOTED_WGSL } from '../../world/rooted.ts';
 import { SILK, SILK_WGSL, TURF_NIGHT, turfNightWgsl } from '../../world/silk.ts';
 import { WIND_WGSL } from '../../world/wind.wgsl.ts';
+import { TALL_GROVES } from '../../world/woodland/tall-groves.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { stripedEarthWgsl } from './striped-earth.wgsl.ts';
@@ -125,6 +126,11 @@ const takesOverWgsl = ({ fillsIn }: GrassLayer): string => {
 const facedWgsl = ({ swells }: GrassLayer): string => ` * (1.0 + ${swells ? f(swells.fillsFaced) : `${f(TURF.fillsFaced)} * (1.0 - frame.tree.w)`} * max(dot(blade.ground.xyz, toEye), 0.0))`;
 
 const underCrownsWgsl = ({ recipe: { clearings } }: PlanetPlan, { underCrowns }: GrassLayer): string => (underCrowns && clearings ? `  if (unitOf(looks >> 8u) > mix(${f(underCrowns.keeps)}, 1.0, ${clearings.called}(direction))) {
+    return;
+  }
+` : '');
+
+const inGrovesWgsl = ({ recipe: { tallGroves } }: PlanetPlan): string => (tallGroves ? `  if (unitOf(looks >> 4u) > mix(1.0, ${f(TALL_GROVES.bladesKept)}, ${tallGroves.called}(direction))) {
     return;
   }
 ` : '');
@@ -298,7 +304,7 @@ ${sowing.ground}
   if (dot(broad, frame.sun.xyz) > -0.1) {
     shadow = standingVisibility(root + direction * 0.3, frame.sun.xyz, SHADOW_STEPS_NEAR);
   }
-${underCrownsWgsl(plan, layer)}  let index = atomicAdd(&drawArgs[1], 1u);
+${underCrownsWgsl(plan, layer)}${inGrovesWgsl(plan)}  let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= MAX_BLADES) {
     atomicSub(&drawArgs[1], 1u);
     return;

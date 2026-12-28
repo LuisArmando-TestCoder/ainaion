@@ -41,11 +41,12 @@ fn underCrown(up: vec3f) -> f32 {
 `);
 }
 
+export const underForest = (radius: number): Reading => within('underForest', HABITATS.salts[0], HABITATS.forestFrom, radius);
+
 export function groundsUnder(radius: number): readonly GroundTone[] {
-  const [forest, valley] = HABITATS.salts;
   return [
-    { where: within('underValley', valley, 0, radius), ...WOOD_GROUNDS.valley },
-    { where: within('underForest', forest, HABITATS.forestFrom, radius), ...WOOD_GROUNDS.forest },
+    { where: within('underValley', HABITATS.salts[1], 0, radius), ...WOOD_GROUNDS.valley },
+    { where: underForest(radius), ...WOOD_GROUNDS.forest },
     { where: underCrown(radius), ...WOOD_GROUNDS.crown },
   ];
 }

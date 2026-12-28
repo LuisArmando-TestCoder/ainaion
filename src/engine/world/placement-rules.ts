@@ -53,6 +53,7 @@ export interface ElementRule {
   readonly clumps?: ClumpRule;
   readonly habit?: Habit;
   readonly tallest?: number;
+  readonly tallestInGroves?: number;
   readonly suits: readonly ((ground: PlacedOn) => boolean)[];
   readonly touches?: readonly string[];
   readonly keepsFrom?: Readonly<Record<string, number>>;

@@ -18,6 +18,7 @@ export const DRAWING_LIMITS = {
   cave: { points: 2e6, passes: 40, zoom: 1, opens: 'roots' },
   jungle: { points: 7e6, passes: 24, zoom: 1, opens: 'roots' },
   'giant-forest': { points: 2.5e6, passes: 26, zoom: 1, opens: 'roots' },
+  'tall-grove': { points: 3.5e6, passes: 26, zoom: 1, opens: 'roots', stands: { at: [2186.465589890746, 1972.9993541593583, -3757.9200767945727], facing: [0.5468358069845127, 0.5671157000938778, 0.6159142658736098] } },
   salt: { points: 2e6, passes: 24, zoom: 1, opens: 'roots' },
   gallery: { points: 0.3e6, passes: 30 },
   space: { points: 2e6, passes: 39, zoom: FARTHEST_ZOOM },
