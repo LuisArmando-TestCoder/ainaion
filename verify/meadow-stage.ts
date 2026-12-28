@@ -49,11 +49,13 @@ export interface MeadowSight {
   readonly isNight?: boolean;
   readonly detail?: number;
   readonly land?: keyof typeof LANDS;
+  readonly countsPixels?: boolean;
 }
 
 export interface MeadowPicture {
   readonly png: string;
   readonly corners: Readonly<Record<string, readonly number[]>>;
+  readonly painted: Readonly<Record<string, number>>;
   readonly bald: number;
   readonly baldest: number;
   readonly farBald: number;
@@ -93,11 +95,20 @@ function letDrawsBeRead(device: GPUDevice): void {
   device.createBuffer = (asked) => create({ ...asked, usage: asked.usage & GPUBufferUsage.INDIRECT ? asked.usage | GPUBufferUsage.COPY_SRC : asked.usage });
 }
 
-async function setTheStage(planet: Planet) {
+function letEveryPixelCount(device: GPUDevice): void {
+  const [compile, assemble, assembleLater] = [device.createShaderModule.bind(device), device.createRenderPipeline.bind(device), device.createRenderPipelineAsync.bind(device)];
+  const throughAll = (asked: GPURenderPipelineDescriptor): GPURenderPipelineDescriptor => (asked.depthStencil ? { ...asked, depthStencil: { ...asked.depthStencil, depthCompare: 'always' } } : asked);
+  device.createShaderModule = (asked) => compile({ ...asked, code: asked.code.replaceAll('discard;', '') });
+  device.createRenderPipeline = (asked) => assemble(throughAll(asked));
+  device.createRenderPipelineAsync = (asked) => assembleLater(throughAll(asked));
+}
+
+async function setTheStage(planet: Planet, countsPixels: boolean) {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter.');
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize } });
   letDrawsBeRead(device);
+  if (countsPixels) letEveryPixelCount(device);
   const errors: string[] = [];
   device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
   const shadeMap = createTreeShadeMap(device);
@@ -152,11 +163,12 @@ function steadyWind(metresPerSecond: number): Float32Array<ArrayBuffer> {
 }
 
 let secondsShown = 0;
-const stages = new Map<Planet, ReturnType<typeof setTheStage>>();
+const stages = new Map<string, ReturnType<typeof setTheStage>>();
 
-function stageOn(planet: Planet): ReturnType<typeof setTheStage> {
-  const stage = stages.get(planet) ?? setTheStage(planet);
-  stages.set(planet, stage);
+function stageOn(planet: Planet, countsPixels: boolean): ReturnType<typeof setTheStage> {
+  const key = `${planet.recipe.name} ${countsPixels}`;
+  const stage = stages.get(key) ?? setTheStage(planet, countsPixels);
+  stages.set(key, stage);
   return stage;
 }
 
@@ -233,9 +245,9 @@ function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16
   return { farBald: counted.bald / Math.max(counted.land, 1), farStain: judged.reduce((sum, patch) => sum + stainOf(patch) * patch.bald[3]!, 0) / Math.max(weight, 1) };
 }
 
-export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1, land = 'prairie' }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
+export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1, land = 'prairie', countsPixels = false }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
   const { planet, up } = LANDS[land]();
-  const set = await stageOn(planet);
+  const set = await stageOn(planet, countsPixels);
   const { device, world, wind, terrain, plants, errors } = set;
   const start = normalize(add(up, scale(anyPerpendicular(up), aside / planet.recipe.shape.radius)));
   const camera = scale(start, surfaceRadius(planet, start) + metresUp);
@@ -281,13 +293,18 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   const depthRow = Math.ceil((width * 4) / 256) * 256;
   const landDepth = device.createBuffer({ size: depthRow * height, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
   encoder.copyTextureToBuffer({ texture: depth, aspect: 'depth-only' }, { buffer: landDepth, bytesPerRow: depthRow }, [width, height]);
-  const clearing = encoder.beginRenderPass(target('load'));
-  const counted = plants.map(({ name, pass }) => {
+  const queries = device.createQuerySet({ type: 'occlusion', count: plants.length });
+  const clearing = encoder.beginRenderPass({ ...target('load'), occlusionQuerySet: queries });
+  const counted = plants.map(({ name, pass }, index) => {
     const draws = countedDraws(clearing);
+    clearing.beginOcclusionQuery(index);
     pass.draw(clearing, camera, walker);
+    clearing.endOcclusionQuery();
     return { name, draws };
   });
   clearing.end();
+  const passed = device.createBuffer({ size: plants.length * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+  encoder.resolveQuerySet(queries, 0, plants.length, passed, 0);
   device.queue.submit([encoder.finish()]);
   const corners: Record<string, readonly number[]> = {};
   for (const { name, draws } of counted) {
@@ -298,6 +315,8 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
     }
     corners[name] = costs;
   }
+  const samples = new BigUint64Array(await readBack(device, plants.length * 8, (copying, into) => copying.copyBufferToBuffer(passed, 0, into, 0, plants.length * 8)));
+  const painted = Object.fromEntries(plants.map(({ name }, index) => [name, Number(samples[index]!)]));
   const halves = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyTextureToBuffer({ texture: color }, { buffer: into, bytesPerRow }, [width, height])));
   const ground = new Uint16Array(await readBack(device, bytesPerRow * height, (copying, into) => copying.copyBufferToBuffer(bareLand, 0, into, 0, bytesPerRow * height)));
   const depths = new Float32Array(await readBack(device, depthRow * height, (copying, into) => copying.copyBufferToBuffer(landDepth, 0, into, 0, depthRow * height)));
@@ -312,7 +331,7 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
     picture.data.set([shown(wide(halves[first]!), exposure), shown(wide(halves[first + 1]!), exposure), shown(wide(halves[first + 2]!), exposure), 255], at * 4);
   }
   pen.putImageData(picture, 0, 0);
-  return { png: canvas.toDataURL('image/png'), corners, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear), ...stains(picture.data, halves, ground, [width, height], bytesPerRow / 2, isFar) };
+  return { png: canvas.toDataURL('image/png'), corners, painted, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear), ...stains(picture.data, halves, ground, [width, height], bytesPerRow / 2, isFar) };
 }
 
 declare global {

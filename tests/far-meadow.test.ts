@@ -31,7 +31,7 @@ test('a flower is a light mesh by the time its petals have closed for the lens',
 test('far clumps stand evenly enough to leave no hole, and none is dropped to save detail', () => {
   const farthestApart = CLUMPS.spacing * (1 + CLUMPS.strays!);
   assert.ok(CLUMPS.width * CLUMPS.swells!.widens > farthestApart);
-  assert.doesNotMatch(grassScatterWgsl(PLAN, FAR_CLUMPS), /frame\.tree\.w/);
+  assert.doesNotMatch(grassScatterWgsl(PLAN, FAR_CLUMPS), /unitOf\(traits\) > .*frame\.tree\.w/);
 });
 
 test('by night the ground takes the tint of the grass that stands on it', () => {

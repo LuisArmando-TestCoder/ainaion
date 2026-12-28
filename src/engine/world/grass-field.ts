@@ -72,6 +72,7 @@ export interface GrassLayer {
   readonly strays?: number;
   readonly swells?: Swelling;
   readonly staysWhole?: boolean;
+  readonly isSpared?: boolean;
 }
 
 export const NEAR_BLADES = {
@@ -124,6 +125,7 @@ export const STRANDS: GrassLayer = {
   thinning: { from: 2, to: 5.5, keeps: 0.32, widens: 2.6 },
   segments: 3,
   underCrowns: { keeps: 0.5 },
+  isSpared: true,
 };
 
 export const CLUMPS: GrassLayer = {

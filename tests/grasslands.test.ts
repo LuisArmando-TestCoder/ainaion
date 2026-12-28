@@ -52,7 +52,7 @@ test('the turf of every planet stays closed when the picture saves work', () => 
   assert.ok(TURF.leastShare * TURF.widest > 1);
   for (const one of [plan, first]) {
     assert.match(grassScatterWgsl(one, layout), new RegExp(`max\\(${TURF.leastShare}, frame\\.tree\\.w\\)`));
-    assert.match(grassDrawWgsl(one, layout), /BLADE_WIDTH.* \* mix\(1\.8\d*, 1\.35\d*, frame\.tree\.w\)/);
+    assert.match(grassDrawWgsl(one, layout), /BLADE_WIDTH.* \* mix\(2\.2\d*, 1\.35\d*, frame\.tree\.w\)/);
   }
 });
 

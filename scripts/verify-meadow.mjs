@@ -1,4 +1,4 @@
-/** @central Stands in the prairie of Voluna, and in the meadow and the dunes of the first planet, and looks at its grass and little flowers from ever farther away. Fails when a shader or a draw is refused, or when a stage of the flowers or the strands of the grass cost more corners than they may, or when bare ground shows through the grass from any side: along the comb, across it, against it, from above and by night, near by and as far as the clumps reach, or when the ground between far clumps is of another colour than they are. `node scripts/verify-meadow.mjs [folder] [views] [width] [height]` keeps the pictures. */
+/** @central Stands in the prairie of Voluna, and in the meadow and the dunes of the first planet, and looks at its grass and little flowers from ever farther away. Fails when a shader or a draw is refused, or when a stage of the flowers or the strands of the grass cost more corners than they may, or when bare ground shows through the grass from any side: along the comb, across it, against it, from above and by night, near by and as far as the clumps reach, or when the ground between far clumps is of another colour than they are, or when the lowest detail costs nearly as much as the full one. `node scripts/verify-meadow.mjs [folder] [views] [width] [height]` keeps the pictures. */
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -43,6 +43,9 @@ const SIGHTS = {
   'dune-far': { ...FAR_BANDS, land: 'first dunes', isFarJudged: false, isOpenGround: true },
   ray: { metresUp: 1.6, turn: 0, pitch: -0.22, walkerAhead: 5.5, wind: 3, isUnderCanopy: true },
 };
+const SPARED = { metresUp: 2.4, pitch: -0.25, walkerAhead: 4.5, wind: 4, fromComb: 2, land: 'first meadow', countsPixels: true };
+const MOST_AT_LOWEST = { corners: 0.48, pixels: 0.95 };
+const sumOf = (numbers) => numbers.reduce((sum, each) => sum + each, 0);
 const [folder, asked, width = '800', height = '450'] = process.argv.slice(2);
 
 const bundle = await build({ entryPoints: ['verify/meadow-stage.ts'], bundle: true, format: 'esm', write: false, outdir: 'verify-out', loader: { '.bin': 'binary' } });
@@ -65,6 +68,18 @@ for (const [name, sight] of Object.entries(SIGHTS).filter(([name]) => !asked || 
   if (!folder) continue;
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, `${name}.png`), Buffer.from(png.split(',')[1], 'base64'));
+}
+if (!asked || asked.split(',').includes('spared')) {
+  const costs = [];
+  for (const detail of [1, 0]) {
+    const { corners, painted } = await page.evaluate((from, size) => window.meadowStage.photograph(from, ...size), { ...SPARED, detail }, [Number(width), Number(height)]);
+    costs.push({ corners: sumOf(Object.values(corners).flat()), pixels: sumOf(Object.values(painted)) });
+  }
+  const [full, lowest] = costs;
+  const shares = Object.keys(MOST_AT_LOWEST).map((part) => ({ part, share: lowest[part] / full[part], limit: MOST_AT_LOWEST[part] }));
+  const isOver = shares.some(({ share, limit }) => share > limit);
+  if (isOver) process.exitCode = 1;
+  console.log(`${isOver ? 'FAIL' : 'ok'} spared, the lowest detail draws ${shares.map(({ part, share, limit }) => `${(share * 100).toFixed(0)}% of the ${part} of full detail, ${(limit * 100).toFixed(0)}% at most`).join('; ')}`);
 }
 await browser.close();
 server.closeAllConnections();
