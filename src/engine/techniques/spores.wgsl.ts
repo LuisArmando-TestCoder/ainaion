@@ -1,7 +1,17 @@
-/** @central Spores that drift in the air around the eye. Only the air around the eye is drawn, but every spore keeps its own place in the land, so none is swept along. A close group fills the box near the eye, and the rest are strewn more thinly over a box `wide` times as large, so the far ones never fill the picture. A spore shrinks with distance all the way to where it fades: the smallest size on the screen only keeps it from flickering. The caller brings the light: a cave full of light shows them all, and the rift only those that hang in a ray. */
+/** @central Spores that drift in the air around the eye. Only the air around the eye is drawn, but every spore keeps its own place in the land, so none is swept along. They come in shells: a close group fills the box near the eye, and each farther shell strews its own more thinly over a box `wide` times as large, so the far ones never fill the picture. A shell that `begins` takes over where the one of that width fades. A spore shrinks with distance all the way to where it fades: the smallest size on the screen only keeps it from flickering, and those of the far shells from being lost in a beam. The caller brings the light: a cave full of light shows them all, and the rift only those that hang in a ray. */
 import { f } from '../math/wgsl-values.ts';
 
-export const SPORES = { twinkles: 0.45, leastPixels: 0.9, close: 1500, wide: 2.4, box: [15, 9, 15], shows: [0.5, 1.4] } as const;
+export const SPORES = { twinkles: 0.45, leastPixels: 0.9, leastAfar: 1.7, close: 1500, shells: [
+  { until: 1500, wide: 1, begins: 0 },
+  { until: 6600, wide: 2.4, begins: 0 },
+  { until: 12600, wide: 6, begins: 2.4 },
+  { until: 19600, wide: 13, begins: 6 },
+], box: [15, 9, 15], shows: [0.5, 1.4] } as const;
+
+export const FARTHEST_SHELL = SPORES.shells[SPORES.shells.length - 1]!;
+
+const byShell = (value: (shell: (typeof SPORES.shells)[number]) => number): string =>
+  SPORES.shells.slice(0, -1).reduceRight((farther, shell) => `select(${farther}, ${f(value(shell))}, index < ${shell.until}u)`, f(value(FARTHEST_SHELL)));
 
 export const SPORE_PLACE_WGSL = `
 fn dice(index: u32, salt: u32) -> f32 {
@@ -15,7 +25,15 @@ fn sporeOwn(index: u32) -> vec3f {
 }
 
 fn sporeWide(index: u32) -> f32 {
-  return select(1.0, ${f(SPORES.wide)}, index >= ${SPORES.close}u);
+  return ${byShell(({ wide }) => wide)};
+}
+
+fn sporeBegins(index: u32) -> f32 {
+  return ${byShell(({ begins }) => begins)};
+}
+
+fn sporeTakesOver(away: f32, begins: f32) -> f32 {
+  return select(smoothstep(${f(SPORES.box[0] * 0.3)}, ${f(SPORES.box[0] * 0.5)}, away / max(begins, 1.0)), 1.0, begins <= 0.0);
 }
 
 fn sporeFades(start: vec3f, away: f32, wide: f32) -> f32 {
@@ -32,7 +50,7 @@ fn sporeFromEye(own: vec3f, eye: vec3f, fallen: f32, drift: f32, seconds: f32, w
 
 export const SPORE_LOOK_WGSL = `
 fn sporeSize(metres: f32, own: vec3f, wide: f32, away: f32, linesTall: f32) -> f32 {
-  return max(metres * (0.6 + 0.8 * own.z) * sqrt(wide), away / linesTall * ${f(SPORES.leastPixels)});
+  return max(metres * (0.6 + 0.8 * own.z) * sqrt(wide), away / linesTall * select(${f(SPORES.leastPixels)}, ${f(SPORES.leastAfar)}, wide > ${f(SPORES.shells[1].wide)}));
 }
 
 fn sporeTwinkle(own: vec3f, seconds: f32) -> f32 {
