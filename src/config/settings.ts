@@ -199,6 +199,10 @@ import {
 import { PLANKS } from '../engine/mesh/bridges/timber-bridges.ts';
 import { RIVER_MESH } from '../engine/mesh/river-mesh.ts';
 import { BRIDGE_DECK } from '../engine/world/bridges/bridge-levels.ts';
+import {
+  BRIDGE_LIMITS,
+  BRIDGE_RULES,
+} from '../engine/world/bridges/bridge-rules.ts';
 import { MATERIAL_BORDERS } from '../engine/world/material-borders.ts';
 import { LANDMARK_VIEW } from '../engine/world/planets/voluna-landmarks.ts';
 import {
@@ -1748,6 +1752,8 @@ export const SETTINGS = {
     BRIDGES_SEEN,
     BRIDGE_DECK,
     BRIDGE_GROUND,
+    BRIDGE_LIMITS,
+    BRIDGE_RULES,
     FALLS_HEARD,
     FALL_BANKS,
     FALL_MIST,

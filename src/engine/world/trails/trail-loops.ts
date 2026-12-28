@@ -29,8 +29,8 @@ export const TRAIL_LOOPS = {
   leaves: 26,
   apart: 9,
   touches: 9,
-  bridge: { stands: 1.5, longest: 62, fallsAway: 30, apart: 40, leans: 0.12 },
-  salt: 806,
+  bridge: { stands: 1.5, longest: 62, leans: 0.12 },
+  salt: 1064,
 } as const;
 
 export interface GapNear {
@@ -44,7 +44,7 @@ export interface TrailGround {
   readonly isOpen: (at: Flat) => boolean;
   readonly gapAt: (at: Flat) => GapNear | undefined;
   readonly clearedAt: (at: Flat) => number;
-  readonly falls: readonly Flat[];
+  readonly mayBridge: (line: readonly Flat[], wet: readonly TrailCrossing[], standing: TrailWeb) => Patient<boolean>;
   readonly overHeight: number;
   readonly seed: number;
 }
@@ -142,6 +142,7 @@ function* walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: Trail
       if ((here?.toEdge ?? Infinity) > T.shuns && !look) crossing = undefined;
       else if ((here?.toEdge ?? Infinity) > T.shuns && line.length > 4 && (gapAt(line.at(-4)!)?.toEdge ?? Infinity) < (here?.toEdge ?? Infinity)) crossing = undefined;
     } else if (look) {
+      yield;
       const [ax, az] = look.along;
       if (isAcross(at, aim, gapAt)) {
         const over = Math.atan2(ax, -az);
@@ -173,13 +174,13 @@ function* walked({ clearedAt, gapAt, isOpen, heightAt, overHeight, seed }: Trail
 }
 
 export function* walkTrailsPatiently(ground: TrailGround): Patient<TrailWeb> {
-  const { start, gapAt, heightAt, falls, seed } = ground;
+  const { start, gapAt, heightAt, mayBridge, seed } = ground;
   const loops: TrailLoop[] = [];
   const crossings: TrailCrossing[] = [];
   const trodden = troddenGround();
   const isBridgeable = ({ from, to }: TrailCrossing): boolean => {
     const long = apart(from, to);
-    return long < T.bridge.longest && Math.abs(heightAt(from) - heightAt(to)) < T.bridge.leans * long && falls.every((fall) => apart(fall, from) > T.bridge.fallsAway) && crossings.every((other) => apart(other.from, from) > T.bridge.apart);
+    return long < T.bridge.longest && Math.abs(heightAt(from) - heightAt(to)) < T.bridge.leans * long;
   };
   for (let attempt = 0; attempt < T.tries && loops.length < T.most; attempt++) {
     const dice = diceOf(seed + T.salt, attempt);
@@ -192,7 +193,7 @@ export function* walkTrailsPatiently(ground: TrailGround): Patient<TrailWeb> {
     yield;
     if (!loop) continue;
     const wet = crossingsOf(loop.line, gapAt);
-    if (!wet.every(isBridgeable) || wet.some(({ from }, index) => wet.slice(index + 1).some((other) => apart(other.from, from) < T.bridge.apart))) continue;
+    if (!wet.every(isBridgeable) || !(yield* mayBridge(loop.line, wet, { loops, crossings }))) continue;
     loops.push(loop);
     trodden.tread(loop.line);
     crossings.push(...wet);

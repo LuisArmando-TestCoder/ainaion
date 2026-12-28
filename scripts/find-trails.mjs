@@ -10,5 +10,5 @@ for (let salt = from; salt < to; salt++) {
   const { trails } = volunaAt(RIFT_OF_THE_WORLD);
   const standing = trails.bridgesOf(WORLD_SEED).map(({ level: { name } }) => name);
   const levels = [...new Set(standing)];
-  console.log(salt, levels.length, trails.webOf(WORLD_SEED).loops.length, levels.map((name) => `${name} ${standing.filter((other) => other === name).length}`).join(', '));
+  console.log(salt, levels.length, trails.webOf(WORLD_SEED).loops.length, levels.map((name) => `${name} ${standing.filter((other) => other === name).length}`).join(', '), trails.bridgesOf(WORLD_SEED).map(({ long }) => long.toFixed(0)).join(' '));
 }

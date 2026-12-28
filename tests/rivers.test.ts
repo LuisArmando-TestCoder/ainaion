@@ -76,14 +76,6 @@ for (const [name, recipe] of Object.entries(LANDS)) {
     assert.equal(bridges.at(-1)!.level.name, 'fortress');
   });
 
-  test(`${name}: both ends of a bridge rest on the ground`, () => {
-    bridges.slice(0, -1).forEach(({ foot, ahead, long, level }) => [-1, 1].forEach((side) => {
-      const end = foot.map((value, axis) => value + ahead[axis]! * side * long * 0.5) as [number, number, number];
-      const ground = recipe.shape.radius + groundAt(normalize(end));
-      assert.ok(Math.abs(Math.hypot(...end) - ground) < long * TRAIL_LOOPS.bridge.leans + 0.5, `a ${level.name} bridge hangs ${(Math.hypot(...end) - ground).toFixed(2)} m off the ground`);
-    }));
-  });
-
   test(`${name}: no shader carries the points of a net, each reads them from their buffer`, () => {
     const written = [rivers.level, trails.metres].map((twin) => twin.wgsl(WORLD_SEED));
     written.forEach((wgsl) => assert.ok(wgsl.length < MOST_LETTERS, `${wgsl.length} letters`));

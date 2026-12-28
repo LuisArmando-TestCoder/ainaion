@@ -1,13 +1,13 @@
-/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; under a bridge there is no path; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to a river gets a bridge from rim to rim, and how great it is follows from the gap alone (bridges/bridge-levels.ts). `great` is the bridge over the great rift with the roads that lead to it. `groundOf` is what the feet find on any of them. */
+/** @central The paths of a country as the rest of the engine asks for them. `metres` is how far a place lies from the middle of the nearest path, answered alike for what grows and for what the card paints; under a bridge there is no path; it is below 0 outside the country, where the winding level lines of the wood go on. A path that comes to a river gets a bridge from rim to rim, and how great it is follows from the gap alone (bridges/bridge-levels.ts); a loop whose bridges would break a rule of bridges/bridge-rules.ts is not walked at all. `great` is the bridge over the great rift with the roads that lead to it. `groundOf` is what the feet find on any of them. */
 import { hurried, mappedPatiently, type Patient } from '../../math/patience.ts';
 import { dot, normalize, scale, type Vec3 } from '../../math/vec3.ts';
-import { type Bridge, bridgeBetween, type BridgeGround, bridgeGround, standsClear } from '../bridges/index.ts';
+import { type Bridge, bridgeBetween, type BridgeGround, bridgeGround, type BridgeLand, keepsClearOfPath, keepsRulesPatiently, standsClear } from '../bridges/index.ts';
 import { heightOf, type PlanetRecipe, type Reading, twin } from '../planet-recipe.ts';
 import { countryWgsl, directionIn, flatIn } from '../rivers/country.ts';
 import { type LineIndex, lineIndexOf, type LinePoint } from '../rivers/line-index.ts';
 import type { RiverLand } from '../rivers/river-land.ts';
 import type { Flat } from '../woodland/stream.ts';
-import { crossingsOf, type GapNear, TRAIL_LOOPS, type TrailWeb, walkTrailsPatiently } from './trail-loops.ts';
+import { crossingsOf, type GapNear, TRAIL_LOOPS, type TrailCrossing, type TrailWeb, walkTrailsPatiently } from './trail-loops.ts';
 
 export const TRAIL_LAND = { reach: 8, elsewhere: -1 } as const;
 
@@ -16,6 +16,7 @@ export interface TrailLand {
   readonly rowsOf: (seed: number) => Float32Array<ArrayBuffer>;
   readonly layPatiently: (seed: number) => Patient<unknown>;
   readonly webOf: (seed: number) => TrailWeb;
+  readonly pathsOf: (seed: number) => readonly (readonly Vec3[])[];
   readonly bridgesOf: (seed: number) => readonly Bridge[];
   readonly roads: readonly (readonly Vec3[])[];
   readonly isClearOfBridges: (up: Vec3, metres: number, seed: number) => boolean;
@@ -34,6 +35,7 @@ interface Laid {
   readonly web: TrailWeb;
   readonly index: LineIndex;
   readonly bridges: readonly Bridge[];
+  readonly paths: readonly (readonly Vec3[])[];
 }
 
 const f = (value: number): string => value.toFixed(7);
@@ -67,6 +69,21 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
     if (known) return known;
     yield* rivers.layPatiently(seed);
     const heightAt = (at: Flat): number => settled(...scale(directionIn(country, at), radius), seed);
+    const dryPaths = (line: readonly Flat[]): readonly (readonly Flat[])[] => dryStretches(line, (at) => gapAt(at, seed));
+    const waysOf = (line: readonly Flat[]): readonly (readonly Vec3[])[] => dryPaths(line).map((stretch) => stretch.map((at) => directionIn(country, at)));
+    const bridgeOver = ({ from, to }: TrailCrossing): Bridge => {
+      const [low, high] = [from, to].map((at) => scale(directionIn(country, at), radius + heightAt(at))) as [Vec3, Vec3];
+      const middle: Flat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+      return bridgeBetween(low, high, Math.max(1, (heightAt(from) + heightAt(to)) / 2 - heightAt(middle)));
+    };
+    const greatOnes = great ? [great.bridge] : [];
+    const land: Omit<BridgeLand, 'paths'> = {
+      radiusAt: (up) => radius + settled(...scale(up, radius), seed),
+      toWater: (up) => rivers.riverAt(up, seed)?.toBank ?? Infinity,
+      toRim: (up) => rivers.riverAt(up, seed)?.toRim ?? Infinity,
+      falls: rivers.fallsOf(seed).map(({ lip }) => normalize(lip)),
+    };
+    const trodden: (readonly Vec3[])[] = [];
     const web = yield* walkTrailsPatiently({
       seed,
       heightAt,
@@ -75,15 +92,23 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
       isOpen: (at) => Math.max(Math.abs(at[0]), Math.abs(at[1])) < half && isOpen(directionIn(country, at)),
       gapAt: (at) => gapAt(at, seed),
       clearedAt: (at) => clearings?.measure(directionIn(country, at), seed) ?? 0,
-      falls: rivers.fallsOf(seed).map(({ lip }) => flatIn(country, normalize(lip))!),
+      *mayBridge(line, wet, { crossings }) {
+        const standing = [...crossings.map(bridgeOver), ...greatOnes];
+        const mine = waysOf(line);
+        yield;
+        if (!standing.every((bridge) => keepsClearOfPath(bridge, mine))) return false;
+        const fresh = wet.map(bridgeOver);
+        const paths = [...trodden, ...mine];
+        for (const bridge of fresh) {
+          if (!(yield* keepsRulesPatiently(bridge, [...standing, ...fresh], { ...land, paths }))) return false;
+        }
+        trodden.push(...mine);
+        return true;
+      },
     });
-    const bridges = web.crossings.map(({ from, to }): Bridge => {
-      const [low, high] = [from, to].map((at) => scale(directionIn(country, at), radius + heightAt(at))) as [Vec3, Vec3];
-      const middle: Flat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-      return bridgeBetween(low, high, Math.max(1, (heightAt(from) + heightAt(to)) / 2 - heightAt(middle)));
-    });
-    const dry = (yield* mappedPatiently(web.loops, ({ line }) => dryStretches(line, (at) => gapAt(at, seed)), 1)).flat();
-    const made = { web, bridges: [...bridges, ...(great ? [great.bridge] : [])], index: lineIndexOf('Trail', dry.map((line) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, { means: [2, 7] }) };
+    const bridges = web.crossings.map(bridgeOver);
+    const dry = (yield* mappedPatiently(web.loops, ({ line }) => dryPaths(line), 1)).flat();
+    const made = { web, paths: dry.map((line) => line.map((at) => directionIn(country, at))), bridges: [...bridges, ...greatOnes], index: lineIndexOf('Trail', dry.map((line) => thinned(line).map(([x, z]): LinePoint => [x, z, 0, 0, 0, 0, 0, 0])), TRAIL_LAND.reach, () => 0, { means: [2, 7] }) };
     kept.set(seed, made);
     return made;
   }
@@ -94,6 +119,7 @@ export function trailsIn({ startsAt, isOpen, overHeight, clearings, great }: Tra
     layPatiently,
     webOf: (seed) => foundFor(seed).web,
     roads: great?.roads ?? [],
+    pathsOf: (seed) => foundFor(seed).paths,
     bridgesOf: (seed) => foundFor(seed).bridges,
     metres: twin('trailMetresIn', (up, seed) => {
       const flat = flatIn(country, up);
