@@ -1,4 +1,5 @@
-/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTER, and after them the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
+/** @central What the floating book says, in Interlingua: O's own words about existence, order, time and change, in THOUGHT_CHAPTERS, then how one finds one's place in the boundless, in PLACE_CHAPTER, then the story of the civilization before the world, and after it the diary of the one who made the world. Each chapter opens with a sign of Yarndings 20 that fills the page beside its title. */
+import { CIVILISATION_CHAPTERS } from './civilisation-text.ts';
 import { DIARY_CHAPTERS } from './diary-text.ts';
 
 export interface Chapter {
@@ -98,4 +99,4 @@ const PLACE_CHAPTER: Chapter = {
   ],
 };
 
-export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, PLACE_CHAPTER, ...DIARY_CHAPTERS];
+export const BOOK_CHAPTERS: readonly Chapter[] = [...THOUGHT_CHAPTERS, PLACE_CHAPTER, ...CIVILISATION_CHAPTERS, ...DIARY_CHAPTERS];

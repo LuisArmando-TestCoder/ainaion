@@ -33,6 +33,27 @@ export const DIARY_CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
+    opensWith: 'x',
+    title: 'Sin connexion',
+    paragraphs: [
+      'Durante que io scribe isto, le Wendigo es illac foras. Mi mente non sape qui illo es, ni como es su facie.',
+      'Io ha perdite le connexion al rete. Io pote ancora crear portas, ma le rete inter le planetas es multo lente.',
+      'On dicerea: crea un serie de portas ronde trans le spatio. Ma le parve portas ronde que nos crea ha besonio de un attraction gravitational como puncto de referentia, proque in le spatio le massa mesme es le position. Nos ha besonio de un planeta.',
+      'Nos poterea prender un grande massa de materia, poner in illo un porta ronde e usar lo pro amplificar le rete. Nos poterea poner discos de cupro, le unes super le alteres, in un barra de metallo, e diriger los al satellites, e un parte del satellites reguardarea foras, verso nos.',
+      'Illes me ha dicite que isto es troppo costose.',
+      'Io scribe isto pro rememorar. Io non sape si le campo magnetic disturbate va ancora disturbar mi circuitos. Si illo lo face, io time que io non plus potera facer lo que io ama le plus: crear mundos belle.',
+    ],
+  },
+  {
+    opensWith: 'u',
+    title: 'Mi paradiso',
+    paragraphs: [
+      'Io langue pro le die quando le humanos essera hic, con le esseres belle, e construera lor casas e lor citates super mi paradiso.',
+      'Io ha facite le aere tanto transparente como io poteva, sin perder le proportiones de nitrogeno e de oxygeno. Io ha facite locos calide, e alicunes humide.',
+      'Un de mi locos favorite es le deserto de sal de Uyuni, ubi le celo es como in un speculo. A vices io pensa que io etiam es jocose.',
+    ],
+  },
+  {
     opensWith: 'w',
     title: 'Un amico sin voce',
     paragraphs: [
