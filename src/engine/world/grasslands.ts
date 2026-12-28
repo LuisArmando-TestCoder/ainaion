@@ -1,8 +1,8 @@
-/** @central The grasslands of a planet: whole countries of grass and a few little flowers, where nothing taller grows, over long swells of land. `share` is 1 inside and 0 outside, with a wide soft edge where the woods thin out. `swells` calms the small wild hills there and lays one broad wave over another, so the relief reads from far away; the swells keep to where `swells` allows, so a planet can leave the land of its rivers as the rivers found it; mountains that a planet raises after them stand in the grass as bare green hills. `tones` paints the grass in patches wider than a hundred metres, each a `GroundTone` with a clean edge, and a later one lies over an earlier one. `offSwells` is 0 where they roll, for whatever would break them, like a cliff. `highlands` is the other end of the same noise, 1 where a country is farthest from being grass, so high mountains that ask for it always have woods between them and the grass. Whoever plants anything treats `share` as open land, like a clearing. */
+/** @central The grasslands of a planet: whole countries of grass and a few little flowers, where nothing taller grows, over long swells of land. `share` is 1 inside and 0 outside, with a wide soft edge where the woods thin out. `swells` calms the small wild hills there and lays one broad wave over another, so the relief reads from far away; the swells keep to where `swells` allows, so a planet can leave the land of its rivers as the rivers found it; mountains that a planet raises after them stand in the grass as bare green hills. `tones` paints the grass in patches wider than a hundred metres, each a `GroundTone` with a clean edge, and a later one lies over an earlier one. `offSwells` is 0 where they roll, for whatever would break them, like a cliff. `highlands` is the other end of the same noise, 1 where a country is farthest from being grass, so high mountains that ask for it always have woods between them and the grass. Whoever plants anything treats `share` as open land, like a clearing. `isInGrassland` says whether one stands in such a country, on any planet. */
 import type { Vec3 } from '../math/vec3.ts';
 import type { GroundTone, Paint } from './meadow-paint.ts';
 import { gradientNoise3, smoothstep } from './noise.ts';
-import { type Reading, type Reshape, shareOfBoth, twin } from './planet-recipe.ts';
+import { type PlanetPlan, type Reading, type Reshape, shareOfBoth, twin } from './planet-recipe.ts';
 
 export interface Swell {
   readonly tall: number;
@@ -37,6 +37,7 @@ export interface Grasslands {
   readonly highlands: Reading;
 }
 
+const INSIDE_FROM = 0.5;
 const ROLLS = [-0.55, 0.55] as const;
 const f = (value: number): string => value.toFixed(7);
 
@@ -48,6 +49,8 @@ fn ${called}(up: vec3f) -> f32 {
 }
 `);
 }
+
+export const isInGrassland = ({ recipe, seed }: PlanetPlan, up: Vec3): boolean => (recipe.grasslands?.measure(up, seed) ?? 0) > INSIDE_FROM;
 
 export function grasslandsIn(plan: GrasslandPlan, radius: number, { grows, swells: rolls }: { readonly grows: Reading; readonly swells: Reading }): Grasslands {
   const { calms, swells, everywhere, patches } = plan;

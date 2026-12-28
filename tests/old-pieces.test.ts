@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { mixFor } from '../src/app/audio/music/mix.ts';
 import { type Around, createListener, LISTENING, type Looking, oldPieceFor, templeOpens, type Whereabouts } from '../src/app/listening.ts';
+import { isInGrassland } from '../src/engine/world/grasslands.ts';
 import { createProgramme, PROGRAMME } from '../src/app/programme.ts';
 import { evenPitch, hertzOf, OLD_PIECE_NAMES, OLD_PIECES, type OldPiece, QUIET, RESTED_MOOD, TUNING } from '../src/engine/music/index.ts';
 import { normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { buildPlanet, DAY_SECONDS, mountOf, nearestPlace, sanctuariesOf, SKY_FRAME, sunDirection, surfaceRadius, TEMPLE, templeOn, templePlace, WORLD_SEED } from '../src/engine/world/index.ts';
+import { VOLUNA_OF_THE_WORLD } from './support/voluna-of-the-world.ts';
 
 const STEP = 0.5;
 const BYTES_PER_KILOBIT = 125;
@@ -15,12 +17,12 @@ const planet = buildPlanet(WORLD_SEED);
 const temple = templeOn(planet)!;
 const mount = mountOf(WORLD_SEED)!;
 const TREE = scale(mount.up, -surfaceRadius(planet, scale(mount.up, -1)));
-const ELSEWHERE = { isInCaves: false, song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
+const ELSEWHERE = { isInCaves: false, isOnPrairie: false, song: 'meadow', ground: 'meadow', hasRisen: false, sunHeight: 0.6, fromMount: 900, fromDarkPole: 900, fromTree: 900, fromSanctuary: 900 } as const;
 const AFOOT = { mode: 'afoot', height: 0, speed: 0, isLeaping: false } as const;
 const LOOKING: Looking = { eye: [0, 0, 0], forward: [0, 1, 0], medusas: [], nightwings: [], giants: [], whales: [], ship: null, formation: 'vee', wendigo: null };
 const AIR: Around = { sun: sunDirection(0), breathsPerMinute: 14, lungs: 0, openness: 1, whales: 0, wind: 0, risen: [0], happened: [], passages: 0, isCameraBehind: false, meeting: null };
 const SANCTUARIES = sanctuariesOf(WORLD_SEED).map((sanctuary) => ({ sanctuary, lift: 0, trunk: 1 }));
-const at = (position: Vec3): Whereabouts => ({ position, speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isInLaboratory: false, cave: null, voyage: AFOOT });
+const at = (position: Vec3): Whereabouts => ({ position, speed: 1, airspeed: null, isOnWater: false, isRowing: false, isGathering: false, isOnPrairie: false, isInLaboratory: false, cave: null, voyage: AFOOT });
 const onGround = (direction: Vec3): Vec3 => scale(direction, surfaceRadius(planet, direction));
 const listener = () => createListener({ seed: WORLD_SEED, temple, tree: TREE, standing: () => SANCTUARIES, plots: () => [], butterflies: new Float32Array(0), sight: { clear: () => true } });
 const heardAt = (position: Vec3, seconds: number, air: (now: number) => Around = () => AIR, where: Partial<Whereabouts> = {}) => {
@@ -105,6 +107,22 @@ test('leaving the caves ends their song, and the Wendigo silences it', () => {
   assert.equal(listener().step({ ...at(HOME), ...inCave(0) }, LOOKING, AIR, STEP).silence, 0);
   assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'cave-rain' }), 'caves');
   assert.equal(oldPieceFor({ ...ELSEWHERE, isInCaves: true, song: 'wendigo' }), null);
+});
+
+test('the song of the prairie goes round on the grasslands of Voluna, whatever flies by, and gives way to the giant', () => {
+  const stay = heardAt(HOME, 2 * OLD_PIECES.prairie.seconds, () => AIR, { isOnPrairie: true });
+  const began = stay.findIndex(({ piece }) => piece === 'prairie');
+  assert.ok(began > 0 && stay.slice(began).every(({ piece, pieceLevel }) => piece === 'prairie' && pieceLevel === 1));
+  assert.equal(oldPieceFor({ ...ELSEWHERE, isOnPrairie: true, song: 'medusas' }), 'prairie');
+  assert.equal(oldPieceFor({ ...ELSEWHERE, isOnPrairie: true, song: 'giant' }), null);
+});
+
+test('the prairie of the menu lies in the grasslands, the great forest does not, and the first planet has none', () => {
+  const voluna = { recipe: VOLUNA_OF_THE_WORLD, seed: WORLD_SEED };
+  const { prairie, 'giant-forest': forest } = VOLUNA_OF_THE_WORLD.places(WORLD_SEED);
+  assert.ok(isInGrassland(voluna, prairie!.up));
+  assert.ok(!isInGrassland(voluna, forest!.up));
+  assert.ok(!isInGrassland(planet, prairie!.up));
 });
 
 const programmed = (wanted: (now: number) => OldPiece | null, seconds: number): readonly (OldPiece | null)[] => {

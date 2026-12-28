@@ -1,6 +1,7 @@
-/** @central Presses the recording of O's own song for the caves: `npm run press:song -- <recording>`. */
+/** @central Presses the recording of one of O's own songs: `npm run press:song -- <song> <recording>`. */
+import { OWN_SONGS } from '../src/engine/music/index.ts';
 import { press } from './pressing.mjs';
 
-const [recording] = process.argv.slice(2);
-if (!recording) throw new Error('Name the recording: npm run press:song -- <recording>');
-console.log(press(recording, 'caves'));
+const [song, recording] = process.argv.slice(2);
+if (!OWN_SONGS.includes(song) || !recording) throw new Error(`Name the song and its recording: npm run press:song -- <${OWN_SONGS.join('|')}> <recording>`);
+console.log(press(recording, song));

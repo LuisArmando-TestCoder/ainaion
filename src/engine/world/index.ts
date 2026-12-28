@@ -75,6 +75,7 @@ export * from './coil-field.ts';
 export * from './glow-tree.ts';
 export * from './tree-room.ts';
 export * from './grass-field.ts';
+export { isInGrassland } from './grasslands.ts';
 export * from './hanging-wood.ts';
 export * from './walkways.ts';
 export * from './ground-kind.ts';

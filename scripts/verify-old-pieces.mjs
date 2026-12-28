@@ -1,4 +1,4 @@
-/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole, one of the two mountain pieces on the temple's stairs and O's own song in the caves. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
+/** @central Fails when an old piece does not open, does not sound at its place in the built page, or does not give the music back. It listens to the real output in real time: the cathedral by a rising sanctuary, the flute among the rocks, Satie in the dunes, the footsteps in the snow, the long song at the dark pole, one of the two mountain pieces on the temple's stairs and O's own songs in the caves and on the prairie of Voluna. Endaro needs the whole story of the ship before it, so only its recording is opened here; tests/old-pieces.test.ts holds its place. */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OLD_PIECE_NAMES, OLD_PIECES } from '../src/engine/music/index.ts';
@@ -10,6 +10,7 @@ const HEARD_ABOVE = -70;
 const STAYS = 5;
 const MOST_STAYS = 12;
 const SOUNDS_WITHIN = 8;
+const VOLUNA_MILLISECONDS = 900000;
 const failures = [];
 
 const opened = await recordInBrowser('verify/opened-pieces.ts', 'unpackOldPiece', OLD_PIECE_NAMES.map((name) => ({ output: join(tmpdir(), `opened-${name}.wav`), args: [name] })));
@@ -43,6 +44,11 @@ const ontoTheStairs = async () => {
     window.ainaion.standAt(position.map((value, axis) => value + (out[axis] / length) * METRES), out);
   });
 };
+const ontoThePrairie = async () => {
+  await page.evaluate(() => window.ainaion.roots().open());
+  await page.waitForFunction(() => window.ainaion.roots().isOpen, { timeout: VOLUNA_MILLISECONDS });
+  await pick('prairie');
+};
 const VISITS = [
   ['a sanctuary', () => pick('ruins'), ['cathedral']],
   ['the rocks', () => pick('rock'), ['flute']],
@@ -51,6 +57,7 @@ const VISITS = [
   ['the dark pole', () => pick('tree'), ['steppe']],
   ['the temple stairs', ontoTheStairs, ['chant', 'steppe']],
   ['the caves', () => pick('cave'), ['caves']],
+  ['the prairie', ontoThePrairie, ['prairie']],
 ];
 try {
   for (const [place, go, pieces] of VISITS) {
