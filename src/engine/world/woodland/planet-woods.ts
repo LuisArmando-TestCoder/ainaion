@@ -20,6 +20,7 @@ import { frontierAt } from './frontier.ts';
 import { GROUND_MAP } from '../ground-map.ts';
 import { countryAt, HABITAT, HABITATS, type Sowing, type WoodName } from './habitats.ts';
 import { pleases, type Site } from './sowing.ts';
+import { shareBesideWay, WAYSIDE } from './wayside.ts';
 
 export const CARPET = { apart: 0.62, fits: 0.24, fullest: 0.94, lavish: 3, salt: 900 } as const;
 
@@ -66,6 +67,7 @@ export interface PlanetWoods {
   readonly grownAt: (plot: number, storey: Storey) => WoodPlot | undefined;
   readonly growPatiently: (plot: number, storey: Storey) => Patient<WoodPlot>;
   readonly trailMetres: (up: Vec3) => number;
+  readonly wayMetres: (up: Vec3) => number;
   readonly growthWanted: (up: Vec3) => Patient<void> | undefined;
   readonly growAhead: (up: Vec3) => Patient<void>;
   readonly thickness: (up: Vec3) => number;
@@ -184,7 +186,7 @@ function meetingsWith(rivals: readonly Hopeful[], gap: number): Meets {
 }
 
 export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds): PlanetWoods {
-  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings } } = planet;
+  const { seed, recipe: { shape: { radius }, biomes = {}, layers = {}, woodsOpen, rivers, clearings, trails } } = planet;
   const grid = createCellGrid(Math.max(4, Math.round((radius * Math.PI) / 2 / WOODS.plotMetres)));
   const parts = partsOf(biomes);
   const bankParts = new Map(([['standing', parts.standing], ['low', [...parts.low, ...parts.carpet]]] as const).flatMap(([storey, all]) => all.map((part) => [`${storey} ${part.kind}`, part] as const)).reverse());
@@ -195,6 +197,10 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
   const seaRadius = seaRadiusOf(planet);
   const toTrail = trailMetresOf(planet);
   const trailMetres = (up: Vec3): number => Math.min(toTrail(up), pathMetres(up));
+  const wayMetres = (up: Vec3): number => {
+    const beside = pathMetres(up);
+    return Math.min(toTrail(up), beside < GROUND_MAP.reach ? beside : Number.POSITIVE_INFINITY, WAYSIDE.free + (trails?.metresFromBridges(up, seed) ?? Number.POSITIVE_INFINITY));
+  };
   const cells = new Map<number, Cell>();
   const shelves = () => ({ hopeful: new Map<number, readonly Hopeful[]>(), plots: new Map<number, WoodPlot>() });
   const known = { standing: shelves(), low: shelves() };
@@ -315,12 +321,13 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     banks = sorted;
     return sorted;
   };
-  const bankedIn = (plot: number, storey: Storey): readonly Hopeful[] => (banksByPlot().get(plot) ?? []).flatMap(({ kind, up, size, own }): Hopeful[] => {
+  const bankedIn = (plot: number, storey: Storey): readonly Hopeful[] => (banksByPlot().get(plot) ?? []).flatMap(({ kind, up, size: wanted, own }): Hopeful[] => {
     const part = bankParts.get(`${storey} ${kind}`);
     if (!part) return [];
     const { wood, rule, rank } = part;
+    const size = wanted * shareBesideWay(kind, rule.room, { tall: wanted, wide: wanted }, wayMetres(up));
     const room = roomGrown(rule.room, size);
-    return isClear(up, room.stem) ? [{ wood, kind, size, wide: size, full: 1, up, spot: scale(up, radius), room, rule, rank: rank + own, own }] : [];
+    return size > 0 && isClear(up, room.stem) ? [{ wood, kind, size, wide: size, full: 1, up, spot: scale(up, radius), room, rule, rank: rank + own, own }] : [];
   });
 
   const hopefulIn = (plot: number, storey: Storey): Patient<readonly Hopeful[]> => remembered(known[storey].hopeful, plot, function* () {
@@ -340,7 +347,9 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
         if (keeps > share * pleased || !rule.suits.every((agrees) => agrees(site))) return [];
         const spot = scale(up, radius);
         const { tall, wide, full } = rule.habit ? statureAt(rule.habit, ageAt(spot, own, seed)) : GROWN_UP;
-        const grown = (least + (most - least) * grows * (0.6 + 0.4 * pleased)) * youngAt(wood, aside, down);
+        const wanted = (least + (most - least) * grows * (0.6 + 0.4 * pleased)) * youngAt(wood, aside, down);
+        const grown = wanted * shareBesideWay(kind, rule.room, { tall: wanted * tall, wide: wanted * wide }, wayMetres(up));
+        if (grown <= 0) return [];
         const room = roomGrown(rule.room, grown * tall, grown * wide);
         if (room.to > (rule.tallest ?? Infinity)) return [];
         const yields = rule.habit ? (1 - wide / rule.habit.wide[1]) * (1 - own * WOODS.luck) : own;
@@ -387,11 +396,13 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
       const site = siteAt(spot, aside, down);
       const shares = flora.map(({ wood, kind, sown: { likes }, rule }) => shareAt(wood, aside, down) * pairedAt(kind, aside, down) * (rule.suits.every((agrees) => agrees(site)) ? pleases(likes, site) : 0));
       const all = shares.reduce((sum, share) => sum + share, 0);
-      const wanted = (which * Math.max(all, 1 / CARPET.lavish)) / CARPET.fullest;
-      const chosen = shares.reduce<{ readonly sum: number; readonly at?: number }>(({ sum, at }, share, kind) => ({ sum: sum + share, ...(at !== undefined ? { at } : wanted < sum + share ? { at: kind } : {}) }), { sum: 0 }).at;
+      const reached = (which * Math.max(all, 1 / CARPET.lavish)) / CARPET.fullest;
+      const chosen = shares.reduce<{ readonly sum: number; readonly at?: number }>(({ sum, at }, share, kind) => ({ sum: sum + share, ...(at !== undefined ? { at } : reached < sum + share ? { at: kind } : {}) }), { sum: 0 }).at;
       if (chosen === undefined) return undefined;
       const { wood, kind, rule, sown: { sizes: [least, most] }, rank } = flora[chosen]!;
-      const size = (least + (most - least) * grows) * youngAt(wood, aside, down);
+      const wanted = (least + (most - least) * grows) * youngAt(wood, aside, down);
+      const size = wanted * shareBesideWay(kind, rule.room, { tall: wanted, wide: wanted }, wayMetres(up));
+      if (size <= 0) return undefined;
       const room = roomGrown(rule.room, size);
       return isClear(up, room.stem) ? { wood, kind, size, wide: size, full: 1, up, spot, room, rule, rank: rank + own, own } : undefined;
     }, WOODS.stride);
@@ -504,6 +515,7 @@ export function createWoods(planet: Planet, { isClear, pathMetres }: WoodGrounds
     plotsNear,
     growPatiently,
     trailMetres,
+    wayMetres,
     thickness,
     trunkAt,
     trunkWithin,

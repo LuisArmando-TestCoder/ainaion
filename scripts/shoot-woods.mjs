@@ -1,4 +1,4 @@
-/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page]. It looks for the deepest place of every wood, for the fullest thicket, seen from its rim and with the being pushing through it, and for the frontier, where the woods begin beyond the stone roots. */
+/** @central Photographs the storybook woods of Voluna in the whole world, with everything that lives there: node scripts/shoot-woods.mjs [folder] [hours] [views] [page] [detail]. The detail runs from 0, a machine that struggles, to 1. It looks for the deepest place of every wood, for the fullest thicket, seen from its rim and with the being pushing through it, and for the frontier, where the woods begin beyond the stone roots. */
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
@@ -18,9 +18,11 @@ const PLACES = {
   coast: { wood: 'misty coast', wanted: 40, metresOverSea: 3, up: 3, looksUp: 2 },
   thicket: { thicket: true, away: 15, being: 9, up: 2, looksUp: 3.6 },
   parting: { thicket: true, away: 9, being: 4, up: 2.2, looksUp: 1.4 },
+  bridge: { bridge: ['railed', 'arched'], back: 5, up: 1.5, looksUp: 1.2 },
+  planks: { bridge: ['planks'], back: 4, up: 1.5, looksUp: 0.8 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
 };
-const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html'] = process.argv.slice(2);
+const [folder = 'woods', hours = 'noon', views = Object.keys(PLACES).join(','), page = 'dist/index.html', detail = '1'] = process.argv.slice(2);
 const SIZE = { width: 960, height: 420 };
 const LOADING_MILLISECONDS = 600000;
 const SPOTS = 9000;
@@ -58,7 +60,14 @@ function lookAround(rift) {
     const { middle, way, outward } = sights.reduce((best, sight) => (sight.worth > best.worth ? sight : best));
     return { stand: groundAt(outward(way, being), 0.3), facing: scale(way, -1), eye: groundAt(outward(way, away), high), target: groundAt(middle, looksUp) };
   };
+  const beforeBridge = ({ bridge: levels, back, up: high, looksUp }) => {
+    const inWoods = planet.recipe.trails.bridgesOf(WORLD_SEED).filter(({ level }) => levels.includes(level.name));
+    const { up, ahead, long } = inWoods.reduce((best, one) => (rises(one.up) > rises(best.up) ? one : best));
+    const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
+    return { stand: groundAt(along(-long / 2 - 1), 0.5), facing: ahead, eye: groundAt(along(-long / 2 - back), high), target: groundAt(along(long / 2), looksUp) };
+  };
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
+    if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
     if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));
     const isGrown = (up) => (atEdge ? openTo(up) > 0 && openTo(up) < 0.1 : woods.thickness(up) > 0.85);
@@ -94,7 +103,7 @@ try {
   for (const view of views.split(',')) {
     const { stand, facing, eye, target } = standpoint(PLACES[view]);
     for (const hour of hours.split(',')) {
-      const { picture, triangles } = await world.evaluate(async ({ stand, facing, eye, target, hour, size, seconds }) => {
+      const { picture, triangles } = await world.evaluate(async ({ stand, facing, eye, target, hour, size, seconds, detail }) => {
         window.ainaion.perchAt(stand, facing);
         window.ainaion.advance(1);
         document.querySelector(`[data-hour="${hour}"]:not([data-place])`).click();
@@ -102,10 +111,10 @@ try {
         window.ainaion.watchFrom(eye, target);
         for (let frame = 0; frame < 2; frame++) {
           window.ainaion.advance(1 / 60);
-          await window.ainaion.capture(size.width, size.height);
+          await window.ainaion.capture(size.width, size.height, detail);
         }
-        return { picture: await window.ainaion.capture(size.width, size.height), triangles: window.ainaion.state().triangles };
-      }, { stand, facing, eye, target, hour, size: SIZE, seconds: GROWS_FOR });
+        return { picture: await window.ainaion.capture(size.width, size.height, detail), triangles: window.ainaion.state().triangles };
+      }, { stand, facing, eye, target, hour, size: SIZE, seconds: GROWS_FOR, detail: Number(detail) });
       await writeFile(`${folder}/${view}-${hour}.png`, Buffer.from(picture.split(',')[1], 'base64'));
       console.log(`${view} at ${hour}: ${triangles ?? '?'} triangles, ${process.uptime().toFixed(0)} s in`);
     }

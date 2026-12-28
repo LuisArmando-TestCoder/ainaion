@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { add, anyPerpendicular, cross, distanceBetween, normalize, scale, type Vec3 } from '../src/engine/math/index.ts';
 import { hurried } from '../src/engine/math/patience.ts';
 import { WOOD_KINDS, WOOD_MODELS, woodModelsPatiently } from '../src/engine/mesh/woodland/models.ts';
+import { LEAF_POINTS } from '../src/engine/gpu/shaders/leaf-outline.wgsl.ts';
 import { createWoodLists, leavesShown, WOOD_SEEN } from '../src/engine/gpu/wood-lists.ts';
 import { WOOD_CAST } from '../src/engine/gpu/wood-pass.ts';
 import { SOLID_FLOATS } from '../src/engine/mesh/woodland/parts.ts';
@@ -144,7 +145,7 @@ test('standing in the deepest forest asks for few enough triangles', () => {
   const eye = scale(deepest, Math.hypot(...standingAround(deepest, 20)[0]!.foot) + 2);
   const plots = (storey: 'standing' | 'low', metres: number) => woods.plotsNear(deepest, metres).map((plot) => woods.plotAt(plot, storey));
   const asked = (lens: { readonly detail: number; readonly isCasting?: boolean }, standing: number, low: number): number =>
-    lists.sort(plots('standing', standing), plots('low', low), { eye, planes: [], ...lens }, models).reduce((sum, { count, leaves, isCoarse, solid }) => sum + count * (leaves * (isCoarse ? 2 : 4) + solid.indices / 3), 0);
+    lists.sort(plots('standing', standing), plots('low', low), { eye, planes: [], ...lens }, models).reduce((sum, { count, leaves, leafShape, solid }) => sum + count * (leaves * (LEAF_POINTS[leafShape] / 3) + solid.indices / 3), 0);
   const [seen, closeShade] = [asked({ detail: 1 }, 100, WOODS.reach.low), asked({ detail: WOOD_CAST.details[0], isCasting: true }, 68, WOOD_CAST.low)];
   assert.ok(seen < MOST.seen, `${seen} triangles all around`);
   assert.ok(closeShade < MOST.closeShade, `${closeShade} triangles in the close shade`);

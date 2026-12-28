@@ -13,7 +13,7 @@ export const VOLUNA_TRAILS = { offRoots: 14, overSea: 0.6 } as const;
 
 export const GREAT_BRIDGE = { inward: 600, across: [-214, 150], deep: 170 } as const;
 
-export const GREAT_ROAD = { every: 1.15, swings: 26, swingMetres: 120, salt: 590, west: [-534, 744], east: [470, 690] } as const;
+export const GREAT_ROAD = { every: 1.15, spotted: 3.5, swings: 26, swingMetres: 120, salt: 590, west: [-534, 744], east: [470, 690] } as const;
 
 type Spot = readonly [across: number, inward: number];
 
@@ -36,10 +36,20 @@ function swingingTo(from: Spot, to: Spot, salt: number): readonly Spot[] {
   });
 }
 
-function greatRoadIn(rift: Frame): readonly (readonly Vec3[])[] {
+const greatRoads = (): readonly (readonly Spot[])[] => {
   const { inward, across: [west, east] } = GREAT_BRIDGE;
-  return [swingingTo([west, inward], GREAT_ROAD.west, GREAT_ROAD.salt), swingingTo([east, inward], GREAT_ROAD.east, GREAT_ROAD.salt + 1)].map((spots) => spots.slice(Math.ceil(MASONRY.road.apron.long / GREAT_ROAD.every)).map((spot) => onLawn(rift, spot)));
+  return [swingingTo([west, inward], GREAT_ROAD.west, GREAT_ROAD.salt), swingingTo([east, inward], GREAT_ROAD.east, GREAT_ROAD.salt + 1)];
+};
+
+export function greatWaySpots(): readonly Spot[] {
+  const { inward, across: [west, east] } = GREAT_BRIDGE;
+  const steps = Math.ceil((east - west) / GREAT_ROAD.spotted);
+  const over = Array.from({ length: steps + 1 }, (_, step): Spot => [west + ((east - west) * step) / steps, inward]);
+  const apart = Math.round(GREAT_ROAD.spotted / GREAT_ROAD.every);
+  return [...over, ...greatRoads().flatMap((spots) => spots.filter((_, index) => index % apart === 0))];
 }
+
+const greatRoadIn = (rift: Frame): readonly (readonly Vec3[])[] => greatRoads().map((spots) => spots.slice(Math.ceil(MASONRY.road.apron.long / GREAT_ROAD.every)).map((spot) => onLawn(rift, spot)));
 
 export interface VolunaWays {
   readonly rift: Frame;

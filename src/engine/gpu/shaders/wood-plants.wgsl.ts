@@ -12,6 +12,7 @@ import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
 import { BOW_WGSL, partingWgsl, PLANT_GAITS } from './plant-motion.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 import { TREE_SHADE, TREE_SHADE_LENS } from './tree-shade.wgsl.ts';
+import { LEAF_OUTLINE_WGSL, LEAF_POINTS } from './leaf-outline.wgsl.ts';
 import { SPRIG, SPRIG_WGSL } from './sprig.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 import { WOOD_BARK, BARK_WGSL } from './bark.wgsl.ts';
@@ -77,15 +78,18 @@ fn restOf(plant: WoodPlant, local: vec3f) -> vec3f {
   return plant.foot.xyz + woodTurned(plant, withinCrown(plant, local) * vec3f(plant.build.x, 1.0, plant.build.x)) * plant.foot.w;
 }
 
-override LEAF_POINTS: u32 = 12u;
-
+override LEAF_POINTS: u32 = ${LEAF_POINTS.near}u;
+${LEAF_OUTLINE_WGSL}
 fn leafCorner(corner: u32, shape: u32) -> vec2f {
-  if (LEAF_POINTS == 6u) {
-    let plain = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.5, 0.5), vec2f(0.5, -0.5), vec2f(0.5, 0.5), vec2f(1.0, 0.0), vec2f(0.5, -0.5));
+  if (LEAF_POINTS == ${LEAF_POINTS.close}u) {
+    return closeCorner(corner, shape);
+  }
+  if (LEAF_POINTS == ${LEAF_POINTS.far}u) {
+    let plain = array<vec2f, 6>(vec2f(-0.1, 0.0), vec2f(0.38, 0.58), vec2f(0.38, -0.58), vec2f(0.38, 0.58), vec2f(1.0, 0.0), vec2f(0.38, -0.58));
     return plain[corner];
   }
   let order = array<u32, 12>(0u, 1u, 5u, 1u, 2u, 5u, 5u, 2u, 4u, 2u, 3u, 4u);
-  var rim = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.3, 0.5), vec2f(0.68, 0.38), vec2f(1.0, 0.0), vec2f(0.68, -0.38), vec2f(0.3, -0.5));
+  var rim = array<vec2f, 6>(vec2f(-0.12, 0.0), vec2f(0.28, 0.54), vec2f(0.68, 0.4), vec2f(1.0, 0.0), vec2f(0.68, -0.4), vec2f(0.28, -0.54));
   if (shape == ${SHAPE.blade}u) {
     rim = array<vec2f, 6>(vec2f(0.0, 0.4), vec2f(0.35, 0.5), vec2f(0.75, 0.32), vec2f(1.0, 0.0), vec2f(0.75, -0.32), vec2f(0.35, -0.5));
   }
@@ -93,7 +97,7 @@ fn leafCorner(corner: u32, shape: u32) -> vec2f {
     rim = array<vec2f, 6>(vec2f(0.0, 0.3), vec2f(0.3, 0.5), vec2f(0.8, 0.4), vec2f(1.0, 0.0), vec2f(0.8, -0.4), vec2f(0.3, -0.5));
   }
   if (shape == ${SHAPE.petal}u) {
-    rim = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.45, 0.4), vec2f(0.8, 0.45), vec2f(1.0, 0.0), vec2f(0.8, -0.45), vec2f(0.45, -0.4));
+    rim = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.45, 0.5), vec2f(0.82, 0.52), vec2f(1.1, 0.0), vec2f(0.82, -0.52), vec2f(0.45, -0.5));
   }
   return rim[order[corner]];
 }
@@ -222,7 +226,7 @@ fn leafVertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instan
   let reach = vec2f(leaf.at.w, leaf.along.w * slims) * size;
   let beat = frame.camera.w * 4.6 + dot(leaf.at.xyz, vec3f(7.0, 9.0, 5.0)) + plant.ahead.w * 60.0;
   let blown = (state.wind.xyz * (0.6 + 0.4 * sin(beat * 0.5)) + normal * sin(beat)) * ${f(P.flutters)} * leaf.normal.w * state.wind.w * part.x * reach.x;
-  let world = root + along * part.x * reach.x + side * part.y * reach.y + normal * abs(part.y) * reach.y * ${f(P.folds)} - up * ${f(P.droops)} * part.x * part.x * reach.x + blown;
+  let world = root + along * part.x * reach.x + side * part.y * reach.y + normal * abs(part.y) * reach.y * ${f(P.folds)} + normal * leafRipple(part, plant.ahead.w * 60.0 + leaf.at.x * 40.0, shape) * reach.y - up * ${f(P.droops)} * part.x * part.x * reach.x + blown;
   let paint = brokenInstance(leaf.paint.rgb, fract(plant.ahead.w * 7.31 + leaf.at.x * 3.7 + leaf.at.z * 5.3), 0.0);
   return LeafOut(frame.viewProjection * vec4f(world, 1.0), world, normalize(normal - side * part.y * 0.9 + along * (part.x - 0.4) * 0.45), part, lightOn(state, metresUp), vec4f(paint, leaf.paint.a));
 }
@@ -249,8 +253,9 @@ fn openSky(n: vec3f, up: vec3f) -> vec3f {
 ${SPRIG_WGSL}
 @fragment
 fn leafLight(in: LeafOut) -> @location(0) vec4f {
-  let isGap = isBetweenNeedles(in.part, fwidth(in.part));
-  if ((isGap && u32(in.paint.a) == ${SHAPE.sprig}u) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z)) {
+  let pixel = fwidth(in.part);
+  let isGap = isBetweenNeedles(in.part, pixel);
+  if ((isGap && u32(in.paint.a) == ${SHAPE.sprig}u) || isOffLeaf(in.part, pixel, u32(in.paint.a)) || hidesBeing(in.world, frame.camera.xyz, frame.walker.xyz, normalize(frame.walker.xyz), in.clip.xy, frame.screen.z)) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
@@ -261,7 +266,7 @@ fn leafLight(in: LeafOut) -> @location(0) vec4f {
   let shape = u32(in.paint.a);
   var n = normalize(in.normal);
   n = select(-n, n, dot(n, toEye) >= 0.0);
-  let vein = 1.0 - 0.16 * smoothstep(0.32, 0.5, abs(fract(in.part.x * 7.0 - abs(in.part.y) * 3.0) - 0.5)) - 0.12 * smoothstep(0.06, 0.0, abs(in.part.y));
+  let vein = select(1.0, leafVeins(in.part, pixel), shape == ${SHAPE.leaf}u);
   let isBlade = shape == ${SHAPE.blade}u;
   let paint = select(in.paint.rgb * vein, bladePaint(in.paint.rgb, in.part.x), isBlade);
   let warmed = paint * select(${vec3(P.warms.leaf)}, ${vec3(P.warms.petal)}, shape == ${SHAPE.petal}u);

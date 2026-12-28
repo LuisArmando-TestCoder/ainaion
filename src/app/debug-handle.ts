@@ -1,3 +1,4 @@
+import type { PassName } from '../engine/gpu/index.ts';
 import type { FinalMix } from './audio/final-mix.ts';
 import { type Capture, createCaptureTexture, type PartCosts, readTexture } from '../engine/gpu/index.ts';
 import type { GiantSight, Standpoint } from './creature-camera.ts';
@@ -75,7 +76,7 @@ export interface DebugHandle {
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly state: () => DebugState;
   readonly settings: typeof SETTINGS;
-  readonly capture: (width: number, height: number) => Promise<string>;
+  readonly capture: (width: number, height: number, detail?: number) => Promise<string>;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
   readonly profile: (width: number, height: number, frames: number) => Promise<FrameProfile>;
@@ -151,7 +152,7 @@ export interface DebugHooks {
   readonly rests: DebugHandle['rests'];
   readonly sit: DebugHandle['sit'];
   readonly befriendLittleGiant: DebugHandle['befriendLittleGiant'];
-  readonly drawInto: (output: GPUTexture) => void;
+  readonly drawInto: (output: GPUTexture, skips?: ReadonlySet<PassName>, detail?: number) => void;
   readonly timeParts: (isWatched: boolean) => void;
   readonly partCosts: () => PartCosts;
   readonly profile: (output: GPUTexture, frames: number) => Promise<FrameProfile>;
@@ -197,9 +198,9 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     settings: SETTINGS,
     timeParts: hooks.timeParts,
     partCosts: hooks.partCosts,
-    capture: async (width, height) => {
+    capture: async (width, height, detail = 1) => {
       const texture = createCaptureTexture(hooks.device, hooks.format, width, height);
-      hooks.drawInto(texture);
+      hooks.drawInto(texture, new Set(), detail);
       const png = toPng(await readTexture(hooks.device, texture));
       texture.destroy();
       return png;

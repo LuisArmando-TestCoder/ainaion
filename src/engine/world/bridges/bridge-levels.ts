@@ -44,6 +44,13 @@ export function standsClear({ foot, up, ahead, aside, long, level }: Bridge, dir
   return Math.abs(dot(flat, ahead)) > long / 2 + level.beside + metres || Math.abs(dot(flat, aside)) > level.half + level.beside + metres;
 }
 
+export function metresFromDeck({ foot, up, ahead, aside, long, level }: Bridge, direction: Vec3): number {
+  const rise = dot(direction, up);
+  if (rise < 0.9) return Number.POSITIVE_INFINITY;
+  const flat = scale(direction, length(foot) / rise);
+  return Math.hypot(Math.max(0, Math.abs(dot(flat, ahead)) - long / 2), Math.max(0, Math.abs(dot(flat, aside)) - level.half));
+}
+
 export function deckTopAt(bridge: Bridge, direction: Vec3): number {
   const { foot, up, ahead, aside, long, level } = bridge;
   const rise = dot(direction, up);

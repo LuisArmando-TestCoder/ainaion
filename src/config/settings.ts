@@ -104,6 +104,14 @@ import {
   TINTS,
 } from '../engine/mesh/woodland/valley-plants.ts';
 import { WOOD_CAST } from '../engine/gpu/wood-pass.ts';
+import {
+  LEAF_OUTLINE,
+  LEAF_POINTS,
+} from '../engine/gpu/shaders/leaf-outline.wgsl.ts';
+import {
+  GROWN_BODIES,
+  WAYSIDE,
+} from '../engine/world/woodland/wayside.ts';
 import { WOOD_SEEN } from '../engine/gpu/wood-lists.ts';
 import { COAST_SEEN } from '../engine/world/woodland/coast-seen.ts';
 import { WOOD_MIST } from '../engine/gpu/shaders/wood-mist.wgsl.ts';
@@ -1706,10 +1714,13 @@ export const SETTINGS = {
     FOREST_KINDS,
     FRONTIER,
     FUNGI,
+    GROWN_BODIES,
     GROWN_UP,
     HABITAT,
     HABITATS,
     JOINS,
+    LEAF_OUTLINE,
+    LEAF_POINTS,
     MEADOW_RULES,
     MISTY_LIGHT,
     MIST_BANK,
@@ -1737,6 +1748,7 @@ export const SETTINGS = {
     WATERFALL_LOOK,
     WATERFALL_SOUND,
     WATERSIDE,
+    WAYSIDE,
     WOODLAND_LOOK,
     WOODS,
     WOOD_BARK,

@@ -3,6 +3,8 @@ import type { Patient } from '../../math/patience.ts';
 import type { Spot } from '../../world/roots/root-plan.ts';
 import type { RootSkin } from '../../world/roots/root-ground.ts';
 import { type RootShape, shapeRoots } from '../../world/roots/root-shape.ts';
+import { JUNGLE_LAND } from '../../world/roots/jungle.ts';
+import { greatWaySpots } from '../../world/planets/voluna-ways.ts';
 import { writeInRoom } from '../../world/roots/rooms.ts';
 import { CAVE_VERTEX_BYTES } from '../cave/cave-mesh.ts';
 import type { RockSkin } from '../cave/cave-load.ts';
@@ -114,7 +116,7 @@ export function* loadRootsPatiently(): Patient<RootLoad> {
   const { at } = clueOnRoot(shape.plan);
   const writing = joinedWriting([...written, layWriting(writeOnRoot(shape.plan), wallsNear(at, ROOT_CLUE.reach, solid))]);
   const strands = yield* growStrandsPatiently(shape, solid);
-  const jungle = yield* sowJunglePatiently(solid, shape.plan.climb.points.map(({ at }) => at));
+  const jungle = yield* sowJunglePatiently(solid, [...shape.plan.climb.points.map(({ at }) => at), ...greatWaySpots().map(([x, z]): Spot => [x, JUNGLE_LAND.above, z])]);
   const signs = yield* bakeSignsPatiently();
   return { skin: { corners: corners as Float32Array<ArrayBuffer>, triangles: sorted, ...(solid.parts && { parts: solid.parts }) }, vertices, tiles, signs, writing, strands, afar, jungle };
 }

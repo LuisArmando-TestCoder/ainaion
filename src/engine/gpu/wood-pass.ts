@@ -10,19 +10,23 @@ import { createGrowingBuffer } from './growing-buffer.ts';
 import { computePipeline, renderPipeline } from './late-pipeline.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
+import { LEAF_POINTS } from './shaders/leaf-outline.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import { CROWN_FLOATS, WOOD_CAST_WGSL, WOOD_INSTANCE_FLOATS, WOOD_STATE_FLOATS, WOOD_STATE_GROUP, woodDrawWgsl, woodStateWgsl } from './shaders/wood-plants.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { FrameView } from './view.ts';
-import { createWoodLists, type WoodRun } from './wood-lists.ts';
+import { createWoodLists, type LeafShape, type WoodRun } from './wood-lists.ts';
 import type { WorldResources } from './world-resources.ts';
 
 export const WOOD_CAST = { low: 24, details: [0.5, 0.15] } as const;
 
-const LEAF_POINTS = { near: 12, far: 6 } as const;
-const SHAPES = ['near', 'far'] as const;
+const SHAPES = ['close', 'near', 'far'] as const satisfies readonly LeafShape[];
 
-type LeafPipelines = Readonly<Record<keyof typeof LEAF_POINTS, GPURenderPipeline>>;
+type LeafPipelines = Readonly<Record<LeafShape, GPURenderPipeline>>;
+type LatePipelines = Readonly<Record<LeafShape, ReturnType<typeof renderPipeline>>>;
+
+const leafPipelines = (made: (points: Record<string, number>) => LatePipelines[LeafShape]): LatePipelines => ({ close: made({ LEAF_POINTS: LEAF_POINTS.close }), near: made({ LEAF_POINTS: LEAF_POINTS.near }), far: made({ LEAF_POINTS: LEAF_POINTS.far }) });
+const readyNow = ({ close, near, far }: LatePipelines): LeafPipelines => ({ close: close.now, near: near.now, far: far.now });
 const FLOAT = 4;
 
 export interface WoodShelf {
@@ -70,7 +74,7 @@ const drawRuns = (pass: GPURenderPassEncoder, runs: readonly WoodRun[], shelf: N
   return SHAPES.reduce((sofar, shape) => {
     const points = LEAF_POINTS[shape];
     pass.setPipeline(pipelines.leaf[shape]);
-    return runs.filter(({ leaves, isCoarse }) => leaves > 0 && isCoarse === (shape === 'far')).reduce((triangles, { model, first, count, leaves }) => {
+    return runs.filter(({ leaves, leafShape }) => leaves > 0 && leafShape === shape).reduce((triangles, { model, first, count, leaves }) => {
       pass.draw(leaves * points, count, model.firstLeaf * points, first);
       return triangles + (leaves * points * count) / 3;
     }, sofar);
@@ -94,7 +98,8 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
     primitive: { topology: 'triangle-list', cullMode: 'none' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
   });
-  const [near, far, solid] = [painted('leafVertex', 'leafLight', []), painted('leafVertex', 'leafLight', [], { LEAF_POINTS: LEAF_POINTS.far }), painted('solidVertex', 'solidLight', [CORNER_BUFFER])];
+  const leaf = leafPipelines((points) => painted('leafVertex', 'leafLight', [], points));
+  const solid = painted('solidVertex', 'solidLight', [CORNER_BUFFER]);
   const lists = createWoodLists(woods.lyingOf);
   const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const [plants, crowns, states] = [createGrowingBuffer(device, 'wood plants', usage), createGrowingBuffer(device, 'wood crowns', usage), createGrowingBuffer(device, 'wood states', GPUBufferUsage.STORAGE)];
@@ -128,7 +133,7 @@ export function createWoodPass(device: GPUDevice, world: WorldResources, plan: P
       if (runs.length === 0 || !groups || !held) return 0;
       pass.setBindGroup(0, world.group);
       pass.setBindGroup(1, groups.drawn);
-      return drawRuns(pass, runs, held, { leaf: { near: near.now, far: far.now }, solid: solid.now });
+      return drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
     },
   };
 }
@@ -147,7 +152,8 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
       primitive: { topology: 'triangle-list', cullMode: 'none' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
     });
-    const [near, far, solid] = [cast('leafVertex', []), cast('leafVertex', [], { LEAF_POINTS: LEAF_POINTS.far }), cast('solidVertex', [CORNER_BUFFER])];
+    const leaf = leafPipelines((points) => cast('leafVertex', [], points));
+    const solid = cast('solidVertex', [CORNER_BUFFER]);
     const lists = createWoodLists(woods.lyingOf);
     const [plants, crowns] = [createGrowingBuffer(device, 'casting plants', usage), createGrowingBuffer(device, 'casting crowns', usage)];
     let runs: readonly WoodRun[] = [];
@@ -168,7 +174,7 @@ export function createWoodShade(device: GPUDevice, map: TreeShadeMap, shelf: Woo
         const held = shelf.held();
         if (runs.length === 0 || !group || !held) return;
         pass.setBindGroup(0, group);
-        drawRuns(pass, runs, held, { leaf: { near: near.now, far: far.now }, solid: solid.now });
+        drawRuns(pass, runs, held, { leaf: readyNow(leaf), solid: solid.now });
       },
     };
   });
