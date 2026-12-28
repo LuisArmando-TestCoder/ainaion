@@ -922,7 +922,7 @@ fn airFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let sinks = smoothstep(0.05, -0.12, dot(direction, normalize(frame.camera.xyz))) * (1.0 - aloft);
   let shines = select(clamp((scene.a - 1.0) / ${f(BEING_MARK.above)}, 0.0, 1.0), 0.0, isSky);
   var seen = scene.rgb;
-  var metres = select(900.0, toLand, toLand > 0.0);
+  var metres = max(${f(RIFT_HAZE.emptyFrom)}, toLand);
   var veils = Veils(sinks, 0.0, 0.0, 0.0, 0.0);
   var toPlain = 1.0;
   if (isSky) {
@@ -983,12 +983,12 @@ ${isClosing ? LAND_CLOSING_BLEND_WGSL : ''}  if (toPlain > 0.0 && toLand > 0.0 &
   let drifting = spanHaze(direction, airMetres, jitter);
   seen = mix(seen, drifting.rgb, drifting.a) + towerRays(direction, airMetres, jitter);
   seen = mix(seen, ${vec3([...ROOTS_LOOK.mist.dark])} * roots.across.w, veils.sunken);
-  let haze = riftHaze(local, way);
+  let haze = riftHaze(local, way, select(hazeOverStone(local), hazeBefore(local), isSky));
   seen = mix(seen, haze.rgb, haze.a);
   let hazed = under.over * (1.0 - exp(-min(metres, ${f(ROOTS_LOOK.crowns.reach)}) / ${f(ROOTS_LOOK.crowns.haze.metres)}));
   seen = mix(seen, ${vec3([...ROOTS_LOOK.crowns.haze.light])} * roots.across.w, hazed) + under.rays * (1.0 - veils.sunken * (1.0 - haze.a));
   let isFilm = veils.film > 0.0 && saltFilmDeep(rootsWay(normalize(world))) > ${f(SALT_MIRROR.shoreDeep)} && abs(local.y - ${f(SALAR.level)}) < 0.2;
-  let isOpenSky = isSky && veils.film <= 0.0 && max(veils.mist, veils.sunken) < 0.5;
+  let isOpenSky = isSky && veils.film <= 0.0 && max(max(veils.mist, veils.sunken), haze.a) < 0.5;
   seen = mix(atMidnight(seen, direction, metres, isOpenSky, isFilm), seen, shines);
   if (veils.film > 0.0) {
     seen = mix(seen, overSalt(seen, world, local, direction), veils.film);
@@ -1007,7 +1007,8 @@ fn openingFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     return vec4f(0.0);
   }
   let mist = mistOver(direction, metres);
-  let haze = riftHaze(roots.eye.xyz + way * metres, way);
+  let opening = roots.eye.xyz + way * metres;
+  let haze = riftHaze(opening, way, hazeBefore(opening));
   let share = 1.0 - (1.0 - mist.a) * (1.0 - haze.a);
   return vec4f((haze.rgb * haze.a + mist.rgb * mist.a * (1.0 - haze.a)) / max(share, 1e-4), share);
 }

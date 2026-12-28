@@ -234,7 +234,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'cloudscape light': cloudscapeLightWgsl(SUNSET_TOWERS, plan.recipe.shape.radius),
   'cloudscape sky': skyWgsl(clouded(plan)),
   'far clouds alone': alone(cloudscapeFarWgsl(SUNSET_TOWERS, plan, { group: 0, shell: 1, sampler: 2 }), 'cloudsFar(at.xyz, at.zyx, at.xzy, at.xxx, at.yyy, at.zzz)'),
-  'ground light alone': alone(groundLitWgsl(plan, { group: 0, transmittance: 1, sampler: 2 }), 'vec4f(groundLit(at.xyz, at.zyx, at.xxx, at.y, at.z), 1.0)'),
+  'ground light alone': alone(groundLitWgsl(plan, { group: 0, transmittance: 1, sampler: 2 }), 'vec4f(groundLit(at.xyz, at.zyx, at.xxx, at.y, at.z, at.w), 1.0)'),
   'cloudscape shade': cloudShadeMapWgsl(clouded(plan)),
   'cloudscape composite': compositeWgsl(clouded(plan)),
   pits: pitWgsl(plan),

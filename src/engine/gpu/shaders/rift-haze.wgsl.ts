@@ -3,7 +3,7 @@ import { GORGE } from '../../world/roots/gorge.ts';
 import { RIFT_HAZE } from '../../world/roots/rift-haze.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-const { fills, within, light, drifts } = RIFT_HAZE;
+const { fills, within, light, drifts, fortress } = RIFT_HAZE;
 const { near, far } = GORGE.ends;
 const range = ([from, to]: readonly [number, number]): string => `${f(from)}, ${f(to)}`;
 
@@ -39,8 +39,16 @@ fn hazeBefore(there: vec3f) -> f32 {
   return level * level / (level + ${f(RIFT_HAZE.clearNear)}) / ${f(RIFT_HAZE.metres)};
 }
 
-fn riftHaze(there: vec3f, way: vec3f) -> vec4f {
+fn byFortress(spot: vec3f) -> f32 {
+  return (1.0 - smoothstep(${f(fortress.across[1])}, ${f(fortress.across[2])}, abs(spot.x - ${f(fortress.across[0])}))) * (1.0 - smoothstep(${f(fortress.along[1])}, ${f(fortress.along[2])}, abs(spot.z - ${f(fortress.along[0])})));
+}
+
+fn hazeOverStone(there: vec3f) -> f32 {
   let thick = hazeBefore(there);
+  return thick + min(${f(fortress.most)} - thick, 0.0) * byFortress(there);
+}
+
+fn riftHaze(there: vec3f, way: vec3f, thick: f32) -> vec4f {
   if (thick <= 0.002) {
     return vec4f(0.0);
   }
