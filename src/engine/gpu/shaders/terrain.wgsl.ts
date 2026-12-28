@@ -1,4 +1,4 @@
-import { MATERIALS, MATERIALS_WGSL, materialWgsl } from '../../techniques/index.ts';
+import { MATERIALS, MATERIALS_WGSL, materialWgsl, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
@@ -12,6 +12,7 @@ import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { SILK_LAND, SILK_WGSL, THATCH } from '../../world/silk.ts';
 import { SAND_WGSL } from '../../world/sand.wgsl.ts';
 import { SAND_RIPPLE } from '../../world/sand-params.ts';
+import { FAR_SWARD, farSwardWgsl } from './far-sward.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { biomeWgsl, broadNormalWgsl } from './biome.wgsl.ts';
 import { SUN_VISIBILITY_WGSL } from './passing-shade.wgsl.ts';
@@ -75,6 +76,8 @@ ${groundMapWgsl(plan)}
 ${materialBordersWgsl(plan.recipe.borders)}${cliffRockWgsl(plan.recipe.cliffs)}${reliefKitWgsl(plan.recipe)}
 ${WILD_TURF_WGSL}
 ${SILK_WGSL}
+${THROUGH_LIGHT_WGSL}
+${farSwardWgsl(plan.recipe.meadow.blades)}
 
 const SAND = vec3f(0.8, 0.6, 0.42);
 const SAND_SHADOW = vec3f(0.42, 0.34, 0.42);
@@ -84,8 +87,6 @@ const SNOW = vec3f(0.3, 0.34, 0.42);
 const TURF_SHADE_NEAR = ${TURF_SHADE.near.toFixed(2)};
 ${TURF_WARMTH_WGSL}
 const TURF_SHADE_FAR = ${TURF_SHADE.far.toFixed(2)};
-const TURF_BARE_FROM = 26.0;
-const TURF_BARE_BY = 48.0;
 const EARTH = vec3f(1.0, 0.68, 0.42);
 const SNOW_SHADOW = vec3f(0.2, 0.28, 0.48);
 const SNOW_SCOURED = vec3f(0.1, 0.15, 0.27);
@@ -437,13 +438,22 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let stripes = stripesOn(p, up, height, viewDistance, in.sierra);
   rockColor = mix(rockColor, mix(SIERRA_TREAD * (0.85 + 0.3 * tone), stripes.rgb, 0.25 + 0.75 * grown), stripes.a);
   var grassColor = MEADOW;
+  let sward = swardShown(viewDistance) * step(0.01, meadow);
+  var gusts = 0.0;
   if (meadow > 0.01) {
     grassColor = turfColor(p, biome, in.wild, meadow, stripes);
+    var tufts = 0.0;
+    if (sward > 0.0) {
+      tufts = tuftsAt(up * PLANET_RADIUS, metresPerPixel) * sward;
+      gusts = gustsOver(p, metresPerPixel);
+    }
+    var silkShade = 0.0;
     let seenSilk = 1.0 - smoothstep(${f(SILK_LAND.finest)}, ${f(SILK_LAND.coarsest)}, metresPerPixel);
     if (seenSilk > 0.0) {
-      let lie = silkLie(up * PLANET_RADIUS, up, up);
-      grassColor *= mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, lie.shade), seenSilk);
+      silkShade = silkLie(up * PLANET_RADIUS + tf.wind * (tufts * ${f(FAR_SWARD.ragged)}), up, up).shade;
     }
+    let bareTint = mix(1.0, mix(${f(SILK_LAND.crest)}, ${f(SILK_LAND.hollow)}, silkShade), seenSilk);
+    grassColor *= mix(vec3f(bareTint), swardTint(tufts, mix(${f(FAR_SWARD.meanShade)}, silkShade, 1.0 - smoothstep(${f(FAR_SWARD.silkSeenUntil[0])}, ${f(FAR_SWARD.silkSeenUntil[1])}, metresPerPixel)), gusts), sward);
     let seenThatch = 1.0 - smoothstep(${f(THATCH.finest)}, ${f(THATCH.coarsest)}, metresPerPixel);
     if (seenThatch > 0.0) {
       grassColor *= mix(1.0, thatchAt(up * PLANET_RADIUS), seenThatch);
@@ -451,7 +461,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   }
   let wildness = wildShare(in.wild);
   let trodEarth = mix(EARTH * (0.8 + 0.4 * tone), (SAND * in.wild.x + SNOW * in.wild.y + rockColor * in.wild.z) / max(wildness, 1e-3), wildness / max(meadow, 1e-3));
-  grassColor = mix(trodEarth, grassColor, grassyFloor(grown)) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, smoothstep(TURF_BARE_FROM, TURF_BARE_BY, distance(p, frame.centre.xyz)));
+  grassColor = mix(trodEarth, grassColor, grassyFloor(grown)) * mix(TURF_SHADE_NEAR, TURF_SHADE_FAR, sward);
   let sandColor = mix(SAND * (0.92 + 0.16 * tone), WET_SAND, smoothstep(SEA_LEVEL + 0.4, SEA_LEVEL - 0.1, height));
   var snowColor = SNOW;
   if (detailed && snow > 0.01) {
@@ -470,6 +480,10 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, onCrust);
 ${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}
+  if (sward > 0.0) {
+    let grassy = sward * meadow * bare * grassyFloor(grown);
+    color += grassy * (albedo * swardGleam(smoothNormal, view, sun, gusts) * sunLight * shadow + ambient * swardMoonlight(up, view, turfNight, gusts));
+  }
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
   color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * powder;
 

@@ -55,6 +55,8 @@ export const MEADOW_GRASS_LOOK = {
   waveShine: 0.22,
   heavyInClearings: 1.6,
   ownLean: 0.4,
+  ownTurnFromAbove: [0.55, 0.9],
+  crownFromAbove: 0.5,
   combs: [0.75, 1.15],
   moundTall: [0.78, 1.1],
   sheen: 1.1,
@@ -111,6 +113,11 @@ const DRAWN_IN = `mix(${f(TURF.leastReach)}, 1.0, frame.tree.w)`;
 const reachesWgsl = ({ staysWhole }: GrassLayer): string => (staysWhole ? '1.0' : DRAWN_IN);
 
 const swollenWgsl = ({ swells }: GrassLayer): string => (swells ? ` * mix(1.0, ${f(swells.widens)}, smoothstep(${f(swells.from)}, ${f(swells.to)}, fromWalker))` : '');
+
+const takesOverWgsl = ({ fillsIn }: GrassLayer): string => {
+  const byBeing = `smoothstep(GROWS_FROM, GROWN_BY, fromWalker / ${DRAWN_IN})`;
+  return fillsIn ? `max(${byBeing}, smoothstep(${f(fillsIn.from)}, ${f(fillsIn.to)}, fromLens))` : byBeing;
+};
 
 const facedWgsl = ({ swells }: GrassLayer): string => ` * (1.0 + ${swells ? f(swells.fillsFaced) : `${f(TURF.fillsFaced)} * (1.0 - frame.tree.w)`} * max(dot(blade.ground.xyz, toEye), 0.0))`;
 
@@ -304,6 +311,12 @@ fn tuftRise(card: vec3f) -> f32 {
   return rise;
 }
 
+fn cardFacing(toLens: vec3f, own: vec3f, above: f32) -> vec3f {
+  let square = normalize(toLens + own * 1e-4);
+  let agreeing = own * select(-1.0, 1.0, dot(own, square) >= 0.0);
+  return normalize(mix(square, agreeing, smoothstep(${f(M.ownTurnFromAbove[0])}, ${f(M.ownTurnFromAbove[1])}, above)));
+}
+
 fn trampledAt(root: vec3f) -> f32 {
   let cell = sandCellOn(i32(frame.sand.z), normalize(root));
   let edge = max(abs(cell.x - frame.sand.x), abs(cell.y - frame.sand.y));
@@ -324,8 +337,9 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let up = normalize(blade.root.xyz);
   let root = blade.root.xyz + up * press;
   let fromWalker = distance(root, frame.centre.xyz);
-  let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker / ${reachesWgsl(layer)}))${clumped ? ` * smoothstep(GROWS_FROM, GROWN_BY, fromWalker / ${DRAWN_IN})` : ''};
-  let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, distance(root, frame.camera.xyz));
+  let fromLens = distance(root, frame.camera.xyz);
+  let nearWalker = (1.0 - smoothstep(FADE_START, FADE_END, fromWalker / ${reachesWgsl(layer)}))${clumped ? ` * ${takesOverWgsl(layer)}` : ''};
+  let nearCamera = 1.0 - smoothstep(CAMERA_FADE_START, CAMERA_FADE_END, fromLens);
   let fade = nearWalker * nearCamera * select(1.0, 0.0, openedAt(root));
   let rank = floor(blade.ground.w / (2.0 * PI)) * ${f(1 / GRASS.ranks)};
   let stands = ${layer.thinning ? `1.0 - smoothstep(0.0, ${f(GRASS.shrinksWithin - 1 / GRASS.ranks)}, rank - thickness(fromWalker))` : '1.0'};
@@ -339,7 +353,8 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let north = cross(up, east);
   let flow = tangentPart(windOver(root), up);
   let toCamera = tangentPart(frame.camera.xyz - root, up);
-  let facing = ${clumped ? 'normalize(cross(up, toCamera) + east * 1e-4)' : 'east * cos(blade.ground.w) + north * sin(blade.ground.w)'};
+  let turned = east * cos(blade.ground.w) + north * sin(blade.ground.w);
+  let facing = ${clumped ? 'cardFacing(cross(up, toCamera), turned, dot(toEye, up))' : 'turned'};
   let wave = windWave(root, frame.camera.w);
   let bow = fract(blade.ground.w * 13.7);
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
@@ -379,11 +394,12 @@ fn bladeFragment(in: BladeOut, @builtin(front_facing) front: bool) -> @location(
   }
   let sun = frame.sun.xyz;
   let view = normalize(frame.camera.xyz - in.world);
-  ${clumped ? `let rise = tuftRise(in.card);
-  if (rise < 0.0) {
+  ${clumped ? `let tuft = tuftRise(in.card);
+  if (tuft < 0.0) {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
-  }` : 'let rise = in.height;'}
+  }
+  let rise = max(tuft, ${f(M.crownFromAbove)} * smoothstep(${f(M.ownTurnFromAbove[0])}, ${f(M.ownTurnFromAbove[1])}, dot(view, in.ground)));` : 'let rise = in.height;'}
   let faceNormal = select(-in.normal, in.normal, front);
   let n = normalize(mix(faceNormal, in.ground, GROUND_LIGHT));
   let hidden = in.strand.w * (1.0 - ${f(M.shadeClearsBy)} * smoothstep(0.3, 1.0, rise));

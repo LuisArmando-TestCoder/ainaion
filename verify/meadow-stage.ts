@@ -50,6 +50,7 @@ export interface MeadowSight {
   readonly detail?: number;
   readonly land?: keyof typeof LANDS;
   readonly countsPixels?: boolean;
+  readonly seconds?: number;
 }
 
 export interface MeadowPicture {
@@ -59,6 +60,7 @@ export interface MeadowPicture {
   readonly bald: number;
   readonly baldest: number;
   readonly farBald: number;
+  readonly farBaldest: number;
   readonly farStain: number;
   readonly errors: readonly string[];
 }
@@ -224,7 +226,7 @@ function baldness(shownLight: Uint16Array, ground: Uint16Array, [width, height]:
   return { bald: total.bald / Math.max(total.land, 1), baldest: Math.max(0, ...all.filter(({ land }) => land > PATCH_PIXELS ** 2 / 2).map(({ land, bald }) => bald / land)) };
 }
 
-function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16Array, [width, height]: readonly [number, number], perRow: number, isFar: (x: number, y: number) => boolean): Pick<MeadowPicture, 'farBald' | 'farStain'> {
+function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16Array, [width, height]: readonly [number, number], perRow: number, isFar: (x: number, y: number) => boolean): Pick<MeadowPicture, 'farBald' | 'farBaldest' | 'farStain'> {
   const patches = new Map<number, { readonly bald: number[]; readonly grown: number[] }>();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -245,10 +247,11 @@ function stains(seen: Uint8ClampedArray, shownLight: Uint16Array, ground: Uint16
     return Math.hypot(...[0, 1, 2].map((channel) => means[0]![channel]! - means[1]![channel]!)) / Math.hypot(...means[1]!);
   };
   const weight = judged.reduce((sum, { bald }) => sum + bald[3]!, 0);
-  return { farBald: counted.bald / Math.max(counted.land, 1), farStain: judged.reduce((sum, patch) => sum + stainOf(patch) * patch.bald[3]!, 0) / Math.max(weight, 1) };
+  const farBaldest = Math.max(0, ...all.filter(({ bald, grown }) => bald[3]! + grown[3]! > PATCH_PIXELS ** 2 / 2).map(({ bald, grown }) => bald[3]! / (bald[3]! + grown[3]!)));
+  return { farBaldest, farBald: counted.bald / Math.max(counted.land, 1), farStain: judged.reduce((sum, patch) => sum + stainOf(patch) * patch.bald[3]!, 0) / Math.max(weight, 1) };
 }
 
-export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1, land = 'prairie', countsPixels = false }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
+export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0, wind: speed, fovY = 1.05, isUnderCanopy = false, fromComb, isNight = false, detail = 1, land = 'prairie', countsPixels = false, seconds = 0 }: MeadowSight, width: number, height: number): Promise<MeadowPicture> {
   const { planet, up } = LANDS[land]();
   const set = await stageOn(planet, countsPixels);
   const { device, world, wind, terrain, plants, errors } = set;
@@ -264,6 +267,7 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   const daylight = normalize(add(add(scale(flatWay, 0.72), scale(start, 0.62)), scale(right, 0.45)));
   const sun = isNight ? normalize(add(scale(start, -0.7), scale(right, 0.4))) : daylight;
   const anchor = anchorAt(walkerUp);
+  put('camera', [...camera, seconds]);
   put('sun', [...sun, 20]);
   put('centre', [...walker, 0]);
   put('walker', [...scale(start, 1), 0]);
@@ -337,10 +341,48 @@ export async function photograph({ metresUp, turn, pitch, walkerAhead, aside = 0
   return { png: canvas.toDataURL('image/png'), corners, painted, errors, ...baldness(halves, ground, [width, height], bytesPerRow / 2, isNear), ...stains(picture.data, halves, ground, [width, height], bytesPerRow / 2, isFar) };
 }
 
+const FAR_OFF = 160;
+const JUDGED_IN = 25;
+
+export interface Handover {
+  readonly png: string;
+  readonly farPng: string;
+  readonly offColour: number;
+  readonly brightness: number;
+  readonly grain: number;
+}
+
+async function pixelsOf(png: string, width: number, height: number): Promise<Uint8ClampedArray> {
+  const pen = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+  pen.drawImage(await createImageBitmap(await (await fetch(png)).blob()), 0, 0);
+  return pen.getImageData(0, 0, width, height).data;
+}
+
+const meanOf = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+function squaresOf(pixels: Uint8ClampedArray, width: number, height: number): readonly { readonly mean: readonly number[]; readonly grain: number }[] {
+  const [across, down] = [Math.floor(width / JUDGED_IN), Math.floor(height / JUDGED_IN)];
+  return Array.from({ length: across * down }, (_, square) => {
+    const [left, top] = [(square % across) * JUDGED_IN, Math.floor(square / across) * JUDGED_IN];
+    const places = Array.from({ length: JUDGED_IN ** 2 }, (__, index) => ((top + Math.floor(index / JUDGED_IN)) * width + left + (index % JUDGED_IN)) * 4);
+    const mean = [0, 1, 2].map((channel) => meanOf(places.map((at) => pixels[at + channel]!)));
+    return { mean, grain: Math.sqrt(meanOf(places.map((at) => (pixels[at + 1]! - mean[1]!) ** 2))) };
+  });
+}
+
+export async function handOver(sight: MeadowSight, width: number, height: number): Promise<Handover> {
+  const grown = await photograph(sight, width, height);
+  const painted = await photograph({ ...sight, walkerAhead: FAR_OFF }, width, height);
+  const [standing, laid] = [squaresOf(await pixelsOf(grown.png, width, height), width, height), squaresOf(await pixelsOf(painted.png, width, height), width, height)];
+  const offs = standing.map(({ mean }, index) => Math.hypot(...mean.map((value, channel) => value - laid[index]!.mean[channel]!)) / Math.hypot(...mean));
+  const over = (each: (square: (typeof standing)[number]) => number): number => meanOf(laid.map(each)) / meanOf(standing.map(each));
+  return { png: grown.png, farPng: painted.png, offColour: meanOf(offs), brightness: over(({ mean }) => meanOf(mean)), grain: over(({ grain }) => grain) };
+}
+
 declare global {
   interface Window {
-    meadowStage?: { readonly photograph: typeof photograph };
+    meadowStage?: { readonly photograph: typeof photograph; readonly handOver: typeof handOver };
   }
 }
 
-window.meadowStage = { photograph };
+window.meadowStage = { photograph, handOver };

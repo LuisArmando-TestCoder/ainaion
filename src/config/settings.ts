@@ -212,6 +212,8 @@ import {
   WOOD_GROUNDS,
 } from '../engine/world/woodland/index.ts';
 import { FALLS_HEARD } from '../app/audio/fall-voices.ts';
+import { SEEN_FROM_AFAR } from '../engine/techniques/index.ts';
+import { FAR_SWARD } from '../engine/gpu/shaders/far-sward.wgsl.ts';
 import { FALL_MIST } from '../engine/gpu/shaders/fall-mist.wgsl.ts';
 import { MOSSED_ROCK } from '../engine/gpu/shaders/mossed-rock.wgsl.ts';
 import {
@@ -1379,11 +1381,13 @@ export const SETTINGS = {
     BUTTERFLIES,
     BUTTERFLY_LOOK,
     FAR_CLUMPS,
+    FAR_SWARD,
     GATHERING,
     GROUND_MAP,
     MEADOW_GRASS_LOOK,
     NEAR_BLADES,
     PATHS,
+    SEEN_FROM_AFAR,
     SUNNY_MEADOW,
     TREAD,
     TURF,

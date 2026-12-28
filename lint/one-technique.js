@@ -12,6 +12,7 @@ const TECHNIQUES = {
   speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
   wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
   materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
+  seenFromAfar: { marks: [/fn stillSeen\(/], homes: ['engine/techniques/seen-from-afar.wgsl.ts'] },
   spores: { marks: [/fn (sporeFromEye|sporeFades|sporeSize)\(/], homes: ['engine/techniques/spores.wgsl.ts'] },
   film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   density: { marks: [/\bfunction (smoothMin|smoothMax|surfaceNet|densityField)\b|\b(smoothMin|smoothMax)\s*=[^=]|fn smooth(Min|Max)\(/], homes: ['engine/world/noise.ts', 'engine/mesh/cave/surface-net.ts', 'engine/world/density/density-field.ts', 'engine/world/world.wgsl.ts'] },

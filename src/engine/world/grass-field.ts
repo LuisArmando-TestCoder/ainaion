@@ -42,6 +42,11 @@ export interface Swelling {
   readonly fillsFaced: number;
 }
 
+export interface FillsIn {
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface UnderCrowns {
   readonly keeps: number;
 }
@@ -69,6 +74,7 @@ export interface GrassLayer {
   readonly strays?: number;
   readonly swells?: Swelling;
   readonly staysWhole?: boolean;
+  readonly fillsIn?: FillsIn;
   readonly isSpared?: boolean;
 }
 
@@ -141,6 +147,7 @@ export const CLUMPS: GrassLayer = {
   cameraFadeEnd: 95,
   visibleFrom: 150,
   salt: 7,
+  fillsIn: { from: 9, to: BLADES.cameraFadeStart },
   ...FAR_CLUMPS,
 };
 
