@@ -94,7 +94,7 @@ function bentIntoCave(air: number, x: number, y: number, z: number): number {
   return air + (Math.max(-ROOT_STONE.far, Math.min(-mouthRock(x, y), shutAt - z)) - air) * share;
 }
 
-export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
+export function shapeRoots(plan: RootPlan = planRoots(), additions = riftAdditions()): RootShape {
   const { cell, joins, fuses, stoutAt, levels, clears, rough, lawnRough, noise, far, bounds, dam } = ROOT_STONE;
   const { numbers, rootOf, cells } = pieced(plan.roots);
   const [across, , ahead] = metresAtPass(plan.pass);
@@ -177,6 +177,6 @@ export function shapeRoots(plan: RootPlan = planRoots()): RootShape {
     const wild = smoothstep(...ROOT_STONE.meetsLand, inside);
     return wild === 0 ? level : level + (roughStone(x, y, z) - level) * wild;
   };
-  const { density } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, ...riftAdditions() });
+  const { density } = densityField({ base: { name: 'rift', technique: 'volume', density: stone }, ...additions });
   return { plan, bounds, stone: density };
 }

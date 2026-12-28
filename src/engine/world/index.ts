@@ -221,6 +221,7 @@ export * from './script/loading-lines.ts';
 export * from './script/story-text.ts';
 export * from './clues/flat-writing.ts';
 export * from './clues/clue-walls.ts';
+export { HOTEL_DOORS, hotelGround, HOTEL, HOTEL_SIGHT, HOLLOW_FOR_HOTEL } from './hotel/index.ts';
 export { DESCENT, GREAT_CAVE, greatFloor, passageAt } from './roots/great-cave.ts';
 export { planRoots, type Root, type RootPlan, ROOTS } from './roots/root-plan.ts';
 export { growMycelium, MYCELIUM } from './roots/mycelium.ts';

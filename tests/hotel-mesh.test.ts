@@ -1,0 +1,55 @@
+/** @central Holds the faces of the hotel: every room is closed all round but for its openings, no face lies outside its own room, and a door swings into a room and never through its frame. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { HOTEL_MESH, leavesOf, meshOfCell } from '../src/engine/mesh/hotel/hotel-mesh.ts';
+import { HOTEL, HOTEL_CELLS, HOTEL_DOORWAYS, HOTEL_FURNITURE, HOTEL_PAINTS, MOST_LAMPS, MOST_SHADES } from '../src/engine/world/hotel/index.ts';
+
+const cornersOf = (floats: Float32Array): readonly (readonly number[])[] => Array.from({ length: floats.length / HOTEL_MESH.floats }, (_, nth) => [...floats.subarray(nth * HOTEL_MESH.floats, (nth + 1) * HOTEL_MESH.floats)]);
+const MESHES = new Map(HOTEL_CELLS.map((cell) => [cell.name, cornersOf(meshOfCell(cell.name))]));
+
+test('every face of a room lies in the room or in the thickness of its walls, and wears a paint', () => {
+  for (const { name, low, high } of HOTEL_CELLS) for (const [x, y, z, nx, ny, nz, paint] of MESHES.get(name)!) {
+    const beyond = Math.max(low[0] - x!, x! - high[0], low[1] - y!, y! - high[1], low[2] - z!, z! - high[2]);
+    assert.ok(beyond <= HOTEL.front + 1e-4, `${name}: ${x}, ${y}, ${z}`);
+    assert.ok(Math.abs(Math.hypot(nx!, ny!, nz!) - 1) < 1e-3, name);
+    assert.ok(HOTEL_PAINTS[paint!] !== undefined, name);
+  }
+});
+
+test('the floor of every room is whole', () => {
+  for (const { name, low, high } of HOTEL_CELLS.filter(({ kind }) => kind !== 'stairs')) {
+    const corners = MESHES.get(name)!;
+    let square = 0;
+    for (let at = 0; at < corners.length; at += 3) {
+      const [a, b, c] = [corners[at]!, corners[at + 1]!, corners[at + 2]!];
+      if (a[4]! < 0.9 || [a, b, c].some((corner) => Math.abs(corner[1]! - low[1]) > 1e-4 || corner[0]! < low[0] - 1e-4 || corner[0]! > high[0] + 1e-4 || corner[2]! < low[2] - 1e-4 || corner[2]! > high[2] + 1e-4)) continue;
+      square += Math.abs((b[0]! - a[0]!) * (c[2]! - a[2]!) - (c[0]! - a[0]!) * (b[2]! - a[2]!)) / 2;
+    }
+    const whole = (high[0] - low[0]) * (high[2] - low[2]);
+    assert.ok(Math.abs(square - whole) < 0.01 * whole, `${name}: ${square} of ${whole}`);
+  }
+});
+
+test('every door has its leaves, and an open one stands inside a room', () => {
+  for (const doorway of HOTEL_DOORWAYS.filter(({ closes }) => closes === 'door')) {
+    const leaves = leavesOf(doorway);
+    assert.ok(leaves.length > 0);
+    for (const { hinge, turns, floats } of leaves) {
+      const swung = cornersOf(floats).map(([x, , z]) => {
+        const [ahead, aside] = [x! - hinge[0], z! - hinge[1]];
+        return [hinge[0] + ahead * Math.cos(turns) - aside * Math.sin(turns), hinge[1] + ahead * Math.sin(turns) + aside * Math.cos(turns)] as const;
+      });
+      const middle = swung.reduce((sum, [ahead, aside]) => [sum[0]! + ahead / swung.length, sum[1]! + aside / swung.length], [0, 0]);
+      const into = doorway.from === 'outside' ? doorway.to : doorway.from;
+      const { low, high } = HOTEL_CELLS.find(({ name }) => name === into)!;
+      assert.ok(middle[0]! > low[0] && middle[0]! < high[0] && middle[1]! > low[2] && middle[1]! < high[2], `${doorway.from} to ${doorway.to}`);
+    }
+  }
+});
+
+test('no room asks for more lamps or shades than the light of a room can hold', () => {
+  for (const [name, { lamps, blocks }] of HOTEL_FURNITURE) {
+    assert.ok(lamps.length > 0 && lamps.length <= MOST_LAMPS, name);
+    assert.ok(blocks.filter(({ shades }) => shades).length <= MOST_SHADES, `${name}: ${blocks.filter(({ shades }) => shades).length}`);
+  }
+});

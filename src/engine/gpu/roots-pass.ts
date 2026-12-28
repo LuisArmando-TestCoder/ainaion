@@ -42,6 +42,7 @@ import { RIFT_FLOWERS_WGSL } from './shaders/root-flower.wgsl.ts';
 import { rootsAirWgsl, ROOTS_FRAME, ROOTS_GRASS_WGSL, ROOTS_LOOK, rootsStoneWgsl } from './shaders/roots.wgsl.ts';
 import { clueOnRoot } from '../world/clues/clue-walls.ts';
 import { ROOM_CHISEL_VERTICES, ROOM_CHISEL_WGSL, ROOM_LAMP_VERTICES, roomLampWgsl, roomsWgsl, roomWritingWgsl } from './shaders/rooms.wgsl.ts';
+import { createHotelDrawer, createHotelPipeline, hotelWindowRows } from './hotel-drawer.ts';
 import { createWallWindowDrawer, createWallWindowPipelines, type WallWindowDrawer } from './wall-window-drawer.ts';
 import { FARTHEST_SHELL, SPORES } from '../techniques/index.ts';
 import { midnightReign } from '../world/midnight-look.ts';
@@ -196,6 +197,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     primitive: { topology: 'triangle-list' },
   });
   const wallWindows = createWallWindowPipelines(device, ownLayout, screenLayout);
+  const hotel = createHotelDrawer(device, createHotelPipeline(device, ownLayout), space);
   const blank = (format: GPUTextureFormat): GPUTexture => device.createTexture({ label: 'no mirror', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
   const noMirror = { picture: blank(SCENE_FORMAT), depth: blank(DEPTH_FORMAT) };
   let mirrored: MirrorHeld | undefined;
@@ -246,7 +248,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         indices: filled(skin.triangles, GPUBufferUsage.INDEX),
         tufts: device.createBindGroup({ label: 'root grass', layout: tuftLayout, entries: [{ binding: 0, resource: { buffer: meadow.buffer } }] }),
         tiles,
-        windows: createWallWindowDrawer(device, wallWindows, space, windows),
+        windows: createWallWindowDrawer(device, wallWindows, space, windows, hotelWindowRows(space)),
         signs: device.createBindGroup({ label: 'room writing', layout: signLayout, entries: [{ binding: 0, resource: signPicture(device, signs) }, { binding: 1, resource: signSampler }] }),
         written: filled(laid.vertices, GPUBufferUsage.VERTEX),
         runs: laid.runs,
@@ -257,6 +259,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       planes = [...sidePlanes(view.viewProjection), aheadPlane(view.viewProjection)];
       isLandClosing = isClosingFrom(beyond, view.camera) && sphereTouches(planes, space.worldOf(CLOSING_LAND.centre), CLOSING_LAND.radius);
       isInRift = inRift(seen.eye) > 0;
+      hotel.look(view.camera, planes, view.walker);
       seenFrom = seen.eye;
       floatsSpores = (isInRift || farShareAt(seen.eye) > 0) && seen.eye[1] < GORGE.rim + (SPORES.box[1] * FARTHEST_SHELL.wide) / 2;
       const { night } = ROOTS_LOOK.mist;
@@ -300,6 +303,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       const near = shown.tiles.filter((tile) => metresTo(tile) < ROOTS_SEEN.stone && isInSight(tile) && !isPainted(tile) && isWhole(tile.centre) && sphereTouches(planes, space.worldOf(tile.centre), tile.radius)).sort((a, b) => metresTo(a) - metresTo(b));
       let triangles = 0;
       pass.setBindGroup(0, own);
+      if (isInRift) triangles += hotel.draw(pass);
+      if (!hotel.showsRift()) return triangles;
       if (eye[1] - SALAR.level > SEEN_UNTIL) return 0;
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
@@ -379,7 +384,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
         shown.windows.drawShine(pass, seenFrom, planes);
       }
       farGarden.drawSparks(pass, seenFrom);
-      if (floatsSpores) {
+      if (floatsSpores && !hotel.isInside()) {
         pass.setPipeline(spores.now);
         pass.draw(6, RIFT_SPORES.grains);
       }

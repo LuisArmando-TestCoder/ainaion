@@ -160,6 +160,17 @@ import {
 } from '../engine/world/woodland/wayside.ts';
 import { FAR_WOODS } from '../engine/world/woodland/far-woods.ts';
 import { STONE_SHADE } from '../engine/gpu/stone-shade.ts';
+import { HOTEL_DRAWN } from '../engine/gpu/hotel-drawer.ts';
+import { HOTEL_LOOK } from '../engine/gpu/shaders/hotel.wgsl.ts';
+import { HOTEL_MESH } from '../engine/mesh/hotel/hotel-mesh.ts';
+import {
+  HOLLOW_FOR_HOTEL,
+  HOTEL,
+  HOTEL_DOORS,
+  HOTEL_FINISHES,
+  HOTEL_FRONT,
+  HOTEL_SIGHT,
+} from '../engine/world/hotel/index.ts';
 import { WALL_WINDOWS } from '../engine/gpu/shaders/wall-windows.wgsl.ts';
 import { WINDOW_ROOM } from '../engine/gpu/shaders/window-room.wgsl.ts';
 import { WALL_WINDOW_FITS } from '../engine/mesh/roots/wall-windows.ts';
@@ -1904,6 +1915,15 @@ export const SETTINGS = {
     GROWN_UP,
     HABITAT,
     HABITATS,
+    HOLLOW_FOR_HOTEL,
+    HOTEL,
+    HOTEL_DOORS,
+    HOTEL_DRAWN,
+    HOTEL_FINISHES,
+    HOTEL_FRONT,
+    HOTEL_LOOK,
+    HOTEL_MESH,
+    HOTEL_SIGHT,
     JOINS,
     LEAF_FALL,
     LEAF_OUTLINE,
@@ -2385,6 +2405,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'FEMALE_REST',
   'FIGURE_REST',
   'FLOWER_PART',
+  'FRONT_FURNISHED',
   'GAIT_CLIPS',
   'GAIT_CLIP_BODIES',
   'GAIT_CLIP_SWINGS',
@@ -2395,6 +2416,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'HANDS_STILL',
   'HAND_REST',
   'HELD_BOOK_ROW',
+  'HOTEL_CARVER',
   'HYDRIDES',
   'JUNGLE_GRASS_LIGHT',
   'KNITTED',

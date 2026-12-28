@@ -1,4 +1,4 @@
-/** @central A small stage for the windows in the walls of the rift: one village on the real stone of its wall, drawn by the very programs of the world under its haze, without the rest of the planet. It exists so that a window can be judged in seconds. */
+/** @central A small stage for the windows in the walls of the rift and the hotel among them: one stretch of wall in its real stone, drawn by the very programs of the world under its haze, without the rest of the planet. It exists so that a window or a room can be judged in seconds. */
 import { createCaptureTexture, readTexture } from '../src/engine/gpu/capture.ts';
 import { createCloudNoise } from '../src/engine/gpu/cloud-noise.ts';
 import { createGpuContext } from '../src/engine/gpu/context.ts';
@@ -9,14 +9,16 @@ import { RIFT_HAZE_WGSL } from '../src/engine/gpu/shaders/rift-haze.wgsl.ts';
 import { ROOTS_COMMON_WGSL, ROOTS_FRAME } from '../src/engine/gpu/shaders/roots.wgsl.ts';
 import { SCREEN_WGSL } from '../src/engine/gpu/shaders/screen.wgsl.ts';
 import { TREE_SHADE_LENSES } from '../src/engine/gpu/shaders/tree-shade.wgsl.ts';
+import { createHotelDrawer, createHotelPipeline, hotelWindowRows } from '../src/engine/gpu/hotel-drawer.ts';
 import { createWallWindowDrawer, createWallWindowPipelines } from '../src/engine/gpu/wall-window-drawer.ts';
 import { aheadPlane, sidePlanes } from '../src/engine/math/frustum.ts';
 import { invert, lookAt, multiply, perspectiveReversedInfinite } from '../src/engine/math/mat4.ts';
-import { normalize, type Vec3 } from '../src/engine/math/vec3.ts';
+import { add, normalize, scale, type Vec3 } from '../src/engine/math/vec3.ts';
 import { surfaceNet } from '../src/engine/mesh/cave/surface-net.ts';
 import { cutWindows, WALL_WINDOW_FLOATS } from '../src/engine/mesh/roots/wall-windows.ts';
 import { ROOT_SPACE, rootSpace } from '../src/engine/world/roots/root-space.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
+import { HOTEL, hotelFrame, type HotelSpot } from '../src/engine/world/hotel/index.ts';
 import { villagePlaces } from '../src/engine/world/roots/wall-villages.ts';
 
 const STAGE = { voxel: 1.75, cells: [40, 20, 36], seconds: 12, near: 0.05, exposure: 0.42, sunWay: [0.3, 0.6, 0.5] } as const;
@@ -59,6 +61,12 @@ const FINISH_WGSL = `
 }
 `;
 
+export interface HotelShot {
+  readonly eye: HotelSpot;
+  readonly toward: HotelSpot;
+  readonly spread: number;
+}
+
 export interface Shot {
   readonly window?: number;
   readonly aside: number;
@@ -67,8 +75,9 @@ export interface Shot {
   readonly spread: number;
 }
 
-function wallOf(village: number) {
-  const { side, y, z } = villagePlaces()[village]!;
+const HOTEL_WALL = { side: -1, y: HOTEL.sill[1] + 6, z: HOTEL.sill[2] + 2 } as const;
+
+function wallOf({ side, y, z }: { readonly side: number; readonly y: number; readonly z: number }) {
   const { stone } = shapeRoots();
   const { voxel, cells: [across, tall, away] } = STAGE;
   const from = [side < 0 ? -170 : 100, y - (tall * voxel) / 2, z - (away * voxel) / 2] as const;
@@ -76,6 +85,12 @@ function wallOf(village: number) {
   for (let k = 0; k < away; k++) for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) values[i + (j + k * tall) * across] = stone(from[0] + i * voxel, from[1] + j * voxel, from[2] + k * voxel);
   const net = surfaceNet({ across, tall, away, values });
   return { ...net, corners: net.corners.map((cell, at) => from[at % 3]! + cell * voxel) };
+}
+
+interface Looking {
+  readonly world: Vec3;
+  readonly at: Vec3;
+  readonly spread: number;
 }
 
 async function openStage() {
@@ -112,6 +127,7 @@ async function openStage() {
   const finishModule = device.createShaderModule({ label: 'finish', code: FINISH_WGSL });
   const finish = renderPipeline(device, { label: 'finish', layout: 'auto', vertex: { module: finishModule, entryPoint: 'cover' }, fragment: { module: finishModule, entryPoint: 'finish', targets: [{ format: 'rgba8unorm' }] } });
   const pipelines = createWallWindowPipelines(device, layout, screenLayout);
+  const hotelPipeline = createHotelPipeline(device, layout);
   await compiled(device);
   const filled = (data: Float32Array | Uint32Array, usage: number): GPUBuffer => {
     const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -124,17 +140,27 @@ async function openStage() {
     Object.entries(values).forEach(([name, value]) => data.set(value, struct.offsets[name]));
     device.queue.writeBuffer(buffer, 0, data);
   };
-  const raise = (village: number) => {
-    const skin = wallOf(village);
+  const raise = (place: Parameters<typeof wallOf>[0]) => {
+    const skin = wallOf(place);
     const rows = cutWindows(skin);
-    const drawer = createWallWindowDrawer(device, pipelines, space, rows);
+    const drawer = createWallWindowDrawer(device, pipelines, space, rows, hotelWindowRows(space));
+    const hotel = createHotelDrawer(device, hotelPipeline, space);
     const [corners, normals, triangles] = [filled(skin.corners, GPUBufferUsage.VERTEX), filled(skin.normals, GPUBufferUsage.VERTEX), filled(skin.triangles, GPUBufferUsage.INDEX)];
-    return async ({ window: which = 0, aside, over, before, spread }: Shot, width: number, height: number): Promise<string> => {
+    const inHotel = ({ eye, toward, spread }: HotelShot): Looking => {
+      const { foot, up, ahead, aside } = hotelFrame(space);
+      const placed = ([x, y, z]: HotelSpot): Vec3 => add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z))));
+      return { world: placed(eye), at: placed(toward), spread };
+    };
+    const beforeWindow = ({ window: which = 0, aside, over, before, spread }: Shot): Looking => {
       const [x, y, z, , outX, outZ, size, face] = [...rows.subarray(which * WALL_WINDOW_FLOATS, (which + 1) * WALL_WINDOW_FLOATS)] as [number, number, number, number, number, number, number, number];
       const middle: Vec3 = [x + outX * face, y + 0.6 * size, z + outZ * face];
       const eye: Vec3 = [middle[0] + outX * before - outZ * aside, middle[1] + over, middle[2] + outZ * before + outX * aside];
-      const world = space.worldOf(eye);
-      const view = multiply(perspectiveReversedInfinite(spread, width / height, STAGE.near), lookAt(world, space.worldOf(middle), normalize(world)));
+      return { world: space.worldOf(eye), at: space.worldOf(middle), spread };
+    };
+    return async (shot: Shot | HotelShot, width: number, height: number): Promise<string> => {
+      const { world, at, spread } = 'toward' in shot ? inHotel(shot) : beforeWindow(shot);
+      const eye = space.localOf(world);
+      const view = multiply(perspectiveReversedInfinite(spread, width / height, STAGE.near), lookAt(world, at, normalize(world)));
       const planes = [...sidePlanes(view), aheadPlane(view)];
       write(FRAME, frame, { viewProjection: [...view], inverseViewProjection: [...invert(view)], camera: [...world, STAGE.seconds], clip: [0, 0, 0, 1], screen: [width, height, 0, 0] });
       write(ROOTS_FRAME, roots, { up: [...space.up, ROOT_SPACE.radius], across: [...space.across, 0.8], inward: [...space.inward, 1], eye: [...eye, 0], sunWay: [...normalize(STAGE.sunWay), 0], sunAcross: [1, 0, 0, 0] });
@@ -149,6 +175,8 @@ async function openStage() {
       solids.setIndexBuffer(triangles, 'uint32');
       solids.drawIndexed(skin.triangles.length);
       drawer.draw(solids, eye, planes);
+      const { cells } = hotel.look(world, planes, world);
+      console.log(`${[...cells].join(', ')}: ${hotel.draw(solids)} triangles`);
       solids.end();
       const air = work.beginRenderPass({ colorAttachments: [{ view: hazed.createView(), loadOp: 'clear', storeOp: 'store' }] });
       air.setBindGroup(0, own);
@@ -174,7 +202,8 @@ async function openStage() {
 
 try {
   const { raise } = await openStage();
-  Object.assign(window, { windows: { shoot: raise(0) } });
+  const shoot = raise(new URLSearchParams(location.search).get('wall') === 'hotel' ? HOTEL_WALL : villagePlaces()[0]!);
+  Object.assign(window, { windows: { shoot } });
   document.body.dataset.state = 'ready';
 } catch (problem) {
   console.log(problem instanceof Error ? problem.stack : problem);

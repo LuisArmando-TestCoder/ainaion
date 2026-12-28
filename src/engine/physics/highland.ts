@@ -14,7 +14,7 @@ import { gravityOf, type Ground, type WalkerState } from './walker.ts';
 import { weightAt } from '../gravity/pull.ts';
 import { FAR_PLAIN, filmDeepAt, SALAR, saltLevel, saltShare } from '../world/roots/salar.ts';
 
-export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
+export const HIGHLAND = { near: 0.3, underfoot: 0.3, tall: 1.8, outcrop: { reach: 14, startsAt: 1.1, headroom: 1.9, step: 0.4, halvings: 5, top: 15, cell: 0.25 }, falls: { fastest: 19, slowsOver: 26, gentlest: 4.5 }, lookStep: 0.45, roofedStep: 0.12, restsWithin: 4, canopy: 225, edge: 1.5, wall: 60 } as const;
 
 export interface Highland {
   readonly open: (ground: RootGround, trunks?: Trunks) => void;
@@ -62,7 +62,7 @@ function riftTopAt(x: number, z: number): number {
 export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, bridges: BridgeGround = NO_BRIDGES): Highland {
   const { radius } = ROOT_SPACE;
   const { min, max } = ROOT_STONE.bounds;
-  const { near, underfoot, tall, falls, lookStep, edge, wall } = HIGHLAND;
+  const { near, underfoot, tall, falls, lookStep, roofedStep, edge, wall } = HIGHLAND;
   const nearby = Math.cos(near / radius);
   const outcrop = new Map<number, number>();
   let isRaised = false;
@@ -119,6 +119,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     const [x, y, z] = space.localOf(standing);
     return isOnPlain(y) && filmDeepAt(x, z) > 0 ? radius + FAR_PLAIN : -Infinity;
   };
+  const isOnBuilt = (direction: Vec3): boolean => bridges.topUnder(direction, length(here), underfoot) > landAt(direction, here).radius;
   const isOnSalt = (direction: Vec3): boolean => {
     const [x, , z] = space.localOf(scale(normalize(direction), radius));
     return isOnPlain(length(here) - radius) && saltShare(x, z) > 0.5;
@@ -157,7 +158,7 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
         pullAt: (position) => (isHere() ? weightAt(VOLUNA_MASS, length(position)) : gravityOf(land, position)),
         looseAt: (direction) => (isHere() ? 0 : (land.looseAt?.(direction) ?? 0)),
         kindAt: (direction) => {
-          if (isHere()) return isOnSalt(direction) ? 'rock' : 'grass';
+          if (isHere()) return isOnSalt(direction) || isOnBuilt(direction) ? 'rock' : 'grass';
           const bare = land.under(direction).radius;
           return landUnder(direction, bare) > bare ? 'rock' : (land.kindAt?.(direction) ?? 'rock');
         },
@@ -178,7 +179,8 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
       const clearShare: Sight['clearShare'] = (from, to) => {
         if (!space.holds(from) || !ground) return open.clearShare(from, to);
         const [a, b] = [space.localOf(from), space.localOf(to)];
-        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / lookStep));
+        const isUnderRoof = bridges.roofOver(from, underfoot) < Infinity;
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (isUnderRoof ? roofedStep : lookStep)));
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           const y = a[1] + (b[1] - a[1]) * share;

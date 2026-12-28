@@ -21,6 +21,7 @@ import { RIFT_SALT } from '../src/engine/world/roots/salar.ts';
 import { GRADIENT_NOISE_WGSL } from '../src/engine/world/world.wgsl.ts';
 import { planRoots } from '../src/engine/world/roots/root-plan.ts';
 import { STONE_CAST_WGSL } from '../src/engine/gpu/shaders/roots-cast.wgsl.ts';
+import { HOTEL_WGSL } from '../src/engine/gpu/shaders/hotel.wgsl.ts';
 import { WALL_WINDOW_WGSL, WINDOW_SHINE_WGSL } from '../src/engine/gpu/shaders/wall-windows.wgsl.ts';
 import { RIFT_STREAM_WGSL } from '../src/engine/gpu/shaders/rift-stream.wgsl.ts';
 import { FAR_GARDEN_WGSL } from '../src/engine/gpu/shaders/far-garden.wgsl.ts';
@@ -194,6 +195,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: false }),
   'rift spores': riftSporesWgsl(ROOMS_PLANNED),
   'rift stream': RIFT_STREAM_WGSL,
+  hotel: HOTEL_WGSL,
   'wall windows': WALL_WINDOW_WGSL,
   'window shine': WINDOW_SHINE_WGSL,
   'closing root mist': rootsAirWgsl({ recipe: COMPARED.voluna, seed: plan.seed }, { isClosing: true }),

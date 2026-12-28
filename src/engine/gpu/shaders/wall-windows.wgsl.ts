@@ -105,6 +105,9 @@ fn frameFragment(in: FrameOut) -> @location(0) vec4f {
   }
   let world = rootsWorld(in.local);
   let way = normalize(world - frame.camera.xyz) * windowAxes(world, out);
+  if (way.z < 0.0) {
+    discard;
+  }
   let room = windowRoom(in.at.w, in.face.z, in.aside);
   let day = litByMist(n, ${f(stone.open)}) + litFromAbove(n, in.local, ${f(stone.open)}, 0.0);
   let burns = lanternBurns(in.at.w);

@@ -7,6 +7,7 @@ import { add, cross, dot, normalize, scale, sub } from '../src/engine/math/vec3.
 import { FAR_PLAIN, volunaAt, WORLD_SEED, buildPlanet, surfaceRadius, carvingWallIn, createCarving, greatFloor, passageAt, plainAt, planRoots, roomHolding, shapeRoots } from '../src/engine/world/index.ts';
 import { farFloor } from '../src/engine/world/roots/far-cave.ts';
 import { FAR_WATER } from '../src/engine/world/roots/far-water.ts';
+import { riftSpotOf } from '../src/engine/world/hotel/hotel-measures.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { midnightReign } from '../src/engine/world/midnight-look.ts';
 import { DAY_SECONDS, sunDirection } from '../src/engine/world/sky.ts';
@@ -89,6 +90,13 @@ const farView = (n) => {
   const eye = on(from, high);
   return { stand: on(stand, 0.5), eye, target: [to[0], eye[1] - high + over, to[1]] };
 };
+const HOTEL_VIEWS = [
+  [[-5, 0, 2], [-30, 5, 4], [0, 6.5, 0]],
+  [[-4, 0, 3.4], [-6.5, 1.9, 5.6], [0, 2.6, 0]],
+  [[2.6, 0, 0.6], [1, 1.75, 0.6], [6, 1.9, -0.6]],
+  [[2.6, 6.8, 5.4], [4.6, 8.45, 5.1], [1.2, 7.6, 5.7]],
+  [[-14, 3.4, 15], [-60, -4, -22], [0, 6, 2]],
+].map((spots) => spots.map(riftSpotOf));
 const isSunlit = (spot, sun) => Array.from({ length: 160 }, (_, step) => add(spot, scale(sun, 2 + step * 2))).every((there) => stone(...there) < 0);
 const sceneOf = (name, sun) => {
   const [, kind, n] = /^([a-z]+?)(\d*)$/.exec(name);
@@ -212,8 +220,8 @@ const sceneOf = (name, sun) => {
     const over = (metres, aside, high) => add(pool, add(scale(toward, metres), add(scale(cross(upHere, toward), aside), scale(upHere, high))));
     return { stand: over(9, 5, 3), eye: over(6 + drop * 0.9, 5 + drop * 0.2, 3 + drop * 0.1), target: over(0, 0, drop * 0.4), isWorld: true };
   }
-  if (kind === 'stream' || kind === 'village') {
-    const [stand, eye, target] = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS }[kind][Number(n)];
+  if (kind === 'stream' || kind === 'village' || kind === 'hotel') {
+    const [stand, eye, target] = { stream: STREAM_VIEWS, village: VILLAGE_VIEWS, hotel: HOTEL_VIEWS }[kind][Number(n)];
     return { stand, face: normalize([target[0] - eye[0], 0, target[2] - eye[2]]), eye: inRoots(eye), target: inRoots(target) };
   }
   if (kind === 'hall') return { stand: [0, -140, 250], face: [0, 0, 1] };

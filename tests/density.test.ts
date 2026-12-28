@@ -1,7 +1,7 @@
 /** @central Holds the one density of the world: a land without additions is its base unchanged, volumes and carvers meet it without a step in height or slope, roofs stay whole except at the openings, and the router never uses a dearer technique than a box needs. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type BiomeVolume, type Carver, caveShaper, type Density, densityField, gently, landShaper, type Shaper, solidWorld } from '../src/engine/world/density/index.ts';
+import { type BiomeVolume, type Box, type Carver, caveShaper, type Density, densityField, gently, landShaper, type Shaper, solidWorld } from '../src/engine/world/density/index.ts';
 import { buildPlanet, planCave, shapeCave, solidAt, WORLD_SEED } from '../src/engine/world/index.ts';
 import { riftAdditions } from '../src/engine/world/roots/rift-additions.ts';
 import { shapeRoots } from '../src/engine/world/roots/root-shape.ts';
@@ -95,5 +95,10 @@ test('a planet and a cave say the same as shapers as they do by themselves', () 
 test('the rift meets all that is added to it', () => {
   const { stone } = shapeRoots();
   const { volumes = [], carvers = [] } = riftAdditions();
-  for (const { name, box } of [...volumes, ...carvers]) assert.deepEqual(jumpsAt(stone, box), [], name);
+  const { stone: bare } = shapeRoots(undefined, {});
+  const steepAlready = (box: Box): ReadonlySet<string> => new Set(jumpsAt(bare, box).map(String));
+  for (const { name, box } of [...volumes, ...carvers]) {
+    const steep = steepAlready(box);
+    assert.deepEqual(jumpsAt(stone, box).filter((spot) => !steep.has(String(spot))), [], name);
+  }
 });

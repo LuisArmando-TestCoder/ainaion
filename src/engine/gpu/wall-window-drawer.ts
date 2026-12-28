@@ -25,15 +25,16 @@ interface Village {
 const ADDED: GPUBlendState = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
 const FRAME_REACH = 3;
 
+function villageOf(own: Float32Array, first: number): Village {
+  const count = own.length / WALL_WINDOW_FLOATS;
+  const spots = Array.from({ length: count }, (_, nth): Spot => [own[nth * WALL_WINDOW_FLOATS]!, own[nth * WALL_WINDOW_FLOATS + 1]!, own[nth * WALL_WINDOW_FLOATS + 2]!]);
+  const centre = [0, 1, 2].map((axis) => spots.reduce((sum, spot) => sum + spot[axis]!, 0) / count) as unknown as Spot;
+  return { centre, radius: Math.max(...spots.map((spot) => distanceBetween(spot, centre))), first, count };
+}
+
 export function villagesOf(rows: Float32Array): readonly Village[] {
   const every = WALL_VILLAGES.windows * WALL_WINDOW_FLOATS;
-  return Array.from({ length: Math.ceil(rows.length / every) }, (_, village) => {
-    const own = rows.subarray(village * every, (village + 1) * every);
-    const count = own.length / WALL_WINDOW_FLOATS;
-    const spots = Array.from({ length: count }, (__, nth): Spot => [own[nth * WALL_WINDOW_FLOATS]!, own[nth * WALL_WINDOW_FLOATS + 1]!, own[nth * WALL_WINDOW_FLOATS + 2]!]);
-    const centre = [0, 1, 2].map((axis) => spots.reduce((sum, spot) => sum + spot[axis]!, 0) / count) as unknown as Spot;
-    return { centre, radius: Math.max(...spots.map((spot) => distanceBetween(spot, centre))), first: village * WALL_VILLAGES.windows, count };
-  });
+  return Array.from({ length: Math.ceil(rows.length / every) }, (_, village) => villageOf(rows.subarray(village * every, (village + 1) * every), village * WALL_VILLAGES.windows));
 }
 
 export function createWallWindowPipelines(device: GPUDevice, layout: GPUBindGroupLayout, screen: GPUBindGroupLayout) {
@@ -60,7 +61,7 @@ export function createWallWindowPipelines(device: GPUDevice, layout: GPUBindGrou
   };
 }
 
-export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: ReturnType<typeof createWallWindowPipelines>, space: RootSpace, rows: Float32Array<ArrayBuffer>): WallWindowDrawer {
+export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: ReturnType<typeof createWallWindowPipelines>, space: RootSpace, inWalls: Float32Array<ArrayBuffer>, ofHotel: Float32Array<ArrayBuffer>): WallWindowDrawer {
   const filled = (data: Float32Array<ArrayBuffer>): GPUBuffer => {
     const buffer = device.createBuffer({ label: 'wall windows', size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
@@ -68,8 +69,12 @@ export function createWallWindowDrawer(device: GPUDevice, { stone, shine }: Retu
   };
   const shape = windowFrame();
   const corners = shape.length / WINDOW_FRAME.floats;
+  const rows = new Float32Array(inWalls.length + ofHotel.length);
+  rows.set(inWalls);
+  rows.set(ofHotel, inWalls.length);
   const [laid, body] = [filled(rows), filled(shape)];
-  const villages = villagesOf(rows);
+  const before = inWalls.length / WALL_WINDOW_FLOATS;
+  const villages = [...villagesOf(inWalls), villageOf(ofHotel, before)];
   const inSight = (eye: Spot, planes: readonly Plane[], reach: number): readonly Village[] => villages.filter(({ centre, radius }) => distanceBetween(centre, eye) - radius < WALL_WINDOWS.seen && sphereTouches(planes, space.worldOf(centre), radius + reach));
   return {
     draw: (pass, eye, planes) => {
