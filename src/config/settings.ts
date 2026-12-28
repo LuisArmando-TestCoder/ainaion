@@ -88,6 +88,7 @@ import {
   VOLUNA_CLOUDS,
   VOLUNA_COVER,
   VOLUNA_CROWNS,
+  VOLUNA_FILM,
   VOLUNA_GRASSLANDS,
   VOLUNA_MEADOW,
   VOLUNA_RANGES,
@@ -378,8 +379,10 @@ import {
   GALLERY_SIGHT,
   GROWTH,
   HOLLOWS,
+  HOUSE,
   MOSS_IN,
   PLANTING,
+  TOWNS,
 } from '../engine/world/index.ts';
 import {
   AIRBORNE,
@@ -491,12 +494,18 @@ import {
   BOW,
   PLANT_GAITS,
 } from '../engine/gpu/shaders/plant-motion.wgsl.ts';
+import { VAPOUR_LOOK } from '../engine/gpu/shaders/wing-vapour.wgsl.ts';
 import { GOLDEN_MIST_LOOK } from '../engine/gpu/shaders/golden-mist.wgsl.ts';
 import {
+  FILM_CHANGE,
   GOLDEN_MIST,
   LIT_WINDOWS,
+  MATERIALS,
   MOSS,
+  PLAIN_FILM,
   SEA_WAVES,
+  SPEED_BLUR,
+  WING_VAPOUR,
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
 import { LONG_SHADOWS } from '../engine/gpu/shaders/terrain-field.wgsl.ts';
@@ -1403,6 +1412,7 @@ export const SETTINGS = {
     BANDS,
     BOW,
     CROWN_SHADE,
+    FILM_CHANGE,
     FOREST,
     FOREST_DRAW,
     FOREST_LOOK,
@@ -1413,12 +1423,17 @@ export const SETTINGS = {
     GREENERY,
     GREENERY_PAINT,
     GREEN_SHAPES,
+    HOUSE,
     KINDS,
     LIT_WINDOWS,
     LONG_SHADOWS,
+    MATERIALS,
     MOSS,
+    PLAIN_FILM,
     PLANT_GAITS,
     SEA_WAVES,
+    SPEED_BLUR,
+    TOWNS,
     TREE_DETAIL,
     TREE_GNARL,
     TREE_GREEN,
@@ -1429,6 +1444,8 @@ export const SETTINGS = {
     TREE_VERTEX,
     TREE_VERTEX_BUFFER,
     VALLEY_MIST,
+    VAPOUR_LOOK,
+    WING_VAPOUR,
   },
   hyperdrive: {
     EYES,
@@ -1957,6 +1974,7 @@ export const SETTINGS = {
     VOLUNA_CLOUDS,
     VOLUNA_COVER,
     VOLUNA_CROWNS,
+    VOLUNA_FILM,
     VOLUNA_MEADOW,
     VOLUNA_SHAPE,
     VOLUNA_SKY,

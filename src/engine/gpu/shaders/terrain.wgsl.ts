@@ -1,3 +1,4 @@
+import { MATERIALS, MATERIALS_WGSL, materialWgsl } from '../../techniques/index.ts';
 import { IN_PICTURE_WGSL } from './in-picture.wgsl.ts';
 import { BROKEN_GROUND_WGSL } from '../../world/broken-colour.ts';
 import { GROUND_PALETTE_WGSL } from '../../world/ground-palette.ts';
@@ -54,9 +55,17 @@ fn stripesSlant(direction: vec3f) -> f32 {
 
 export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
 
+const GROUND_GLEAMS_WGSL = `
+  let stoneGleam = rock * gleamOf(${materialWgsl(MATERIALS.bareRock)}, n, view, sun);
+  let snowGleam = snow * gleamOf(${materialWgsl(MATERIALS.freshSnow)}, n, view, sun);
+  let glaze = rock * glazed(${materialWgsl(MATERIALS.bareRock)}, n, view) + snow * glazed(${materialWgsl(MATERIALS.freshSnow)}, n, view);
+  color += (sunLight * shadow * (stoneGleam + snowGleam) + skyAmbient(reflect(-view, n), sun) * hollow * glaze) * (1.0 - tended.a) * (1.0 - salt);
+`;
+
 export function terrainWgsl(plan: PlanetPlan): string {
   return `
 ${commonWgsl(plan)}
+${plan.recipe.materials ? MATERIALS_WGSL : ''}
 ${SAND_WGSL}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
@@ -457,7 +466,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
   let albedo = bordered(blended, sand * bare, rock * bare, meadow * bare, snow * bare, salt, (1.0 - grown) * meadow * bare);
   let states = dayStateShares(sun, up);
   let shaded = mix(ruledShadow(SAND_SHADOW, ${biomeIndex('sand')}u, states) * sand + ruledShadow(rockColor * 0.7, ${biomeIndex('rock')}u, states) * rock + ${TURF_SHADED_WGSL} * meadow + ruledShadow(SNOW_SHADOW, ${biomeIndex('snow')}u, states) * snow, crust * SALT_SHADE, salt);
-${groundFinishedWgsl(plan)}
+${groundFinishedWgsl(plan)}${plan.recipe.materials ? GROUND_GLEAMS_WGSL : ''}
   let fresnel = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
   color += fresnel * 0.18 * (sunLight * 0.25 + skyAmbient(up, sun)) * powder;
 

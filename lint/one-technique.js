@@ -9,6 +9,10 @@ const TECHNIQUES = {
   mirror: { marks: [/fn (mirrorPlace|mirroredAlong)\(/], homes: ['engine/gpu/shaders/salt-mirror.wgsl.ts'] },
   movingWater: { marks: [/fn (waveSlope|ripplesAt|poolWaves)\(/], homes: ['engine/techniques/water-waves.wgsl.ts'], awaits: ['engine/gpu/shaders/river.wgsl.ts', 'engine/gpu/shaders/waterfall.wgsl.ts'] },
   mist: { marks: [/mix\(henyeyGreenstein\([^;]*0\.25 \/ PI|fn mistOnWater\(/], homes: ['engine/techniques/mist-light.wgsl.ts', 'engine/techniques/golden-mist.wgsl.ts'], awaits: ['engine/gpu/shaders/fall-mist.wgsl.ts'] },
+  speedBlur: { marks: [/fn (slidesPast|speedStreaks)\(/], homes: ['engine/techniques/speed-blur.wgsl.ts'] },
+  wingVapour: { marks: [/fn (condensed|wetness)\(/], homes: ['engine/techniques/wing-vapour.wgsl.ts'] },
+  materials: { marks: [/fn (gleamOf|gleam|glazed|grazingShare)\(/, /facing \* facing \* \(a \* a - 1\.0\)/], homes: ['engine/techniques/materials.wgsl.ts'] },
+  film: { marks: [/fn filmic\(/], homes: ['engine/gpu/shaders/finish.wgsl.ts'] },
   glow: { marks: [/fn (bright\(uv|lampsWithin\()/], homes: ['engine/gpu/shaders/finish.wgsl.ts', 'engine/techniques/lit-windows.wgsl.ts'] },
 };
 

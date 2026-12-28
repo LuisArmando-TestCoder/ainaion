@@ -84,6 +84,6 @@ export function packSail(row: Float32Array | undefined, out: Float32Array): void
     out.fill(0, SAIL_AT, SAIL_AT + SAIL_FLOATS);
     return;
   }
-  out.set([...row.subarray(GLIDER_ROW.turn, GLIDER_ROW.turn + VEC4), ...row.subarray(GLIDER_ROW.at, GLIDER_ROW.at + 3), strength, SAIL.reach, Math.tan(GLIDER.dihedral) * strength, 0, 0], SAIL_AT);
+  out.set([...row.subarray(GLIDER_ROW.turn, GLIDER_ROW.turn + VEC4), ...row.subarray(GLIDER_ROW.at, GLIDER_ROW.at + 3), strength, SAIL.reach, Math.tan(GLIDER.dihedral) * strength, row[GLIDER_ROW.load]!, row[GLIDER_ROW.pace]!], SAIL_AT);
   fanSectors(spread).forEach((sector, index) => out.set(sector, SAIL_AT + 3 * VEC4 + index * FAN_FLOATS));
 }

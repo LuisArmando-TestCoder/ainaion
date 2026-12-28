@@ -1,13 +1,18 @@
 /** @central Windows that glow when the sun goes. Lamps hang along the axis of a tower, one to every so many metres, and are kindled as the sun sinks; they light the wall within, and whoever stands outside sees that lit wall through every window, bright enough for the glow of the picture to gather round it. `lampsWithin` gives the light on a spot of the inner wall, measured from the axis, for any building that is hollow and round. */
 import { f, vec3 } from '../math/wgsl-values.ts';
 
-export const LIT_WINDOWS = { every: 5, hangs: 3.1, warm: [1, 0.5, 0.17], power: 64, near: 0.5, kindled: [0.2, 0.02], burnsBy: 0.12, evenly: 0.3 } as const;
+export const LIT_WINDOWS = { every: 5, hangs: 3.1, warm: [1, 0.5, 0.17], power: 64, pane: 5.5, near: 0.5, kindled: [0.2, 0.02], burnsBy: 0.12, evenly: 0.3 } as const;
 
 const W = LIT_WINDOWS;
 
 export const LIT_WINDOWS_WGSL = `
 fn lampsKindled(sunHeight: f32) -> f32 {
   return 1.0 - smoothstep(${f(W.kindled[1])}, ${f(W.kindled[0])}, sunHeight);
+}
+
+fn paneLight(sun: vec3f, up: vec3f, seconds: f32, own: f32) -> vec3f {
+  let burns = 1.0 + ${f(W.burnsBy)} * sin(seconds * 5.3 + own) * sin(seconds * 2.3 + own * 2.1);
+  return ${vec3(W.warm)} * ${f(W.pane)} * burns * lampsKindled(dot(sun, up));
 }
 
 fn lampsWithin(local: vec3f, n: vec3f, tall: f32, seconds: f32) -> vec3f {

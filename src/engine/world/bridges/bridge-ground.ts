@@ -1,6 +1,6 @@
 /** @central The bridges as the feet, the head and the camera meet them. It works as Minecraft does: the parts of a bridge are sorted once into square cells, and whoever moves asks only the one cell it is over, so a fortress with thousands of stones costs no more than a garden wall. Every answer depends on how high the one who asks stands: stone below the knees is floor, stone before the body is a wall, and stone over the head is a roof one walks under. The iron of a gate joins the stones at the height it hangs at. Nothing is ever switched off, for a falling body meets the same stones as a walking one. */
 import { add, dot, length, normalize, scale, sub, type Vec3 } from '../../math/vec3.ts';
-import { type Gate, type Gates, gateSpan, hangGates } from './bridge-gates.ts';
+import { type Gates, gateSpan, hangGates } from './bridge-gates.ts';
 import { type Bridge, deckTopAt } from './bridge-levels.ts';
 import { type Part, reachOf, type Span, spansOf } from './bridge-parts.ts';
 import { gatesIn, isMasonry, masonryPlan } from './masonry-plan.ts';
@@ -55,68 +55,94 @@ export function columnsOf(parts: readonly Part[]): PartColumns {
   };
 }
 
-interface Standing {
-  readonly bridge: Bridge;
-  readonly reach: number;
-  readonly columns: () => PartColumns;
-  readonly gates: readonly { readonly gate: Gate; readonly place: number }[];
+export interface BuiltFrame {
+  readonly foot: Vec3;
+  readonly up: Vec3;
+  readonly ahead: Vec3;
+  readonly aside: Vec3;
 }
+
+export interface Framed {
+  readonly frame: BuiltFrame;
+  readonly reach: number;
+  readonly spansAt: PartColumns['spansAt'];
+}
+
+export type FramedGround = Omit<BridgeGround, 'gates'>;
 
 function once<Made>(make: () => Made): () => Made {
   let made: Made | undefined;
   return () => (made ??= make());
 }
 
-export function bridgeGround(bridges: readonly Bridge[]): BridgeGround {
-  const hung = bridges.flatMap((bridge) => gatesIn(bridge).map((gate) => ({ bridge, gate })));
-  const gates = hangGates(hung);
-  const built = bridges.filter(isMasonry).map((bridge): Standing => ({
-    bridge,
-    reach: bridge.long / 2 + BRIDGE_GROUND.far,
-    columns: once(() => columnsOf(masonryPlan(bridge).parts)),
-    gates: hung.flatMap((each, place) => (each.bridge === bridge ? [{ gate: each.gate, place }] : [])),
-  }));
-  const spansAt = (standing: Standing, x: number, z: number): readonly Span[] => {
-    const iron = standing.gates.flatMap(({ gate, place }) => gateSpan(gate, gates.lifts()[place]!, x, z) ?? []);
-    const stone = standing.columns().spansAt(x, z);
-    return iron.length > 0 ? joined([...stone, ...iron]) : stone;
-  };
-  const timber = bridges.filter((bridge) => !isMasonry(bridge));
-  const nearTo = (point: Vec3): Standing | undefined => built.find(({ bridge: { foot }, reach }) => {
+const localIn = ({ foot, ahead, up, aside }: BuiltFrame, point: Vec3): Vec3 => {
+  const away = sub(point, foot);
+  return [dot(away, ahead), dot(away, up), dot(away, aside)];
+};
+
+export function groundOfFrames(built: readonly Framed[]): FramedGround {
+  const nearTo = (point: Vec3): Framed | undefined => built.find(({ frame: { foot }, reach }) => {
     const [x, y, z] = [point[0] - foot[0], point[1] - foot[1], point[2] - foot[2]];
-    return x * x + y * y + z * z < (reach + 2 * BRIDGE_GROUND.far) ** 2;
+    return x * x + y * y + z * z < reach * reach;
   });
-  const localOf = ({ foot, ahead, up, aside }: Bridge, point: Vec3): Vec3 => {
-    const away = sub(point, foot);
-    return [dot(away, ahead), dot(away, up), dot(away, aside)];
-  };
   return {
-    gates,
     topUnder: (direction, standing, reach) => {
       const way = normalize(direction);
-      const wooden = timber.reduce((top, bridge) => {
-        const deck = deckTopAt(bridge, way);
-        return deck < standing + reach ? Math.max(top, deck) : top;
-      }, Number.NEGATIVE_INFINITY);
       const near = nearTo(scale(way, standing));
-      if (!near) return wooden;
-      const { bridge } = near;
-      const [x, y, z] = localOf(bridge, scale(way, standing));
-      const met = spansAt(near, x, z).findLast(({ low }) => low < y + reach);
-      return met ? Math.max(wooden, (met.top + length(bridge.foot)) / dot(way, bridge.up)) : wooden;
+      if (!near) return Number.NEGATIVE_INFINITY;
+      const { frame } = near;
+      const [x, y, z] = localIn(frame, scale(way, standing));
+      const met = near.spansAt(x, z).findLast(({ low }) => low < y + reach);
+      return met ? (met.top + length(frame.foot)) / dot(way, frame.up) : Number.NEGATIVE_INFINITY;
     },
     roofOver: (at, over) => {
       const near = nearTo(at);
       if (!near) return Infinity;
-      const [x, y, z] = localOf(near.bridge, at);
-      const roof = spansAt(near, x, z).find(({ low }) => low > y + over);
-      return roof ? length(add(at, scale(near.bridge.up, roof.low - y))) : Infinity;
+      const [x, y, z] = localIn(near.frame, at);
+      const roof = near.spansAt(x, z).find(({ low }) => low > y + over);
+      return roof ? length(add(at, scale(near.frame.up, roof.low - y))) : Infinity;
     },
     holds: (point) => {
       const near = nearTo(point);
       if (!near) return false;
-      const [x, y, z] = localOf(near.bridge, point);
-      return spansAt(near, x, z).some(({ low, top }) => y > low && y < top);
+      const [x, y, z] = localIn(near.frame, point);
+      return near.spansAt(x, z).some(({ low, top }) => y > low && y < top);
     },
   };
+}
+
+export const framedGround = (works: readonly (BuiltFrame & { readonly parts: readonly Part[]; readonly reach: number })[]): FramedGround => groundOfFrames(works.map((work): Framed => {
+  const columns = once(() => columnsOf(work.parts));
+  return { frame: work, reach: work.reach + BRIDGE_GROUND.far, spansAt: (x, z) => columns().spansAt(x, z) };
+}));
+
+export const besideOther = ({ gates, topUnder, roofOver, holds }: BridgeGround, other: FramedGround): BridgeGround => ({
+  gates,
+  topUnder: (direction, standing, reach) => Math.max(topUnder(direction, standing, reach), other.topUnder(direction, standing, reach)),
+  roofOver: (at, over) => Math.min(roofOver(at, over), other.roofOver(at, over)),
+  holds: (point) => holds(point) || other.holds(point),
+});
+
+export function bridgeGround(bridges: readonly Bridge[]): BridgeGround {
+  const hung = bridges.flatMap((bridge) => gatesIn(bridge).map((gate) => ({ bridge, gate })));
+  const gates = hangGates(hung);
+  const stone = groundOfFrames(bridges.filter(isMasonry).map((bridge): Framed => {
+    const columns = once(() => columnsOf(masonryPlan(bridge).parts));
+    const hanging = hung.flatMap((each, place) => (each.bridge === bridge ? [{ gate: each.gate, place }] : []));
+    return {
+      frame: bridge,
+      reach: bridge.long / 2 + 3 * BRIDGE_GROUND.far,
+      spansAt: (x, z) => {
+        const iron = hanging.flatMap(({ gate, place }) => gateSpan(gate, gates.lifts()[place]!, x, z) ?? []);
+        const laid = columns().spansAt(x, z);
+        return iron.length > 0 ? joined([...laid, ...iron]) : laid;
+      },
+    };
+  }));
+  const timber = bridges.filter((bridge) => !isMasonry(bridge));
+  const woodenUnder = (direction: Vec3, standing: number, reach: number): number => timber.reduce((top, bridge) => {
+    const deck = deckTopAt(bridge, normalize(direction));
+    return deck < standing + reach ? Math.max(top, deck) : top;
+  }, Number.NEGATIVE_INFINITY);
+  return { ...stone, gates, topUnder: (direction, standing, reach) => Math.max(woodenUnder(direction, standing, reach), stone.topUnder(direction, standing, reach)) };
 }

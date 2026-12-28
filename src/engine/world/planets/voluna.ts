@@ -2,6 +2,8 @@
 import { clearingsIn } from '../clearings.ts';
 import { cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import type { CliffRock } from '../cliff-rock.ts';
+import { townsIn } from '../towns.ts';
+import type { Film } from '../../techniques/film.ts';
 import type { Cloudscape } from '../cloudscape.ts';
 import type { MeadowPaint } from '../meadow-paint.ts';
 import type { BiomeRules, ElementRule, PlacedOn } from '../placement-rules.ts';
@@ -365,6 +367,8 @@ export const VOLUNA_SUN = { light: [1.06, 0.86, 0.6] } as const;
 
 export const MIST = { settlesUnder: 260, partsClouds: [420, 1500] } as const;
 
+export const VOLUNA_FILM: Partial<Film> = { shadowTint: [0.95, 0.985, 1.07], lightTint: [1.055, 1.0, 0.925], saturation: 1.14, vignette: 0.3 };
+
 export const VOLUNA_CLOUDS: Cloudscape = {
   bottom: MIST.settlesUnder,
   top: 700,
@@ -436,6 +440,20 @@ export function volunaAt(rift: Frame): PlanetRecipe {
   const glades = clearingsIn(VOLUNA_CLEARINGS, VOLUNA_SHAPE.radius);
   const trails = volunaTrails({ rift, clearings: glades, metresOut, rivers, startsAt: (seed) => forestEdge(seed)['giant-forest']!.up }, { terrain: VOLUNA_TERRAIN, landforms });
   const settled = heightOf({ terrain: VOLUNA_TERRAIN, landforms });
+  const settledAt = (up: Vec3, seed: number): number => settled(...scale(up, VOLUNA_SHAPE.radius), seed);
+  const towns = townsIn({
+    radius: VOLUNA_SHAPE.radius,
+    seaLevel: VOLUNA_TERRAIN.seaLevel,
+    heightAt: settledAt,
+    openAt: glades.measure,
+    pathMetres: (up, seed) => {
+      const metres = trails.metres.measure(up, seed);
+      return metres < 0 ? Infinity : metres;
+    },
+    bridgeMetres: trails.metresFromBridges,
+    waterMetres: (up, seed) => rivers.riverAt(up, seed)?.toBank ?? Infinity,
+    along: trails.pathsOf,
+  });
   return {
     name: 'Voluna',
     shape: VOLUNA_SHAPE,
@@ -446,6 +464,7 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     clearings: mostOfBoth('openToTheSky', glades, grasslands.share),
     rivers,
     trails,
+    towns,
     cover: { bare: [rivers.cover], mossed: [rivers.mossed], shore: rivers.shore, dryness: [], cold: [], salt: [salt.cover] },
     meadow: VOLUNA_MEADOW,
     driesToStraw: true,
@@ -462,12 +481,16 @@ export function volunaAt(rift: Frame): PlanetRecipe {
     woodsOpen,
     skyUnderCrowns: VOLUNA_CROWNS.sky,
     goldenMist: true,
+    film: VOLUNA_FILM,
+    materials: true,
+    speedBlur: true,
+    wingVapour: true,
     leafFall: { where: shareOfBoth('leavesFall', shareOfBoth('crownStands', underCrown(VOLUNA_SHAPE.radius), woodsOpen), grasslands.offSwells), paints: FALLING_LEAVES },
     clouds: { ...VOLUNA_CLOUDS, partsOver: overMist },
     sky: skyIn(rift, VOLUNA_SKY),
     layers: STORYBOOK_LAYERS,
     places: (seed) => ({ ...places, ...forestEdge(seed), ...prairie(seed) }),
-    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: (up, seed) => settled(...scale(up, VOLUNA_SHAPE.radius), seed), isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails }),
+    landmarks: landmarksIn({ radius: VOLUNA_SHAPE.radius, seaLevel: VOLUNA_TERRAIN.seaLevel, heightAt: settledAt, isOpen: (up) => metresOut(up) > VOLUNA_RIVERS.offRoots, rivers, trails, towns }),
     biomes: { ...VOLUNA_BIOMES, ...STORYBOOK_BIOMES },
   };
 }

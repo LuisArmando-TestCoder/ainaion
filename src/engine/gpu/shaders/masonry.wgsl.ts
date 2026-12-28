@@ -1,5 +1,5 @@
 /** @central How the stone bridges are painted. A stone is built up in layers, as it is in a real wall: the worked face with its own relief, which hides and shades what lies behind it (`reliefAt`), a tone of its own for every stone, a grain with pits, lichen on what the sky reaches, moss in the joints that stay damp, and long streaks where rain runs down. The sun meets the leaning faces, dry stone is dull and wet stone gleams. Inside a tower the light comes only through its windows (bridge-light.wgsl.ts). MASONRY_LOOK holds the strengths. */
-import { LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
+import { MATERIALS_WGSL, LIT_WINDOWS_WGSL } from '../../techniques/index.ts';
 import { STONE_ORDER, STONE_TILE } from '../../mesh/bridges/masonry-mesh.ts';
 import { MASONRY } from '../../world/bridges/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
@@ -29,6 +29,7 @@ export const MASONRY_PAINT = {
 } as const;
 
 export const MASONRY_LOOK = {
+  pane: { lead: 0.24, rough: 0.16, dark: [0.05, 0.06, 0.07] },
   relief: { steps: 8, near: 26, shadow: 0.55 },
   leans: 0.85,
   grain: 0.38,
@@ -144,18 +145,7 @@ fn faceShade(on: vec2f, dx: vec2f, dy: vec2f, sun: vec3f, layer: i32, high: f32,
   return 1.0 - ${f(L.relief.shadow)} * smoothstep(0.02, 0.22, hidden);
 }
 
-fn gleam(n: vec3f, view: vec3f, light: vec3f, rough: f32) -> f32 {
-  let halfway = normalize(view + light);
-  let a = rough * rough;
-  let facing = max(dot(n, halfway), 0.0);
-  let spread = facing * facing * (a * a - 1.0) + 1.0;
-  let lit = max(dot(n, light), 0.0);
-  let seen = max(dot(n, view), 0.05);
-  let k = (rough + 1.0) * (rough + 1.0) / 8.0;
-  let fresnel = 0.04 + 0.96 * pow(max(1.0 - dot(view, halfway), 0.0), 5.0);
-  return a * a / (spread * spread) * fresnel * lit / (4.0 * mix(lit, 1.0, k) * mix(seen, 1.0, k));
-}
-
+${MATERIALS_WGSL}
 struct Light {
   sun: f32,
   moon: f32,
@@ -214,8 +204,19 @@ fn clothSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, pixel: f32) -> v
   let ahead = max(dot(toEye, sun), 0.0);
   let through = max(-dot(toEye, sun), 0.0) * ${f(L.cloth.glow)};
   let sheen = pow(max(1.0 - dot(toEye, view), 0.0), 3.0) * 0.25;
-  let lit = paint * (sunLight * (ahead + through * vec3f(1.0, 0.5, 0.42)) + skyFacing(toEye, up, sun) * (0.65 + 0.35 * dot(toEye, up)) + groundLight(toEye, up, sun, sunLight)) + paint * sheen * sunLight + (1.0 - frame.midnightDark.w) * sewn * ${vec3([...P.cloth.thread])} * gleam(toEye, view, sun, 0.42) * sunLight * 1.6;
+  let lit = paint * (sunLight * (ahead + through * vec3f(1.0, 0.5, 0.42)) + skyFacing(toEye, up, sun) * (0.65 + 0.35 * dot(toEye, up)) + groundLight(toEye, up, sun, sunLight)) + paint * sheen * sunLight + (1.0 - frame.midnightDark.w) * sewn * ${vec3([...P.cloth.thread])} * gleamOf(Material(0.42, 0.04), toEye, view, sun) * sunLight * 1.6;
   return vec4f(lit, 1.0);
+}
+
+fn paneSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f) -> vec4f {
+  let up = normalize(in.world);
+  let place = in.on.xy / ${f(L.pane.lead)};
+  let toLead = 0.5 - abs(fract(place) - 0.5);
+  let lead = 1.0 - smoothstep(0.03, 0.09, min(toLead.x, toLead.y));
+  let glass = Material(${f(L.pane.rough)}, 0.04);
+  let mirrored = skyAmbient(reflect(-view, n), sun) * glazed(glass, n, view) + sunLightAt(in.world, sun, frame.sun.w) * gleamOf(glass, n, view, sun) * cloudShade(in.world);
+  let glow = paneLight(sun, up, frame.camera.w, dot(round(in.local.xz), vec2f(1.7, 2.9))) * (0.75 + 0.25 * gradientNoise3(in.local * 2.3, 768u));
+  return vec4f(mix(${vec3([...L.pane.dark])} * skyAmbient(n, sun) + mirrored + glow, vec3f(0.01), lead), 1.0);
 }
 
 fn metalSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, isGold: bool) -> vec4f {
@@ -225,7 +226,7 @@ fn metalSeen(in: MasonryOut, n: vec3f, sun: vec3f, view: vec3f, isGold: bool) ->
   let rust = smoothstep(0.0, 0.5, gradientNoise3(in.local * 6.0, 762u)) * select(0.7, 0.0, isGold);
   let colour = mix(paint, vec3f(0.16, 0.07, 0.03), rust);
   let mirrored = skyAmbient(reflect(-view, n), sun) * select(0.12, 0.55, isGold) * paint;
-  return vec4f(colour * (sunLight * max(dot(n, sun), 0.0) * 0.6 + skyFacing(n, up, sun) * 0.5) + paint * gleam(n, view, sun, select(0.5, 0.3, isGold)) * sunLight * 14.0 + mirrored, 1.0);
+  return vec4f(colour * (sunLight * max(dot(n, sun), 0.0) * 0.6 + skyFacing(n, up, sun) * 0.5) + paint * gleamOf(Material(select(0.5, 0.3, isGold), 0.04), n, view, sun) * sunLight * 14.0 + mirrored, 1.0);
 }
 
 @diagnostic(off, derivative_uniformity)
@@ -248,6 +249,9 @@ fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
   let flat_ = normalize(in.normal);
   if (in.stone == ${code('banner')}) {
     return clothSeen(in, flat_, sun, view, length(vec2f(dx.y, dy.y)) * ${f(STONE_TILE * MASONRY.fortress.banner.tall)});
+  }
+  if (in.stone == ${code('pane')}) {
+    return paneSeen(in, flat_, sun, view);
   }
   if (in.stone >= ${code('gold')}) {
     return metalSeen(in, flat_, sun, view, in.stone == ${code('gold')});
@@ -301,7 +305,7 @@ fn masonryFragment(in: MasonryOut) -> @location(0) vec4f {
   let mirrored = reflect(-view, n);
   let glaze = (0.04 + 0.5 * pow(max(1.0 - dot(n, view), 0.0), 5.0)) * (1.0 - rough);
   var lit = paint * (sunLight * max(dot(n, sun), 0.0) + (sky + bounced * (0.4 + 0.6 * in.on.z)) * crevice * max(felt, 0.2));
-  lit += sunLight * gleam(n, view, sun, rough) * ${f(L.gloss * 3)} * crevice;
+  lit += sunLight * gleamOf(Material(rough, 0.04), n, view, sun) * ${f(L.gloss * 3)} * crevice;
   lit += skyAmbient(mirrored, sun) * glaze * light.sky * crevice;
   lit += paint * vec3f(moonlight(n, up, light, isInside)) * crevice;
   if (isInside) {

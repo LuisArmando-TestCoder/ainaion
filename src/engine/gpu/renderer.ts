@@ -1,5 +1,6 @@
 /** @central Owns every GPU resource and pass, writes the per-view frame uniform, and hands views to the view pipeline. Work done once per frame is uploaded and recorded in `render`; work done once per view lives in view-pipeline.ts. */
 import type { Patient } from '../math/patience.ts';
+import { filmOf } from '../techniques/index.ts';
 import type { FigureShape } from './figure-shape.ts';
 import { isReady, partLater, partOf } from './late-pipeline.ts';
 import type { TreeSite } from '../world/glow-tree.ts';
@@ -103,6 +104,7 @@ import { createForestShelf } from './forest-shelf.ts';
 import { createAirLayer, FLAT_PIECE } from './air-layer.ts';
 import { fallMistWgsl } from './shaders/fall-mist.wgsl.ts';
 import { MOTES, motesWgsl } from './shaders/motes.wgsl.ts';
+import { VAPOUR_PUFFS, wingVapourWgsl } from './shaders/wing-vapour.wgsl.ts';
 import { goldenMistWgsl } from './shaders/golden-mist.wgsl.ts';
 import { LEAF_FALL, leafFallWgsl } from './shaders/leaf-fall.wgsl.ts';
 import { woodMistPassWgsl } from './shaders/wood-mist.wgsl.ts';
@@ -223,6 +225,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const beyondWoods = part('woods', () => createWoodPass(device, onVoluna, ways.beyondRoots, woodShelf, ways.beyondWoods));
   const beyondMotes = part('woods', () => createAirLayer(device, onVoluna, 'motes', motesWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: MOTES.grains }));
   const beyondGolden = part('woods', () => createAirLayer(device, onVoluna, 'golden mist', goldenMistWgsl(ways.beyondRoots)));
+  const beyondVapour = part('woods', () => createAirLayer(device, onVoluna, 'wing vapour', wingVapourWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: VAPOUR_PUFFS }));
   const beyondLeaves = part('woods', () => createAirLayer(device, onVoluna, 'leaf fall', leafFallWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: LEAF_FALL.leaves }));
   const beyondMist = part('woods', () => createAirLayer(device, onVoluna, 'wood mist', woodMistPassWgsl(ways.beyondRoots)));
   const beyondFalls = part('rivers', () => createAirLayer(device, onVoluna, 'fall mist', fallMistWgsl(ways.beyondRoots), { vertices: FLAT_PIECE, pieces: ways.beyondRoots.recipe.rivers?.fallsOf(ways.beyondRoots.seed).length ?? 0 }));
@@ -237,7 +240,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   yield;
   const bridgeShelf = createBridgeShelf(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.trails?.roads ?? [], seed);
   const beyondRivers = part('rivers', () => createRiverPass(device, onVoluna, ways.beyondRoots));
-  const masonryShelf = yield* createMasonryShelfPatiently(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], seed);
+  const masonryShelf = yield* createMasonryShelfPatiently(device, ways.beyondRoots.recipe.trails?.bridgesOf(ways.beyondRoots.seed) ?? [], ways.beyondRoots.recipe.towns?.townsOf(ways.beyondRoots.seed) ?? [], seed);
   const beyondBridges = part('mountain works', () => drawnTogether([createMountainWorksPass(device, onVoluna, ways.beyondRoots, bridgeShelf), createMasonryPass(device, onVoluna, ways.beyondRoots, masonryShelf)]));
   const works = part('mountain works', () => createMountainWorksPass(device, world, planet, worksShelf));
   const bookShelf = createBookShelf(device, noise);
@@ -367,7 +370,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
 
   const pipeline = yield* createViewPipelinePatiently(
     device,
-    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
+    { butterflies, terrain, beyondRoots, beyondBlades, beyondWoods, beyondBridges, beyondRivers, beyondMist, beyondGolden, beyondVapour, beyondLeaves, beyondMotes, beyondFalls, seesCoast, seesLake, sanctuaries, pits, debris, snowfall, creatures, boats, clues, works, temples, caves, roots, mouth, timber, glider, heldBook, wendigo, giants, giantWater, nightwings, brea, embers, medusas, whales, ships, greatShip, interior, plumes, traces, figure, fog, composite, glowTree, occlusion, halo, finish, hyperdrive, whiteSide },
     { grass: (layer) => createGrassPass(device, world, planet, layer), flowers: () => createFlowerPass(device, world, planet), wildflowers: FLOWER_FIELDS.map((field) => () => createWildflowerPass(device, world, planet, field)), landmarks: () => createLandmarkPass(device, world, planet), trees: () => forest.passFor(shelf), woods: () => (isWooded ? createWoodPass(device, world, planet, woodShelf, ways.woods) : NO_WOODS), rocks: rockPainter.pass, fireflies: () => createFireflyPass(device, world, planet), sunwings: () => createSunwingPass(device, world, planet), solids: () => Object.values(SOLID_LAYERS).map((layer) => createSolidPass(device, world, planet, layer)), portal: () => createPortalPass(device, world.frame), wormhole: () => createMouthPass(device, world.frame) },
     passing.meadow,
     planet.seed,
@@ -465,7 +468,8 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
       const aboveGround = surface ? surface.metresUp : metres(view.camera) - surfaceRadius(planet, normalize(view.camera));
       const sheltered = surface ? 1 - surface.open : shareInHall(shrines, view.camera);
       const meadow = isSunless || isRushing(view.rush) ? NO_MEADOW : meadowFinish(surface ? surface.lands.meadow : meadowUnder(view.camera, planet.seed), dot(normalize(view.camera), view.sun), aboveGround, sheltered);
-      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
+      const ground = (surface ? ways.beyondRoots : planet).recipe;
+      const finishShot = { steady: { viewProjection: view.viewProjection, inverseViewProjection: view.inverseViewProjection }, camera: view.camera, sun: isSunless ? scale(normalize(view.camera), -1) : seenFrom(view.sun, view.rush.toward, view.rush.beta), seconds: view.seconds, frameIndex, prism: view.prism, glass: view.glass, ember: isSunless || surface ? 0 : emberDusk.strengthOver(view.camera, view.centre, view.sun), noon: isSunless ? 0 : noonUnder(view.camera, view.sun, aboveGround, sheltered), meadow, haze: surface ? meadow.softness : 0, streaksWithSpeed: ground.speedBlur === true, film: filmOf(ground.film), tree: { base: treeSite.base, rage: isSunless || surface ? 0 : view.treeRage }, whiteness: view.whiteness };
       upload(view);
       const around = worldSideOf(view);
       return pipeline.draw(view, output, runs, finishShot, (encoder) => {

@@ -1,5 +1,5 @@
 /** @central The stones a great bridge is put together from, as shapes and nothing else. A bridge is one list of parts, and everybody reads that same list: the mesh draws it and the feet are stopped by it, so nothing that can be seen can be walked through. `spansOf` answers what the feet ask, like a column of blocks: between which heights is there stone over this one spot. Lengths are metres in the space of the bridge: ahead along it, up, and aside. An angle turns from ahead toward aside. */
-export type Stone = 'ashlar' | 'bossed' | 'dressed' | 'paving' | 'slate' | 'banner' | 'gold' | 'iron';
+export type Stone = 'ashlar' | 'bossed' | 'dressed' | 'paving' | 'slate' | 'banner' | 'gold' | 'iron' | 'pane';
 export type Seen = 'whole' | 'detail' | 'fine' | 'inside';
 export type Flat = readonly [front: number, side: number];
 export type Spot = readonly [front: number, height: number, side: number];

@@ -1,20 +1,21 @@
 /** @central Lays the bridges of a planet and the road to the greatest of them on a shelf of works, so they are drawn like everything else that people built. A long bridge is cut into slices along its way: only what is in view is drawn, its small parts only from near, and the inside of a tower only from close by. A slice is left out only when no part of its ball is in the view that is being drawn, whichever eye that view belongs to. The gates stand last on the shelf and are moved up and down. BRIDGES_SEEN holds how far off each level is still seen. */
 import { mappedPatiently, type Patient } from '../math/patience.ts';
 import { add, scale, type Vec3 } from '../math/vec3.ts';
-import { gateMesh, masonryMeshPatiently, roadPiece, STONE_ORDER, timberMesh } from '../mesh/bridges/index.ts';
+import { gateMesh, masonryMeshPatiently, partsMeshPatiently, roadPiece, STONE_ORDER, timberMesh } from '../mesh/bridges/index.ts';
 import { ballOf, slicedAlong, slicedBy } from '../mesh/measured.ts';
 import { WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
-import { type Bridge, type BridgeName, type Gate, gatesIn, GATES, isMasonry } from '../world/bridges/index.ts';
+import { houseParts, type Town } from '../world/towns.ts';
+import { type Bridge, type BridgeName, type BuiltFrame, type Gate, gatesIn, GATES, isMasonry } from '../world/bridges/index.ts';
 import { shelveWorks, type StandingWork, type WorksShelf } from './mountain-works-pass.ts';
 
-export const BRIDGES_SEEN = { slice: 48, detail: 600, fine: 95, inside: 60, gate: 600, road: 130, roadStones: 24, within: { planks: 150, railed: 220, arched: 380, stone: 900, fortress: 2600 } satisfies Readonly<Record<BridgeName, number>> } as const;
+export const BRIDGES_SEEN = { slice: 48, detail: 600, fine: 95, inside: 60, gate: 600, road: 130, town: 1800, roadStones: 24, within: { planks: 150, railed: 220, arched: 380, stone: 900, fortress: 2600 } satisfies Readonly<Record<BridgeName, number>> } as const;
 
 const SLICES_AT_ONCE = 2;
 
 const alongBridge = (mesh: Float32Array<ArrayBuffer>): readonly Float32Array<ArrayBuffer>[] => slicedAlong(mesh, WORK_VERTEX_FLOATS, BRIDGES_SEEN.slice);
 const byTower = (mesh: Float32Array<ArrayBuffer>): readonly Float32Array<ArrayBuffer>[] => slicedBy(mesh, WORK_VERTEX_FLOATS, (at) => Math.floor(mesh[at + WORK_VERTEX_FLOATS - 1]! / STONE_ORDER.length));
 
-function standingOn({ foot, up, ahead, aside }: Bridge, mesh: Float32Array<ArrayBuffer>, within: number, own: number): StandingWork {
+function standingOn({ foot, up, ahead, aside }: BuiltFrame, mesh: Float32Array<ArrayBuffer>, within: number, own: number): StandingWork {
   const { middle: [x, y, z], reach } = ballOf(mesh, WORK_VERTEX_FLOATS);
   return { mesh, foot, ahead, own, middle: add(foot, add(scale(ahead, x), add(scale(up, y), scale(aside, z)))), within, reach };
 }
@@ -36,6 +37,16 @@ export function* stoneWorksPatiently(bridge: Bridge, seed: number, own: number):
     standing.push(...(yield* mappedPatiently(slices, (slice) => standingOn(bridge, slice, within, own), SLICES_AT_ONCE)));
   }
   return standing;
+}
+
+function* townWorksPatiently(town: Town, seed: number): Patient<readonly StandingWork[]> {
+  const works: StandingWork[] = [];
+  for (const [index, house] of town.houses.entries()) {
+    const { whole } = yield* partsMeshPatiently(houseParts(house), seed + index);
+    works.push(standingOn(town, whole, BRIDGES_SEEN.town, index));
+    yield;
+  }
+  return works;
 }
 
 function roadWorks(line: readonly Vec3[], seed: number): readonly StandingWork[] {
@@ -68,10 +79,11 @@ function gateStanding(bridge: Bridge, gate: Gate, own: number): StandingWork {
   return { ...work, reach: work.reach + GATES.lift };
 }
 
-export function* createMasonryShelfPatiently(device: GPUDevice, bridges: readonly Bridge[], seed: number): Patient<MasonryShelf> {
+export function* createMasonryShelfPatiently(device: GPUDevice, bridges: readonly Bridge[], towns: readonly Town[], seed: number): Patient<MasonryShelf> {
   const ofStone = bridges.filter(isMasonry);
   const standing: StandingWork[] = [];
   for (const [index, bridge] of ofStone.entries()) standing.push(...(yield* stoneWorksPatiently(bridge, seed + index, index)));
+  for (const [index, town] of towns.entries()) standing.push(...(yield* townWorksPatiently(town, seed + index)));
   yield;
   const gates = ofStone.flatMap((bridge, index) => gatesIn(bridge).map((gate) => ({ bridge, work: gateStanding(bridge, gate, index) })));
   const shelf = shelveWorks(device, 'stone bridges', [...standing, ...gates.map(({ work }) => work)]);

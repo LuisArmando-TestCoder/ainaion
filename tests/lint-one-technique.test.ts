@@ -9,8 +9,8 @@ const config = [{ files: ['**/*.ts'], plugins: { ainaion: { rules: { 'one-techni
 const complaints = (code: string, filename: string): readonly string[] => new Linter().verify(code, config, { filename }).map(({ message }) => message);
 const written = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
-test('the ten techniques of a planet each have a home that holds them', () => {
-  assert.equal(Object.keys(TECHNIQUES).length, 10);
+test('the techniques of the planets each have a home that holds them', () => {
+  assert.equal(Object.keys(TECHNIQUES).length, 14);
   for (const [name, { homes, marks }] of Object.entries(TECHNIQUES)) for (const home of homes) assert.ok(marks.some((mark) => mark.test(written(home))), `${home} no longer holds ${name}`);
 });
 

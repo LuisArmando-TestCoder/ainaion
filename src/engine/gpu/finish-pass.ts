@@ -1,7 +1,8 @@
 /** @central Runs the finish once per frame on the finished HDR picture of the main view: settle, bloom, shafts, eye, the menu's prism and glass, grade. Glass over the open world is graded in the same pass, only where it lies. Portal windows never pass through here on their own, so nothing is graded twice. */
 import { smoothstep } from '../math/smoothstep.ts';
 import type { Mat4 } from '../math/mat4.ts';
-import { dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { distanceBetween, dot, length, normalize, scale, type Vec3 } from '../math/vec3.ts';
+import { type Film, filmRow, goneOver, speedStreaks } from '../techniques/index.ts';
 import type { Passage } from '../world/portal.ts';
 import { createFullscreenPass } from './fullscreen.ts';
 import { createGlassPass, type GlassApart } from './glass-pass.ts';
@@ -32,6 +33,8 @@ export interface FinishShot {
   readonly noon: number;
   readonly meadow: MeadowFinish;
   readonly haze: number;
+  readonly streaksWithSpeed: boolean;
+  readonly film: Film;
   readonly tree: { readonly base: Vec3; readonly rage: number };
   readonly whiteness: number;
 }
@@ -104,6 +107,12 @@ export function treeOnScreen(viewProjection: Mat4, base: Vec3, rage: number): re
   return [x, y, rage * Math.max(0, 1 - beyondEdge / (FLARES_PAST_EDGE.calm + (FLARES_PAST_EDGE.raging - FLARES_PAST_EDGE.calm) * rage))];
 }
 
+function streaksOf({ streaksWithSpeed, camera, seconds }: FinishShot, before: Past | undefined): number {
+  if (!streaksWithSpeed || !before || !sameShot(before.camera, camera)) return 0;
+  const passed = seconds - before.seconds;
+  return speedStreaks(distanceBetween(before.camera, camera) / Math.max(passed, 1e-3), passed);
+}
+
 export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): FinishPass {
   const lens = device.createBuffer({ label: 'finish lens', size: FINISH_LENS.floats * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const lensData = new Float32Array(FINISH_LENS.floats);
@@ -124,6 +133,7 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
   const target = (label: string, width: number, height: number, alsoFor = 0): GPUTexture =>
     device.createTexture({ label, size: [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | alsoFor });
   const eyes = HISTORIES.map(() => target('eye', 1, 1).createView());
+  let film: Film | undefined;
   let bound: Bound | undefined;
   let latest: GPUTextureView = eyes[0]!;
   let past: Past | undefined;
@@ -179,7 +189,9 @@ export function createFinishPass(device: GPUDevice, format: GPUTextureFormat): F
     put('eye', [before ? Math.exp(-FINISH.eyeRate * passed) : 0, shot.ember, shot.whiteness, shot.noon]);
     put('tree', [...treeOnScreen(shot.steady.viewProjection, shot.tree.base, shot.tree.rage), shot.seconds % 1000]);
     put('meadow', [shot.meadow.softness, shot.meadow.warmth, shot.meadow.sharpWithin, shot.meadow.softestAt]);
-    put('haze', [shot.haze, 0, 0, 0]);
+    put('haze', [shot.haze, streaksOf(shot, before), 0, 0]);
+    film = film && before ? goneOver(film, shot.film, passed) : shot.film;
+    put('filmShadows', filmRow(film));
     device.queue.writeBuffer(lens, 0, lensData);
   };
 

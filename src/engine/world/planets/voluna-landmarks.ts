@@ -5,10 +5,11 @@ import type { Bridge, BridgeName } from '../bridges/index.ts';
 import type { NamedPlace } from '../planet-recipe.ts';
 import { directionIn, netOver, type RiverLand } from '../rivers/index.ts';
 import type { TrailLand } from '../trails/index.ts';
+import type { TownsOf } from '../towns.ts';
 import { countryAt, HABITAT } from '../woodland/habitats.ts';
 import { risesAt } from '../woodland/thicket.ts';
 
-export const VOLUNA_LANDMARKS = ['fortress', 'stone-bridge', 'arched-bridge', 'railed-bridge', 'plank-bridge', 'waterfall', 'spring', 'river', 'estuary', 'golden-valley', 'autumn-crown', 'misty-coast', 'thicket', 'peak'] as const;
+export const VOLUNA_LANDMARKS = ['fortress', 'stone-bridge', 'arched-bridge', 'railed-bridge', 'plank-bridge', 'waterfall', 'spring', 'river', 'estuary', 'village', 'golden-valley', 'autumn-crown', 'misty-coast', 'thicket', 'peak'] as const;
 export type Landmark = (typeof VOLUNA_LANDMARKS)[number];
 export type Landmarks = Readonly<Record<Landmark, readonly NamedPlace[]>>;
 
@@ -19,6 +20,7 @@ export const LANDMARK_VIEW = {
   bank: { dry: 2, step: 1, most: 30 },
   fall: { back: 9, perDrop: 1.5, pitch: 0.1 },
   mouth: { before: 40 },
+  townBack: 34,
   meets: 1,
   every: 6,
   apart: { wood: 320, thicket: 160, peak: 420 },
@@ -37,6 +39,7 @@ export interface LandmarkLand {
   readonly isOpen: (up: Vec3) => boolean;
   readonly rivers: RiverLand;
   readonly trails: TrailLand;
+  readonly towns: TownsOf;
 }
 
 interface Spot {
@@ -52,7 +55,7 @@ function finest(spots: readonly Spot[], apartMetres: number, radius: number): re
   return spots.toSorted((one, other) => other.worth - one.worth).reduce<readonly Spot[]>((kept, spot) => (kept.length < V.most && kept.every(({ up }) => distanceBetween(up, spot.up) * radius > apartMetres) ? [...kept, spot] : kept), []);
 }
 
-export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails }: LandmarkLand): (seed: number) => Patient<Landmarks> {
+export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails, towns }: LandmarkLand): (seed: number) => Patient<Landmarks> {
   const moved = (up: Vec3, toward: Vec3, metres: number): Vec3 => normalize(add(scale(up, radius), scale(toward, metres)));
   const headingTo = (from: Vec3, to: Vec3): Vec3 => normalize(tangentPart(sub(to, from), from));
 
@@ -130,6 +133,7 @@ export function landmarksIn({ radius, seaLevel, heightAt, isOpen, rivers, trails
       spring: () => lines.map((line) => byRiver(line, 0)),
       river: () => lines.map((line) => byRiver(line, widestOf(line))),
       estuary: () => lines.filter(reachesSea).map((line) => byRiver(line, Math.max(0, line.length - 1 - Math.round(V.mouth.before / distanceBetween([...line[0]!.at, 0], [...line[1]!.at, 0]))))),
+      village: () => towns.townsOf(seed).map(({ up, ahead }) => standing({ up: moved(up, ahead, -V.townBack), toward: ahead })),
       'golden-valley': () => woods(HABITAT['golden valley'].inside!),
       'autumn-crown': () => woods(HABITAT['autumn crown'].inside!),
       'misty-coast': () => woods(HABITAT['misty coast'].inside!),

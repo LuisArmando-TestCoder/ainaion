@@ -5,7 +5,7 @@ import { type Arch, type Bridge, type Flat, type Floor, FULL_TURN, type Gate, ga
 import { diceOf } from '../../world/sanctuary-plan.ts';
 import { joined } from '../measured.ts';
 
-export const STONE_ORDER = ['ashlar', 'bossed', 'dressed', 'paving', 'slate', 'banner', 'gold', 'iron'] as const satisfies readonly Stone[];
+export const STONE_ORDER = ['ashlar', 'bossed', 'dressed', 'paving', 'slate', 'banner', 'gold', 'iron', 'pane'] as const satisfies readonly Stone[];
 export const STONE_TILE = 4;
 export const STONE_COURSES = { dressed: 4, dressedBlocks: 3 } as const;
 
@@ -324,7 +324,7 @@ const LOOK = MASONRY.arch;
 const SEEN = ['whole', 'detail', 'fine', 'inside'] as const satisfies readonly Seen[];
 const FLOATS_AT_ONCE = 24000;
 
-export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<MasonryMesh> {
+export function* partsMeshPatiently(parts: readonly Part[], seed: number): Patient<MasonryMesh> {
   const dice = diceOf(seed, 71);
   const fresh: Record<Seen, number[]> = { whole: [], detail: [], fine: [], inside: [] };
   const laid: Record<Seen, Float32Array<ArrayBuffer>[]> = { whole: [], detail: [], fine: [], inside: [] };
@@ -339,8 +339,6 @@ export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<Mas
       fresh[seen].push(...at, ...normal, ...on, sky, code);
     }
   };
-  const { parts } = yield* masonryPlanPatiently(bridge);
-  yield;
   for (const part of parts) {
     const lay = layFor(part, part.seen, part.shape === 'tube' ? 0 : part.tower);
     if (part.shape === 'tube') layTube(lay, part, layFor(part, part.tower ? 'inside' : part.seen, part.tower), layFor(part, 'detail'));
@@ -355,6 +353,12 @@ export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<Mas
   }
   setDown();
   return { whole: joined(laid.whole), detail: joined(laid.detail), fine: joined(laid.fine), inside: joined(laid.inside) };
+}
+
+export function* masonryMeshPatiently(bridge: Bridge, seed: number): Patient<MasonryMesh> {
+  const { parts } = yield* masonryPlanPatiently(bridge);
+  yield;
+  return yield* partsMeshPatiently(parts, seed);
 }
 
 export function gateMesh(gate: Gate): Float32Array<ArrayBuffer> {

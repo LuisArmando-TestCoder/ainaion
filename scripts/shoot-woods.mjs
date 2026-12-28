@@ -24,6 +24,8 @@ const PLACES = {
   bridge: { bridge: ['railed', 'arched'], back: 5, up: 1.5, looksUp: 1.2 },
   planks: { bridge: ['planks'], back: 4, up: 1.5, looksUp: 0.8 },
   fortress: { bridge: ['fortress'], back: 42, up: 7, looksUp: 9 },
+  town: { town: 0, back: 46, up: 13, looksUp: 2.5 },
+  street: { town: 0, back: 15, up: 1.7, looksUp: 2.6 },
   lake: { water: true, wades: 60, up: 2.4, looksUp: 5 },
   hills: { wood: 'autumn crown', wanted: 34, up: 45, looksUp: 42.5 },
   above: { wood: 'storybook forest', wanted: 12, up: 34, looksUp: 0 },
@@ -72,6 +74,11 @@ function lookAround(rift) {
     const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
     return { stand: groundAt(along(-long / 2 - 1), 0.5), facing: ahead, eye: groundAt(along(-long / 2 - back), high), target: groundAt(along(long / 2), looksUp) };
   };
+  const beforeTown = ({ town, back, up: high, looksUp }) => {
+    const { up, ahead } = planet.recipe.towns.townsOf(WORLD_SEED)[town];
+    const along = (metres) => normalize(add(up, scale(ahead, metres / radius)));
+    return { stand: groundAt(along(4 - back), 0.3), facing: ahead, eye: groundAt(along(-back), high), target: groundAt(up, looksUp) };
+  };
   const onLake = ({ wades, up: high, looksUp }) => {
     const saltAt = (up) => mostOf(planet.recipe.cover.salt, up, planet.seed);
     const lakes = Array.from({ length: SPOTS }, (_, index) => {
@@ -87,6 +94,7 @@ function lookAround(rift) {
   };
   return ({ wood, wanted, onTrail, metresOverSea, atEdge, up: high, looksUp, ...rest }) => {
     if (rest.bridge) return beforeBridge({ ...rest, up: high, looksUp });
+    if (rest.town !== undefined) return beforeTown({ ...rest, up: high, looksUp });
     if (rest.water) return onLake({ ...rest, up: high, looksUp });
     if (rest.thicket) return inThicket({ ...rest, up: high, looksUp });
     const inside = (up) => (atEdge ? 60 * openTo(up) * woods.thickness(up) : HABITAT[wood].inside(countryAt(up, radius, planet.seed)));

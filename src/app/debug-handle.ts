@@ -51,6 +51,7 @@ export interface DebugHandle {
   readonly standAt: (place: readonly [number, number, number], facing?: readonly [number, number, number]) => void;
   readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: (place: readonly [number, number, number], facing: readonly [number, number, number]) => void;
+  readonly liftBy: (metres: number) => void;
   readonly plantRevealingTree: (at: readonly [number, number, number]) => void;
   readonly givePortals: () => void;
   readonly waysToNowhere: () => readonly string[];
@@ -137,6 +138,7 @@ export interface DebugHooks {
   readonly watchGiant: (index: number | null, sight?: GiantSight) => void;
   readonly lookTo: (around: number, up: number) => void;
   readonly perchAt: DebugHandle['perchAt'];
+  readonly liftBy: DebugHandle['liftBy'];
   readonly watchFrom: DebugHandle['watchFrom'];
   readonly caves: DebugHandle['caves'];
   readonly roots: DebugHandle['roots'];
@@ -172,6 +174,7 @@ export function exposeDebugHandle(hooks: DebugHooks): void {
     standAt: hooks.standAt,
     lookTo: hooks.lookTo,
     perchAt: hooks.perchAt,
+    liftBy: hooks.liftBy,
     watchFrom: hooks.watchFrom,
     caves: hooks.caves,
     roots: hooks.roots,

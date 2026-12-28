@@ -1,4 +1,5 @@
 /** @central The finish: what happens once to the whole picture after every surface, sky and portal is in it. Settle it across frames, gather the glow of its brightest parts, draw shafts from the sun, let the eye adapt, then grade it for the screen. Under a high sun and an open sky the glow is stronger and starts just above the light around it, so highlights shine and shade stays clean. FINISH holds every number that decides the look. */
+import { SPEED_BLUR, SPEED_BLUR_WGSL } from '../../techniques/index.ts';
 import { defineStruct } from '../struct-layout.ts';
 import { FLARE, FLARE_WGSL } from './flare.wgsl.ts';
 import { TREE_FLARE_WGSL } from './tree-flare.wgsl.ts';
@@ -36,10 +37,7 @@ export const FINISH = {
   eyeBrightest: 1.35,
   eyeRate: 1.4,
   sharpen: 0.22,
-  saturation: 1.1,
   hueKept: 0.55,
-  shadowTint: [0.985, 0.995, 1.03],
-  lightTint: [1.025, 1.0, 0.965],
   meadowLightTint: [1.05, 1.005, 0.925],
   meadowBelowMetres: [12, 40],
   meadowSun: [0.02, 0.25],
@@ -47,7 +45,6 @@ export const FINISH = {
   softestShare: 0.0021,
   softTaps: 10,
   haze: { from: 9, thickens: 85, most: 0.36, sky: 0.08, light: 0.8, warm: [1.5, 1.0, 0.52], cool: [0.72, 0.9, 1.25], towardSun: 1.5, sunWide: 2.4 },
-  vignette: 0.24,
   grain: 0.012,
   heartLight: [70, 66, 72],
 } as const;
@@ -61,6 +58,8 @@ export const FINISH_LENS = defineStruct('FinishLens', [
   { name: 'tree', type: 'vec4f' },
   { name: 'meadow', type: 'vec4f' },
   { name: 'haze', type: 'vec4f' },
+  { name: 'filmShadows', type: 'vec4f' },
+  { name: 'filmLights', type: 'vec4f' },
 ]);
 
 const f = (value: number): string => value.toFixed(4);
@@ -69,6 +68,16 @@ const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join('
 const LUMINANCE_WGSL = `
 fn luminance(color: vec3f) -> f32 {
   return dot(color, vec3f(0.2126, 0.7152, 0.0722));
+}
+`;
+
+const WAS_AT_WGSL = `
+fn wasAt(ndc: vec2f, depth: f32) -> vec2f {
+  let far = lens.inverseViewProjection * vec4f(ndc, max(depth, 1e-4), 1.0);
+  let world = far.xyz / far.w;
+  let point = select(vec4f(world - lens.camera.xyz, 0.0), vec4f(world, 1.0), depth > 0.0);
+  let clip = lens.previousViewProjection * point;
+  return clip.xy / max(clip.w, 1e-6) * vec2f(0.5, -0.5) + 0.5;
 }
 `;
 
@@ -101,14 +110,7 @@ fn released(c: vec3f) -> vec3f {
   return c / max(1.0 - luminance(c), 1e-3);
 }
 
-fn wasAt(ndc: vec2f, depth: f32) -> vec2f {
-  let far = lens.inverseViewProjection * vec4f(ndc, max(depth, 1e-4), 1.0);
-  let world = far.xyz / far.w;
-  let point = select(vec4f(world - lens.camera.xyz, 0.0), vec4f(world, 1.0), depth > 0.0);
-  let clip = lens.previousViewProjection * point;
-  return clip.xy / max(clip.w, 1e-6) * vec2f(0.5, -0.5) + 0.5;
-}
-
+${WAS_AT_WGSL}
 fn historyAt(uv: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(history));
   let place = uv * size;
@@ -413,22 +415,52 @@ fn throughLens(pixel: vec2i, uv: vec2f, size: vec2f, centre: vec3f) -> vec3f {
   return mix(crisp, sum / weights, clamp(reach - 0.3, 0.0, 1.0));
 }
 
+${WAS_AT_WGSL}
+${SPEED_BLUR_WGSL}
+fn streaked(uv: vec2f, at: vec2f, size: vec2f, still: vec3f) -> vec3f {
+  if (lens.haze.y <= 0.0) {
+    return still;
+  }
+  let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+  let depth = textureLoad(sceneDepth, vec2i(at), 0);
+  let metres = select(1e6, metresTo(uv, depth), depth > 0.0);
+  let streak = streakOf(uv - wasAt(ndc, depth), lens.haze.y, metres);
+  if (length(streak * size) < 1.0) {
+    return still;
+  }
+  let extent = vec2i(size) - vec2i(1);
+  let offset = interleaved(at, lens.sun.w) - 0.5;
+  var sum = still;
+  var weights = 1.0;
+  for (var tap = 0; tap < ${SPEED_BLUR.taps}; tap++) {
+    let along = (f32(tap) + 0.5 + offset) / ${f(SPEED_BLUR.taps)} - 0.5;
+    let beside = uv + streak * along;
+    let place = clamp(vec2i(beside * size), vec2i(0), extent);
+    let there = textureLoad(sceneDepth, place, 0);
+    let weight = select(1.0, slidesPast(metresTo(beside, there)), there > 0.0);
+    sum += textureLoad(picture, place, 0).rgb * weight;
+    weights += weight;
+  }
+  return sum / weights;
+}
+
 @fragment
 fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(picture));
   let uv = clip.xy / size;
   let here = textureLoad(picture, vec2i(clip.xy), 0);
+  let seen = streaked(uv, clip.xy, size, throughLens(vec2i(clip.xy), uv, size, here.rgb));
   let glow = textureSampleLevel(bloom, smoothSampler, uv, 0.0).rgb * mix(mix(${f(FINISH.bloomStrength)}, ${f(FINISH.emberBloomStrength)}, lens.eye.y), ${f(FINISH.noonBloomStrength)}, lens.eye.w) + textureSampleLevel(shafts, smoothSampler, uv, 0.0).rgb;
   let adapted = textureLoad(eye, vec2i(0), 0).rg;
   let lifted = mix(${f(FINISH.noonShadeKeeps)}, 1.0, min(luminance(here.rgb) * ${f(FINISH.exposure)} / max(adapted.g, 1e-4), 1.0));
-  let light = hazed(vec2i(clip.xy), uv, throughLens(vec2i(clip.xy), uv, size, here.rgb), adapted.g) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
+  let light = hazed(vec2i(clip.xy), uv, seen, adapted.g) + glow * max(here.a, 0.0) * mix(1.0, lifted, lens.eye.w);
   let swallowed = light * (1.0 + 24.0 * lens.eye.z * lens.eye.z) + ${rgb(FINISH.heartLight)} * lens.eye.z * lens.eye.z;
   let mapped = toned(swallowed * ${f(FINISH.exposure)} * adapted.r);
   let level = luminance(mapped);
-  let tint = mix(${rgb(FINISH.shadowTint)}, mix(${rgb(FINISH.lightTint)}, ${rgb(FINISH.meadowLightTint)}, lens.meadow.y), smoothstep(0.0, 0.7, level));
-  let graded = max(mix(vec3f(level), mapped, ${f(FINISH.saturation)}), vec3f(0.0)) * tint;
+  let tint = mix(lens.filmShadows.rgb, mix(lens.filmLights.rgb, ${rgb(FINISH.meadowLightTint)}, lens.meadow.y), smoothstep(0.0, 0.7, level));
+  let graded = max(mix(vec3f(level), mapped, lens.filmShadows.w), vec3f(0.0)) * tint;
   let corner = (uv - 0.5) * vec2f(1.0, 0.85);
-  let shaded = graded * (1.0 - mix(${f(FINISH.vignette)}, ${f(FINISH.emberVignette)}, lens.eye.y) * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));
+  let shaded = graded * (1.0 - mix(lens.filmLights.w, ${f(FINISH.emberVignette)}, lens.eye.y) * smoothstep(0.1, 0.55, dot(corner, corner) * 2.0));
   let speck = (interleaved(clip.xy, lens.sun.w) - 0.5) * mix(${f(FINISH.grain)}, ${f(FINISH.emberGrain)}, lens.eye.y);
   return vec4f(pow(clamp(shaded, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)) + speck, 1.0);
 }

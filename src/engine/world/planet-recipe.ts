@@ -3,6 +3,8 @@ import type { Patient } from '../math/patience.ts';
 import { normalize, type Vec3 } from '../math/vec3.ts';
 import type { BorderedMaterial, MaterialBorder } from './material-borders.ts';
 import type { CliffRock } from './cliff-rock.ts';
+import type { TownsOf } from './towns.ts';
+import type { Film } from '../techniques/film.ts';
 import type { Cloudscape } from './cloudscape.ts';
 import type { GroundTone, MeadowPaint } from './meadow-paint.ts';
 import type { PlanetSky, Tint } from './planet-sky.ts';
@@ -107,11 +109,16 @@ export interface PlanetRecipe {
   readonly skyUnderCrowns?: number;
   readonly leafFall?: LeafFall;
   readonly goldenMist?: true;
+  readonly film?: Partial<Film>;
+  readonly materials?: true;
+  readonly speedBlur?: true;
+  readonly wingVapour?: true;
   readonly layers?: VegetationLayers;
   readonly clearings?: Reading;
   readonly grasslands?: Reading;
   readonly rivers?: RiverLand;
   readonly trails?: TrailLand;
+  readonly towns?: TownsOf;
   readonly biomes?: Readonly<Record<string, BiomeRules>>;
 }
 

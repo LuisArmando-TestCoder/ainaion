@@ -107,6 +107,7 @@ import { MOST_BLOTS } from '../src/engine/gpu/brea-pass.ts';
 import { farWoodsWgsl } from '../src/engine/gpu/shaders/far-woods.wgsl.ts';
 import { fallMistWgsl } from '../src/engine/gpu/shaders/fall-mist.wgsl.ts';
 import { motesWgsl } from '../src/engine/gpu/shaders/motes.wgsl.ts';
+import { wingVapourWgsl } from '../src/engine/gpu/shaders/wing-vapour.wgsl.ts';
 import { goldenMistWgsl } from '../src/engine/gpu/shaders/golden-mist.wgsl.ts';
 import { leafFallWgsl } from '../src/engine/gpu/shaders/leaf-fall.wgsl.ts';
 import { woodMistPassWgsl } from '../src/engine/gpu/shaders/wood-mist.wgsl.ts';
@@ -145,6 +146,7 @@ fn fragmentMain(@builtin(position) at: vec4f) -> @location(0) vec4f {
 
 export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> => ({
   terrain: terrainWgsl(plan),
+  'terrain beyond the rift': terrainWgsl({ recipe: COMPARED.voluna, seed: plan.seed }),
   'ship skin': SKIN_BAKE_WGSL,
   'ship skin copies': SKIN_SHRINK_WGSL,
   hyperdrive: hyperdriveWgsl(plan),
@@ -232,6 +234,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'fall mist': fallMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   motes: motesWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'golden mist': goldenMistWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
+  'wing vapour': wingVapourWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'leaf fall': leafFallWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'wood mist': woodMistPassWgsl({ recipe: COMPARED.voluna, seed: plan.seed }) ?? '',
   'forest state': forestStateWgsl(plan),

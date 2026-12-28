@@ -18,6 +18,8 @@ export interface GliderPass {
   readonly draw: (pass: GPURenderPassEncoder, view: FrameView) => number;
 }
 
+export const isWingOpen = (row: Float32Array | undefined): boolean => row !== undefined && row[GLIDER_ROW.shown]! > 0 && row[GLIDER_ROW.spread]! > 0.5;
+
 export function createGliderPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan): GliderPass {
   const shape = createGliderShape();
   const reach = farthestFrom([0, 0, 0], createGliderShape(1).vertices, GLIDER_VERTEX_FLOATS) * GLIDER_SEEN.billows;

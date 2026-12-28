@@ -134,6 +134,18 @@ export function autumnCrown(): Form {
   return joined(ground.form, stood(tree('crown', 23, { boughs: 9, clumps: 9 }), 1.25, ground, 0, -0.05), ...fallingLeaves(9, 0.6, ground));
 }
 
+export function cottages(): Form {
+  const ground = shapedGround((x, z) => 0.05 * Math.sin(2 * x + z));
+  const cottage = (x: number, z: number, half: number, tall: number): Form => {
+    const foot = ground.heightAt(x, z);
+    const square = (high: number, reach: number): Form => strand([[x - reach, foot + high, z - reach], [x + reach, foot + high, z - reach], [x + reach, foot + high, z + reach], [x - reach, foot + high, z + reach]], true);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+    const pane = (across: number): Form => strand([[x + across - 0.045, foot + tall * 0.4, z + half], [x + across + 0.045, foot + tall * 0.4, z + half], [x + across + 0.045, foot + tall * 0.75, z + half], [x + across - 0.045, foot + tall * 0.75, z + half]], true);
+    return joined(square(0, half), square(tall, half), square(tall, half * 1.25), ...corners.map(([along, over]) => strand([[x + along * half, foot, z + over * half], [x + along * half, foot + tall, z + over * half], [x + along * half * 1.25, foot + tall, z + over * half * 1.25], [x, foot + tall + half * 1.9, z]])), pane(-half * 0.5), pane(half * 0.5));
+  };
+  return joined(ground.form, cottage(-0.42, -0.2, 0.25, 0.36), cottage(0.38, -0.34, 0.28, 0.5), cottage(0.18, 0.42, 0.22, 0.3));
+}
+
 export function goldenValley(): Form {
   const ground = shapedGround((x) => 0.5 * Math.min(1, Math.abs(x)) ** 1.8 - 0.16);
   const trees = [[-0.68, -0.1, 0.8], [0.7, -0.3, 0.86], [0.56, 0.5, 0.6], [-0.52, 0.56, 0.56]] as const;

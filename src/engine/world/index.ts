@@ -58,6 +58,8 @@ export * from './garden-sites.ts';
 export * from './garden.ts';
 export * from './ground.ts';
 export * from './cloudscape.ts';
+export { HOUSE, TOWNS, type Town } from './towns.ts';
+export { besideOther, NO_BRIDGES } from './bridges/index.ts';
 export * from './planet-recipe.ts';
 export * from './plant-spacing.ts';
 export * from './placement-rules.ts';
