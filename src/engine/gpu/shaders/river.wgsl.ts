@@ -26,7 +26,7 @@ export const RIVER_LOOK = {
   frays: 0.5,
   streaks: { from: 0.5, full: 0.78, light: 0.16 },
   mostMirror: 0.62,
-  banks: { level: [0.25, 1.1], least: 0.02 },
+  banks: { level: [0.25, 1.1], least: 0.02, calmer: 0.3, shows: 0.16 },
   seenThrough: { from: 45, full: 220, metres: 5 },
 } as const;
 
@@ -114,10 +114,10 @@ fn riverFragment(in: RiverOut) -> @location(0) vec4f {
   let breathing = 0.16 + 0.1 * sin(in.place.y * 0.7 - seconds * 1.3) + 0.35 * (current.froth - 0.5);
   let edge = ${f(L.bankFoam)} * (1.0 - smoothstep(0.0, max(breathing, 0.02), abs(toBank - 0.12))) * smoothstep(0.3, 1.2, speed);
   let foam = clamp(smoothstep(1.02 - in.water.y, 1.3 - in.water.y, current.froth + 0.25) * step(0.02, in.water.y) + edge, 0.0, 1.0);
-  let glance = min(0.03 + 0.97 * pow(max(1.0 - max(dot(n, toEye), 0.0), 0.0), 5.0), ${f(L.mostMirror)});
+  let glance = min(0.03 + ${f(L.banks.shows)} * frame.mirror.z + 0.97 * pow(max(1.0 - max(dot(n, toEye), 0.0), 0.0), 5.0), ${f(L.mostMirror)});
   let streak = smoothstep(${f(L.streaks.from)}, ${f(L.streaks.full)}, current.froth) * ${f(L.streaks.light)} * clamp(speed, 0.4, 1.4);
   let bounced = reflect(-toEye, n);
-  let mirrored = overBanks(in.world, up, bounced, skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) + sunLight * pow(max(dot(bounced, sun), 0.0), ${f(L.glitter.sharp)}) * ${f(L.glitter.gain)};
+  let mirrored = overBanks(in.world, up, reflect(-toEye, normalize(mix(up, n, ${f(L.banks.calmer)}))), skyAmbient(normalize(bounced + up * 0.15), sun) * ${f(L.mirrors)}, glance) + sunLight * pow(max(dot(bounced, sun), 0.0), ${f(L.glitter.sharp)}) * ${f(L.glitter.gain)};
   let lit = sunLight * max(dot(n, sun), 0.0) * 0.6 + skyAmbient(n, sun);
   let hides = 1.0 - exp(-depth / ${f(L.hidesBedOver)});
   let paint = mix(${vec3(L.shallow)}, ${vec3(L.deep)}, smoothstep(0.1, 1.3, depth));
